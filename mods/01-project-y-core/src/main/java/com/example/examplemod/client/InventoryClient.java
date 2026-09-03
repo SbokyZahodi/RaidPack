@@ -77,6 +77,14 @@ public final class InventoryClient {
                 return;
             }
 
+            // Route the prototype PDA through the same raw key event path as
+            // the existing E/I shortcuts. The key mapping remains registered
+            // in PdaClient so it is visible in the controls screen.
+            if (event.getKey() == GLFW.GLFW_KEY_P) {
+                PdaClient.open();
+                return;
+            }
+
             if (event.getKey() == GLFW.GLFW_KEY_E) {
                 ModNetworking.sendToServer(new OpenInventoryPacket());
                 return;
