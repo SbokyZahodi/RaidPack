@@ -1,14 +1,16 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$WorldPath,
 
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
+    [ValidatePattern('^[a-z0-9][a-z0-9._-]{0,62}$')]
     [string]$MapId,
 
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')]
     [string]$Version,
+
+    [switch]$IncludeEntities,
 
     [string]$OutputDirectory
 )
@@ -79,7 +81,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $world $file) -Destination (Join-Path $stagingWorld $file)
     }
 
-    $directories = @('region', 'DIM-1', 'DIM1', 'poi', 'datapacks', 'serverconfig')
+    $directories = @('region', 'poi', 'datapacks', 'serverconfig')
     foreach ($directory in $directories) {
         $sourceDirectory = Join-Path $world $directory
         if (Test-Path -LiteralPath $sourceDirectory -PathType Container) {
@@ -87,14 +89,35 @@ try {
         }
     }
 
+    $dimensionDirectories = @('region', 'poi')
+    if ($IncludeEntities) {
+        $dimensionDirectories += 'entities'
+    }
+    foreach ($dimension in @('DIM-1', 'DIM1')) {
+        $sourceDimension = Join-Path $world $dimension
+        if (-not (Test-Path -LiteralPath $sourceDimension -PathType Container)) {
+            continue
+        }
+        $destinationDimension = Join-Path $stagingWorld $dimension
+        New-Item -ItemType Directory -Force -Path $destinationDimension | Out-Null
+        foreach ($directory in $dimensionDirectories) {
+            $sourceDirectory = Join-Path $sourceDimension $directory
+            if (Test-Path -LiteralPath $sourceDirectory -PathType Container) {
+                Copy-Item -LiteralPath $sourceDirectory -Destination $destinationDimension -Recurse -Force
+            }
+        }
+    }
+
     $dataSource = Join-Path $world 'data'
     if (Test-Path -LiteralPath $dataSource -PathType Container) {
-        Copy-Item -LiteralPath $dataSource -Destination $stagingWorld -Recurse -Force
-        Remove-Item -LiteralPath (Join-Path $stagingWorld 'data\project_y_regions.dat') -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath (Join-Path $stagingWorld 'data\project_y_zone_annotations.dat') -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath (Join-Path $stagingWorld 'data\JMPlayerSettings.dat') -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath (Join-Path $stagingWorld 'data\capabilities.dat') -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath (Join-Path $stagingWorld 'data\WorldUUID.dat') -Force -ErrorAction SilentlyContinue
+        $destinationData = Join-Path $stagingWorld 'data'
+        New-Item -ItemType Directory -Force -Path $destinationData | Out-Null
+        Get-ChildItem -LiteralPath $dataSource -File | ForEach-Object {
+            if ($_.Name -notin @('project_y_regions.dat', 'project_y_zone_annotations.dat',
+                    'JMPlayerSettings.dat', 'capabilities.dat', 'WorldUUID.dat')) {
+                Copy-Item -LiteralPath $_.FullName -Destination $destinationData -Force
+            }
+        }
     }
 
     Copy-Item -LiteralPath $canonicalZones -Destination $stagingWorld -Force

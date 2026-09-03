@@ -77,8 +77,10 @@ Minecraft, папка `saves`, `region/*.mca`, `level.dat`, `playerdata`, лог
 2. Не перезаписывай старый архив карты. Каждая контрольная версия получает
    новый номер и новый GitHub Release.
 3. В снимок включай только содержимое, необходимое для карты: `level.dat`,
-   `region/`, нужные измерения `DIM-1/` и `DIM1/`, а также используемые
-   `datapacks/`, `data/`, `poi/`, `entities/` и `serverconfig/`.
+   `region/`, нужные `region/` и `poi/` внутри измерений `DIM-1/` и `DIM1/`,
+   а также используемые `datapacks/`, `data/`, `poi/` и `serverconfig/`.
+   `entities/` добавляй только осознанно, если в карте есть важные статичные
+   сущности; по умолчанию экспортёр их исключает.
 4. Не включай `playerdata/`, `players/`, `advancements/`, `stats/`,
    `session.lock`, старые `level.dat_*`, логи, временные папки и
    `project_y_zones.json.bak`.
