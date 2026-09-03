@@ -34,11 +34,13 @@ public final class LootBackpackEntity extends Entity implements Container {
     private static final String KEY_LIFETIME = "project_y_lifetime";
     private static final String KEY_OWNER = "project_y_loot_owner";
     private static final String KEY_RAID = "project_y_loot_raid";
+    private static final String KEY_QUEST = "project_y_loot_quest";
     private final net.minecraft.core.NonNullList<ItemStack> inventory =
             net.minecraft.core.NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
     private int lifetime;
     private UUID owner;
     private String raidId = "agroprom_demo";
+    private String questId = "";
 
     public LootBackpackEntity(EntityType<? extends LootBackpackEntity> type, Level level) {
         super(type, level);
@@ -134,6 +136,10 @@ public final class LootBackpackEntity extends Entity implements Container {
         this.raidId = raidId == null || raidId.isBlank() ? "agroprom_demo" : raidId;
     }
 
+    public void setQuestId(String questId) {
+        this.questId = questId == null ? "" : questId;
+    }
+
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         lifetime = tag.getInt(KEY_LIFETIME);
@@ -142,6 +148,9 @@ public final class LootBackpackEntity extends Entity implements Container {
         }
         if (tag.contains(KEY_RAID)) {
             raidId = tag.getString(KEY_RAID);
+        }
+        if (tag.contains(KEY_QUEST)) {
+            questId = tag.getString(KEY_QUEST);
         }
         if (tag.contains("Items")) {
             ContainerHelper.loadAllItems(tag, inventory);
@@ -155,6 +164,9 @@ public final class LootBackpackEntity extends Entity implements Container {
             tag.putUUID(KEY_OWNER, owner);
         }
         tag.putString(KEY_RAID, raidId);
+        if (!questId.isBlank()) {
+            tag.putString(KEY_QUEST, questId);
+        }
         ContainerHelper.saveAllItems(tag, inventory);
     }
 

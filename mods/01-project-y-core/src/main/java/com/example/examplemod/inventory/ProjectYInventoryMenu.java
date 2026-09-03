@@ -34,7 +34,6 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     public static final int MENU_SLOT_COUNT = SECONDARY_WEAPON_SLOT + 1;
     public static final int LOOT_SLOT_START = MENU_SLOT_COUNT;
     private static final int MAX_LOOT_SLOTS = 54;
-    private static final int VISIBLE_LOOT_SLOTS = 9;
 
     private final Inventory playerInventory;
     private final ProjectYWeaponLoadout weaponLoadout;
@@ -147,7 +146,9 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     }
 
     public int getLootSlotCount() {
-        return lootContainer == null ? 0 : Math.min(VISIBLE_LOOT_SLOTS, lootContainer.getContainerSize());
+        // Every loot slot is a real menu slot; the screen owns how many of
+        // them are drawn and how they are arranged.
+        return lootContainer == null ? 0 : lootContainer.getContainerSize();
     }
 
     public int getLootSlotStart() {

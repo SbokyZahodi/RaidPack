@@ -1,8 +1,11 @@
 package com.example.examplemod.compat.journeymap;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.client.PdaClient;
 import com.example.examplemod.client.ZoneEditorClient;
 import com.example.examplemod.client.ZoneRegionClientCache;
+import com.example.examplemod.network.SyncPdaReputationPacket;
+import com.example.examplemod.pda.ProjectYPdaCatalog;
 import com.example.examplemod.region.ZoneRegion;
 import com.mojang.logging.LogUtils;
 import journeymap.api.v2.client.IClientAPI;
@@ -22,6 +25,7 @@ import journeymap.api.v2.common.event.ClientEventRegistry;
 import journeymap.api.v2.common.event.FullscreenEventRegistry;
 import journeymap.api.v2.common.JourneyMapPlugin;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
@@ -36,6 +40,7 @@ import java.util.List;
 public final class ProjectYJourneyMapPlugin implements IClientPlugin {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String OVERLAY_GROUP = "Project Y zones";
+    private static final String QUEST_OVERLAY_GROUP = "Project Y quests";
     private static final ResourceLocation MAP_ICON = new ResourceLocation("minecraft", "textures/item/map.png");
 
     private IClientAPI journeyMap;
@@ -44,6 +49,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
     public void initialize(IClientAPI api) {
         journeyMap = api;
         ZoneRegionClientCache.addListener(this::refreshOverlays);
+        PdaClient.addTaskMapListener(this::refreshOverlays);
         ClientEventRegistry.MAPPING_EVENT.subscribe(ExampleMod.MODID, this::onMapping);
         FullscreenEventRegistry.ADDON_BUTTON_DISPLAY_EVENT.subscribe(ExampleMod.MODID, this::addEditorButton);
         FullscreenEventRegistry.FULLSCREEN_POPUP_MENU_EVENT.subscribe(ExampleMod.MODID, this::addPopupItem);
@@ -105,6 +111,72 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                 }
             }
         }
+
+        for (SyncPdaReputationPacket.TaskSnapshot task : PdaClient.activeTasks()) {
+            PolygonOverlay questOverlay = createQuestOverlay(dimension, task);
+            if (questOverlay == null) {
+                continue;
+            }
+            try {
+                journeyMap.show(questOverlay);
+            } catch (Exception exception) {
+                LOGGER.warn("Unable to show Project Y quest area in JourneyMap", exception);
+            }
+        }
+    }
+
+    private static PolygonOverlay createQuestOverlay(
+            ResourceKey<Level> dimension,
+            SyncPdaReputationPacket.TaskSnapshot task) {
+        String taskId = task.taskId();
+        int radius = task.targetRadius();
+        if (taskId.isBlank() || radius <= 0) {
+            return null;
+        }
+
+        int x = task.targetX();
+        int y = task.targetY();
+        int z = task.targetZ();
+        MapPolygonWithHoles polygon = new MapPolygonWithHoles(
+                PolygonHelper.createBlockRect(
+                        new BlockPos(x - radius, y, z - radius),
+                        new BlockPos(x + radius, y, z + radius)),
+                List.of());
+        int color = colorFor("quest");
+        ShapeProperties shape = new ShapeProperties()
+                .setStrokeWidth(3.0f)
+                .setStrokeColor(color)
+                .setStrokeOpacity(1.0f)
+                .setFillColor(color)
+                .setFillOpacity(0.24f);
+        TextProperties text = new TextProperties()
+                .setColor(color)
+                .setBackgroundColor(0x101820)
+                .setOpacity(1.0f)
+                .setBackgroundOpacity(0.9f)
+                .setFontShadow(true)
+                .setMinZoom(1);
+        PolygonOverlay overlay = new PolygonOverlay(ExampleMod.MODID, dimension, shape, polygon);
+        overlay.setOverlayGroupName(QUEST_OVERLAY_GROUP);
+        overlay.setTitle("Зона для выполнения задания");
+        overlay.setLabel("Зона задания: " + taskLabel(taskId));
+        overlay.setTextProperties(text);
+        overlay.setDisplayOrder(220);
+        return overlay;
+    }
+
+    private static String taskLabel(String taskId) {
+        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
+        if (task == null) {
+            return taskId;
+        }
+        String translationKey = switch (task.type()) {
+            case TERRITORY_CHECK -> "pda.examplemod.task.territory_check.title";
+            case SQUAD_HUNT -> "pda.examplemod.task.squad_hunt.title";
+            case SUPPLY_DELIVERY -> "pda.examplemod.task.supply_run.title";
+            case INFORMANT_EXTRACTION -> "pda.examplemod.task.informant_pda.title";
+        };
+        return net.minecraft.network.chat.Component.translatable(translationKey).getString();
     }
 
     private static List<PolygonOverlay> createOverlays(ZoneRegion region, ResourceKey<Level> dimension, int mapY) {

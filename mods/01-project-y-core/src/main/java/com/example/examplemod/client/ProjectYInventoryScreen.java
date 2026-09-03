@@ -67,9 +67,12 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int LOOT_LEFT = 58;
     private static final int LOOT_TOP = 154;
     private static final int LOOT_COLUMNS = 3;
-    private static final int LOOT_ROWS = 3;
     private static final int LOOT_CELL = 54;
     private static final int LOOT_GAP = 5;
+    // Compact layout for full crates (27 slots): the same 3-column panel
+    // squeezes 9 rows into the equipment panel height.
+    private static final int LOOT_COMPACT_CELL = 28;
+    private static final int LOOT_COMPACT_GAP = 4;
 
     private static final int GRID_PANEL_LEFT = 286;
     private static final int GRID_PANEL_TOP = 92;
@@ -404,7 +407,11 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                                    int mouseX, int mouseY) {
         drawPanel(modern, EQUIPMENT_LEFT, EQUIPMENT_TOP, EQUIPMENT_RIGHT, EQUIPMENT_BOTTOM);
         drawText(graphics, "КОНТЕЙНЕР", EQUIPMENT_LEFT + 16, EQUIPMENT_TOP + 15, COLOR_TEXT);
-        drawText(graphics, "EXIT CACHE", EQUIPMENT_LEFT + 16, EQUIPMENT_TOP + 32, COLOR_ACCENT);
+        String subtitle = menu.getLootTitle().getString();
+        if (subtitle.length() > 26) {
+            subtitle = subtitle.substring(0, 25) + "…";
+        }
+        drawText(graphics, subtitle, EQUIPMENT_LEFT + 16, EQUIPMENT_TOP + 32, COLOR_ACCENT);
         graphics.fill(EQUIPMENT_LEFT + 16, EQUIPMENT_TOP + 48, EQUIPMENT_RIGHT - 16,
                 EQUIPMENT_TOP + 49, COLOR_ACCENT_GLOW);
 
@@ -413,17 +420,17 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             int row = slot / LOOT_COLUMNS;
             int left = lootCellLeft(column);
             int top = lootCellTop(row);
-            boolean hovered = isInside(mouseX, mouseY, left, top,
-                    left + LOOT_CELL, top + LOOT_CELL);
-            roundRect(modern, left, top, left + LOOT_CELL, top + LOOT_CELL,
+            int size = lootCellSize();
+            boolean hovered = isInside(mouseX, mouseY, left, top, left + size, top + size);
+            roundRect(modern, left, top, left + size, top + size,
                     hovered ? COLOR_CELL_HOVER : COLOR_CELL, 5.0F);
-            graphics.fill(left, top, left + LOOT_CELL, top + 2,
+            graphics.fill(left, top, left + size, top + 2,
                     hovered ? COLOR_ACCENT : COLOR_ACCENT_GLOW);
 
             ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
             if (!stack.isEmpty()) {
-                int iconX = left + (LOOT_CELL - 16) / 2;
-                int iconY = top + (LOOT_CELL - 16) / 2;
+                int iconX = left + (size - 16) / 2;
+                int iconY = top + (size - 16) / 2;
                 graphics.renderItem(stack, iconX, iconY);
                 graphics.renderItemDecorations(font, stack, iconX, iconY);
             }
@@ -883,7 +890,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             int row = slot / LOOT_COLUMNS;
             int left = lootCellLeft(column);
             int top = lootCellTop(row);
-            if (isInside(mouseX, mouseY, left, top, left + LOOT_CELL, top + LOOT_CELL)) {
+            if (isInside(mouseX, mouseY, left, top,
+                    left + lootCellSize(), top + lootCellSize())) {
                 return menu.getLootSlotStart() + slot;
             }
         }
@@ -895,12 +903,22 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         return slot < 0 ? ItemStack.EMPTY : stackAt(slot);
     }
 
+    private int lootCellSize() {
+        return menu.getLootSlotCount() <= LOOT_COLUMNS * LOOT_COLUMNS
+                ? LOOT_CELL : LOOT_COMPACT_CELL;
+    }
+
+    private int lootCellGap() {
+        return menu.getLootSlotCount() <= LOOT_COLUMNS * LOOT_COLUMNS
+                ? LOOT_GAP : LOOT_COMPACT_GAP;
+    }
+
     private int lootCellLeft(int column) {
-        return LOOT_LEFT + column * (LOOT_CELL + LOOT_GAP);
+        return LOOT_LEFT + column * (lootCellSize() + lootCellGap());
     }
 
     private int lootCellTop(int row) {
-        return LOOT_TOP + row * (LOOT_CELL + LOOT_GAP);
+        return LOOT_TOP + row * (lootCellSize() + lootCellGap());
     }
 
     private int[] gridCellAt(double mouseX, double mouseY) {

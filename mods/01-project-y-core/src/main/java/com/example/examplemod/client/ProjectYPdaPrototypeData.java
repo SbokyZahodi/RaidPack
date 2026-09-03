@@ -1,5 +1,6 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.pda.ProjectYPdaCatalog;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -13,33 +14,44 @@ import java.util.List;
  */
 final class ProjectYPdaPrototypeData {
     static final List<Contact> CONTACTS = List.of(
-            new Contact("pda.examplemod.contact.sych.name", "pda.examplemod.contact.sych.role",
-                    "pda.examplemod.contact.sych.status"),
-            new Contact("pda.examplemod.contact.lada.name", "pda.examplemod.contact.lada.role",
-                    "pda.examplemod.contact.lada.status"),
-            new Contact("pda.examplemod.contact.mark.name", "pda.examplemod.contact.mark.role",
-                    "pda.examplemod.contact.mark.status"),
-            new Contact("pda.examplemod.contact.tuman.name", "pda.examplemod.contact.tuman.role",
-                    "pda.examplemod.contact.tuman.status"),
-            new Contact("pda.examplemod.contact.grom.name", "pda.examplemod.contact.grom.role",
-                    "pda.examplemod.contact.grom.status"));
+            new Contact(ProjectYPdaCatalog.TRADERS.get(0).id(), "pda.examplemod.contact.centa.name",
+                    "pda.examplemod.contact.centa.role", "pda.examplemod.contact.centa.status",
+                    ContactIcon.COIN),
+            new Contact(ProjectYPdaCatalog.TRADERS.get(1).id(), "pda.examplemod.contact.grinch.name",
+                    "pda.examplemod.contact.grinch.role", "pda.examplemod.contact.grinch.status",
+                    ContactIcon.CRATE),
+            new Contact(ProjectYPdaCatalog.TRADERS.get(2).id(), "pda.examplemod.contact.umnik.name",
+                    "pda.examplemod.contact.umnik.role", "pda.examplemod.contact.umnik.status",
+                    ContactIcon.BARS),
+            new Contact(ProjectYPdaCatalog.TRADERS.get(3).id(), "pda.examplemod.contact.skif.name",
+                    "pda.examplemod.contact.skif.role", "pda.examplemod.contact.skif.status",
+                    ContactIcon.COMPASS),
+            new Contact(ProjectYPdaCatalog.TRADERS.get(4).id(), "pda.examplemod.contact.voron.name",
+                    "pda.examplemod.contact.voron.role", "pda.examplemod.contact.voron.status",
+                    ContactIcon.BIRD));
 
     static final List<Task> TASKS = List.of(
-            new Task("pda.examplemod.task.old_trail.title", "pda.examplemod.task.old_trail.description",
-                    "pda.examplemod.task.old_trail.status"),
-            new Task("pda.examplemod.task.quiet_exchange.title", "pda.examplemod.task.quiet_exchange.description",
-                    "pda.examplemod.task.quiet_exchange.status"),
-            new Task("pda.examplemod.task.grass_trace.title", "pda.examplemod.task.grass_trace.description",
-                    "pda.examplemod.task.grass_trace.status"),
-            new Task("pda.examplemod.task.empty_frequency.title", "pda.examplemod.task.empty_frequency.description",
-                    "pda.examplemod.task.empty_frequency.status"),
-            new Task("pda.examplemod.task.far_light.title", "pda.examplemod.task.far_light.description",
-                    "pda.examplemod.task.far_light.status"));
+            new Task(ProjectYPdaCatalog.TASKS.get(0).id(), "pda.examplemod.task.territory_check.title",
+                    "pda.examplemod.task.territory_check.description",
+                    "pda.examplemod.task.new"),
+            new Task(ProjectYPdaCatalog.TASKS.get(1).id(), "pda.examplemod.task.squad_hunt.title",
+                    "pda.examplemod.task.squad_hunt.description",
+                    "pda.examplemod.task.new"),
+            new Task(ProjectYPdaCatalog.TASKS.get(2).id(), "pda.examplemod.task.supply_run.title",
+                    "pda.examplemod.task.supply_run.description",
+                    "pda.examplemod.task.new"),
+            new Task(ProjectYPdaCatalog.TASKS.get(3).id(), "pda.examplemod.task.informant_pda.title",
+                    "pda.examplemod.task.informant_pda.description",
+                    "pda.examplemod.task.new"));
 
     private ProjectYPdaPrototypeData() {
     }
 
-    record Contact(String nameKey, String roleKey, String statusKey) {
+    record Contact(String traderId, String nameKey, String roleKey, String statusKey, ContactIcon icon) {
+        int traderIndex() {
+            return ProjectYPdaCatalog.traderIndex(traderId);
+        }
+
         Component name() {
             return Component.translatable(nameKey);
         }
@@ -53,7 +65,15 @@ final class ProjectYPdaPrototypeData {
         }
     }
 
-    record Task(String titleKey, String descriptionKey, String statusKey) {
+    enum ContactIcon {
+        COIN,
+        CRATE,
+        BARS,
+        COMPASS,
+        BIRD
+    }
+
+    record Task(String id, String titleKey, String descriptionKey, String statusKey) {
         Component title() {
             return Component.translatable(titleKey);
         }
@@ -64,6 +84,26 @@ final class ProjectYPdaPrototypeData {
 
         Component status() {
             return Component.translatable(statusKey);
+        }
+
+        int traderIndex() {
+            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(id);
+            return task == null ? -1 : task.traderIndex();
+        }
+
+        ProjectYPdaCatalog.Type type() {
+            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(id);
+            return task == null ? null : task.type();
+        }
+
+        int reputationReward() {
+            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(id);
+            return task == null ? 0 : task.reputationReward();
+        }
+
+        int moneyReward() {
+            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(id);
+            return task == null ? 0 : task.moneyReward();
         }
     }
 }

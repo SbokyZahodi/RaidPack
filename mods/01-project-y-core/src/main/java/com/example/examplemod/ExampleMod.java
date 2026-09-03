@@ -70,6 +70,10 @@ public class ExampleMod
     public static final RegistryObject<Item> LOOT_BACKPACK_ITEM = ITEMS.register(
             "loot_backpack", () -> new Item(new Item.Properties().stacksTo(1)));
 
+    /** Quest-only PDA handed over by an informant and consumed at the base. */
+    public static final RegistryObject<Item> QUEST_PDA = ITEMS.register(
+            "quest_pda", () -> new Item(new Item.Properties().stacksTo(1)));
+
     public static final RegistryObject<EntityType<LootBackpackEntity>> LOOT_BACKPACK =
             ENTITY_TYPES.register("loot_backpack", () -> EntityType.Builder
                     .<LootBackpackEntity>of(LootBackpackEntity::new, MobCategory.MISC)

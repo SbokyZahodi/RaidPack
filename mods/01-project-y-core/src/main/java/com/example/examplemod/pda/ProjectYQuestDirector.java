@@ -1,0 +1,858 @@
+package com.example.examplemod.pda;
+
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.LootBackpackEntity;
+import com.example.examplemod.ai.RaidSquadDirector;
+import com.example.examplemod.extraction.AgropromRaid;
+import com.example.examplemod.region.ZoneRegion;
+import com.example.examplemod.region.ZoneRegionStore;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Server-authoritative first playable PDA quests.
+ *
+ * <p>A quest is accepted at the safe zone, its random target is selected
+ * immediately, and its world objective is created when the player enters a
+ * raid. This keeps the first tasks small while still making the "bring it
+ * out" objectives depend on a real extraction.</p>
+ */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ProjectYQuestDirector {
+    public static final String INFORMANT_TAG = "project_y_quest_informant";
+    public static final String QUEST_ENTITY_TASK_KEY = "project_y_quest_entity_task";
+    public static final String QUEST_ENTITY_OWNER_KEY = "project_y_quest_entity_owner";
+
+    private static final String ACTIVE_KEY = "project_y_quest_active";
+    private static final String TASK_STATES_KEY = "project_y_quest_states";
+    private static final String TASKS_DISABLED_KEY = "project_y_quest_tasks_disabled";
+    private static final String TARGET_KEY = "project_y_quest_target";
+    private static final String TARGET_X_KEY = "project_y_quest_target_x";
+    private static final String TARGET_Y_KEY = "project_y_quest_target_y";
+    private static final String TARGET_Z_KEY = "project_y_quest_target_z";
+    private static final String PROGRESS_KEY = "project_y_quest_progress";
+    private static final String REQUIRED_KEY = "project_y_quest_required";
+    private static final String REMAINING_KEY = "project_y_quest_remaining";
+    private static final String FIELD_VISITED_KEY = "project_y_quest_field_visited";
+    private static final String ENTITY_IDS_KEY = "project_y_quest_entity_ids";
+    private static final String ITEM_TASK_KEY = "project_y_quest_item";
+    private static final long TERRITORY_CHECK_TICKS = 10L * 20L;
+    private static final int TERRITORY_TARGET_RADIUS = 6;
+    private static final int RANDOM_POSITION_ATTEMPTS = 256;
+
+    private ProjectYQuestDirector() {
+    }
+
+    /** Accepts one repeatable task while the player is standing in the configured base. */
+    public static TaskResult start(ServerPlayer player, String taskId) {
+        if (tasksDisabled(player)) {
+            return TaskResult.failure("Задания отключены командой сброса. Выполните /projecty pda task enable.");
+        }
+        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
+        if (task == null) {
+            return TaskResult.failure("Неизвестное задание: " + taskId);
+        }
+        if (hasActiveTask(player, task.id())) {
+            return TaskResult.failure("Задание уже взято: " + task.id());
+        }
+
+        ServerLevel level = player.serverLevel();
+        String dimensionId = dimensionId(level);
+        ZoneRegion safeZone = ZoneRegionStore.get(level).find(AgropromRaid.SAFE_ZONE_ID).orElse(null);
+        if (safeZone == null) {
+            return TaskResult.failure("Не найдена сейв-зона. Выполните /projecty zones import.");
+        }
+        if (!safeZone.contains(dimensionId, player.blockPosition())) {
+            return TaskResult.failure("Задание можно принять только в сейв-зоне Агропрома.");
+        }
+        if (AgropromRaid.isActive(player)) {
+            return TaskResult.failure("Примите задание до начала рейда.");
+        }
+        if (ZoneRegionStore.get(level).find(AgropromRaid.RAID_BOUNDARY_ID).isEmpty()) {
+            return TaskResult.failure("Не найдена граница рейда. Выполните /projecty zones import.");
+        }
+        BlockPos target = randomPositionInRaid(level);
+        if (target == null) {
+            return TaskResult.failure("Не удалось выбрать случайную зону задания внутри raid_boundary.");
+        }
+
+        CompoundTag data = new CompoundTag();
+        saveTargetPosition(data, target);
+        data.putInt(PROGRESS_KEY, 0);
+        data.putInt(REQUIRED_KEY, requiredTicks(task.type()));
+        data.putInt(REMAINING_KEY, task.type() == ProjectYPdaCatalog.Type.SQUAD_HUNT ? 3 : 0);
+        data.putBoolean(FIELD_VISITED_KEY, false);
+        data.put(ENTITY_IDS_KEY, new ListTag());
+        putTaskState(player, task.id(), data);
+
+        player.sendSystemMessage(Component.literal(
+                "[Project Y] Задание принято: " + task.id()
+                        + ". Зона выполнения отмечена на карте JourneyMap.")
+                .withStyle(ChatFormatting.GOLD));
+        ProjectYReputation.sync(player);
+        return TaskResult.success();
+    }
+
+    /** Creates every accepted world objective immediately after a raid starts. */
+    public static void onRaidStarted(ServerPlayer player) {
+        if (tasksDisabled(player)) {
+            return;
+        }
+
+        ServerLevel level = player.serverLevel();
+        for (ProjectYPdaCatalog.Task task : ProjectYPdaCatalog.TASKS) {
+            if (!hasActiveTask(player, task.id())) {
+                continue;
+            }
+
+            CompoundTag data = taskState(player, task.id());
+            // A task may survive a successful extraction unfinished. Remove
+            // the previous raid's world objective before creating its next
+            // instance, while keeping the accepted task and its map target.
+            cleanupEntities(player, data);
+            data.put(ENTITY_IDS_KEY, new ListTag());
+            data.putBoolean(FIELD_VISITED_KEY, true);
+            if (task.type() == ProjectYPdaCatalog.Type.TERRITORY_CHECK) {
+                data.putInt(PROGRESS_KEY, 0);
+            }
+            switch (task.type()) {
+                case TERRITORY_CHECK -> {
+                    BlockPos target = targetPosition(data);
+                    if (target == null) {
+                        target = randomPositionInRaid(level);
+                    }
+                    if (target == null) {
+                        failToStart(player, task.id(), "Не удалось выбрать зону проверки.");
+                        continue;
+                    }
+                    saveTargetPosition(data, target);
+                    player.sendSystemMessage(Component.literal(
+                            "[Project Y] Цель: проверить точку " + formatTarget(target)
+                                    + ". Оставайтесь рядом 10 секунд.")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
+                case SQUAD_HUNT -> {
+                    BlockPos target = targetPosition(data);
+                    if (target == null) {
+                        target = randomPositionInRaid(level);
+                    }
+                    if (target == null) {
+                        failToStart(player, task.id(), "Не удалось выбрать зону охоты.");
+                        continue;
+                    }
+                    saveTargetPosition(data, target);
+                    RaidSquadDirector.SpawnResult result =
+                            RaidSquadDirector.spawnQuestSquad(player, task.id(), target);
+                    if (!result.ok()) {
+                        failToStart(player, task.id(), result.message());
+                        continue;
+                    }
+                    data.putInt(REQUIRED_KEY, result.memberIds().size());
+                    data.putInt(REMAINING_KEY, result.memberIds().size());
+                    data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
+                    data.putString(TARGET_KEY, result.targetId());
+                    player.sendSystemMessage(Component.literal(
+                            "[Project Y] На карте замечен отряд. Уничтожьте всех: "
+                                    + result.memberIds().size() + " бойца.")
+                            .withStyle(ChatFormatting.RED));
+                }
+                case SUPPLY_DELIVERY -> {
+                    BlockPos spawn = targetPosition(data);
+                    if (spawn == null) {
+                        spawn = randomPositionInRaid(level);
+                    }
+                    LootBackpackEntity backpack = spawnQuestBackpack(level, player, task.id(), spawn);
+                    if (backpack == null) {
+                        failToStart(player, task.id(), "Не удалось создать рюкзак с заданием.");
+                        continue;
+                    }
+                    saveTargetPosition(data, spawn);
+                    data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(backpack.getUUID())));
+                    player.sendSystemMessage(Component.literal(
+                            "[Project Y] Полевой рюкзак с грузом отмечен: " + formatTarget(spawn)
+                                    + ". Заберите его и вынесите в убежище.")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
+                case INFORMANT_EXTRACTION -> {
+                    BlockPos spawn = targetPosition(data);
+                    if (spawn == null) {
+                        spawn = randomPositionInRaid(level);
+                    }
+                    Villager informant = spawnInformant(level, player, task.id(), spawn);
+                    if (informant == null) {
+                        failToStart(player, task.id(), "Не удалось создать информатора.");
+                        continue;
+                    }
+                    saveTargetPosition(data, spawn);
+                    data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(informant.getUUID())));
+                    player.sendSystemMessage(Component.literal(
+                            "[Project Y] Информатор замечен в точке " + formatTarget(spawn)
+                                    + ". Подойдите и взаимодействуйте с ним.")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
+            }
+            putTaskState(player, task.id(), data);
+        }
+        ProjectYReputation.sync(player);
+    }
+
+    public static TaskResult abandon(ServerPlayer player) {
+        List<String> taskIds = activeTaskIds(player);
+        if (taskIds.isEmpty()) {
+            return TaskResult.failure("Активных заданий нет.");
+        }
+        for (String taskId : taskIds) {
+            cleanupEntities(player, taskState(player, taskId));
+        }
+        clearAllTaskStates(player);
+        player.sendSystemMessage(Component.literal("[Project Y] Активные задания отменены.")
+                .withStyle(ChatFormatting.YELLOW));
+        ProjectYReputation.sync(player);
+        return TaskResult.success();
+    }
+
+    /** Clears all prototype task state and disables future quest updates for this player. */
+    public static TaskResult resetAndDisable(ServerPlayer player) {
+        for (String taskId : activeTaskIds(player)) {
+            cleanupEntities(player, taskState(player, taskId));
+        }
+        CompoundTag legacyData = player.getPersistentData();
+        cleanupEntities(player, legacyData);
+        clearLegacyActive(legacyData);
+        clearAllTaskStates(player);
+        CompoundTag data = player.getPersistentData();
+        ProjectYPdaTasks.reset(player);
+        data.putBoolean(TASKS_DISABLED_KEY, true);
+        player.sendSystemMessage(Component.literal(
+                "[Project Y] Задания сброшены и отключены. ПДА больше не обновляет их состояние.")
+                .withStyle(ChatFormatting.YELLOW));
+        // Send one empty task snapshot so an already open PDA immediately clears
+        // its active/progress/completed state; subsequent quest syncs are empty.
+        ProjectYReputation.sync(player);
+        return TaskResult.success();
+    }
+
+    /** Re-enables the prototype task flow after a test reset. */
+    public static TaskResult enable(ServerPlayer player) {
+        player.getPersistentData().remove(TASKS_DISABLED_KEY);
+        player.sendSystemMessage(Component.literal(
+                "[Project Y] Задания снова включены.")
+                .withStyle(ChatFormatting.GREEN));
+        ProjectYReputation.sync(player);
+        return TaskResult.success();
+    }
+
+    /** Failed raids reset all active quests and remove their world objectives. */
+    public static void onRaidFailed(ServerPlayer player) {
+        List<String> taskIds = activeTaskIds(player);
+        if (taskIds.isEmpty()) {
+            return;
+        }
+        for (String taskId : taskIds) {
+            cleanupEntities(player, taskState(player, taskId));
+        }
+        cleanupEntities(player, player.getPersistentData());
+        clearLegacyActive(player.getPersistentData());
+        clearAllTaskStates(player);
+        ProjectYReputation.sync(player);
+    }
+
+    /** Called by the AI module when one member of a quest squad dies. */
+    public static void onQuestSquadMemberDeath(ServerPlayer player, String taskId) {
+        if (player == null || taskId == null || !hasActiveTask(player, taskId)) {
+            return;
+        }
+        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
+        if (task == null || task.type() != ProjectYPdaCatalog.Type.SQUAD_HUNT) {
+            return;
+        }
+
+        CompoundTag data = taskState(player, taskId);
+        int remaining = Math.max(0, data.getInt(REMAINING_KEY) - 1);
+        data.putInt(REMAINING_KEY, remaining);
+        data.putInt(PROGRESS_KEY, Math.max(0, data.getInt(REQUIRED_KEY) - remaining));
+        player.sendSystemMessage(Component.literal(
+                "[Project Y] Отряд: осталось бойцов — " + remaining + ".")
+                .withStyle(remaining == 0 ? ChatFormatting.GREEN : ChatFormatting.RED));
+        if (remaining == 0) {
+            finish(player, taskId);
+        } else {
+            putTaskState(player, taskId, data);
+            ProjectYReputation.sync(player);
+        }
+    }
+
+    /** Handles the one interaction needed to receive the informant's PDA. */
+    public static void onInformantInteract(ServerPlayer player, Entity entity) {
+        if (!entity.getTags().contains(INFORMANT_TAG)) {
+            return;
+        }
+        String taskId = entity.getPersistentData().getString(QUEST_ENTITY_TASK_KEY);
+        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
+        if (task == null || task.type() != ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION
+                || !hasActiveTask(player, taskId)) {
+            player.sendSystemMessage(Component.literal(
+                    "[Project Y] Информатор не связан с вашим текущим заданием.")
+                    .withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        if (!AgropromRaid.isActive(player)) {
+            player.sendSystemMessage(Component.literal(
+                    "[Project Y] Найти информатора можно только во время рейда.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+        if (hasQuestPda(player, taskId)) {
+            return;
+        }
+
+        ItemStack pda = new ItemStack(ExampleMod.QUEST_PDA.get());
+        pda.getOrCreateTag().putString(ITEM_TASK_KEY, taskId);
+        if (!player.getInventory().add(pda)) {
+            player.drop(pda, false);
+        }
+        entity.discard();
+        CompoundTag data = taskState(player, taskId);
+        data.putInt(PROGRESS_KEY, 1);
+        putTaskState(player, taskId, data);
+        player.sendSystemMessage(Component.literal(
+                "[Project Y] Информатор передал ПДА. Вынесите его в убежище.")
+                .withStyle(ChatFormatting.GREEN));
+        ProjectYReputation.sync(player);
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.getServer() == null) {
+            return;
+        }
+        for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+            tickPlayer(player);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || event.getLevel().isClientSide
+                || !(event.getEntity() instanceof ServerPlayer player)
+                || !event.getTarget().getTags().contains(INFORMANT_TAG)) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
+        onInformantInteract(player, event.getTarget());
+    }
+
+    public static String activeId(net.minecraft.world.entity.player.Player player) {
+        List<String> taskIds = activeTaskIds(player);
+        return taskIds.isEmpty() ? null : taskIds.get(0);
+    }
+
+    public static boolean tasksDisabled(net.minecraft.world.entity.player.Player player) {
+        return player != null && player.getPersistentData().getBoolean(TASKS_DISABLED_KEY);
+    }
+
+    public static boolean isActive(net.minecraft.world.entity.player.Player player, String taskId) {
+        return hasActiveTask(player, taskId);
+    }
+
+    public static Snapshot snapshot(net.minecraft.world.entity.player.Player player) {
+        List<Snapshot> snapshots = snapshots(player);
+        return snapshots.isEmpty() ? Snapshot.empty() : snapshots.get(0);
+    }
+
+    public static List<Snapshot> snapshots(net.minecraft.world.entity.player.Player player) {
+        if (tasksDisabled(player)) {
+            return List.of();
+        }
+        List<Snapshot> result = new ArrayList<>();
+        for (String taskId : activeTaskIds(player)) {
+            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
+            if (task == null) {
+                continue;
+            }
+            CompoundTag data = taskState(player, taskId);
+            BlockPos target = targetPosition(data);
+            result.add(new Snapshot(taskId,
+                    Math.max(0, data.getInt(PROGRESS_KEY)),
+                    Math.max(0, data.getInt(REQUIRED_KEY)),
+                    data.getString(TARGET_KEY),
+                    target == null ? 0 : target.getX(),
+                    target == null ? 0 : target.getY(),
+                    target == null ? 0 : target.getZ(),
+                    target == null ? 0 : targetRadius(task.type())));
+        }
+        return List.copyOf(result);
+    }
+
+    private static void tickPlayer(ServerPlayer player) {
+        if (tasksDisabled(player)) {
+            return;
+        }
+
+        boolean changed = false;
+        for (String taskId : activeTaskIds(player)) {
+            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
+            if (task != null && tickTask(player, task)) {
+                changed = true;
+            }
+        }
+        if (changed || player.serverLevel().getGameTime() % 20L == 0L) {
+            ProjectYReputation.sync(player);
+        }
+    }
+
+    private static boolean tickTask(ServerPlayer player, ProjectYPdaCatalog.Task task) {
+        String taskId = task.id();
+        CompoundTag data = taskState(player, taskId);
+        if (AgropromRaid.isActive(player)) {
+            data.putBoolean(FIELD_VISITED_KEY, true);
+        }
+
+        boolean changed = false;
+        switch (task.type()) {
+            case TERRITORY_CHECK -> {
+                if (!AgropromRaid.isActive(player)) {
+                    putTaskState(player, taskId, data);
+                    return false;
+                }
+                boolean inside = isNearTarget(player, data, TERRITORY_TARGET_RADIUS);
+                int next = inside ? data.getInt(PROGRESS_KEY) + 1 : 0;
+                if (next != data.getInt(PROGRESS_KEY)) {
+                    data.putInt(PROGRESS_KEY, next);
+                    changed = true;
+                }
+                if (next >= TERRITORY_CHECK_TICKS) {
+                    finish(player, taskId);
+                    return true;
+                }
+                if (inside && next % 20 == 0) {
+                    player.sendSystemMessage(Component.literal(
+                            "[Project Y] Проверка территории: " + (next / 20) + "/10 сек.")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
+            }
+            case SQUAD_HUNT -> {
+                if (data.getInt(REMAINING_KEY) <= 0) {
+                    finish(player, taskId);
+                    return true;
+                }
+            }
+            case SUPPLY_DELIVERY -> {
+                if (hasQuestItem(player, taskId)) {
+                    if (data.getInt(PROGRESS_KEY) != 1) {
+                        data.putInt(PROGRESS_KEY, 1);
+                        player.sendSystemMessage(Component.literal(
+                                "[Project Y] Груз у вас. Теперь вынесите его в убежище.")
+                                .withStyle(ChatFormatting.GREEN));
+                        changed = true;
+                    }
+                    discardStoredEntities(player, data);
+                    if (hasVisitedField(data) && isInSafeZone(player)) {
+                        consumeQuestItem(player, taskId);
+                        finish(player, taskId);
+                        return true;
+                    }
+                }
+            }
+            case INFORMANT_EXTRACTION -> {
+                if (hasQuestPda(player, taskId)) {
+                    if (data.getInt(PROGRESS_KEY) != 1) {
+                        data.putInt(PROGRESS_KEY, 1);
+                        changed = true;
+                    }
+                    if (hasVisitedField(data) && isInSafeZone(player)) {
+                        consumeQuestPda(player, taskId);
+                        finish(player, taskId);
+                        return true;
+                    }
+                }
+            }
+        }
+        putTaskState(player, taskId, data);
+        return changed;
+    }
+
+    private static void finish(ServerPlayer player, String taskId) {
+        CompoundTag data = taskState(player, taskId);
+        cleanupEntities(player, data);
+        removeTaskState(player, taskId);
+        ProjectYPdaTasks.CompletionResult result = ProjectYPdaTasks.complete(player, taskId);
+        if (result.ok()) {
+            player.sendSystemMessage(Component.literal(
+                    "[Project Y] Задание выполнено: " + taskId + ". Репутация +"
+                            + result.reputationDelta() + ", деньги +"
+                            + result.moneyDelta() + " ₽.")
+                    .withStyle(ChatFormatting.GREEN));
+        }
+    }
+
+    private static void failToStart(ServerPlayer player, String taskId, String reason) {
+        CompoundTag data = taskState(player, taskId);
+        cleanupEntities(player, data);
+        removeTaskState(player, taskId);
+        player.sendSystemMessage(Component.literal("[Project Y] Задание не запустилось: " + reason)
+                .withStyle(ChatFormatting.RED));
+    }
+
+    private static LootBackpackEntity spawnQuestBackpack(ServerLevel level, ServerPlayer owner,
+                                                         String taskId, BlockPos position) {
+        if (position == null) {
+            return null;
+        }
+        LootBackpackEntity backpack = ExampleMod.LOOT_BACKPACK.get().create(level);
+        if (backpack == null) {
+            return null;
+        }
+        backpack.setPos(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D);
+        backpack.setLootOwner(owner.getUUID());
+        backpack.setRaidId(AgropromRaid.RAID_ID);
+        backpack.setQuestId(taskId);
+        backpack.setCustomName(Component.literal("РЮКЗАК // ПОЛЕВОЙ ГРУЗ"));
+        backpack.setItem(0, questItem(taskId));
+        return level.addFreshEntity(backpack) ? backpack : null;
+    }
+
+    private static Villager spawnInformant(ServerLevel level, ServerPlayer owner,
+                                           String taskId, BlockPos position) {
+        if (position == null) {
+            return null;
+        }
+        Villager informant = EntityType.VILLAGER.create(level);
+        if (informant == null) {
+            return null;
+        }
+        informant.moveTo(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D,
+                level.random.nextFloat() * 360.0F, 0.0F);
+        informant.setNoAi(true);
+        informant.setInvulnerable(true);
+        informant.setPersistenceRequired();
+        informant.addTag(INFORMANT_TAG);
+        informant.getPersistentData().putString(QUEST_ENTITY_TASK_KEY, taskId);
+        informant.getPersistentData().putUUID(QUEST_ENTITY_OWNER_KEY, owner.getUUID());
+        informant.setCustomName(Component.literal("ИНФОРМАТОР"));
+        informant.setCustomNameVisible(true);
+        return level.addFreshEntity(informant) ? informant : null;
+    }
+
+    /**
+     * Picks a random surface column from the whole raid boundary. No quest
+     * point annotation is required; the boundary is the only map contract.
+     */
+    public static BlockPos randomPositionInRaid(ServerLevel level) {
+        String dimensionId = dimensionId(level);
+        ZoneRegion boundary = ZoneRegionStore.get(level).find(AgropromRaid.RAID_BOUNDARY_ID).orElse(null);
+        if (boundary == null) {
+            return null;
+        }
+
+        int width = boundary.sizeX();
+        int depth = boundary.sizeZ();
+        if (width <= 0 || depth <= 0) {
+            return null;
+        }
+        ZoneRegion safeZone = ZoneRegionStore.get(level).find(AgropromRaid.SAFE_ZONE_ID).orElse(null);
+        for (int attempt = 0; attempt < RANDOM_POSITION_ATTEMPTS; attempt++) {
+            int x = boundary.min().getX() + level.random.nextInt(width);
+            int z = boundary.min().getZ() + level.random.nextInt(depth);
+            BlockPos column = new BlockPos(x, boundary.min().getY(), z);
+            if (!boundary.containsHorizontal(dimensionId, column)
+                    || (safeZone != null && safeZone.containsHorizontal(dimensionId, column))) {
+                continue;
+            }
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            BlockPos position = new BlockPos(x, y, z);
+            if (level.getWorldBorder().isWithinBounds(position)) {
+                return position;
+            }
+        }
+        return null;
+    }
+
+    /** Returns whether a horizontal position belongs to the active raid area. */
+    public static boolean isInsideRaid(ServerLevel level, BlockPos position) {
+        if (level == null || position == null) {
+            return false;
+        }
+        return ZoneRegionStore.get(level).find(AgropromRaid.RAID_BOUNDARY_ID)
+                .map(boundary -> boundary.containsHorizontal(dimensionId(level), position))
+                .orElse(false);
+    }
+
+    public static String formatTarget(BlockPos position) {
+        return "X=" + position.getX() + " Y=" + position.getY() + " Z=" + position.getZ();
+    }
+
+    private static ItemStack questItem(String taskId) {
+        ItemStack stack = new ItemStack(Items.PAPER);
+        stack.getOrCreateTag().putString(ITEM_TASK_KEY, taskId);
+        stack.setHoverName(Component.literal("Полевой груз // " + taskId));
+        return stack;
+    }
+
+    private static boolean hasQuestItem(ServerPlayer player, String taskId) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (isQuestItem(player.getInventory().getItem(slot), taskId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasQuestPda(ServerPlayer player, String taskId) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            CompoundTag tag = stack.getTag();
+            if (stack.is(ExampleMod.QUEST_PDA.get()) && tag != null
+                    && taskId.equals(tag.getString(ITEM_TASK_KEY))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void consumeQuestItem(ServerPlayer player, String taskId) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (isQuestItem(player.getInventory().getItem(slot), taskId)) {
+                player.getInventory().getItem(slot).shrink(1);
+                player.getInventory().setChanged();
+                return;
+            }
+        }
+    }
+
+    private static void consumeQuestPda(ServerPlayer player, String taskId) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            CompoundTag tag = stack.getTag();
+            if (stack.is(ExampleMod.QUEST_PDA.get()) && tag != null
+                    && taskId.equals(tag.getString(ITEM_TASK_KEY))) {
+                stack.shrink(1);
+                player.getInventory().setChanged();
+                return;
+            }
+        }
+    }
+
+    private static boolean isQuestItem(ItemStack stack, String taskId) {
+        CompoundTag tag = stack.getTag();
+        return stack.is(Items.PAPER) && tag != null && taskId.equals(tag.getString(ITEM_TASK_KEY));
+    }
+
+    private static boolean isInSafeZone(ServerPlayer player) {
+        ZoneRegion safe = ZoneRegionStore.get(player.serverLevel()).find(AgropromRaid.SAFE_ZONE_ID).orElse(null);
+        return safe != null && safe.contains(dimensionId(player.serverLevel()), player.blockPosition());
+    }
+
+    private static boolean hasVisitedField(CompoundTag data) {
+        return data.getBoolean(FIELD_VISITED_KEY);
+    }
+
+    private static void saveTargetPosition(CompoundTag data, BlockPos position) {
+        data.putInt(TARGET_X_KEY, position.getX());
+        data.putInt(TARGET_Y_KEY, position.getY());
+        data.putInt(TARGET_Z_KEY, position.getZ());
+        data.putString(TARGET_KEY, formatTarget(position));
+    }
+
+    private static BlockPos targetPosition(CompoundTag data) {
+        if (!data.contains(TARGET_X_KEY, net.minecraft.nbt.Tag.TAG_INT)
+                || !data.contains(TARGET_Y_KEY, net.minecraft.nbt.Tag.TAG_INT)
+                || !data.contains(TARGET_Z_KEY, net.minecraft.nbt.Tag.TAG_INT)) {
+            return null;
+        }
+        return new BlockPos(data.getInt(TARGET_X_KEY), data.getInt(TARGET_Y_KEY),
+                data.getInt(TARGET_Z_KEY));
+    }
+
+    private static int targetRadius(ProjectYPdaCatalog.Type type) {
+        return switch (type) {
+            case TERRITORY_CHECK -> TERRITORY_TARGET_RADIUS;
+            case SQUAD_HUNT -> 18;
+            case SUPPLY_DELIVERY, INFORMANT_EXTRACTION -> 10;
+        };
+    }
+
+    private static boolean isNearTarget(ServerPlayer player, CompoundTag data, int radius) {
+        if (!data.contains(TARGET_X_KEY, net.minecraft.nbt.Tag.TAG_INT)
+                || !data.contains(TARGET_Y_KEY, net.minecraft.nbt.Tag.TAG_INT)
+                || !data.contains(TARGET_Z_KEY, net.minecraft.nbt.Tag.TAG_INT)) {
+            return false;
+        }
+        long dx = (long) player.blockPosition().getX() - data.getInt(TARGET_X_KEY);
+        long dz = (long) player.blockPosition().getZ() - data.getInt(TARGET_Z_KEY);
+        return dx * dx + dz * dz <= (long) radius * radius
+                && Math.abs((long) player.blockPosition().getY() - data.getInt(TARGET_Y_KEY))
+                <= Math.max(3, radius);
+    }
+
+    private static String dimensionId(ServerLevel level) {
+        return level.dimension().location().toString();
+    }
+
+    private static void discardStoredEntities(ServerPlayer player, CompoundTag data) {
+        for (UUID id : readEntityIds(data)) {
+            Entity entity = findEntity(player.getServer(), id);
+            if (entity != null) {
+                entity.discard();
+            }
+        }
+    }
+
+    private static void cleanupEntities(ServerPlayer player, CompoundTag data) {
+        discardStoredEntities(player, data);
+    }
+
+    private static Entity findEntity(MinecraftServer server, UUID id) {
+        if (server == null || id == null) {
+            return null;
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity entity = level.getEntity(id);
+            if (entity != null) {
+                return entity;
+            }
+        }
+        return null;
+    }
+
+    private static CompoundTag taskStates(net.minecraft.world.entity.player.Player player) {
+        return player == null ? new CompoundTag()
+                : player.getPersistentData().getCompound(TASK_STATES_KEY);
+    }
+
+    private static boolean hasActiveTask(net.minecraft.world.entity.player.Player player, String taskId) {
+        return taskId != null && taskStates(player).contains(taskId, net.minecraft.nbt.Tag.TAG_COMPOUND);
+    }
+
+    private static CompoundTag taskState(net.minecraft.world.entity.player.Player player, String taskId) {
+        return taskStates(player).getCompound(taskId);
+    }
+
+    private static List<String> activeTaskIds(net.minecraft.world.entity.player.Player player) {
+        if (player == null) {
+            return List.of();
+        }
+        CompoundTag states = taskStates(player);
+        List<String> result = new ArrayList<>();
+        for (ProjectYPdaCatalog.Task task : ProjectYPdaCatalog.TASKS) {
+            if (states.contains(task.id(), net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+                result.add(task.id());
+            }
+        }
+        return result;
+    }
+
+    private static void putTaskState(ServerPlayer player, String taskId, CompoundTag state) {
+        CompoundTag states = taskStates(player);
+        states.put(taskId, state);
+        player.getPersistentData().put(TASK_STATES_KEY, states);
+    }
+
+    private static void removeTaskState(ServerPlayer player, String taskId) {
+        CompoundTag states = taskStates(player);
+        states.remove(taskId);
+        if (states.isEmpty()) {
+            player.getPersistentData().remove(TASK_STATES_KEY);
+        } else {
+            player.getPersistentData().put(TASK_STATES_KEY, states);
+        }
+    }
+
+    private static void clearAllTaskStates(ServerPlayer player) {
+        player.getPersistentData().remove(TASK_STATES_KEY);
+    }
+
+    private static void clearLegacyActive(CompoundTag data) {
+        data.remove(ACTIVE_KEY);
+        data.remove(TARGET_KEY);
+        data.remove(TARGET_X_KEY);
+        data.remove(TARGET_Y_KEY);
+        data.remove(TARGET_Z_KEY);
+        data.remove(PROGRESS_KEY);
+        data.remove(REQUIRED_KEY);
+        data.remove(REMAINING_KEY);
+        data.remove(FIELD_VISITED_KEY);
+        data.remove(ENTITY_IDS_KEY);
+    }
+
+    @SubscribeEvent
+    public static void onClone(net.minecraftforge.event.entity.player.PlayerEvent.Clone event) {
+        CompoundTag source = event.getOriginal().getPersistentData();
+        if (source.getBoolean(TASKS_DISABLED_KEY)) {
+            event.getEntity().getPersistentData().putBoolean(TASKS_DISABLED_KEY, true);
+        }
+        if (source.contains(TASK_STATES_KEY, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            event.getEntity().getPersistentData().put(TASK_STATES_KEY,
+                    source.getCompound(TASK_STATES_KEY).copy());
+        }
+    }
+
+    private static ListTag writeEntityIds(List<UUID> ids) {
+        ListTag result = new ListTag();
+        for (UUID id : ids) {
+            if (id != null) {
+                result.add(StringTag.valueOf(id.toString()));
+            }
+        }
+        return result;
+    }
+
+    private static List<UUID> readEntityIds(CompoundTag data) {
+        List<UUID> result = new ArrayList<>();
+        ListTag ids = data.getList(ENTITY_IDS_KEY, net.minecraft.nbt.Tag.TAG_STRING);
+        for (int index = 0; index < ids.size(); index++) {
+            try {
+                result.add(UUID.fromString(ids.getString(index)));
+            } catch (IllegalArgumentException ignored) {
+                // Ignore one malformed objective entity id.
+            }
+        }
+        return result;
+    }
+
+    private static int requiredTicks(ProjectYPdaCatalog.Type type) {
+        return type == ProjectYPdaCatalog.Type.TERRITORY_CHECK
+                ? (int) TERRITORY_CHECK_TICKS : 1;
+    }
+
+    public record Snapshot(String activeTaskId, int progress, int required, String targetId,
+                           int targetX, int targetY, int targetZ, int targetRadius) {
+        public static Snapshot empty() {
+            return new Snapshot("", 0, 0, "", 0, 0, 0, 0);
+        }
+    }
+
+    public record TaskResult(boolean ok, String message) {
+        public static TaskResult success() {
+            return new TaskResult(true, "");
+        }
+
+        public static TaskResult failure(String message) {
+            return new TaskResult(false, message);
+        }
+    }
+}

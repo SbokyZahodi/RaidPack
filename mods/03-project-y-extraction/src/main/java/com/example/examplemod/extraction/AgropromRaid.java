@@ -7,6 +7,8 @@ import com.example.examplemod.inventory.ProjectYInventoryMenu;
 import com.example.examplemod.inventory.ProjectYWeaponLoadout;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.SyncRaidHudPacket;
+import com.example.examplemod.pda.ProjectYReputation;
+import com.example.examplemod.pda.ProjectYQuestDirector;
 import com.example.examplemod.region.ZoneAnnotationStore;
 import com.example.examplemod.region.ZoneMarker;
 import com.example.examplemod.region.ZonePoint;
@@ -145,6 +147,7 @@ public final class AgropromRaid {
         data.putLong(KEY_LAST_BOUNDARY_WARNING, -1L);
 
         teleportToEntry(player, entry);
+        ProjectYQuestDirector.onRaidStarted(player);
         player.sendSystemMessage(Component.literal(
                 "[Project Y] Рейд Агропрома начат. Возвращайтесь живым."
         ).withStyle(ChatFormatting.GOLD));
@@ -252,6 +255,10 @@ public final class AgropromRaid {
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+            // Apply the penalty before PlayerEvent.Clone so the new player
+            // entity receives the already-updated persistent reputation.
+            ProjectYReputation.applyFailedRaid(player);
+            ProjectYQuestDirector.onRaidFailed(player);
             player.getPersistentData().putBoolean(KEY_PENDING_RETURN, true);
             player.getPersistentData().putString(KEY_RESULT,
                     "Вы погибли. Снаряжение рейда потеряно.");
@@ -280,6 +287,7 @@ public final class AgropromRaid {
         }
         CompoundTag data = player.getPersistentData();
         if (data.getBoolean(KEY_PENDING_RETURN)) {
+            ProjectYQuestDirector.onRaidFailed(player);
             returnToBase(player, "Вы погибли. Снаряжение рейда потеряно.", ChatFormatting.RED);
         }
     }
@@ -300,7 +308,7 @@ public final class AgropromRaid {
         }
         CompoundTag data = player.getPersistentData();
         if (data.getBoolean(KEY_PENDING_RETURN)) {
-            returnToBase(player, "Рейд прерван после выхода из игры.", ChatFormatting.YELLOW);
+            returnToBase(player, "Рейд прерван после выхода из игры.", ChatFormatting.YELLOW, true);
         } else {
             syncHud(player);
         }
@@ -317,13 +325,13 @@ public final class AgropromRaid {
             spawnExitFlares(player);
         }
         if (now >= data.getLong(KEY_DEADLINE)) {
-            returnToBase(player, "Время рейда вышло. Добыча потеряна.", ChatFormatting.RED);
+            returnToBase(player, "Время рейда вышло. Добыча потеряна.", ChatFormatting.RED, true);
             return;
         }
 
         ZoneRegion raidBoundary = ZoneRegionStore.get(player.serverLevel()).find(RAID_BOUNDARY_ID).orElse(null);
         if (raidBoundary == null) {
-            returnToBase(player, "Граница рейда больше не настроена. Рейд прерван.", ChatFormatting.RED);
+            returnToBase(player, "Граница рейда больше не настроена. Рейд прерван.", ChatFormatting.RED, true);
             return;
         }
         if (!raidBoundary.containsHorizontal(dimensionId(player.serverLevel()), player.blockPosition())) {
@@ -479,9 +487,19 @@ public final class AgropromRaid {
     }
 
     private static void returnToBase(ServerPlayer player, String message, ChatFormatting color) {
+        returnToBase(player, message, color, false);
+    }
+
+    private static void returnToBase(ServerPlayer player, String message,
+                                     ChatFormatting color, boolean failed) {
         CompoundTag data = player.getPersistentData();
         if (!data.getBoolean(KEY_ACTIVE) && !data.getBoolean(KEY_PENDING_RETURN)) {
             return;
+        }
+
+        if (failed) {
+            ProjectYReputation.applyFailedRaid(player);
+            ProjectYQuestDirector.onRaidFailed(player);
         }
 
         double x = data.getDouble(KEY_BASE_X);

@@ -2,6 +2,7 @@ package com.example.examplemod.ai;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.extraction.AgropromRaid;
+import com.example.examplemod.pda.ProjectYQuestDirector;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -48,8 +49,10 @@ public final class RaidSquadDirector {
     private static final String KEY_ENTITY_ROLE = "project_y_squad_role";
     private static final String KEY_LOOT_SPAWNED = "project_y_raid_loot_spawned";
     private static final String ENTITY_TAG = "project_y_raid_npc";
+    private static final String QUEST_ENTITY_TAG = "project_y_quest_squad";
     private static final String SQUAD_ID = "agroprom_patrol_alpha";
     private static final long TICK_INTERVAL = 20L;
+    private static final int QUEST_SQUAD_ATTEMPTS = 32;
 
     private static final List<Role> ROLES = List.of(
             new Role("разведчик", "project_y_raid", 10, 4),
@@ -57,6 +60,50 @@ public final class RaidSquadDirector {
             new Role("лидер", "project_y_raid", 2, -11));
 
     private RaidSquadDirector() {
+    }
+
+    /** Spawns a separate three-member TACZ squad for the PDA hunt task. */
+    public static SpawnResult spawnQuestSquad(ServerPlayer owner, String taskId) {
+        return spawnQuestSquad(owner, taskId, null);
+    }
+
+    /** Spawns the quest squad around the target area already shown in the PDA. */
+    public static SpawnResult spawnQuestSquad(ServerPlayer owner, String taskId,
+                                              BlockPos preferredAnchor) {
+        ServerLevel level = owner.serverLevel();
+        String squadId = "quest_" + taskId + "_" + owner.getUUID().toString().substring(0, 8);
+        int attempts = preferredAnchor == null ? QUEST_SQUAD_ATTEMPTS : 1;
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            BlockPos anchor = preferredAnchor == null
+                    ? ProjectYQuestDirector.randomPositionInRaid(level) : preferredAnchor;
+            if (anchor == null) {
+                return SpawnResult.failure("Не удалось выбрать случайную точку для охотничьего отряда.");
+            }
+
+            List<UUID> members = new ArrayList<>();
+            for (Role role : ROLES) {
+                BlockPos position = findSpawnPosition(level, anchor, role.offsetX(), role.offsetZ());
+                if (position == null || !ProjectYQuestDirector.isInsideRaid(level, position)) {
+                    continue;
+                }
+                Mob member = spawnMember(level, owner, role, position, squadId,
+                        QUEST_ENTITY_TAG, taskId);
+                if (member != null) {
+                    members.add(member.getUUID());
+                }
+            }
+
+            if (members.size() == ROLES.size()) {
+                return new SpawnResult(true, members, ProjectYQuestDirector.formatTarget(anchor), "");
+            }
+            for (UUID memberId : members) {
+                Entity entity = level.getEntity(memberId);
+                if (entity != null) {
+                    entity.discard();
+                }
+            }
+        }
+        return SpawnResult.failure("Не удалось полностью создать охотничий отряд внутри raid_boundary.");
     }
 
     @SubscribeEvent
@@ -80,6 +127,19 @@ public final class RaidSquadDirector {
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof Mob member && member.getTags().contains(ENTITY_TAG)) {
             spawnLootBackpack(member);
+        } else if (event.getEntity() instanceof Mob member
+                && member.getTags().contains(QUEST_ENTITY_TAG)) {
+            if (member.level() instanceof ServerLevel level
+                    && level.getServer() != null
+                    && member.getPersistentData().hasUUID(KEY_ENTITY_OWNER)) {
+                ServerPlayer owner = level.getServer().getPlayerList().getPlayer(
+                        member.getPersistentData().getUUID(KEY_ENTITY_OWNER));
+                if (owner != null) {
+                    ProjectYQuestDirector.onQuestSquadMemberDeath(owner,
+                            member.getPersistentData().getString(
+                                    ProjectYQuestDirector.QUEST_ENTITY_TASK_KEY));
+                }
+            }
         } else if (event.getEntity() instanceof ServerPlayer player
                 && player.getPersistentData().getBoolean(KEY_SQUAD_CREATED)) {
             cleanupForPlayer(player);
@@ -152,6 +212,12 @@ public final class RaidSquadDirector {
 
     private static AutoGunOperator spawnMember(ServerLevel level, ServerPlayer owner, Role role,
                                    BlockPos position) {
+        return spawnMember(level, owner, role, position, SQUAD_ID, ENTITY_TAG, "");
+    }
+
+    private static AutoGunOperator spawnMember(ServerLevel level, ServerPlayer owner, Role role,
+                                               BlockPos position, String squadId,
+                                               String entityTag, String taskId) {
         AutoGunOperator member = AutoGunOperator.create(level, role.templateId());
 
         member.moveTo(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D,
@@ -161,11 +227,16 @@ public final class RaidSquadDirector {
         for (EquipmentSlot slot : List.of(EquipmentSlot.MAINHAND, EquipmentSlot.CHEST)) {
             member.setDropChance(slot, 0.0F);
         }
-        member.addTag(ENTITY_TAG);
-        member.getPersistentData().putString(KEY_ENTITY_SQUAD, SQUAD_ID);
+        member.addTag(entityTag);
+        member.getPersistentData().putString(KEY_ENTITY_SQUAD, squadId);
         member.getPersistentData().putUUID(KEY_ENTITY_OWNER, owner.getUUID());
         member.getPersistentData().putString(KEY_ENTITY_ROLE, role.name());
-        member.setCustomName(Component.literal("ОТРЯД ALPHA // " + role.name()));
+        if (!taskId.isBlank()) {
+            member.getPersistentData().putString(ProjectYQuestDirector.QUEST_ENTITY_TASK_KEY, taskId);
+        }
+        member.setCustomName(Component.literal(
+                taskId.isBlank() ? "ОТРЯД ALPHA // " + role.name()
+                        : "ОТРЯД ЗАДАНИЯ // " + role.name()));
         member.setCustomNameVisible(false);
 
         if (!level.addFreshEntity(member)) {
@@ -307,5 +378,11 @@ public final class RaidSquadDirector {
     }
 
     private record Role(String name, String templateId, int offsetX, int offsetZ) {
+    }
+
+    public record SpawnResult(boolean ok, List<UUID> memberIds, String targetId, String message) {
+        public static SpawnResult failure(String message) {
+            return new SpawnResult(false, List.of(), "", message);
+        }
     }
 }

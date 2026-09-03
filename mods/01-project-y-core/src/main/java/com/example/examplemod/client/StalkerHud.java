@@ -18,6 +18,8 @@ import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.List;
+
 /**
  * The Project Y field HUD. All panels are drawn through Modern UI's rounded
  * geometry (ExtendedGuiGraphics) so the in-game interface matches the Modern
@@ -59,6 +61,10 @@ public final class StalkerHud {
     private static final int HUNGER = 0xFFB8954E;
     private static final int ARMOR = 0xFF728C92;
     private static final int AIR = 0xFF5A8DB8;
+    private static final int NOTIFICATION = 0xFFFFB347;
+    private static final int NOTIFICATION_HEIGHT = 36;
+    private static final int NOTIFICATION_GAP = 7;
+    private static final int NOTIFICATION_BOTTOM_GAP = 7;
     private static final int RAID_ACTIVE = 0xFFFFB347;
     private static final int RAID_SAFE = 0xFF65C178;
     private static final int RAID_CHANNEL = 0xFF69D6A1;
@@ -89,6 +95,8 @@ public final class StalkerHud {
             if (SHOW_RAID_PANEL) {
                 drawRaidPanel(graphics, modern, font, scaledWidth);
             }
+            int vitalsTop = getVitalsTop(player, scaledHeight);
+            drawTaskNotifications(graphics, modern, font, scaledWidth, vitalsTop);
             int vitalsRight = drawVitalsPanel(graphics, modern, font, player, scaledHeight);
             drawWeaponPanel(graphics, modern, font, player, vitalsRight, scaledHeight);
         } finally {
@@ -148,10 +156,8 @@ public final class StalkerHud {
         int left = 8;
         int bottom = screenHeight - 10;
         int right = left + 151;
-        // A fourth row appears only while the player is losing air, since the
-        // vanilla bubbles are suppressed with the rest of the bottom HUD.
         boolean showAir = player.getAirSupply() < player.getMaxAirSupply();
-        int top = bottom - (showAir ? 69 : 55);
+        int top = getVitalsTop(player, screenHeight);
 
         drawPanel(modern, left, top, right, bottom);
 
@@ -167,6 +173,60 @@ public final class StalkerHud {
                     left + 8, top + 51, right - 8);
         }
         return right;
+    }
+
+    private static int getVitalsTop(Player player, int screenHeight) {
+        // A fourth row appears only while the player is losing air, since the
+        // vanilla bubbles are suppressed with the rest of the bottom HUD.
+        boolean showAir = player.getAirSupply() < player.getMaxAirSupply();
+        int bottom = screenHeight - 10;
+        return bottom - (showAir ? 69 : 55);
+    }
+
+    /**
+     * Stalker-style task feedback, anchored immediately above the health panel.
+     * New cards stay at the bottom of the stack, pushing older cards upwards.
+     * It uses the same Modern UI geometry as the rest of the field HUD.
+     */
+    private static void drawTaskNotifications(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                               Font font, int screenWidth, int vitalsTop) {
+        List<TaskNotificationClient.DisplayedNotification> notifications =
+                TaskNotificationClient.notifications();
+        int stackBottom = vitalsTop - NOTIFICATION_BOTTOM_GAP;
+        for (int index = 0; index < notifications.size(); index++) {
+            TaskNotificationClient.DisplayedNotification displayed = notifications.get(index);
+            TaskNotificationClient.Notification notification = displayed.notification();
+            int stackPosition = notifications.size() - index - 1;
+            int bottom = stackBottom - stackPosition * (NOTIFICATION_HEIGHT + NOTIFICATION_GAP);
+            drawTaskNotification(graphics, modern, font, screenWidth, notification, displayed.remainingTicks(), bottom);
+        }
+    }
+
+    private static void drawTaskNotification(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                              Font font, int screenWidth,
+                                              TaskNotificationClient.Notification notification,
+                                              int remainingTicks, int bottom) {
+        float alpha = notificationAlpha(remainingTicks);
+        Component completed = notification.completedLabel();
+        Component title = notification.title();
+        Component reward = notification.rewardLabel();
+        int contentWidth = font.width(title) + font.width(reward) + 38;
+        int bannerWidth = Math.max(250, Math.max(font.width(completed) + 30, contentWidth));
+        bannerWidth = Math.min(bannerWidth, screenWidth - 16);
+        if (bannerWidth <= 0) {
+            return;
+        }
+
+        int left = 8;
+        int right = left + bannerWidth;
+        int top = bottom - NOTIFICATION_HEIGHT;
+        drawPanel(modern, left, top, right, bottom,
+                withAlpha(PANEL, alpha), withAlpha(ACCENT_GLOW, alpha));
+        modern.setColor(withAlpha(NOTIFICATION, alpha));
+        modern.fillRoundRect(left + 8, top + 8, left + 12, bottom - 8, 2.0F);
+        drawText(graphics, font, completed, left + 20, top + 6, withAlpha(ACCENT, alpha));
+        drawText(graphics, font, title, left + 20, top + 20, withAlpha(TEXT, alpha));
+        drawTextRight(graphics, font, reward, right - 10, top + 20, withAlpha(ACCENT, alpha));
     }
 
     private static void drawWeaponPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
@@ -230,9 +290,14 @@ public final class StalkerHud {
 
     /** Modern UI rounded panel with the inventory screen's accent strip. */
     private static void drawPanel(ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
-        modern.setColor(PANEL);
+        drawPanel(modern, left, top, right, bottom, PANEL, ACCENT_GLOW);
+    }
+
+    private static void drawPanel(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
+                                  int panelColor, int accentColor) {
+        modern.setColor(panelColor);
         modern.fillRoundRect(left, top, right, bottom, 5.0F);
-        modern.setColor(ACCENT_GLOW);
+        modern.setColor(accentColor);
         modern.fillRoundRect(left + 1, top + 1, right - 1, top + 3, 2.0F);
     }
 
@@ -240,9 +305,36 @@ public final class StalkerHud {
         graphics.drawString(font, Component.literal(text), x, y, color, true);
     }
 
+    private static void drawText(GuiGraphics graphics, Font font, Component text,
+                                 int x, int y, int color) {
+        graphics.drawString(font, text, x, y, color, true);
+    }
+
     private static void drawTextRight(GuiGraphics graphics, Font font, String text,
                                       int right, int y, int color) {
         drawText(graphics, font, text, right - font.width(text), y, color);
+    }
+
+    private static void drawTextRight(GuiGraphics graphics, Font font, Component text,
+                                      int right, int y, int color) {
+        drawText(graphics, font, text, right - font.width(text), y, color);
+    }
+
+    private static float notificationAlpha(int remainingTicks) {
+        if (remainingTicks >= TaskNotificationClient.DISPLAY_TICKS - TaskNotificationClient.FADE_TICKS) {
+            return clamp((TaskNotificationClient.DISPLAY_TICKS - remainingTicks)
+                    / (float) TaskNotificationClient.FADE_TICKS);
+        }
+        if (remainingTicks <= TaskNotificationClient.FADE_TICKS) {
+            return clamp(remainingTicks / (float) TaskNotificationClient.FADE_TICKS);
+        }
+        return 1.0F;
+    }
+
+    private static int withAlpha(int color, float alpha) {
+        int colorAlpha = (color >>> 24) & 0xFF;
+        int blendedAlpha = Math.round(colorAlpha * clamp(alpha));
+        return (blendedAlpha << 24) | (color & 0x00FFFFFF);
     }
 
     private static String formatRaidTime(int totalSeconds) {

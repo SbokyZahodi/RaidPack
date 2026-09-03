@@ -155,6 +155,13 @@ public final class ProjectYPdaScreen extends Screen {
             activeTab = Tab.TASKS;
             return true;
         }
+        if (keyCode == GLFW.GLFW_KEY_ENTER && activeTab == Tab.TASKS) {
+            ProjectYPdaPrototypeData.Task task = ProjectYPdaPrototypeData.TASKS.get(selectedTask);
+            if (!PdaClient.isTaskActive(task.id())) {
+                PdaClient.requestStartTask(task.id());
+            }
+            return true;
+        }
 
         if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) {
             int direction = keyCode == GLFW.GLFW_KEY_DOWN ? 1 : -1;
@@ -244,6 +251,8 @@ public final class ProjectYPdaScreen extends Screen {
                     top + CONTACT_ROW_HEIGHT - 1, selected ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
             drawText(graphics, Component.literal(String.format("%02d", index + 1)),
                     CONTACTS_LEFT + 24, top + 12, selected ? COLOR_ACCENT : COLOR_DIM, 8);
+            drawContactIcon(graphics, contact.icon(), CONTACTS_LEFT + 44, top + 28,
+                    selected ? COLOR_ACCENT : COLOR_MUTED);
             drawText(graphics, contact.name(), CONTACTS_LEFT + 58, top + 9,
                     selected ? COLOR_TEXT : COLOR_MUTED, 11);
             drawText(graphics, contact.role(), CONTACTS_LEFT + 58, top + 28, COLOR_DIM, 7);
@@ -262,6 +271,11 @@ public final class ProjectYPdaScreen extends Screen {
                 DETAIL_LEFT + 20, CONTENT_TOP + 121, COLOR_DIM, 7);
         drawText(graphics, contact.status(), DETAIL_LEFT + 20, CONTENT_TOP + 139,
                 COLOR_GREEN, 9);
+        drawText(graphics, Component.translatable("pda.examplemod.contact.reputation"),
+                DETAIL_LEFT + 20, CONTENT_TOP + 158, COLOR_DIM, 7);
+        drawText(graphics, Component.translatable("pda.examplemod.contact.reputation.value",
+                        PdaClient.reputationFor(contact.traderIndex())), DETAIL_LEFT + 126,
+                CONTENT_TOP + 156, COLOR_ACCENT, 9);
 
         drawPanel(graphics, modern, DETAIL_LEFT + 20, CONTENT_TOP + 178,
                 DETAIL_RIGHT - 20, CONTENT_BOTTOM - 20);
@@ -305,7 +319,7 @@ public final class ProjectYPdaScreen extends Screen {
                     TASK_LIST_LEFT + 24, top + 12, selected ? COLOR_ACCENT : COLOR_DIM, 8);
             drawText(graphics, task.title(), TASK_LIST_LEFT + 58, top + 9,
                     selected ? COLOR_TEXT : COLOR_MUTED, 10);
-            drawText(graphics, task.status(), TASK_LIST_LEFT + 58, top + 29, COLOR_DIM, 7);
+            drawText(graphics, taskStatus(task), TASK_LIST_LEFT + 58, top + 29, COLOR_DIM, 7);
         }
 
         ProjectYPdaPrototypeData.Task task = ProjectYPdaPrototypeData.TASKS.get(selectedTask);
@@ -317,19 +331,32 @@ public final class ProjectYPdaScreen extends Screen {
                 CONTENT_TOP + 81, COLOR_ACCENT_SOFT);
         drawText(graphics, Component.translatable("pda.examplemod.task.status_label"),
                 TASK_DETAIL_LEFT + 20, CONTENT_TOP + 99, COLOR_DIM, 7);
-        drawText(graphics, task.status(), TASK_DETAIL_LEFT + 20, CONTENT_TOP + 116,
+        drawText(graphics, taskStatus(task), TASK_DETAIL_LEFT + 20, CONTENT_TOP + 116,
                 COLOR_GREEN, 9);
         drawText(graphics, Component.translatable("pda.examplemod.task.objective_label"),
                 TASK_DETAIL_LEFT + 20, CONTENT_TOP + 151, COLOR_DIM, 7);
         drawWrappedText(graphics, task.description(), TASK_DETAIL_LEFT + 20, CONTENT_TOP + 169,
                 DETAIL_RIGHT - 20, COLOR_MUTED, 9, 14);
+        drawText(graphics, Component.translatable("pda.examplemod.task.reward_label"),
+                TASK_DETAIL_LEFT + 20, CONTENT_TOP + 203, COLOR_DIM, 7);
+        drawText(graphics, Component.translatable("pda.examplemod.task.reward",
+                        task.reputationReward(), task.moneyReward()), TASK_DETAIL_LEFT + 20,
+                CONTENT_TOP + 219,
+                COLOR_ACCENT, 9);
 
         drawPanel(graphics, modern, TASK_DETAIL_LEFT + 20, CONTENT_TOP + 239,
                 DETAIL_RIGHT - 20, CONTENT_BOTTOM - 20);
         drawText(graphics, Component.translatable("pda.examplemod.task.note_title"),
                 TASK_DETAIL_LEFT + 36, CONTENT_TOP + 256, COLOR_TEXT, 9);
-        drawText(graphics, Component.translatable("pda.examplemod.task.note"),
+        drawText(graphics, taskNote(task),
                 TASK_DETAIL_LEFT + 36, CONTENT_TOP + 280, COLOR_ACCENT, 8);
+        if (PdaClient.isTaskActive(task.id())) {
+            drawText(graphics, Component.translatable("pda.examplemod.task.target",
+                            PdaClient.taskTarget(task.id())),
+                    TASK_DETAIL_LEFT + 36, CONTENT_TOP + 301, COLOR_MUTED, 8);
+            drawText(graphics, progressText(task),
+                    TASK_DETAIL_LEFT + 36, CONTENT_TOP + 320, COLOR_GREEN, 8);
+        }
     }
 
     private void drawFooter(GuiGraphics graphics) {
@@ -339,6 +366,71 @@ public final class ProjectYPdaScreen extends Screen {
                 SHELL_LEFT + 37, SHELL_BOTTOM - 21, COLOR_MUTED, 7);
         drawText(graphics, Component.translatable("pda.examplemod.footer.tabs"),
                 SHELL_RIGHT - 270, SHELL_BOTTOM - 21, COLOR_DIM, 7);
+    }
+
+    private void drawContactIcon(GuiGraphics graphics, ProjectYPdaPrototypeData.ContactIcon icon,
+                                 int centerX, int centerY, int color) {
+        graphics.fill(centerX - 11, centerY - 11, centerX + 11, centerY + 11, 0x4A32403B);
+        switch (icon) {
+            case COIN -> {
+                graphics.fill(centerX - 4, centerY - 8, centerX + 4, centerY - 6, color);
+                graphics.fill(centerX - 6, centerY - 6, centerX + 6, centerY + 6, color);
+                graphics.fill(centerX - 4, centerY + 6, centerX + 4, centerY + 8, color);
+                graphics.fill(centerX - 1, centerY - 4, centerX + 2, centerY + 4, 0xFF5B4530);
+            }
+            case CRATE -> {
+                strokeRect(graphics, centerX - 7, centerY - 7, centerX + 7, centerY + 7, color);
+                graphics.fill(centerX - 1, centerY - 6, centerX + 1, centerY + 6, color);
+                graphics.fill(centerX - 6, centerY - 1, centerX + 6, centerY + 1, color);
+            }
+            case BARS -> {
+                graphics.fill(centerX - 7, centerY + 4, centerX - 3, centerY + 7, color);
+                graphics.fill(centerX - 1, centerY - 1, centerX + 3, centerY + 7, color);
+                graphics.fill(centerX + 5, centerY - 7, centerX + 9, centerY + 7, color);
+                graphics.fill(centerX - 7, centerY - 8, centerX + 2, centerY - 6, color);
+            }
+            case COMPASS -> {
+                graphics.fill(centerX - 1, centerY - 8, centerX + 1, centerY + 8, color);
+                graphics.fill(centerX - 8, centerY - 1, centerX + 8, centerY + 1, color);
+                graphics.fill(centerX - 5, centerY - 5, centerX - 2, centerY - 2, color);
+                graphics.fill(centerX + 2, centerY + 2, centerX + 5, centerY + 5, color);
+            }
+            case BIRD -> {
+                graphics.fill(centerX - 7, centerY - 1, centerX + 5, centerY + 5, color);
+                graphics.fill(centerX - 2, centerY - 5, centerX + 4, centerY + 1, color);
+                graphics.fill(centerX + 5, centerY - 1, centerX + 9, centerY + 1, color);
+                graphics.fill(centerX - 9, centerY - 5, centerX - 5, centerY + 1, color);
+                graphics.fill(centerX + 1, centerY - 3, centerX + 3, centerY - 1, 0xFF171D20);
+            }
+        }
+    }
+
+    private void strokeRect(GuiGraphics graphics, int left, int top, int right, int bottom, int color) {
+        graphics.fill(left, top, right, top + 2, color);
+        graphics.fill(left, bottom - 2, right, bottom, color);
+        graphics.fill(left, top, left + 2, bottom, color);
+        graphics.fill(right - 2, top, right, bottom, color);
+    }
+
+    private Component taskStatus(ProjectYPdaPrototypeData.Task task) {
+        return PdaClient.isTaskActive(task.id())
+                ? Component.translatable("pda.examplemod.task.active") : task.status();
+    }
+
+    private Component taskNote(ProjectYPdaPrototypeData.Task task) {
+        return PdaClient.isTaskActive(task.id())
+                ? Component.translatable("pda.examplemod.task.accepted_note")
+                : Component.translatable("pda.examplemod.task.note");
+    }
+
+    private Component progressText(ProjectYPdaPrototypeData.Task task) {
+        int progress = PdaClient.taskProgress(task.id());
+        int required = PdaClient.taskRequired(task.id());
+        if (task.type() == com.example.examplemod.pda.ProjectYPdaCatalog.Type.TERRITORY_CHECK) {
+            progress /= 20;
+            required = Math.max(1, required / 20);
+        }
+        return Component.translatable("pda.examplemod.task.progress", progress, required);
     }
 
     private void drawPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,

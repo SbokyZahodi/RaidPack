@@ -9,7 +9,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -52,6 +52,18 @@ public final class ModNetworking {
                 DeleteZoneObjectPacket::encode, DeleteZoneObjectPacket::decode, DeleteZoneObjectPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, SyncRaidHudPacket.class,
                 SyncRaidHudPacket::encode, SyncRaidHudPacket::decode, SyncRaidHudPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncPdaReputationPacket.class,
+                SyncPdaReputationPacket::encode, SyncPdaReputationPacket::decode,
+                SyncPdaReputationPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, StartPdaTaskPacket.class,
+                StartPdaTaskPacket::encode, StartPdaTaskPacket::decode,
+                StartPdaTaskPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncTaskNotificationPacket.class,
+                SyncTaskNotificationPacket::encode, SyncTaskNotificationPacket::decode,
+                SyncTaskNotificationPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, ShowNotificationPacket.class,
+                ShowNotificationPacket::encode, ShowNotificationPacket::decode,
+                ShowNotificationPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, TransferInventoryItemPacket.class,
                 TransferInventoryItemPacket::encode, TransferInventoryItemPacket::decode,
                 TransferInventoryItemPacket::handle);
