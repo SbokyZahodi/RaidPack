@@ -61,6 +61,16 @@ $env:PROJECT_Y_PRISM_INSTANCE = 'C:\path\to\PrismLauncher\instances\Project Y - 
 powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/verify-project.ps1
 ```
 
+## Карта и версии зон
+
+Исходник зон текущей карты находится в
+[`maps/stalwar-1.20.1/zones/project_y_zones.json`](maps/stalwar-1.20.1/zones/project_y_zones.json).
+Полный сохранённый мир не хранится в истории Git: его контрольные снимки
+создаются скриптом `_dev/tools/export-map-version.ps1` и прикрепляются к
+GitHub Release. Подробные правила commit, tag и восстановления находятся в
+[`maps/README.md`](maps/README.md) и разделе 6
+[`PROJECT_RULES.md`](PROJECT_RULES.md).
+
 ## Что собирается
 
 Сейчас ForgeGradle собирает единый jar `examplemod` из следующих доменов:
@@ -93,5 +103,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/verify-project.ps
 
 - `mods/` — исходники и runtime-ресурсы собственных модов;
 - `_dev/` — Gradle wrapper, скрипты, документация и переносимые overrides;
+- `maps/` — версии карт, исходники зон и правила снимков мира;
 - `PROJECT_DESCRIPTION.md` — описание направления проекта;
 - `PROJECT_RULES.md` — обязательные правила разработки и проверки.
