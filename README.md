@@ -66,8 +66,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/verify-project.ps
 Исходник зон текущей карты находится в
 [`maps/stalwar-1.20.1/zones/project_y_zones.json`](maps/stalwar-1.20.1/zones/project_y_zones.json).
 Полный сохранённый мир не хранится в истории Git: его контрольные снимки
-создаются скриптом `_dev/tools/export-map-version.ps1` и прикрепляются к
-GitHub Release. Подробные правила commit, tag и восстановления находятся в
+создаются скриптом `_dev/tools/export-map-version.ps1` и публикуются отдельно.
+Архив карты `StalWar-1.20.1` версии `v0.1.0` находится на
+[Яндекс.Диске](https://disk.yandex.ru/d/r5kWR5ro-W7tVA). Подробные правила commit,
+tag и восстановления находятся в
 [`maps/README.md`](maps/README.md) и разделе 6
 [`PROJECT_RULES.md`](PROJECT_RULES.md).
 
