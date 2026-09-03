@@ -12,7 +12,7 @@
     "sha256": "d73712db48e9a9b381ceaa834b1970ad6eea14f323b2b0298344527ce89699a4"
   },
   "snapshot": {
-    "releaseTag": "map-stalwar-v0.1.0",
+    "releaseTag": "map-stalwar-1.20.1-v0.1.0",
     "assetPattern": "stalwar-1.20.1-v0.1.0.7z.???",
     "status": "zone-source-prepared; world-archive-not-exported"
   },

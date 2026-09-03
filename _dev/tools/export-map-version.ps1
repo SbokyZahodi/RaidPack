@@ -56,18 +56,21 @@ $zoneHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $canonicalZones).Hash.T
 
 $manifestPath = Join-Path $mapRoot 'manifest.json'
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+$worldName = [string]$manifest.worldName
+if ([string]::IsNullOrWhiteSpace($worldName)) {
+    throw "В manifest.json не указано worldName: $manifestPath"
+}
 $manifest.zones.sha256 = $zoneHash
-$manifest.snapshot.releaseTag = "map-stalwar-v$Version"
-$manifest.snapshot.assetPattern = "stalwar-1.20.1-v$Version.7z.???"
-$manifest.snapshot.status = 'world-archive-exported'
-$manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+$assetBaseName = "$MapId-v$Version"
+$manifest.snapshot.releaseTag = "map-$MapId-v$Version"
+$manifest.snapshot.assetPattern = "$assetBaseName.7z.???"
 
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $repoRoot "maps\_releases\$MapId\$Version"
 }
 $output = [System.IO.Path]::GetFullPath($OutputDirectory)
 $staging = Join-Path ([System.IO.Path]::GetTempPath()) "project-y-map-$MapId-$Version-$([guid]::NewGuid().ToString('N'))"
-$stagingWorld = Join-Path $staging 'StalWar-1.20.1'
+$stagingWorld = Join-Path $staging $worldName
 
 New-Item -ItemType Directory -Force -Path $stagingWorld, $output | Out-Null
 try {
@@ -108,19 +111,22 @@ try {
         throw 'Не найден 7-Zip (7z.exe). Установи 7-Zip и повтори экспорт.'
     }
 
-    $archivePrefix = Join-Path $output "stalwar-1.20.1-v$Version.7z"
+    $archivePrefix = Join-Path $output "$assetBaseName.7z"
     & $sevenZip a -t7z '-mx=3' '-v1500m' $archivePrefix $stagingWorld
     if ($LASTEXITCODE -ne 0) {
         throw "7-Zip завершился с кодом $LASTEXITCODE"
     }
 
     $checksums = Join-Path $output 'SHA256SUMS.txt'
-    Get-ChildItem -LiteralPath $output -File -Filter "stalwar-1.20.1-v$Version.7z.*" |
+    Get-ChildItem -LiteralPath $output -File -Filter "$assetBaseName.7z.*" |
         Sort-Object Name |
         ForEach-Object {
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
             "$hash  $($_.Name)"
         } | Set-Content -LiteralPath $checksums -Encoding ascii
+
+    $manifest.snapshot.status = 'world-archive-exported'
+    $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding utf8
 
     Write-Output "Канонические зоны: $canonicalZones"
     Write-Output "Архивные части: $output"

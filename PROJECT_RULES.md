@@ -120,7 +120,8 @@ Map docs: <что изменилось в инструкции или manifest>
 - `PATCH` — исправление координат, подписи, типа зоны, мелкий фикс карты.
 
 Для каждого опубликованного снимка создавай tag вида
-`map-stalwar-vMAJOR.MINOR.PATCH`, например `map-stalwar-v0.1.0`. В описании
+`map-stalwar-1.20.1-vMAJOR.MINOR.PATCH`, например
+`map-stalwar-1.20.1-v0.1.0`. В описании
 Release укажи commit кода, commit зон, Minecraft/Forge и список архивных
 частей.
 
@@ -137,7 +138,7 @@ git diff -- maps/
 git add maps/
 git diff --cached --check
 git commit -m "Map: publish StalWar 0.1.0 snapshot"
-git tag map-stalwar-v0.1.0
+git tag map-stalwar-1.20.1-v0.1.0
 git push origin main --tags
 ```
 
