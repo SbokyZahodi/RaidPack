@@ -1,0 +1,36 @@
+# IDE files
+bin/
+*.launch
+.settings/
+.metadata/
+.classpath
+out/
+*.ipr
+*.iws
+*.iml
+.idea/
+
+# Gradle and ForgeGradle output
+**/build/
+**/.gradle/
+_dev/run/
+_dev/run-data/
+_dev/mcmodsrepo/
+
+# Local/generated asset output
+_dev/assets-source/exports/
+_dev/modpack/instance-dumps/
+_dev/reports/
+
+# Local launchers and machine-specific settings
+*.lnk
+.env
+.env.*
+
+# Python/Node caches
+__pycache__/
+*.py[cod]
+node_modules/
+
+# Forge MDK leftovers
+forge*changelog.txt

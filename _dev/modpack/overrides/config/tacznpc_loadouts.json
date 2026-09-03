@@ -1,0 +1,18 @@
+{
+  "project_y_raid": {
+    "aligned": [
+      "project_y_raid"
+    ],
+    "opposed": [
+      "players"
+    ],
+    "names": [
+      "Рейдовый стрелок"
+    ],
+    "chestplate": "examplemod:legacy_armor_seva",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "tacznpcs:entity/illager1.png"
+    }
+  }
+}

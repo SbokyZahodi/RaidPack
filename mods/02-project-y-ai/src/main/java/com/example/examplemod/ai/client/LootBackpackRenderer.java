@@ -1,0 +1,41 @@
+package com.example.examplemod.ai.client;
+
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.LootBackpackEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+
+/** Renders the OFT Legacy ground backpack model through the normal item pipeline. */
+public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntity> {
+    public LootBackpackRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        shadowRadius = 0.35F;
+    }
+
+    @Override
+    public void render(LootBackpackEntity entity, float entityYaw, float partialTick,
+                       PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        pose.pushPose();
+        pose.translate(0.0D, 0.18D, 0.0D);
+        pose.scale(1.45F, 1.45F, 1.45F);
+        Minecraft.getInstance().getItemRenderer().renderStatic(
+                new ItemStack(ExampleMod.LOOT_BACKPACK_ITEM.get()), ItemDisplayContext.GROUND,
+                LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, pose, buffers, entity.level(), entity.getId());
+        pose.popPose();
+        super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
+    }
+
+    @Override
+    public ResourceLocation getTextureLocation(LootBackpackEntity entity) {
+        return new ResourceLocation(ExampleMod.MODID, "textures/item/loot_backpack.png");
+    }
+}

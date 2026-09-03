@@ -1,0 +1,196 @@
+package com.example.examplemod.compat.journeymap;
+
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.client.ZoneEditorClient;
+import com.example.examplemod.client.ZoneRegionClientCache;
+import com.example.examplemod.region.ZoneRegion;
+import com.mojang.logging.LogUtils;
+import journeymap.api.v2.client.IClientAPI;
+import journeymap.api.v2.client.IClientPlugin;
+import journeymap.api.v2.client.display.DisplayType;
+import journeymap.api.v2.client.display.PolygonOverlay;
+import journeymap.api.v2.client.event.FullscreenDisplayEvent;
+import journeymap.api.v2.client.event.MappingEvent;
+import journeymap.api.v2.client.event.PopupMenuEvent;
+import journeymap.api.v2.client.fullscreen.ModPopupMenu;
+import journeymap.api.v2.client.model.MapPolygon;
+import journeymap.api.v2.client.model.MapPolygonWithHoles;
+import journeymap.api.v2.client.model.ShapeProperties;
+import journeymap.api.v2.client.model.TextProperties;
+import journeymap.api.v2.client.util.PolygonHelper;
+import journeymap.api.v2.common.event.ClientEventRegistry;
+import journeymap.api.v2.common.event.FullscreenEventRegistry;
+import journeymap.api.v2.common.JourneyMapPlugin;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import org.slf4j.Logger;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Optional JourneyMap API v2 read-only overlay for Project Y objects. */
+@JourneyMapPlugin(apiVersion = "2.0.0")
+public final class ProjectYJourneyMapPlugin implements IClientPlugin {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String OVERLAY_GROUP = "Project Y zones";
+    private static final ResourceLocation MAP_ICON = new ResourceLocation("minecraft", "textures/item/map.png");
+
+    private IClientAPI journeyMap;
+
+    @Override
+    public void initialize(IClientAPI api) {
+        journeyMap = api;
+        ZoneRegionClientCache.addListener(this::refreshOverlays);
+        ClientEventRegistry.MAPPING_EVENT.subscribe(ExampleMod.MODID, this::onMapping);
+        FullscreenEventRegistry.ADDON_BUTTON_DISPLAY_EVENT.subscribe(ExampleMod.MODID, this::addEditorButton);
+        FullscreenEventRegistry.FULLSCREEN_POPUP_MENU_EVENT.subscribe(ExampleMod.MODID, this::addPopupItem);
+        refreshOverlays();
+        LOGGER.info("Project Y JourneyMap read-only overlay initialized");
+    }
+
+    @Override
+    public String getModId() {
+        return ExampleMod.MODID;
+    }
+
+    private void onMapping(MappingEvent event) {
+        if (event.getStage() == MappingEvent.Stage.MAPPING_STARTED) {
+            refreshOverlays();
+        } else if (journeyMap != null) {
+            journeyMap.removeAll(ExampleMod.MODID);
+        }
+    }
+
+    private void addEditorButton(FullscreenDisplayEvent.AddonButtonDisplayEvent event) {
+        event.getThemeButtonDisplay().addThemeButton(
+                ExampleMod.MODID,
+                "Project Y: зоны",
+                MAP_ICON,
+                button -> ZoneEditorClient.open());
+    }
+
+    private void addPopupItem(PopupMenuEvent.FullscreenPopupMenuEvent event) {
+        ModPopupMenu menu = event.getPopupMenu();
+        menu.addMenuItem("Открыть редактор зон Project Y", ignored -> ZoneEditorClient.open());
+    }
+
+    private void refreshOverlays() {
+        if (journeyMap == null) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || !journeyMap.playerAccepts(ExampleMod.MODID, DisplayType.Polygon)) {
+            journeyMap.removeAll(ExampleMod.MODID);
+            return;
+        }
+
+        ResourceKey<Level> dimension = minecraft.level.dimension();
+        String dimensionId = dimension.location().toString();
+        int mapY = minecraft.player == null ? 70 : minecraft.player.blockPosition().getY();
+        journeyMap.removeAll(ExampleMod.MODID);
+
+        for (ZoneRegion region : ZoneRegionClientCache.getRegions()) {
+            if (!region.dimensionId().equals(dimensionId)) {
+                continue;
+            }
+            List<PolygonOverlay> overlays = createOverlays(region, dimension, mapY);
+            for (PolygonOverlay overlay : overlays) {
+                try {
+                    journeyMap.show(overlay);
+                } catch (Exception exception) {
+                    LOGGER.warn("Unable to show Project Y zone {} in JourneyMap", region.id(), exception);
+                }
+            }
+        }
+    }
+
+    private static List<PolygonOverlay> createOverlays(ZoneRegion region, ResourceKey<Level> dimension, int mapY) {
+        ShapeProperties shape = new ShapeProperties()
+                .setStrokeWidth(2.0f)
+                .setStrokeColor(colorFor(region.type()))
+                .setStrokeOpacity(0.9f)
+                .setFillColor(colorFor(region.type()))
+                .setFillOpacity(0.28f);
+        TextProperties text = new TextProperties()
+                .setColor(colorFor(region.type()))
+                .setBackgroundColor(0x101820)
+                .setOpacity(1.0f)
+                .setBackgroundOpacity(0.78f)
+                .setFontShadow(true)
+                .setMinZoom(1);
+        List<MapPolygonWithHoles> polygons = new ArrayList<>();
+        if (region.shape() == ZoneRegion.Shape.CHUNKS) {
+            List<ChunkPos> chunks = region.chunks().stream().map(ChunkPos::new).toList();
+            return createChunkOverlays(region.id(), region.type(), dimension, mapY, chunks);
+        } else if (region.shape() == ZoneRegion.Shape.POLYGON) {
+            polygons.add(new MapPolygonWithHoles(new MapPolygon(region.polygon()), List.of()));
+        } else {
+            polygons.add(new MapPolygonWithHoles(
+                    PolygonHelper.createBlockRect(region.min(), region.max()), List.of()));
+        }
+
+        List<PolygonOverlay> overlays = new ArrayList<>(polygons.size());
+        for (MapPolygonWithHoles polygon : polygons) {
+            PolygonOverlay overlay = new PolygonOverlay(
+                    ExampleMod.MODID, dimension, shape, polygon);
+            overlay.setOverlayGroupName(OVERLAY_GROUP);
+            overlay.setTitle("Project Y zone");
+            overlay.setLabel(region.id() + " [" + region.type() + "]");
+            overlay.setTextProperties(text);
+            overlay.setDisplayOrder(100);
+            overlays.add(overlay);
+        }
+        return overlays;
+    }
+
+    private static List<PolygonOverlay> createChunkOverlays(
+            String id,
+            String type,
+            ResourceKey<Level> dimension,
+            int mapY,
+            List<ChunkPos> chunks) {
+        ShapeProperties shape = new ShapeProperties()
+                .setStrokeWidth(2.0f)
+                .setStrokeColor(colorFor(type))
+                .setStrokeOpacity(0.9f)
+                .setFillColor(colorFor(type))
+                .setFillOpacity(0.28f);
+        TextProperties text = new TextProperties()
+                .setColor(colorFor(type))
+                .setBackgroundColor(0x101820)
+                .setOpacity(1.0f)
+                .setBackgroundOpacity(0.78f)
+                .setFontShadow(true)
+                .setMinZoom(1);
+        List<PolygonOverlay> overlays = new ArrayList<>();
+        int index = 0;
+        for (MapPolygonWithHoles polygon : PolygonHelper.createChunksPolygon(chunks, mapY)) {
+            PolygonOverlay overlay = new PolygonOverlay(
+                    ExampleMod.MODID, dimension, shape, polygon);
+            overlay.setOverlayGroupName(OVERLAY_GROUP);
+            overlay.setTitle("Project Y zone");
+            overlay.setLabel(id + " [" + type + "]");
+            overlay.setTextProperties(text);
+            overlay.setDisplayOrder(100);
+            overlays.add(overlay);
+            index++;
+        }
+        return overlays;
+    }
+
+    private static int colorFor(String type) {
+        return switch (type.toLowerCase(java.util.Locale.ROOT)) {
+            case "safe" -> 0x34C759;
+            case "spawn" -> 0x4EA1FF;
+            case "extraction" -> 0xFF8C42;
+            case "loot" -> 0xF5C542;
+            case "anomaly" -> 0xBF5AF2;
+            case "quest" -> 0x35D0BA;
+            case "raid" -> 0xF06464;
+            default -> 0xFFFFFF;
+        };
+    }
+}

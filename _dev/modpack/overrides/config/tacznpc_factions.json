@@ -1,0 +1,16 @@
+{
+  "players": [
+    "minecraft:player"
+  ],
+  "project_y_raid": [
+    "tacznpcs:npc"
+  ],
+  "illagers": [
+    "minecraft:pillager",
+    "minecraft:evoker",
+    "minecraft:vindicator",
+    "minecraft:illusioner",
+    "minecraft:ravager",
+    "minecraft:vex"
+  ]
+}

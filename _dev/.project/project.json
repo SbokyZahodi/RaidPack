@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "project_y",
+    "name": "Project Y",
+    "theme": "S.T.A.L.K.E.R.-inspired Minecraft extraction shooter"
+  },
+  "game": {
+    "minecraftVersion": "1.20.1",
+    "loader": "Forge",
+    "javaVersion": "17",
+    "prismLauncher": "Prism Launcher",
+    "instance": {
+      "name": "Project Y - TaCZ",
+      "path": "%APPDATA%/PrismLauncher/instances/Project Y - TaCZ",
+      "runtimeForgeVersion": "47.4.10"
+    },
+    "launch": {
+      "policy": "shortcut-only",
+      "shortcut": "../Project Y - TaCZ.lnk",
+      "launcherArguments": "--launch Project Y - TaCZ"
+    }
+  },
+  "workflow": {
+    "buildCommand": "build-mod.bat",
+    "verificationCommand": "powershell -NoProfile -ExecutionPolicy Bypass -File tools\\verify-project.ps1",
+    "gradleDevRuntime": "run",
+    "prismInstanceIsExternal": true,
+    "customModsRoot": "../mods",
+    "activeCustomMod": "../mods/01-project-y-core"
+  }
+}

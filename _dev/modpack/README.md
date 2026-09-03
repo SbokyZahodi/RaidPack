@@ -1,0 +1,13 @@
+# Modpack workspace
+
+`_dev/modpack/` содержит переносимую часть конфигурации сборки, а не живую копию Prism Launcher instance.
+
+Размещай здесь:
+
+- `overrides/config/` — конфиги, которые должны поставляться с проектом;
+- `overrides/defaultconfigs/` — дефолтные конфиги;
+- `overrides/resourcepacks/` — проектные resource packs;
+- `overrides/shaderpacks/` — выбранные shader packs или их manifest;
+- `catalog/` — список модов, версии, назначение и обязательность.
+
+Не складывай сюда `saves/`, `logs/`, `crash-reports/`, кэш Prism или пользовательские настройки. Live-данные находятся во внешнем instance `Project Y - TaCZ`.

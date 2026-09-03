@@ -1,0 +1,92 @@
+package com.example.examplemod.region;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+
+/** Persistent, server-authoritative storage for Project Y regions. */
+public final class ZoneRegionStore extends SavedData {
+    private static final String DATA_NAME = "project_y_regions";
+    private static final String REGIONS_KEY = "regions";
+
+    private final Map<String, ZoneRegion> regions = new LinkedHashMap<>();
+
+    public static ZoneRegionStore get(ServerLevel level) {
+        // Regions are global to the save, so all dimensions use Overworld data storage.
+        return level.getServer().overworld().getDataStorage()
+                .computeIfAbsent(ZoneRegionStore::load, ZoneRegionStore::new, DATA_NAME);
+    }
+
+    public static ZoneRegionStore load(CompoundTag tag) {
+        ZoneRegionStore store = new ZoneRegionStore();
+        ListTag regionTags = tag.getList(REGIONS_KEY, Tag.TAG_COMPOUND);
+        for (Tag regionTag : regionTags) {
+            try {
+                ZoneRegion region = ZoneRegion.load((CompoundTag) regionTag);
+                store.regions.put(normalizeId(region.id()), region);
+            } catch (RuntimeException ignored) {
+                // Ignore one malformed entry and keep the rest of the save usable.
+            }
+        }
+        return store;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        ListTag regionTags = new ListTag();
+        for (ZoneRegion region : regions.values()) {
+            regionTags.add(region.save());
+        }
+        tag.put(REGIONS_KEY, regionTags);
+        return tag;
+    }
+
+    public Optional<ZoneRegion> find(String id) {
+        return Optional.ofNullable(regions.get(normalizeId(id)));
+    }
+
+    public Collection<ZoneRegion> all() {
+        return Collections.unmodifiableCollection(regions.values());
+    }
+
+    public List<ZoneRegion> findContaining(ServerLevel level, BlockPos position) {
+        String dimensionId = level.dimension().location().toString();
+        List<ZoneRegion> result = new ArrayList<>();
+        for (ZoneRegion region : regions.values()) {
+            if (region.contains(dimensionId, position)) {
+                result.add(region);
+            }
+        }
+        return result;
+    }
+
+    public void put(ZoneRegion region) {
+        regions.put(normalizeId(region.id()), region);
+        setDirty();
+    }
+
+    public boolean remove(String id) {
+        ZoneRegion removed = regions.remove(normalizeId(id));
+        if (removed != null) {
+            setDirty();
+            return true;
+        }
+        return false;
+    }
+
+    private static String normalizeId(String id) {
+        return id.toLowerCase(Locale.ROOT);
+    }
+}

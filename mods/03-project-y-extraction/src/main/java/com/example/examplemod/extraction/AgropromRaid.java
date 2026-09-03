@@ -1,0 +1,589 @@
+package com.example.examplemod.extraction;
+
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.inventory.ProjectYCurrency;
+import com.example.examplemod.inventory.ProjectYInventoryLayout;
+import com.example.examplemod.inventory.ProjectYInventoryMenu;
+import com.example.examplemod.inventory.ProjectYWeaponLoadout;
+import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.SyncRaidHudPacket;
+import com.example.examplemod.region.ZoneAnnotationStore;
+import com.example.examplemod.region.ZoneMarker;
+import com.example.examplemod.region.ZonePoint;
+import com.example.examplemod.region.ZoneRegion;
+import com.example.examplemod.region.ZoneRegionStore;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.NetworkHooks;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Small, server-authoritative extraction loop for the Agroprom prototype.
+ *
+ * <p>Core owns zone geometry. This class only references named regions and
+ * points, then applies raid rules to them. It intentionally uses player
+ * persistent data for the first playable slice; this keeps the state durable
+ * across save/reload without coupling the prototype to the unfinished
+ * inventory system.</p>
+ */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class AgropromRaid {
+    public static final String RAID_ID = "agroprom_demo";
+    public static final String SAFE_ZONE_ID = "safe_zone";
+    public static final String ENTRY_POINT_ID = "raid_spawn_north";
+    public static final String RAID_BOUNDARY_ID = "raid_boundary";
+
+    private static final String KEY_ACTIVE = "project_y_raid_active";
+    private static final String KEY_RAID_ID = "project_y_raid_id";
+    private static final String KEY_DEADLINE = "project_y_raid_deadline";
+    private static final String KEY_CHANNEL_END = "project_y_raid_channel_end";
+    private static final String KEY_CHANNEL_EXIT = "project_y_raid_channel_exit";
+    private static final String KEY_BASE_X = "project_y_raid_base_x";
+    private static final String KEY_BASE_Y = "project_y_raid_base_y";
+    private static final String KEY_BASE_Z = "project_y_raid_base_z";
+    private static final String KEY_BASE_YAW = "project_y_raid_base_yaw";
+    private static final String KEY_BASE_PITCH = "project_y_raid_base_pitch";
+    private static final String KEY_BASE_DIMENSION = "project_y_raid_base_dimension";
+    private static final String KEY_PENDING_RETURN = "project_y_raid_pending_return";
+    private static final String KEY_RESULT = "project_y_raid_result";
+    private static final String KEY_LAST_STATUS_TICK = "project_y_raid_last_status_tick";
+    private static final String KEY_LAST_BOUNDARY_WARNING = "project_y_raid_last_boundary_warning";
+    private static final String KEY_LOOT_CACHE = "project_y_loot_cache";
+
+    private static final long RAID_DURATION_TICKS = 15L * 60L * 20L;
+    private static final long EXTRACTION_CHANNEL_TICKS = 8L * 20L;
+    private static final List<Exit> EXITS = List.of(
+            new Exit("north", "exfil_north", "exfil_north_marker"),
+            new Exit("west", "exfil_west", "exfil_west_marker"));
+
+    private AgropromRaid() {
+    }
+
+    public static StartResult start(ServerPlayer player) {
+        if (isActive(player)) {
+            return StartResult.failure("Вы уже находитесь в рейде.");
+        }
+
+        ServerLevel level = player.serverLevel();
+        String dimensionId = dimensionId(level);
+        ZoneRegionStore regions = ZoneRegionStore.get(level);
+        ZoneAnnotationStore annotations = ZoneAnnotationStore.get(level);
+
+        ZoneRegion safeZone = regions.find(SAFE_ZONE_ID).orElse(null);
+        if (safeZone == null) {
+            return StartResult.failure("Не найдена сейв-зона '" + SAFE_ZONE_ID
+                    + "'. Выполните /projecty zones import.");
+        }
+        if (!safeZone.contains(dimensionId, player.blockPosition())) {
+            return StartResult.failure("Начать рейд можно только из сейв-зоны Агропрома.");
+        }
+
+        ZoneRegion raidBoundary = regions.find(RAID_BOUNDARY_ID).orElse(null);
+        if (raidBoundary == null) {
+            return StartResult.failure("Не найдена граница рейда '" + RAID_BOUNDARY_ID
+                    + "'. Нарисуйте её контур в Zone Studio и выполните /projecty zones import.");
+        }
+
+        ZonePoint entry = annotations.findPoint(ENTRY_POINT_ID).orElse(null);
+        if (entry == null) {
+            return StartResult.failure("Не найдена точка входа '" + ENTRY_POINT_ID
+                    + "'. Выполните /projecty zones import.");
+        }
+        if (!entry.dimensionId().equals(dimensionId)) {
+            return StartResult.failure("Точка входа находится в другом измерении.");
+        }
+        if (!raidBoundary.containsHorizontal(dimensionId, entry.position())) {
+            return StartResult.failure("Точка входа находится за пределами границы рейда.");
+        }
+
+        List<String> missingExits = missingExits(regions);
+        if (!missingExits.isEmpty()) {
+            return StartResult.failure("Не найдены выходы: " + String.join(", ", missingExits)
+                    + ". Выполните /projecty zones import.");
+        }
+
+        CompoundTag data = player.getPersistentData();
+        data.putBoolean(KEY_ACTIVE, true);
+        data.putString(KEY_RAID_ID, RAID_ID);
+        data.putLong(KEY_DEADLINE, level.getGameTime() + RAID_DURATION_TICKS);
+        data.putLong(KEY_CHANNEL_END, 0L);
+        data.putString(KEY_CHANNEL_EXIT, "");
+        data.putDouble(KEY_BASE_X, player.getX());
+        data.putDouble(KEY_BASE_Y, player.getY());
+        data.putDouble(KEY_BASE_Z, player.getZ());
+        data.putFloat(KEY_BASE_YAW, player.getYRot());
+        data.putFloat(KEY_BASE_PITCH, player.getXRot());
+        data.putString(KEY_BASE_DIMENSION, dimensionId);
+        data.remove(KEY_PENDING_RETURN);
+        data.remove(KEY_RESULT);
+        data.putLong(KEY_LAST_STATUS_TICK, -1L);
+        data.putLong(KEY_LAST_BOUNDARY_WARNING, -1L);
+
+        teleportToEntry(player, entry);
+        player.sendSystemMessage(Component.literal(
+                "[Project Y] Рейд Агропрома начат. Возвращайтесь живым."
+        ).withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(Component.literal(
+                "Северный выход и западный выход активны. Время: 15 минут."
+        ).withStyle(ChatFormatting.GRAY));
+        syncHud(player);
+        return StartResult.success();
+    }
+
+    public static boolean abort(ServerPlayer player, String reason) {
+        if (!isActive(player)) {
+            return false;
+        }
+        returnToBase(player, reason, ChatFormatting.YELLOW);
+        return true;
+    }
+
+    public static boolean forceExtract(ServerPlayer player) {
+        if (!isActive(player)) {
+            return false;
+        }
+        completeExtraction(player, "тестовый выход");
+        return true;
+    }
+
+    public static boolean isActive(Player player) {
+        return player != null && player.getPersistentData().getBoolean(KEY_ACTIVE);
+    }
+
+    public static Status status(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData();
+        if (!data.getBoolean(KEY_ACTIVE)) {
+            String result = data.getString(KEY_RESULT);
+            return new Status(false, result.isBlank() ? "На базе" : result, 0L, "", 0L);
+        }
+        long now = player.serverLevel().getGameTime();
+        long remaining = Math.max(0L, data.getLong(KEY_DEADLINE) - now);
+        String exit = data.getString(KEY_CHANNEL_EXIT);
+        long channelRemaining = Math.max(0L, data.getLong(KEY_CHANNEL_END) - now);
+        return new Status(true, "Рейд активен", remaining, exit, channelRemaining);
+    }
+
+    public static Validation validate(ServerLevel level) {
+        ZoneRegionStore regions = ZoneRegionStore.get(level);
+        ZoneAnnotationStore annotations = ZoneAnnotationStore.get(level);
+        List<String> missing = new ArrayList<>();
+        if (regions.find(SAFE_ZONE_ID).isEmpty()) {
+            missing.add("region:" + SAFE_ZONE_ID);
+        }
+        if (regions.find(RAID_BOUNDARY_ID).isEmpty()) {
+            missing.add("region:" + RAID_BOUNDARY_ID);
+        }
+        if (annotations.findPoint(ENTRY_POINT_ID).isEmpty()) {
+            missing.add("point:" + ENTRY_POINT_ID);
+        }
+        for (String missingExit : missingExits(regions)) {
+            missing.add("region:" + missingExit);
+        }
+        return new Validation(missing);
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.getServer() == null) {
+            return;
+        }
+        for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+            tickPlayer(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND
+                || event.getLevel().isClientSide
+                || !(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getLevel().getBlockEntity(event.getPos()) instanceof ChestBlockEntity chest)
+                || !isLootCache(chest)) {
+            return;
+        }
+
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.CONSUME);
+        if (!isActive(player)) {
+            player.sendSystemMessage(Component.literal(
+                    "[Project Y] Контейнер доступен только во время рейда.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+        openLootCache(player, chest);
+    }
+
+    @SubscribeEvent
+    public static void onHurt(LivingHurtEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !isActive(player)) {
+            return;
+        }
+        CompoundTag data = player.getPersistentData();
+        if (data.getLong(KEY_CHANNEL_END) > 0L) {
+            cancelChannel(player, "Эвакуация прервана: получен урон.");
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+            player.getPersistentData().putBoolean(KEY_PENDING_RETURN, true);
+            player.getPersistentData().putString(KEY_RESULT,
+                    "Вы погибли. Снаряжение рейда потеряно.");
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClone(PlayerEvent.Clone event) {
+        if (!(event.getOriginal() instanceof ServerPlayer original)
+                || !(event.getEntity() instanceof ServerPlayer clone)) {
+            return;
+        }
+        CompoundTag source = original.getPersistentData();
+        CompoundTag target = clone.getPersistentData();
+        for (String key : RAID_DATA_KEYS) {
+            if (source.contains(key)) {
+                target.put(key, source.get(key).copy());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        CompoundTag data = player.getPersistentData();
+        if (data.getBoolean(KEY_PENDING_RETURN)) {
+            returnToBase(player, "Вы погибли. Снаряжение рейда потеряно.", ChatFormatting.RED);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+            player.getPersistentData().putBoolean(KEY_PENDING_RETURN, true);
+            player.getPersistentData().putString(KEY_RESULT,
+                    "Рейд прерван выходом из игры");
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        CompoundTag data = player.getPersistentData();
+        if (data.getBoolean(KEY_PENDING_RETURN)) {
+            returnToBase(player, "Рейд прерван после выхода из игры.", ChatFormatting.YELLOW);
+        } else {
+            syncHud(player);
+        }
+    }
+
+    private static void tickPlayer(ServerPlayer player) {
+        if (!isActive(player)) {
+            return;
+        }
+
+        CompoundTag data = player.getPersistentData();
+        long now = player.serverLevel().getGameTime();
+        if (now % 6L == 0L) {
+            spawnExitFlares(player);
+        }
+        if (now >= data.getLong(KEY_DEADLINE)) {
+            returnToBase(player, "Время рейда вышло. Добыча потеряна.", ChatFormatting.RED);
+            return;
+        }
+
+        ZoneRegion raidBoundary = ZoneRegionStore.get(player.serverLevel()).find(RAID_BOUNDARY_ID).orElse(null);
+        if (raidBoundary == null) {
+            returnToBase(player, "Граница рейда больше не настроена. Рейд прерван.", ChatFormatting.RED);
+            return;
+        }
+        if (!raidBoundary.containsHorizontal(dimensionId(player.serverLevel()), player.blockPosition())) {
+            applyBoundaryPressure(player, data, now);
+        } else {
+            data.putLong(KEY_LAST_BOUNDARY_WARNING, -1L);
+        }
+
+        Exit currentExit = findCurrentExit(player);
+        String channelExit = data.getString(KEY_CHANNEL_EXIT);
+        long channelEnd = data.getLong(KEY_CHANNEL_END);
+
+        if (currentExit == null) {
+            if (!channelExit.isBlank()) {
+                cancelChannel(player, "Эвакуация прервана: вы покинули зону выхода.");
+            }
+        } else if (!currentExit.id().equals(channelExit)) {
+            data.putString(KEY_CHANNEL_EXIT, currentExit.id());
+            data.putLong(KEY_CHANNEL_END, now + EXTRACTION_CHANNEL_TICKS);
+            player.sendSystemMessage(Component.literal(
+                    "[Project Y] Выход " + currentExit.label()
+                            + " активирован. Не покидайте зону 8 секунд."
+            ).withStyle(ChatFormatting.GREEN));
+        } else if (channelEnd > 0L && now >= channelEnd) {
+            completeExtraction(player, currentExit.label());
+            return;
+        }
+
+        long lastStatus = data.getLong(KEY_LAST_STATUS_TICK);
+        if (lastStatus < 0L || now - lastStatus >= 20L) {
+            data.putLong(KEY_LAST_STATUS_TICK, now);
+            syncHud(player);
+        }
+    }
+
+    private static void applyBoundaryPressure(ServerPlayer player, CompoundTag data, long now) {
+        long lastWarning = data.getLong(KEY_LAST_BOUNDARY_WARNING);
+        if (lastWarning < 0L || now - lastWarning >= 100L) {
+            data.putLong(KEY_LAST_BOUNDARY_WARNING, now);
+            player.sendSystemMessage(Component.literal(
+                    "[Project Y] Вы покинули границу рейда. Вернитесь в зону или погибнете."
+            ).withStyle(ChatFormatting.RED));
+        }
+        if (now % 20L == 0L) {
+            player.hurt(player.damageSources().magic(), 4.0F);
+        }
+    }
+
+    private static Exit findCurrentExit(ServerPlayer player) {
+        String dimensionId = dimensionId(player.serverLevel());
+        ZoneRegionStore regions = ZoneRegionStore.get(player.serverLevel());
+        for (Exit exit : EXITS) {
+            Optional<ZoneRegion> region = regions.find(exit.regionId());
+            if (region.isPresent() && region.get().contains(dimensionId, player.blockPosition())) {
+                return exit;
+            }
+        }
+        return null;
+    }
+
+    /** Draws a non-block, non-persistent flare at the centre marker of every exit. */
+    private static void spawnExitFlares(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        for (Exit exit : EXITS) {
+            BlockPos marker = markerForExit(level, exit);
+            if (marker == null) {
+                continue;
+            }
+
+            int surfaceY = surfaceY(level, marker);
+            double x = marker.getX() + 0.5D;
+            double z = marker.getZ() + 0.5D;
+            double baseY = surfaceY + 0.25D;
+
+            level.sendParticles(ParticleTypes.FLAME, x, baseY + 0.4D, z,
+                    8, 0.22D, 0.35D, 0.22D, 0.01D);
+            level.sendParticles(ParticleTypes.END_ROD, x, baseY + 1.7D, z,
+                    2, 0.16D, 1.1D, 0.16D, 0.01D);
+            level.sendParticles(ParticleTypes.FLAME, x, baseY + 3.1D, z,
+                    4, 0.35D, 0.18D, 0.35D, 0.005D);
+            level.sendParticles(ParticleTypes.SMOKE, x, baseY + 3.8D, z,
+                  2, 0.22D, 0.05D, 0.22D, 0.01D);
+        }
+    }
+
+    private static boolean isLootCache(BlockEntity blockEntity) {
+        return blockEntity != null
+                && blockEntity.getPersistentData().getBoolean(KEY_LOOT_CACHE);
+    }
+
+    private static BlockPos markerForExit(ServerLevel level, Exit exit) {
+        ZoneAnnotationStore annotations = ZoneAnnotationStore.get(level);
+        ZoneRegionStore regions = ZoneRegionStore.get(level);
+        return annotations.findMarker(exit.markerId())
+                .map(ZoneMarker::position)
+                .orElseGet(() -> regions.find(exit.regionId())
+                        .map(region -> new BlockPos(
+                                (region.min().getX() + region.max().getX()) / 2,
+                                region.min().getY(),
+                                (region.min().getZ() + region.max().getZ()) / 2))
+                        .orElse(null));
+    }
+
+    private static int surfaceY(ServerLevel level, BlockPos marker) {
+        return Math.max(marker.getY(), level.getHeight(
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                marker.getX(), marker.getZ()));
+    }
+
+    private static void openLootCache(ServerPlayer player, ChestBlockEntity chest) {
+        int roubles = ProjectYCurrency.getRoubles(player);
+        var layout = ProjectYInventoryLayout.loadFor(player);
+        var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
+        Component title = chest.getDisplayName();
+        chest.startOpen(player);
+
+        MenuProvider provider = new SimpleMenuProvider(
+                (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.serverLoot(
+                        containerId, inventory, roubles, layout, weaponLoadout,
+                        chest, chest.getBlockPos(), title), title);
+        NetworkHooks.openScreen(player, provider, buffer -> {
+            buffer.writeVarInt(roubles);
+            ProjectYInventoryLayout.write(layout, buffer);
+            ProjectYWeaponLoadout.write(weaponLoadout, buffer);
+            buffer.writeBoolean(true);
+            buffer.writeVarInt(chest.getContainerSize());
+            buffer.writeBlockPos(chest.getBlockPos());
+            buffer.writeComponent(title);
+        });
+    }
+
+    private static List<String> missingExits(ZoneRegionStore regions) {
+        List<String> missing = new ArrayList<>();
+        for (Exit exit : EXITS) {
+            if (regions.find(exit.regionId()).isEmpty()) {
+                missing.add(exit.regionId());
+            }
+        }
+        return missing;
+    }
+
+    private static void cancelChannel(ServerPlayer player, String message) {
+        CompoundTag data = player.getPersistentData();
+        data.putLong(KEY_CHANNEL_END, 0L);
+        data.putString(KEY_CHANNEL_EXIT, "");
+        player.sendSystemMessage(Component.literal("[Project Y] " + message)
+                .withStyle(ChatFormatting.YELLOW));
+    }
+
+    private static void completeExtraction(ServerPlayer player, String exitLabel) {
+        returnToBase(player, "Эвакуация успешна через " + exitLabel + ". Добыча сохранена.",
+                ChatFormatting.GREEN);
+    }
+
+    private static void returnToBase(ServerPlayer player, String message, ChatFormatting color) {
+        CompoundTag data = player.getPersistentData();
+        if (!data.getBoolean(KEY_ACTIVE) && !data.getBoolean(KEY_PENDING_RETURN)) {
+            return;
+        }
+
+        double x = data.getDouble(KEY_BASE_X);
+        double y = data.getDouble(KEY_BASE_Y);
+        double z = data.getDouble(KEY_BASE_Z);
+        float yaw = data.getFloat(KEY_BASE_YAW);
+        float pitch = data.getFloat(KEY_BASE_PITCH);
+        MinecraftServer server = player.getServer();
+        ServerLevel overworld = server == null ? null : server.getLevel(Level.OVERWORLD);
+        if (overworld != null && player.serverLevel() != overworld) {
+            player.teleportTo(overworld, x, y, z, yaw, pitch);
+        } else {
+            player.teleportTo(x, y, z);
+            player.setYRot(yaw);
+            player.setXRot(pitch);
+        }
+        player.setDeltaMovement(0.0, 0.0, 0.0);
+        player.fallDistance = 0.0F;
+        data.putString(KEY_RESULT, message);
+        clearRaidData(data);
+        syncHud(player);
+        player.sendSystemMessage(Component.literal("[Project Y] " + message).withStyle(color));
+    }
+
+    private static void clearRaidData(CompoundTag data) {
+        for (String key : RAID_DATA_KEYS) {
+            if (!KEY_RESULT.equals(key)) {
+                data.remove(key);
+            }
+        }
+    }
+
+    private static void teleportToEntry(ServerPlayer player, ZonePoint entry) {
+        player.teleportTo(entry.position().getX() + 0.5D,
+                entry.position().getY() + 1.0D,
+                entry.position().getZ() + 0.5D);
+        player.setDeltaMovement(0.0, 0.0, 0.0);
+        player.fallDistance = 0.0F;
+    }
+
+    private static String dimensionId(ServerLevel level) {
+        return level.dimension().location().toString();
+    }
+
+    private static long seconds(long ticks) {
+        return Math.max(0L, (ticks + 19L) / 20L);
+    }
+
+    private static void syncHud(ServerPlayer player) {
+        Status status = status(player);
+        ModNetworking.sendToPlayer(player, new SyncRaidHudPacket(
+                status.active(),
+                status.result(),
+                safeInt(seconds(status.remainingTicks())),
+                status.channelExit(),
+                safeInt(seconds(status.channelRemainingTicks()))));
+    }
+
+    private static int safeInt(long value) {
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, value));
+    }
+
+    private static final List<String> RAID_DATA_KEYS = List.of(
+            KEY_ACTIVE,
+            KEY_RAID_ID,
+            KEY_DEADLINE,
+            KEY_CHANNEL_END,
+            KEY_CHANNEL_EXIT,
+            KEY_BASE_X,
+            KEY_BASE_Y,
+            KEY_BASE_Z,
+            KEY_BASE_YAW,
+            KEY_BASE_PITCH,
+            KEY_BASE_DIMENSION,
+            KEY_PENDING_RETURN,
+            KEY_RESULT,
+            KEY_LAST_STATUS_TICK,
+            KEY_LAST_BOUNDARY_WARNING);
+
+    public record Exit(String id, String regionId, String markerId) {
+        public String label() {
+            return id;
+        }
+    }
+
+    public record StartResult(boolean ok, String message) {
+        public static StartResult success() {
+            return new StartResult(true, "");
+        }
+
+        public static StartResult failure(String message) {
+            return new StartResult(false, message);
+        }
+    }
+
+    public record Validation(List<String> missing) {
+        public boolean valid() {
+            return missing.isEmpty();
+        }
+    }
+
+    public record Status(boolean active, String result, long remainingTicks,
+                         String channelExit, long channelRemainingTicks) {
+    }
+}

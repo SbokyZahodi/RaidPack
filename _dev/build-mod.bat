@@ -1,0 +1,56 @@
+@echo off
+setlocal
+
+cd /d "%~dp0"
+
+if defined JAVA_HOME set "PROJECT_JAVA_HOME=%JAVA_HOME%"
+if not defined PROJECT_JAVA_HOME set "PROJECT_JAVA_HOME=%ProgramFiles%\Java\jdk-17"
+if not exist "%PROJECT_JAVA_HOME%\bin\java.exe" (
+    echo Java 17 не найден:
+    echo %PROJECT_JAVA_HOME%\bin\java.exe
+    pause
+    exit /b 1
+)
+
+set "JAVA_HOME=%PROJECT_JAVA_HOME%"
+set "PATH=%JAVA_HOME%\bin;%PATH%"
+
+echo Проверка Project Y и Prism Launcher instance...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\verify-project.ps1"
+if errorlevel 1 (
+    echo.
+    echo Проверка окружения не пройдена. Сборка остановлена.
+    pause
+    exit /b 1
+)
+
+call "%~dp0gradlew.bat" build --no-daemon
+if errorlevel 1 (
+    echo.
+    echo Сборка мода завершилась с ошибкой.
+    pause
+    exit /b 1
+)
+
+for /f "usebackq delims=" %%I in (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\read-instance-path.ps1"`) do set "PRISM_INSTANCE=%%I"
+if not defined PRISM_INSTANCE (
+    echo Не удалось определить путь к Prism instance из .project\project.json.
+    pause
+    exit /b 1
+)
+
+set "PRISM_MODS=%PRISM_INSTANCE%\minecraft\mods"
+if not exist "%PRISM_MODS%" mkdir "%PRISM_MODS%"
+set "PRISM_CONFIG=%PRISM_INSTANCE%\minecraft\config"
+if not exist "%PRISM_CONFIG%" mkdir "%PRISM_CONFIG%"
+set "PRISM_RESOURCEPACKS=%PRISM_INSTANCE%\minecraft\resourcepacks"
+if not exist "%PRISM_RESOURCEPACKS%" mkdir "%PRISM_RESOURCEPACKS%"
+
+for %%F in ("%~dp0build\libs\*.jar") do copy /Y "%%~fF" "%PRISM_MODS%\" >nul
+for %%F in ("%~dp0modpack\overrides\config\*.json") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
+for %%F in ("%~dp0modpack\overrides\resourcepacks\*.zip") do copy /Y "%%~fF" "%PRISM_RESOURCEPACKS%\" >nul
+
+echo.
+echo Мод собран и скопирован в Prism Launcher.
+echo Для запуска игры используйте ярлык «Project Y - TaCZ» в корне проекта.
+pause

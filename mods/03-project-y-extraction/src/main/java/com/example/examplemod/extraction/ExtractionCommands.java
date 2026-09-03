@@ -1,0 +1,106 @@
+package com.example.examplemod.extraction;
+
+import com.example.examplemod.ExampleMod;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Administrative commands for the first Agroprom raid slice. */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ExtractionCommands {
+    private ExtractionCommands() {
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        dispatcher.register(Commands.literal("projecty")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("raid")
+                        .then(Commands.literal("start").executes(ExtractionCommands::start))
+                        .then(Commands.literal("status").executes(ExtractionCommands::status))
+                        .then(Commands.literal("abort").executes(ExtractionCommands::abort))
+                        .then(Commands.literal("extract").executes(ExtractionCommands::extract))
+                        .then(Commands.literal("validate").executes(ExtractionCommands::validate))));
+    }
+
+    private static int start(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        AgropromRaid.StartResult result = AgropromRaid.start(player);
+        if (result.ok()) {
+            source.sendSuccess(() -> Component.literal(
+                    "[Project Y] Agroprom raid started.").withStyle(ChatFormatting.GOLD), false);
+            return 1;
+        }
+        source.sendFailure(Component.literal("[Project Y] " + result.message()));
+        return 0;
+    }
+
+    private static int status(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        AgropromRaid.Status status = AgropromRaid.status(player);
+        if (!status.active()) {
+            source.sendSuccess(() -> Component.literal(
+                    "[Project Y] " + status.result()).withStyle(ChatFormatting.GRAY), false);
+            return 1;
+        }
+        String channel = status.channelExit().isBlank()
+                ? "нет"
+                : status.channelExit() + " (" + seconds(status.channelRemainingTicks()) + "с)";
+        source.sendSuccess(() -> Component.literal(
+                "[Project Y] Рейд активен | осталось " + seconds(status.remainingTicks())
+                        + "с | эвакуация: " + channel).withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    private static int abort(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        if (!AgropromRaid.abort(player, "Рейд остановлен администратором.")) {
+            source.sendFailure(Component.literal("[Project Y] Активного рейда нет."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int extract(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        if (!AgropromRaid.forceExtract(player)) {
+            source.sendFailure(Component.literal("[Project Y] Активного рейда нет."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int validate(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        AgropromRaid.Validation validation = AgropromRaid.validate(source.getLevel());
+        if (validation.valid()) {
+            source.sendSuccess(() -> Component.literal(
+                    "[Project Y] Агропром готов: сейв-зона, вход и 2 выхода найдены."
+            ).withStyle(ChatFormatting.GREEN), false);
+            return 1;
+        }
+        source.sendFailure(Component.literal("[Project Y] Не хватает объектов: "
+                + String.join(", ", validation.missing())));
+        return 0;
+    }
+
+    private static long seconds(long ticks) {
+        return Math.max(0L, (ticks + 19L) / 20L);
+    }
+}

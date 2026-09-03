@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Project Y Zone Studio</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.2c0 4.7 3.1 8.8 7.5 9.8 4.4-1 7.5-5.1 7.5-9.8V6L12 3Z"/><path d="m8.8 12 2.1 2.1 4.5-4.5"/></svg>
+          </div>
+          <div>
+            <div class="eyebrow">PROJECT Y</div>
+            <h1>Редактор карты</h1>
+          </div>
+        </div>
+        <div class="world-loader">
+          <label for="world-path">ПАПКА МИРА MINECRAFT</label>
+          <div class="world-input-row">
+            <input id="world-path" type="text" spellcheck="false" placeholder="C:\\...\\saves\\StalWar-1.20.1">
+            <button id="load-world" class="button button-primary">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h6l2 2h9v9.5h-17V7.5Z"/><path d="M3.5 10.5h17"/></svg>
+              Загрузить карту
+            </button>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="import-json" class="button button-ghost" title="Импортировать объекты из JSON">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg>
+            Импорт
+          </button>
+          <button id="export-json" class="button button-ghost" title="Экспортировать объекты в JSON">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4"/><path d="M5 19h14"/></svg>
+            Экспорт
+          </button>
+          <button id="save-zones" class="button button-accent">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5V4Z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg>
+            Сохранить изменения
+          </button>
+          <input id="json-file" type="file" accept="application/json,.json" hidden>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar sidebar-left">
+          <section class="side-section world-summary">
+            <div class="world-title-row">
+              <div>
+                <div class="section-kicker">ТЕКУЩИЙ МИР</div>
+                <div id="world-name" class="world-name">Мир не открыт</div>
+              </div>
+              <span class="world-state"><i></i><span>офлайн</span></span>
+            </div>
+            <div id="world-meta" class="muted-text">Укажи папку сохранения сверху и загрузи карту</div>
+            <div id="player-position" class="player-position" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/></svg>
+              <span>Последняя позиция игрока</span>
+            </div>
+            <div class="dimension-row">
+              <label for="dimension">ИЗМЕРЕНИЕ МИРА</label>
+              <select id="dimension" disabled>
+                <option value="minecraft:overworld">Верхний мир</option>
+              </select>
+            </div>
+            <details class="map-explainer">
+              <summary>Как строится эта карта?</summary>
+              <p>Программа читает сохранённую поверхность мира. Каждый маленький квадрат — один блок, а участок 16×16 блоков называется чанком.</p>
+            </details>
+          </section>
+
+          <section class="side-section tool-section">
+            <div class="section-heading">
+              <div>
+                <span class="step-number">1</span>
+                <span>ЧТО ДОБАВИТЬ?</span>
+              </div>
+            </div>
+            <div class="tool-grid">
+              <button class="tool-button active" data-tool="select">
+                <span class="tool-icon"><svg viewBox="0 0 24 24"><path d="m6 4 12 8-6 2-2 6L6 4Z"/></svg></span>
+                <span><strong>Выбирать</strong><small>объекты на карте</small></span>
+                <kbd>1</kbd>
+              </button>
+              <button class="tool-button" data-tool="region">
+                <span class="tool-icon region-icon"><svg viewBox="0 0 24 24"><path d="m5 6 7-2 7 4-2 9-8 3-6-6 2-8Z"/><path d="m5 6 6 5 8-3M11 11l-2 9"/></svg></span>
+                <span><strong>Нарисовать зону</strong><small>свободный контур</small></span>
+                <kbd>2</kbd>
+              </button>
+              <button class="tool-button" data-tool="point">
+                <span class="tool-icon point-icon"><svg viewBox="0 0 24 24"><path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/></svg></span>
+                <span><strong>Поставить точку</strong><small>спавн, выход, переход</small></span>
+                <kbd>3</kbd>
+              </button>
+              <button class="tool-button" data-tool="marker">
+                <span class="tool-icon marker-icon"><svg viewBox="0 0 24 24"><path d="M6 21V4m0 1h11l-2.5 4L17 13H6"/></svg></span>
+                <span><strong>Добавить метку</strong><small>подпись или ориентир</small></span>
+                <kbd>4</kbd>
+              </button>
+            </div>
+            <div id="tool-hint" class="tool-hint"><span class="hint-dot"></span>Выбери объект на карте или в списке</div>
+          </section>
+
+          <section class="side-section object-section">
+            <div class="section-heading">
+              <div><span class="step-number">2</span><span>ОБЪЕКТЫ НА КАРТЕ</span></div>
+              <span id="object-count" class="count-badge">0</span>
+            </div>
+            <div class="search-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg>
+              <input id="object-search" type="search" placeholder="Найти зону или метку">
+            </div>
+            <div id="object-list" class="object-list">
+              <div class="empty-list">Открой мир, чтобы загрузить объекты</div>
+            </div>
+          </section>
+        </aside>
+
+        <main class="map-panel">
+          <div class="map-toolbar">
+            <div>
+              <div class="map-title">КАРТА МИРА</div>
+              <div id="map-subtitle" class="map-subtitle">Загрузи мир, чтобы увидеть поверхность</div>
+            </div>
+            <div class="map-actions">
+              <button id="focus-player" class="map-toggle" disabled title="Перейти к последней позиции игрока">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+                К игроку
+              </button>
+              <button id="toggle-grid" class="map-toggle active" aria-pressed="true" title="Показать границы участков 16×16">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>
+                Сетка 16×16
+              </button>
+              <button id="fit-map" class="map-toggle" title="Показать всю сохранённую территорию">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
+                Весь мир
+              </button>
+              <div class="zoom-group">
+                <button id="zoom-out" class="icon-button" title="Уменьшить масштаб" aria-label="Уменьшить масштаб">−</button>
+                <span id="zoom-label">100%</span>
+                <button id="zoom-in" class="icon-button" title="Увеличить масштаб" aria-label="Увеличить масштаб">＋</button>
+              </div>
+            </div>
+          </div>
+          <div id="map-viewport" class="map-viewport">
+            <canvas id="map-canvas"></canvas>
+            <div class="map-compass" aria-hidden="true"><span>С</span><i></i></div>
+            <div class="map-overlay map-coordinates" id="map-coordinates">Наведи на карту, чтобы увидеть координаты</div>
+            <div class="map-overlay map-status" id="map-status">Карта готова к работе</div>
+            <div class="map-legend" aria-label="Условные обозначения">
+              <strong>ОБЪЕКТЫ</strong>
+              <span><i class="legend-swatch swatch-region"></i>зона</span>
+              <span><i class="legend-swatch swatch-point"></i>точка</span>
+              <span><i class="legend-swatch swatch-marker"></i>метка</span>
+            </div>
+            <div class="scale-control" aria-label="Масштаб карты">
+              <span id="map-scale-label">— блоков</span>
+              <i id="map-scale-line"></i>
+            </div>
+            <div id="map-welcome" class="map-welcome">
+              <div class="welcome-icon"><svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15m6-12v15"/></svg></div>
+              <h2>Здесь появится карта мира</h2>
+              <p>Укажи папку сохранения Minecraft сверху и нажми «Загрузить карту».</p>
+            </div>
+          </div>
+          <div class="map-footer">
+            <span><svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 0-5 5v8a5 5 0 0 0 10 0V8a5 5 0 0 0-5-5Z"/><path d="M12 3v7"/></svg><b>ЛКМ</b> выбрать или поставить</span>
+            <span><b>СКМ + движение</b> перемещать карту</span>
+            <span><b>Колесо</b> изменить масштаб</span>
+            <span><b>ПКМ / Esc</b> отменить действие</span>
+          </div>
+        </main>
+
+        <aside class="sidebar sidebar-right">
+          <section class="inspector-header">
+            <div class="section-kicker">СВОЙСТВА ОБЪЕКТА</div>
+            <div id="inspector-title" class="inspector-title">Ничего не выбрано</div>
+            <div id="inspector-subtitle" class="muted-text">Выбери объект на карте или слева</div>
+          </section>
+
+          <section id="inspector-empty" class="inspector-empty">
+            <div class="empty-glyph"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+            <h2>Добавь первый объект</h2>
+            <p>Например, нарисуй безопасную зону: нажми кнопку ниже и укажи на карте два противоположных угла.</p>
+            <button class="button button-primary" data-empty-tool="region">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M9 5v14"/></svg>
+              Нарисовать зону
+            </button>
+          </section>
+
+          <form id="inspector-form" class="inspector-form" hidden>
+            <div class="form-group">
+              <label for="object-label">НАЗВАНИЕ НА КАРТЕ</label>
+              <input id="object-label" name="label" type="text" maxlength="96" placeholder="Например: Северная база">
+              <div class="field-help">Эту подпись будет видно на карте</div>
+            </div>
+            <div class="form-group">
+              <label for="object-id">СИСТЕМНОЕ ИМЯ</label>
+              <input id="object-id" name="id" type="text" maxlength="32" spellcheck="false">
+              <div class="field-help">Для конфигов: латиница, цифры, _ и -</div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="object-type">КАТЕГОРИЯ</label>
+                <input id="object-type" name="type" type="text" maxlength="32" spellcheck="false" list="zone-types" placeholder="safe">
+                <datalist id="zone-types">
+                  <option value="safe">Безопасная зона</option>
+                  <option value="spawn">Точка спавна</option>
+                  <option value="extraction">Выход</option>
+                  <option value="anomaly">Аномалия</option>
+                  <option value="loot">Лут</option>
+                  <option value="quest">Задание</option>
+                  <option value="raid">Граница рейда</option>
+                  <option value="poi">Ориентир</option>
+                </datalist>
+              </div>
+              <div class="form-group form-group-small">
+                <label for="object-radius">РАДИУС, БЛ.</label>
+                <input id="object-radius" name="radius" type="number" min="0" max="64" value="0">
+              </div>
+            </div>
+            <div id="region-shape-group" class="form-group">
+              <label for="region-shape">ФОРМА ЗОНЫ</label>
+              <select id="region-shape">
+                <option value="polygon">Свободный контур</option>
+                <option value="box">Прямоугольник</option>
+                <option value="chunks">Границы чанков</option>
+              </select>
+              <div class="field-help">Контур удобен для границы рейда вокруг дорог, зданий и рельефа.</div>
+            </div>
+            <div id="polygon-card" class="position-card" hidden>
+              <div class="position-heading"><span>КОНТУР ЗОНЫ</span><button id="finish-region" type="button" class="link-button">Завершить контур</button></div>
+              <div id="polygon-point-count" class="field-help">Вершин: 0 · нужно минимум 3</div>
+              <div id="polygon-point-list" class="polygon-point-list"></div>
+              <div class="polygon-actions">
+                <button id="undo-region-point" type="button" class="button button-ghost">Убрать последнюю</button>
+                <button id="clear-region-points" type="button" class="button button-ghost">Начать заново</button>
+              </div>
+              <div class="field-help">ЛКМ — добавить вершину · клик по первой или Enter — завершить · ПКМ/Esc — отменить</div>
+            </div>
+            <div id="position-first-card" class="position-card">
+              <div class="position-heading"><span id="first-position-title">ПЕРВЫЙ УГОЛ / ПОЗИЦИЯ</span><button type="button" class="link-button" data-pick="first">Указать на карте</button></div>
+              <div class="coordinate-row">
+                <input id="min-x" type="number" placeholder="X">
+                <input id="min-y" type="number" placeholder="Y">
+                <input id="min-z" type="number" placeholder="Z">
+              </div>
+            </div>
+            <div id="position-two-card" class="position-card">
+              <div class="position-heading"><span>ВТОРОЙ УГОЛ</span><button type="button" class="link-button" data-pick="second">Указать на карте</button></div>
+              <div class="coordinate-row">
+                <input id="max-x" type="number" placeholder="X2">
+                <input id="max-y" type="number" placeholder="Y2">
+                <input id="max-z" type="number" placeholder="Z2">
+              </div>
+              <div class="field-help">Два угла задают прямоугольную область</div>
+            </div>
+            <div class="inspector-actions">
+              <button id="delete-object" type="button" class="button button-danger">Удалить</button>
+              <button id="reset-object" type="button" class="button button-ghost">Отменить изменения</button>
+            </div>
+          </form>
+        </aside>
+      </div>
+
+      <footer class="app-footer">
+        <span><span class="status-dot"></span><span id="app-status">Готово</span></span>
+        <span>Данные остаются на этом компьютере <span class="footer-divider">·</span> Project Y</span>
+      </footer>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

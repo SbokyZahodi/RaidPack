@@ -1,0 +1,87 @@
+package com.example.examplemod.inventory;
+
+import com.example.examplemod.ExampleMod;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Keeps ordinary TaCZ guns from being drawn through vanilla hotbar paths. */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID)
+public final class ProjectYHotbarGuard {
+    private ProjectYHotbarGuard() {
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide
+                || !(event.player instanceof ServerPlayer player)) {
+            return;
+        }
+
+        Inventory inventory = player.getInventory();
+        ProjectYWeaponLoadout loadout = null;
+
+        // Move every non-active TaCZ weapon out of the nine vanilla hand
+        // cells. The custom equipment cards remain the only weapon source.
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!ProjectYWeaponLoadout.isTaCZWeapon(stack)) {
+                continue;
+            }
+            if (loadout == null) {
+                loadout = ProjectYWeaponLoadout.loadFor(player);
+            }
+            if (loadout.isActiveWeaponAt(slot)) {
+                continue;
+            }
+
+            int backpackSlot = findEmptyBackpackSlot(inventory);
+            if (backpackSlot < 0) {
+                continue;
+            }
+            inventory.setItem(backpackSlot, stack);
+            inventory.setItem(slot, ItemStack.EMPTY);
+            inventory.setChanged();
+        }
+
+        int selected = inventory.selected;
+        ItemStack selectedStack = inventory.getItem(selected);
+        if (!ProjectYWeaponLoadout.isTaCZWeapon(selectedStack)) {
+            return;
+        }
+        if (loadout == null) {
+            loadout = ProjectYWeaponLoadout.loadFor(player);
+        }
+        if (loadout.isActiveWeaponAt(selected)) {
+            return;
+        }
+
+        int safeSlot = findSafeHotbarSlot(inventory);
+        if (safeSlot >= 0 && safeSlot != selected) {
+            inventory.selected = safeSlot;
+            player.connection.send(new ClientboundSetCarriedItemPacket(safeSlot));
+        }
+    }
+
+    private static int findEmptyBackpackSlot(Inventory inventory) {
+        for (int slot = Inventory.getSelectionSize(); slot < Inventory.getSelectionSize() + 27; slot++) {
+            if (inventory.getItem(slot).isEmpty()) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private static int findSafeHotbarSlot(Inventory inventory) {
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            if (!ProjectYWeaponLoadout.isTaCZWeapon(inventory.getItem(slot))) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+}
