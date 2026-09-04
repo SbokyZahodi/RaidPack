@@ -6,11 +6,10 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * Temporary client-side PDA content used to shape the first screen prototype.
+ * Client-side presentation catalog for PDA contacts and task cards.
  *
- * <p>This is intentionally not gameplay state. When contacts and quests get a
- * server-side model, this class can be replaced by a synced view model without
- * changing the screen layout.</p>
+ * <p>This is intentionally not gameplay state. Reputation, completion and
+ * active objectives are read from the server-synchronised PDA snapshot.</p>
  */
 final class ProjectYPdaPrototypeData {
     static final List<Contact> CONTACTS = List.of(

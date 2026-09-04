@@ -4,17 +4,14 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.extraction.AgropromRaid;
 import com.example.examplemod.pda.ProjectYQuestDirector;
 import mod.cdv.tnpc.entity.AutoGunOperator;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,12 +29,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * First playable squad slice for the extraction raid.
+ * Server-side director for squads created by PDA objectives.
  *
- * <p>The server owns the squad membership, spawn lifetime and target
- * assignment. TACZ: NPCs owns the player-like model, gun handling and
- * template-based equipment; this class only connects those NPCs to the
- * Project Y raid lifecycle.</p>
+ * <p>The server owns quest squad membership and spawn lifetime. TACZ: NPCs
+ * owns the player-like model, gun handling and template-based equipment;
+ * this class only connects those NPCs to Project Y objectives.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class RaidSquadDirector {
@@ -50,7 +46,6 @@ public final class RaidSquadDirector {
     private static final String KEY_LOOT_SPAWNED = "project_y_raid_loot_spawned";
     private static final String ENTITY_TAG = "project_y_raid_npc";
     private static final String QUEST_ENTITY_TAG = "project_y_quest_squad";
-    private static final String SQUAD_ID = "agroprom_patrol_alpha";
     private static final long TICK_INTERVAL = 20L;
     private static final int QUEST_SQUAD_ATTEMPTS = 32;
 
@@ -114,10 +109,9 @@ public final class RaidSquadDirector {
         }
 
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
-            if (AgropromRaid.isActive(player)) {
-                ensureSquad(player);
-                updateSquadTargets(player);
-            } else if (player.getPersistentData().getBoolean(KEY_SQUAD_CREATED)) {
+            // Remove patrol squads created by the old test hook. No squad is
+            // spawned automatically at raid start or around the player now.
+            if (player.getPersistentData().getBoolean(KEY_SQUAD_CREATED)) {
                 cleanupForPlayer(player);
             }
         }
@@ -166,53 +160,6 @@ public final class RaidSquadDirector {
                 && player.getPersistentData().getBoolean(KEY_SQUAD_CREATED)) {
             cleanupForPlayer(player);
         }
-    }
-
-    private static void ensureSquad(ServerPlayer player) {
-        CompoundTag data = player.getPersistentData();
-        if (data.getBoolean(KEY_SQUAD_CREATED)) {
-            if (hasCurrentSquad(player, data)) {
-                return;
-            }
-            // Replace a squad saved by the pre-TACZ prototype instead of
-            // leaving its vanilla pillagers attached to the next raid.
-            cleanupForPlayer(player);
-        }
-
-        data.putBoolean(KEY_SQUAD_CREATED, true);
-        data.putString(KEY_SQUAD_ID, SQUAD_ID);
-        data.put(KEY_SQUAD_MEMBERS, new ListTag());
-
-        ServerLevel level = player.serverLevel();
-        for (Role role : ROLES) {
-            BlockPos spawnPosition = findSpawnPosition(level, player.blockPosition(), role.offsetX(), role.offsetZ());
-            if (spawnPosition == null) {
-                continue;
-            }
-            Mob member = spawnMember(level, player, role, spawnPosition);
-            if (member != null) {
-                appendMember(data, member.getUUID());
-            }
-        }
-
-        if (readMemberIds(data).isEmpty()) {
-            data.putBoolean(KEY_SQUAD_CREATED, false);
-            data.remove(KEY_SQUAD_ID);
-            data.remove(KEY_SQUAD_MEMBERS);
-            player.sendSystemMessage(Component.literal(
-                    "[Project Y] Не удалось создать патрульный отряд.")
-                    .withStyle(ChatFormatting.YELLOW));
-            return;
-        }
-
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] В рейде замечен отряд TACZ NPC: 2 стрелка и лидер.")
-                .withStyle(ChatFormatting.RED));
-    }
-
-    private static AutoGunOperator spawnMember(ServerLevel level, ServerPlayer owner, Role role,
-                                   BlockPos position) {
-        return spawnMember(level, owner, role, position, SQUAD_ID, ENTITY_TAG, "");
     }
 
     private static AutoGunOperator spawnMember(ServerLevel level, ServerPlayer owner, Role role,
@@ -298,35 +245,6 @@ public final class RaidSquadDirector {
         return stack;
     }
 
-    private static void updateSquadTargets(ServerPlayer owner) {
-        CompoundTag data = owner.getPersistentData();
-        List<UUID> memberIds = readMemberIds(data);
-        for (UUID memberId : memberIds) {
-            Entity entity = owner.serverLevel().getEntity(memberId);
-            if (!(entity instanceof AutoGunOperator member) || !member.isAlive()) {
-                continue;
-            }
-            LivingEntity target = member.getTarget();
-            if (target == null || !target.isAlive() || member.distanceToSqr(target) > 64.0D * 64.0D) {
-                member.setTarget(owner);
-            }
-        }
-    }
-
-    private static boolean hasCurrentSquad(ServerPlayer owner, CompoundTag data) {
-        List<UUID> memberIds = readMemberIds(data);
-        if (memberIds.size() != ROLES.size()) {
-            return false;
-        }
-        for (UUID memberId : memberIds) {
-            Entity entity = owner.serverLevel().getEntity(memberId);
-            if (!(entity instanceof AutoGunOperator member) || !member.isAlive()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     public static void cleanupForPlayer(ServerPlayer player) {
         CompoundTag data = player.getPersistentData();
         List<UUID> memberIds = readMemberIds(data);
@@ -352,12 +270,6 @@ public final class RaidSquadDirector {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         BlockPos position = new BlockPos(x, y, z);
         return level.getWorldBorder().isWithinBounds(position) ? position : null;
-    }
-
-    private static void appendMember(CompoundTag data, UUID memberId) {
-        ListTag members = data.getList(KEY_SQUAD_MEMBERS, net.minecraft.nbt.Tag.TAG_STRING);
-        members.add(StringTag.valueOf(memberId.toString()));
-        data.put(KEY_SQUAD_MEMBERS, members);
     }
 
     private static List<UUID> readMemberIds(CompoundTag data) {

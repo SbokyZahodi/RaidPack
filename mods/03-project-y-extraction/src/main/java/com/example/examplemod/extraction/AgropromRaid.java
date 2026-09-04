@@ -483,15 +483,21 @@ public final class AgropromRaid {
 
     private static void completeExtraction(ServerPlayer player, String exitLabel) {
         returnToBase(player, "Эвакуация успешна через " + exitLabel + ". Добыча сохранена.",
-                ChatFormatting.GREEN);
+                ChatFormatting.GREEN, false, true);
     }
 
     private static void returnToBase(ServerPlayer player, String message, ChatFormatting color) {
-        returnToBase(player, message, color, false);
+        returnToBase(player, message, color, false, false);
     }
 
     private static void returnToBase(ServerPlayer player, String message,
                                      ChatFormatting color, boolean failed) {
+        returnToBase(player, message, color, failed, false);
+    }
+
+    private static void returnToBase(ServerPlayer player, String message,
+                                     ChatFormatting color, boolean failed,
+                                     boolean successfulExtraction) {
         CompoundTag data = player.getPersistentData();
         if (!data.getBoolean(KEY_ACTIVE) && !data.getBoolean(KEY_PENDING_RETURN)) {
             return;
@@ -518,6 +524,9 @@ public final class AgropromRaid {
         }
         player.setDeltaMovement(0.0, 0.0, 0.0);
         player.fallDistance = 0.0F;
+        if (successfulExtraction) {
+            ProjectYQuestDirector.onRaidCompleted(player);
+        }
         data.putString(KEY_RESULT, message);
         clearRaidData(data);
         syncHud(player);

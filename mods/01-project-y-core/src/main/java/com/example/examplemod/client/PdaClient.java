@@ -19,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** Client entry point for the prototype PDA shortcut. */
+/** Client entry point for the field PDA shortcut. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class PdaClient {
     private static final KeyMapping OPEN_PDA = new KeyMapping(

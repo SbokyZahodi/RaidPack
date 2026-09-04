@@ -36,8 +36,8 @@ import java.util.UUID;
  *
  * <p>A quest is accepted at the safe zone, its random target is selected
  * immediately, and its world objective is created when the player enters a
- * raid. This keeps the first tasks small while still making the "bring it
- * out" objectives depend on a real extraction.</p>
+ * raid. Progress is earned in the field, but completion and rewards are
+ * committed only after a successful extraction.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ProjectYQuestDirector {
@@ -264,6 +264,37 @@ public final class ProjectYQuestDirector {
         return TaskResult.success();
     }
 
+    /**
+     * Commits objectives completed during the raid after a successful extraction.
+     * The player is already back at the safe zone when this method is called.
+     */
+    public static void onRaidCompleted(ServerPlayer player) {
+        if (player == null || tasksDisabled(player)) {
+            return;
+        }
+
+        List<String> completed = new ArrayList<>();
+        for (String taskId : activeTaskIds(player)) {
+            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
+            if (task == null) {
+                continue;
+            }
+
+            CompoundTag data = taskState(player, taskId);
+            cleanupEntities(player, data);
+            if (isReadyForCompletion(player, task, data)) {
+                completed.add(taskId);
+            } else {
+                putTaskState(player, taskId, data);
+            }
+        }
+
+        for (String taskId : completed) {
+            finish(player, taskId);
+        }
+        ProjectYReputation.sync(player);
+    }
+
     /** Failed raids reset all active quests and remove their world objectives. */
     public static void onRaidFailed(ServerPlayer player) {
         List<String> taskIds = activeTaskIds(player);
@@ -276,6 +307,9 @@ public final class ProjectYQuestDirector {
         cleanupEntities(player, player.getPersistentData());
         clearLegacyActive(player.getPersistentData());
         clearAllTaskStates(player);
+        player.sendSystemMessage(Component.literal(
+                "[Project Y] Активные задания провалены: рейд не завершён эвакуацией.")
+                .withStyle(ChatFormatting.RED));
         ProjectYReputation.sync(player);
     }
 
@@ -296,12 +330,8 @@ public final class ProjectYQuestDirector {
         player.sendSystemMessage(Component.literal(
                 "[Project Y] Отряд: осталось бойцов — " + remaining + ".")
                 .withStyle(remaining == 0 ? ChatFormatting.GREEN : ChatFormatting.RED));
-        if (remaining == 0) {
-            finish(player, taskId);
-        } else {
-            putTaskState(player, taskId, data);
-            ProjectYReputation.sync(player);
-        }
+        putTaskState(player, taskId, data);
+        ProjectYReputation.sync(player);
     }
 
     /** Handles the one interaction needed to receive the informant's PDA. */
@@ -409,7 +439,7 @@ public final class ProjectYQuestDirector {
     }
 
     private static void tickPlayer(ServerPlayer player) {
-        if (tasksDisabled(player)) {
+        if (tasksDisabled(player) || !AgropromRaid.isActive(player)) {
             return;
         }
 
@@ -428,26 +458,19 @@ public final class ProjectYQuestDirector {
     private static boolean tickTask(ServerPlayer player, ProjectYPdaCatalog.Task task) {
         String taskId = task.id();
         CompoundTag data = taskState(player, taskId);
-        if (AgropromRaid.isActive(player)) {
-            data.putBoolean(FIELD_VISITED_KEY, true);
-        }
+        data.putBoolean(FIELD_VISITED_KEY, true);
 
         boolean changed = false;
         switch (task.type()) {
             case TERRITORY_CHECK -> {
-                if (!AgropromRaid.isActive(player)) {
-                    putTaskState(player, taskId, data);
-                    return false;
-                }
                 boolean inside = isNearTarget(player, data, TERRITORY_TARGET_RADIUS);
-                int next = inside ? data.getInt(PROGRESS_KEY) + 1 : 0;
-                if (next != data.getInt(PROGRESS_KEY)) {
+                int current = Math.min((int) TERRITORY_CHECK_TICKS,
+                        Math.max(0, data.getInt(PROGRESS_KEY)));
+                int next = current >= TERRITORY_CHECK_TICKS
+                        ? current : (inside ? current + 1 : 0);
+                if (next != current) {
                     data.putInt(PROGRESS_KEY, next);
                     changed = true;
-                }
-                if (next >= TERRITORY_CHECK_TICKS) {
-                    finish(player, taskId);
-                    return true;
                 }
                 if (inside && next % 20 == 0) {
                     player.sendSystemMessage(Component.literal(
@@ -456,10 +479,8 @@ public final class ProjectYQuestDirector {
                 }
             }
             case SQUAD_HUNT -> {
-                if (data.getInt(REMAINING_KEY) <= 0) {
-                    finish(player, taskId);
-                    return true;
-                }
+                // The hunt is complete in the field, but its reward is
+                // committed only by onRaidCompleted after extraction.
             }
             case SUPPLY_DELIVERY -> {
                 if (hasQuestItem(player, taskId)) {
@@ -471,11 +492,6 @@ public final class ProjectYQuestDirector {
                         changed = true;
                     }
                     discardStoredEntities(player, data);
-                    if (hasVisitedField(data) && isInSafeZone(player)) {
-                        consumeQuestItem(player, taskId);
-                        finish(player, taskId);
-                        return true;
-                    }
                 }
             }
             case INFORMANT_EXTRACTION -> {
@@ -484,11 +500,6 @@ public final class ProjectYQuestDirector {
                         data.putInt(PROGRESS_KEY, 1);
                         changed = true;
                     }
-                    if (hasVisitedField(data) && isInSafeZone(player)) {
-                        consumeQuestPda(player, taskId);
-                        finish(player, taskId);
-                        return true;
-                    }
                 }
             }
         }
@@ -496,9 +507,27 @@ public final class ProjectYQuestDirector {
         return changed;
     }
 
+    private static boolean isReadyForCompletion(ServerPlayer player,
+                                                 ProjectYPdaCatalog.Task task,
+                                                 CompoundTag data) {
+        return switch (task.type()) {
+            case TERRITORY_CHECK -> data.getInt(PROGRESS_KEY) >= TERRITORY_CHECK_TICKS;
+            case SQUAD_HUNT -> data.getInt(REMAINING_KEY) <= 0;
+            case SUPPLY_DELIVERY -> hasQuestItem(player, task.id());
+            case INFORMANT_EXTRACTION -> hasQuestPda(player, task.id());
+        };
+    }
+
     private static void finish(ServerPlayer player, String taskId) {
         CompoundTag data = taskState(player, taskId);
         cleanupEntities(player, data);
+        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
+        if (task != null && task.type() == ProjectYPdaCatalog.Type.SUPPLY_DELIVERY) {
+            consumeQuestItem(player, taskId);
+        } else if (task != null
+                && task.type() == ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION) {
+            consumeQuestPda(player, taskId);
+        }
         removeTaskState(player, taskId);
         ProjectYPdaTasks.CompletionResult result = ProjectYPdaTasks.complete(player, taskId);
         if (result.ok()) {
@@ -660,15 +689,6 @@ public final class ProjectYQuestDirector {
     private static boolean isQuestItem(ItemStack stack, String taskId) {
         CompoundTag tag = stack.getTag();
         return stack.is(Items.PAPER) && tag != null && taskId.equals(tag.getString(ITEM_TASK_KEY));
-    }
-
-    private static boolean isInSafeZone(ServerPlayer player) {
-        ZoneRegion safe = ZoneRegionStore.get(player.serverLevel()).find(AgropromRaid.SAFE_ZONE_ID).orElse(null);
-        return safe != null && safe.contains(dimensionId(player.serverLevel()), player.blockPosition());
-    }
-
-    private static boolean hasVisitedField(CompoundTag data) {
-        return data.getBoolean(FIELD_VISITED_KEY);
     }
 
     private static void saveTargetPosition(CompoundTag data, BlockPos position) {
