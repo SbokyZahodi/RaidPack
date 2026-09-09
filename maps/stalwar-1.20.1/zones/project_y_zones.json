@@ -2,7 +2,7 @@
   "format": "project-y-zone-studio",
   "version": 1,
   "worldName": "StalWar-1.20.1",
-  "updatedAt": "2026-09-07T12:00:00.000Z",
+  "updatedAt": "2026-09-05T14:30:00.000Z",
   "objects": [
     {
       "kind": "region",
@@ -713,7 +713,7 @@
       "kind": "point",
       "id": "poi_01",
       "type": "poi",
-      "label": "Руины старой фермы",
+      "label": "Точка интереса 1",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5473,
@@ -726,7 +726,7 @@
       "kind": "point",
       "id": "poi_02",
       "type": "poi",
-      "label": "Дозиметрический пост «Северный»",
+      "label": "Точка интереса 2",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5136,
@@ -739,7 +739,7 @@
       "kind": "point",
       "id": "poi_03",
       "type": "poi",
-      "label": "КПП восточный",
+      "label": "Точка интереса 3",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -4896,
@@ -752,7 +752,7 @@
       "kind": "point",
       "id": "poi_04",
       "type": "poi",
-      "label": "НИИ «Агропром»: главный корпус",
+      "label": "Точка интереса 4",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5160,
@@ -765,7 +765,7 @@
       "kind": "point",
       "id": "poi_05",
       "type": "poi",
-      "label": "НИИ «Агропром»: восточное крыло",
+      "label": "Точка интереса 5",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5069,
@@ -778,7 +778,7 @@
       "kind": "point",
       "id": "poi_06",
       "type": "poi",
-      "label": "Западные болота",
+      "label": "Точка интереса 6",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5510,
@@ -791,7 +791,7 @@
       "kind": "point",
       "id": "poi_07",
       "type": "poi",
-      "label": "Блокпост «Развилка»",
+      "label": "Точка интереса 7",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5244,
@@ -804,7 +804,7 @@
       "kind": "point",
       "id": "poi_08",
       "type": "poi",
-      "label": "Центральный дорожный узел",
+      "label": "Точка интереса 8",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5154,
@@ -817,7 +817,7 @@
       "kind": "point",
       "id": "poi_09",
       "type": "poi",
-      "label": "Лагерь сталкеров",
+      "label": "Точка интереса 9",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5492,
@@ -830,7 +830,7 @@
       "kind": "point",
       "id": "poi_10",
       "type": "poi",
-      "label": "Старый причал",
+      "label": "Точка интереса 10",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5531,
@@ -843,7 +843,7 @@
       "kind": "point",
       "id": "poi_11",
       "type": "poi",
-      "label": "Выжженное поле: буровая",
+      "label": "Точка интереса 11",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -4915,
@@ -856,7 +856,7 @@
       "kind": "point",
       "id": "poi_12",
       "type": "poi",
-      "label": "Свалка",
+      "label": "Точка интереса 12",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5064,
@@ -869,7 +869,7 @@
       "kind": "point",
       "id": "poi_13",
       "type": "poi",
-      "label": "Туманная низина",
+      "label": "Точка интереса 13",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5106,
@@ -882,7 +882,7 @@
       "kind": "point",
       "id": "poi_14",
       "type": "poi",
-      "label": "Южный тракт",
+      "label": "Точка интереса 14",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -5102,

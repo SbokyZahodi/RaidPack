@@ -1,20 +1,20 @@
-{
-  "schema": 1,
-  "mapId": "stalwar-1.20.1",
-  "worldName": "StalWar-1.20.1",
-  "minecraft": "1.20.1",
-  "forge": "47.4.10",
-  "instance": "Project Y - TaCZ",
-  "zones": {
-    "path": "maps/stalwar-1.20.1/zones/project_y_zones.json",
-    "format": "project-y-zone-studio",
-    "version": 1,
-    "sha256": "5f4b3c7f5c934cbbfd4364a014127a6b6f328638d8f632fc39a11a68f52ccc06"
-  },
-  "snapshot": {
-    "releaseTag": "map-stalwar-1.20.1-v0.1.0",
-    "assetPattern": "stalwar-1.20.1-v0.1.0.7z.???",
-    "status": "zone-source-prepared; world-archive-not-exported"
-  },
-  "modpackCatalog": "_dev/modpack/catalog/mods.md"
+﻿{
+    "schema":  1,
+    "mapId":  "stalwar-1.20.1",
+    "worldName":  "StalWar-1.20.1",
+    "minecraft":  "1.20.1",
+    "forge":  "47.4.10",
+    "instance":  "Project Y - TaCZ",
+    "zones":  {
+                  "path":  "maps/stalwar-1.20.1/zones/project_y_zones.json",
+                  "format":  "project-y-zone-studio",
+                  "version":  1,
+                  "sha256":  "c21284eccc18505b809ea0926dc77b99d9dbe54fffcbefe77585eff5131bc8ff"
+              },
+    "snapshot":  {
+                     "releaseTag":  "map-stalwar-1.20.1-v0.1.0",
+                     "assetPattern":  "stalwar-1.20.1-v0.1.0.7z.???",
+                     "status":  "world-archive-exported"
+                 },
+    "modpackCatalog":  "_dev/modpack/catalog/mods.md"
 }
