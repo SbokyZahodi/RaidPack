@@ -14,7 +14,7 @@
     "snapshot":  {
                      "releaseTag":  "map-stalwar-1.20.1-v0.1.0",
                      "assetPattern":  "stalwar-1.20.1-v0.1.0.7z.???",
-                     "status":  "world-archive-exported"
+                     "status":  "published"
                  },
     "modpackCatalog":  "_dev/modpack/catalog/mods.md"
 }
