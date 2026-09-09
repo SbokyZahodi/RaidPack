@@ -39,7 +39,8 @@ public final class WeaponLoadoutSync {
             // An empty marker forces the first tick after login to push a
             // full sync, including the empty-loadout case.
             LAST_SYNCED.put(player.getUUID(), new Snapshot(
-                    ItemStack.EMPTY, ItemStack.EMPTY, Integer.MIN_VALUE, Integer.MIN_VALUE));
+                    new ItemStack[ProjectYWeaponLoadout.SLOT_COUNT],
+                    Integer.MIN_VALUE, Integer.MIN_VALUE));
         }
     }
 
@@ -55,9 +56,7 @@ public final class WeaponLoadoutSync {
         }
         for (ServerPlayer player : playerList()) {
             ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);
-            Snapshot current = new Snapshot(
-                    loadout.getItem(ProjectYWeaponLoadout.PRIMARY_SLOT),
-                    loadout.getItem(ProjectYWeaponLoadout.SECONDARY_SLOT),
+            Snapshot current = new Snapshot(storedStacks(loadout),
                     loadout.getActiveSlot(),
                     loadout.getActiveInventorySlot());
             if (!current.equals(LAST_SYNCED.get(player.getUUID()))) {
@@ -68,17 +67,19 @@ public final class WeaponLoadoutSync {
 
     private static void send(ServerPlayer player) {
         ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);
+        ItemStack[] stored = storedStacks(loadout);
+        ModNetworking.sendToPlayer(player, new SyncWeaponLoadoutPacket(
+                stored, loadout.getActiveSlot(), loadout.getActiveInventorySlot()));
+        LAST_SYNCED.put(player.getUUID(), new Snapshot(
+                stored, loadout.getActiveSlot(), loadout.getActiveInventorySlot()));
+    }
+
+    private static ItemStack[] storedStacks(ProjectYWeaponLoadout loadout) {
         ItemStack[] stored = new ItemStack[ProjectYWeaponLoadout.SLOT_COUNT];
         for (int slot = 0; slot < stored.length; slot++) {
             stored[slot] = loadout.getItem(slot);
         }
-        ModNetworking.sendToPlayer(player, new SyncWeaponLoadoutPacket(
-                stored, loadout.getActiveSlot(), loadout.getActiveInventorySlot()));
-        LAST_SYNCED.put(player.getUUID(), new Snapshot(
-                stored[ProjectYWeaponLoadout.PRIMARY_SLOT],
-                stored[ProjectYWeaponLoadout.SECONDARY_SLOT],
-                loadout.getActiveSlot(),
-                loadout.getActiveInventorySlot()));
+        return stored;
     }
 
     private static Iterable<ServerPlayer> playerList() {
@@ -86,15 +87,23 @@ public final class WeaponLoadoutSync {
         return server == null ? java.util.List.of() : server.getPlayerList().getPlayers();
     }
 
-    private record Snapshot(ItemStack primary, ItemStack secondary,
-                            int activeSlot, int activeInventorySlot) {
+    private record Snapshot(ItemStack[] stored, int activeSlot, int activeInventorySlot) {
         @Override
         public boolean equals(Object other) {
-            return other instanceof Snapshot snapshot
-                    && ItemStack.matches(primary, snapshot.primary)
-                    && ItemStack.matches(secondary, snapshot.secondary)
-                    && activeSlot == snapshot.activeSlot
-                    && activeInventorySlot == snapshot.activeInventorySlot;
+            if (!(other instanceof Snapshot snapshot)) {
+                return false;
+            }
+            if (activeSlot != snapshot.activeSlot
+                    || activeInventorySlot != snapshot.activeInventorySlot
+                    || stored.length != snapshot.stored.length) {
+                return false;
+            }
+            for (int slot = 0; slot < stored.length; slot++) {
+                if (!ItemStack.matches(stored[slot], snapshot.stored[slot])) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         @Override

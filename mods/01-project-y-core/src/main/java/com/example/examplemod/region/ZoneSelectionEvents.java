@@ -3,7 +3,7 @@ package com.example.examplemod.region;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.OpenZoneEditorPacket;
-import net.minecraft.ChatFormatting;
+import com.example.examplemod.network.ProjectYNotifications;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -89,14 +89,22 @@ public final class ZoneSelectionEvents {
 
     private static void sendPositionMessage(Player player, int index, BlockPos position) {
         String label = index == 1 ? "Позиция 1" : "Позиция 2";
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] " + label + ": "
-                        + position.getX() + " " + position.getY() + " " + position.getZ())
-                .withStyle(ChatFormatting.GREEN));
-        if (ZoneSelectionManager.get(player.getUUID()).map(ZoneSelectionManager.Selection::isComplete).orElse(false)) {
+        String first = label + ": "
+                + position.getX() + " " + position.getY() + " " + position.getZ();
+        boolean complete = ZoneSelectionManager.get(player.getUUID())
+                .map(ZoneSelectionManager.Selection::isComplete).orElse(false);
+        if (player instanceof ServerPlayer serverPlayer) {
+            ProjectYNotifications.notify(serverPlayer, first);
+            if (complete) {
+                ProjectYNotifications.notify(serverPlayer,
+                        "Выделение готово. Используйте /projecty zones create <id> <type>");
+            }
+            return;
+        }
+        player.sendSystemMessage(Component.literal("[Project Y] " + first));
+        if (complete) {
             player.sendSystemMessage(Component.literal(
-                    "Выделение готово. Используйте /projecty zones create <id> <type>")
-                    .withStyle(ChatFormatting.YELLOW));
+                    "Выделение готово. Используйте /projecty zones create <id> <type>"));
         }
     }
 }

@@ -11,9 +11,9 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * Server push of the two dedicated weapon slots plus the drawn-weapon
- * tracking, so the field HUD can show the loadout without opening the
- * inventory menu.
+ * Server push of the Project Y active slots (weapons plus quick slots) plus
+ * the drawn-item tracking, so the field HUD can show the loadout without
+ * opening the inventory menu.
  */
 public record SyncWeaponLoadoutPacket(ItemStack[] stored, int activeSlot,
                                       int activeInventorySlot) {

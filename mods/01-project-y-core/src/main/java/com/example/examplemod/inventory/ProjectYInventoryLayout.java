@@ -40,6 +40,11 @@ public final class ProjectYInventoryLayout {
         if (menuSlot < 0 || menuSlot >= ProjectYInventoryMenu.PLAYER_SLOT_COUNT) {
             return layout;
         }
+        // The drawn weapon physically lives in a vanilla hotbar cell so TaCZ
+        // can shoot from the hand, but it must not occupy backpack grid cells.
+        if (menuSlot == activeInventorySlot(player)) {
+            return layout;
+        }
 
         ItemStack stack = player.getInventory().getItem(menuSlot);
         if (stack.isEmpty()) {
@@ -141,8 +146,12 @@ public final class ProjectYInventoryLayout {
         Inventory inventory = player.getInventory();
         boolean[][] occupied = new boolean[ROWS][COLUMNS];
         Map<Integer, Placement> normalized = new HashMap<>();
+        int activeSlot = activeInventorySlot(player);
 
         for (int menuSlot = 0; menuSlot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; menuSlot++) {
+            if (menuSlot == activeSlot) {
+                continue;
+            }
             ItemStack stack = inventory.getItem(menuSlot);
             if (stack.isEmpty()) {
                 continue;
@@ -175,11 +184,13 @@ public final class ProjectYInventoryLayout {
     }
 
     private static List<Integer> collidingSlots(Map<Integer, Placement> layout, int targetSlot,
-                                                Placement requested, InventoryItemSize targetSize,
-                                                Inventory inventory) {
+                                                 Placement requested, InventoryItemSize targetSize,
+                                                 Inventory inventory) {
         List<Integer> collisions = new ArrayList<>();
+        int activeSlot = activeInventorySlot(inventory.player);
         for (Map.Entry<Integer, Placement> entry : layout.entrySet()) {
-            if (entry.getKey() == targetSlot || entry.getKey() < 0
+            if (entry.getKey() == targetSlot || entry.getKey() == activeSlot
+                    || entry.getKey() < 0
                     || entry.getKey() >= ProjectYInventoryMenu.PLAYER_SLOT_COUNT) {
                 continue;
             }
@@ -196,11 +207,13 @@ public final class ProjectYInventoryLayout {
     }
 
     private static boolean overlapsExcept(Map<Integer, Placement> layout, int targetSlot,
-                                          int ignoredSlot, Placement requested,
-                                          InventoryItemSize targetSize, Inventory inventory) {
+                                           int ignoredSlot, Placement requested,
+                                           InventoryItemSize targetSize, Inventory inventory) {
+        int activeSlot = activeInventorySlot(inventory.player);
         for (Map.Entry<Integer, Placement> entry : layout.entrySet()) {
             int otherSlot = entry.getKey();
-            if (otherSlot == targetSlot || otherSlot == ignoredSlot || otherSlot < 0
+            if (otherSlot == targetSlot || otherSlot == ignoredSlot || otherSlot == activeSlot
+                    || otherSlot < 0
                     || otherSlot >= ProjectYInventoryMenu.PLAYER_SLOT_COUNT) {
                 continue;
             }
@@ -265,6 +278,19 @@ public final class ProjectYInventoryLayout {
 
     private static String slotKey(int slot) {
         return "slot_" + slot;
+    }
+
+    /**
+     * The drawn weapon's vanilla hotbar cell is a TaCZ hand requirement, not
+     * backpack content. Layout accounting skips it so equipment never
+     * occupies grid cells or collides with stowed loot.
+     */
+    private static int activeInventorySlot(Player player) {
+        try {
+            return ProjectYWeaponLoadout.loadFor(player).getActiveInventorySlot();
+        } catch (Exception ignored) {
+            return -1;
+        }
     }
 
     public record Placement(int x, int y) {

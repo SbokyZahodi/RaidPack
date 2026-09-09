@@ -9,13 +9,17 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.items.ItemStackHandler;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Persistent loot storage for decorative crates from Zcraft Decorations.
  * Contents are keyed by block position inside the dimension that owns the
  * crate, so crates keep their loot across save/load without adding block
- * entities to the third-party decor blocks.
+ * entities to the third-party decor blocks. Per-player search history is
+ * stored alongside so the search animation only runs on the first look.
  */
 public class DecorCrateStorage extends SavedData
 {
@@ -23,6 +27,7 @@ public class DecorCrateStorage extends SavedData
     public static final int CRATE_SLOTS = 27;
 
     private final Map<Long, ItemStackHandler> crates = new HashMap<>();
+    private final Map<Long, Set<UUID>> searchedBy = new HashMap<>();
 
     public static DecorCrateStorage get(ServerLevel level)
     {
@@ -40,9 +45,28 @@ public class DecorCrateStorage extends SavedData
         return crates.get(pos.asLong());
     }
 
+    /**
+     * Returns {@code true} when this player already searched the crate,
+     * otherwise flags it and returns {@code false}.
+     */
+    public boolean markSearched(BlockPos pos, UUID playerId)
+    {
+        Set<UUID> players = searchedBy.computeIfAbsent(pos.asLong(), key -> new HashSet<>());
+        boolean alreadySearched = players.contains(playerId);
+        if (!alreadySearched)
+        {
+            players.add(playerId);
+            setDirty();
+        }
+        return alreadySearched;
+    }
+
     public void remove(BlockPos pos)
     {
-        if (crates.remove(pos.asLong()) != null)
+        long key = pos.asLong();
+        boolean hadCrate = crates.remove(key) != null;
+        boolean hadHistory = searchedBy.remove(key) != null;
+        if (hadCrate || hadHistory)
             setDirty();
     }
 
@@ -67,7 +91,20 @@ public class DecorCrateStorage extends SavedData
             CompoundTag entry = entries.getCompound(i);
             ItemStackHandler handler = storage.createHandler();
             handler.deserializeNBT(entry.getCompound("Items"));
-            storage.crates.put(entry.getLong("Pos"), handler);
+            long pos = entry.getLong("Pos");
+            storage.crates.put(pos, handler);
+            ListTag searched = entry.getList("SearchedBy", Tag.TAG_COMPOUND);
+            if (!searched.isEmpty())
+            {
+                Set<UUID> players = new HashSet<>();
+                for (int j = 0; j < searched.size(); j++)
+                {
+                    CompoundTag playerTag = searched.getCompound(j);
+                    if (playerTag.hasUUID("Id"))
+                        players.add(playerTag.getUUID("Id"));
+                }
+                storage.searchedBy.put(pos, players);
+            }
         }
         return storage;
     }
@@ -81,6 +118,18 @@ public class DecorCrateStorage extends SavedData
             CompoundTag entry = new CompoundTag();
             entry.putLong("Pos", item.getKey());
             entry.put("Items", item.getValue().serializeNBT());
+            Set<UUID> players = searchedBy.get(item.getKey());
+            if (players != null && !players.isEmpty())
+            {
+                ListTag searched = new ListTag();
+                for (UUID playerId : players)
+                {
+                    CompoundTag playerTag = new CompoundTag();
+                    playerTag.putUUID("Id", playerId);
+                    searched.add(playerTag);
+                }
+                entry.put("SearchedBy", searched);
+            }
             entries.add(entry);
         }
         tag.put("Crates", entries);

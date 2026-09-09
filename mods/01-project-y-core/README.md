@@ -75,6 +75,10 @@
 /projecty pda reputation
 /projecty pda task complete territory_check
 /projecty notification Проверьте северный сектор
+/projecty money balance
+/projecty money give <amount> [player]
+/projecty money take <amount> [player]
+/projecty money set <amount> [player]
 ```
 
 Вызов `complete` — административный тестовый хук. Команда `notification`

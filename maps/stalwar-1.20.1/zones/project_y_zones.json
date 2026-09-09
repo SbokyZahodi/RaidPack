@@ -2,13 +2,13 @@
   "format": "project-y-zone-studio",
   "version": 1,
   "worldName": "StalWar-1.20.1",
-  "updatedAt": "2026-09-03T00:51:07.797Z",
+  "updatedAt": "2026-09-07T12:00:00.000Z",
   "objects": [
     {
       "kind": "region",
       "id": "safe_zone",
       "type": "safe",
-      "label": "Агропром",
+      "label": "Сейв-зона: база",
       "dimensionId": "minecraft:overworld",
       "shape": "box",
       "min": {
@@ -75,6 +75,101 @@
       "chunks": []
     },
     {
+      "kind": "region",
+      "id": "exfil_northwest",
+      "type": "extraction",
+      "label": "Выход: северо-запад",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5488,
+        "y": -64,
+        "z": 2150
+      },
+      "max": {
+        "x": -5456,
+        "y": 320,
+        "z": 2190
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "exfil_east",
+      "type": "extraction",
+      "label": "Выход: восток",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4926,
+        "y": -64,
+        "z": 2309
+      },
+      "max": {
+        "x": -4894,
+        "y": 320,
+        "z": 2341
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "exfil_northeast",
+      "type": "extraction",
+      "label": "Выход: северо-восток",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5202,
+        "y": -64,
+        "z": 2346
+      },
+      "max": {
+        "x": -5170,
+        "y": 320,
+        "z": 2378
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "exfil_central",
+      "type": "extraction",
+      "label": "Выход: центральный",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5173,
+        "y": -64,
+        "z": 2443
+      },
+      "max": {
+        "x": -5141,
+        "y": 320,
+        "z": 2475
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "exfil_south",
+      "type": "extraction",
+      "label": "Выход: южный",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5237,
+        "y": -64,
+        "z": 2600
+      },
+      "max": {
+        "x": -5205,
+        "y": 320,
+        "z": 2632
+      },
+      "chunks": []
+    },
+    {
       "kind": "marker",
       "id": "raid_spawn_north_marker",
       "type": "spawn",
@@ -110,6 +205,71 @@
         "x": -5550,
         "y": 70,
         "z": 2720
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "exfil_northwest_marker",
+      "type": "extraction",
+      "label": "Выход: северо-запад",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5472,
+        "y": 70,
+        "z": 2170
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "exfil_east_marker",
+      "type": "extraction",
+      "label": "Выход: восток",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4910,
+        "y": 70,
+        "z": 2325
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "exfil_northeast_marker",
+      "type": "extraction",
+      "label": "Выход: северо-восток",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5186,
+        "y": 70,
+        "z": 2362
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "exfil_central_marker",
+      "type": "extraction",
+      "label": "Выход: центральный",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5157,
+        "y": 70,
+        "z": 2459
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "exfil_south_marker",
+      "type": "extraction",
+      "label": "Выход: южный",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5221,
+        "y": 70,
+        "z": 2616
       },
       "radius": 0
     },
@@ -548,6 +708,188 @@
         "z": 2873
       },
       "chunks": []
+    },
+    {
+      "kind": "point",
+      "id": "poi_01",
+      "type": "poi",
+      "label": "Руины старой фермы",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5473,
+        "y": 70,
+        "z": 2178
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_02",
+      "type": "poi",
+      "label": "Дозиметрический пост «Северный»",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5136,
+        "y": 70,
+        "z": 2242
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_03",
+      "type": "poi",
+      "label": "КПП восточный",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4896,
+        "y": 70,
+        "z": 2324
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_04",
+      "type": "poi",
+      "label": "НИИ «Агропром»: главный корпус",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5160,
+        "y": 70,
+        "z": 2340
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_05",
+      "type": "poi",
+      "label": "НИИ «Агропром»: восточное крыло",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5069,
+        "y": 70,
+        "z": 2358
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_06",
+      "type": "poi",
+      "label": "Западные болота",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5510,
+        "y": 70,
+        "z": 2437
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_07",
+      "type": "poi",
+      "label": "Блокпост «Развилка»",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5244,
+        "y": 70,
+        "z": 2438
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_08",
+      "type": "poi",
+      "label": "Центральный дорожный узел",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5154,
+        "y": 70,
+        "z": 2461
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_09",
+      "type": "poi",
+      "label": "Лагерь сталкеров",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5492,
+        "y": 70,
+        "z": 2558
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_10",
+      "type": "poi",
+      "label": "Старый причал",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5531,
+        "y": 70,
+        "z": 2602
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_11",
+      "type": "poi",
+      "label": "Выжженное поле: буровая",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4915,
+        "y": 70,
+        "z": 2548
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_12",
+      "type": "poi",
+      "label": "Свалка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5064,
+        "y": 70,
+        "z": 2604
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_13",
+      "type": "poi",
+      "label": "Туманная низина",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5106,
+        "y": 70,
+        "z": 2681
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "poi_14",
+      "type": "poi",
+      "label": "Южный тракт",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5102,
+        "y": 70,
+        "z": 2754
+      },
+      "radius": 0
     }
   ]
 }

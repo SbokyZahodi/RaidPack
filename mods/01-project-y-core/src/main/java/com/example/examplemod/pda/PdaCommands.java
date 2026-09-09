@@ -1,8 +1,7 @@
 package com.example.examplemod.pda;
 
 import com.example.examplemod.ExampleMod;
-import com.example.examplemod.network.ModNetworking;
-import com.example.examplemod.network.ShowNotificationPacket;
+import com.example.examplemod.network.ProjectYNotifications;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -171,7 +170,7 @@ public final class PdaCommands {
             return 0;
         }
 
-        ModNetworking.sendToPlayer(player, new ShowNotificationPacket(text));
+        ProjectYNotifications.notify(player, text);
         return 1;
     }
 }

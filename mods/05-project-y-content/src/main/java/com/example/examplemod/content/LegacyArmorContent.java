@@ -73,4 +73,17 @@ public final class LegacyArmorContent {
     public static Map<String, RegistryObject<LegacyArmorItem>> armorItems() {
         return Collections.unmodifiableMap(ARMOR_ITEMS);
     }
+
+    /** Finds the suit definition by id, or {@code null} when unknown. */
+    public static LegacyArmorDefinition definition(String id) {
+        if (id == null) {
+            return null;
+        }
+        for (LegacyArmorDefinition definition : DEFINITIONS) {
+            if (definition.id().equals(id)) {
+                return definition;
+            }
+        }
+        return null;
+    }
 }

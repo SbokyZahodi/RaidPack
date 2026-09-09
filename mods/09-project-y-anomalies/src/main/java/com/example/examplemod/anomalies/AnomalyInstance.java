@@ -1,0 +1,35 @@
+package com.example.examplemod.anomalies;
+
+import com.example.examplemod.region.ZoneRegion;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * A gameplay anomaly bound to a Project Y region. Geometry and persistence
+ * stay in the Core region store; this record only binds a resolved anomaly
+ * type to the region bounds.
+ */
+public record AnomalyInstance(ZoneRegion region, AnomalyType type) {
+
+    public AABB bounds() {
+        return new AABB(
+                region.min().getX(), region.min().getY(), region.min().getZ(),
+                region.max().getX() + 1.0D, region.max().getY() + 1.0D, region.max().getZ() + 1.0D);
+    }
+
+    public Vec3 center() {
+        return new Vec3(
+                region.min().getX() + region.sizeX() / 2.0D,
+                region.min().getY() + region.sizeY() / 2.0D,
+                region.min().getZ() + region.sizeZ() / 2.0D);
+    }
+
+    /** Largest horizontal extent, used for sound range and visual scale. */
+    public float horizontalSize() {
+        return Math.max(region.sizeX(), region.sizeZ());
+    }
+
+    public String dimensionId() {
+        return region.dimensionId();
+    }
+}

@@ -35,6 +35,7 @@ import com.example.examplemod.ai.LootBackpackEntity;
 import com.example.examplemod.region.ZoneWandItem;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.content.LegacyArmorContent;
+import com.example.examplemod.medical.MedicalContent;
 
 // The value here should match an entry in the META-INF/mods.toml file
 @Mod(ExampleMod.MODID)
@@ -53,6 +54,8 @@ public class ExampleMod
     public static final DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(ForgeRegistries.MENU_TYPES, MODID);
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, MODID);
+    public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS =
+            DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, MODID);
 
     // Creates a new Block with the id "examplemod:example_block", combining the namespace and path
     public static final RegistryObject<Block> EXAMPLE_BLOCK = BLOCKS.register("example_block", () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.STONE)));
@@ -74,6 +77,30 @@ public class ExampleMod
     public static final RegistryObject<Item> QUEST_PDA = ITEMS.register(
             "quest_pda", () -> new Item(new Item.Properties().stacksTo(1)));
 
+    /** Loot PDA carried by raid NPCs; a valuable extraction item. */
+    public static final RegistryObject<Item> LOOT_PDA = ITEMS.register(
+            "loot_pda", () -> new Item(new Item.Properties().stacksTo(1)));
+
+    /** Cash loot carried out of the raid and converted after a successful extraction. */
+    public static final RegistryObject<Item> CASH_ROUBLES = ITEMS.register(
+            "cash_roubles", () -> new com.example.examplemod.item.CashRoublesItem(
+                    new Item.Properties().stacksTo(64)));
+
+    /** Detector click of the field dosimeter, played locally while irradiated. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> GEIGER_CLICK =
+            SOUND_EVENTS.register("geiger_click", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "geiger_click")));
+
+    /** Rustling cloth of rummaging through a container during the search sequence. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> LOOT_SEARCH =
+            SOUND_EVENTS.register("loot_search", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "loot_search")));
+
+    /** Soft handling sound played as each found loot stack is revealed. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> LOOT_FOUND =
+            SOUND_EVENTS.register("loot_found", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "loot_found")));
+
     public static final RegistryObject<EntityType<LootBackpackEntity>> LOOT_BACKPACK =
             ENTITY_TYPES.register("loot_backpack", () -> EntityType.Builder
                     .<LootBackpackEntity>of(LootBackpackEntity::new, MobCategory.MISC)
@@ -82,9 +109,43 @@ public class ExampleMod
                     .updateInterval(10)
                     .build("loot_backpack"));
 
+    /** Stationary humanoid trader owned by the AI module (base only). */
+    public static final RegistryObject<EntityType<com.example.examplemod.ai.trade.TraderEntity>> TRADER =
+            ENTITY_TYPES.register("trader", () -> EntityType.Builder
+                    .<com.example.examplemod.ai.trade.TraderEntity>of(
+                            com.example.examplemod.ai.trade.TraderEntity::new, MobCategory.MISC)
+                    .sized(0.6F, 1.9F)
+                    .clientTrackingRange(10)
+                    .updateInterval(3)
+                    .build("trader"));
+
+    /** Stationary fence (Скупщик) owned by the AI module: buys loot for roubles. */
+    public static final RegistryObject<EntityType<com.example.examplemod.ai.trade.FenceEntity>> FENCE =
+            ENTITY_TYPES.register("fence", () -> EntityType.Builder
+                    .<com.example.examplemod.ai.trade.FenceEntity>of(
+                            com.example.examplemod.ai.trade.FenceEntity::new, MobCategory.MISC)
+                    .sized(0.6F, 1.9F)
+                    .clientTrackingRange(10)
+                    .updateInterval(3)
+                    .build("fence"));
+
+    /** Field informant NPC owned by the quest director: stationary, in an Albatros scout suit. */
+    public static final RegistryObject<EntityType<com.example.examplemod.ai.trade.InformantEntity>> INFORMANT =
+            ENTITY_TYPES.register("informant", () -> EntityType.Builder
+                    .<com.example.examplemod.ai.trade.InformantEntity>of(
+                            com.example.examplemod.ai.trade.InformantEntity::new, MobCategory.MISC)
+                    .sized(0.6F, 1.9F)
+                    .clientTrackingRange(10)
+                    .updateInterval(3)
+                    .build("informant"));
+
     /** Server-backed inventory facade rendered by the Project Y client screen. */
     public static final RegistryObject<MenuType<com.example.examplemod.inventory.ProjectYInventoryMenu>> INVENTORY_MENU =
             MENU_TYPES.register("inventory", () -> IForgeMenuType.create(com.example.examplemod.inventory.ProjectYInventoryMenu::new));
+
+    /** Sell staging menu rendered by the fence client screen. */
+    public static final RegistryObject<MenuType<com.example.examplemod.trade.ProjectYFenceMenu>> FENCE_MENU =
+            MENU_TYPES.register("fence", () -> IForgeMenuType.create(com.example.examplemod.trade.ProjectYFenceMenu::new));
 
     // Creates a creative tab with the id "examplemod:example_tab" for the example item, that is placed after the combat tab
     public static final RegistryObject<CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
@@ -94,6 +155,15 @@ public class ExampleMod
                 output.accept(EXAMPLE_ITEM.get()); // Add the example item to the tab. For your own tabs, this method is preferred over the event
                 output.accept(ZONE_WAND.get());
                 output.accept(LOOT_BACKPACK_ITEM.get());
+                output.accept(MedicalContent.MEDKIT.get());
+                output.accept(MedicalContent.ARMY_MEDKIT.get());
+                output.accept(MedicalContent.SCI_MEDKIT.get());
+                output.accept(MedicalContent.BANDAGE.get());
+                output.accept(LOOT_PDA.get());
+                output.accept(CASH_ROUBLES.get());
+                // Harvested mutant parts, sellable to the fence.
+                com.example.examplemod.ai.mutant.MutantContent.KINDS.forEach(kind ->
+                        output.accept(com.example.examplemod.ai.mutant.MutantContent.part(kind.type().get())));
             }).build());
 
     public ExampleMod(FMLJavaModLoadingContext context)
@@ -103,6 +173,13 @@ public class ExampleMod
         // Register the wearable OFT Legacy armor catalog before the shared
         // item and creative-tab registers are attached to the mod bus.
         LegacyArmorContent.register();
+        // Register field medicine items on the same shared item register.
+        MedicalContent.register();
+        com.example.examplemod.ai.mutant.MutantContent.register(modEventBus);
+        // Register ragdoll corpse entity types on the shared entity register.
+        com.example.examplemod.ai.corpse.CorpseContent.register();
+        // Register anomaly field sounds on the shared sound register.
+        com.example.examplemod.anomalies.AnomalySounds.register(SOUND_EVENTS);
 
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
@@ -113,6 +190,8 @@ public class ExampleMod
         ITEMS.register(modEventBus);
         // Register the world loot backpack entity used by NPC deaths.
         ENTITY_TYPES.register(modEventBus);
+        // Register sound events (dosimeter clicks and future device audio).
+        SOUND_EVENTS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
 

@@ -1,26 +1,41 @@
 package com.example.examplemod.client.model;
 
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.content.LegacyArmorContent;
+import com.example.examplemod.content.LegacyArmorDefinition;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.entity.HumanoidArm;
+import com.mojang.blaze3d.shaders.Uniform;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,6 +47,19 @@ import java.util.concurrent.ConcurrentHashMap;
  * Lightweight OBJ renderer for humanoid armor. The source meshes are authored
  * in world-sized coordinates and split into the same body-part groups used by
  * the OFT Legacy renderer.
+ *
+ * <p>Large OFT meshes (12k-25k faces) are far too expensive to re-emit through
+ * a {@link VertexConsumer} every frame for every visible entity, which was
+ * collapsing the frame rate whenever an armored NPC squad entered the view.
+ * Each group is therefore baked once into a GPU-side {@link VertexBuffer}
+ * (TRIANGLES mode, so the legacy degenerate-quad trick is no longer needed)
+ * and drawn directly with the limb matrix as the model-view matrix. Lighting
+ * stays exact because the baked normals are limb-local: the light direction
+ * uniforms are counter-rotated by each limb's inverse normal matrix per draw,
+ * which yields the same dot products vanilla computes per vertex.</p>
+ *
+ * <p>A software emission path is kept as a fallback in case GL baking is
+ * unavailable or fails, so rendering never breaks outright.</p>
  */
 public final class LegacyArmorModel extends Model {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -45,10 +73,17 @@ public final class LegacyArmorModel extends Model {
     private static final Set<String> HUMANOID_GROUPS = Set.of(
             "head", "body", "arm_r", "arm_l", "leg_r", "leg_l");
     private static final Map<String, ParsedModel> CACHE = new ConcurrentHashMap<>();
+    /** Servo/hose detail groups are skipped beyond this distance from the camera. */
+    public static final float DETAIL_DISTANCE_SQR = 48.0F * 48.0F;
+    /** Cached GPU bakes keyed by model id; each holds a few lighting variants. */
+    private static final Map<String, BakedSuit> BAKED = new ConcurrentHashMap<>();
+    /** Number of distinct light states retained per suit before the oldest is evicted. */
+    private static final int MAX_BAKED_LIGHT_STATES = 4;
 
     private final String modelId;
     private final String modelResourcePath;
     private HumanoidModel<?> poseSource;
+    private volatile boolean detailGroups = true;
 
     public LegacyArmorModel(String modelId, String modelResourcePath) {
         super(RenderType::armorCutoutNoCull);
@@ -60,11 +95,20 @@ public final class LegacyArmorModel extends Model {
         this.poseSource = poseSource;
     }
 
+    /** Toggles servo/hose detail groups for LOD; renderers disable them at range. */
+    public void setDetailGroupsEnabled(boolean enabled) {
+        this.detailGroups = enabled;
+    }
+
     /** Renders one authored arm into Forge's already-positioned first-person arm matrix. */
     public void renderFirstPersonArm(PoseStack poseStack, VertexConsumer consumer, int packedLight,
                                      HumanoidArm arm) {
         ParsedModel model = CACHE.computeIfAbsent(modelId, ignored -> loadModel(modelResourcePath));
         String suffix = arm == HumanoidArm.RIGHT ? "_r" : "_l";
+        if (renderArmBaked(model, poseStack, packedLight, suffix)) {
+            return;
+        }
+
         MeshGroup armGroup = model.groups.get("arm" + suffix);
         MeshGroup servoGroup = model.groups.get("servo" + suffix);
         if ((armGroup == null || armGroup.vertices.isEmpty())
@@ -103,6 +147,10 @@ public final class LegacyArmorModel extends Model {
             return;
         }
 
+        if (renderBaked(model, humanoid, poseStack, packedLight)) {
+            return;
+        }
+
         renderGroup(poseStack, consumer, packedLight, packedOverlay, humanoid.head,
                 model.groups.get("head"), 0.0F, 0.0F, 0.0F, red, green, blue, alpha);
         renderGroup(poseStack, consumer, packedLight, packedOverlay, humanoid.body,
@@ -132,6 +180,350 @@ public final class LegacyArmorModel extends Model {
                 model.groups.get("servo"), 0.0F, 0.0F, 0.0F, red, green, blue, alpha);
         renderGroup(poseStack, consumer, packedLight, packedOverlay, humanoid.body,
                 model.groups.get("hoses"), 0.0F, 0.0F, 0.0F, red, green, blue, alpha);
+    }
+
+    /** Baked GPU path: one draw call per group, zero per-vertex CPU emission. */
+    private boolean renderBaked(ParsedModel model, HumanoidModel<?> humanoid,
+                                PoseStack poseStack, int packedLight) {
+        BakedSuit suit = BAKED.computeIfAbsent(modelId, id -> new BakedSuit(id, model));
+        if (suit.disabled) {
+            return false;
+        }
+        try {
+            if (!suit.prepare(packedLight)) {
+                suit.disable();
+                return false;
+            }
+            RenderType renderType = suit.renderType();
+            if (renderType == null) {
+                suit.disable();
+                return false;
+            }
+            renderType.setupRenderState();
+            try {
+                ShaderInstance shader = RenderSystem.getShader();
+                if (shader == null) {
+                    return false;
+                }
+                Matrix4f projection = RenderSystem.getProjectionMatrix();
+                // The base matrix mirrors what the buffered pipeline would use
+                // as MODEL_VIEW (camera rotation, view-offset z layering).
+                Matrix4f base = new Matrix4f(RenderSystem.getModelViewMatrix());
+                Vector3f light0 = readUniform(shader.LIGHT0_DIRECTION);
+                Vector3f light1 = readUniform(shader.LIGHT1_DIRECTION);
+
+                drawGroup(suit, "head", humanoid.head, poseStack,
+                        0.0F, 0.0F, 0.0F, base, shader, projection, light0, light1);
+                drawGroup(suit, "body", humanoid.body, poseStack,
+                        0.0F, 0.0F, 0.0F, base, shader, projection, light0, light1);
+                drawGroup(suit, "arm_r", humanoid.rightArm, poseStack,
+                        -5.0F, 2.0F, 0.0F, base, shader, projection, light0, light1);
+                drawGroup(suit, "arm_l", humanoid.leftArm, poseStack,
+                        5.0F, 2.0F, 0.0F, base, shader, projection, light0, light1);
+                drawGroup(suit, "leg_r", humanoid.rightLeg, poseStack,
+                        -1.9F, 12.0F, 0.0F, base, shader, projection, light0, light1);
+                drawGroup(suit, "leg_l", humanoid.leftLeg, poseStack,
+                        1.9F, 12.0F, 0.0F, base, shader, projection, light0, light1);
+                if (detailGroups) {
+                    drawGroup(suit, "servo_r", humanoid.rightArm, poseStack,
+                            -5.0F, 2.0F, 0.0F, base, shader, projection, light0, light1);
+                    drawGroup(suit, "servo_l", humanoid.leftArm, poseStack,
+                            5.0F, 2.0F, 0.0F, base, shader, projection, light0, light1);
+                    drawGroup(suit, "servo_leg_r", humanoid.rightLeg, poseStack,
+                            -1.9F, 12.0F, 0.0F, base, shader, projection, light0, light1);
+                    drawGroup(suit, "servo_leg_l", humanoid.leftLeg, poseStack,
+                            1.9F, 12.0F, 0.0F, base, shader, projection, light0, light1);
+                    drawGroup(suit, "servo", humanoid.body, poseStack,
+                            0.0F, 0.0F, 0.0F, base, shader, projection, light0, light1);
+                    drawGroup(suit, "hoses", humanoid.body, poseStack,
+                            0.0F, 0.0F, 0.0F, base, shader, projection, light0, light1);
+                }
+            } finally {
+                renderType.clearRenderState();
+            }
+            return true;
+        } catch (Throwable error) {
+            suit.disable();
+            LOGGER.warn("OFT Legacy armor GPU rendering disabled for {}, using software path", modelId, error);
+            return false;
+        }
+    }
+
+    private boolean renderArmBaked(ParsedModel model, PoseStack poseStack, int packedLight, String suffix) {
+        BakedSuit suit = BAKED.computeIfAbsent(modelId, id -> new BakedSuit(id, model));
+        if (suit.disabled) {
+            return false;
+        }
+        try {
+            if (!suit.prepare(packedLight)) {
+                suit.disable();
+                return false;
+            }
+            RenderType renderType = suit.renderType();
+            if (renderType == null) {
+                suit.disable();
+                return false;
+            }
+            VertexBuffer armBuffer = suit.buffer("arm" + suffix);
+            VertexBuffer servoBuffer = suit.buffer("servo" + suffix);
+            if (armBuffer == null && servoBuffer == null) {
+                return true;
+            }
+            renderType.setupRenderState();
+            try {
+                ShaderInstance shader = RenderSystem.getShader();
+                if (shader == null) {
+                    return false;
+                }
+                Matrix4f base = new Matrix4f(RenderSystem.getModelViewMatrix());
+                Matrix4f modelView = new Matrix4f(base).mul(poseStack.last().pose());
+                Matrix3f rotInv = new Matrix3f(poseStack.last().normal()).transpose();
+                Matrix4f projection = RenderSystem.getProjectionMatrix();
+                Vector3f light0 = readUniform(shader.LIGHT0_DIRECTION);
+                Vector3f light1 = readUniform(shader.LIGHT1_DIRECTION);
+                if (armBuffer != null) {
+                    drawBaked(armBuffer, shader, modelView, rotInv, projection, light0, light1);
+                }
+                if (servoBuffer != null) {
+                    drawBaked(servoBuffer, shader, modelView, rotInv, projection, light0, light1);
+                }
+            } finally {
+                renderType.clearRenderState();
+            }
+            return true;
+        } catch (Throwable error) {
+            suit.disable();
+            LOGGER.warn("OFT Legacy armor GPU rendering disabled for {}, using software path", modelId, error);
+            return false;
+        }
+    }
+
+    private void drawGroup(BakedSuit suit, String name, ModelPart part, PoseStack poseStack,
+                           float offsetX, float offsetY, float offsetZ,
+                           Matrix4f base, ShaderInstance shader, Matrix4f projection,
+                           Vector3f light0, Vector3f light1) {
+        VertexBuffer vbo = suit.buffer(name);
+        if (vbo == null) {
+            return;
+        }
+        poseStack.pushPose();
+        // OBJ vertices are already authored in the common player coordinate
+        // space. ModelPart supplies the actual limb pivot; the legacy offset
+        // is only the inverse pivot translation used after its rotation.
+        if (part != null) {
+            part.translateAndRotate(poseStack);
+        }
+        poseStack.translate(-offsetX * MODEL_SCALE, -offsetY * MODEL_SCALE, -offsetZ * MODEL_SCALE);
+        Matrix4f modelView = new Matrix4f(base).mul(poseStack.last().pose());
+        Matrix3f rotInverse = new Matrix3f(poseStack.last().normal()).transpose();
+        drawBaked(vbo, shader, modelView, rotInverse, projection, light0, light1);
+        poseStack.popPose();
+    }
+
+    /**
+     * Mirrors {@code VertexBuffer._drawWithShader} so the draw is indistinguishable
+     * from a buffered entity draw, then counter-rotates the light directions by
+     * the limb's inverse normal matrix so the baked limb-local normals light
+     * exactly as vanilla's per-vertex emitted normals would.
+     */
+    private static void drawBaked(VertexBuffer vbo, ShaderInstance shader, Matrix4f modelView,
+                                  Matrix3f rotInverse, Matrix4f projection,
+                                  Vector3f light0, Vector3f light1) {
+        shader.setSampler("Sampler0", RenderSystem.getShaderTexture(0));
+        shader.setSampler("Sampler1", RenderSystem.getShaderTexture(1));
+        shader.setSampler("Sampler2", RenderSystem.getShaderTexture(2));
+        if (shader.MODEL_VIEW_MATRIX != null) {
+            shader.MODEL_VIEW_MATRIX.set(modelView);
+        }
+        if (shader.PROJECTION_MATRIX != null) {
+            shader.PROJECTION_MATRIX.set(projection);
+        }
+        if (shader.INVERSE_VIEW_ROTATION_MATRIX != null) {
+            shader.INVERSE_VIEW_ROTATION_MATRIX.set(RenderSystem.getInverseViewRotationMatrix());
+        }
+        if (shader.COLOR_MODULATOR != null) {
+            shader.COLOR_MODULATOR.set(RenderSystem.getShaderColor());
+        }
+        if (shader.GLINT_ALPHA != null) {
+            shader.GLINT_ALPHA.set(RenderSystem.getShaderGlintAlpha());
+        }
+        if (shader.FOG_START != null) {
+            shader.FOG_START.set(RenderSystem.getShaderFogStart());
+        }
+        if (shader.FOG_END != null) {
+            shader.FOG_END.set(RenderSystem.getShaderFogEnd());
+        }
+        if (shader.FOG_COLOR != null) {
+            shader.FOG_COLOR.set(RenderSystem.getShaderFogColor());
+        }
+        if (shader.FOG_SHAPE != null) {
+            shader.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
+        }
+        if (shader.TEXTURE_MATRIX != null) {
+            shader.TEXTURE_MATRIX.set(RenderSystem.getTextureMatrix());
+        }
+        if (shader.GAME_TIME != null) {
+            shader.GAME_TIME.set(RenderSystem.getShaderGameTime());
+        }
+        if (shader.LIGHT0_DIRECTION != null && light0 != null) {
+            shader.LIGHT0_DIRECTION.set(counterRotate(rotInverse, light0));
+        }
+        if (shader.LIGHT1_DIRECTION != null && light1 != null) {
+            shader.LIGHT1_DIRECTION.set(counterRotate(rotInverse, light1));
+        }
+        shader.apply();
+        vbo.bind();
+        vbo.draw();
+        VertexBuffer.unbind();
+    }
+
+    /** Last view-space direction uploaded by the vanilla lighting setup. */
+    private static Vector3f readUniform(Uniform uniform) {
+        if (uniform == null) {
+            return new Vector3f(0.0F, 1.0F, 0.0F);
+        }
+        FloatBuffer values = uniform.getFloatBuffer();
+        if (values == null || values.capacity() < 3) {
+            return new Vector3f(0.0F, 1.0F, 0.0F);
+        }
+        return new Vector3f(values.get(0), values.get(1), values.get(2));
+    }
+
+    private static Vector3f counterRotate(Matrix3f rotInverse, Vector3f light) {
+        Vector3f out = new Vector3f(light);
+        rotInverse.transform(out);
+        out.normalize();
+        return out;
+    }
+
+    /**
+     * GPU-resident copy of one suit. Each parsed group is baked into its own
+     * buffer with the constant legacy transform pre-applied, in TRIANGLES mode
+     * so no degenerate quads are needed. A few lighting variants are cached per
+     * suit because the packed light is baked into the lightmap attribute;
+     * entities standing in different light levels then share the bake instead
+     * of thrashing it.
+     */
+    private static final class BakedSuit {
+        private final String modelId;
+        private final ParsedModel model;
+        private final LinkedHashMap<Integer, Map<String, VertexBuffer>> byLight =
+                new LinkedHashMap<>(8, 0.75F, true);
+        private volatile RenderType renderType;
+        private volatile boolean disabled;
+        private Map<String, VertexBuffer> active;
+
+        private BakedSuit(String modelId, ParsedModel model) {
+            this.modelId = modelId;
+            this.model = model;
+        }
+
+        /** Permanently switches this suit to the software path after a GL failure. */
+        private void disable() {
+            this.disabled = true;
+        }
+
+        private RenderType renderType() {
+            LegacyArmorDefinition definition = LegacyArmorContent.definition(modelId);
+            if (definition == null) {
+                return null;
+            }
+            RenderType renderType = this.renderType;
+            if (renderType == null) {
+                renderType = RenderType.armorCutoutNoCull(new ResourceLocation(
+                        ExampleMod.MODID, definition.textureResourcePath()));
+                this.renderType = renderType;
+            }
+            return renderType;
+        }
+
+        /** Ensures buffers exist for this light state; false when baking failed. */
+        private boolean prepare(int packedLight) {
+            Map<String, VertexBuffer> buffers = byLight.get(packedLight);
+            if (buffers != null) {
+                active = buffers;
+                return true;
+            }
+            Map<String, VertexBuffer> baked = bake(packedLight);
+            if (baked == null) {
+                return false;
+            }
+            byLight.put(packedLight, baked);
+            while (byLight.size() > MAX_BAKED_LIGHT_STATES) {
+                Iterator<Map.Entry<Integer, Map<String, VertexBuffer>>> iterator =
+                        byLight.entrySet().iterator();
+                Map.Entry<Integer, Map<String, VertexBuffer>> eldest = iterator.next();
+                eldest.getValue().values().forEach(LegacyArmorModel::closeQuietly);
+                iterator.remove();
+            }
+            active = baked;
+            return true;
+        }
+
+        private VertexBuffer buffer(String name) {
+            return active == null ? null : active.get(name);
+        }
+
+        private Map<String, VertexBuffer> bake(int packedLight) {
+            BufferBuilder builder = new BufferBuilder(1 << 16);
+            Map<String, VertexBuffer> out = new HashMap<>();
+            try {
+                for (Map.Entry<String, MeshGroup> entry : model.groups.entrySet()) {
+                    MeshGroup group = entry.getValue();
+                    if (group.vertices.isEmpty()) {
+                        continue;
+                    }
+                    builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
+                    // Constant legacy transform baked into the vertices: the
+                    // X-flip, model-space Y offset and fit scale never change,
+                    // so the per-draw matrix only carries the limb animation.
+                    for (int index = 0; index + 2 < group.vertices.size(); index += 3) {
+                        for (int corner = 0; corner < 3; corner++) {
+                            MeshVertex vertex = group.vertices.get(index + corner);
+                            builder.vertex(vertex.x * FIT_SCALE,
+                                            MODEL_Y_OFFSET - vertex.y * FIT_SCALE,
+                                            -vertex.z * FIT_SCALE)
+                                    .color(255, 255, 255, 255)
+                                    .uv(vertex.u, vertex.v)
+                                    .overlayCoords(OverlayTexture.NO_OVERLAY)
+                                    .uv2(lightLow(packedLight), lightHigh(packedLight))
+                                    .normal(vertex.nx, -vertex.ny, -vertex.nz)
+                                    .endVertex();
+                        }
+                    }
+                    BufferBuilder.RenderedBuffer rendered = builder.end();
+                    VertexBuffer vbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                    vbo.bind();
+                    // VertexBuffer.upload consumes and releases the rendered
+                    // buffer itself in 1.20.1; releasing it again here throws
+                    // "Buffer has already been released!".
+                    vbo.upload(rendered);
+                    VertexBuffer.unbind();
+                    out.put(entry.getKey(), vbo);
+                }
+                return out;
+            } catch (Throwable error) {
+                LOGGER.error("Could not bake OFT Legacy armor model {}", modelId, error);
+                out.values().forEach(LegacyArmorModel::closeQuietly);
+                return null;
+            }
+        }
+    }
+
+    /** Splits the packed light into the two ushort components the attribute expects. */
+    private static int lightLow(int packedLight) {
+        return packedLight & 0xFFFF;
+    }
+
+    private static int lightHigh(int packedLight) {
+        return (packedLight >>> 16) & 0xFFFF;
+    }
+
+    private static void closeQuietly(VertexBuffer vbo) {
+        try {
+            vbo.close();
+        } catch (Throwable ignored) {
+        }
     }
 
     private static void renderGroup(PoseStack poseStack, VertexConsumer consumer, int packedLight,
@@ -292,7 +684,8 @@ public final class LegacyArmorModel extends Model {
     }
 
     private static FaceVertex parseFaceVertex(String token, List<float[]> positions,
-                                              List<float[]> texCoords, List<float[]> normals) {
+                                              List<float[]> texCoords,
+                                              List<float[]> normals) {
         String[] indices = token.split("/", -1);
         int positionIndex = resolveIndex(indices[0], positions.size());
         if (positionIndex < 0 || positionIndex >= positions.size()) {

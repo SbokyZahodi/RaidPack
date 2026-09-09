@@ -1,5 +1,6 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.ExampleMod;
 import com.example.examplemod.inventory.InventoryItemSize;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
@@ -17,8 +18,11 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
@@ -27,9 +31,12 @@ import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Modern UI-styled inventory screen for Project Y.
@@ -68,6 +75,13 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int ARMOR_CARD_LEFT = EQUIPMENT_LEFT + 18;
     private static final int ARMOR_CARD_TOP = EQUIPMENT_TOP + 46;
     private static final int ARMOR_CARD_SIZE = 66;
+    // The active-slot row: seven quick slots under the two weapon cards.
+    // Seven cells of QUICK_SLOT_SIZE plus gaps span exactly the panel width
+    // used by the weapon cards above.
+    private static final int QUICK_SLOT_SIZE = 26;
+    private static final int QUICK_SLOT_GAP = 2;
+    private static final int QUICK_SLOT_TOP = 386;
+    private static final int QUICK_SLOT_LABEL_TOP = 366;
 
     // Loot mode replaces the equipment panel with a container panel of the
     // same frame height and gives the backpack panel the remaining width, so
@@ -82,29 +96,56 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int LOOT_MAX_COLUMNS = 9;
     private static final int LOOT_HINT_GAP = 16;
 
+    // Searching a container runs a short client-side sequence before the
+    // loot becomes usable: a scanning phase (with rustling audio), then the
+    // found stacks pop in one by one. Items are already synced by the menu;
+    // the screen simply hides and re-reveals them.
+    private enum LootSearchPhase { SEARCHING, REVEALING, DONE }
+    private static final int LOOT_SEARCH_MIN_TICKS = 34;
+    private static final int LOOT_SEARCH_EXTRA_TICKS = 10;
+    private static final int LOOT_SEARCH_SOUND_SPREAD = 4;
+    private static final int LOOT_POP_TICKS = 6;
+
+    private LootSearchPhase lootSearchPhase = LootSearchPhase.DONE;
+    private boolean lootSearchStarted;
+    private int lootScreenTicks;
+    private int lootSearchTicks;
+    private int lootSearchDuration;
+    private int lootSearchSoundsLeft;
+    private int lootSearchNextSoundTick;
+    private final List<Integer> lootRevealQueue = new ArrayList<>();
+    private int lootRevealCountdown;
+    private int lootRevealInterval = 2;
+    private final Map<Integer, Integer> lootRevealTick = new HashMap<>();
+    private final Set<Integer> lootDetectedSlots = new HashSet<>();
+    private int lootScanCursor;
+    private float animPartialTick;
+
     private static final int GRID_PANEL_LEFT = 286;
     private static final int GRID_PANEL_TOP = 92;
     private static final int GRID_PANEL_RIGHT = 920;
     private static final int GRID_PANEL_BOTTOM = 486;
 
-    private static final int COLOR_BACKDROP = 0xC00E1011;
-    private static final int COLOR_SHELL = 0xF514181B;
-    private static final int COLOR_SHELL_BORDER = 0xFF343C40;
+    // Muted charcoal keeps the world readable through the overlay while the
+    // warm amber is reserved for focus, selection and the frame dividers.
+    private static final int COLOR_BACKDROP = 0xC0000000;
+    private static final int COLOR_SHELL = 0xF70B0E0F;
+    private static final int COLOR_SHELL_BORDER = 0xFF343839;
     private static final int COLOR_SHELL_SHADOW = 0x66000000;
-    private static final int COLOR_PANEL = 0xF2191F23;
-    private static final int COLOR_PANEL_BORDER = 0xFF2B3337;
-    private static final int COLOR_LINE = 0xFF2C3438;
-    private static final int COLOR_CELL = 0xFF262E32;
-    private static final int COLOR_CELL_BORDER = 0xFF11171A;
-    private static final int COLOR_CELL_HOVER = 0xFF36433F;
-    private static final int COLOR_ITEM_CARD = 0xFF2F3A3E;
-    private static final int COLOR_CHIP = 0xFF232B2F;
-    private static final int COLOR_TEXT = 0xFFF2EFE6;
-    private static final int COLOR_MUTED = 0xFFADB7B1;
-    private static final int COLOR_DIM = 0xFF7A857F;
-    private static final int COLOR_ACCENT = 0xFFFFB347;
-    private static final int COLOR_ACCENT_SOFT = 0xFF8E6B3D;
-    private static final int COLOR_ACCENT_GLOW = 0x553D3020;
+    private static final int COLOR_PANEL = 0xF514191A;
+    private static final int COLOR_PANEL_BORDER = 0xFF292F30;
+    private static final int COLOR_LINE = 0xFF34393A;
+    private static final int COLOR_CELL = 0xFF1D2223;
+    private static final int COLOR_CELL_BORDER = 0xFF111516;
+    private static final int COLOR_CELL_HOVER = 0xFF2A302F;
+    private static final int COLOR_ITEM_CARD = 0xFF252B2A;
+    private static final int COLOR_CHIP = 0xFF171C1D;
+    private static final int COLOR_TEXT = 0xFFF0EEE6;
+    private static final int COLOR_MUTED = 0xFFB4B4AE;
+    private static final int COLOR_DIM = 0xFF777C79;
+    private static final int COLOR_ACCENT = 0xFFFFAF32;
+    private static final int COLOR_ACCENT_SOFT = 0xFF8B6329;
+    private static final int COLOR_ACCENT_GLOW = 0x55B87928;
     private static final int COLOR_DANGER = 0xFFC96B5D;
     private static final int CONTEXT_MENU_WIDTH = 160;
     private static final int CONTEXT_MENU_HEIGHT = 68;
@@ -123,6 +164,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private int contextMenuSlot = -1;
     private int contextMenuX;
     private int contextMenuY;
+    /** Suppresses the backpack close animation when switching to the vanilla inventory screen. */
+    private boolean skipBackpackCloseAnimation;
 
     public ProjectYInventoryScreen(ProjectYInventoryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -145,6 +188,123 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     protected void init() {
         super.init();
         updateLayout();
+        if (menu.hasLootContainer() && !lootSearchStarted) {
+            lootSearchStarted = true;
+            // Containers this player already searched open with their
+            // contents visible right away.
+            if (!menu.isLootAlreadySearched()) {
+                startLootSearch();
+            }
+        }
+    }
+
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        lootScreenTicks++;
+        if (!menu.hasLootContainer()) {
+            return;
+        }
+        switch (lootSearchPhase) {
+            case SEARCHING -> {
+                lootSearchTicks++;
+                if (lootSearchSoundsLeft > 0 && lootSearchTicks >= lootSearchNextSoundTick) {
+                    lootSearchSoundsLeft--;
+                    RandomSource random = RandomSource.create();
+                    playUiSound(ExampleMod.LOOT_SEARCH.get(),
+                            0.92F + random.nextFloat() * 0.16F, 0.9F);
+                    lootSearchNextSoundTick =
+                            lootSearchDuration * (LOOT_SEARCH_SOUND_SPREAD - lootSearchSoundsLeft)
+                                    / LOOT_SEARCH_SOUND_SPREAD;
+                }
+                advanceLootScan();
+                if (lootSearchTicks >= lootSearchDuration) {
+                    beginLootReveal();
+                }
+            }
+            case REVEALING -> {
+                lootRevealCountdown--;
+                if (lootRevealCountdown <= 0 && !lootRevealQueue.isEmpty()) {
+                    int slot = lootRevealQueue.remove(0);
+                    lootRevealTick.put(slot, lootScreenTicks);
+                    RandomSource random = RandomSource.create();
+                    playUiSound(ExampleMod.LOOT_FOUND.get(),
+                            0.9F + random.nextFloat() * 0.2F, 0.7F);
+                    lootRevealCountdown = lootRevealInterval;
+                }
+                if (lootRevealQueue.isEmpty()) {
+                    lootSearchPhase = LootSearchPhase.DONE;
+                }
+            }
+            case DONE -> {
+            }
+        }
+    }
+
+    private void startLootSearch() {
+        lootSearchPhase = LootSearchPhase.SEARCHING;
+        lootSearchTicks = 0;
+        lootRevealQueue.clear();
+        lootRevealTick.clear();
+        lootDetectedSlots.clear();
+        lootScanCursor = 0;
+        RandomSource random = minecraft.level != null
+                ? minecraft.level.random : RandomSource.create();
+        lootSearchDuration = LOOT_SEARCH_MIN_TICKS
+                + random.nextInt(LOOT_SEARCH_EXTRA_TICKS + 1);
+        lootSearchSoundsLeft = LOOT_SEARCH_SOUND_SPREAD - 1;
+        lootSearchNextSoundTick = lootSearchDuration / LOOT_SEARCH_SOUND_SPREAD;
+        playUiSound(ExampleMod.LOOT_SEARCH.get(), 1.0F, 1.0F);
+    }
+
+    /**
+     * The scan walks the cells front to back over the whole search. Cells
+     * holding loot are flagged as detected — they stay softly lit for the
+     * rest of the inspection and their stacks only appear after it ends.
+     */
+    private void advanceLootScan() {
+        int slotCount = menu.getLootSlotCount();
+        if (slotCount <= 0) {
+            return;
+        }
+        int visited = Math.min(slotCount - 1,
+                (int) ((long) lootSearchTicks * slotCount / lootSearchDuration));
+        boolean detectedThisTick = false;
+        for (; lootScanCursor <= visited; lootScanCursor++) {
+            if (!stackAt(menu.getLootSlotStart() + lootScanCursor).isEmpty()) {
+                lootDetectedSlots.add(lootScanCursor);
+                if (!detectedThisTick) {
+                    detectedThisTick = true;
+                    RandomSource random = RandomSource.create();
+                    playUiSound(ExampleMod.LOOT_FOUND.get(),
+                            1.45F + random.nextFloat() * 0.15F, 0.45F);
+                }
+            }
+        }
+    }
+
+    private void beginLootReveal() {
+        lootSearchPhase = LootSearchPhase.REVEALING;
+        lootRevealQueue.clear();
+        for (int slot = 0; slot < menu.getLootSlotCount(); slot++) {
+            if (!stackAt(menu.getLootSlotStart() + slot).isEmpty()) {
+                lootRevealQueue.add(slot);
+            }
+        }
+        lootRevealInterval = lootRevealQueue.size() > 24 ? 1 : 2;
+        lootRevealCountdown = 4;
+    }
+
+    private void playUiSound(SoundEvent event, float pitch, float volume) {
+        if (minecraft != null) {
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, volume));
+        }
+    }
+
+    /** Loot cells stay inert until the search sequence reveals them. */
+    private boolean lootSlotRevealed(int slot) {
+        return lootSearchPhase == LootSearchPhase.DONE
+                || lootRevealTick.containsKey(slot);
     }
 
     @Override
@@ -156,6 +316,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        animPartialTick = partialTick;
         updateLayout();
         entries = buildEntries();
 
@@ -246,9 +407,16 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         }
 
         if (button == 0 && heldMenuSlot >= 0 && targetLootSlot >= 0) {
+            if (lootSearchPhase != LootSearchPhase.DONE) {
+                return true;
+            }
             ModNetworking.sendToServer(new TransferInventoryItemPacket(
                     heldMenuSlot, targetLootSlot));
             clearHeldItem();
+            return true;
+        }
+
+        if (lootSearchPhase != LootSearchPhase.DONE && targetLootSlot >= 0) {
             return true;
         }
 
@@ -257,6 +425,20 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 ClickType clickType = hasShiftDown() ? ClickType.QUICK_MOVE : ClickType.PICKUP;
                 minecraft.gameMode.handleInventoryMouseClick(
                         menu.containerId, targetLootSlot, button, clickType, minecraft.player);
+            }
+            return true;
+        }
+
+        // Shift+ЛКМ по предмету рюкзака мгновенно переносит стак в открытый
+        // контейнер через серверный quickMoveStack (с мёрджем в занятые
+        // слоты). Обычный ЛКМ без шифта продолжает брать предмет в руку.
+        if (button == 0 && heldMenuSlot < 0 && hasShiftDown()
+                && targetEntry != null && menu.hasLootContainer()
+                && lootSearchPhase == LootSearchPhase.DONE) {
+            if (minecraft.gameMode != null && minecraft.player != null) {
+                minecraft.gameMode.handleInventoryMouseClick(
+                        menu.containerId, targetEntry.menuSlot(), button,
+                        ClickType.QUICK_MOVE, minecraft.player);
             }
             return true;
         }
@@ -337,17 +519,33 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (scrollDelta != 0.0D) {
             int active = menu.getWeaponLoadout().getActiveSlot();
             int direction = scrollDelta < 0.0D ? 1 : -1;
-            int firstChoice = active < 0 ? (direction > 0 ? 0 : 1) : Math.floorMod(active + direction, 2);
-            int secondChoice = 1 - firstChoice;
-            int target = !displayedWeaponAt(ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + firstChoice).isEmpty()
-                    ? firstChoice
-                    : !displayedWeaponAt(ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + secondChoice).isEmpty()
-                    ? secondChoice : -1;
+            int target = -1;
+            // The wheel skips empty active slots, so it keeps flipping
+            // between the two weapons while nothing else is equipped.
+            for (int step = 1; step <= ProjectYWeaponLoadout.SLOT_COUNT; step++) {
+                int candidate = active < 0
+                        ? (direction > 0 ? step - 1 : ProjectYWeaponLoadout.SLOT_COUNT - step)
+                        : Math.floorMod(active + direction * step, ProjectYWeaponLoadout.SLOT_COUNT);
+                if (!displayedLoadoutItem(
+                        ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + candidate).isEmpty()) {
+                    target = candidate;
+                    break;
+                }
+            }
             if (target >= 0 && target != active) {
                 ModNetworking.sendToServer(new DrawWeaponPacket(target));
             }
         }
         return true;
+    }
+
+    @Override
+    public void onClose() {
+        if (BackpackFirstPersonAnimator.ENABLED && !skipBackpackCloseAnimation) {
+            BackpackFirstPersonAnimator.startClosing();
+        }
+        skipBackpackCloseAnimation = false;
+        super.onClose();
     }
 
     @Override
@@ -366,6 +564,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_I && minecraft.player != null) {
+            skipBackpackCloseAnimation = true;
             onClose();
             minecraft.setScreen(new InventoryScreen(minecraft.player));
             return true;
@@ -398,16 +597,14 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 SHELL_BOTTOM + 1, 11.0F);
         roundRect(modern, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM, COLOR_SHELL, 10.0F);
 
-        graphics.fill(SHELL_LEFT + 18, HEADER_LINE, SHELL_RIGHT - 18, HEADER_LINE + 1, COLOR_LINE);
-        graphics.fill(SHELL_LEFT + 18, HEADER_LINE, SHELL_LEFT + 158, HEADER_LINE + 1, COLOR_ACCENT_SOFT);
+        // The long amber divider gives the otherwise quiet header the same
+        // strong horizontal anchor as the equipment and backpack panels.
+        graphics.fill(SHELL_LEFT + 18, HEADER_LINE, SHELL_RIGHT - 18, HEADER_LINE + 1, COLOR_ACCENT_SOFT);
         graphics.fill(SHELL_LEFT + 18, FOOTER_LINE, SHELL_RIGHT - 18, FOOTER_LINE + 1, COLOR_LINE);
         graphics.fill(SHELL_LEFT + 18, FOOTER_LINE, SHELL_LEFT + 66, FOOTER_LINE + 1, COLOR_ACCENT_GLOW);
     }
 
     private void drawHeader(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        graphics.fill(SHELL_LEFT + 18, SHELL_TOP + 15, SHELL_LEFT + 21, SHELL_TOP + 34, COLOR_ACCENT);
-        drawText(graphics, "ИНВЕНТАРЬ", SHELL_LEFT + 28, SHELL_TOP + 19, COLOR_TEXT);
-
         String money = formatRoubles(menu.getRoubles()) + " ₽";
         int moneyRight = closeButtonRect()[0] - 28;
         int moneyX = moneyRight - font.width(money);
@@ -427,9 +624,49 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 "ОСНОВНОЕ ОРУЖИЕ", weaponCardRect(0), mouseX, mouseY);
         drawWeaponLoadoutSlot(graphics, modern, ProjectYInventoryMenu.SECONDARY_WEAPON_SLOT, 1,
                 "ВТОРОСТЕПЕННОЕ", weaponCardRect(1), mouseX, mouseY);
+        drawQuickSlots(graphics, modern, mouseX, mouseY);
 
-        drawText(graphics, "КОЛЕСО — СМЕНА ОРУЖИЯ", EQUIPMENT_LEFT + 18,
+        drawText(graphics, "КОЛЕСО — СМЕНА АКТИВНОГО СЛОТА", EQUIPMENT_LEFT + 18,
                 EQUIPMENT_BOTTOM - 24, COLOR_DIM);
+    }
+
+    /**
+     * The seven quick slots of the active-slot bar. Keys 3-9 draw the item
+     * into the main hand exactly like the two weapon cards above.
+     */
+    private void drawQuickSlots(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
+        drawText(graphics, "АКТИВНЫЕ СЛОТЫ", EQUIPMENT_LEFT + 18, QUICK_SLOT_LABEL_TOP, COLOR_MUTED);
+        for (int loadoutSlot = ProjectYWeaponLoadout.QUICK_SLOT_START;
+             loadoutSlot < ProjectYWeaponLoadout.SLOT_COUNT; loadoutSlot++) {
+            int[] rect = quickSlotRect(loadoutSlot);
+            int menuSlot = ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + loadoutSlot;
+            boolean hovered = isInsideRect(mouseX, mouseY, rect);
+            boolean active = menu.getWeaponLoadout().getActiveSlot() == loadoutSlot;
+
+            roundRect(modern, rect[0] - 1, rect[1] - 1, rect[2] + 1, rect[3] + 1,
+                    active ? COLOR_ACCENT_SOFT : COLOR_CELL_BORDER, 5.0F);
+            roundRect(modern, rect[0], rect[1], rect[2], rect[3],
+                    active || hovered ? COLOR_CELL_HOVER : COLOR_CELL, 4.0F);
+            if (active) {
+                graphics.fill(rect[0], rect[1], rect[0] + 2, rect[3], COLOR_ACCENT);
+            }
+
+            String badge = String.valueOf(loadoutSlot + 1);
+            drawText(graphics, badge, rect[0] + 4, rect[1] + 3,
+                    active ? COLOR_ACCENT : COLOR_DIM);
+
+            ItemStack stack = displayedLoadoutItem(menuSlot);
+            if (stack.isEmpty()) {
+                int centerX = (rect[0] + rect[2]) / 2;
+                int centerY = rect[1] + QUICK_SLOT_SIZE / 2;
+                graphics.fill(centerX - 5, centerY, centerX + 5, centerY + 1, COLOR_DIM);
+                continue;
+            }
+            int iconX = rect[0] + (QUICK_SLOT_SIZE - 16) / 2;
+            int iconY = rect[1] + (QUICK_SLOT_SIZE - 16) / 2;
+            graphics.renderItem(stack, iconX, iconY);
+            graphics.renderItemDecorations(font, stack, iconX, iconY);
+        }
     }
 
     private void drawArmorCard(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
@@ -487,7 +724,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
         graphics.fill(rect[0] + 12, rect[1] + 33, rect[2] - 12, rect[1] + 34, COLOR_LINE);
 
-        ItemStack stack = displayedWeaponAt(menuSlot);
+        ItemStack stack = displayedLoadoutItem(menuSlot);
         int centerX = (rect[0] + rect[2]) / 2;
         int centerY = rect[1] + 48;
         if (stack.isEmpty()) {
@@ -513,42 +750,157 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         graphics.fill(EQUIPMENT_LEFT + 16, EQUIPMENT_TOP + 42, EQUIPMENT_LEFT + 96,
                 EQUIPMENT_TOP + 43, COLOR_ACCENT_SOFT);
 
-        if (slotCount <= 0) {
-            drawText(graphics, "ПУСТО", lootGridLeft(), LOOT_TOP + 8, COLOR_DIM);
-        }
+        boolean searching = lootSearchPhase == LootSearchPhase.SEARCHING;
+        boolean interactive = lootSearchPhase == LootSearchPhase.DONE;
+
+        // Cell skeletons are always drawn; loot stacks appear only after the
+        // search sequence has revealed their slot.
         for (int slot = 0; slot < slotCount; slot++) {
             int column = slot % columns;
             int row = slot / columns;
             int left = lootCellLeft(column);
             int top = lootCellTop(row);
             int size = lootCellSize();
-            boolean hovered = isInside(mouseX, mouseY, left, top, left + size, top + size);
+            boolean hovered = interactive
+                    && isInside(mouseX, mouseY, left, top, left + size, top + size);
             // Same visual language as the backpack grid: a bordered cell for
             // an empty slot, a raised card with an accent stripe for loot.
             roundRect(modern, left, top, left + size, top + size, COLOR_CELL_BORDER, 5.0F);
             roundRect(modern, left + 1, top + 1, left + size - 1, top + size - 1,
                     hovered ? COLOR_CELL_HOVER : COLOR_CELL, 4.0F);
+        }
+
+        if (searching) {
+            drawLootSearchOverlay(graphics, modern, slotCount);
+            return;
+        }
+
+        for (int slot = 0; slot < slotCount; slot++) {
             ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
-            if (!stack.isEmpty()) {
-                roundRect(modern, left + 2, top + 4, left + size - 2, top + size,
-                        COLOR_SHELL_SHADOW, 4.0F);
-                roundRect(modern, left + 2, top + 2, left + size - 2, top + size - 2,
-                        hovered ? 0xFF4A3A22 : COLOR_ITEM_CARD, 4.0F);
-                graphics.fill(left + 2, top + 2, left + size - 2, top + 4,
-                        hovered ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
-                int iconX = left + (size - 16) / 2;
-                int iconY = top + (size - 16) / 2 + 1;
-                graphics.renderItem(stack, iconX, iconY);
-                graphics.renderItemDecorations(font, stack, iconX, iconY);
+            if (stack.isEmpty() || !lootSlotRevealed(slot)) {
+                continue;
             }
+            drawRevealedLootStack(graphics, modern, slot, mouseX, mouseY);
         }
 
         int hintsTop = lootGridBottom() + LOOT_HINT_GAP;
+        if (lootSearchPhase == LootSearchPhase.REVEALING) {
+            drawText(graphics, "ОСМОТР НАЙДЕННОГО…", EQUIPMENT_LEFT + 16,
+                    hintsTop + 8, COLOR_DIM);
+            return;
+        }
+
         int hintX = drawKeyChip(graphics, modern, "ЛКМ", "ВЗЯТЬ",
                 EQUIPMENT_LEFT + 16, hintsTop);
         drawKeyChip(graphics, modern, "SHIFT+ЛКМ", "ЗАБРАТЬ", hintX + 14, hintsTop);
         drawText(graphics, "Перенесите добычу в рюкзак перед выходом",
                 EQUIPMENT_LEFT + 16, hintsTop + 17, COLOR_DIM);
+    }
+
+    /** Scanning overlay shown while the search animation runs. */
+    private void drawLootSearchOverlay(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                       int slotCount) {
+        float time = lootSearchTicks + animPartialTick;
+        int columns = lootColumns();
+        int left = lootGridLeft();
+        int right = left + lootGridWidth();
+        int top = LOOT_TOP;
+        int bottom = Math.max(LOOT_TOP + lootCellSize(), lootGridBottom());
+
+        // A scan line sweeps the grid while the cell probe runs front to
+        // back: empty cells flash faintly, loot cells flare bright and stay
+        // marked until the inspection ends.
+        float sweep = (time % 22.0F) / 22.0F;
+        float bounce = sweep < 0.5F ? sweep * 2.0F : 2.0F - sweep * 2.0F;
+        int scanY = (int) (top + (bottom - top) * bounce);
+        graphics.fill(left, scanY - 6, right, scanY + 6, 0x22FFB347);
+        graphics.fill(left, scanY - 2, right, scanY + 2, 0x66FFB347);
+        graphics.fill(left, scanY, right, scanY + 1, COLOR_ACCENT);
+
+        int size = lootCellSize();
+        for (int detectedSlot : lootDetectedSlots) {
+            int dLeft = lootCellLeft(detectedSlot % columns);
+            int dTop = lootCellTop(detectedSlot / columns);
+            roundRect(modern, dLeft + 1, dTop + 1, dLeft + size - 1, dTop + size - 1,
+                    0x30FFB347, 4.0F);
+        }
+        if (slotCount > 0) {
+            float progress = Math.min(1.0F, time / Math.max(1, lootSearchDuration));
+            int pulseSlot = Math.min(slotCount - 1, (int) (progress * slotCount));
+            boolean pulseLoot = !stackAt(menu.getLootSlotStart() + pulseSlot).isEmpty();
+            int pLeft = lootCellLeft(pulseSlot % columns);
+            int pTop = lootCellTop(pulseSlot / columns);
+            roundRect(modern, pLeft + 1, pTop + 1, pLeft + size - 1, pTop + size - 1,
+                    pulseLoot ? 0x77FFB347 : 0x38FFB347, 4.0F);
+            if (pulseLoot) {
+                roundRect(modern, pLeft, pTop, pLeft + size, pTop + size, 0xB8FFB347, 5.0F);
+            }
+        }
+
+        int barLeft = EQUIPMENT_LEFT + 16;
+        int barRight = LOOT_PANEL_RIGHT - 16;
+        int barTop = EQUIPMENT_TOP + 52;
+        graphics.fill(barLeft, barTop, barRight, barTop + 3, COLOR_CHIP);
+        float progress = Math.min(1.0F, time / Math.max(1, lootSearchDuration));
+        graphics.fill(barLeft, barTop, barLeft + (int) ((barRight - barLeft) * progress),
+                barTop + 3, COLOR_ACCENT_SOFT);
+
+        int centerX = (EQUIPMENT_LEFT + LOOT_PANEL_RIGHT) / 2;
+        int centerY = (top + bottom) / 2;
+        String label = "ОБЫСК" + ".".repeat(1 + (int) ((time / 8) % 3));
+        drawText(graphics, label, centerX - font.width(label) / 2, centerY - 5, COLOR_TEXT);
+
+        int hintsTop = bottom + LOOT_HINT_GAP;
+        drawText(graphics, "СОДЕРЖИМОЕ СТАНЕТ ДОСТУПНО ПОСЛЕ ОБЫСКА",
+                EQUIPMENT_LEFT + 16, hintsTop + 8, COLOR_DIM);
+    }
+
+    /** One loot cell with its stack popping in right after being revealed. */
+    private void drawRevealedLootStack(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                       int slot, int mouseX, int mouseY) {
+        ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
+        int columns = lootColumns();
+        int column = slot % columns;
+        int row = slot / columns;
+        int left = lootCellLeft(column);
+        int top = lootCellTop(row);
+        int size = lootCellSize();
+        boolean hovered = isInside(mouseX, mouseY, left, top, left + size, top + size);
+        // Slots filled after the reveal (e.g. items moved in later) just
+        // render settled instead of popping.
+        Integer revealedAt = lootRevealTick.get(slot);
+        float pop = revealedAt == null ? 1.0F
+                : Math.min(1.0F, (lootScreenTicks - revealedAt + animPartialTick) / LOOT_POP_TICKS);
+        // easeOutBack gives the icon a small overshoot before it settles
+        double back = 1.70158D;
+        double eased = 1.0D + (back + 1.0D) * Math.pow(pop - 1.0D, 3)
+                + back * Math.pow(pop - 1.0D, 2);
+        float scale = (float) (0.5D + 0.5D * eased);
+
+        roundRect(modern, left + 2, top + 4, left + size - 2, top + size,
+                COLOR_SHELL_SHADOW, 4.0F);
+        roundRect(modern, left + 2, top + 2, left + size - 2, top + size - 2,
+                hovered ? 0xFF4A3A22 : COLOR_ITEM_CARD, 4.0F);
+        graphics.fill(left + 2, top + 2, left + size - 2, top + 4,
+                hovered ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
+        if (pop < 1.0F) {
+            int flash = (int) (0x88 * (1.0F - pop));
+            roundRect(modern, left + 1, top + 1, left + size - 1, top + size - 1,
+                    (flash << 24) | 0xFFB347, 4.0F);
+        }
+
+        int iconX = left + (size - 16) / 2;
+        int iconY = top + (size - 16) / 2 + 1;
+        if (pop >= 1.0F) {
+            graphics.renderItem(stack, iconX, iconY);
+            graphics.renderItemDecorations(font, stack, iconX, iconY);
+        } else {
+            graphics.pose().pushPose();
+            graphics.pose().translate(iconX + 8, iconY + 8, 0.0F);
+            graphics.pose().scale(scale, scale, 1.0F);
+            graphics.renderItem(stack, -8, -8);
+            graphics.pose().popPose();
+        }
     }
 
     private void drawInventoryGrid(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
@@ -570,7 +922,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         graphics.fill(barRight - barWidth, GRID_PANEL_TOP + 26, barRight - barWidth + fill,
                 GRID_PANEL_TOP + 29, occupied == total ? COLOR_DANGER : COLOR_ACCENT_SOFT);
 
-        int stride = cell + GRID_GAP;
         for (int row = 0; row < GRID_ROWS; row++) {
             for (int column = 0; column < GRID_COLUMNS; column++) {
                 int x = cellLeft(column);
@@ -585,12 +936,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                             0x1EFFB347, 4.0F);
                 }
             }
-        }
-
-        if (entries.isEmpty()) {
-            String empty = "РЮКЗАК ПУСТ";
-            drawText(graphics, empty, gridLeft() + (gridWidth() - font.width(empty)) / 2,
-                    GRID_TOP + (GRID_ROWS * stride - GRID_GAP) / 2 - 4, COLOR_DIM);
         }
 
         for (GridEntry entry : entries) {
@@ -622,8 +967,10 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (menu.hasLootContainer()) {
             int hintX = drawKeyChip(graphics, modern, "ЛКМ", "ВЗЯТЬ / ПЕРЕМЕСТИТЬ",
                     gridLeft(), gridBottom() + LOOT_HINT_GAP);
-            drawKeyChip(graphics, modern, "ПКМ", "МЕНЮ / ОТМЕНА", hintX + 14,
+            hintX = drawKeyChip(graphics, modern, "ПКМ", "МЕНЮ / ОТМЕНА", hintX + 14,
                     gridBottom() + LOOT_HINT_GAP);
+            drawKeyChip(graphics, modern, "SHIFT+ЛКМ", "В КОНТЕЙНЕР",
+                    gridLeft(), gridBottom() + LOOT_HINT_GAP + 17);
         }
     }
 
@@ -633,7 +980,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         x = drawKeyChip(graphics, modern, "E", "ЗАКРЫТЬ", x, y) + 22;
         x = drawKeyChip(graphics, modern, "ЛКМ", "ВЗЯТЬ / ПЕРЕМЕСТИТЬ", x, y) + 22;
         x = drawKeyChip(graphics, modern, "ПКМ", "МЕНЮ / ОТМЕНА", x, y) + 22;
-        drawKeyChip(graphics, modern, "1–2 / КОЛЕСО", "ОРУЖИЕ", x, y);
+        drawKeyChip(graphics, modern, "1–9 / КОЛЕСО", "АКТИВНЫЕ СЛОТЫ", x, y);
     }
 
     private void drawContextMenu(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -712,9 +1059,10 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     }
 
     private void drawPanelHeader(GuiGraphics graphics, int left, int right, int top, String title) {
-        drawText(graphics, title, left + 16, top + 14, COLOR_TEXT);
+        graphics.fill(left + 16, top + 13, left + 18, top + 21, COLOR_ACCENT);
+        drawText(graphics, title, left + 26, top + 14, COLOR_TEXT);
         graphics.fill(left + 16, top + 33, right - 16, top + 34, COLOR_LINE);
-        graphics.fill(left + 16, top + 33, left + 76, top + 34, COLOR_ACCENT_SOFT);
+        graphics.fill(left + 16, top + 33, left + 86, top + 34, COLOR_ACCENT_SOFT);
     }
 
     private int drawKeyChip(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -832,9 +1180,10 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 || menu.getWeaponLoadout().getActiveInventorySlot() != menuSlot) {
             return false;
         }
-        ItemStack handStack = stackAt(menuSlot);
+        // The drawn item — weapon or quick-slot stack — must not reappear as
+        // a second backpack entry while it lives in the hand.
         return menu.getWeaponLoadout().getActiveSlot() >= 0
-                && ProjectYWeaponLoadout.isTaCZWeapon(handStack);
+                && !stackAt(menuSlot).isEmpty();
     }
 
     private boolean canUseSavedPosition(boolean[][] occupied,
@@ -950,9 +1299,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     }
 
     private ItemStack contextStackAt(int menuSlot) {
-        if (menuSlot == ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT
-                || menuSlot == ProjectYInventoryMenu.SECONDARY_WEAPON_SLOT) {
-            return displayedWeaponAt(menuSlot);
+        if (isLoadoutMenuSlot(menuSlot)) {
+            return displayedLoadoutItem(menuSlot);
         }
         return stackAt(menuSlot);
     }
@@ -965,6 +1313,25 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private int[] weaponCardRect(int loadoutIndex) {
         int top = EQUIPMENT_TOP + (loadoutIndex == 0 ? PRIMARY_WEAPON_TOP : SECONDARY_WEAPON_TOP);
         return new int[]{EQUIPMENT_LEFT + 18, top, EQUIPMENT_LEFT + 212, top + WEAPON_SLOT_HEIGHT};
+    }
+
+    private int[] quickSlotRect(int loadoutSlot) {
+        int index = loadoutSlot - ProjectYWeaponLoadout.QUICK_SLOT_START;
+        int left = EQUIPMENT_LEFT + 18 + index * (QUICK_SLOT_SIZE + QUICK_SLOT_GAP);
+        return new int[]{left, QUICK_SLOT_TOP, left + QUICK_SLOT_SIZE,
+                QUICK_SLOT_TOP + QUICK_SLOT_SIZE};
+    }
+
+    /** Card rectangle of any active slot: weapon cards and quick slots. */
+    private int[] loadoutCardRect(int loadoutSlot) {
+        return loadoutSlot < ProjectYWeaponLoadout.WEAPON_SLOT_COUNT
+                ? weaponCardRect(loadoutSlot)
+                : quickSlotRect(loadoutSlot);
+    }
+
+    private boolean isLoadoutMenuSlot(int menuSlot) {
+        return menuSlot >= ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT
+                && menuSlot < ProjectYInventoryMenu.MENU_SLOT_COUNT;
     }
 
     private boolean isInsideRect(double mouseX, double mouseY, int[] rect) {
@@ -989,29 +1356,32 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (isInsideRect(mouseX, mouseY, armorCardRect())) {
             return ProjectYInventoryMenu.ARMOR_SLOT;
         }
-        if (isInsideRect(mouseX, mouseY, weaponCardRect(0))) {
-            return ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT;
-        }
-        if (isInsideRect(mouseX, mouseY, weaponCardRect(1))) {
-            return ProjectYInventoryMenu.SECONDARY_WEAPON_SLOT;
+        for (int loadoutSlot = 0; loadoutSlot < ProjectYWeaponLoadout.SLOT_COUNT; loadoutSlot++) {
+            if (isInsideRect(mouseX, mouseY, loadoutCardRect(loadoutSlot))) {
+                return ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + loadoutSlot;
+            }
         }
         return -1;
     }
 
     private ItemStack equipmentStackAt(double mouseX, double mouseY) {
         int slot = equipmentSlotAt(mouseX, mouseY);
-        return slot < 0 ? ItemStack.EMPTY : stackAt(slot);
+        if (slot < 0) {
+            return ItemStack.EMPTY;
+        }
+        // An active loadout item physically lives in the hand, so its card
+        // reports the drawn stack instead of an empty dedicated cell.
+        return isLoadoutMenuSlot(slot) ? displayedLoadoutItem(slot) : stackAt(slot);
     }
 
     private int equipmentSlotAt(double mouseX, double mouseY) {
         if (isInsideRect(mouseX, mouseY, armorCardRect())) {
             return ProjectYInventoryMenu.ARMOR_SLOT;
         }
-        if (isInsideRect(mouseX, mouseY, weaponCardRect(0))) {
-            return ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT;
-        }
-        if (isInsideRect(mouseX, mouseY, weaponCardRect(1))) {
-            return ProjectYInventoryMenu.SECONDARY_WEAPON_SLOT;
+        for (int loadoutSlot = 0; loadoutSlot < ProjectYWeaponLoadout.SLOT_COUNT; loadoutSlot++) {
+            if (isInsideRect(mouseX, mouseY, loadoutCardRect(loadoutSlot))) {
+                return ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + loadoutSlot;
+            }
         }
         return -1;
     }
@@ -1045,7 +1415,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             int top = lootCellTop(row);
             if (isInside(mouseX, mouseY, left, top,
                     left + lootCellSize(), top + lootCellSize())) {
-                return menu.getLootSlotStart() + slot;
+                return lootSlotRevealed(slot) ? menu.getLootSlotStart() + slot : -1;
             }
         }
         return -1;
@@ -1245,7 +1615,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         return menu.getSlot(menuSlot).getItem();
     }
 
-    private ItemStack displayedWeaponAt(int menuSlot) {
+    private ItemStack displayedLoadoutItem(int menuSlot) {
         ItemStack stored = stackAt(menuSlot);
         if (!stored.isEmpty()) {
             return stored;
@@ -1257,7 +1627,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         }
         int activeInventorySlot = menu.getWeaponLoadout().getActiveInventorySlot();
         ItemStack active = stackAt(activeInventorySlot);
-        return ProjectYWeaponLoadout.isTaCZWeapon(active) ? active : ItemStack.EMPTY;
+        return active.isEmpty() ? ItemStack.EMPTY : active;
     }
 
     private int occupiedCellCount() {

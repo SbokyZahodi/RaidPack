@@ -9,7 +9,7 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** Requests drawing one of the two Project Y weapons into the main hand. */
+/** Requests drawing one Project Y active slot (weapon or quick slot) into the main hand. */
 public record DrawWeaponPacket(int loadoutSlot) {
     public static void encode(DrawWeaponPacket packet, FriendlyByteBuf buffer) {
         buffer.writeByte(packet.loadoutSlot);
@@ -27,10 +27,15 @@ public record DrawWeaponPacket(int loadoutSlot) {
                 ProjectYWeaponLoadout loadout = player.containerMenu instanceof ProjectYInventoryMenu menu
                         ? menu.getWeaponLoadout()
                         : ProjectYWeaponLoadout.loadFor(player);
-                if (loadout.drawToMainHand(player, packet.loadoutSlot)) {
-                    // The open custom menu owns the same loadout instance, so
-                    // its two weapon cards update without waiting for reopen.
-                    player.containerMenu.broadcastChanges();
+                loadout.drawToMainHand(player, packet.loadoutSlot);
+                // The open custom menu owns the same loadout instance, so its
+                // weapon cards update without waiting for reopen.
+                player.containerMenu.broadcastChanges();
+                if (player.containerMenu != player.inventoryMenu) {
+                    // The field hand renders from the id-0 inventory menu; a
+                    // container broadcast alone never updates those cells on
+                    // a client that has this menu closed.
+                    player.inventoryMenu.broadcastChanges();
                 }
                 // The field HUD tracks the loadout; push it right away so the
                 // slot icons follow the draw key without a tick delay.

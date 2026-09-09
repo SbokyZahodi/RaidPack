@@ -97,8 +97,8 @@ public record SaveZonePacket(String id, String type, String dimensionId, Set<Lon
                 packet.id(), packet.type(), dimensionId, min, max, packet.chunks());
         ZoneRegionStore store = ZoneRegionStore.get(player.serverLevel());
         store.put(region);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                "[Project Y] Зона сохранена: " + region.id() + " (чанков: " + region.chunkCount() + ")"));
+        ProjectYNotifications.notify(player,
+                "Зона сохранена: " + region.id() + " (чанков: " + region.chunkCount() + ")");
         ZoneRegionSync.broadcast(player.getServer());
     }
 }

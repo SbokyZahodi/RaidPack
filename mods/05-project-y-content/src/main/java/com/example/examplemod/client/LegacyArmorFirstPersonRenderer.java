@@ -20,13 +20,17 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class LegacyArmorFirstPersonRenderer {
     private static final Map<String, LegacyArmorModel> MODELS = new ConcurrentHashMap<>();
+    private static final Map<String, ResourceLocation> TEXTURES = new ConcurrentHashMap<>();
 
     private LegacyArmorFirstPersonRenderer() {
     }
 
     @SubscribeEvent
     public static void onRenderArm(RenderArmEvent event) {
-        ItemStack chestStack = event.getPlayer().getItemBySlot(EquipmentSlot.CHEST);
+        ItemStack chestStack = com.example.examplemod.client.ProjectYArmorClient.getArmor();
+        if (chestStack.isEmpty()) {
+            chestStack = event.getPlayer().getItemBySlot(EquipmentSlot.CHEST);
+        }
         if (!(chestStack.getItem() instanceof LegacyArmorItem armorItem)) {
             return;
         }
@@ -34,7 +38,8 @@ public final class LegacyArmorFirstPersonRenderer {
         LegacyArmorDefinition definition = armorItem.definition();
         LegacyArmorModel model = MODELS.computeIfAbsent(definition.id(), ignored ->
                 new LegacyArmorModel(definition.id(), definition.modelResourcePath()));
-        ResourceLocation texture = new ResourceLocation(ExampleMod.MODID, definition.textureResourcePath());
+        ResourceLocation texture = TEXTURES.computeIfAbsent(definition.id(),
+                id -> new ResourceLocation(ExampleMod.MODID, definition.textureResourcePath()));
         model.renderFirstPersonArm(
                 event.getPoseStack(),
                 event.getMultiBufferSource().getBuffer(RenderType.armorCutoutNoCull(texture)),

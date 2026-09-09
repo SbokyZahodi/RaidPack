@@ -12,7 +12,73 @@
     "chestplate": "examplemod:legacy_armor_seva",
     "primary": "%tacz:ak47",
     "skin": {
+      "id": "tacznpcs:entity/default.png"
+    }
+  },
+  "project_y_novice": {
+    "aligned": [
+      "project_y_raid"
+    ],
+    "opposed": [
+      "players"
+    ],
+    "names": [
+      "Зелёный новичок",
+      "Рейдовый новичок"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:glock_17",
+    "skin": {
+      "id": "tacznpcs:entity/default.png"
+    }
+  },
+  "project_y_skilled": {
+    "aligned": [
+      "project_y_raid"
+    ],
+    "opposed": [
+      "players"
+    ],
+    "names": [
+      "Рейдовый боец"
+    ],
+    "chestplate": "examplemod:legacy_armor_bronj",
+    "primary": "%tacz:hk_mp5a5",
+    "skin": {
+      "id": "tacznpcs:entity/villager2.png"
+    }
+  },
+  "project_y_veteran": {
+    "aligned": [
+      "project_y_raid"
+    ],
+    "opposed": [
+      "players"
+    ],
+    "names": [
+      "Ветеран рейда"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
       "id": "tacznpcs:entity/illager1.png"
+    }
+  },
+  "project_y_master": {
+    "aligned": [
+      "project_y_raid"
+    ],
+    "opposed": [
+      "players"
+    ],
+    "names": [
+      "Мастер рейда",
+      "Легенда Зоны"
+    ],
+    "chestplate": "examplemod:legacy_armor_bulat",
+    "primary": "%tacz:hk416d",
+    "skin": {
+      "id": "tacznpcs:entity/illager2.png"
     }
   }
 }

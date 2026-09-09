@@ -8,7 +8,6 @@ import com.example.examplemod.region.ZoneRegionStore;
 import com.example.examplemod.region.ZoneRegionSync;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -117,8 +116,7 @@ public record SaveZoneObjectPacket(String objectKind, String id, String type, St
             }
         }
 
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] " + kind + " сохранён: " + id));
+        ProjectYNotifications.notify(player, kind + " сохранён: " + id);
         ZoneRegionSync.broadcast(player.getServer());
     }
 

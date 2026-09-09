@@ -19,7 +19,11 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.loading.FMLPaths;
 import org.lwjgl.glfw.GLFW;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /** Client registration and input entry point for the inventory screen. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -32,18 +36,31 @@ public final class InventoryClient {
         return keyCode == GLFW.GLFW_KEY_E;
     }
 
+    /**
+     * Emergency escape hatch: while {@code config/projecty_vanilla_ui.flag}
+     * exists, the vanilla title, world-selection and pause screens are left
+     * untouched. Needed for maintenance actions that only exist in the
+     * vanilla UI (for example "Edit World -> Optimize"). Checked on every
+     * screen opening, so the flag can be added or removed without a restart.
+     */
+    private static boolean vanillaUiRequested() {
+        Path flag = FMLPaths.CONFIGDIR.get().resolve("projecty_vanilla_ui.flag");
+        return Files.exists(flag);
+    }
+
+    /** Maps the hotbar number keys 1-9 onto the Project Y active slots. */
     public static int weaponSlotForKey(int keyCode) {
-        return switch (keyCode) {
-            case GLFW.GLFW_KEY_1 -> 0;
-            case GLFW.GLFW_KEY_2 -> 1;
-            default -> -1;
-        };
+        if (keyCode < GLFW.GLFW_KEY_1 || keyCode > GLFW.GLFW_KEY_9) {
+            return -1;
+        }
+        return keyCode - GLFW.GLFW_KEY_1;
     }
 
     @SubscribeEvent
     public static void registerScreens(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             MenuScreens.register(ExampleMod.INVENTORY_MENU.get(), ProjectYInventoryScreen::new);
+            MenuScreens.register(ExampleMod.FENCE_MENU.get(), ProjectYFenceScreen::new);
 
             // Both shortcuts are handled below. Unbind the vanilla action so
             // its old E binding cannot open a second screen in the same tick.
@@ -86,7 +103,14 @@ public final class InventoryClient {
             }
 
             if (event.getKey() == GLFW.GLFW_KEY_E) {
-                ModNetworking.sendToServer(new OpenInventoryPacket());
+                // While the backpack animation is parked
+                // (BackpackFirstPersonAnimator.ENABLED) the packet opens the
+                // inventory the old direct way.
+                if (BackpackFirstPersonAnimator.ENABLED) {
+                    BackpackFirstPersonAnimator.startOpening();
+                } else {
+                    ModNetworking.sendToServer(new OpenInventoryPacket());
+                }
                 return;
             }
 
@@ -101,12 +125,6 @@ public final class InventoryClient {
                 ModNetworking.sendToServer(new DrawWeaponPacket(loadoutSlot));
                 return;
             }
-
-            // 3-9 are intentionally inert. They must not fall through to a
-            // vanilla hotbar action if another mod rebinds the key mappings.
-            if (event.getKey() >= GLFW.GLFW_KEY_3 && event.getKey() <= GLFW.GLFW_KEY_9) {
-                return;
-            }
         }
 
         @SubscribeEvent
@@ -117,16 +135,21 @@ public final class InventoryClient {
             }
 
             // The vanilla wheel changes Inventory.selected even though the
-            // Project Y hotbar is hidden. Consume it and route the gesture to
-            // the two explicit loadout slots instead.
+            // Project Y hotbar is hidden. Consume it and cycle the gesture
+            // through the non-empty active slots instead.
             event.setCanceled(true);
             int active = WeaponHudClient.getActiveSlot();
             int direction = event.getScrollDelta() < 0.0D ? 1 : -1;
-            int firstChoice = active < 0 ? (direction > 0 ? 0 : 1) : Math.floorMod(active + direction, 2);
-            int secondChoice = 1 - firstChoice;
-            int target = WeaponHudClient.hasWeapon(firstChoice, minecraft.player)
-                    ? firstChoice
-                    : WeaponHudClient.hasWeapon(secondChoice, minecraft.player) ? secondChoice : -1;
+            int target = -1;
+            for (int step = 1; step <= ProjectYWeaponLoadout.SLOT_COUNT; step++) {
+                int candidate = active < 0
+                        ? (direction > 0 ? step - 1 : ProjectYWeaponLoadout.SLOT_COUNT - step)
+                        : Math.floorMod(active + direction * step, ProjectYWeaponLoadout.SLOT_COUNT);
+                if (WeaponHudClient.hasItem(candidate, minecraft.player)) {
+                    target = candidate;
+                    break;
+                }
+            }
             if (target >= 0 && target != active) {
                 ModNetworking.sendToServer(new DrawWeaponPacket(target));
             }
@@ -148,6 +171,11 @@ public final class InventoryClient {
             }
 
             var inventory = minecraft.player.getInventory();
+            // The server pins the hand cell to the first hotbar cell; mirror
+            // that here so the rendered hand always shows the drawn stack.
+            if (inventory.selected != 0) {
+                inventory.selected = 0;
+            }
             int selected = inventory.selected;
             if (!ProjectYWeaponLoadout.isTaCZWeapon(inventory.getItem(selected))
                     || WeaponHudClient.isActiveWeaponAt(selected, minecraft.player)) {
@@ -185,10 +213,13 @@ public final class InventoryClient {
             return -1;
         }
 
-        /** Replace the vanilla title, world-selection and pause surfaces. */
-        @SubscribeEvent
-        public static void onScreenOpening(ScreenEvent.Opening event) {
-            if (event.getScreen() instanceof TitleScreen
+    /** Replace the vanilla title, world-selection and pause surfaces. */
+    @SubscribeEvent
+    public static void onScreenOpening(ScreenEvent.Opening event) {
+        if (vanillaUiRequested()) {
+            return;
+        }
+        if (event.getScreen() instanceof TitleScreen
                     && !(event.getScreen() instanceof ProjectYTitleScreen)) {
                 event.setNewScreen(new ProjectYTitleScreen(event.getScreen()));
             } else if (event.getScreen() instanceof SelectWorldScreen

@@ -41,3 +41,7 @@ node_modules/
 
 # Forge MDK leftovers
 forge*changelog.txt
+
+# Agent tool state and temp dirs
+.zcode/
+_dev/.mutant-temp/

@@ -1,8 +1,9 @@
 import http from "node:http";
-import { open, readFile, readdir, stat, writeFile, rename, mkdir } from "node:fs/promises";
+import crypto from "node:crypto";
+import { open, readFile, readdir, rm, stat, writeFile, rename, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync, inflateSync } from "node:zlib";
+import { gzipSync, gunzipSync, inflateSync } from "node:zlib";
 
 const PORT = Number(process.env.PROJECT_Y_ZONE_PORT || 8765);
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -15,9 +16,25 @@ const SETTINGS_PATH = path.join(SETTINGS_ROOT, "settings.json");
 const MAX_CHUNKS_PER_REQUEST = 4096;
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const MAX_POLYGON_POINTS = 256;
+const OVERVIEW_PX_PER_CHUNK = 2;
+const OVERVIEW_SIZE = 32 * OVERVIEW_PX_PER_CHUNK;
+const SURFACE_BYTES = 256 * 4 + 256 * 2 + 256;
 
 const chunkCache = new Map();
 const regionHeaderCache = new Map();
+// Per world+dimension scan state and decoded region overviews.
+const overviewScans = new Map();
+
+function overviewScanKey(worldPath, dimensionId) {
+  const worldKey = crypto.createHash("sha1").update(path.resolve(worldPath)).digest("hex").slice(0, 12);
+  const dimensionKey = dimensionId === "minecraft:the_nether" ? "nether"
+    : dimensionId === "minecraft:the_end" ? "end" : "overworld";
+  return `${worldKey}/${dimensionKey}`;
+}
+
+function overviewCacheDirectory(worldPath, dimensionId) {
+  return path.join(SETTINGS_ROOT, "cache", overviewScanKey(worldPath, dimensionId));
+}
 
 function cliWorldPath() {
   const index = process.argv.indexOf("--world");
@@ -505,7 +522,9 @@ function surfaceForChunk(nbt) {
   };
 }
 
-async function readChunk(region, entry, buffer) {
+const maxCachedChunks = 60000;
+
+async function readChunk(region, entry, buffer, cache = true) {
   const key = `${region.path}:${entry.localX}:${entry.localZ}`;
   if (chunkCache.has(key)) return chunkCache.get(key);
   const nbt = readNbt(decompressChunk(buffer, entry));
@@ -513,51 +532,292 @@ async function readChunk(region, entry, buffer) {
   const chunkZ = region.regionZ * 32 + entry.localZ;
   const surface = surfaceForChunk(nbt);
   const result = { x: chunkX, z: chunkZ, ...surface };
-  chunkCache.set(key, result);
+  if (cache) {
+    chunkCache.set(key, result);
+    // LRU: drop the oldest entries when the cache grows past the cap.
+    while (chunkCache.size > maxCachedChunks) {
+      const oldest = chunkCache.keys().next().value;
+      chunkCache.delete(oldest);
+    }
+  }
   return result;
 }
 
-async function chunksInBounds(worldPath, dimensionId, bounds) {
-  const minChunkX = Math.floor(Number(bounds.minChunkX));
-  const maxChunkX = Math.floor(Number(bounds.maxChunkX));
-  const minChunkZ = Math.floor(Number(bounds.minChunkZ));
-  const maxChunkZ = Math.floor(Number(bounds.maxChunkZ));
-  if (![minChunkX, maxChunkX, minChunkZ, maxChunkZ].every(Number.isFinite)
-    || maxChunkX < minChunkX || maxChunkZ < minChunkZ) {
-    throw new Error("Invalid chunk bounds");
-  }
-  const requested = (maxChunkX - minChunkX + 1) * (maxChunkZ - minChunkZ + 1);
-  if (requested > MAX_CHUNKS_PER_REQUEST) throw new Error(`Too many chunks requested (${requested})`);
+const regionEntryMaps = new WeakMap();
 
+function entryMapFor(entries) {
+  let map = regionEntryMaps.get(entries);
+  if (!map) {
+    map = new Map(entries.map((entry) => [`${entry.localX}:${entry.localZ}`, entry]));
+    regionEntryMaps.set(entries, map);
+  }
+  return map;
+}
+
+async function loadChunkSurfaces(worldPath, dimensionId, chunkList) {
+  if (chunkList.length === 0) return [];
   const regions = await regionFilesFor(worldPath, dimensionId);
   const regionMap = new Map(regions.map((region) => [`${region.regionX}:${region.regionZ}`, region]));
   const entriesCache = new Map();
   const bufferCache = new Map();
   const result = [];
-  for (let chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
-    for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
-      const region = regionMap.get(`${Math.floor(chunkX / 32)}:${Math.floor(chunkZ / 32)}`);
-      if (!region) continue;
-      const localX = ((chunkX % 32) + 32) % 32;
-      const localZ = ((chunkZ % 32) + 32) % 32;
-      const entries = entriesCache.has(region.path)
-        ? entriesCache.get(region.path)
-        : await readRegionHeader(region.path);
-      entriesCache.set(region.path, entries);
-      const entry = entries.find((value) => value.localX === localX && value.localZ === localZ);
-      if (!entry) continue;
-      try {
-        const buffer = bufferCache.has(region.path)
-          ? bufferCache.get(region.path)
-          : await readFile(region.path);
-        bufferCache.set(region.path, buffer);
-        result.push(await readChunk(region, entry, buffer));
-      } catch (error) {
-        console.warn(`Skipping malformed chunk ${chunkX},${chunkZ}: ${error.message}`);
+  for (const { x: chunkX, z: chunkZ } of chunkList) {
+    const region = regionMap.get(`${Math.floor(chunkX / 32)}:${Math.floor(chunkZ / 32)}`);
+    if (!region) continue;
+    const localX = ((chunkX % 32) + 32) % 32;
+    const localZ = ((chunkZ % 32) + 32) % 32;
+    try {
+      let entries = entriesCache.get(region.path);
+      if (!entries) {
+        entries = entryMapFor(await readRegionHeader(region.path));
+        entriesCache.set(region.path, entries);
       }
+      const entry = entries.get(`${localX}:${localZ}`);
+      if (!entry) continue;
+      let buffer = bufferCache.get(region.path);
+      if (!buffer) {
+        buffer = await readFile(region.path);
+        bufferCache.set(region.path, buffer);
+      }
+      result.push(await readChunk(region, entry, buffer));
+    } catch (error) {
+      console.warn(`Skipping malformed chunk ${chunkX},${chunkZ}: ${error.message}`);
     }
   }
   return result;
+}
+
+// --- Surface packing -------------------------------------------------------
+// Packed layout per chunk: 256x uint32 LE color, 256x int16 LE height,
+// 256x uint8 water depth. Used both on the wire (base64) and in disk caches.
+
+function packSurface(surface) {
+  const buffer = Buffer.alloc(SURFACE_BYTES);
+  for (let index = 0; index < 256; index++) {
+    buffer.writeUInt32LE(surface.pixels[index] >>> 0, index * 4);
+    buffer.writeInt16LE(surface.heights[index] | 0, 1024 + index * 2);
+    buffer.writeUInt8(surface.waterDepths[index] & 255, 1536 + index);
+  }
+  return buffer;
+}
+
+function unpackSurface(buffer, chunkX, chunkZ) {
+  const pixels = new Uint32Array(256);
+  const heights = new Int16Array(256);
+  const waterDepths = new Uint8Array(256);
+  for (let index = 0; index < 256; index++) {
+    pixels[index] = buffer.readUInt32LE(index * 4);
+    heights[index] = buffer.readInt16LE(1024 + index * 2);
+    waterDepths[index] = buffer.readUInt8(1536 + index);
+  }
+  return { x: chunkX, z: chunkZ, pixels, heights, waterDepths };
+}
+
+function serializeChunkSurface(surface) {
+  const packed = packSurface(surface);
+  return {
+    x: surface.x,
+    z: surface.z,
+    pixels: packed.subarray(0, 1024).toString("base64"),
+    heights: packed.subarray(1024, 1536).toString("base64"),
+    waterDepths: packed.subarray(1536, 1792).toString("base64"),
+  };
+}
+
+// --- Region scan + overview tiles ------------------------------------------
+
+function regionOverviewPath(cacheDirectory, region, mtimeMs) {
+  return path.join(cacheDirectory, `${region.name}.${Math.round(mtimeMs)}.ovr`);
+}
+
+function regionSurfacesPath(cacheDirectory, region, mtimeMs) {
+  return path.join(cacheDirectory, `${region.name}.${Math.round(mtimeMs)}.srf.gz`);
+}
+
+async function removeStaleCacheFiles(cacheDirectory, region, mtimeMs) {
+  let names;
+  try {
+    names = await readdir(cacheDirectory);
+  } catch {
+    return;
+  }
+  const prefix = `${region.name}.`;
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    if (name === `${region.name}.${Math.round(mtimeMs)}.ovr`) continue;
+    if (name === `${region.name}.${Math.round(mtimeMs)}.srf.gz`) continue;
+    try {
+      await rm(path.join(cacheDirectory, name));
+    } catch {
+      // Best-effort cleanup.
+    }
+  }
+}
+
+function buildOverviewFromRecords(records) {
+  const pixels = Buffer.alloc(OVERVIEW_SIZE * OVERVIEW_SIZE * 4);
+  for (const record of records) {
+    const baseX = record.localX * OVERVIEW_PX_PER_CHUNK;
+    const baseZ = record.localZ * OVERVIEW_PX_PER_CHUNK;
+    for (let tileZ = 0; tileZ < OVERVIEW_PX_PER_CHUNK; tileZ++) {
+      for (let tileX = 0; tileX < OVERVIEW_PX_PER_CHUNK; tileX++) {
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+        const sampleStride = 16 / OVERVIEW_PX_PER_CHUNK;
+        for (let z = 0; z < sampleStride; z++) {
+          for (let x = 0; x < sampleStride; x++) {
+            const index = (tileZ * sampleStride + z) * 16 + tileX * sampleStride + x;
+            const color = record.surface.pixels[index] >>> 0;
+            red += (color >> 16) & 255;
+            green += (color >> 8) & 255;
+            blue += color & 255;
+          }
+        }
+        const sampleCount = sampleStride * sampleStride;
+        const offset = ((baseZ + tileZ) * OVERVIEW_SIZE + baseX + tileX) * 4;
+        pixels[offset] = Math.round(red / sampleCount);
+        pixels[offset + 1] = Math.round(green / sampleCount);
+        pixels[offset + 2] = Math.round(blue / sampleCount);
+        pixels[offset + 3] = 255;
+      }
+    }
+  }
+  return pixels;
+}
+
+async function scanRegion(worldPath, dimensionId, region, cacheDirectory) {
+  const details = await stat(region.path);
+  const mtimeMs = details.mtimeMs;
+  const overviewFile = regionOverviewPath(cacheDirectory, region, mtimeMs);
+  const surfacesFile = regionSurfacesPath(cacheDirectory, region, mtimeMs);
+  let pixels = null;
+  let records = null;
+
+  try {
+    pixels = await readFile(overviewFile);
+    if (pixels.length !== OVERVIEW_SIZE * OVERVIEW_SIZE * 4) pixels = null;
+  } catch {
+    // Recompute below.
+  }
+  try {
+    const compressed = await readFile(surfacesFile);
+    records = decodeSurfacesCache(gunzipSync(compressed), region);
+  } catch {
+    records = null;
+  }
+
+  if (!records) {
+    const buffer = await readFile(region.path);
+    const entries = await readRegionHeader(region.path);
+    records = [];
+    for (const entry of entries) {
+      try {
+        // cache=false: the scan touches every chunk in the world, keeping all
+        // surfaces in memory would blow up on large maps; disk cache covers reuse.
+        const surface = await readChunk(region, entry, buffer, false);
+        records.push({
+          localX: entry.localX,
+          localZ: entry.localZ,
+          surface,
+        });
+      } catch (error) {
+        console.warn(`Skipping malformed chunk in ${region.name}: ${error.message}`);
+      }
+    }
+    try {
+      await writeFile(surfacesFile, gzipSync(encodeSurfacesCache(records)));
+    } catch {
+      // Disk cache is best-effort.
+    }
+  }
+
+  if (!pixels) {
+    pixels = buildOverviewFromRecords(records);
+    try {
+      await writeFile(overviewFile, pixels);
+    } catch {
+      // Disk cache is best-effort.
+    }
+  }
+  await removeStaleCacheFiles(cacheDirectory, region, mtimeMs);
+  return { x: region.regionX, z: region.regionZ, mtimeMs, pixels, recordCount: records.length };
+}
+
+function encodeSurfacesCache(records) {
+  const buffer = Buffer.alloc(4 + records.length * (2 + SURFACE_BYTES));
+  buffer.writeUInt32LE(records.length, 0);
+  let offset = 4;
+  for (const record of records) {
+    buffer.writeUInt8(record.localX, offset);
+    buffer.writeUInt8(record.localZ, offset + 1);
+    packSurface(record.surface).copy(buffer, offset + 2);
+    offset += 2 + SURFACE_BYTES;
+  }
+  return buffer;
+}
+
+function decodeSurfacesCache(buffer, region) {
+  if (buffer.length < 4) return null;
+  const count = buffer.readUInt32LE(0);
+  if (buffer.length < 4 + count * (2 + SURFACE_BYTES)) return null;
+  const records = [];
+  let offset = 4;
+  for (let index = 0; index < count; index++) {
+    const localX = buffer.readUInt8(offset);
+    const localZ = buffer.readUInt8(offset + 1);
+    const chunkX = region.regionX * 32 + localX;
+    const chunkZ = region.regionZ * 32 + localZ;
+    const surface = unpackSurface(buffer.subarray(offset + 2, offset + 2 + SURFACE_BYTES), chunkX, chunkZ);
+    records.push({ localX, localZ, surface });
+    offset += 2 + SURFACE_BYTES;
+  }
+  return records;
+}
+
+function startOverviewScan(worldPath, dimensionId) {
+  const key = overviewScanKey(worldPath, dimensionId);
+  const existing = overviewScans.get(key);
+  if (existing) return existing;
+  const status = {
+    scanning: true,
+    regionsDone: 0,
+    regionsTotal: 0,
+    error: null,
+    regions: new Map(),
+  };
+  overviewScans.set(key, status);
+  (async () => {
+    const regions = await regionFilesFor(worldPath, dimensionId);
+    status.regionsTotal = regions.length;
+    const cacheDirectory = overviewCacheDirectory(worldPath, dimensionId);
+    await mkdir(cacheDirectory, { recursive: true });
+    for (const region of regions) {
+      try {
+        const overview = await scanRegion(worldPath, dimensionId, region, cacheDirectory);
+        delete overview.recordCount;
+        status.regions.set(`${overview.x}:${overview.z}`, overview);
+      } catch (error) {
+        console.warn(`Overview scan skipped ${region.name}: ${error.message}`);
+      }
+      status.regionsDone++;
+      // Yield to keep the HTTP server responsive during long scans.
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    status.scanning = false;
+  })().catch((error) => {
+    status.scanning = false;
+    status.error = error.message;
+    console.error(`Overview scan failed: ${error.message}`);
+  });
+  return status;
+}
+
+async function regionOverviewTile(worldPath, dimensionId, regionX, regionZ) {
+  const status = startOverviewScan(worldPath, dimensionId);
+  const region = status.regions.get(`${regionX}:${regionZ}`);
+  if (!region) return null;
+  return region;
 }
 
 function sidecarPath(worldPath) {
@@ -806,15 +1066,74 @@ async function route(request, response) {
     await rememberWorld(worldPath);
     return json(response, 200, info);
   }
-  if (url.pathname === "/api/chunks" && request.method === "GET") {
-    const worldPath = await existingDirectory(url.searchParams.get("path"));
-    const chunks = await chunksInBounds(worldPath, url.searchParams.get("dimension") || "minecraft:overworld", {
-      minChunkX: url.searchParams.get("minChunkX"),
-      maxChunkX: url.searchParams.get("maxChunkX"),
-      minChunkZ: url.searchParams.get("minChunkZ"),
-      maxChunkZ: url.searchParams.get("maxChunkZ"),
-    });
+  if (url.pathname === "/api/chunks" && (request.method === "GET" || request.method === "POST")) {
+    const body = request.method === "POST" ? await requestBody(request) : null;
+    const worldPath = await existingDirectory(request.method === "POST"
+      ? body.worldPath || url.searchParams.get("path")
+      : url.searchParams.get("path"));
+    const dimension = url.searchParams.get("dimension") || "minecraft:overworld";
+    let chunkList;
+    if (request.method === "POST") {
+      const requested = Array.isArray(body.chunks) ? body.chunks : [];
+      if (requested.length > MAX_CHUNKS_PER_REQUEST) {
+        throw new Error(`Too many chunks requested (${requested.length})`);
+      }
+      chunkList = requested.map((value) => {
+        const pair = Array.isArray(value) ? value : [value?.x, value?.z];
+        return { x: Number(pair[0]), z: Number(pair[1]) };
+      }).filter((value) => Number.isFinite(value.x) && Number.isFinite(value.z));
+    } else {
+      const minChunkX = Number(url.searchParams.get("minChunkX"));
+      const maxChunkX = Number(url.searchParams.get("maxChunkX"));
+      const minChunkZ = Number(url.searchParams.get("minChunkZ"));
+      const maxChunkZ = Number(url.searchParams.get("maxChunkZ"));
+      if (![minChunkX, maxChunkX, minChunkZ, maxChunkZ].every(Number.isFinite)) {
+        throw new Error("Invalid chunk bounds");
+      }
+      chunkList = [];
+      for (let chunkZ = Math.floor(minChunkZ); chunkZ <= Math.floor(maxChunkZ); chunkZ++) {
+        for (let chunkX = Math.floor(minChunkX); chunkX <= Math.floor(maxChunkX); chunkX++) {
+          chunkList.push({ x: chunkX, z: chunkZ });
+        }
+      }
+      if (chunkList.length > MAX_CHUNKS_PER_REQUEST) {
+        throw new Error(`Too many chunks requested (${chunkList.length})`);
+      }
+    }
+    const chunks = (await loadChunkSurfaces(worldPath, dimension, chunkList)).map(serializeChunkSurface);
     return json(response, 200, { chunks });
+  }
+  if (url.pathname === "/api/overview" && request.method === "GET") {
+    const worldPath = await existingDirectory(url.searchParams.get("path"));
+    const dimensionId = url.searchParams.get("dimension") || "minecraft:overworld";
+    const status = startOverviewScan(worldPath, dimensionId);
+    return json(response, 200, {
+      scanning: status.scanning,
+      regionsDone: status.regionsDone,
+      regionsTotal: status.regionsTotal,
+      error: status.error,
+      regions: [...status.regions.values()].map((region) => ({
+        x: region.x,
+        z: region.z,
+        mtimeMs: region.mtimeMs,
+      })),
+    });
+  }
+  if (url.pathname === "/api/overview-tile" && request.method === "GET") {
+    const worldPath = await existingDirectory(url.searchParams.get("path"));
+    const dimensionId = url.searchParams.get("dimension") || "minecraft:overworld";
+    const regionX = Number(url.searchParams.get("regionX"));
+    const regionZ = Number(url.searchParams.get("regionZ"));
+    if (![regionX, regionZ].every(Number.isInteger)) throw new Error("Invalid region coordinates");
+    const region = await regionOverviewTile(worldPath, dimensionId, regionX, regionZ);
+    if (!region) return json(response, 404, { error: "Region overview is not ready" });
+    return json(response, 200, {
+      x: region.x,
+      z: region.z,
+      mtimeMs: region.mtimeMs,
+      size: OVERVIEW_SIZE,
+      pixels: region.pixels.toString("base64"),
+    });
   }
   if (url.pathname === "/api/zones" && request.method === "GET") {
     const worldPath = await existingDirectory(url.searchParams.get("path"));
@@ -840,7 +1159,12 @@ async function route(request, response) {
       ".json": "application/json; charset=utf-8",
       ".svg": "image/svg+xml",
     }[extension] || "application/octet-stream";
-    response.writeHead(200, { "Content-Type": contentType, "Content-Length": body.length });
+    response.writeHead(200, {
+      "Content-Type": contentType,
+      "Content-Length": body.length,
+      // The tool is under active development; never let the browser pin a stale client.
+      "Cache-Control": "no-store",
+    });
     response.end(body);
   } catch {
     json(response, 404, { error: "File not found" });

@@ -1,0 +1,356 @@
+{
+ "-32751": {
+  "Name": "minecraft:oak_log"
+ },
+ "-32733": {
+  "Name": "minecraft:light_gray_wool"
+ },
+ "-32609": {
+  "Name": "minecraft:light_gray_terracotta"
+ },
+ "-28655": {
+  "Name": "minecraft:spruce_log"
+ },
+ "-28637": {
+  "Name": "minecraft:cyan_wool"
+ },
+ "-28513": {
+  "Name": "minecraft:cyan_terracotta"
+ },
+ "-20445": {
+  "Name": "minecraft:blue_wool"
+ },
+ "-20321": {
+  "Name": "minecraft:blue_terracotta"
+ },
+ "-17703": {
+  "Name": "minecraft:oak_planks"
+ },
+ "-16349": {
+  "Name": "minecraft:brown_wool"
+ },
+ "-16225": {
+  "Name": "minecraft:brown_terracotta"
+ },
+ "-12253": {
+  "Name": "minecraft:green_wool"
+ },
+ "-12245": {
+  "Name": "minecraft:stone_bricks"
+ },
+ "-12129": {
+  "Name": "minecraft:green_terracotta"
+ },
+ "-9489": {
+  "Name": "minecraft:stone_bricks"
+ },
+ "-8157": {
+  "Name": "minecraft:red_wool"
+ },
+ "-8149": {
+  "Name": "minecraft:nether_bricks"
+ },
+ "-8033": {
+  "Name": "minecraft:red_terracotta"
+ },
+ "-4061": {
+  "Name": "minecraft:black_wool"
+ },
+ "-3937": {
+  "Name": "minecraft:black_terracotta"
+ },
+ "1": {
+  "Name": "minecraft:stone"
+ },
+ "2": {
+  "Name": "minecraft:grass_block"
+ },
+ "3": {
+  "Name": "minecraft:dirt"
+ },
+ "4": {
+  "Name": "minecraft:cobblestone"
+ },
+ "5": {
+  "Name": "minecraft:oak_planks"
+ },
+ "7": {
+  "Name": "minecraft:bedrock"
+ },
+ "12": {
+  "Name": "minecraft:sand"
+ },
+ "13": {
+  "Name": "minecraft:gravel"
+ },
+ "14": {
+  "Name": "minecraft:gold_ore"
+ },
+ "15": {
+  "Name": "minecraft:iron_ore"
+ },
+ "16": {
+  "Name": "minecraft:coal_ore"
+ },
+ "17": {
+  "Name": "minecraft:oak_log"
+ },
+ "19": {
+  "Name": "minecraft:sponge"
+ },
+ "20": {
+  "Name": "minecraft:glass"
+ },
+ "21": {
+  "Name": "minecraft:lapis_ore"
+ },
+ "22": {
+  "Name": "minecraft:lapis_block"
+ },
+ "24": {
+  "Name": "minecraft:sandstone"
+ },
+ "35": {
+  "Name": "minecraft:white_wool"
+ },
+ "41": {
+  "Name": "minecraft:gold_block"
+ },
+ "42": {
+  "Name": "minecraft:iron_block"
+ },
+ "43": {
+  "Name": "minecraft:smooth_stone"
+ },
+ "44": {
+  "Name": "minecraft:smooth_stone"
+ },
+ "45": {
+  "Name": "minecraft:bricks"
+ },
+ "47": {
+  "Name": "minecraft:bookshelf"
+ },
+ "48": {
+  "Name": "minecraft:mossy_cobblestone"
+ },
+ "49": {
+  "Name": "minecraft:obsidian"
+ },
+ "57": {
+  "Name": "minecraft:diamond_block"
+ },
+ "79": {
+  "Name": "minecraft:ice"
+ },
+ "80": {
+  "Name": "minecraft:snow_block"
+ },
+ "86": {
+  "Name": "minecraft:pumpkin"
+ },
+ "87": {
+  "Name": "minecraft:netherrack"
+ },
+ "88": {
+  "Name": "minecraft:soul_sand"
+ },
+ "89": {
+  "Name": "minecraft:glowstone"
+ },
+ "98": {
+  "Name": "minecraft:stone_bricks"
+ },
+ "99": {
+  "Name": "minecraft:red_mushroom_block"
+ },
+ "100": {
+  "Name": "minecraft:brown_mushroom_block"
+ },
+ "101": {
+  "Name": "minecraft:iron_bars"
+ },
+ "102": {
+  "Name": "minecraft:glass"
+ },
+ "103": {
+  "Name": "minecraft:melon"
+ },
+ "112": {
+  "Name": "minecraft:nether_bricks"
+ },
+ "121": {
+  "Name": "minecraft:end_stone"
+ },
+ "123": {
+  "Name": "minecraft:redstone_lamp"
+ },
+ "126": {
+  "Name": "minecraft:oak_planks"
+ },
+ "129": {
+  "Name": "minecraft:emerald_ore"
+ },
+ "133": {
+  "Name": "minecraft:emerald_block"
+ },
+ "152": {
+  "Name": "minecraft:redstone_block"
+ },
+ "153": {
+  "Name": "minecraft:nether_quartz_ore"
+ },
+ "155": {
+  "Name": "minecraft:quartz_block"
+ },
+ "159": {
+  "Name": "minecraft:white_terracotta"
+ },
+ "170": {
+  "Name": "minecraft:hay_block"
+ },
+ "172": {
+  "Name": "minecraft:terracotta"
+ },
+ "173": {
+  "Name": "minecraft:black_wool"
+ },
+ "4101": {
+  "Name": "minecraft:spruce_planks"
+ },
+ "4113": {
+  "Name": "minecraft:spruce_log"
+ },
+ "4182": {
+  "Name": "minecraft:pumpkin"
+ },
+ "4187": {
+  "Name": "minecraft:jack_o_lantern"
+ },
+ "4194": {
+  "Name": "minecraft:mossy_stone_bricks"
+ },
+ "4251": {
+  "Name": "minecraft:chiseled_quartz_block"
+ },
+ "4255": {
+  "Name": "minecraft:orange_terracotta"
+ },
+ "6858": {
+  "Name": "minecraft:stone"
+ },
+ "6892": {
+  "Name": "minecraft:nether_bricks"
+ },
+ "8197": {
+  "Name": "minecraft:birch_planks"
+ },
+ "8216": {
+  "Name": "minecraft:smooth_sandstone"
+ },
+ "8227": {
+  "Name": "minecraft:magenta_wool"
+ },
+ "8278": {
+  "Name": "minecraft:pumpkin"
+ },
+ "8290": {
+  "Name": "minecraft:cracked_stone_bricks"
+ },
+ "8318": {
+  "Name": "minecraft:birch_planks"
+ },
+ "8351": {
+  "Name": "minecraft:magenta_terracotta"
+ },
+ "10954": {
+  "Name": "minecraft:stone"
+ },
+ "10988": {
+  "Name": "minecraft:nether_bricks"
+ },
+ "12293": {
+  "Name": "minecraft:jungle_planks"
+ },
+ "12305": {
+  "Name": "minecraft:jungle_log"
+ },
+ "12323": {
+  "Name": "minecraft:light_blue_wool"
+ },
+ "12374": {
+  "Name": "minecraft:pumpkin"
+ },
+ "12379": {
+  "Name": "minecraft:jack_o_lantern"
+ },
+ "12443": {
+  "Name": "minecraft:quartz_pillar"
+ },
+ "12447": {
+  "Name": "minecraft:light_blue_terracotta"
+ },
+ "16401": {
+  "Name": "minecraft:oak_log"
+ },
+ "16419": {
+  "Name": "minecraft:yellow_wool"
+ },
+ "16427": {
+  "Name": "minecraft:bricks"
+ },
+ "16428": {
+  "Name": "minecraft:bricks"
+ },
+ "16543": {
+  "Name": "minecraft:yellow_terracotta"
+ },
+ "20497": {
+  "Name": "minecraft:spruce_log"
+ },
+ "20515": {
+  "Name": "minecraft:lime_wool"
+ },
+ "20523": {
+  "Name": "minecraft:stone_bricks"
+ },
+ "20524": {
+  "Name": "minecraft:stone_bricks"
+ },
+ "24593": {
+  "Name": "minecraft:birch_log"
+ },
+ "24611": {
+  "Name": "minecraft:pink_wool"
+ },
+ "24619": {
+  "Name": "minecraft:nether_bricks"
+ },
+ "24620": {
+  "Name": "minecraft:nether_bricks"
+ },
+ "24735": {
+  "Name": "minecraft:pink_terracotta"
+ },
+ "27353": {
+  "Name": "minecraft:oak_planks"
+ },
+ "28707": {
+  "Name": "minecraft:gray_wool"
+ },
+ "28827": {
+  "Name": "minecraft:quartz_pillar"
+ },
+ "28831": {
+  "Name": "minecraft:gray_terracotta"
+ },
+ "31449": {
+  "Name": "minecraft:oak_planks"
+ },
+ "31451": {
+  "Name": "minecraft:birch_planks"
+ },
+ "31468": {
+  "Name": "minecraft:nether_bricks"
+ }
+}

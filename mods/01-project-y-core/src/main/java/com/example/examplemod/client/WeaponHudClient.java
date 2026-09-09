@@ -11,9 +11,9 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Client-side mirror of the two dedicated Project Y weapon slots for the
- * field HUD. The authoritative state lives server-side; this holder only
- * replays the last {@link SyncWeaponLoadoutPacket}.
+ * Client-side mirror of the Project Y active slots (weapons plus quick
+ * slots) for the field HUD. The authoritative state lives server-side; this
+ * holder only replays the last {@link SyncWeaponLoadoutPacket}.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class WeaponHudClient {
@@ -49,25 +49,25 @@ public final class WeaponHudClient {
     public static boolean isActiveWeaponAt(int inventorySlot, Player player) {
         return activeSlot >= 0
                 && activeInventorySlot == inventorySlot
-                && ProjectYWeaponLoadout.isTaCZWeapon(player.getInventory().getItem(inventorySlot));
+                && !player.getInventory().getItem(inventorySlot).isEmpty();
     }
 
-    public static boolean hasWeapon(int slot, Player player) {
-        return slot >= 0 && slot < STORED.length && !displayedWeapon(slot, player).isEmpty();
+    public static boolean hasItem(int slot, Player player) {
+        return slot >= 0 && slot < STORED.length && !displayedItem(slot, player).isEmpty();
     }
 
     /**
-     * The drawn weapon lives in the player's hand rather than in its loadout
+     * The drawn item lives in the player's hand rather than in its loadout
      * slot, so the HUD reads it from the vanilla-synced player inventory.
      */
-    public static ItemStack displayedWeapon(int slot, Player player) {
+    public static ItemStack displayedItem(int slot, Player player) {
         ItemStack stored = STORED[slot];
         if (!stored.isEmpty()) {
             return stored;
         }
         if (slot == activeSlot && activeInventorySlot >= 0) {
             ItemStack active = player.getInventory().getItem(activeInventorySlot);
-            if (ProjectYWeaponLoadout.isTaCZWeapon(active)) {
+            if (!active.isEmpty()) {
                 return active;
             }
         }

@@ -7,6 +7,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import com.example.examplemod.network.SyncPdaReputationPacket;
+import com.example.examplemod.pda.ProjectYPdaCatalog;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +27,7 @@ import java.util.List;
  * geometry (ExtendedGuiGraphics) so the in-game interface matches the Modern
  * UI-styled inventory screen. The vanilla bottom HUD (hotbar, hearts, food,
  * armor, air, experience bar and selected-item name) is suppressed; the
- * vitals panel and the weapon slot panel replace it.
+ * vitals panel and the active-slot bar replace it.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class StalkerHud {
@@ -68,7 +70,23 @@ public final class StalkerHud {
     private static final int RAID_ACTIVE = 0xFFFFB347;
     private static final int RAID_SAFE = 0xFF65C178;
     private static final int RAID_CHANNEL = 0xFF69D6A1;
+    private static final int BIO = 0xFF65C178;
+    private static final int THERMAL = 0xFFFF7A45;
+    private static final int RADIATION = 0xFFD89F3F;
+    private static final int PSI = 0xFFB388FF;
+    private static final int INFECTION_ROW_HEIGHT = 24;
+    private static final int INFECTION_HEADER_HEIGHT = 22;
+    private static final int INFECTION_PANEL_WIDTH = 248;
+    /** Values at or above this level pulse to signal critical contamination. */
+    private static final int INFECTION_CRITICAL = 70;
+    private static final int INFECTION_CRITICAL_COLOR = 0xFFFF5030;
     private static final ResourceLocation GUI_ICONS = new ResourceLocation("minecraft", "textures/gui/icons.png");
+    private static final ResourceLocation[] INFECTION_ICONS = {
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/bio.png"),
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/thermal.png"),
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/radiation.png"),
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/psi.png")
+    };
 
     private StalkerHud() {
     }
@@ -92,24 +110,29 @@ public final class StalkerHud {
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
             int scaledWidth = Math.round(width / HUD_SCALE);
             int scaledHeight = Math.round(height / HUD_SCALE);
+            int infectionTop = 16;
             if (SHOW_RAID_PANEL) {
-                drawRaidPanel(graphics, modern, font, scaledWidth);
+                infectionTop = drawRaidPanel(graphics, modern, font, scaledWidth) + 8;
             }
+            drawInfectionPanel(graphics, modern, font, RaidHudClient.snapshot(), 8, infectionTop, scaledWidth);
             int vitalsTop = getVitalsTop(player, scaledHeight);
             drawTaskNotifications(graphics, modern, font, scaledWidth, vitalsTop);
             int vitalsRight = drawVitalsPanel(graphics, modern, font, player, scaledHeight);
             drawWeaponPanel(graphics, modern, font, player, vitalsRight, scaledHeight);
+            drawQuestCheckPanel(graphics, modern, font, player, scaledWidth, scaledHeight);
         } finally {
             graphics.pose().popPose();
         }
     }
 
-    private static void drawRaidPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font, int screenWidth) {
+    /** Draws the raid panel and returns its bottom edge for panels anchored below it. */
+    private static int drawRaidPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font, int screenWidth) {
         RaidHudClient.Snapshot raid = RaidHudClient.snapshot();
         int left = 8;
         int top = 8;
         int right = Math.min(left + 248, screenWidth - 8);
-        int bottom = top + 58;
+        boolean extracting = raid.active() && !raid.channelExit().isBlank();
+        int bottom = top + (extracting ? 66 : 54);
         int statusColor = raid.active()
                 ? (raid.channelExit().isBlank() ? RAID_ACTIVE : RAID_CHANNEL)
                 : RAID_SAFE;
@@ -137,7 +160,7 @@ public final class StalkerHud {
         drawText(graphics, font, "EXIT", left + 132, top + 38, MUTED);
         drawText(graphics, font, exit, left + 166, top + 38, statusColor);
 
-        if (raid.active() && !raid.channelExit().isBlank()) {
+        if (extracting) {
             int barLeft = left + 132;
             int barRight = right - 8;
             int barTop = top + 52;
@@ -147,6 +170,102 @@ public final class StalkerHud {
             if (filledRight > barLeft) {
                 graphics.fill(barLeft, barTop, filledRight, barTop + 4, RAID_CHANNEL);
             }
+        }
+        return bottom;
+    }
+
+    /**
+     * Separate contamination panel below the raid panel. Nothing is drawn when
+     * the organism is clean; every active channel gets its own row with an
+     * icon, a label, a percentage and a severity bar.
+     */
+    private static void drawInfectionPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
+                                           RaidHudClient.Snapshot raid, int left, int top, int screenWidth) {
+        int[] values = {raid.bio(), raid.thermal(), raid.radiation(), raid.psi()};
+        String[] labels = {"BIO", "THERM", "RAD", "PSI"};
+        int[] colors = {BIO, THERMAL, RADIATION, PSI};
+
+        int activeCount = 0;
+        for (int value : values) {
+            if (value > 0) {
+                activeCount++;
+            }
+        }
+        if (activeCount == 0) {
+            return;
+        }
+
+        int right = Math.min(left + INFECTION_PANEL_WIDTH, screenWidth - 8);
+        if (right - left < 120) {
+            return;
+        }
+        int bottom = top + INFECTION_HEADER_HEIGHT + activeCount * INFECTION_ROW_HEIGHT + 6;
+        drawPanel(modern, left, top, right, bottom);
+
+        boolean criticalPulse = (System.currentTimeMillis() / 500L) % 2L == 0L;
+        drawText(graphics, font, "CONTAMINATION", left + 18, top + 6, ACCENT);
+        drawTextRight(graphics, font, activeCount + " ACTIVE", right - 8, top + 6, MUTED);
+        modern.setColor(ACCENT_SOFT);
+        modern.fillRoundRect(left + 8, top + 7, left + 13, top + 12, 2.0F);
+        graphics.fill(left + 8, top + 16, right - 8, top + 17, ACCENT_SOFT);
+
+        int rowIndex = 0;
+        for (int index = 0; index < values.length; index++) {
+            int value = values[index];
+            if (value <= 0) {
+                continue;
+            }
+            int rowTop = top + INFECTION_HEADER_HEIGHT + rowIndex * INFECTION_ROW_HEIGHT;
+            drawInfectionRow(graphics, font, labels[index], value, colors[index],
+                    INFECTION_ICONS[index], value >= INFECTION_CRITICAL, criticalPulse,
+                    left, rowTop, right);
+            rowIndex++;
+        }
+    }
+
+    /**
+     * A single contamination readout in the Zone detector manner: a flat
+     * monochrome icon, the channel name, a thin segmented severity bar and a
+     * right-aligned percentage. Critical levels blink like a Geiger alarm.
+     */
+    private static void drawInfectionRow(GuiGraphics graphics, Font font,
+                                         String label, int value, int color, ResourceLocation icon,
+                                         boolean critical, boolean pulse, int left, int rowTop, int right) {
+        int iconLeft = left + 8;
+        int iconTop = rowTop + 3;
+        int alarmColor = critical && pulse ? 0xFFFF3B30 : color;
+
+        // The source textures are 32x32; reading the full canvas into a 16x16
+        // quad keeps the icons uncropped at any GUI scale.
+        graphics.setColor(
+                ((alarmColor >> 16) & 0xFF) / 255.0F,
+                ((alarmColor >> 8) & 0xFF) / 255.0F,
+                (alarmColor & 0xFF) / 255.0F,
+                1.0F);
+        graphics.blit(icon, iconLeft, iconTop, 16, 16,
+                0.0F, 0.0F, 32, 32, 32, 32);
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+        int textLeft = iconLeft + 22;
+        String valueText = value + "%";
+        int valueX = right - 8 - font.width(valueText);
+        drawText(graphics, font, label, textLeft, rowTop + 1, critical ? alarmColor : MUTED);
+        drawText(graphics, font, valueText, valueX, rowTop + 1, critical ? alarmColor : TEXT);
+
+        int barLeft = textLeft;
+        int barRight = right - 8;
+        int barTop = rowTop + 13;
+        int barBottom = barTop + 5;
+        graphics.fill(barLeft, barTop, barRight, barBottom, BAR_BACKGROUND);
+        int filledRight = barLeft + Math.round((barRight - barLeft) * clamp(value / 100.0F));
+        if (filledRight > barLeft) {
+            graphics.fill(barLeft, barTop, filledRight, barBottom, alarmColor);
+            graphics.fill(barLeft, barTop, filledRight, barTop + 1, 0x59FFFFFF);
+        }
+        // Segment ticks every quarter, like the detector's analog scale.
+        for (int tick = 1; tick < 4; tick++) {
+            int tickX = barLeft + Math.round((barRight - barLeft) * tick / 4.0F);
+            graphics.fill(tickX, barTop, tickX + 1, barBottom, 0x66000000);
         }
     }
 
@@ -229,19 +348,24 @@ public final class StalkerHud {
         drawTextRight(graphics, font, reward, right - 10, top + 20, withAlpha(ACCENT, alpha));
     }
 
+    /**
+     * The active-slot bar: two weapon cells followed by the quick slots.
+     * It replaces the hidden vanilla hotbar and follows the same draw keys.
+     */
     private static void drawWeaponPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
                                         Player player, int vitalsRight, int screenHeight) {
-        int cell = 26;
-        int gap = 5;
+        int cell = 24;
+        int gap = 4;
         int padding = 8;
+        int slotCount = ProjectYWeaponLoadout.SLOT_COUNT;
         int left = vitalsRight + 8;
         int bottom = screenHeight - 10;
         int top = bottom - (cell + padding * 2);
-        int right = left + padding * 2 + cell + gap + cell;
+        int right = left + padding * 2 + slotCount * cell + (slotCount - 1) * gap;
 
         drawPanel(modern, left, top, right, bottom);
 
-        for (int slot = 0; slot < ProjectYWeaponLoadout.SLOT_COUNT; slot++) {
+        for (int slot = 0; slot < slotCount; slot++) {
             int cellLeft = left + padding + slot * (cell + gap);
             int cellTop = top + padding;
             boolean active = WeaponHudClient.isActive(slot);
@@ -256,17 +380,78 @@ public final class StalkerHud {
             drawText(graphics, font, String.valueOf(slot + 1), cellLeft + 2, cellTop + 2,
                     active ? ACCENT : DIM);
 
-            ItemStack weapon = WeaponHudClient.displayedWeapon(slot, player);
+            ItemStack weapon = WeaponHudClient.displayedItem(slot, player);
             if (weapon.isEmpty()) {
-                int centerX = cellLeft + cell / 2;
-                int centerY = cellTop + cell / 2;
-                graphics.fill(centerX - 5, centerY, centerX + 5, centerY + 1, DIM);
+                // Only the dedicated weapon cards get the dash placeholder;
+                // empty quick slots stay quiet so the bar reads as a hotbar.
+                if (ProjectYWeaponLoadout.isWeaponSlot(slot)) {
+                    int centerX = cellLeft + cell / 2;
+                    int centerY = cellTop + cell / 2;
+                    graphics.fill(centerX - 5, centerY, centerX + 5, centerY + 1, DIM);
+                }
                 continue;
             }
             int iconX = cellLeft + (cell - 16) / 2;
             int iconY = cellTop + (cell - 16) / 2 + 2;
             graphics.renderItem(weapon, iconX, iconY);
             graphics.renderItemDecorations(font, weapon, iconX, iconY);
+        }
+    }
+
+    /**
+     * Territory-check feedback: while the player stands inside the quest
+     * point, a compact progress panel above the slot bar shows the remaining
+     * hold time. It replaces the per-second chat notifications the prototype
+     * used before, in the same style as the medical-apply panel.
+     */
+    private static void drawQuestCheckPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
+                                            Player player, int screenWidth, int screenHeight) {
+        SyncPdaReputationPacket.TaskSnapshot check = null;
+        for (SyncPdaReputationPacket.TaskSnapshot task : PdaClient.activeTasks()) {
+            ProjectYPdaCatalog.Task catalog = ProjectYPdaCatalog.task(task.taskId());
+            if (catalog != null && catalog.type() == ProjectYPdaCatalog.Type.TERRITORY_CHECK
+                    && task.required() > 0) {
+                check = task;
+                break;
+            }
+        }
+        if (check == null) {
+            return;
+        }
+        // Same proximity test the server uses to tick the check, so the panel
+        // appears exactly when progress starts to accumulate.
+        long dx = (long) player.blockPosition().getX() - check.targetX();
+        long dz = (long) player.blockPosition().getZ() - check.targetZ();
+        long dy = (long) player.blockPosition().getY() - check.targetY();
+        int radius = Math.max(1, check.targetRadius());
+        boolean horizontal = dx * dx + dz * dz <= (long) radius * radius;
+        boolean inside = horizontal && Math.abs(dy) <= Math.max(3, radius);
+        if (!inside) {
+            return;
+        }
+
+        int progress = Math.min(Math.max(0, check.progress()), check.required());
+        int panelWidth = 280;
+        int panelHeight = 40;
+        int left = screenWidth / 2 - panelWidth / 2;
+        // Mirrors the medical-apply panel anchor: just above the slot bar.
+        int bottom = screenHeight - 62;
+        int top = bottom - panelHeight;
+        int right = left + panelWidth;
+
+        drawPanel(modern, left, top, right, bottom);
+        drawText(graphics, font, "ПРОВЕРКА ТОЧКИ", left + 10, top + 7, ACCENT);
+        String seconds = (progress / 20) + "/" + Math.max(1, check.required() / 20) + " сек.";
+        drawTextRight(graphics, font, seconds, right - 10, top + 7, MUTED);
+
+        int barLeft = left + 10;
+        int barRight = right - 10;
+        int barTop = top + 24;
+        graphics.fill(barLeft, barTop, barRight, barTop + 6, BAR_BACKGROUND);
+        int filledRight = barLeft + Math.round((barRight - barLeft) * clamp(progress / (float) check.required()));
+        if (filledRight > barLeft) {
+            graphics.fill(barLeft, barTop, filledRight, barTop + 6, BIO);
+            graphics.fill(barLeft, barTop, filledRight, barTop + 1, 0x59FFFFFF);
         }
     }
 

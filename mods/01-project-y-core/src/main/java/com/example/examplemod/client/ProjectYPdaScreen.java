@@ -1,6 +1,5 @@
 package com.example.examplemod.client;
 
-import com.example.examplemod.network.SyncPdaReputationPacket;
 import com.example.examplemod.pda.ProjectYPdaCatalog;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
@@ -8,7 +7,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.List;
 import java.util.Locale;
 
 /**
@@ -48,9 +46,6 @@ public final class ProjectYPdaScreen extends Screen {
     private static final int TASK_DETAIL_LEFT = 542;
     private static final int CONTACT_LIST_RIGHT = 414;
     private static final int CONTACT_DETAIL_LEFT = 426;
-    private static final int MAP_LEFT = MAIN_LEFT;
-    private static final int MAP_RIGHT = 678;
-    private static final int MAP_DETAIL_LEFT = 690;
 
     private static final int TASK_ROW_TOP = 141;
     private static final int TASK_ROW_HEIGHT = 60;
@@ -58,27 +53,24 @@ public final class ProjectYPdaScreen extends Screen {
     private static final int CONTACT_ROW_TOP = 147;
     private static final int CONTACT_ROW_HEIGHT = 43;
     private static final int CONTACT_ROW_GAP = 5;
-    private static final int MAP_TOP = 128;
-    private static final int MAP_BOTTOM = 487;
-    private static final int MAP_WORLD_RADIUS = 512;
 
-    private static final int COLOR_BACKDROP = 0xD7070B0C;
-    private static final int COLOR_SHELL = 0xFF101718;
-    private static final int COLOR_SCREEN = 0xF511191A;
-    private static final int COLOR_PANEL = 0xF1192425;
-    private static final int COLOR_ROW = 0xE61A2627;
-    private static final int COLOR_ROW_HOVER = 0xF32B3A38;
-    private static final int COLOR_ROW_SELECTED = 0xF43A4035;
-    private static final int COLOR_TEXT = 0xFFF1EEE5;
-    private static final int COLOR_MUTED = 0xFFB0B9B3;
-    private static final int COLOR_DIM = 0xFF71817B;
-    private static final int COLOR_FAINT = 0xFF40504C;
-    private static final int COLOR_ACCENT = 0xFFFFB04A;
-    private static final int COLOR_ACCENT_BRIGHT = 0xFFFFC36A;
-    private static final int COLOR_ACCENT_SOFT = 0xFF8D6B3B;
+    private static final int COLOR_BACKDROP = 0xED080B10;
+    private static final int COLOR_SHELL = 0xFF11161E;
+    private static final int COLOR_SCREEN = 0xFF11161E;
+    private static final int COLOR_PANEL = 0xFF1A212C;
+    private static final int COLOR_ROW = 0xFF202936;
+    private static final int COLOR_ROW_HOVER = 0xFF2C3B4B;
+    private static final int COLOR_ROW_SELECTED = 0xFF25433F;
+    private static final int COLOR_TEXT = 0xFFF1F5F9;
+    private static final int COLOR_MUTED = 0xFFBBC7D6;
+    private static final int COLOR_DIM = 0xFF99AABE;
+    private static final int COLOR_FAINT = 0xFF536477;
+    private static final int COLOR_ACCENT = 0xFF73E2C2;
+    private static final int COLOR_ACCENT_BRIGHT = 0xFFA1F2DA;
+    private static final int COLOR_ACCENT_SOFT = 0xFF385B56;
     private static final int COLOR_ACCENT_GLOW = 0x553E2D1C;
-    private static final int COLOR_GREEN = 0xFF9CCDA3;
-    private static final int COLOR_TEAL = 0xFF78B0A2;
+    private static final int COLOR_GREEN = 0xFF91D9AD;
+    private static final int COLOR_TEAL = 0xFF87BFE5;
 
     private float layoutScale = 1.0F;
     private float originX;
@@ -116,7 +108,6 @@ public final class ProjectYPdaScreen extends Screen {
                 case OVERVIEW -> drawOverview(graphics, modern, designMouseX, designMouseY);
                 case CONTACTS -> drawContacts(graphics, modern, designMouseX, designMouseY);
                 case TASKS -> drawTasks(graphics, modern, designMouseX, designMouseY);
-                case MAP -> drawMap(graphics, modern, designMouseX, designMouseY);
             }
         } finally {
             graphics.pose().popPose();
@@ -156,16 +147,12 @@ public final class ProjectYPdaScreen extends Screen {
                     MAIN_RIGHT - 12, 476)) {
                 activateSelectedTask();
             }
-        } else if (activeTab == Tab.MAP) {
-            SyncPdaReputationPacket.TaskSnapshot marker = mapTaskAt(designMouseX, designMouseY);
-            if (marker != null) {
-                int taskIndex = taskIndex(marker.taskId());
-                if (taskIndex >= 0) {
-                    selectedTask = taskIndex;
-                    activeTab = Tab.TASKS;
-                }
-            }
         } else if (activeTab == Tab.OVERVIEW) {
+            int contact = overviewContactAt(designMouseX, designMouseY);
+            if (contact >= 0) {
+                selectedContact = contact;
+                activeTab = Tab.CONTACTS;
+            }
             int task = overviewTaskAt(designMouseX, designMouseY);
             if (task >= 0) {
                 selectedTask = task;
@@ -181,7 +168,7 @@ public final class ProjectYPdaScreen extends Screen {
             onClose();
             return true;
         }
-        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_4) {
+        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_3) {
             activeTab = Tab.values()[keyCode - GLFW.GLFW_KEY_1];
             return true;
         }
@@ -217,57 +204,30 @@ public final class ProjectYPdaScreen extends Screen {
     }
 
     private void drawBackdrop(GuiGraphics graphics) {
-        graphics.fill(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, 0xFF080D0E);
-        for (int y = 0; y < DESIGN_HEIGHT; y += 4) {
-            graphics.fill(0, y, DESIGN_WIDTH, y + 1, 0x101B2524);
-        }
-        for (int x = 0; x < DESIGN_WIDTH; x += 48) {
-            graphics.fill(x, 0, x + 1, DESIGN_HEIGHT, 0x0C4F655C);
-        }
+        graphics.fill(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, 0xFF080B10);
     }
 
     private void drawShell(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        modern.setColor(0x603D514B);
-        modern.fillRoundRect(SHELL_LEFT - 2, SHELL_TOP - 1, SHELL_RIGHT + 2,
-                SHELL_BOTTOM + 1, 10.0F);
-        modern.setColor(COLOR_SHELL);
-        modern.fillRoundRect(SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM, 8.0F);
-        modern.setColor(COLOR_SCREEN);
-        modern.fillRoundRect(SCREEN_LEFT, SCREEN_TOP, SCREEN_RIGHT, SCREEN_BOTTOM, 5.0F);
-
-        graphics.fill(SCREEN_LEFT + 17, SCREEN_TOP + 58, SCREEN_RIGHT - 17, SCREEN_TOP + 59,
-                COLOR_ACCENT_SOFT);
-        graphics.fill(SCREEN_LEFT + 17, SCREEN_BOTTOM - 16, SCREEN_RIGHT - 17, SCREEN_BOTTOM - 15,
-                COLOR_ACCENT_GLOW);
-        graphics.fill(SCREEN_LEFT + 1, SCREEN_TOP + 16, SCREEN_LEFT + 2, SCREEN_BOTTOM - 16,
-                0x3A334B47);
-        graphics.fill(SCREEN_RIGHT - 2, SCREEN_TOP + 16, SCREEN_RIGHT - 1, SCREEN_BOTTOM - 16,
-                0x3A334B47);
-        drawCornerBrackets(graphics, SCREEN_LEFT + 7, SCREEN_TOP + 7, SCREEN_RIGHT - 7,
-                SCREEN_BOTTOM - 7, COLOR_TEAL);
+        fillRoundRect(modern, SHELL_LEFT - 1, SHELL_TOP - 1, SHELL_RIGHT + 1,
+                SHELL_BOTTOM + 1, 0xFF2A3442, 14);
+        fillRoundRect(modern, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM, COLOR_SHELL, 14);
+        graphics.fill(40, 85, 920, 86, 0xFF2A3442);
+        drawText(graphics, Component.translatable("pda.examplemod.controls"), 48, 501, COLOR_DIM, 8);
     }
 
     private void drawHeader(GuiGraphics graphics, ExtendedGuiGraphics modern,
                             double mouseX, double mouseY) {
-        drawBrandMark(graphics, modern, 52, 53, COLOR_ACCENT);
-        drawText(graphics, Component.translatable("pda.examplemod.header.title"),
-                75, 36, COLOR_TEXT, 17);
-        drawSignalBars(graphics, 744, 38, COLOR_GREEN);
-        drawText(graphics, Component.translatable("pda.examplemod.header.signal.value"),
-                759, 37, COLOR_GREEN, 7);
-        drawText(graphics, currentDimension(), 649, 58, COLOR_MUTED, 7);
-        drawText(graphics, currentClock(), 759, 58, COLOR_ACCENT_BRIGHT, 8);
-
+        drawBrandMark(graphics, modern, 55, 53, COLOR_ACCENT);
+        drawText(graphics, "PROJECT Y", 82, 36, COLOR_TEXT, 16);
+        drawText(graphics, Component.translatable("pda.examplemod.header.title"), 83, 59, COLOR_DIM, 8);
+        drawText(graphics, currentDimension(), 650, 39, COLOR_MUTED, 9);
+        drawText(graphics, currentClock(), 650, 57, COLOR_ACCENT, 10);
         boolean hovered = inside(mouseX, mouseY, SCREEN_RIGHT - 72, HEADER_TOP + 7,
                 SCREEN_RIGHT - 12, HEADER_TOP + 38);
-        fillRoundRect(modern, SCREEN_RIGHT - 70, HEADER_TOP + 6, SCREEN_RIGHT - 12,
-                HEADER_TOP + 39, hovered ? COLOR_ROW_HOVER : 0x5A1E2A29, 3.0F);
-        graphics.fill(SCREEN_RIGHT - 60, HEADER_TOP + 17, SCREEN_RIGHT - 58, HEADER_TOP + 29,
-                hovered ? COLOR_ACCENT_BRIGHT : COLOR_ACCENT);
-        graphics.fill(SCREEN_RIGHT - 56, HEADER_TOP + 17, SCREEN_RIGHT - 54, HEADER_TOP + 29,
-                hovered ? COLOR_ACCENT_BRIGHT : COLOR_ACCENT);
-        drawText(graphics, Component.translatable("pda.examplemod.close"),
-                SCREEN_RIGHT - 47, HEADER_TOP + 17, hovered ? COLOR_TEXT : COLOR_DIM, 7);
+        fillRoundRect(modern, SCREEN_RIGHT - 72, HEADER_TOP + 7, SCREEN_RIGHT - 12,
+                HEADER_TOP + 38, hovered ? COLOR_ROW_HOVER : COLOR_ROW, 7);
+        drawTextCentered(graphics, Component.translatable("pda.examplemod.close"),
+                SCREEN_RIGHT - 72, SCREEN_RIGHT - 12, 49, COLOR_TEXT, 8);
     }
 
     private void drawNavigation(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -275,75 +235,57 @@ public final class ProjectYPdaScreen extends Screen {
         drawPanel(graphics, modern, NAV_LEFT, NAV_TOP, NAV_RIGHT, NAV_BOTTOM);
         for (int index = 0; index < Tab.values().length; index++) {
             Tab tab = Tab.values()[index];
-            int top = NAV_TOP + 15 + index * 62;
+            int top = NAV_TOP + 15 + index * 58;
             boolean selected = activeTab == tab;
             boolean hovered = inside(mouseX, mouseY, NAV_LEFT + 8, top, NAV_RIGHT - 8, top + 52);
-            int fill = selected ? COLOR_ROW_SELECTED : hovered ? COLOR_ROW_HOVER : 0x351A2928;
+            int fill = selected ? COLOR_ROW_SELECTED : hovered ? COLOR_ROW_HOVER : COLOR_PANEL;
             fillRoundRect(modern, NAV_LEFT + 8, top, NAV_RIGHT - 8, top + 52, fill, 3.0F);
             graphics.fill(NAV_LEFT + 8, top + 8, NAV_LEFT + 11, top + 44,
-                    selected ? COLOR_ACCENT : COLOR_FAINT);
+                    selected ? COLOR_ACCENT : COLOR_PANEL);
             drawNavIcon(graphics, modern, tab, NAV_LEFT + 29, top + 26,
                     selected ? COLOR_ACCENT : COLOR_DIM);
             drawText(graphics, Component.translatable(tab.labelKey),
                     NAV_LEFT + 47, top + 20, selected ? COLOR_TEXT : COLOR_MUTED, 8);
-            drawText(graphics, String.format(Locale.ROOT, "%02d", index + 1),
-                    NAV_RIGHT - 32, top + 21, selected ? COLOR_ACCENT : COLOR_FAINT, 7);
         }
 
     }
 
     private void drawOverview(GuiGraphics graphics, ExtendedGuiGraphics modern,
                               double mouseX, double mouseY) {
-        drawText(graphics, Component.translatable("pda.examplemod.overview.title"),
-                MAIN_LEFT, CONTENT_TOP + 12, COLOR_TEXT, 16);
-
-        drawPanel(graphics, modern, 193, 166, 416, 225);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.connection"),
-                209, 181, COLOR_DIM, 7);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.online"),
-                209, 198, COLOR_GREEN, 11);
-        drawPulse(graphics, modern, 378, 193, COLOR_GREEN);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.sync"),
-                209, 216, COLOR_MUTED, 7);
-
-        drawPanel(graphics, modern, 426, 166, 650, 225);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.operations"),
-                442, 181, COLOR_DIM, 7);
-        drawText(graphics, String.valueOf(PdaClient.activeTasks().size()), 442, 195,
-                COLOR_ACCENT_BRIGHT, 20);
-        drawMiniBars(graphics, 442, 222, PdaClient.activeTasks().size(), 4, COLOR_ACCENT);
-
-        drawPanel(graphics, modern, 660, 166, 920, 225);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.location"),
-                676, 181, COLOR_DIM, 7);
-        drawText(graphics, currentDimension(), 676, 198, COLOR_TEAL, 9);
-        drawText(graphics, currentCoordinates(), 676, 218, COLOR_MUTED, 7);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.session"),
-                676, 235, COLOR_DIM, 6);
-        drawText(graphics, currentClock(), 838, 232, COLOR_ACCENT, 8);
-
-        drawPanel(graphics, modern, 193, 237, 650, 487);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.activity"),
-                209, 252, COLOR_TEXT, 10);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.activity_count",
-                        ProjectYPdaPrototypeData.TASKS.size()), 512, 254, COLOR_DIM, 7);
-        graphics.fill(209, 271, 634, 272, 0x573B514C);
+        drawText(graphics, Component.translatable("pda.examplemod.overview.title"), MAIN_LEFT, 112, COLOR_TEXT, 20);
+        drawText(graphics, Component.translatable("pda.examplemod.overview.hint"), MAIN_LEFT, 140, COLOR_MUTED, 9);
+        drawPanel(graphics, modern, 193, 166, 416, 231);
+        drawText(graphics, Component.translatable("pda.examplemod.overview.operations"), 209, 180, COLOR_MUTED, 8);
+        drawText(graphics, String.valueOf(PdaClient.activeTasks().size()), 209, 198, COLOR_ACCENT, 22);
+        drawPanel(graphics, modern, 428, 166, 650, 231);
+        drawText(graphics, Component.translatable("pda.examplemod.overview.contacts"), 444, 180, COLOR_MUTED, 8);
+        drawText(graphics, String.valueOf(ProjectYPdaPrototypeData.CONTACTS.size()), 444, 198, COLOR_TEXT, 22);
+        drawPanel(graphics, modern, 662, 166, 920, 231);
+        drawText(graphics, Component.translatable("pda.examplemod.overview.location"), 678, 180, COLOR_MUTED, 8);
+        drawText(graphics, currentDimension(), 678, 196, COLOR_TEXT, 10);
+        drawText(graphics, currentCoordinates(), 678, 215, COLOR_DIM, 8);
+        drawPanel(graphics, modern, 193, 245, 650, 487);
+        drawText(graphics, Component.translatable("pda.examplemod.overview.activity"), 209, 259, COLOR_TEXT, 12);
         for (int index = 0; index < ProjectYPdaPrototypeData.TASKS.size(); index++) {
-            ProjectYPdaPrototypeData.Task task = ProjectYPdaPrototypeData.TASKS.get(index);
-            int top = 279 + index * 48;
-            boolean hovered = overviewTaskAt(mouseX, mouseY) == index;
-            drawCompactTask(graphics, modern, task, index, 209, top, 634, hovered);
+            drawCompactTask(graphics, modern, ProjectYPdaPrototypeData.TASKS.get(index), index,
+                    209, 289 + index * 46, 634, overviewTaskAt(mouseX, mouseY) == index);
         }
-
-        drawPanel(graphics, modern, 660, 237, 920, 487);
-        drawText(graphics, Component.translatable("pda.examplemod.overview.contacts"),
-                676, 252, COLOR_TEXT, 10);
-        graphics.fill(676, 286, 904, 287, 0x573B514C);
+        drawPanel(graphics, modern, 662, 245, 920, 487);
+        drawText(graphics, Component.translatable("pda.examplemod.nav.contacts"), 678, 259, COLOR_TEXT, 12);
         for (int index = 0; index < ProjectYPdaPrototypeData.CONTACTS.size(); index++) {
-            ProjectYPdaPrototypeData.Contact contact = ProjectYPdaPrototypeData.CONTACTS.get(index);
-            int top = 295 + index * 35;
-            drawContactSummary(graphics, modern, contact, 676, top, 904);
+            int top = 289 + index * 36;
+            if (overviewContactAt(mouseX, mouseY) == index) {
+                fillRoundRect(modern, 672, top, 910, top + 33, COLOR_ROW_HOVER, 6);
+            }
+            drawContactSummary(graphics, modern, ProjectYPdaPrototypeData.CONTACTS.get(index), 684, top, 904);
         }
+    }
+
+    private int overviewContactAt(double x, double y) {
+        for (int i = 0; i < ProjectYPdaPrototypeData.CONTACTS.size(); i++) {
+            if (inside(x, y, 672, 289 + i * 36, 910, 322 + i * 36)) return i;
+        }
+        return -1;
     }
 
     private void drawContacts(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -354,12 +296,12 @@ public final class ProjectYPdaScreen extends Screen {
         drawPanel(graphics, modern, MAIN_LEFT, 166, CONTACT_LIST_RIGHT, CONTENT_BOTTOM);
         drawText(graphics, Component.translatable("pda.examplemod.contacts.count",
                         ProjectYPdaPrototypeData.CONTACTS.size()),
-                MAIN_LEFT + 16, 199, COLOR_DIM, 7);
-        graphics.fill(MAIN_LEFT + 16, 217, CONTACT_LIST_RIGHT - 16, 218, 0x573B514C);
+                MAIN_LEFT + 16, 184, COLOR_DIM, 9);
+        graphics.fill(MAIN_LEFT + 16, 201, CONTACT_LIST_RIGHT - 16, 202, 0x573B514C);
 
         for (int index = 0; index < ProjectYPdaPrototypeData.CONTACTS.size(); index++) {
             ProjectYPdaPrototypeData.Contact contact = ProjectYPdaPrototypeData.CONTACTS.get(index);
-            int top = CONTACT_ROW_TOP + 83 + index * (CONTACT_ROW_HEIGHT + CONTACT_ROW_GAP);
+            int top = CONTACT_ROW_TOP + 69 + index * (CONTACT_ROW_HEIGHT + CONTACT_ROW_GAP);
             boolean selected = selectedContact == index;
             boolean hovered = inside(mouseX, mouseY, MAIN_LEFT + 10, top,
                     CONTACT_LIST_RIGHT - 10, top + CONTACT_ROW_HEIGHT);
@@ -404,12 +346,12 @@ public final class ProjectYPdaScreen extends Screen {
         drawPanel(graphics, modern, TASK_LIST_LEFT, 166, TASK_LIST_RIGHT, CONTENT_BOTTOM);
         drawText(graphics, Component.translatable("pda.examplemod.tasks.count",
                         ProjectYPdaPrototypeData.TASKS.size()),
-                TASK_LIST_LEFT + 16, 199, COLOR_DIM, 7);
-        graphics.fill(TASK_LIST_LEFT + 16, 217, TASK_LIST_RIGHT - 16, 218, 0x573B514C);
+                TASK_LIST_LEFT + 16, 184, COLOR_DIM, 9);
+        graphics.fill(TASK_LIST_LEFT + 16, 201, TASK_LIST_RIGHT - 16, 202, 0x573B514C);
 
         for (int index = 0; index < ProjectYPdaPrototypeData.TASKS.size(); index++) {
             ProjectYPdaPrototypeData.Task task = ProjectYPdaPrototypeData.TASKS.get(index);
-            int top = TASK_ROW_TOP + 83 + index * (TASK_ROW_HEIGHT + TASK_ROW_GAP);
+            int top = TASK_ROW_TOP + 69 + index * (TASK_ROW_HEIGHT + TASK_ROW_GAP);
             boolean selected = selectedTask == index;
             boolean hovered = inside(mouseX, mouseY, TASK_LIST_LEFT + 10, top,
                     TASK_LIST_RIGHT - 10, top + TASK_ROW_HEIGHT);
@@ -420,7 +362,7 @@ public final class ProjectYPdaScreen extends Screen {
         ProjectYPdaPrototypeData.Task task = ProjectYPdaPrototypeData.TASKS.get(selectedTask);
         boolean active = PdaClient.isTaskActive(task.id());
         drawPanel(graphics, modern, TASK_DETAIL_LEFT, 166, MAIN_RIGHT, CONTENT_BOTTOM);
-        drawText(graphics, task.title(), TASK_DETAIL_LEFT + 20, 203, COLOR_TEXT, 15);
+        drawWrappedText(graphics, task.title(), TASK_DETAIL_LEFT + 20, 184, MAIN_RIGHT - 20, COLOR_TEXT, 14, 19);
         drawStatusChip(graphics, modern, taskStatus(task), TASK_DETAIL_LEFT + 20, 235);
         graphics.fill(TASK_DETAIL_LEFT + 20, 267, MAIN_RIGHT - 20, 268, COLOR_ACCENT_SOFT);
 
@@ -439,97 +381,14 @@ public final class ProjectYPdaScreen extends Screen {
             drawText(graphics, Component.translatable("pda.examplemod.task.target",
                             PdaClient.taskTarget(task.id())),
                     TASK_DETAIL_LEFT + 20, 389, COLOR_MUTED, 7);
-            drawText(graphics, progressText(task), MAIN_RIGHT - 150, 389, COLOR_GREEN, 7);
-            drawMeter(graphics, TASK_DETAIL_LEFT + 20, 405, MAIN_RIGHT - 20, 412,
+            drawText(graphics, progressText(task), TASK_DETAIL_LEFT + 20, 410, COLOR_GREEN, 8);
+            drawMeter(graphics, TASK_DETAIL_LEFT + 20, 426, MAIN_RIGHT - 20, 429,
                     taskProgress(task), COLOR_GREEN);
         }
 
         boolean actionHovered = inside(mouseX, mouseY, TASK_DETAIL_LEFT + 12, 438,
                 MAIN_RIGHT - 12, 476);
         drawTaskAction(graphics, modern, task, actionHovered);
-    }
-
-    private void drawMap(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                         double mouseX, double mouseY) {
-        drawText(graphics, Component.translatable("pda.examplemod.map.title"),
-                MAIN_LEFT, CONTENT_TOP + 12, COLOR_TEXT, 16);
-
-        drawPanel(graphics, modern, MAP_LEFT, MAP_TOP, MAP_RIGHT, MAP_BOTTOM);
-        drawMapSurface(graphics, modern, mouseX, mouseY);
-
-        drawPanel(graphics, modern, MAP_DETAIL_LEFT, MAP_TOP, MAIN_RIGHT, MAP_BOTTOM);
-        drawText(graphics, Component.translatable("pda.examplemod.map.legend"),
-                MAP_DETAIL_LEFT + 16, MAP_TOP + 16, COLOR_TEXT, 10);
-        drawText(graphics, Component.translatable("pda.examplemod.map.legend_hint"),
-                MAP_DETAIL_LEFT + 16, MAP_TOP + 34, COLOR_DIM, 6);
-        graphics.fill(MAP_DETAIL_LEFT + 16, MAP_TOP + 53, MAIN_RIGHT - 16, MAP_TOP + 54,
-                0x573B514C);
-
-        List<SyncPdaReputationPacket.TaskSnapshot> activeTasks = PdaClient.activeTasks();
-        if (activeTasks.isEmpty()) {
-            drawMapEmptyState(graphics, modern, MAP_DETAIL_LEFT + 16, MAP_TOP + 91);
-        } else {
-            for (int index = 0; index < Math.min(activeTasks.size(), 5); index++) {
-                SyncPdaReputationPacket.TaskSnapshot snapshot = activeTasks.get(index);
-                ProjectYPdaPrototypeData.Task task = taskFor(snapshot.taskId());
-                int top = MAP_TOP + 70 + index * 57;
-                boolean hovered = mapTaskAt(mouseX, mouseY) == snapshot;
-                drawMapTaskRow(graphics, modern, snapshot, task, index,
-                        MAP_DETAIL_LEFT + 12, top, MAIN_RIGHT - 12, hovered);
-            }
-        }
-    }
-
-    private void drawMapSurface(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                double mouseX, double mouseY) {
-        graphics.fill(MAP_LEFT + 1, MAP_TOP + 1, MAP_RIGHT - 1, MAP_BOTTOM - 1, 0xF0162827);
-        for (int x = MAP_LEFT + 17; x < MAP_RIGHT - 10; x += 32) {
-            graphics.fill(x, MAP_TOP + 11, x + 1, MAP_BOTTOM - 11, 0x433D6A60);
-        }
-        for (int y = MAP_TOP + 11; y < MAP_BOTTOM - 10; y += 32) {
-            graphics.fill(MAP_LEFT + 11, y, MAP_RIGHT - 11, y + 1, 0x433D6A60);
-        }
-
-        drawText(graphics, Component.translatable("pda.examplemod.map.north"),
-                MAP_RIGHT - 35, MAP_TOP + 15, COLOR_ACCENT, 8);
-        drawLine(graphics, MAP_LEFT + 36, MAP_TOP + 281, MAP_RIGHT - 34, MAP_TOP + 44,
-                0x754D7269);
-        drawLine(graphics, MAP_LEFT + 50, MAP_TOP + 52, MAP_RIGHT - 40, MAP_TOP + 299,
-                0x6344605B);
-        drawLine(graphics, MAP_LEFT + 25, MAP_TOP + 171, MAP_RIGHT - 18, MAP_TOP + 171,
-                0x3B5E8278);
-        drawLine(graphics, MAP_LEFT + 260, MAP_TOP + 18, MAP_LEFT + 260, MAP_BOTTOM - 20,
-                0x3B5E8278);
-
-        drawMapLandmark(graphics, modern, MAP_LEFT + 93, MAP_TOP + 92, COLOR_TEAL);
-        drawMapLandmark(graphics, modern, MAP_LEFT + 392, MAP_TOP + 223, COLOR_ACCENT_SOFT);
-        drawMapLandmark(graphics, modern, MAP_LEFT + 176, MAP_TOP + 303, COLOR_TEAL);
-
-        int playerX = MAP_LEFT + (MAP_RIGHT - MAP_LEFT) / 2;
-        int playerY = MAP_TOP + (MAP_BOTTOM - MAP_TOP) / 2 + 14;
-        drawMapPlayer(graphics, modern, playerX, playerY);
-        drawText(graphics, Component.translatable("pda.examplemod.map.you"),
-                playerX + 12, playerY - 4, COLOR_GREEN, 6);
-
-        List<SyncPdaReputationPacket.TaskSnapshot> activeTasks = PdaClient.activeTasks();
-        for (int index = 0; index < activeTasks.size(); index++) {
-            SyncPdaReputationPacket.TaskSnapshot snapshot = activeTasks.get(index);
-            int[] marker = mapMarker(snapshot);
-            boolean hovered = mapTaskAt(mouseX, mouseY) == snapshot;
-            drawMapMarker(graphics, modern, marker[0], marker[1], index + 1,
-                    hovered ? COLOR_ACCENT_BRIGHT : COLOR_ACCENT);
-        }
-
-        if (activeTasks.isEmpty()) {
-            drawTextCentered(graphics, Component.translatable("pda.examplemod.map.no_markers"),
-                    MAP_LEFT + 45, MAP_RIGHT - 45, MAP_TOP + 179, COLOR_DIM, 8);
-            drawTextCentered(graphics, Component.translatable("pda.examplemod.map.no_markers_hint"),
-                    MAP_LEFT + 45, MAP_RIGHT - 45, MAP_TOP + 201, COLOR_FAINT, 6);
-        }
-        drawText(graphics, currentCoordinates(), MAP_LEFT + 16, MAP_BOTTOM - 22,
-                COLOR_MUTED, 6);
-        drawText(graphics, Component.translatable("pda.examplemod.map.scale"),
-                MAP_RIGHT - 103, MAP_BOTTOM - 22, COLOR_DIM, 6);
     }
 
     private void drawContactRow(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -563,14 +422,14 @@ public final class ProjectYPdaScreen extends Screen {
                                  ProjectYPdaPrototypeData.Task task, int index,
                                  int left, int top, int right, boolean hovered) {
         fillRoundRect(modern, left, top, right, top + 40,
-                hovered ? COLOR_ROW_HOVER : 0xB51A2929, 3.0F);
+                hovered ? COLOR_ROW_HOVER : COLOR_ROW, 7.0F);
         drawTaskIcon(graphics, modern, task.type(), left + 22, top + 20,
                 taskStatusColor(task));
-        drawText(graphics, task.title(), left + 42, top + 8, COLOR_TEXT, 8);
+        drawFittedText(graphics, task.title(), left + 42, top + 8, COLOR_TEXT, 8);
         drawText(graphics, taskStatus(task), left + 42, top + 24,
                 taskStatusColor(task), 6);
-        drawText(graphics, String.format(Locale.ROOT, "%02d", index + 1),
-                right - 25, top + 13, COLOR_FAINT, 7);
+        drawText(graphics, ">",
+                right - 25, top + 13, COLOR_MUTED, 9);
     }
 
     private void drawTaskRow(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -584,45 +443,18 @@ public final class ProjectYPdaScreen extends Screen {
                 left + 13, top + 17, selected ? COLOR_ACCENT : COLOR_FAINT, 7);
         drawTaskIcon(graphics, modern, task.type(), left + 45, top + 30,
                 selected ? COLOR_ACCENT_BRIGHT : COLOR_MUTED);
-        drawText(graphics, task.title(), left + 70, top + 11,
+        drawFittedText(graphics, task.title(), left + 70, top + 10,
                 selected ? COLOR_TEXT : COLOR_MUTED, 9);
         drawText(graphics, taskType(task), left + 70, top + 33, COLOR_DIM, 6);
-        drawStatusChip(graphics, modern, taskStatus(task), right - 116, top + 20);
-    }
-
-    private void drawMapTaskRow(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                SyncPdaReputationPacket.TaskSnapshot snapshot,
-                                ProjectYPdaPrototypeData.Task task, int index,
-                                int left, int top, int right, boolean hovered) {
-        fillRoundRect(modern, left, top, right, top + 47,
-                hovered ? COLOR_ROW_HOVER : 0x9D1A2929, 3.0F);
-        drawMapMarker(graphics, modern, left + 18, top + 23, index + 1,
-                hovered ? COLOR_ACCENT_BRIGHT : COLOR_ACCENT);
-        if (task != null) {
-            drawText(graphics, task.title(), left + 37, top + 8, COLOR_TEXT, 7);
-        } else {
-            drawText(graphics, snapshot.taskId(), left + 37, top + 8, COLOR_TEXT, 7);
-        }
-        drawText(graphics, Component.translatable("pda.examplemod.map.marker",
-                        snapshot.targetX(), snapshot.targetZ()), left + 37, top + 25,
-                COLOR_MUTED, 6);
-    }
-
-    private void drawMapEmptyState(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                   int x, int y) {
-        drawPulse(graphics, modern, x + 91, y + 8, COLOR_FAINT);
-        drawTextCentered(graphics, Component.translatable("pda.examplemod.map.empty"),
-                x + 20, MAIN_RIGHT - 20, y + 30, COLOR_MUTED, 7);
-        drawTextCentered(graphics, Component.translatable("pda.examplemod.map.empty_hint"),
-                x + 20, MAIN_RIGHT - 20, y + 49, COLOR_FAINT, 6);
+        drawText(graphics, taskStatus(task), left + 70, top + 46, taskStatusColor(task), 7);
     }
 
     private void drawTaskAction(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                 ProjectYPdaPrototypeData.Task task, boolean hovered) {
         boolean active = PdaClient.isTaskActive(task.id());
-        int fill = active ? 0x5A274035 : hovered ? COLOR_ACCENT : COLOR_ACCENT_SOFT;
+        int fill = active ? COLOR_ROW_SELECTED : hovered ? COLOR_ACCENT_BRIGHT : COLOR_ACCENT;
         fillRoundRect(modern, TASK_DETAIL_LEFT + 12, 438, MAIN_RIGHT - 12, 476, fill, 3.0F);
-        int textColor = active ? COLOR_GREEN : hovered ? COLOR_SHELL : COLOR_TEXT;
+        int textColor = active ? COLOR_GREEN : COLOR_SHELL;
         Component label = active
                 ? Component.translatable("pda.examplemod.task.active_action")
                 : PdaClient.isTaskCompleted(task.id())
@@ -749,13 +581,6 @@ public final class ProjectYPdaScreen extends Screen {
                 graphics.fill(centerX - 11, centerY - 1, centerX - 9, centerY + 1, color);
                 graphics.fill(centerX - 11, centerY + 5, centerX - 9, centerY + 7, color);
             }
-            case MAP -> {
-                graphics.fill(centerX - 8, centerY - 7, centerX - 5, centerY + 7, color);
-                graphics.fill(centerX - 1, centerY - 7, centerX + 2, centerY + 7, color);
-                graphics.fill(centerX + 6, centerY - 7, centerX + 9, centerY + 7, color);
-                graphics.fill(centerX - 5, centerY - 1, centerX - 1, centerY + 1, color);
-                graphics.fill(centerX + 2, centerY + 4, centerX + 6, centerY + 6, color);
-            }
         }
     }
 
@@ -771,44 +596,6 @@ public final class ProjectYPdaScreen extends Screen {
         graphics.fill(centerX + 2, centerY + 2, centerX + 5, centerY + 5, color);
     }
 
-    private void drawMapLandmark(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                 int x, int y, int color) {
-        modern.setColor(0x463F665D);
-        modern.fillRoundRect(x - 8, y - 8, x + 8, y + 8, 8.0F);
-        graphics.fill(x - 2, y - 2, x + 3, y + 3, color);
-    }
-
-    private void drawMapPlayer(GuiGraphics graphics, ExtendedGuiGraphics modern, int x, int y) {
-        modern.setColor(0x563F6C56);
-        modern.fillRoundRect(x - 13, y - 13, x + 13, y + 13, 13.0F);
-        graphics.fill(x - 2, y - 10, x + 2, y + 10, COLOR_GREEN);
-        graphics.fill(x - 10, y - 2, x + 10, y + 2, COLOR_GREEN);
-        graphics.fill(x - 3, y - 3, x + 3, y + 3, COLOR_SCREEN);
-    }
-
-    private void drawMapMarker(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                               int x, int y, int number, int color) {
-        modern.setColor(0x503E5C50);
-        modern.fillRoundRect(x - 12, y - 12, x + 12, y + 12, 12.0F);
-        graphics.fill(x - 2, y - 7, x + 3, y + 7, color);
-        graphics.fill(x - 7, y - 2, x + 8, y + 3, color);
-        drawTextCentered(graphics, Component.literal(String.valueOf(number)),
-                x - 6, x + 7, y - 4, COLOR_SHELL, 6);
-    }
-
-    private void drawCornerBrackets(GuiGraphics graphics, int left, int top, int right,
-                                    int bottom, int color) {
-        int length = 11;
-        graphics.fill(left, top, left + length, top + 1, color);
-        graphics.fill(left, top, left + 1, top + length, color);
-        graphics.fill(right - length, top, right, top + 1, color);
-        graphics.fill(right - 1, top, right, top + length, color);
-        graphics.fill(left, bottom - 1, left + length, bottom, color);
-        graphics.fill(left, bottom - length, left + 1, bottom, color);
-        graphics.fill(right - length, bottom - 1, right, bottom, color);
-        graphics.fill(right - 1, bottom - length, right, bottom, color);
-    }
-
     private void drawSignalBars(GuiGraphics graphics, int x, int y, int color) {
         for (int index = 0; index < 4; index++) {
             int height = 4 + index * 3;
@@ -822,23 +609,6 @@ public final class ProjectYPdaScreen extends Screen {
         modern.setColor(0x59374A44);
         modern.fillRoundRect(x - 6, y - 6, x + 6, y + 6, 6.0F);
         graphics.fill(x - 2, y - 2, x + 3, y + 3, color);
-    }
-
-    private void drawPulse(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                           int x, int y, int color) {
-        modern.setColor(0x40394E46);
-        modern.fillRoundRect(x - 12, y - 12, x + 12, y + 12, 12.0F);
-        graphics.fill(x - 4, y - 4, x + 5, y + 5, color);
-        graphics.fill(x - 14, y - 1, x - 10, y + 2, color);
-        graphics.fill(x + 10, y - 1, x + 14, y + 2, color);
-    }
-
-    private void drawMiniBars(GuiGraphics graphics, int x, int y, int value,
-                              int max, int color) {
-        for (int index = 0; index < max; index++) {
-            int fill = index < value ? color : COLOR_FAINT;
-            graphics.fill(x + index * 27, y, x + index * 27 + 20, y + 5, fill);
-        }
     }
 
     private void drawMeter(GuiGraphics graphics, int left, int top, int right, int bottom,
@@ -867,12 +637,7 @@ public final class ProjectYPdaScreen extends Screen {
 
     private void drawPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                            int left, int top, int right, int bottom) {
-        modern.setColor(0x593C514B);
-        modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, 5.0F);
-        modern.setColor(COLOR_PANEL);
-        modern.fillRoundRect(left, top, right, bottom, 4.0F);
-        graphics.fill(left + 10, top + 2, right - 10, top + 3, 0x4C668078);
-        graphics.fill(left + 2, top + 15, left + 3, bottom - 12, 0x221F3733);
+        fillRoundRect(modern, left, top, right, bottom, COLOR_PANEL, 9);
     }
 
     private void fillRoundRect(ExtendedGuiGraphics modern, int left, int top,
@@ -911,13 +676,21 @@ public final class ProjectYPdaScreen extends Screen {
         }
     }
 
+    private void drawFittedText(GuiGraphics graphics, Component text, int x, int y, int color, int size) {
+        int right = x >= TASK_DETAIL_LEFT ? MAIN_RIGHT - 20 : activeTab == Tab.TASKS ? TASK_LIST_RIGHT - 20 : 600;
+        int available = Math.max(1, Math.round((right - x) * 9.0F / size));
+        String value = text.getString();
+        if (font.width(value) > available) value = font.plainSubstrByWidth(value, Math.max(0, available - font.width("..."))) + "...";
+        drawText(graphics, value, x, y, color, size);
+    }
+
     private void drawText(GuiGraphics graphics, Component text, int x, int y,
                           int color, int size) {
         graphics.pose().pushPose();
         float scale = size / 9.0F;
         graphics.pose().scale(scale, scale, 1.0F);
         graphics.drawString(font, text, Math.round(x / scale), Math.round(y / scale),
-                color, true);
+                color, false);
         graphics.pose().popPose();
     }
 
@@ -1042,7 +815,7 @@ public final class ProjectYPdaScreen extends Screen {
 
     private int contactAt(double mouseX, double mouseY) {
         for (int index = 0; index < ProjectYPdaPrototypeData.CONTACTS.size(); index++) {
-            int top = CONTACT_ROW_TOP + 83 + index * (CONTACT_ROW_HEIGHT + CONTACT_ROW_GAP);
+            int top = CONTACT_ROW_TOP + 69 + index * (CONTACT_ROW_HEIGHT + CONTACT_ROW_GAP);
             if (inside(mouseX, mouseY, MAIN_LEFT + 10, top,
                     CONTACT_LIST_RIGHT - 10, top + CONTACT_ROW_HEIGHT)) {
                 return index;
@@ -1053,7 +826,7 @@ public final class ProjectYPdaScreen extends Screen {
 
     private int taskAt(double mouseX, double mouseY) {
         for (int index = 0; index < ProjectYPdaPrototypeData.TASKS.size(); index++) {
-            int top = TASK_ROW_TOP + 83 + index * (TASK_ROW_HEIGHT + TASK_ROW_GAP);
+            int top = TASK_ROW_TOP + 69 + index * (TASK_ROW_HEIGHT + TASK_ROW_GAP);
             if (inside(mouseX, mouseY, TASK_LIST_LEFT + 10, top,
                     TASK_LIST_RIGHT - 10, top + TASK_ROW_HEIGHT)) {
                 return index;
@@ -1064,7 +837,7 @@ public final class ProjectYPdaScreen extends Screen {
 
     private int overviewTaskAt(double mouseX, double mouseY) {
         for (int index = 0; index < ProjectYPdaPrototypeData.TASKS.size(); index++) {
-            int top = 279 + index * 48;
+            int top = 289 + index * 46;
             if (inside(mouseX, mouseY, 209, top, 634, top + 40)) {
                 return index;
             }
@@ -1074,51 +847,12 @@ public final class ProjectYPdaScreen extends Screen {
 
     private Tab navigationAt(double mouseX, double mouseY) {
         for (int index = 0; index < Tab.values().length; index++) {
-            int top = NAV_TOP + 15 + index * 62;
+            int top = NAV_TOP + 15 + index * 58;
             if (inside(mouseX, mouseY, NAV_LEFT + 8, top, NAV_RIGHT - 8, top + 52)) {
                 return Tab.values()[index];
             }
         }
         return null;
-    }
-
-    private SyncPdaReputationPacket.TaskSnapshot mapTaskAt(double mouseX, double mouseY) {
-        List<SyncPdaReputationPacket.TaskSnapshot> activeTasks = PdaClient.activeTasks();
-        for (SyncPdaReputationPacket.TaskSnapshot snapshot : activeTasks) {
-            int[] marker = mapMarker(snapshot);
-            if (Math.abs(mouseX - marker[0]) <= 14 && Math.abs(mouseY - marker[1]) <= 14) {
-                return snapshot;
-            }
-        }
-        return null;
-    }
-
-    private int[] mapMarker(SyncPdaReputationPacket.TaskSnapshot snapshot) {
-        double playerX = minecraft.player == null ? 0.0D : minecraft.player.getX();
-        double playerZ = minecraft.player == null ? 0.0D : minecraft.player.getZ();
-        double relativeX = (snapshot.targetX() - playerX) / MAP_WORLD_RADIUS;
-        double relativeZ = (snapshot.targetZ() - playerZ) / MAP_WORLD_RADIUS;
-        int mapCenterX = MAP_LEFT + (MAP_RIGHT - MAP_LEFT) / 2;
-        int mapCenterY = MAP_TOP + (MAP_BOTTOM - MAP_TOP) / 2 + 14;
-        int radiusX = (MAP_RIGHT - MAP_LEFT) / 2 - 27;
-        int radiusY = (MAP_BOTTOM - MAP_TOP) / 2 - 27;
-        int x = mapCenterX + (int) Math.round(Math.max(-1.0D, Math.min(1.0D, relativeX)) * radiusX);
-        int y = mapCenterY + (int) Math.round(Math.max(-1.0D, Math.min(1.0D, relativeZ)) * radiusY);
-        return new int[]{x, y};
-    }
-
-    private int taskIndex(String taskId) {
-        for (int index = 0; index < ProjectYPdaPrototypeData.TASKS.size(); index++) {
-            if (ProjectYPdaPrototypeData.TASKS.get(index).id().equals(taskId)) {
-                return index;
-            }
-        }
-        return -1;
-    }
-
-    private ProjectYPdaPrototypeData.Task taskFor(String taskId) {
-        int index = taskIndex(taskId);
-        return index < 0 ? null : ProjectYPdaPrototypeData.TASKS.get(index);
     }
 
     private void updateLayout() {
@@ -1143,8 +877,7 @@ public final class ProjectYPdaScreen extends Screen {
     private enum Tab {
         OVERVIEW("pda.examplemod.nav.overview"),
         CONTACTS("pda.examplemod.nav.contacts"),
-        TASKS("pda.examplemod.nav.tasks"),
-        MAP("pda.examplemod.nav.map");
+        TASKS("pda.examplemod.nav.tasks");
 
         private final String labelKey;
 

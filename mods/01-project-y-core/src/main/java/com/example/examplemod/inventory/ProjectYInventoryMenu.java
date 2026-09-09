@@ -9,9 +9,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.Container;
 import net.minecraft.network.chat.Component;
@@ -25,45 +23,56 @@ import java.util.Map;
  */
 public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     public static final int PLAYER_SLOT_COUNT = 36;
-    /** The single Project Y armor card, backed by the vanilla chest slot. */
+    /** The single Project Y armor card, backed by detached persistent storage. */
     public static final int ARMOR_SLOT = PLAYER_SLOT_COUNT;
     public static final int ARMOR_SLOT_START = ARMOR_SLOT;
     public static final int ARMOR_SLOT_END = ARMOR_SLOT + 1;
     public static final int PRIMARY_WEAPON_SLOT = ARMOR_SLOT_END;
     public static final int SECONDARY_WEAPON_SLOT = PRIMARY_WEAPON_SLOT + 1;
-    public static final int MENU_SLOT_COUNT = SECONDARY_WEAPON_SLOT + 1;
+    /** Quick slots share the loadout container and accept any hand-held item. */
+    public static final int QUICK_SLOT_START = SECONDARY_WEAPON_SLOT + 1;
+    public static final int QUICK_SLOT_COUNT =
+            ProjectYWeaponLoadout.SLOT_COUNT - ProjectYWeaponLoadout.WEAPON_SLOT_COUNT;
+    public static final int MENU_SLOT_COUNT = QUICK_SLOT_START + QUICK_SLOT_COUNT;
     public static final int LOOT_SLOT_START = MENU_SLOT_COUNT;
     private static final int MAX_LOOT_SLOTS = 54;
 
     private final Inventory playerInventory;
+    private final ProjectYArmorStorage armorStorage;
     private final ProjectYWeaponLoadout weaponLoadout;
     private final int roubles;
     private final Container lootContainer;
     private final BlockPos lootPosition;
     private final Component lootTitle;
+    private final boolean lootAlreadySearched;
     private Map<Integer, ProjectYInventoryLayout.Placement> layout;
 
     public ProjectYInventoryMenu(int containerId, Inventory playerInventory) {
         this(containerId, playerInventory, ProjectYCurrency.getRoubles(playerInventory.player),
                 ProjectYInventoryLayout.loadFor(playerInventory.player),
+                ProjectYArmorStorage.loadFor(playerInventory.player),
                 ProjectYWeaponLoadout.loadFor(playerInventory.player), LootData.none());
     }
 
     public ProjectYInventoryMenu(int containerId, Inventory playerInventory, FriendlyByteBuf data) {
         this(containerId, playerInventory, data.readVarInt(), ProjectYInventoryLayout.read(data),
+                ProjectYArmorStorage.read(playerInventory.player, data),
                 ProjectYWeaponLoadout.read(playerInventory.player, data), readLootData(data));
     }
 
     private ProjectYInventoryMenu(int containerId, Inventory playerInventory, int roubles,
-                                  Map<Integer, ProjectYInventoryLayout.Placement> layout,
-                                  ProjectYWeaponLoadout weaponLoadout, LootData lootData) {
+                                   Map<Integer, ProjectYInventoryLayout.Placement> layout,
+                                   ProjectYArmorStorage armorStorage,
+                                   ProjectYWeaponLoadout weaponLoadout, LootData lootData) {
         super(ExampleMod.INVENTORY_MENU.get(), containerId);
         this.playerInventory = playerInventory;
+        this.armorStorage = armorStorage;
         this.weaponLoadout = weaponLoadout;
         this.roubles = Math.max(0, roubles);
         this.lootContainer = lootData.container();
         this.lootPosition = lootData.position();
         this.lootTitle = lootData.title();
+        this.lootAlreadySearched = lootData.searched();
         this.layout = Map.copyOf(layout);
 
         // Positions are intentionally neutral. ProjectYInventoryScreen owns
@@ -71,12 +80,17 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         for (int slot = 0; slot < PLAYER_SLOT_COUNT; slot++) {
             addSlot(new Slot(playerInventory, slot, 0, 0));
         }
-        // Project Y intentionally exposes one armor card. It is a chest slot
-        // because the custom armor items are chestplate equipment, while the
-        // other vanilla armor compartments stay outside this UI.
-        addSlot(new EquipmentInventorySlot(playerInventory, EquipmentSlot.CHEST));
+        // The armor card lives in detached persistent storage, never in the
+        // vanilla inventory. Vanilla armor compartments stay empty by way of
+        // ProjectYArmorSync so equipment cannot leak into shift-click, death
+        // drops or hotbar logic.
+        addSlot(new ArmorSlot(armorStorage));
         addSlot(new WeaponInventorySlot(weaponLoadout, ProjectYWeaponLoadout.PRIMARY_SLOT));
         addSlot(new WeaponInventorySlot(weaponLoadout, ProjectYWeaponLoadout.SECONDARY_SLOT));
+        for (int quickSlot = 0; quickSlot < QUICK_SLOT_COUNT; quickSlot++) {
+            addSlot(new WeaponInventorySlot(weaponLoadout,
+                    ProjectYWeaponLoadout.QUICK_SLOT_START + quickSlot));
+        }
         if (lootContainer != null) {
             for (int slot = 0; slot < lootContainer.getContainerSize(); slot++) {
                 addSlot(new Slot(lootContainer, slot, 0, 0));
@@ -107,26 +121,29 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     }
 
     public static ProjectYInventoryMenu server(int containerId, Inventory playerInventory,
-                                                int roubles,
-                                                Map<Integer, ProjectYInventoryLayout.Placement> layout,
-                                                ProjectYWeaponLoadout weaponLoadout) {
+                                                 int roubles,
+                                                 Map<Integer, ProjectYInventoryLayout.Placement> layout,
+                                                 ProjectYArmorStorage armorStorage,
+                                                 ProjectYWeaponLoadout weaponLoadout) {
         return new ProjectYInventoryMenu(containerId, playerInventory, roubles, layout,
-                weaponLoadout, LootData.none());
+                armorStorage, weaponLoadout, LootData.none());
     }
 
     public static ProjectYInventoryMenu serverLoot(int containerId, Inventory playerInventory,
-                                                    int roubles,
-                                                    Map<Integer, ProjectYInventoryLayout.Placement> layout,
-                                                    ProjectYWeaponLoadout weaponLoadout,
-                                                    Container lootContainer, BlockPos lootPosition,
-                                                    Component lootTitle) {
+                                                     int roubles,
+                                                     Map<Integer, ProjectYInventoryLayout.Placement> layout,
+                                                     ProjectYArmorStorage armorStorage,
+                                                     ProjectYWeaponLoadout weaponLoadout,
+                                                     Container lootContainer, BlockPos lootPosition,
+                                                     Component lootTitle, boolean alreadySearched) {
         int slotCount = Math.max(0, Math.min(MAX_LOOT_SLOTS, lootContainer.getContainerSize()));
         if (slotCount != lootContainer.getContainerSize()) {
             throw new IllegalArgumentException("Loot container exceeds " + MAX_LOOT_SLOTS + " slots");
         }
         return new ProjectYInventoryMenu(containerId, playerInventory, roubles, layout,
-                weaponLoadout, new LootData(lootContainer, lootPosition,
-                        lootTitle == null ? Component.literal("КОНТЕЙНЕР") : lootTitle));
+                armorStorage, weaponLoadout, new LootData(lootContainer, lootPosition,
+                        lootTitle == null ? Component.literal("КОНТЕЙНЕР") : lootTitle,
+                        alreadySearched));
     }
 
     public int getRoubles() {
@@ -135,6 +152,10 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
     public Map<Integer, ProjectYInventoryLayout.Placement> getLayout() {
         return layout;
+    }
+
+    public ProjectYArmorStorage getArmorStorage() {
+        return armorStorage;
     }
 
     public ProjectYWeaponLoadout getWeaponLoadout() {
@@ -159,6 +180,11 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         return lootTitle;
     }
 
+    /** True when this player already searched the container: no animation. */
+    public boolean isLootAlreadySearched() {
+        return lootAlreadySearched;
+    }
+
     public void applyLayout(Map<Integer, ProjectYInventoryLayout.Placement> newLayout) {
         layout = Map.copyOf(newLayout);
     }
@@ -178,14 +204,15 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         Slot sourceSlot = slots.get(sourceMenuSlot);
         Slot targetSlot = slots.get(targetMenuSlot);
         ItemStack source = sourceSlot.getItem();
-        boolean accepted = isWeaponSlot(targetMenuSlot)
-                ? ProjectYWeaponLoadout.isTaCZWeapon(source)
+        boolean accepted = loadoutTargetMenuSlot(targetMenuSlot)
+                ? ProjectYWeaponLoadout.accepts(
+                        targetMenuSlot - PRIMARY_WEAPON_SLOT, source)
                 : targetSlot.mayPlace(source);
         if (source.isEmpty() || !accepted) {
             return false;
         }
 
-        if (isWeaponSlot(targetMenuSlot)) {
+        if (loadoutTargetMenuSlot(targetMenuSlot)) {
             int loadoutSlot = targetMenuSlot - PRIMARY_WEAPON_SLOT;
             ItemStack displaced;
             if (weaponLoadout.getActiveSlot() == loadoutSlot) {
@@ -263,7 +290,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         }
 
         ItemStack dropped;
-        if (isWeaponSlot(menuSlot)) {
+        if (loadoutTargetMenuSlot(menuSlot)) {
             dropped = weaponLoadout.takeForMenu(player, menuSlot - PRIMARY_WEAPON_SLOT);
         } else {
             Slot slot = slots.get(menuSlot);
@@ -308,6 +335,10 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(source, 0, PLAYER_SLOT_COUNT, false)) {
                 return ItemStack.EMPTY;
             }
+        } else if (hasLootContainer()
+                && moveItemStackTo(source, LOOT_SLOT_START, getTotalMenuSlotCount(), false)) {
+            // Shift+ЛКМ по экипировке при открытом контейнере уносит стак в
+            // контейнер, а не обратно в рюкзак.
         } else if (!moveItemStackTo(source, 0, PLAYER_SLOT_COUNT, false)) {
             return ItemStack.EMPTY;
         }
@@ -328,18 +359,20 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         if (slotId == weaponLoadout.getActiveInventorySlot()) {
             return;
         }
-        if (isWeaponSlot(slotId)) {
+        if (loadoutTargetMenuSlot(slotId)) {
             if (clickType == ClickType.SWAP) {
-                if (button == 0 || button == 1) {
+                if (button >= 0 && button < ProjectYWeaponLoadout.SLOT_COUNT) {
+                    // Vanilla SWAP sends the pressed hotbar index, which maps
+                    // one-to-one onto the active-slot bar.
                     weaponLoadout.drawToMainHand(player, button);
                     broadcastChanges();
                 }
-                // Never let vanilla hotbar swapping move a loadout weapon
+                // Never let vanilla hotbar swapping move a loadout item
                 // into the player's ordinary inventory.
                 return;
             }
             if (clickType == ClickType.PICKUP && (button == 0 || button == 1)) {
-                handleWeaponPickup(slotId - PRIMARY_WEAPON_SLOT, player);
+                handleLoadoutPickup(slotId - PRIMARY_WEAPON_SLOT, player);
                 broadcastChanges();
                 return;
             }
@@ -372,21 +405,19 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         super.removed(player);
     }
 
-    private static final class EquipmentInventorySlot extends Slot {
-        private final EquipmentSlot equipmentSlot;
-
-        private EquipmentInventorySlot(Inventory inventory, EquipmentSlot equipmentSlot) {
-            // Player inventory's first armor item follows the 36 main
-            // inventory items. EquipmentSlot#getIndex() is intentionally the
-            // vanilla armor order: feet, legs, chest, head.
-            super(inventory, PLAYER_SLOT_COUNT + equipmentSlot.getIndex(), 0, 0);
-            this.equipmentSlot = equipmentSlot;
+    private static final class ArmorSlot extends Slot {
+        private ArmorSlot(ProjectYArmorStorage armorStorage) {
+            super(armorStorage, ProjectYArmorStorage.SLOT, 0, 0);
         }
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            Equipable equipable = Equipable.get(stack);
-            return equipable != null && equipable.getEquipmentSlot() == equipmentSlot;
+            return ProjectYArmorStorage.isChestArmor(stack);
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
         }
     }
 
@@ -402,13 +433,13 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return ProjectYWeaponLoadout.isTaCZWeapon(stack)
+            return ProjectYWeaponLoadout.accepts(index, stack)
                     && weaponLoadout.getActiveSlot() != index;
         }
     }
 
-    private void handleWeaponPickup(int loadoutSlot, Player player) {
-        if (loadoutSlot < 0 || loadoutSlot >= ProjectYWeaponLoadout.SLOT_COUNT) {
+    private void handleLoadoutPickup(int loadoutSlot, Player player) {
+        if (!ProjectYWeaponLoadout.isValidSlot(loadoutSlot)) {
             return;
         }
         ItemStack carried = getCarried();
@@ -418,7 +449,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
             setCarried(weaponLoadout.takeForMenu(player, loadoutSlot));
             return;
         }
-        if (!ProjectYWeaponLoadout.isTaCZWeapon(carried)) {
+        if (!ProjectYWeaponLoadout.accepts(loadoutSlot, carried)) {
             return;
         }
 
@@ -434,8 +465,9 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         setCarried(target);
     }
 
-    private static boolean isWeaponSlot(int slotId) {
-        return slotId == PRIMARY_WEAPON_SLOT || slotId == SECONDARY_WEAPON_SLOT;
+    /** True for every active-slot menu id: two weapon cards plus quick slots. */
+    private static boolean loadoutTargetMenuSlot(int slotId) {
+        return slotId >= PRIMARY_WEAPON_SLOT && slotId < MENU_SLOT_COUNT;
     }
 
     private boolean isLootSlot(int slotId) {
@@ -455,12 +487,14 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         int size = Math.max(0, Math.min(MAX_LOOT_SLOTS, data.readVarInt()));
         BlockPos position = data.readBlockPos();
         Component title = data.readComponent();
-        return new LootData(new SimpleContainer(size), position, title);
+        boolean searched = data.readBoolean();
+        return new LootData(new SimpleContainer(size), position, title, searched);
     }
 
-    private record LootData(Container container, BlockPos position, Component title) {
+    private record LootData(Container container, BlockPos position, Component title,
+                            boolean searched) {
         private static LootData none() {
-            return new LootData(null, null, Component.empty());
+            return new LootData(null, null, Component.empty(), false);
         }
     }
 }

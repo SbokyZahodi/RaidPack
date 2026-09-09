@@ -1,5 +1,6 @@
 package com.example.examplemod.network;
 
+import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
@@ -29,14 +30,16 @@ public record OpenInventoryPacket() {
             context.enqueueWork(() -> {
                 int roubles = ProjectYCurrency.getRoubles(player);
                 var layout = ProjectYInventoryLayout.loadFor(player);
+                var armor = ProjectYArmorStorage.loadFor(player);
                 var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
                 MenuProvider provider = new net.minecraft.world.SimpleMenuProvider(
                         (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.server(
-                                containerId, inventory, roubles, layout, weaponLoadout),
+                                containerId, inventory, roubles, layout, armor, weaponLoadout),
                         Component.translatable("screen.examplemod.inventory"));
                 NetworkHooks.openScreen(player, provider, buffer -> {
                     buffer.writeVarInt(roubles);
                     ProjectYInventoryLayout.write(layout, buffer);
+                    ProjectYArmorStorage.write(armor, buffer);
                     ProjectYWeaponLoadout.write(weaponLoadout, buffer);
                     buffer.writeBoolean(false);
                 });

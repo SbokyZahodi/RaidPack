@@ -9,7 +9,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "3";
+    private static final String PROTOCOL_VERSION = "11";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -31,6 +31,12 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, SyncWeaponLoadoutPacket.class,
                 SyncWeaponLoadoutPacket::encode, SyncWeaponLoadoutPacket::decode,
                 SyncWeaponLoadoutPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncArmorPacket.class,
+                SyncArmorPacket::encode, SyncArmorPacket::decode,
+                SyncArmorPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncRemoteArmorPacket.class,
+                SyncRemoteArmorPacket::encode, SyncRemoteArmorPacket::decode,
+                SyncRemoteArmorPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, SetInventoryGridPositionPacket.class,
                 SetInventoryGridPositionPacket::encode, SetInventoryGridPositionPacket::decode,
                 SetInventoryGridPositionPacket::handle);
@@ -70,6 +76,22 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, DropInventoryItemPacket.class,
                 DropInventoryItemPacket::encode, DropInventoryItemPacket::decode,
                 DropInventoryItemPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, OpenTraderPacket.class,
+                OpenTraderPacket::encode, OpenTraderPacket::decode, OpenTraderPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncTraderPacket.class,
+                SyncTraderPacket::encode, SyncTraderPacket::decode, SyncTraderPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, BuyTraderOfferPacket.class,
+                BuyTraderOfferPacket::encode, BuyTraderOfferPacket::decode,
+                BuyTraderOfferPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncSimulationSquadsPacket.class,
+                SyncSimulationSquadsPacket::encode, SyncSimulationSquadsPacket::decode,
+                SyncSimulationSquadsPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SellFenceItemsPacket.class,
+                SellFenceItemsPacket::encode, SellFenceItemsPacket::decode,
+                SellFenceItemsPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, AnomalyTriggerPacket.class,
+                AnomalyTriggerPacket::encode, AnomalyTriggerPacket::decode,
+                AnomalyTriggerPacket::handle);
     }
 
     public static void sendToServer(Object packet) {

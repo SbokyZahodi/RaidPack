@@ -1,0 +1,77 @@
+{
+  "gui_light": "side",
+  "display": {
+    "gui": { "rotation": [30, 225, 0], "translation": [0, 0.5, 0], "scale": [0.6, 0.6, 0.6] },
+    "ground": { "translation": [0, 3, 0], "scale": [0.3, 0.3, 0.3] },
+    "fixed": { "rotation": [0, 180, 0], "scale": [0.55, 0.55, 0.55] },
+    "thirdperson_righthand": { "rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.4, 0.4, 0.4] },
+    "thirdperson_lefthand": { "rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.4, 0.4, 0.4] },
+    "firstperson_righthand": { "rotation": [0, 45, 0], "translation": [0, 1, 0], "scale": [0.45, 0.45, 0.45] },
+    "firstperson_lefthand": { "rotation": [0, 225, 0], "translation": [0, 1, 0], "scale": [0.45, 0.45, 0.45] }
+  },
+  "textures": {
+    "particle": "examplemod:item/army_medkit_front",
+    "case": "examplemod:item/army_medkit_case",
+    "lid": "examplemod:item/army_medkit_lid",
+    "metal": "examplemod:item/army_medkit_metal",
+    "front": "examplemod:item/army_medkit_front"
+  },
+  "elements": [
+    {
+      "from": [2, 2, 4], "to": [14, 13, 12],
+      "faces": {
+        "down": { "texture": "#case" }, "up": { "texture": "#case" },
+        "north": { "texture": "#front" }, "south": { "texture": "#case" },
+        "west": { "texture": "#case" }, "east": { "texture": "#case" }
+      }
+    },
+    {
+      "from": [1, 13, 3], "to": [15, 16, 13],
+      "faces": {
+        "down": { "texture": "#lid" }, "up": { "texture": "#lid" },
+        "north": { "texture": "#lid" }, "south": { "texture": "#lid" },
+        "west": { "texture": "#lid" }, "east": { "texture": "#lid" }
+      }
+    },
+    {
+      "from": [4.5, 16, 7.25], "to": [6, 17.5, 8.75],
+      "faces": {
+        "down": { "texture": "#metal" }, "up": { "texture": "#metal" },
+        "north": { "texture": "#metal" }, "south": { "texture": "#metal" },
+        "west": { "texture": "#metal" }, "east": { "texture": "#metal" }
+      }
+    },
+    {
+      "from": [10, 16, 7.25], "to": [11.5, 17.5, 8.75],
+      "faces": {
+        "down": { "texture": "#metal" }, "up": { "texture": "#metal" },
+        "north": { "texture": "#metal" }, "south": { "texture": "#metal" },
+        "west": { "texture": "#metal" }, "east": { "texture": "#metal" }
+      }
+    },
+    {
+      "from": [4.5, 17.5, 6.75], "to": [11.5, 18.5, 9.25],
+      "faces": {
+        "down": { "texture": "#metal" }, "up": { "texture": "#metal" },
+        "north": { "texture": "#metal" }, "south": { "texture": "#metal" },
+        "west": { "texture": "#metal" }, "east": { "texture": "#metal" }
+      }
+    },
+    {
+      "from": [3, 9.5, 3.2], "to": [5, 12, 4.3],
+      "faces": {
+        "down": { "texture": "#metal" }, "up": { "texture": "#metal" },
+        "north": { "texture": "#metal" }, "south": { "texture": "#metal" },
+        "west": { "texture": "#metal" }, "east": { "texture": "#metal" }
+      }
+    },
+    {
+      "from": [11, 9.5, 3.2], "to": [13, 12, 4.3],
+      "faces": {
+        "down": { "texture": "#metal" }, "up": { "texture": "#metal" },
+        "north": { "texture": "#metal" }, "south": { "texture": "#metal" },
+        "west": { "texture": "#metal" }, "east": { "texture": "#metal" }
+      }
+    }
+  ]
+}

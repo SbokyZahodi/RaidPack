@@ -1,0 +1,65 @@
+{
+  "geiger_click": {
+    "sounds": [
+      "examplemod:geiger/click_1",
+      "examplemod:geiger/click_2",
+      "examplemod:geiger/click_3"
+    ]
+  },
+  "loot_search": {
+    "sounds": [
+      "examplemod:search/cloth_1",
+      "examplemod:search/cloth_2",
+      "examplemod:search/cloth_3",
+      "examplemod:search/cloth_4"
+    ]
+  },
+  "loot_found": {
+    "sounds": [
+      "examplemod:search/found_1",
+      "examplemod:search/found_2"
+    ]
+  },
+  "anomaly_electra": {
+    "sounds": ["examplemod:anomalies/electra"]
+  },
+  "anomaly_electra_hit": {
+    "sounds": ["examplemod:anomalies/electra_hit"]
+  },
+  "anomaly_kissel": {
+    "sounds": ["examplemod:anomalies/kissel"]
+  },
+  "anomaly_kissel_hit": {
+    "sounds": ["examplemod:anomalies/kissel_hit"]
+  },
+  "anomaly_carousel": {
+    "sounds": ["examplemod:anomalies/carousel"]
+  },
+  "anomaly_carousel_bolt": {
+    "sounds": ["examplemod:anomalies/carousel_bolt"]
+  },
+  "anomaly_trampoline": {
+    "sounds": ["examplemod:anomalies/trampoline"]
+  },
+  "anomaly_trampoline_hit": {
+    "sounds": ["examplemod:anomalies/trampoline_hit"]
+  },
+  "anomaly_steam": {
+    "sounds": ["examplemod:anomalies/steam"]
+  },
+  "anomaly_steam_hit": {
+    "sounds": ["examplemod:anomalies/steam_hit"]
+  },
+  "anomaly_funnel": {
+    "sounds": ["examplemod:anomalies/funnel_bolt"]
+  },
+  "anomaly_blackhole": {
+    "sounds": ["examplemod:anomalies/blackhole"]
+  },
+  "anomaly_blackhole_active": {
+    "sounds": ["examplemod:anomalies/blackhole_active"]
+  },
+  "anomaly_lighter": {
+    "sounds": ["examplemod:anomalies/lighter"]
+  }
+}

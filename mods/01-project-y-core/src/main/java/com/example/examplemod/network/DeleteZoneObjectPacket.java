@@ -44,8 +44,7 @@ public record DeleteZoneObjectPacket(String objectKind, String id) {
             default -> false;
         };
         if (removed) {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                    "[Project Y] " + kind + " удалён: " + id));
+            ProjectYNotifications.notify(player, kind + " удалён: " + id);
             ZoneRegionSync.broadcast(player.getServer());
         }
     }

@@ -1,11 +1,19 @@
 package com.example.examplemod.extraction;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.RaidSquadDirector;
+import com.example.examplemod.infection.InfectionLevels;
+import com.example.examplemod.infection.InfectionType;
+import com.example.examplemod.infection.PlayerInfections;
+import com.example.examplemod.simulation.api.RaidSimulationLifecycle;
+import com.example.examplemod.inventory.LootSearchHistory;
+import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
 import com.example.examplemod.inventory.ProjectYWeaponLoadout;
 import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.network.SyncRaidHudPacket;
 import com.example.examplemod.pda.ProjectYReputation;
 import com.example.examplemod.pda.ProjectYQuestDirector;
@@ -79,9 +87,18 @@ public final class AgropromRaid {
 
     private static final long RAID_DURATION_TICKS = 15L * 60L * 20L;
     private static final long EXTRACTION_CHANNEL_TICKS = 8L * 20L;
-    private static final List<Exit> EXITS = List.of(
+    private static final long INFECTION_TICK_INTERVAL = 20L;
+    private static final int RADIATION_PER_INTERVAL = 1;
+    private static final String KEY_ACTIVE_EXITS = "project_y_raid_active_exits";
+    private static final int MAX_ACTIVE_EXITS = 2;
+    private static final List<Exit> ALL_EXITS = List.of(
             new Exit("north", "exfil_north", "exfil_north_marker"),
-            new Exit("west", "exfil_west", "exfil_west_marker"));
+            new Exit("west", "exfil_west", "exfil_west_marker"),
+            new Exit("northwest", "exfil_northwest", "exfil_northwest_marker"),
+            new Exit("east", "exfil_east", "exfil_east_marker"),
+            new Exit("northeast", "exfil_northeast", "exfil_northeast_marker"),
+            new Exit("central", "exfil_central", "exfil_central_marker"),
+            new Exit("south", "exfil_south", "exfil_south_marker"));
 
     private AgropromRaid() {
     }
@@ -123,10 +140,16 @@ public final class AgropromRaid {
             return StartResult.failure("Точка входа находится за пределами границы рейда.");
         }
 
-        List<String> missingExits = missingExits(regions);
-        if (!missingExits.isEmpty()) {
-            return StartResult.failure("Не найдены выходы: " + String.join(", ", missingExits)
-                    + ". Выполните /projecty zones import.");
+        List<Exit> exitPool = availableExits(regions);
+        if (exitPool.size() < MAX_ACTIVE_EXITS) {
+            return StartResult.failure("Найдено только " + exitPool.size() + " из " + MAX_ACTIVE_EXITS
+                    + " зон выхода. Выполните /projecty zones import.");
+        }
+        List<Exit> activeExits = selectRandomExits(exitPool);
+
+        String simulationError = RaidSimulationLifecycle.prepare(player, RAID_ID, entry.position());
+        if (!simulationError.isEmpty()) {
+            return StartResult.failure(simulationError);
         }
 
         CompoundTag data = player.getPersistentData();
@@ -135,6 +158,7 @@ public final class AgropromRaid {
         data.putLong(KEY_DEADLINE, level.getGameTime() + RAID_DURATION_TICKS);
         data.putLong(KEY_CHANNEL_END, 0L);
         data.putString(KEY_CHANNEL_EXIT, "");
+        data.putString(KEY_ACTIVE_EXITS, exitIds(activeExits));
         data.putDouble(KEY_BASE_X, player.getX());
         data.putDouble(KEY_BASE_Y, player.getY());
         data.putDouble(KEY_BASE_Z, player.getZ());
@@ -147,13 +171,11 @@ public final class AgropromRaid {
         data.putLong(KEY_LAST_BOUNDARY_WARNING, -1L);
 
         teleportToEntry(player, entry);
+        RaidSquadDirector.cleanupLegacyPatrolNpcs(player);
         ProjectYQuestDirector.onRaidStarted(player);
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] Рейд Агропрома начат. Возвращайтесь живым."
-        ).withStyle(ChatFormatting.GOLD));
-        player.sendSystemMessage(Component.literal(
-                "Северный выход и западный выход активны. Время: 15 минут."
-        ).withStyle(ChatFormatting.GRAY));
+        ProjectYNotifications.notify(player, "Рейд Агропрома начат. Возвращайтесь живым.");
+        ProjectYNotifications.notify(player,
+                "Активные выходы: " + exitLabels(activeExits) + ". Время: 15 минут.");
         syncHud(player);
         return StartResult.success();
     }
@@ -182,13 +204,15 @@ public final class AgropromRaid {
         CompoundTag data = player.getPersistentData();
         if (!data.getBoolean(KEY_ACTIVE)) {
             String result = data.getString(KEY_RESULT);
-            return new Status(false, result.isBlank() ? "На базе" : result, 0L, "", 0L);
+            return new Status(false, result.isBlank() ? "На базе" : result, 0L, "", 0L,
+                    PlayerInfections.get(player).radiation());
         }
         long now = player.serverLevel().getGameTime();
         long remaining = Math.max(0L, data.getLong(KEY_DEADLINE) - now);
         String exit = data.getString(KEY_CHANNEL_EXIT);
         long channelRemaining = Math.max(0L, data.getLong(KEY_CHANNEL_END) - now);
-        return new Status(true, "Рейд активен", remaining, exit, channelRemaining);
+        return new Status(true, "Рейд активен", remaining, exit, channelRemaining,
+                PlayerInfections.get(player).radiation());
     }
 
     public static Validation validate(ServerLevel level) {
@@ -204,8 +228,13 @@ public final class AgropromRaid {
         if (annotations.findPoint(ENTRY_POINT_ID).isEmpty()) {
             missing.add("point:" + ENTRY_POINT_ID);
         }
-        for (String missingExit : missingExits(regions)) {
-            missing.add("region:" + missingExit);
+        for (Exit exit : ALL_EXITS) {
+            if (regions.find(exit.regionId()).isEmpty()) {
+                missing.add("region:" + exit.regionId());
+            }
+        }
+        if (availableExits(regions).size() < MAX_ACTIVE_EXITS) {
+            missing.add("exits:need " + MAX_ACTIVE_EXITS);
         }
         return new Validation(missing);
     }
@@ -233,9 +262,7 @@ public final class AgropromRaid {
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.CONSUME);
         if (!isActive(player)) {
-            player.sendSystemMessage(Component.literal(
-                    "[Project Y] Контейнер доступен только во время рейда.")
-                    .withStyle(ChatFormatting.YELLOW));
+            ProjectYNotifications.notify(player, "Контейнер доступен только во время рейда.");
             return;
         }
         openLootCache(player, chest);
@@ -255,6 +282,7 @@ public final class AgropromRaid {
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+            RaidSimulationLifecycle.finish(player);
             // Apply the penalty before PlayerEvent.Clone so the new player
             // entity receives the already-updated persistent reputation.
             ProjectYReputation.applyFailedRaid(player);
@@ -295,6 +323,7 @@ public final class AgropromRaid {
     @SubscribeEvent
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+            RaidSimulationLifecycle.finish(player);
             player.getPersistentData().putBoolean(KEY_PENDING_RETURN, true);
             player.getPersistentData().putString(KEY_RESULT,
                     "Рейд прерван выходом из игры");
@@ -307,6 +336,11 @@ public final class AgropromRaid {
             return;
         }
         CompoundTag data = player.getPersistentData();
+        // An interrupted single-player session is terminated, including after a crash.
+        if (isActive(player)) {
+            RaidSimulationLifecycle.finish(player);
+            data.putBoolean(KEY_PENDING_RETURN, true);
+        }
         if (data.getBoolean(KEY_PENDING_RETURN)) {
             returnToBase(player, "Рейд прерван после выхода из игры.", ChatFormatting.YELLOW, true);
         } else {
@@ -322,7 +356,7 @@ public final class AgropromRaid {
         CompoundTag data = player.getPersistentData();
         long now = player.serverLevel().getGameTime();
         if (now % 6L == 0L) {
-            spawnExitFlares(player);
+            spawnExitFlares(player, activeExits(player.getPersistentData()));
         }
         if (now >= data.getLong(KEY_DEADLINE)) {
             returnToBase(player, "Время рейда вышло. Добыча потеряна.", ChatFormatting.RED, true);
@@ -340,7 +374,7 @@ public final class AgropromRaid {
             data.putLong(KEY_LAST_BOUNDARY_WARNING, -1L);
         }
 
-        Exit currentExit = findCurrentExit(player);
+        Exit currentExit = findCurrentExit(player, activeExits(data));
         String channelExit = data.getString(KEY_CHANNEL_EXIT);
         long channelEnd = data.getLong(KEY_CHANNEL_END);
 
@@ -351,10 +385,8 @@ public final class AgropromRaid {
         } else if (!currentExit.id().equals(channelExit)) {
             data.putString(KEY_CHANNEL_EXIT, currentExit.id());
             data.putLong(KEY_CHANNEL_END, now + EXTRACTION_CHANNEL_TICKS);
-            player.sendSystemMessage(Component.literal(
-                    "[Project Y] Выход " + currentExit.label()
-                            + " активирован. Не покидайте зону 8 секунд."
-            ).withStyle(ChatFormatting.GREEN));
+            ProjectYNotifications.notify(player, "Выход " + currentExit.label()
+                    + " активирован. Не покидайте зону 8 секунд.");
         } else if (channelEnd > 0L && now >= channelEnd) {
             completeExtraction(player, currentExit.label());
             return;
@@ -371,19 +403,19 @@ public final class AgropromRaid {
         long lastWarning = data.getLong(KEY_LAST_BOUNDARY_WARNING);
         if (lastWarning < 0L || now - lastWarning >= 100L) {
             data.putLong(KEY_LAST_BOUNDARY_WARNING, now);
-            player.sendSystemMessage(Component.literal(
-                    "[Project Y] Вы покинули границу рейда. Вернитесь в зону или погибнете."
-            ).withStyle(ChatFormatting.RED));
+            ProjectYNotifications.notify(player,
+                    "Вы покинули границу рейда. Вернитесь в зону или погибнете.");
         }
-        if (now % 20L == 0L) {
+        if (now % INFECTION_TICK_INTERVAL == 0L) {
+            PlayerInfections.add(player, InfectionType.RADIATION, RADIATION_PER_INTERVAL);
             player.hurt(player.damageSources().magic(), 4.0F);
         }
     }
 
-    private static Exit findCurrentExit(ServerPlayer player) {
+    private static Exit findCurrentExit(ServerPlayer player, List<Exit> exits) {
         String dimensionId = dimensionId(player.serverLevel());
         ZoneRegionStore regions = ZoneRegionStore.get(player.serverLevel());
-        for (Exit exit : EXITS) {
+        for (Exit exit : exits) {
             Optional<ZoneRegion> region = regions.find(exit.regionId());
             if (region.isPresent() && region.get().contains(dimensionId, player.blockPosition())) {
                 return exit;
@@ -392,10 +424,10 @@ public final class AgropromRaid {
         return null;
     }
 
-    /** Draws a non-block, non-persistent flare at the centre marker of every exit. */
-    private static void spawnExitFlares(ServerPlayer player) {
+    /** Draws a non-block, non-persistent flare at the centre marker of every active exit. */
+    private static void spawnExitFlares(ServerPlayer player, List<Exit> exits) {
         ServerLevel level = player.serverLevel();
-        for (Exit exit : EXITS) {
+        for (Exit exit : exits) {
             BlockPos marker = markerForExit(level, exit);
             if (marker == null) {
                 continue;
@@ -442,43 +474,96 @@ public final class AgropromRaid {
     }
 
     private static void openLootCache(ServerPlayer player, ChestBlockEntity chest) {
+        boolean alreadySearched = LootSearchHistory.checkAndMark(
+                chest.getPersistentData(), player.getUUID());
+        chest.setChanged();
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
+        var armor = ProjectYArmorStorage.loadFor(player);
         var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
         Component title = chest.getDisplayName();
         chest.startOpen(player);
 
         MenuProvider provider = new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.serverLoot(
-                        containerId, inventory, roubles, layout, weaponLoadout,
-                        chest, chest.getBlockPos(), title), title);
+                        containerId, inventory, roubles, layout, armor, weaponLoadout,
+                        chest, chest.getBlockPos(), title, alreadySearched), title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
+            ProjectYArmorStorage.write(armor, buffer);
             ProjectYWeaponLoadout.write(weaponLoadout, buffer);
             buffer.writeBoolean(true);
             buffer.writeVarInt(chest.getContainerSize());
             buffer.writeBlockPos(chest.getBlockPos());
             buffer.writeComponent(title);
+            buffer.writeBoolean(alreadySearched);
         });
     }
 
-    private static List<String> missingExits(ZoneRegionStore regions) {
-        List<String> missing = new ArrayList<>();
-        for (Exit exit : EXITS) {
-            if (regions.find(exit.regionId()).isEmpty()) {
-                missing.add(exit.regionId());
+    private static List<Exit> availableExits(ZoneRegionStore regions) {
+        List<Exit> available = new ArrayList<>();
+        for (Exit exit : ALL_EXITS) {
+            if (regions.find(exit.regionId()).isPresent()) {
+                available.add(exit);
             }
         }
-        return missing;
+        return available;
+    }
+
+    /** Picks up to {@link #MAX_ACTIVE_EXITS} random exits for a single raid. */
+    private static List<Exit> selectRandomExits(List<Exit> pool) {
+        List<Exit> shuffled = new ArrayList<>(pool);
+        java.util.Collections.shuffle(shuffled);
+        int count = Math.min(MAX_ACTIVE_EXITS, shuffled.size());
+        return new ArrayList<>(shuffled.subList(0, count));
+    }
+
+    private static String exitIds(List<Exit> exits) {
+        StringBuilder ids = new StringBuilder();
+        for (Exit exit : exits) {
+            if (ids.length() > 0) {
+                ids.append(',');
+            }
+            ids.append(exit.id());
+        }
+        return ids.toString();
+    }
+
+    private static List<Exit> activeExits(CompoundTag data) {
+        String ids = data.getString(KEY_ACTIVE_EXITS);
+        List<Exit> active = new ArrayList<>();
+        for (String id : ids.split(",")) {
+            for (Exit exit : ALL_EXITS) {
+                if (exit.id().equals(id)) {
+                    active.add(exit);
+                    break;
+                }
+            }
+        }
+        // Fallback for raids started before per-raid exit selection existed.
+        if (active.isEmpty()) {
+            active.addAll(ALL_EXITS.subList(0, MAX_ACTIVE_EXITS));
+        }
+        return active;
+    }
+
+    private static String exitLabels(List<Exit> exits) {
+        StringBuilder labels = new StringBuilder();
+        for (Exit exit : exits) {
+            if (labels.length() > 0) {
+                labels.append(", ");
+            }
+            labels.append(exit.label());
+        }
+        return labels.toString();
     }
 
     private static void cancelChannel(ServerPlayer player, String message) {
         CompoundTag data = player.getPersistentData();
         data.putLong(KEY_CHANNEL_END, 0L);
         data.putString(KEY_CHANNEL_EXIT, "");
-        player.sendSystemMessage(Component.literal("[Project Y] " + message)
-                .withStyle(ChatFormatting.YELLOW));
+        ProjectYNotifications.notify(player, message);
     }
 
     private static void completeExtraction(ServerPlayer player, String exitLabel) {
@@ -503,6 +588,11 @@ public final class AgropromRaid {
             return;
         }
 
+        RaidSimulationLifecycle.finish(player);
+        // NPC loot backpacks must not survive the raid: they despawn with it,
+        // while quest backpacks keep the lifecycle owned by the quest director.
+        RaidSquadDirector.cleanupLootBackpacks(player);
+
         if (failed) {
             ProjectYReputation.applyFailedRaid(player);
             ProjectYQuestDirector.onRaidFailed(player);
@@ -526,11 +616,12 @@ public final class AgropromRaid {
         player.fallDistance = 0.0F;
         if (successfulExtraction) {
             ProjectYQuestDirector.onRaidCompleted(player);
+            convertCash(player);
         }
         data.putString(KEY_RESULT, message);
         clearRaidData(data);
         syncHud(player);
-        player.sendSystemMessage(Component.literal("[Project Y] " + message).withStyle(color));
+        ProjectYNotifications.notify(player, message);
     }
 
     private static void clearRaidData(CompoundTag data) {
@@ -538,6 +629,31 @@ public final class AgropromRaid {
             if (!KEY_RESULT.equals(key)) {
                 data.remove(key);
             }
+        }
+    }
+
+    /**
+     * Наличные с NPC становятся деньгами только после успешной эвакуации:
+     * внутри рейда это предмет, который нужно вынести. Гибель или провал
+     * рейда теряет наличные вместе со снаряжением.
+     */
+    private static void convertCash(ServerPlayer player) {
+        net.minecraft.world.item.Item cash = ExampleMod.CASH_ROUBLES.get();
+        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        long total = 0L;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            net.minecraft.world.item.ItemStack stack = inventory.getItem(slot);
+            if (stack.getItem() != cash) {
+                continue;
+            }
+            total += (long) com.example.examplemod.item.CashRoublesItem.getValue(stack) * stack.getCount();
+            inventory.setItem(slot, net.minecraft.world.item.ItemStack.EMPTY);
+        }
+        int converted = (int) Math.min(Integer.MAX_VALUE, total);
+        if (converted > 0) {
+            ProjectYCurrency.addRoubles(player, converted);
+            ProjectYNotifications.notify(player,
+                    "Наличные конвертированы: +" + converted + " ₽.");
         }
     }
 
@@ -557,14 +673,27 @@ public final class AgropromRaid {
         return Math.max(0L, (ticks + 19L) / 20L);
     }
 
+    /** Pushes fresh raid/infection values to one player's HUD (e.g. after medical treatment). */
+    public static void refreshHud(ServerPlayer player) {
+        if (player != null) {
+            syncHud(player);
+        }
+    }
+
     private static void syncHud(ServerPlayer player) {
         Status status = status(player);
+        InfectionLevels infections = PlayerInfections.get(player);
+        List<String> activeExitIds = status.active()
+                ? activeExits(player.getPersistentData()).stream().map(Exit::regionId).toList()
+                : List.of();
         ModNetworking.sendToPlayer(player, new SyncRaidHudPacket(
                 status.active(),
                 status.result(),
                 safeInt(seconds(status.remainingTicks())),
                 status.channelExit(),
-                safeInt(seconds(status.channelRemainingTicks()))));
+                safeInt(seconds(status.channelRemainingTicks())),
+                infections.bio(), infections.thermal(), infections.radiation(), infections.psi(),
+                activeExitIds));
     }
 
     private static int safeInt(long value) {
@@ -577,6 +706,7 @@ public final class AgropromRaid {
             KEY_DEADLINE,
             KEY_CHANNEL_END,
             KEY_CHANNEL_EXIT,
+            KEY_ACTIVE_EXITS,
             KEY_BASE_X,
             KEY_BASE_Y,
             KEY_BASE_Z,
@@ -611,6 +741,6 @@ public final class AgropromRaid {
     }
 
     public record Status(boolean active, String result, long remainingTicks,
-                         String channelExit, long channelRemainingTicks) {
+                         String channelExit, long channelRemainingTicks, int radiation) {
     }
 }

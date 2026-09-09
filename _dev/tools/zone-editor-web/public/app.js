@@ -69,8 +69,9 @@ const typeColors = {
 };
 
 const kindNames = { region: "Область", point: "Точка", marker: "Метка" };
+const vertexHitRadius = 8;
 const toolHints = {
-  select: "Выбери объект на карте или в списке",
+  select: "Выбери объект на карте или в списке · вершины контура можно тянуть мышью",
   region: "ЛКМ — вершина контура · клик по первой или Enter — завершить",
   point: "Кликни позицию точки на карте",
   marker: "Кликни позицию метки на карте",
@@ -83,6 +84,9 @@ const state = {
   dimension: "minecraft:overworld",
   chunks: new Map(),
   tileCache: new Map(),
+  regionTiles: new Map(),
+  pendingChunks: new Set(),
+  scanning: false,
   objects: [],
   snapshots: new Map(),
   selectedKey: null,
@@ -94,11 +98,74 @@ const state = {
   zoom: 1,
   showGrid: true,
   drag: null,
-  lastChunkRequest: "",
+  vertexDrag: null,
+  hoverVertex: null,
+  suppressClick: false,
   chunkRequestTimer: 0,
   loadGeneration: 0,
   pointerWorld: null,
 };
+
+const maxLoadedChunks = 12000;
+const maxChunksPerBatch = 400;
+const minDetailZoom = 0.12;
+
+let renderScheduled = false;
+
+function scheduleRender() {
+  if (renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(() => {
+    renderScheduled = false;
+    renderMapNow();
+  });
+}
+
+function evictOldChunks() {
+  if (state.chunks.size <= maxLoadedChunks) return;
+  for (const key of state.chunks.keys()) {
+    if (state.pendingChunks.has(key)) continue;
+    state.chunks.delete(key);
+    state.tileCache.delete(key);
+    if (state.chunks.size <= maxLoadedChunks) break;
+  }
+}
+
+function base64ToBytes(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function decodeChunkSurfaces(raw) {
+  const pixelBytes = base64ToBytes(raw.pixels);
+  const heightBytes = base64ToBytes(raw.heights);
+  const pixelView = new DataView(pixelBytes.buffer);
+  const heightView = new DataView(heightBytes.buffer);
+  const pixels = new Uint32Array(256);
+  const heights = new Int16Array(256);
+  for (let index = 0; index < 256; index++) {
+    pixels[index] = pixelView.getUint32(index * 4, true);
+    heights[index] = heightView.getInt16(index * 2, true);
+  }
+  return { x: raw.x, z: raw.z, pixels, heights, waterDepths: base64ToBytes(raw.waterDepths) };
+}
+
+function mergeChunks(chunks) {
+  for (const chunk of chunks) {
+    state.chunks.set(`${chunk.x}:${chunk.z}`, chunk);
+  }
+  evictOldChunks();
+}
+
+function clearChunkState() {
+  state.chunks.clear();
+  state.tileCache.clear();
+  state.regionTiles.clear();
+  state.pendingChunks.clear();
+  state.scanning = false;
+}
 
 const context = refs.canvas.getContext("2d");
 
@@ -229,15 +296,13 @@ async function loadWorld() {
   }
   refs.loadWorld.disabled = true;
   setStatus("Читаю файлы мира...", "Ищу сохранённую поверхность");
-  const loadGeneration = ++state.loadGeneration;
+  ++state.loadGeneration;
   try {
     const info = await api(`/api/world-info?path=${encodeURIComponent(worldPath)}`);
     state.worldPath = info.worldPath;
     state.info = info;
     state.playerPosition = info.playerPosition || null;
-    state.chunks.clear();
-    state.tileCache.clear();
-    state.lastChunkRequest = "";
+    clearChunkState();
     const dimensions = info.dimensions || [];
     const playerDimension = state.playerPosition?.dimensionId;
     if (playerDimension && dimensions.some((value) => value.id === playerDimension)) state.dimension = playerDimension;
@@ -268,22 +333,11 @@ async function loadWorld() {
     updateInspector();
     updateObjectList();
     updateMapSubtitle();
-    if (state.playerPosition && state.playerPosition.dimensionId === state.dimension) {
-      setStatus("Мир открыт", "Загружаю ближайшие участки вокруг игрока...");
-      await loadChunksAroundPlayer(4, loadGeneration);
-      if (loadGeneration !== state.loadGeneration) return;
-      setStatus("Мир открыт", "Ближайшая область готова · соседние участки догружаются");
-      window.setTimeout(async () => {
-        if (loadGeneration !== state.loadGeneration) return;
-        await loadChunksAroundPlayer(9, loadGeneration);
-        if (loadGeneration === state.loadGeneration) {
-          setStatus("Мир открыт", `${state.chunks.size.toLocaleString("ru-RU")} участков вокруг игрока показано`);
-        }
-      }, 0);
-    } else {
-      requestVisibleChunks();
-      setStatus("Мир открыт", "Последняя позиция игрока не найдена · загружаю центр мира");
-    }
+    pollOverview();
+    requestVisibleChunks(true);
+    setStatus("Мир открыт", state.playerPosition && state.playerPosition.dimensionId === state.dimension
+      ? "Загружаю ближайшие участки вокруг игрока..."
+      : "Показываю обзор мира · детальные участки догружаются при приближении");
   } catch (error) {
     showError(error);
   } finally {
@@ -331,7 +385,7 @@ function fitMap(loadChunks = true) {
   state.zoom = Math.max(0.06, Math.min(8, Math.min(viewportWidth / width, viewportHeight / height)));
   state.cameraX = (bounds.minX + bounds.maxX) / 2;
   state.cameraZ = (bounds.minZ + bounds.maxZ) / 2;
-  renderMap();
+  drawMap();
   if (loadChunks) requestVisibleChunks();
 }
 
@@ -341,7 +395,7 @@ function focusOnPlayer(loadChunks = true) {
   state.cameraX = player.x;
   state.cameraZ = player.z;
   state.zoom = 2;
-  renderMap();
+  drawMap();
   if (loadChunks) requestVisibleChunks();
   return true;
 }
@@ -353,23 +407,13 @@ async function reopenPlayerArea() {
     state.dimension = player.dimensionId;
     refs.dimension.value = state.dimension;
   }
-  const generation = ++state.loadGeneration;
-  state.chunks.clear();
-  state.tileCache.clear();
-  state.lastChunkRequest = "";
+  state.loadGeneration++;
+  clearChunkState();
   focusOnPlayer(false);
   updateMapSubtitle();
   setStatus("Мир открыт", "Загружаю ближайшие участки вокруг игрока...");
-  await loadChunksAroundPlayer(4, generation);
-  if (generation !== state.loadGeneration) return;
-  setStatus("Мир открыт", "Ближайшая область готова · соседние участки догружаются");
-  window.setTimeout(async () => {
-    if (generation !== state.loadGeneration) return;
-    await loadChunksAroundPlayer(9, generation);
-    if (generation === state.loadGeneration) {
-      setStatus("Мир открыт", `${state.chunks.size.toLocaleString("ru-RU")} участков вокруг игрока показано`);
-    }
-  }, 0);
+  pollOverview();
+  requestVisibleChunks(true);
 }
 
 function canvasPoint(event) {
@@ -407,69 +451,128 @@ function worldToScreen(worldX, worldZ) {
   };
 }
 
-async function fetchChunkBounds(bounds, generation = state.loadGeneration) {
-  if (!state.worldPath || !currentDimensionInfo()) return false;
-  const requestKey = `${state.dimension}:${bounds.minChunkX}:${bounds.maxChunkX}:${bounds.minChunkZ}:${bounds.maxChunkZ}`;
-  if (requestKey === state.lastChunkRequest) return true;
-  state.lastChunkRequest = requestKey;
+async function fetchChunkBatch(batch, generation = state.loadGeneration) {
+  if (!state.worldPath || batch.length === 0) return true;
+  const keys = batch.map(([x, z]) => `${x}:${z}`);
+  for (const key of keys) state.pendingChunks.add(key);
   try {
-    const query = new URLSearchParams({
-      path: state.worldPath,
-      dimension: state.dimension,
-      minChunkX: String(bounds.minChunkX), maxChunkX: String(bounds.maxChunkX),
-      minChunkZ: String(bounds.minChunkZ), maxChunkZ: String(bounds.maxChunkZ),
+    const result = await api("/api/chunks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        worldPath: state.worldPath,
+        dimension: state.dimension,
+        chunks: batch,
+      }),
     });
-    const result = await api(`/api/chunks?${query}`);
-    if (generation !== state.loadGeneration) return false;
-    for (const chunk of result.chunks || []) state.chunks.set(`${chunk.x}:${chunk.z}`, chunk);
+    if (generation !== state.loadGeneration) return true;
+    mergeChunks((result.chunks || []).map(decodeChunkSurfaces));
     updateMapSubtitle();
-    renderMap();
+    scheduleRender();
     return true;
   } catch (error) {
-    state.lastChunkRequest = "";
-    showError(error);
+    if (generation === state.loadGeneration) {
+      showError(error);
+      if (/route not found|HTTP 404/i.test(error.message)) {
+        setStatus("Сервер Zone Studio устарел",
+          "Перезапусти start-zone-editor.bat и обнови страницу (Ctrl+F5)");
+      }
+    }
     return false;
+  } finally {
+    for (const key of keys) state.pendingChunks.delete(key);
   }
 }
 
-async function loadChunksAroundPlayer(radius, generation = state.loadGeneration) {
-  const player = state.playerPosition;
-  if (!player || player.dimensionId !== state.dimension) return false;
-  const centerChunkX = Math.floor(player.x / 16);
-  const centerChunkZ = Math.floor(player.z / 16);
-  return fetchChunkBounds({
-    minChunkX: centerChunkX - radius,
-    maxChunkX: centerChunkX + radius,
-    minChunkZ: centerChunkZ - radius,
-    maxChunkZ: centerChunkZ + radius,
-  }, generation);
-}
-
-function requestVisibleChunks() {
+function requestVisibleChunks(immediate = false) {
   if (!state.worldPath || !currentDimensionInfo()) return;
   window.clearTimeout(state.chunkRequestTimer);
   state.chunkRequestTimer = window.setTimeout(async () => {
+    const generation = state.loadGeneration;
     const width = refs.canvas.clientWidth;
     const height = refs.canvas.clientHeight;
+    if (16 * state.zoom < minDetailZoom) return;
     const minChunkX = Math.floor((state.cameraX - width / (2 * state.zoom)) / 16) - 1;
     const maxChunkX = Math.floor((state.cameraX + width / (2 * state.zoom)) / 16) + 1;
     const minChunkZ = Math.floor((state.cameraZ - height / (2 * state.zoom)) / 16) - 1;
     const maxChunkZ = Math.floor((state.cameraZ + height / (2 * state.zoom)) / 16) + 1;
-    const requested = (maxChunkX - minChunkX + 1) * (maxChunkZ - minChunkZ + 1);
-    let bounds = { minChunkX, maxChunkX, minChunkZ, maxChunkZ };
-    if (requested > 625) {
-      const centerChunkX = Math.floor(state.cameraX / 16);
-      const centerChunkZ = Math.floor(state.cameraZ / 16);
-      bounds = {
-        minChunkX: centerChunkX - 12,
-        maxChunkX: centerChunkX + 12,
-        minChunkZ: centerChunkZ - 12,
-        maxChunkZ: centerChunkZ + 12,
-      };
+    const centerChunkX = Math.floor(state.cameraX / 16);
+    const centerChunkZ = Math.floor(state.cameraZ / 16);
+    const missing = [];
+    for (let chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+      for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+        const key = `${chunkX}:${chunkZ}`;
+        if (state.chunks.has(key) || state.pendingChunks.has(key)) continue;
+        missing.push([chunkX, chunkZ]);
+      }
     }
-    const loaded = await fetchChunkBounds(bounds);
-    if (loaded) setStatus("Мир открыт", `${state.chunks.size.toLocaleString("ru-RU")} участков поверхности показано`);
-  }, 120);
+    if (!missing.length) return;
+    missing.sort((first, second) => {
+      const firstDistance = Math.abs(first[0] - centerChunkX) + Math.abs(first[1] - centerChunkZ);
+      const secondDistance = Math.abs(second[0] - centerChunkX) + Math.abs(second[1] - centerChunkZ);
+      return firstDistance - secondDistance;
+    });
+    const batches = [];
+    for (let index = 0; index < missing.length; index += maxChunksPerBatch) {
+      batches.push(missing.slice(index, index + maxChunksPerBatch));
+    }
+    let failed = false;
+    for (const batch of batches) {
+      if (generation !== state.loadGeneration) return;
+      const ok = await fetchChunkBatch(batch, generation);
+      if (!ok) { failed = true; break; }
+    }
+    if (generation === state.loadGeneration && batches.length && !failed) {
+      setStatus("Мир открыт", `${state.chunks.size.toLocaleString("ru-RU")} участков поверхности показано`);
+    }
+  }, immediate ? 0 : 100);
+}
+
+async function pollOverview() {
+  const generation = state.loadGeneration;
+  if (!state.worldPath || !currentDimensionInfo()) return;
+  try {
+    const query = new URLSearchParams({ path: state.worldPath, dimension: state.dimension });
+    const data = await api(`/api/overview?${query}`);
+    if (generation !== state.loadGeneration) return;
+    state.scanning = Boolean(data.scanning);
+    for (const region of data.regions || []) {
+      const key = `${region.x}:${region.z}`;
+      const tile = state.regionTiles.get(key);
+      if (tile && tile.mtimeMs === region.mtimeMs) continue;
+      const tileData = await api(`/api/overview-tile?${query}&regionX=${region.x}&regionZ=${region.z}`);
+      if (generation !== state.loadGeneration) return;
+      state.regionTiles.set(key, {
+        x: region.x,
+        z: region.z,
+        mtimeMs: tileData.mtimeMs,
+        canvas: buildRegionTile(tileData),
+      });
+      scheduleRender();
+    }
+    if (state.scanning) {
+      setStatus("Мир открыт", `Сканирую поверхность: регионов ${data.regionsDone} из ${data.regionsTotal}...`);
+      window.setTimeout(() => { if (generation === state.loadGeneration) pollOverview(); }, 700);
+    } else {
+      updateMapSubtitle();
+      scheduleRender();
+    }
+  } catch (error) {
+    if (generation === state.loadGeneration) showError(error);
+  }
+}
+
+function buildRegionTile(tileData) {
+  const bytes = base64ToBytes(tileData.pixels);
+  const size = tileData.size || 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const tileContext = canvas.getContext("2d");
+  const image = tileContext.createImageData(size, size);
+  image.data.set(bytes.subarray(0, size * size * 4));
+  tileContext.putImageData(image, 0, 0);
+  return canvas;
 }
 
 function updateMapSubtitle() {
@@ -478,7 +581,10 @@ function updateMapSubtitle() {
     refs.mapSubtitle.textContent = "Нет region-файлов";
     return;
   }
-  refs.mapSubtitle.textContent = `${dimension.chunkCount.toLocaleString("ru-RU")} сохранённых участков · показано ${state.chunks.size.toLocaleString("ru-RU")} · 1 участок = 16×16 блоков`;
+  const overview = state.regionTiles.size
+    ? ` · обзор: ${state.regionTiles.size.toLocaleString("ru-RU")} регионов`
+    : "";
+  refs.mapSubtitle.textContent = `${dimension.chunkCount.toLocaleString("ru-RU")} сохранённых участков · детально ${state.chunks.size.toLocaleString("ru-RU")}${overview} · 1 участок = 16×16 блоков`;
 }
 
 function clamp(value, min, max) {
@@ -514,7 +620,11 @@ function buildChunkTile(chunk) {
   return tile;
 }
 
-function renderMap() {
+function drawMap() {
+  scheduleRender();
+}
+
+function renderMapNow() {
   const width = refs.canvas.clientWidth;
   const height = refs.canvas.clientHeight;
   if (!width || !height) return;
@@ -528,6 +638,13 @@ function renderMap() {
   context.fillStyle = "#0b1419";
   context.fillRect(0, 0, width, height);
 
+  context.imageSmoothingEnabled = false;
+  for (const tile of state.regionTiles.values()) {
+    const topLeft = worldToScreen(tile.x * 512, tile.z * 512);
+    const size = 512 * state.zoom;
+    if (topLeft.x + size < 0 || topLeft.y + size < 0 || topLeft.x > width || topLeft.y > height) continue;
+    context.drawImage(tile.canvas, topLeft.x, topLeft.y, size, size);
+  }
   for (const chunk of state.chunks.values()) {
     const topLeft = worldToScreen(chunk.x * 16, chunk.z * 16);
     const size = 16 * state.zoom;
@@ -538,7 +655,6 @@ function renderMap() {
       tile = buildChunkTile(chunk);
       state.tileCache.set(key, tile);
     }
-    context.imageSmoothingEnabled = false;
     context.drawImage(tile, topLeft.x, topLeft.y, size + .5, size + .5);
   }
   if (state.showGrid) drawGrid(width, height);
@@ -554,17 +670,21 @@ function drawGrid(width, height) {
   const gridStep = 16 * state.zoom < 7 ? 128 : 16 * state.zoom < 13 ? 64 : 16 * state.zoom < 25 ? 32 : 16;
   const worldStep = gridStep;
   context.lineWidth = 1;
-  for (let x = Math.floor(worldLeft / worldStep) * worldStep; x < worldLeft + width / state.zoom + worldStep; x += worldStep) {
-    const screen = worldToScreen(x, 0).x;
-    const major = Math.abs(x % 256) < .001;
-    context.strokeStyle = major ? "rgba(235, 241, 239, .28)" : "rgba(225, 234, 232, .13)";
-    context.beginPath(); context.moveTo(Math.round(screen) + .5, 0); context.lineTo(Math.round(screen) + .5, height); context.stroke();
-  }
-  for (let z = Math.floor(worldTop / worldStep) * worldStep; z < worldTop + height / state.zoom + worldStep; z += worldStep) {
-    const screen = worldToScreen(0, z).y;
-    const major = Math.abs(z % 256) < .001;
-    context.strokeStyle = major ? "rgba(235, 241, 239, .28)" : "rgba(225, 234, 232, .13)";
-    context.beginPath(); context.moveTo(0, Math.round(screen) + .5); context.lineTo(width, Math.round(screen) + .5); context.stroke();
+  // Minor and major lines are batched into single paths to keep redraws cheap.
+  for (const [style, major] of [["rgba(225, 234, 232, .13)", false], ["rgba(235, 241, 239, .28)", true]]) {
+    context.strokeStyle = style;
+    context.beginPath();
+    for (let x = Math.floor(worldLeft / worldStep) * worldStep; x < worldLeft + width / state.zoom + worldStep; x += worldStep) {
+      if (Math.abs(x % 256) < .001 !== major) continue;
+      const screen = Math.round(worldToScreen(x, 0).x) + .5;
+      context.moveTo(screen, 0); context.lineTo(screen, height);
+    }
+    for (let z = Math.floor(worldTop / worldStep) * worldStep; z < worldTop + height / state.zoom + worldStep; z += worldStep) {
+      if (Math.abs(z % 256) < .001 !== major) continue;
+      const screen = Math.round(worldToScreen(0, z).y) + .5;
+      context.moveTo(0, screen); context.lineTo(width, screen);
+    }
+    context.stroke();
   }
   const origin = worldToScreen(0, 0);
   context.strokeStyle = "rgba(255, 179, 71, .5)";
@@ -645,6 +765,38 @@ function drawPolygonVertices(points, color) {
   context.restore();
 }
 
+function drawVertexHighlight(vertex) {
+  if (!validPoint(vertex)) return;
+  const screen = worldToScreen(vertex.x + .5, vertex.z + .5);
+  context.save();
+  context.strokeStyle = "#ffb347";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(screen.x, screen.y, 7, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
+function selectedPolygonRegion() {
+  const object = getSelectedObject();
+  if (!object || object.kind !== "region" || object.shape !== "polygon") return null;
+  if (object.dimensionId !== state.dimension || !validPolygon(object.points)) return null;
+  return object;
+}
+
+function findPolygonVertexAt(screen) {
+  const object = selectedPolygonRegion();
+  if (!object) return null;
+  for (let index = 0; index < object.points.length; index++) {
+    const value = object.points[index];
+    const position = worldToScreen(value.x + .5, value.z + .5);
+    const dx = screen.x - position.x;
+    const dy = screen.y - position.y;
+    if (dx * dx + dy * dy <= vertexHitRadius * vertexHitRadius) return { object, index };
+  }
+  return null;
+}
+
 function drawZones() {
   for (const object of state.objects) {
     if (object.dimensionId !== state.dimension) continue;
@@ -668,6 +820,12 @@ function drawZones() {
         context.fill();
         context.stroke();
         drawPolygonVertices(object.points, selected ? "#f1f2ed" : color);
+        if (selected) {
+          const dragging = state.vertexDrag?.object === object ? state.vertexDrag.index : null;
+          const hovering = state.hoverVertex?.object === object ? state.hoverVertex.index : null;
+          const active = dragging ?? hovering;
+          if (active !== null) drawVertexHighlight(object.points[active]);
+        }
       } else if (object.shape === "chunks" && object.chunks.length) {
         context.save();
         for (const value of object.chunks) {
@@ -913,7 +1071,7 @@ function selectObject(key) {
   updateToolState();
   updateInspector();
   updateObjectList();
-  renderMap();
+  drawMap();
 }
 
 function createObject(kind) {
@@ -940,7 +1098,7 @@ function createObject(kind) {
   updateInspector();
   updateObjectList();
   setStatus(`${kindNames[kind]} создана как черновик`, toolHints[kind]);
-  renderMap();
+  drawMap();
 }
 
 function activateTool(tool) {
@@ -970,7 +1128,7 @@ function activateTool(tool) {
   }
   updateToolState();
   updateInspector();
-  renderMap();
+  drawMap();
 }
 
 function updateToolState() {
@@ -1038,7 +1196,7 @@ function updateRegionShape(value) {
   state.dirty = true;
   updateToolState();
   updateInspector();
-  renderMap();
+  drawMap();
 }
 
 function updateSelectedFromField(field, value) {
@@ -1059,7 +1217,7 @@ function updateSelectedFromField(field, value) {
   state.dirty = true;
   updateObjectList();
   refs.inspectorTitle.textContent = `${kindNames[object.kind]} · ${object.id}`;
-  renderMap();
+  drawMap();
 }
 
 function applyPosition(object, target, world) {
@@ -1105,7 +1263,7 @@ function finishRegion(object = getSelectedObject()) {
   updateToolState();
   updateInspector();
   updateObjectList();
-  renderMap();
+  drawMap();
   setStatus("Контур готов", "Проверь поля справа и нажми «Сохранить»");
   return true;
 }
@@ -1121,7 +1279,7 @@ function undoRegionPoint() {
   state.dirty = true;
   updateToolState();
   updateInspector();
-  renderMap();
+  drawMap();
 }
 
 function clearRegionPoints() {
@@ -1136,18 +1294,22 @@ function clearRegionPoints() {
   state.dirty = true;
   updateToolState();
   updateInspector();
-  renderMap();
+  drawMap();
   setStatus("Контур очищен", toolHints.region);
 }
 
 function handleMapClick(event) {
   if (event.button !== 0) return;
+  if (state.suppressClick) {
+    state.suppressClick = false;
+    return;
+  }
   const world = screenToWorld(canvasPoint(event));
   let object = getSelectedObject();
   if (state.pickPosition && object) {
     applyPosition(object, state.pickPosition === "first" ? "min" : "max", world);
     state.pickPosition = null;
-    updateToolState(); updateInspector(); renderMap();
+    updateToolState(); updateInspector(); drawMap();
     setStatus("Позиция указана", `${world.x}, ${world.z}`);
     return;
   }
@@ -1156,7 +1318,7 @@ function handleMapClick(event) {
     if (hit) selectObject(objectKey(hit));
     else {
       state.selectedKey = null;
-      updateInspector(); updateObjectList(); renderMap();
+      updateInspector(); updateObjectList(); drawMap();
     }
     return;
   }
@@ -1176,7 +1338,7 @@ function handleMapClick(event) {
       setStatus(`Вершина ${count} задана`, count >= 3
         ? "Кликни по первой вершине или нажми Enter, чтобы замкнуть контур"
         : "Добавь ещё минимум две вершины");
-      updateInspector(); updateObjectList(); renderMap();
+      updateInspector(); updateObjectList(); drawMap();
       return;
     } else {
       setStatus("Эта вершина уже добавлена", "Выбери другую точку контура");
@@ -1187,7 +1349,7 @@ function handleMapClick(event) {
     updateToolState();
     setStatus(`${kindNames[object.kind]} поставлена`, "Проверь поля справа и нажми «Сохранить»");
   }
-  updateInspector(); updateObjectList(); renderMap();
+  updateInspector(); updateObjectList(); drawMap();
 }
 
 function hitTest(world) {
@@ -1218,7 +1380,7 @@ function deleteSelected() {
   state.snapshots.delete(objectKey(object));
   state.selectedKey = null;
   state.dirty = true;
-  updateInspector(); updateObjectList(); renderMap();
+  updateInspector(); updateObjectList(); drawMap();
   setStatus(`${kindNames[object.kind]} удалена из проекта`);
 }
 
@@ -1236,7 +1398,7 @@ function resetSelected() {
     state.selectedKey = objectKey(replacement);
   }
   state.dirty = false;
-  updateInspector(); updateObjectList(); renderMap();
+  updateInspector(); updateObjectList(); drawMap();
   setStatus("Изменения сброшены");
 }
 
@@ -1274,7 +1436,7 @@ async function saveZones() {
     state.snapshots = new Map(state.objects.map((object) => [objectKey(object), clone(object)]));
     state.selectedKey = state.objects[0] ? objectKey(state.objects[0]) : null;
     state.dirty = false;
-    updateInspector(); updateObjectList(); renderMap();
+    updateInspector(); updateObjectList(); drawMap();
     setStatus("Сохранено", "Объекты карты записаны в файл мира");
   } catch (error) {
     showError(error);
@@ -1302,7 +1464,7 @@ async function importZones(file) {
     state.snapshots.clear();
     state.selectedKey = imported[0] ? objectKey(imported[0]) : null;
     state.dirty = true;
-    updateInspector(); updateObjectList(); renderMap();
+    updateInspector(); updateObjectList(); drawMap();
     setStatus(`Импортировано объектов: ${imported.length}`);
   } catch (error) {
     showError(error);
@@ -1319,7 +1481,7 @@ function changeZoom(amount, anchor) {
   const height = refs.canvas.clientHeight;
   state.cameraX = before.x - (point.x - width / 2) / state.zoom;
   state.cameraZ = before.z - (point.y - height / 2) / state.zoom;
-  renderMap(); requestVisibleChunks();
+  drawMap(); requestVisibleChunks();
 }
 
 function bindEvents() {
@@ -1328,10 +1490,11 @@ function bindEvents() {
   refs.dimension.addEventListener("change", () => {
     state.dimension = refs.dimension.value;
     state.loadGeneration++;
-    state.chunks.clear(); state.tileCache.clear(); state.lastChunkRequest = "";
+    clearChunkState();
     if (state.playerPosition?.dimensionId === state.dimension) reopenPlayerArea();
     else fitMap();
     updateMapSubtitle();
+    pollOverview();
   });
   refs.objectSearch.addEventListener("input", updateObjectList);
   document.querySelectorAll("[data-tool]").forEach((button) => button.addEventListener("click", () => activateTool(button.dataset.tool)));
@@ -1366,10 +1529,26 @@ function bindEvents() {
     state.showGrid = !state.showGrid;
     refs.toggleGrid.classList.toggle("active", state.showGrid);
     refs.toggleGrid.setAttribute("aria-pressed", String(state.showGrid));
-    renderMap();
+    drawMap();
   });
 
   refs.canvas.addEventListener("mousedown", (event) => {
+    state.suppressClick = false;
+    if (event.button === 0 && state.tool === "select" && !state.pickPosition) {
+      const hit = findPolygonVertexAt(canvasPoint(event));
+      if (hit) {
+        state.vertexDrag = {
+          object: hit.object,
+          index: hit.index,
+          original: clone(hit.object.points),
+          wasDirty: state.dirty,
+          moved: false,
+        };
+        refs.canvas.style.cursor = "grabbing";
+        event.preventDefault();
+        return;
+      }
+    }
     if (event.button === 1) {
       state.drag = { x: event.clientX, y: event.clientY, cameraX: state.cameraX, cameraZ: state.cameraZ };
       refs.canvas.style.cursor = "grabbing";
@@ -1377,34 +1556,69 @@ function bindEvents() {
     }
   });
   window.addEventListener("mousemove", (event) => {
-    if (state.drag) {
-      state.cameraX = state.drag.cameraX - (event.clientX - state.drag.x) / state.zoom;
-      state.cameraZ = state.drag.cameraZ - (event.clientY - state.drag.y) / state.zoom;
-      renderMap(); requestVisibleChunks();
-    }
-    if (event.target === refs.canvas) {
+    if (state.vertexDrag) {
+      const drag = state.vertexDrag;
       const world = screenToWorld(canvasPoint(event));
-      state.pointerWorld = world;
+      const vertex = drag.object.points[drag.index];
       const chunkX = Math.floor(world.x / 16);
       const chunkZ = Math.floor(world.z / 16);
       const y = Number.isInteger(world.y) ? world.y : "—";
       refs.mapCoordinates.textContent = `X ${world.x}  ·  Y ${y}  ·  Z ${world.z}   |   участок ${chunkX}, ${chunkZ}`;
-      renderMap();
+      if (vertex && (vertex.x !== world.x || vertex.z !== world.z)) {
+        vertex.x = world.x;
+        vertex.z = world.z;
+        drag.moved = true;
+        state.dirty = true;
+        updateRegionBounds(drag.object);
+        drawMap();
+      }
+      return;
+    }
+    if (state.drag) {
+      state.cameraX = state.drag.cameraX - (event.clientX - state.drag.x) / state.zoom;
+      state.cameraZ = state.drag.cameraZ - (event.clientY - state.drag.y) / state.zoom;
+      drawMap(); requestVisibleChunks();
+    }
+    if (event.target === refs.canvas) {
+      const world = screenToWorld(canvasPoint(event));
+      state.pointerWorld = world;
+      const hover = state.tool === "select" && !state.pickPosition ? findPolygonVertexAt(canvasPoint(event)) : null;
+      state.hoverVertex = hover;
+      if (!state.drag) refs.canvas.style.cursor = hover ? "grab" : "crosshair";
+      const chunkX = Math.floor(world.x / 16);
+      const chunkZ = Math.floor(world.z / 16);
+      const y = Number.isInteger(world.y) ? world.y : "—";
+      refs.mapCoordinates.textContent = `X ${world.x}  ·  Y ${y}  ·  Z ${world.z}   |   участок ${chunkX}, ${chunkZ}`;
+      drawMap();
     }
   });
   refs.canvas.addEventListener("mouseleave", () => {
     state.pointerWorld = null;
+    state.hoverVertex = null;
     if (!state.drag) refs.mapCoordinates.textContent = "Наведи на карту, чтобы увидеть координаты";
-    renderMap();
+    drawMap();
   });
-  window.addEventListener("mouseup", () => { state.drag = null; refs.canvas.style.cursor = "crosshair"; });
+  window.addEventListener("mouseup", () => {
+    if (state.vertexDrag) {
+      const drag = state.vertexDrag;
+      state.vertexDrag = null;
+      state.suppressClick = drag.moved && state.objects.includes(drag.object);
+      if (state.suppressClick) {
+        updateInspector();
+        updateObjectList();
+        setStatus("Граница контура изменена", "Нажми «Сохранить», чтобы записать изменения в мир");
+      }
+    }
+    state.drag = null;
+    refs.canvas.style.cursor = "crosshair";
+  });
   refs.canvas.addEventListener("click", handleMapClick);
   refs.canvas.addEventListener("contextmenu", (event) => {
     event.preventDefault();
     state.pickPosition = null;
     state.pointerWorld = null;
     if (state.tool !== "select") state.tool = "select";
-    updateToolState(); renderMap(); setStatus("Текущий инструмент отменён");
+    updateToolState(); drawMap(); setStatus("Текущий инструмент отменён");
   });
   refs.canvas.addEventListener("wheel", (event) => {
     event.preventDefault();
@@ -1420,13 +1634,24 @@ function bindEvents() {
     if (event.key.toLowerCase() === "s" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); saveZones(); }
     if (event.key === "Enter" && state.tool === "region") { event.preventDefault(); finishRegion(); }
     if (event.key === "Escape") {
+      if (state.vertexDrag) {
+        const drag = state.vertexDrag;
+        drag.object.points = drag.original;
+        updateRegionBounds(drag.object);
+        state.vertexDrag = null;
+        state.hoverVertex = null;
+        state.dirty = drag.wasDirty;
+        updateInspector();
+        drawMap();
+        setStatus("Перенос вершины отменён", toolHints.select);
+      }
       state.tool = "select";
       state.pickPosition = null;
       state.pointerWorld = null;
-      updateToolState(); renderMap();
+      updateToolState(); drawMap();
     }
   });
-  new ResizeObserver(() => { renderMap(); requestVisibleChunks(); }).observe(refs.mapViewport);
+  new ResizeObserver(() => { drawMap(); requestVisibleChunks(); }).observe(refs.mapViewport);
 }
 
 bindEvents();

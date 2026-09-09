@@ -2,6 +2,7 @@ package com.example.examplemod.decor;
 
 import com.example.examplemod.Config;
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
@@ -56,24 +57,29 @@ public final class DecorCrateEvents
             return;
 
         ItemStackHandler contents = DecorCrateStorage.get(serverLevel).getOrCreate(pos);
+        boolean alreadySearched = DecorCrateStorage.get(serverLevel)
+                .markSearched(pos, player.getUUID());
         Component title = crateTitle(state.getBlock());
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
+        var armor = ProjectYArmorStorage.loadFor(player);
         var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
 
         MenuProvider provider = new SimpleMenuProvider(
                 (id, inventory, p) -> ProjectYInventoryMenu.serverLoot(
-                        id, inventory, roubles, layout, weaponLoadout,
-                        new DecorCrateInventory(contents), pos, title),
+                        id, inventory, roubles, layout, armor, weaponLoadout,
+                        new DecorCrateInventory(contents), pos, title, alreadySearched),
                 title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
+            ProjectYArmorStorage.write(armor, buffer);
             ProjectYWeaponLoadout.write(weaponLoadout, buffer);
             buffer.writeBoolean(true);
             buffer.writeVarInt(contents.getSlots());
             buffer.writeBlockPos(pos);
             buffer.writeComponent(title);
+            buffer.writeBoolean(alreadySearched);
         });
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);

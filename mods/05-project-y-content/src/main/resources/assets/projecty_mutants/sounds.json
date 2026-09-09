@@ -1,0 +1,294 @@
+{
+  "boar.idle": {
+    "sounds": [
+      "projecty_mutants:boar/idle1",
+      "projecty_mutants:boar/idle2",
+      "projecty_mutants:boar/idle3",
+      "projecty_mutants:boar/idle4"
+    ]
+  },
+  "boar.pain": {
+    "sounds": [
+      "projecty_mutants:boar/pain1",
+      "projecty_mutants:boar/pain2",
+      "projecty_mutants:boar/pain3",
+      "projecty_mutants:boar/pain4"
+    ]
+  },
+  "boar.death": {
+    "sounds": [
+      "projecty_mutants:boar/death1",
+      "projecty_mutants:boar/death2",
+      "projecty_mutants:boar/death3",
+      "projecty_mutants:boar/death4"
+    ]
+  },
+  "boar.attack": {
+    "sounds": [
+      "projecty_mutants:boar/attack1",
+      "projecty_mutants:boar/attack2",
+      "projecty_mutants:boar/attack3"
+    ]
+  },
+  "flesh.idle": {
+    "sounds": [
+      "projecty_mutants:flesh/idle1",
+      "projecty_mutants:flesh/idle2",
+      "projecty_mutants:flesh/idle3",
+      "projecty_mutants:flesh/idle4",
+      "projecty_mutants:flesh/idle5"
+    ]
+  },
+  "flesh.pain": {
+    "sounds": [
+      "projecty_mutants:flesh/pain1",
+      "projecty_mutants:flesh/pain2",
+      "projecty_mutants:flesh/pain3",
+      "projecty_mutants:flesh/pain4"
+    ]
+  },
+  "flesh.death": {
+    "sounds": [
+      "projecty_mutants:flesh/death1",
+      "projecty_mutants:flesh/death2",
+      "projecty_mutants:flesh/death3",
+      "projecty_mutants:flesh/death4"
+    ]
+  },
+  "flesh.attack": {
+    "sounds": [
+      "projecty_mutants:flesh/attack1",
+      "projecty_mutants:flesh/attack2",
+      "projecty_mutants:flesh/attack3"
+    ]
+  },
+  "dog.idle": {
+    "sounds": [
+      "projecty_mutants:dog/idle1",
+      "projecty_mutants:dog/idle2",
+      "projecty_mutants:dog/idle3",
+      "projecty_mutants:dog/idle4",
+      "projecty_mutants:dog/idle5"
+    ]
+  },
+  "dog.pain": {
+    "sounds": [
+      "projecty_mutants:dog/pain1",
+      "projecty_mutants:dog/pain2",
+      "projecty_mutants:dog/pain3"
+    ]
+  },
+  "dog.death": {
+    "sounds": [
+      "projecty_mutants:dog/death1",
+      "projecty_mutants:dog/death2",
+      "projecty_mutants:dog/death3"
+    ]
+  },
+  "dog.attack": {
+    "sounds": [
+      "projecty_mutants:dog/attack1",
+      "projecty_mutants:dog/attack2",
+      "projecty_mutants:dog/attack3"
+    ]
+  },
+  "pseudodog.idle": {
+    "sounds": [
+      "projecty_mutants:pseudodog/idle1",
+      "projecty_mutants:pseudodog/idle2",
+      "projecty_mutants:pseudodog/idle3",
+      "projecty_mutants:pseudodog/idle4",
+      "projecty_mutants:pseudodog/idle5"
+    ]
+  },
+  "pseudodog.pain": {
+    "sounds": [
+      "projecty_mutants:pseudodog/pain1",
+      "projecty_mutants:pseudodog/pain2"
+    ]
+  },
+  "pseudodog.death": {
+    "sounds": [
+      "projecty_mutants:pseudodog/death1",
+      "projecty_mutants:pseudodog/death2"
+    ]
+  },
+  "pseudodog.attack": {
+    "sounds": [
+      "projecty_mutants:pseudodog/attack1",
+      "projecty_mutants:pseudodog/attack2",
+      "projecty_mutants:pseudodog/attack3",
+      "projecty_mutants:pseudodog/attack4"
+    ]
+  },
+  "snork.idle": {
+    "sounds": [
+      "projecty_mutants:snork/idle1",
+      "projecty_mutants:snork/idle2",
+      "projecty_mutants:snork/idle3"
+    ]
+  },
+  "snork.pain": {
+    "sounds": []
+  },
+  "snork.death": {
+    "sounds": []
+  },
+  "snork.attack": {
+    "sounds": [
+      "projecty_mutants:snork/attack1",
+      "projecty_mutants:snork/attack2",
+      "projecty_mutants:snork/attack3",
+      "projecty_mutants:snork/attack4"
+    ]
+  },
+  "krovosos.idle": {
+    "sounds": [
+      "projecty_mutants:krovosos/idle1",
+      "projecty_mutants:krovosos/idle2",
+      "projecty_mutants:krovosos/idle3",
+      "projecty_mutants:krovosos/idle4",
+      "projecty_mutants:krovosos/idle5",
+      "projecty_mutants:krovosos/idle6"
+    ]
+  },
+  "krovosos.pain": {
+    "sounds": [
+      "projecty_mutants:krovosos/pain1",
+      "projecty_mutants:krovosos/pain2",
+      "projecty_mutants:krovosos/pain3",
+      "projecty_mutants:krovosos/pain4"
+    ]
+  },
+  "krovosos.death": {
+    "sounds": [
+      "projecty_mutants:krovosos/death1",
+      "projecty_mutants:krovosos/death2",
+      "projecty_mutants:krovosos/death3",
+      "projecty_mutants:krovosos/death4"
+    ]
+  },
+  "krovosos.attack": {
+    "sounds": [
+      "projecty_mutants:krovosos/attack1",
+      "projecty_mutants:krovosos/attack1slow",
+      "projecty_mutants:krovosos/attack2",
+      "projecty_mutants:krovosos/attack2slow",
+      "projecty_mutants:krovosos/attack3",
+      "projecty_mutants:krovosos/attack3slow",
+      "projecty_mutants:krovosos/attack4slow"
+    ]
+  },
+  "chimera.idle": {
+    "sounds": [
+      "projecty_mutants:chimera/idle1",
+      "projecty_mutants:chimera/idle2"
+    ]
+  },
+  "chimera.pain": {
+    "sounds": []
+  },
+  "chimera.death": {
+    "sounds": [
+      "projecty_mutants:chimera/death1"
+    ]
+  },
+  "chimera.attack": {
+    "sounds": [
+      "projecty_mutants:chimera/attack1",
+      "projecty_mutants:chimera/attack2",
+      "projecty_mutants:chimera/attack3",
+      "projecty_mutants:chimera/attack4"
+    ]
+  },
+  "pseudogigant.idle": {
+    "sounds": [
+      "projecty_mutants:pseudogigant/idle1",
+      "projecty_mutants:pseudogigant/idle2"
+    ]
+  },
+  "pseudogigant.pain": {
+    "sounds": [
+      "projecty_mutants:pseudogigant/pain1",
+      "projecty_mutants:pseudogigant/pain2",
+      "projecty_mutants:pseudogigant/pain3"
+    ]
+  },
+  "pseudogigant.death": {
+    "sounds": [
+      "projecty_mutants:pseudogigant/death1",
+      "projecty_mutants:pseudogigant/death2"
+    ]
+  },
+  "pseudogigant.attack": {
+    "sounds": [
+      "projecty_mutants:pseudogigant/attack1",
+      "projecty_mutants:pseudogigant/attack2"
+    ]
+  },
+  "tushkan.idle": {
+    "sounds": [
+      "projecty_mutants:tushkan/idle1",
+      "projecty_mutants:tushkan/idle2",
+      "projecty_mutants:tushkan/idle3",
+      "projecty_mutants:tushkan/idle4"
+    ]
+  },
+  "tushkan.pain": {
+    "sounds": [
+      "projecty_mutants:tushkan/pain1",
+      "projecty_mutants:tushkan/pain2",
+      "projecty_mutants:tushkan/pain3",
+      "projecty_mutants:tushkan/pain4",
+      "projecty_mutants:tushkan/pain5",
+      "projecty_mutants:tushkan/pain6"
+    ]
+  },
+  "tushkan.death": {
+    "sounds": [
+      "projecty_mutants:tushkan/death1",
+      "projecty_mutants:tushkan/death2",
+      "projecty_mutants:tushkan/death3"
+    ]
+  },
+  "tushkan.attack": {
+    "sounds": [
+      "projecty_mutants:tushkan/attack1",
+      "projecty_mutants:tushkan/attack2"
+    ]
+  },
+  "cat.idle": {
+    "sounds": [
+      "projecty_mutants:cat/idle1",
+      "projecty_mutants:cat/idle2",
+      "projecty_mutants:cat/idle3",
+      "projecty_mutants:cat/idle_1",
+      "projecty_mutants:cat/idle_2"
+    ]
+  },
+  "cat.pain": {
+    "sounds": [
+      "projecty_mutants:cat/pain1",
+      "projecty_mutants:cat/pain2",
+      "projecty_mutants:cat/pain3",
+      "projecty_mutants:cat/pain4"
+    ]
+  },
+  "cat.death": {
+    "sounds": [
+      "projecty_mutants:cat/death1",
+      "projecty_mutants:cat/death2",
+      "projecty_mutants:cat/death3"
+    ]
+  },
+  "cat.attack": {
+    "sounds": [
+      "projecty_mutants:cat/attack1",
+      "projecty_mutants:cat/attack1_",
+      "projecty_mutants:cat/attack2",
+      "projecty_mutants:cat/attack2_",
+      "projecty_mutants:cat/attack_1",
+      "projecty_mutants:cat/attack_2"
+    ]
+  }
+}

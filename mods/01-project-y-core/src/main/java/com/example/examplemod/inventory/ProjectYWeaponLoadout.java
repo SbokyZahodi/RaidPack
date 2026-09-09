@@ -6,21 +6,29 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Equipable;
 
 import java.util.UUID;
 
 /**
- * The two dedicated weapon slots shown by the Project Y equipment screen.
- * Their contents are stored in the player's server-side persistent data so
- * they are not tied to arbitrary hotbar indices.
+ * The dedicated active slots shown by the Project Y equipment screen: two
+ * weapon slots plus seven quick slots for any hand-held item. Their contents
+ * are stored in the player's server-side persistent data so they are not tied
+ * to arbitrary hotbar indices. Every slot draws its stack into the main hand
+ * through the same move semantics.
  */
 public final class ProjectYWeaponLoadout implements Container {
-    public static final int SLOT_COUNT = 2;
+    public static final int SLOT_COUNT = 9;
+    /** The first two slots are the dedicated weapon equipment cards. */
+    public static final int WEAPON_SLOT_COUNT = 2;
     public static final int PRIMARY_SLOT = 0;
     public static final int SECONDARY_SLOT = 1;
+    /** Slots from this index on accept any item, not just TaCZ weapons. */
+    public static final int QUICK_SLOT_START = WEAPON_SLOT_COUNT;
 
     private static final String DATA_KEY = "project_y_weapon_loadout";
     private static final String SLOT_PREFIX = "slot_";
@@ -29,7 +37,7 @@ public final class ProjectYWeaponLoadout implements Container {
     private static final String ACTIVE_TOKEN_KEY = "active_token";
     private static final String ACTIVE_STACK_TOKEN_KEY = "project_y_active_weapon";
     private static final String STORAGE_VERSION_KEY = "storage_version";
-    private static final int STORAGE_VERSION = 4;
+    private static final int STORAGE_VERSION = 5;
 
     private final Player player;
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
@@ -57,7 +65,7 @@ public final class ProjectYWeaponLoadout implements Container {
     public static ProjectYWeaponLoadout read(Player player, FriendlyByteBuf buffer) {
         ProjectYWeaponLoadout loadout = new ProjectYWeaponLoadout(player, false);
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
-            loadout.items.set(slot, sanitize(buffer.readItem()));
+            loadout.items.set(slot, sanitizeFor(slot, buffer.readItem()));
         }
         loadout.activeSlot = normalizeSlot(buffer.readByte());
         return loadout;
@@ -72,6 +80,38 @@ public final class ProjectYWeaponLoadout implements Container {
 
     public static boolean isTaCZWeapon(ItemStack stack) {
         return !stack.isEmpty() && stack.getItem() instanceof IGun;
+    }
+
+    /** True for the two dedicated weapon equipment cards. */
+    public static boolean isWeaponSlot(int loadoutSlot) {
+        return loadoutSlot >= PRIMARY_SLOT && loadoutSlot < WEAPON_SLOT_COUNT;
+    }
+
+    /** True when every loadout index belongs to the active-slot bar. */
+    public static boolean isValidSlot(int loadoutSlot) {
+        return loadoutSlot >= 0 && loadoutSlot < SLOT_COUNT;
+    }
+
+    /**
+     * What a loadout slot accepts: weapon slots only take TaCZ guns, quick
+     * slots take any hand-held item except weapons and armor, which belong to
+     * their dedicated equipment cards.
+     */
+    public static boolean accepts(int loadoutSlot, ItemStack stack) {
+        if (!isValidSlot(loadoutSlot) || stack.isEmpty()) {
+            return false;
+        }
+        if (isWeaponSlot(loadoutSlot)) {
+            return isTaCZWeapon(stack);
+        }
+        return !isTaCZWeapon(stack) && !isArmor(stack);
+    }
+
+    /** Armor pieces: everything wearable in a humanoid armor slot. */
+    public static boolean isArmor(ItemStack stack) {
+        Equipable equipable = Equipable.get(stack);
+        return equipable != null
+                && equipable.getEquipmentSlot().getType() == EquipmentSlot.Type.ARMOR;
     }
 
     public int getActiveSlot() {
@@ -103,26 +143,41 @@ public final class ProjectYWeaponLoadout implements Container {
     }
 
     /**
-     * Transfers exactly one weapon stack between a dedicated slot and the
-     * selected Minecraft hand slot. The dedicated slot is empty while that
-     * weapon is active, so there can never be a source copy and a hand copy at
+     * Transfers exactly one active-slot stack between its dedicated slot and
+     * the selected Minecraft hand slot. The dedicated slot is empty while that
+     * item is active, so there can never be a source copy and a hand copy at
      * the same time.
      */
     public boolean drawToMainHand(Player player, int slot) {
-        if (slot < 0 || slot >= SLOT_COUNT) {
-            return false;
+        boolean drawn = drawToMainHandInternal(player, slot);
+        // The hand cell (Inventory.selected) can drift apart between the
+        // client and the server: vanilla only pushes it lazily before its own
+        // interaction packets, which DrawWeaponPacket never triggers. Without
+        // this push the first key press can repair the state server-side
+        // while the hand keeps rendering a neighbouring backpack cell.
+        if (!player.level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            serverPlayer.connection.send(
+                    new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(
+                            serverPlayer.getInventory().selected));
         }
+        return drawn;
+    }
 
+    private boolean drawToMainHandInternal(Player player, int slot) {
         Inventory inventory = player.getInventory();
-        int selectedSlot = inventory.selected;
+        // The vanilla hotbar selection is an implementation detail: both sides
+        // pin it to the first hand cell, so the drawn stack and the rendered
+        // hand can never disagree about which cell is the hand.
+        inventory.selected = 0;
+        int selectedSlot = 0;
 
         // Pressing the active weapon's key again only makes sure it is in the
         // selected hand slot. It must not create another ItemStack.
         if (activeSlot == slot) {
             ItemStack active = activeStackInInventory(inventory);
             if (!active.isEmpty()) {
-                int activeInventoryIndex = this.activeInventorySlot;
-                if (activeInventoryIndex != selectedSlot) {
+                int activeInventoryIndex = findActiveCell(inventory);
+                if (activeInventoryIndex >= 0 && activeInventoryIndex != selectedSlot) {
                     ItemStack current = inventory.getItem(selectedSlot);
                     if (!current.isEmpty() && !parkInInventory(inventory, current.copy())) {
                         return false;
@@ -130,6 +185,12 @@ public final class ProjectYWeaponLoadout implements Container {
                     inventory.setItem(activeInventoryIndex, ItemStack.EMPTY);
                     inventory.setItem(selectedSlot, active);
                     this.activeInventorySlot = selectedSlot;
+                    setChanged();
+                } else if (activeInventoryIndex >= 0
+                        && activeInventoryIndex != this.activeInventorySlot) {
+                    // The stack moved to another cell; repair the tracking so
+                    // the HUD and the guards follow the real location.
+                    this.activeInventorySlot = activeInventoryIndex;
                     setChanged();
                 }
                 return true;
@@ -146,16 +207,17 @@ public final class ProjectYWeaponLoadout implements Container {
 
         int previousActiveSlot = activeSlot;
         ItemStack previousActive = activeStackInInventory(inventory);
-        int previousActiveInventorySlot = activeInventorySlot;
+        int previousActiveCell = previousActive.isEmpty() ? -1 : findActiveCell(inventory);
         ItemStack current = inventory.getItem(selectedSlot);
 
         if (!previousActive.isEmpty()) {
             // Persist the exact live stack (ammo, attachments and durability)
-            // before taking the next weapon out of its dedicated slot.
-            if (previousActiveInventorySlot == selectedSlot) {
+            // before taking the next weapon out of its dedicated slot. The
+            // cell is always emptied, even when it is the hand cell itself,
+            // otherwise a failed draw would leave a duplicate behind.
+            inventory.setItem(previousActiveCell, ItemStack.EMPTY);
+            if (previousActiveCell == selectedSlot) {
                 current = ItemStack.EMPTY;
-            } else {
-                inventory.setItem(previousActiveInventorySlot, ItemStack.EMPTY);
             }
             clearActiveMarker(previousActive);
             setItem(previousActiveSlot, previousActive);
@@ -166,25 +228,29 @@ public final class ProjectYWeaponLoadout implements Container {
 
         ItemStack stored = getItem(slot);
         if (stored.isEmpty()) {
-            if (!previousActive.isEmpty()) {
-                setItem(previousActiveSlot, ItemStack.EMPTY);
-                markActive(previousActive);
-                inventory.setItem(previousActiveInventorySlot, previousActive);
-                activeSlot = previousActiveSlot;
-                activeInventorySlot = previousActiveInventorySlot;
-                setChanged();
+            // An empty active slot is a valid selection: the drawn item stays
+            // stowed in its card (done above) and the hand is emptied, so
+            // crates, doors and other world interaction work without a held
+            // item. If the hand cell cannot be emptied, the previous active
+            // stack is drawn back instead.
+            if (!current.isEmpty()) {
+                if (!parkInInventory(inventory, current.copy())) {
+                    if (!previousActive.isEmpty()) {
+                        returnActiveToHand(inventory, previousActiveSlot,
+                                previousActive, previousActiveCell);
+                    }
+                    return false;
+                }
+                inventory.setItem(selectedSlot, ItemStack.EMPTY);
             }
-            return false;
+            setChanged();
+            return true;
         }
 
         if (!current.isEmpty() && !parkInInventory(inventory, current.copy())) {
             if (!previousActive.isEmpty()) {
-                setItem(previousActiveSlot, ItemStack.EMPTY);
-                markActive(previousActive);
-                inventory.setItem(previousActiveInventorySlot, previousActive);
-                activeSlot = previousActiveSlot;
-                activeInventorySlot = previousActiveInventorySlot;
-                setChanged();
+                returnActiveToHand(inventory, previousActiveSlot,
+                        previousActive, previousActiveCell);
             }
             return false;
         }
@@ -200,6 +266,17 @@ public final class ProjectYWeaponLoadout implements Container {
         return true;
     }
 
+    /** Puts a just-stowed active stack back into its inventory cell. */
+    private void returnActiveToHand(Inventory inventory, int previousActiveSlot,
+                                    ItemStack previousActive, int previousActiveCell) {
+        setItem(previousActiveSlot, ItemStack.EMPTY);
+        markActive(previousActive);
+        inventory.setItem(previousActiveCell, previousActive);
+        activeSlot = previousActiveSlot;
+        activeInventorySlot = previousActiveCell;
+        setChanged();
+    }
+
     /** Removes the one active weapon for the custom menu's cursor. */
     public ItemStack takeForMenu(Player player, int slot) {
         if (slot < 0 || slot >= SLOT_COUNT) {
@@ -209,7 +286,7 @@ public final class ProjectYWeaponLoadout implements Container {
             Inventory inventory = player.getInventory();
             ItemStack active = activeStackInInventory(inventory);
             if (!active.isEmpty()) {
-                inventory.setItem(activeInventorySlot, ItemStack.EMPTY);
+                inventory.setItem(findActiveCell(inventory), ItemStack.EMPTY);
                 clearActiveMarker(active);
             }
             activeSlot = -1;
@@ -229,7 +306,7 @@ public final class ProjectYWeaponLoadout implements Container {
      */
     public ItemStack swapActiveForMenu(Player player, int slot, ItemStack replacement) {
         if (slot < 0 || slot >= SLOT_COUNT || activeSlot != slot
-                || !isTaCZWeapon(replacement)) {
+                || !accepts(slot, replacement)) {
             return ItemStack.EMPTY;
         }
         Inventory inventory = player.getInventory();
@@ -245,7 +322,7 @@ public final class ProjectYWeaponLoadout implements Container {
         clearActiveMarker(active);
         ItemStack liveReplacement = replacement.copy();
         markActive(liveReplacement);
-        inventory.setItem(activeInventorySlot, liveReplacement);
+        inventory.setItem(findActiveCell(inventory), liveReplacement);
         setChanged();
         return active;
     }
@@ -310,7 +387,7 @@ public final class ProjectYWeaponLoadout implements Container {
         if (slot < 0 || slot >= SLOT_COUNT) {
             return;
         }
-        ItemStack sanitized = sanitize(stack);
+        ItemStack sanitized = sanitizeFor(slot, stack);
         items.set(slot, sanitized);
         if (activeSlot == slot && sanitized.isEmpty()) {
             activeSlot = -1;
@@ -349,7 +426,7 @@ public final class ProjectYWeaponLoadout implements Container {
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             String key = SLOT_PREFIX + slot;
             if (stored.contains(key, Tag.TAG_COMPOUND)) {
-                items.set(slot, sanitize(ItemStack.of(stored.getCompound(key))));
+                items.set(slot, sanitizeFor(slot, ItemStack.of(stored.getCompound(key))));
             }
         }
         activeSlot = stored.contains(ACTIVE_SLOT_KEY, Tag.TAG_BYTE)
@@ -492,18 +569,36 @@ public final class ProjectYWeaponLoadout implements Container {
     }
 
     private ItemStack activeStackInInventory(Inventory inventory) {
-        if (activeSlot < 0) {
-            return ItemStack.EMPTY;
+        int cell = findActiveCell(inventory);
+        return cell >= 0 ? inventory.getItem(cell).copy() : ItemStack.EMPTY;
+    }
+
+    /**
+     * Locates the drawn stack by its token. The tracked cell is only a hint:
+     * if the stack moved to another inventory cell (parking, guards, menu
+     * clicks), the scan still finds it, so one draw can never desync from the
+     * visible hand.
+     */
+    private int findActiveCell(Inventory inventory) {
+        if (activeSlot < 0 || activeToken.isEmpty()) {
+            return -1;
         }
-        if (activeInventorySlot >= 0
-                && activeInventorySlot < Inventory.getSelectionSize() + 27) {
-            ItemStack candidate = inventory.getItem(activeInventorySlot);
-            if (isTaCZWeapon(candidate) && !activeToken.isEmpty()
-                    && activeToken.equals(candidate.getOrCreateTag().getString(ACTIVE_STACK_TOKEN_KEY))) {
-                return candidate.copy();
+        int size = Inventory.getSelectionSize() + 27;
+        if (activeInventorySlot >= 0 && activeInventorySlot < size
+                && hasActiveToken(inventory.getItem(activeInventorySlot))) {
+            return activeInventorySlot;
+        }
+        for (int cell = 0; cell < size; cell++) {
+            if (hasActiveToken(inventory.getItem(cell))) {
+                return cell;
             }
         }
-        return ItemStack.EMPTY;
+        return -1;
+    }
+
+    private boolean hasActiveToken(ItemStack stack) {
+        return !stack.isEmpty() && activeToken.equals(stack.getOrCreateTag()
+                .getString(ACTIVE_STACK_TOKEN_KEY));
     }
 
     private static int normalizeSlot(int slot) {
@@ -531,7 +626,18 @@ public final class ProjectYWeaponLoadout implements Container {
         }
     }
 
-    private static ItemStack sanitize(ItemStack stack) {
-        return isTaCZWeapon(stack) ? stack.copy() : ItemStack.EMPTY;
+    /**
+     * Slot-aware storage filter. Weapon slots keep only guns; quick slots
+     * keep whatever they already hold — accepts() gates new placements, so
+     * items stored before a restriction change are never deleted on load.
+     */
+    private static ItemStack sanitizeFor(int slot, ItemStack stack) {
+        if (!isValidSlot(slot) || stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        if (isWeaponSlot(slot) && !isTaCZWeapon(stack)) {
+            return ItemStack.EMPTY;
+        }
+        return stack.copy();
     }
 }

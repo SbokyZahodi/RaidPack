@@ -26,8 +26,7 @@ public record StartPdaTaskPacket(String taskId) {
                 ProjectYQuestDirector.TaskResult result =
                         ProjectYQuestDirector.start(player, packet.taskId());
                 if (!result.ok()) {
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                            "[Project Y] " + result.message()));
+                    ProjectYNotifications.notify(player, result.message());
                 }
             });
         }

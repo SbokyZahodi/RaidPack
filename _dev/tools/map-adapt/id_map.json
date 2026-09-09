@@ -1,0 +1,642 @@
+{
+ "model_blocks": {
+  "3234": {
+   "name": "el_stolb_wood",
+   "collided": false,
+   "cfg": "analoi_base.cfg"
+  },
+  "3303": {
+   "name": "bed_01_matras_2",
+   "collided": true,
+   "cfg": "bed_01_matras_2.cfg"
+  },
+  "3304": {
+   "name": "bed_01_matras_3",
+   "collided": true,
+   "cfg": "bed_01_matras_3.cfg"
+  },
+  "3305": {
+   "name": "bed_02",
+   "collided": true,
+   "cfg": "bed_02.cfg"
+  },
+  "3306": {
+   "name": "bed_village_04",
+   "collided": true,
+   "cfg": "bed_village_04.cfg"
+  },
+  "3335": {
+   "name": "bridge2",
+   "collided": false,
+   "cfg": "bridge2.cfg"
+  },
+  "3336": {
+   "name": "bridge3",
+   "collided": false,
+   "cfg": "bridge3.cfg"
+  },
+  "3235": {
+   "name": "el_stolb_wood_l",
+   "collided": false,
+   "cfg": "box_pig_new_content.cfg"
+  },
+  "3237": {
+   "name": "lamppost_01",
+   "collided": false,
+   "cfg": "box_wood_close.cfg"
+  },
+  "3316": {
+   "name": "cash_register_1",
+   "collided": false,
+   "cfg": "cash_register_1.cfg"
+  },
+  "3238": {
+   "name": "barrik",
+   "collided": true,
+   "cfg": "chasi_close.cfg"
+  },
+  "3239": {
+   "name": "piano",
+   "collided": true,
+   "cfg": "chasi_open.cfg"
+  },
+  "3255": {
+   "name": "dek_gara",
+   "collided": false,
+   "cfg": "dek_gara.cfg"
+  },
+  "3256": {
+   "name": "dek_garb",
+   "collided": false,
+   "cfg": "dek_garb.cfg"
+  },
+  "3257": {
+   "name": "dek_lampa",
+   "collided": false,
+   "cfg": "dek_lampa.cfg"
+  },
+  "3258": {
+   "name": "dek_lampb",
+   "collided": false,
+   "cfg": "dek_lampb.cfg"
+  },
+  "3259": {
+   "name": "dek_priba",
+   "collided": true,
+   "cfg": "dek_priba.cfg"
+  },
+  "3260": {
+   "name": "dek_pribb",
+   "collided": true,
+   "cfg": "dek_pribb.cfg"
+  },
+  "3265": {
+   "name": "dek_stol",
+   "collided": true,
+   "cfg": "dek_stol.cfg"
+  },
+  "3266": {
+   "name": "dek_stola",
+   "collided": true,
+   "cfg": "dek_stola.cfg"
+  },
+  "3267": {
+   "name": "dek_stolb",
+   "collided": true,
+   "cfg": "dek_stolc.cfg"
+  },
+  "3268": {
+   "name": "dek_stula",
+   "collided": true,
+   "cfg": "dek_stula.cfg"
+  },
+  "3269": {
+   "name": "dek_stulb",
+   "collided": true,
+   "cfg": "dek_stulb.cfg"
+  },
+  "3263": {
+   "name": "divan",
+   "collided": true,
+   "cfg": "divan.cfg"
+  },
+  "3307": {
+   "name": "divan_01",
+   "collided": true,
+   "cfg": "divan_01.cfg"
+  },
+  "3301": {
+   "name": "electrichka_1",
+   "collided": false,
+   "cfg": "electrichka_1.cfg"
+  },
+  "3302": {
+   "name": "electrovoz_1",
+   "collided": false,
+   "cfg": "electrovoz_1.cfg"
+  },
+  "3333": {
+   "name": "fence_fallen",
+   "collided": false,
+   "cfg": "rupor.cfg"
+  },
+  "3341": {
+   "name": "fishers_lodka_1",
+   "collided": false,
+   "cfg": "fishers_lodka_1.cfg"
+  },
+  "3342": {
+   "name": "fishers_lodka_2",
+   "collided": false,
+   "cfg": "fishers_lodka_2.cfg"
+  },
+  "3321": {
+   "name": "freezer",
+   "collided": true,
+   "cfg": "freezer.cfg"
+  },
+  "3240": {
+   "name": "bin",
+   "collided": true,
+   "cfg": "garbage_01.cfg"
+  },
+  "3241": {
+   "name": "fence",
+   "collided": true,
+   "cfg": "garbage_03.cfg"
+  },
+  "3243": {
+   "name": "garbage_ground_04",
+   "collided": false,
+   "cfg": "garbage_ground_04.cfg"
+  },
+  "3322": {
+   "name": "gaz_plita",
+   "collided": true,
+   "cfg": "gaz_plita.cfg"
+  },
+  "3323": {
+   "name": "gaz_plita_small",
+   "collided": false,
+   "cfg": "gaz_plita_small.cfg"
+  },
+  "3261": {
+   "name": "generator",
+   "collided": true,
+   "cfg": "generator.cfg"
+  },
+  "3242": {
+   "name": "fence_corner",
+   "collided": true,
+   "cfg": "ikona_1.cfg"
+  },
+  "3254": {
+   "name": "ikoni",
+   "collided": false,
+   "cfg": "ikoni.cfg"
+  },
+  "3344": {
+   "name": "kamish",
+   "collided": false,
+   "cfg": "kamish.cfg"
+  },
+  "3343": {
+   "name": "kamish1",
+   "collided": false,
+   "cfg": "kamish1.cfg"
+  },
+  "3345": {
+   "name": "kamish_2",
+   "collided": false,
+   "cfg": "kamish_2.cfg"
+  },
+  "3346": {
+   "name": "kamish_3",
+   "collided": false,
+   "cfg": "kamish_3.cfg"
+  },
+  "3324": {
+   "name": "kitchen_kastrula",
+   "collided": false,
+   "cfg": "kitchen_kastrula.cfg"
+  },
+  "3325": {
+   "name": "kitchen_krujka",
+   "collided": false,
+   "cfg": "kitchen_krujka.cfg"
+  },
+  "3326": {
+   "name": "kitchen_miska",
+   "collided": false,
+   "cfg": "kitchen_miska.cfg"
+  },
+  "3327": {
+   "name": "kitchen_tarelka1",
+   "collided": false,
+   "cfg": "kitchen_tarelka1.cfg"
+  },
+  "3328": {
+   "name": "kitchen_tarelka2",
+   "collided": false,
+   "cfg": "kitchen_tarelka2.cfg"
+  },
+  "3330": {
+   "name": "komp_monitor",
+   "collided": true,
+   "cfg": "komp_monitor.cfg"
+  },
+  "3329": {
+   "name": "komp_m_k_b",
+   "collided": true,
+   "cfg": "komp_m_k_b.cfg"
+  },
+  "3320": {
+   "name": "konteyner_small_03",
+   "collided": true,
+   "cfg": "konteyner_small_03.cfg"
+  },
+  "3253": {
+   "name": "kover",
+   "collided": false,
+   "cfg": "kover.cfg"
+  },
+  "3248": {
+   "name": "kust",
+   "collided": false,
+   "cfg": "kust.cfg"
+  },
+  "3249": {
+   "name": "kust2",
+   "collided": false,
+   "cfg": "kust2.cfg"
+  },
+  "3250": {
+   "name": "kust3",
+   "collided": false,
+   "cfg": "kust3.cfg"
+  },
+  "3339": {
+   "name": "lep",
+   "collided": false,
+   "cfg": "lep.cfg"
+  },
+  "3308": {
+   "name": "matras_01",
+   "collided": false,
+   "cfg": "matras_01.cfg"
+  },
+  "3309": {
+   "name": "matras_02",
+   "collided": false,
+   "cfg": "matras_02.cfg"
+  },
+  "3310": {
+   "name": "matras_03",
+   "collided": false,
+   "cfg": "matras_03.cfg"
+  },
+  "3337": {
+   "name": "mostik_2",
+   "collided": false,
+   "cfg": "mostik_2.cfg"
+  },
+  "3338": {
+   "name": "mostik_2_2",
+   "collided": false,
+   "cfg": "mostik_2_2.cfg"
+  },
+  "3331": {
+   "name": "notebook",
+   "collided": false,
+   "cfg": "notebook.cfg"
+  },
+  "3332": {
+   "name": "priemnik_gorizont",
+   "collided": false,
+   "cfg": "priemnik_gorizont.cfg"
+  },
+  "3340": {
+   "name": "prop_roadblock1",
+   "collided": true,
+   "cfg": "prop_roadblock1.cfg"
+  },
+  "3319": {
+   "name": "prop_bag_1",
+   "collided": true,
+   "cfg": "tomb_3.cfg"
+  },
+  "3318": {
+   "name": "prop_bag_2",
+   "collided": true,
+   "cfg": "tomb_5.cfg"
+  },
+  "3311": {
+   "name": "train_vagon_cisterna",
+   "collided": false,
+   "cfg": "train_vagon_cisterna.cfg"
+  },
+  "3312": {
+   "name": "train_vagon_zerno",
+   "collided": false,
+   "cfg": "train_vagon_zerno.cfg"
+  },
+  "3251": {
+   "name": "uazold",
+   "collided": false,
+   "cfg": "uazold.cfg"
+  },
+  "3262": {
+   "name": "uaz_1",
+   "collided": false,
+   "cfg": "uaz_1.cfg"
+  },
+  "3270": {
+   "name": "veh_avtobus_gaz",
+   "collided": false,
+   "cfg": "veh_avtobus_gaz.cfg"
+  },
+  "3271": {
+   "name": "veh_avtobus_laz",
+   "collided": false,
+   "cfg": "veh_avtobus_laz.cfg"
+  },
+  "3272": {
+   "name": "veh_btr_br",
+   "collided": false,
+   "cfg": "veh_btr_br.cfg"
+  },
+  "3273": {
+   "name": "veh_buldozer",
+   "collided": false,
+   "cfg": "veh_buldozer.cfg"
+  },
+  "3313": {
+   "name": "veh_diesel_2",
+   "collided": false,
+   "cfg": "veh_diesel_2.cfg"
+  },
+  "3274": {
+   "name": "veh_ekskavator",
+   "collided": false,
+   "cfg": "veh_ekskavator.cfg"
+  },
+  "3275": {
+   "name": "veh_gaz66",
+   "collided": false,
+   "cfg": "veh_gaz66.cfg"
+  },
+  "3276": {
+   "name": "veh_kamaz_u_br",
+   "collided": false,
+   "cfg": "veh_kamaz_u_br.cfg"
+  },
+  "3277": {
+   "name": "veh_kamaz_u_br2",
+   "collided": false,
+   "cfg": "veh_kamaz_u_br2.cfg"
+  },
+  "3278": {
+   "name": "veh_kuchnya",
+   "collided": false,
+   "cfg": "veh_kuchnya.cfg"
+  },
+  "3299": {
+   "name": "veh_mi6",
+   "collided": false,
+   "cfg": "veh_mi6.cfg"
+  },
+  "3300": {
+   "name": "veh_mi6_2",
+   "collided": false,
+   "cfg": "veh_mi6_2.cfg"
+  },
+  "3279": {
+   "name": "veh_molokovoz",
+   "collided": false,
+   "cfg": "veh_molokovoz.cfg"
+  },
+  "3280": {
+   "name": "veh_molokovoz_bochka_pricep",
+   "collided": false,
+   "cfg": "veh_molokovoz_bochka_pricep.cfg"
+  },
+  "3281": {
+   "name": "veh_moskvitch",
+   "collided": false,
+   "cfg": "veh_moskvitch.cfg"
+  },
+  "3282": {
+   "name": "veh_moskvitch_2",
+   "collided": false,
+   "cfg": "veh_moskvitch_2.cfg"
+  },
+  "3283": {
+   "name": "veh_niva",
+   "collided": false,
+   "cfg": "veh_niva.cfg"
+  },
+  "3285": {
+   "name": "bottles",
+   "collided": false,
+   "cfg": "veh_niva_2.cfg"
+  },
+  "3286": {
+   "name": "veh_niva_3",
+   "collided": false,
+   "cfg": "veh_niva_3.cfg"
+  },
+  "3287": {
+   "name": "veh_spyaircraft",
+   "collided": false,
+   "cfg": "veh_spyaircraft.cfg"
+  },
+  "3288": {
+   "name": "veh_tanchik",
+   "collided": false,
+   "cfg": "veh_tanchik.cfg"
+  },
+  "3289": {
+   "name": "veh_tanchik_2",
+   "collided": false,
+   "cfg": "veh_tanchik_2.cfg"
+  },
+  "3314": {
+   "name": "veh_train_diesel",
+   "collided": false,
+   "cfg": "veh_train_diesel.cfg"
+  },
+  "3290": {
+   "name": "veh_traktor",
+   "collided": false,
+   "cfg": "veh_traktor.cfg"
+  },
+  "3291": {
+   "name": "veh_traktor_2",
+   "collided": false,
+   "cfg": "veh_traktor_2.cfg"
+  },
+  "3292": {
+   "name": "veh_traktor_3",
+   "collided": false,
+   "cfg": "veh_traktor_3.cfg"
+  },
+  "3315": {
+   "name": "prop_bag_3",
+   "collided": true,
+   "cfg": "veh_vagoni_1.cfg"
+  },
+  "3293": {
+   "name": "veh_zaz968",
+   "collided": false,
+   "cfg": "veh_zaz968.cfg"
+  },
+  "3294": {
+   "name": "veh_zaz968_2",
+   "collided": false,
+   "cfg": "veh_zaz968_2.cfg"
+  },
+  "3295": {
+   "name": "veh_zil",
+   "collided": false,
+   "cfg": "veh_zil.cfg"
+  },
+  "3296": {
+   "name": "veh_zil_2",
+   "collided": false,
+   "cfg": "veh_zil_2.cfg"
+  },
+  "3297": {
+   "name": "veh_zil_3",
+   "collided": false,
+   "cfg": "veh_zil_3.cfg"
+  },
+  "3298": {
+   "name": "veh_zil_fire",
+   "collided": false,
+   "cfg": "veh_zil_fire.cfg"
+  },
+  "3334": {
+   "name": "ventilator_01",
+   "collided": false,
+   "cfg": "ventilator_01.cfg"
+  },
+  "3317": {
+   "name": "vesy_1",
+   "collided": false,
+   "cfg": "vesy_1.cfg"
+  },
+  "3264": {
+   "name": "fence_broken",
+   "collided": true,
+   "cfg": "wood_doski.cfg"
+  }
+ },
+ "blocks_list_order": [
+  "analoi_base",
+  "box_pig_new_content",
+  "box_wood_close",
+  "chasi_close",
+  "chasi_open",
+  "garbage_01",
+  "garbage_03",
+  "garbage_ground_04",
+  "ikona_1",
+  "kust",
+  "kust2",
+  "kust3",
+  "uazold",
+  "kover",
+  "ikoni",
+  "dek_gara",
+  "dek_garb",
+  "dek_lampa",
+  "dek_lampb",
+  "dek_priba",
+  "dek_pribb",
+  "generator",
+  "uaz_1",
+  "divan",
+  "wood_doski",
+  "dek_stol",
+  "dek_stola",
+  "dek_stolc",
+  "dek_stula",
+  "dek_stulb",
+  "veh_avtobus_gaz",
+  "veh_avtobus_laz",
+  "veh_btr_br",
+  "veh_buldozer",
+  "veh_ekskavator",
+  "veh_gaz66",
+  "veh_kamaz_u_br",
+  "veh_kamaz_u_br2",
+  "veh_kuchnya",
+  "veh_molokovoz",
+  "veh_molokovoz_bochka_pricep",
+  "veh_moskvitch",
+  "veh_moskvitch_2",
+  "veh_niva",
+  "veh_niva_2",
+  "veh_niva_3",
+  "veh_spyaircraft",
+  "veh_tanchik",
+  "veh_tanchik_2",
+  "veh_traktor",
+  "veh_traktor_2",
+  "veh_traktor_3",
+  "veh_zaz968",
+  "veh_zaz968_2",
+  "veh_zil",
+  "veh_zil_2",
+  "veh_zil_3",
+  "veh_zil_fire",
+  "veh_mi6",
+  "veh_mi6_2",
+  "electrichka_1",
+  "electrovoz_1",
+  "bed_01_matras_2",
+  "bed_01_matras_3",
+  "bed_02",
+  "bed_village_04",
+  "divan_01",
+  "matras_01",
+  "matras_02",
+  "matras_03",
+  "train_vagon_cisterna",
+  "train_vagon_zerno",
+  "veh_diesel_2",
+  "veh_train_diesel",
+  "veh_vagoni_1",
+  "cash_register_1",
+  "vesy_1",
+  "tomb_5",
+  "tomb_3",
+  "konteyner_small_03",
+  "freezer",
+  "gaz_plita",
+  "gaz_plita_small",
+  "kitchen_kastrula",
+  "kitchen_krujka",
+  "kitchen_miska",
+  "kitchen_tarelka1",
+  "kitchen_tarelka2",
+  "komp_m_k_b",
+  "komp_monitor",
+  "notebook",
+  "priemnik_gorizont",
+  "rupor",
+  "ventilator_01",
+  "bridge2",
+  "bridge3",
+  "mostik_2",
+  "mostik_2_2",
+  "lep",
+  "prop_roadblock1",
+  "fishers_lodka_1",
+  "fishers_lodka_2",
+  "kamish1",
+  "kamish",
+  "kamish_2",
+  "kamish_3"
+ ]
+}

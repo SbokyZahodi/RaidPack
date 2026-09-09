@@ -3,10 +3,12 @@ package com.example.examplemod.pda;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.LootBackpackEntity;
 import com.example.examplemod.ai.RaidSquadDirector;
+import com.example.examplemod.ai.trade.InformantEntity;
 import com.example.examplemod.extraction.AgropromRaid;
+import com.example.examplemod.inventory.ProjectYPickupRelay;
+import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -16,7 +18,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -61,6 +62,9 @@ public final class ProjectYQuestDirector {
     private static final long TERRITORY_CHECK_TICKS = 10L * 20L;
     private static final int TERRITORY_TARGET_RADIUS = 6;
     private static final int RANDOM_POSITION_ATTEMPTS = 256;
+    private static final int SPAWN_FLATNESS_TOLERANCE = 2;
+    private static final long INFORMANT_SWEEP_TICKS = 100L;
+    private static long informantSweepCounter;
 
     private ProjectYQuestDirector() {
     }
@@ -93,13 +97,11 @@ public final class ProjectYQuestDirector {
         if (ZoneRegionStore.get(level).find(AgropromRaid.RAID_BOUNDARY_ID).isEmpty()) {
             return TaskResult.failure("Не найдена граница рейда. Выполните /projecty zones import.");
         }
-        BlockPos target = randomPositionInRaid(level);
-        if (target == null) {
-            return TaskResult.failure("Не удалось выбрать случайную зону задания внутри raid_boundary.");
-        }
 
         CompoundTag data = new CompoundTag();
-        saveTargetPosition(data, target);
+        // The exact objective point is issued when the raid starts; before
+        // that the PDA only shows the accepted task without a map marker.
+        data.putString(TARGET_KEY, "будет выдана при выходе в рейд");
         data.putInt(PROGRESS_KEY, 0);
         data.putInt(REQUIRED_KEY, requiredTicks(task.type()));
         data.putInt(REMAINING_KEY, task.type() == ProjectYPdaCatalog.Type.SQUAD_HUNT ? 3 : 0);
@@ -107,10 +109,8 @@ public final class ProjectYQuestDirector {
         data.put(ENTITY_IDS_KEY, new ListTag());
         putTaskState(player, task.id(), data);
 
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] Задание принято: " + task.id()
-                        + ". Зона выполнения отмечена на карте JourneyMap.")
-                .withStyle(ChatFormatting.GOLD));
+        ProjectYNotifications.notify(player, "Задание принято: " + task.id()
+                + ". Точка выполнения будет выдана при выходе в рейд.");
         ProjectYReputation.sync(player);
         return TaskResult.success();
     }
@@ -139,25 +139,19 @@ public final class ProjectYQuestDirector {
             }
             switch (task.type()) {
                 case TERRITORY_CHECK -> {
-                    BlockPos target = targetPosition(data);
-                    if (target == null) {
-                        target = randomPositionInRaid(level);
-                    }
+                    // Each raid issues a fresh validated objective point, so
+                    // the map marker always matches the field objective.
+                    BlockPos target = randomPositionInRaid(level);
                     if (target == null) {
                         failToStart(player, task.id(), "Не удалось выбрать зону проверки.");
                         continue;
                     }
                     saveTargetPosition(data, target);
-                    player.sendSystemMessage(Component.literal(
-                            "[Project Y] Цель: проверить точку " + formatTarget(target)
-                                    + ". Оставайтесь рядом 10 секунд.")
-                            .withStyle(ChatFormatting.YELLOW));
+                    ProjectYNotifications.notify(player, "Цель: проверить точку " + formatTarget(target)
+                            + ". Оставайтесь рядом 10 секунд.");
                 }
                 case SQUAD_HUNT -> {
-                    BlockPos target = targetPosition(data);
-                    if (target == null) {
-                        target = randomPositionInRaid(level);
-                    }
+                    BlockPos target = randomPositionInRaid(level);
                     if (target == null) {
                         failToStart(player, task.id(), "Не удалось выбрать зону охоты.");
                         continue;
@@ -173,15 +167,14 @@ public final class ProjectYQuestDirector {
                     data.putInt(REMAINING_KEY, result.memberIds().size());
                     data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
                     data.putString(TARGET_KEY, result.targetId());
-                    player.sendSystemMessage(Component.literal(
-                            "[Project Y] На карте замечен отряд. Уничтожьте всех: "
-                                    + result.memberIds().size() + " бойца.")
-                            .withStyle(ChatFormatting.RED));
+                    ProjectYNotifications.notify(player, "На карте замечен отряд. Уничтожьте всех: "
+                            + result.memberIds().size() + " бойца.");
                 }
                 case SUPPLY_DELIVERY -> {
-                    BlockPos spawn = targetPosition(data);
+                    BlockPos spawn = randomPositionInRaid(level);
                     if (spawn == null) {
-                        spawn = randomPositionInRaid(level);
+                        failToStart(player, task.id(), "Не удалось выбрать точку груза.");
+                        continue;
                     }
                     LootBackpackEntity backpack = spawnQuestBackpack(level, player, task.id(), spawn);
                     if (backpack == null) {
@@ -190,27 +183,24 @@ public final class ProjectYQuestDirector {
                     }
                     saveTargetPosition(data, spawn);
                     data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(backpack.getUUID())));
-                    player.sendSystemMessage(Component.literal(
-                            "[Project Y] Полевой рюкзак с грузом отмечен: " + formatTarget(spawn)
-                                    + ". Заберите его и вынесите в убежище.")
-                            .withStyle(ChatFormatting.YELLOW));
+                    ProjectYNotifications.notify(player, "Полевой рюкзак с грузом отмечен: " + formatTarget(spawn)
+                            + ". Заберите его и вынесите в убежище.");
                 }
                 case INFORMANT_EXTRACTION -> {
-                    BlockPos spawn = targetPosition(data);
+                    BlockPos spawn = randomPositionInRaid(level);
                     if (spawn == null) {
-                        spawn = randomPositionInRaid(level);
+                        failToStart(player, task.id(), "Не удалось выбрать точку информатора.");
+                        continue;
                     }
-                    Villager informant = spawnInformant(level, player, task.id(), spawn);
+                    InformantEntity informant = spawnInformant(level, player, task.id(), spawn);
                     if (informant == null) {
                         failToStart(player, task.id(), "Не удалось создать информатора.");
                         continue;
                     }
                     saveTargetPosition(data, spawn);
                     data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(informant.getUUID())));
-                    player.sendSystemMessage(Component.literal(
-                            "[Project Y] Информатор замечен в точке " + formatTarget(spawn)
-                                    + ". Подойдите и взаимодействуйте с ним.")
-                            .withStyle(ChatFormatting.YELLOW));
+                    ProjectYNotifications.notify(player, "Информатор замечен в точке " + formatTarget(spawn)
+                            + ". Подойдите и взаимодействуйте с ним.");
                 }
             }
             putTaskState(player, task.id(), data);
@@ -227,8 +217,7 @@ public final class ProjectYQuestDirector {
             cleanupEntities(player, taskState(player, taskId));
         }
         clearAllTaskStates(player);
-        player.sendSystemMessage(Component.literal("[Project Y] Активные задания отменены.")
-                .withStyle(ChatFormatting.YELLOW));
+        ProjectYNotifications.notify(player, "Активные задания отменены.");
         ProjectYReputation.sync(player);
         return TaskResult.success();
     }
@@ -245,9 +234,8 @@ public final class ProjectYQuestDirector {
         CompoundTag data = player.getPersistentData();
         ProjectYPdaTasks.reset(player);
         data.putBoolean(TASKS_DISABLED_KEY, true);
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] Задания сброшены и отключены. ПДА больше не обновляет их состояние.")
-                .withStyle(ChatFormatting.YELLOW));
+        ProjectYNotifications.notify(player,
+                "Задания сброшены и отключены. ПДА больше не обновляет их состояние.");
         // Send one empty task snapshot so an already open PDA immediately clears
         // its active/progress/completed state; subsequent quest syncs are empty.
         ProjectYReputation.sync(player);
@@ -257,9 +245,7 @@ public final class ProjectYQuestDirector {
     /** Re-enables the prototype task flow after a test reset. */
     public static TaskResult enable(ServerPlayer player) {
         player.getPersistentData().remove(TASKS_DISABLED_KEY);
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] Задания снова включены.")
-                .withStyle(ChatFormatting.GREEN));
+        ProjectYNotifications.notify(player, "Задания снова включены.");
         ProjectYReputation.sync(player);
         return TaskResult.success();
     }
@@ -307,9 +293,9 @@ public final class ProjectYQuestDirector {
         cleanupEntities(player, player.getPersistentData());
         clearLegacyActive(player.getPersistentData());
         clearAllTaskStates(player);
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] Активные задания провалены: рейд не завершён эвакуацией.")
-                .withStyle(ChatFormatting.RED));
+        ProjectYNotifications.notify(player, "Активные задания провалены ("
+                + taskIds.size() + "): " + String.join(", ", taskIds)
+                + ". Рейд не завершён эвакуацией.");
         ProjectYReputation.sync(player);
     }
 
@@ -327,14 +313,12 @@ public final class ProjectYQuestDirector {
         int remaining = Math.max(0, data.getInt(REMAINING_KEY) - 1);
         data.putInt(REMAINING_KEY, remaining);
         data.putInt(PROGRESS_KEY, Math.max(0, data.getInt(REQUIRED_KEY) - remaining));
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] Отряд: осталось бойцов — " + remaining + ".")
-                .withStyle(remaining == 0 ? ChatFormatting.GREEN : ChatFormatting.RED));
+        ProjectYNotifications.notify(player, "Отряд: осталось бойцов — " + remaining + ".");
         putTaskState(player, taskId, data);
         ProjectYReputation.sync(player);
     }
 
-    /** Handles the one interaction needed to receive the informant's PDA. */
+    /** Hands over the informant's PDA. The informant stays until the raid ends. */
     public static void onInformantInteract(ServerPlayer player, Entity entity) {
         if (!entity.getTags().contains(INFORMANT_TAG)) {
             return;
@@ -343,33 +327,31 @@ public final class ProjectYQuestDirector {
         ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
         if (task == null || task.type() != ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION
                 || !hasActiveTask(player, taskId)) {
-            player.sendSystemMessage(Component.literal(
-                    "[Project Y] Информатор не связан с вашим текущим заданием.")
-                    .withStyle(ChatFormatting.GRAY));
+            ProjectYNotifications.notify(player, "Информатор не связан с вашим текущим заданием.");
             return;
         }
         if (!AgropromRaid.isActive(player)) {
-            player.sendSystemMessage(Component.literal(
-                    "[Project Y] Найти информатора можно только во время рейда.")
-                    .withStyle(ChatFormatting.YELLOW));
+            ProjectYNotifications.notify(player, "Найти информатора можно только во время рейда.");
             return;
         }
         if (hasQuestPda(player, taskId)) {
+            ProjectYNotifications.notify(player, "Информатор уже передал ПДА. Вынесите его в убежище.");
             return;
         }
 
         ItemStack pda = new ItemStack(ExampleMod.QUEST_PDA.get());
         pda.getOrCreateTag().putString(ITEM_TASK_KEY, taskId);
-        if (!player.getInventory().add(pda)) {
-            player.drop(pda, false);
+        ItemStack pdaRemainder = ProjectYPickupRelay.addBackpackFirst(player.getInventory(), pda);
+        if (!pdaRemainder.isEmpty()) {
+            player.drop(pdaRemainder, false);
         }
-        entity.discard();
+        // The informant stays in the world until the raid ends: raid-end
+        // cleanup (onRaidCompleted/onRaidFailed) owns its lifetime, so the
+        // player can come back and re-read the handover state if needed.
         CompoundTag data = taskState(player, taskId);
         data.putInt(PROGRESS_KEY, 1);
         putTaskState(player, taskId, data);
-        player.sendSystemMessage(Component.literal(
-                "[Project Y] Информатор передал ПДА. Вынесите его в убежище.")
-                .withStyle(ChatFormatting.GREEN));
+        ProjectYNotifications.notify(player, "Информатор передал ПДА. Вынесите его в убежище.");
         ProjectYReputation.sync(player);
     }
 
@@ -380,6 +362,10 @@ public final class ProjectYQuestDirector {
         }
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             tickPlayer(player);
+        }
+        informantSweepCounter++;
+        if (informantSweepCounter % INFORMANT_SWEEP_TICKS == 0L) {
+            sweepOrphanInformants(event.getServer());
         }
     }
 
@@ -463,7 +449,8 @@ public final class ProjectYQuestDirector {
         boolean changed = false;
         switch (task.type()) {
             case TERRITORY_CHECK -> {
-                boolean inside = isNearTarget(player, data, TERRITORY_TARGET_RADIUS);
+                boolean horizontal = isNearTargetHorizontal(player, data, TERRITORY_TARGET_RADIUS);
+                boolean inside = horizontal && isNearTargetVertical(player, data, TERRITORY_TARGET_RADIUS);
                 int current = Math.min((int) TERRITORY_CHECK_TICKS,
                         Math.max(0, data.getInt(PROGRESS_KEY)));
                 int next = current >= TERRITORY_CHECK_TICKS
@@ -472,10 +459,14 @@ public final class ProjectYQuestDirector {
                     data.putInt(PROGRESS_KEY, next);
                     changed = true;
                 }
-                if (inside && next % 20 == 0) {
-                    player.sendSystemMessage(Component.literal(
-                            "[Project Y] Проверка территории: " + (next / 20) + "/10 сек.")
-                            .withStyle(ChatFormatting.YELLOW));
+                // Check progress is reported by the field HUD progress panel
+                // (StalkerHud), not by per-second chat notifications.
+                if (horizontal && !inside && next == 0
+                        && player.serverLevel().getGameTime() % 100L == 0L) {
+                    // The point may sit on a roof or a mound: without this hint
+                    // standing "in the marker" silently does nothing.
+                    ProjectYNotifications.notify(player,
+                            "Вы у точки проверки, но не на её высоте. Поднимитесь или спуститесь к метке.");
                 }
             }
             case SQUAD_HUNT -> {
@@ -486,9 +477,7 @@ public final class ProjectYQuestDirector {
                 if (hasQuestItem(player, taskId)) {
                     if (data.getInt(PROGRESS_KEY) != 1) {
                         data.putInt(PROGRESS_KEY, 1);
-                        player.sendSystemMessage(Component.literal(
-                                "[Project Y] Груз у вас. Теперь вынесите его в убежище.")
-                                .withStyle(ChatFormatting.GREEN));
+                        ProjectYNotifications.notify(player, "Груз у вас. Теперь вынесите его в убежище.");
                         changed = true;
                     }
                     discardStoredEntities(player, data);
@@ -529,22 +518,16 @@ public final class ProjectYQuestDirector {
             consumeQuestPda(player, taskId);
         }
         removeTaskState(player, taskId);
-        ProjectYPdaTasks.CompletionResult result = ProjectYPdaTasks.complete(player, taskId);
-        if (result.ok()) {
-            player.sendSystemMessage(Component.literal(
-                    "[Project Y] Задание выполнено: " + taskId + ". Репутация +"
-                            + result.reputationDelta() + ", деньги +"
-                            + result.moneyDelta() + " ₽.")
-                    .withStyle(ChatFormatting.GREEN));
-        }
+        // Reward feedback is delivered by the core task notification sent
+        // inside ProjectYPdaTasks.complete; no extra chat line is needed.
+        ProjectYPdaTasks.complete(player, taskId);
     }
 
     private static void failToStart(ServerPlayer player, String taskId, String reason) {
         CompoundTag data = taskState(player, taskId);
         cleanupEntities(player, data);
         removeTaskState(player, taskId);
-        player.sendSystemMessage(Component.literal("[Project Y] Задание не запустилось: " + reason)
-                .withStyle(ChatFormatting.RED));
+        ProjectYNotifications.notify(player, "Задание не запустилось: " + reason);
     }
 
     private static LootBackpackEntity spawnQuestBackpack(ServerLevel level, ServerPlayer owner,
@@ -565,31 +548,32 @@ public final class ProjectYQuestDirector {
         return level.addFreshEntity(backpack) ? backpack : null;
     }
 
-    private static Villager spawnInformant(ServerLevel level, ServerPlayer owner,
-                                           String taskId, BlockPos position) {
+    private static InformantEntity spawnInformant(ServerLevel level, ServerPlayer owner,
+                                                   String taskId, BlockPos position) {
         if (position == null) {
             return null;
         }
-        Villager informant = EntityType.VILLAGER.create(level);
+        InformantEntity informant = ExampleMod.INFORMANT.get().create(level);
         if (informant == null) {
             return null;
         }
         informant.moveTo(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D,
                 level.random.nextFloat() * 360.0F, 0.0F);
-        informant.setNoAi(true);
         informant.setInvulnerable(true);
         informant.setPersistenceRequired();
         informant.addTag(INFORMANT_TAG);
         informant.getPersistentData().putString(QUEST_ENTITY_TASK_KEY, taskId);
         informant.getPersistentData().putUUID(QUEST_ENTITY_OWNER_KEY, owner.getUUID());
-        informant.setCustomName(Component.literal("ИНФОРМАТОР"));
-        informant.setCustomNameVisible(true);
+        informant.applyInformantName("ИНФОРМАТОР");
         return level.addFreshEntity(informant) ? informant : null;
     }
 
     /**
      * Picks a random surface column from the whole raid boundary. No quest
      * point annotation is required; the boundary is the only map contract.
+     * Candidates are rejected unless they offer dry, standable ground with
+     * free body space: heightmap-only selection used to drop objectives into
+     * water or onto building roofs where field entities became unreachable.
      */
     public static BlockPos randomPositionInRaid(ServerLevel level) {
         String dimensionId = dimensionId(level);
@@ -614,11 +598,50 @@ public final class ProjectYQuestDirector {
             }
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos position = new BlockPos(x, y, z);
-            if (level.getWorldBorder().isWithinBounds(position)) {
+            if (level.getWorldBorder().isWithinBounds(position) && isStandableSpawn(level, position)) {
                 return position;
             }
         }
         return null;
+    }
+
+    /**
+     * A quest objective point must be dry, flat solid ground with room for a
+     * body. Water columns are excluded (MOTION_BLOCKING_NO_LEAVES treats the
+     * water surface as the top block), and columns whose neighbourhood drops
+     * away are rejected: tree trunks and cliff edges pass a single-column
+     * check but spawned entities fall off them as soon as they tick.
+     */
+    public static boolean isStandableSpawn(ServerLevel level, BlockPos position) {
+        if (level == null || position == null) {
+            return false;
+        }
+        BlockPos below = position.below();
+        if (!level.getFluidState(position).isEmpty()
+                || !level.getFluidState(position.above()).isEmpty()) {
+            return false;
+        }
+        if (!level.getBlockState(below).isFaceSturdy(level, below, net.minecraft.core.Direction.UP)) {
+            return false;
+        }
+        net.minecraft.world.phys.AABB body = new net.minecraft.world.phys.AABB(
+                position.getX() + 0.3D, position.getY(), position.getZ() + 0.3D,
+                position.getX() + 0.7D, position.getY() + 1.9D, position.getZ() + 0.7D);
+        if (!level.noCollision(body)) {
+            return false;
+        }
+        // The surface must be locally flat: a tree-trunk top or an outcrop
+        // stands far above the surrounding ground under the canopy.
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int neighbourY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        position.getX() + dx, position.getZ() + dz);
+                if (Math.abs(neighbourY - position.getY()) > SPAWN_FLATNESS_TOLERANCE) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** Returns whether a horizontal position belongs to the active raid area. */
@@ -717,15 +740,30 @@ public final class ProjectYQuestDirector {
     }
 
     private static boolean isNearTarget(ServerPlayer player, CompoundTag data, int radius) {
-        if (!data.contains(TARGET_X_KEY, net.minecraft.nbt.Tag.TAG_INT)
-                || !data.contains(TARGET_Y_KEY, net.minecraft.nbt.Tag.TAG_INT)
-                || !data.contains(TARGET_Z_KEY, net.minecraft.nbt.Tag.TAG_INT)) {
+        return isNearTargetHorizontal(player, data, radius)
+                && isNearTargetVertical(player, data, radius);
+    }
+
+    private static boolean hasTarget(CompoundTag data) {
+        return data.contains(TARGET_X_KEY, net.minecraft.nbt.Tag.TAG_INT)
+                && data.contains(TARGET_Y_KEY, net.minecraft.nbt.Tag.TAG_INT)
+                && data.contains(TARGET_Z_KEY, net.minecraft.nbt.Tag.TAG_INT);
+    }
+
+    private static boolean isNearTargetHorizontal(ServerPlayer player, CompoundTag data, int radius) {
+        if (!hasTarget(data)) {
             return false;
         }
         long dx = (long) player.blockPosition().getX() - data.getInt(TARGET_X_KEY);
         long dz = (long) player.blockPosition().getZ() - data.getInt(TARGET_Z_KEY);
-        return dx * dx + dz * dz <= (long) radius * radius
-                && Math.abs((long) player.blockPosition().getY() - data.getInt(TARGET_Y_KEY))
+        return dx * dx + dz * dz <= (long) radius * radius;
+    }
+
+    private static boolean isNearTargetVertical(ServerPlayer player, CompoundTag data, int radius) {
+        if (!hasTarget(data)) {
+            return false;
+        }
+        return Math.abs((long) player.blockPosition().getY() - data.getInt(TARGET_Y_KEY))
                 <= Math.max(3, radius);
     }
 
@@ -744,6 +782,47 @@ public final class ProjectYQuestDirector {
 
     private static void cleanupEntities(ServerPlayer player, CompoundTag data) {
         discardStoredEntities(player, data);
+    }
+
+    /**
+     * Informants are persistent invulnerable NPCs, so UUID-based cleanup
+     * misses any whose chunk is unloaded at the moment a quest fails or is
+     * abandoned: after the task state is cleared nobody would ever remove
+     * them. The sweep discards every loaded informant that its owner's active
+     * task no longer references, which also removes informants stranded by
+     * earlier failed raids. Legacy villager informants from older saves match
+     * the same tag and are swept as well.
+     */
+    private static void sweepOrphanInformants(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            List<Entity> orphans = new ArrayList<>();
+            for (Entity entity : level.getAllEntities()) {
+                if ((entity instanceof InformantEntity || entity instanceof Villager)
+                        && entity.getTags().contains(INFORMANT_TAG)
+                        && !isReferencedByActiveTask(server, entity)) {
+                    orphans.add(entity);
+                }
+            }
+            for (Entity orphan : orphans) {
+                orphan.discard();
+            }
+        }
+    }
+
+    private static boolean isReferencedByActiveTask(MinecraftServer server, Entity entity) {
+        if (!entity.getPersistentData().hasUUID(QUEST_ENTITY_OWNER_KEY)) {
+            return false;
+        }
+        ServerPlayer owner = server.getPlayerList().getPlayer(
+                entity.getPersistentData().getUUID(QUEST_ENTITY_OWNER_KEY));
+        if (owner == null) {
+            return false;
+        }
+        String taskId = entity.getPersistentData().getString(QUEST_ENTITY_TASK_KEY);
+        if (taskId.isBlank() || !hasActiveTask(owner, taskId)) {
+            return false;
+        }
+        return readEntityIds(taskState(owner, taskId)).contains(entity.getUUID());
     }
 
     private static Entity findEntity(MinecraftServer server, UUID id) {

@@ -1,6 +1,8 @@
 package com.example.examplemod.ai;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.inventory.LootSearchHistory;
+import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
@@ -55,6 +57,9 @@ public final class LootBackpackEntity extends Entity implements Container {
 
     @Override
     protected void defineSynchedData() {
+        // Entity registers the shared flags (fire, glowing, ...) in its
+        // constructor before this hook; nothing else needs syncing. Quest
+        // backpacks rely on the glowing flag to stay visible in the field.
     }
 
     @Override
@@ -91,8 +96,11 @@ public final class LootBackpackEntity extends Entity implements Container {
     }
 
     public void openScreenFor(ServerPlayer player) {
+        boolean alreadySearched = LootSearchHistory.checkAndMark(
+                getPersistentData(), player.getUUID());
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
+        var armor = ProjectYArmorStorage.loadFor(player);
         var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
         Component title = getCustomName() == null
                 ? Component.literal("Рюкзак с добычей") : getCustomName();
@@ -100,16 +108,18 @@ public final class LootBackpackEntity extends Entity implements Container {
 
         MenuProvider provider = new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.serverLoot(
-                        containerId, inventory, roubles, layout, weaponLoadout,
-                        this, blockPosition(), title), title);
+                        containerId, inventory, roubles, layout, armor, weaponLoadout,
+                        this, blockPosition(), title, alreadySearched), title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
+            ProjectYArmorStorage.write(armor, buffer);
             ProjectYWeaponLoadout.write(weaponLoadout, buffer);
             buffer.writeBoolean(true);
             buffer.writeVarInt(getContainerSize());
             buffer.writeBlockPos(blockPosition());
             buffer.writeComponent(title);
+            buffer.writeBoolean(alreadySearched);
         });
     }
 
@@ -138,6 +148,23 @@ public final class LootBackpackEntity extends Entity implements Container {
 
     public void setQuestId(String questId) {
         this.questId = questId == null ? "" : questId;
+    }
+
+    public UUID getLootOwner() {
+        return owner;
+    }
+
+    public String getRaidId() {
+        return raidId;
+    }
+
+    public String getQuestId() {
+        return questId;
+    }
+
+    /** Quest backpacks own their lifecycle via the quest director; NPC drops do not. */
+    public boolean isQuestBackpack() {
+        return questId != null && !questId.isBlank();
     }
 
     @Override

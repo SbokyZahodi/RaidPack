@@ -17,8 +17,12 @@
 | Entity Texture Features (ETF) | `7.2.1-forge-1.20.1` | обязательная зависимость EMF/Fresh Moves | installed, client dependency |
 | Fresh Moves | `v3.1`, no animated eyes | ресурс-пак с изменёнными idle, ходьбой, бегом и плаванием | installed, not enabled |
 | Modern UI | `1.20.1-3.12.0.1` | клиентский UI framework, сглаженный текст и эффекты интерфейса | installed, UI enhancement |
-| Zcraft Decoration | `1.0.1` (внутри JAR: `1.0.0`) | постапокалиптический декор базы: военные ящики, бочки, техника и промышленный хлам | installed, client & server |
+| Zcraft Decoration | `1.0.1` (внутри JAR: `1.0.0`) | постапокалиптический декор базы: военные ящики, бочки, техника и промышленный хлам | installed, client & server; русский перевод (`assets/zcraft_decorations/lang/ru_ru.json`, все 921 ключи) поставляет Project Y Core |
 | JourneyMap | `1.20.1-6.0.4-forge` | полноэкранная карта и слой зон Project Y через API v2 | installed, integration ready |
+| WorldEdit | `7.2.15` | выделение областей и редактирование мира; источник выделения для `/ai` | installed, Forge 1.20.1, client & server |
+| WorldEdit CUI | `1.20+01` | клиентская визуализация границ выделения WorldEdit | installed, Forge 1.20.1, client only |
+| FramedBlocks | `9.4.3` | аналог Carpenter's Blocks для карты `STALCRAFT-Zone-1.20.1`: framed-склоны с камуфляжем любого блока, куда мигрируют все бывшие carpenter-склоны | installed, Forge 1.20.1, client & server; конверсия выполняется офлайн-скриптами `_dev/tools/map-adapt/` |
+| EntityCulling | `1.10.5-mc1.20.1` | клиентская оптимизация: не рендерит сущности вне прямой видимости | installed, client |
 | Embeddium | `0.3.31+mc1.20.1` | клиентская оптимизация рендера | optional |
 | Oculus | `1.8.0` | shader pipeline для визуала Зоны | optional |
 
@@ -26,7 +30,7 @@
 
 | Ресурс-пак | Версия | Статус |
 |---|---:|---|
-| `STALCRAFT_OFT_PACK_1.20.1_Adapted.zip` | адаптация под Minecraft `1.20.1` | установлен и включён |
+| `STALKER_X256_PACK_1.20.1_Adapted.zip` | адаптация `Stalker_x256_pack_1.5.2-1.8` под Minecraft `1.20.1` | установлен и включён |
 | Fresh Moves | `v3.1`, no animated eyes | установлен, не включён |
 
 При добавлении мода обновляй эту таблицу, проверяй совместимость с Minecraft `1.20.1`/Forge и указывай, нужен ли ему отдельный адаптер в `mods/01-project-y-core/src/main/java/.../compat/`.

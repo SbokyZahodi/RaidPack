@@ -23,6 +23,16 @@ public final class ProjectYHotbarGuard {
         }
 
         Inventory inventory = player.getInventory();
+
+        // The hand cell is pinned: with the vanilla hotbar hidden the
+        // selection is only an implementation detail, and any drift between
+        // the client's and the server's selection renders the wrong cell as
+        // the hand. Keep both sides on the first hand cell.
+        if (inventory.selected != 0) {
+            inventory.selected = 0;
+            player.connection.send(new ClientboundSetCarriedItemPacket(0));
+        }
+
         ProjectYWeaponLoadout loadout = null;
 
         // Move every non-active TaCZ weapon out of the nine vanilla hand

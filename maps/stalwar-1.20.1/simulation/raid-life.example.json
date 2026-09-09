@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "dimension": "minecraft:overworld",
+  "maxActive": 16,
+  "maxGroupsPerTick": 2,
+  "activationRadius": 112,
+  "releaseRadius": 288,
+  "spawnMinDistance": 128,
+  "poiHoldSeconds": 120,
+  "pois": ["poi_01", "poi_02", "poi_03"],
+  "groups": [
+    {
+      "id": "squad_alpha",
+      "template": "project_y_raid",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 3
+    },
+    {
+      "id": "squad_bravo",
+      "template": "project_y_raid",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 2
+    }
+  ]
+}

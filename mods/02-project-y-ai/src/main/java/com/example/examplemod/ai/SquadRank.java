@@ -1,0 +1,106 @@
+package com.example.examplemod.ai;
+
+import java.util.function.IntUnaryOperator;
+import net.minecraft.util.RandomSource;
+
+/**
+ * Rank of a squad NPC, rolled once at spawn. The rank owns the TACZ loadout
+ * template, so weapon and armor always match the experience tier; Master is
+ * deliberately rare.
+ *
+ * <p>Loadout contents (gun, chest armor, names, skin) live in
+ * {@code tacznpc_loadouts.json}. Profiles and quest squads request the
+ * generic {@link #RANKED_TEMPLATE}, which resolves to a concrete rank
+ * template right before the NPC entity is created.</p>
+ */
+public enum SquadRank {
+    NOVICE("Новичок", "project_y_novice", 45),
+    SKILLED("Опытный", "project_y_skilled", 35),
+    VETERAN("Ветеран", "project_y_veteran", 17),
+    MASTER("Мастер", "project_y_master", 3);
+
+    /**
+     * Generic loadout: every spawn request with this template rolls an
+     * individual rank per member instead of using one fixed loadout.
+     */
+    public static final String RANKED_TEMPLATE = "project_y_raid";
+
+    private static final SquadRank LOWEST = NOVICE;
+
+    private final String title;
+    private final String templateId;
+    private final int weight;
+
+    SquadRank(String title, String templateId, int weight) {
+        this.title = title;
+        this.templateId = templateId;
+        this.weight = weight;
+    }
+
+    /** Russian display name of the rank. */
+    public String title() {
+        return title;
+    }
+
+    /** TACZ loadout template carrying this rank's weapon and armor. */
+    public String templateId() {
+        return templateId;
+    }
+
+    /** Weighted roll against the level random, never below {@code minimum}. */
+    public static SquadRank roll(RandomSource random, SquadRank minimum) {
+        return rollBy(random::nextInt, minimum);
+    }
+
+    /**
+     * Pure weighted roll: {@code nextInt} must follow the
+     * {@link RandomSource#nextInt(int)} contract (returns {@code 0..bound-1}).
+     * Kept Minecraft-free so the standalone checks can exercise it.
+     */
+    public static SquadRank rollBy(IntUnaryOperator nextInt, SquadRank minimum) {
+        SquadRank floor = minimum == null ? LOWEST : minimum;
+        int total = 0;
+        for (SquadRank rank : values()) {
+            if (rank.ordinal() >= floor.ordinal()) {
+                total += rank.weight;
+            }
+        }
+        if (total <= 0) {
+            return floor;
+        }
+        int roll = nextInt.applyAsInt(total);
+        for (SquadRank rank : values()) {
+            if (rank.ordinal() < floor.ordinal()) {
+                continue;
+            }
+            roll -= rank.weight;
+            if (roll < 0) {
+                return rank;
+            }
+        }
+        return floor;
+    }
+
+    /**
+     * Spawn loadout for a template request: the generic ranked template
+     * resolves to one rolled rank loadout; concrete templates pass through
+     * unchanged so non-ranked loadouts keep working.
+     */
+    public static String resolveTemplate(String template, RandomSource random) {
+        return RANKED_TEMPLATE.equals(template)
+                ? roll(random, null).templateId
+                : template;
+    }
+
+    /** Rank by NBT name, or {@code null} when unknown or blank. */
+    public static SquadRank parse(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        try {
+            return valueOf(name);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+}

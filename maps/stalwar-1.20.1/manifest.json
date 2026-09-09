@@ -9,7 +9,7 @@
     "path": "maps/stalwar-1.20.1/zones/project_y_zones.json",
     "format": "project-y-zone-studio",
     "version": 1,
-    "sha256": "d73712db48e9a9b381ceaa834b1970ad6eea14f323b2b0298344527ce89699a4"
+    "sha256": "5f4b3c7f5c934cbbfd4364a014127a6b6f328638d8f632fc39a11a68f52ccc06"
   },
   "snapshot": {
     "releaseTag": "map-stalwar-1.20.1-v0.1.0",

@@ -4,16 +4,20 @@
 
 ```text
 mods/
-├─ 01-project-y-core/        # реализован сейчас
-├─ 02-project-y-ai/          # заготовка для AI
-├─ 03-project-y-extraction/  # заготовка для рейдов и экстракшена
-├─ 04-project-y-zone/        # заготовка для Зоны и аномалий
-├─ 05-project-y-content/     # заготовка для контента и мира
-└─ 06-project-y-movement/    # автоматический подъём по склонам
+├─ 01-project-y-core/          # реализован сейчас
+├─ 02-project-y-ai/            # рабочий срез AI
+├─ 03-project-y-extraction/    # рабочий прототип рейдов и экстракшена
+├─ 04-project-y-zone/          # ядро симуляции рейда
+├─ 05-project-y-content/       # предметы контента и броня OFT Legacy
+├─ 06-project-y-movement/      # автоматический подъём по склонам
+├─ 07-project-y-medical/       # полевая медицина
+├─ 08-project-y-builder/       # мост к локальному Codex-строителю
+└─ 09-project-y-anomalies/     # аномальные поля Зоны
 ```
 
 Каждый самостоятельный мод должен иметь собственные `src/`, описание и, при
 необходимости, отдельный Gradle-модуль. Сейчас Gradle собирает единый jar из
 исходников `01-project-y-core`, `02-project-y-ai`, `03-project-y-extraction`,
-`05-project-y-content` и `06-project-y-movement`; `04-project-y-zone` пока
-остаётся документационной заготовкой.
+`04-project-y-zone`, `05-project-y-content`, `06-project-y-movement`,
+`07-project-y-medical`, `08-project-y-builder` и `09-project-y-anomalies`;
+список подключённых каталогов лежит в `_dev/build.gradle`.

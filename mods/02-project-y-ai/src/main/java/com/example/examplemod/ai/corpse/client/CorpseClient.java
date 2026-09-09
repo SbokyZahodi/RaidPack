@@ -1,0 +1,23 @@
+package com.example.examplemod.ai.corpse.client;
+
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.corpse.CorpseContent;
+import com.example.examplemod.ai.mutant.client.MutantCorpseRenderer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Client-only renderer registration for ragdoll corpses. */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD,
+        value = Dist.CLIENT)
+public final class CorpseClient {
+    private CorpseClient() {
+    }
+
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(CorpseContent.MUTANT_CORPSE.get(), MutantCorpseRenderer::new);
+        event.registerEntityRenderer(CorpseContent.NPC_CORPSE.get(), NpcCorpseRenderer::new);
+    }
+}

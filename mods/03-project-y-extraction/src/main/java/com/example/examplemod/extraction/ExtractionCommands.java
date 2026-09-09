@@ -52,7 +52,8 @@ public final class ExtractionCommands {
         AgropromRaid.Status status = AgropromRaid.status(player);
         if (!status.active()) {
             source.sendSuccess(() -> Component.literal(
-                    "[Project Y] " + status.result()).withStyle(ChatFormatting.GRAY), false);
+                    "[Project Y] " + status.result() + " | радиация: " + status.radiation() + "/100"
+            ).withStyle(ChatFormatting.GRAY), false);
             return 1;
         }
         String channel = status.channelExit().isBlank()
@@ -60,7 +61,8 @@ public final class ExtractionCommands {
                 : status.channelExit() + " (" + seconds(status.channelRemainingTicks()) + "с)";
         source.sendSuccess(() -> Component.literal(
                 "[Project Y] Рейд активен | осталось " + seconds(status.remainingTicks())
-                        + "с | эвакуация: " + channel).withStyle(ChatFormatting.GOLD), false);
+                        + "с | эвакуация: " + channel + " | радиация: " + status.radiation() + "/100"
+        ).withStyle(ChatFormatting.GOLD), false);
         return 1;
     }
 

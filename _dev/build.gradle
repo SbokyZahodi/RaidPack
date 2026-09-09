@@ -26,21 +26,42 @@ sourceSets {
                 '../mods/01-project-y-core/src/main/java',
                 '../mods/02-project-y-ai/src/main/java',
                 '../mods/03-project-y-extraction/src/main/java',
+                '../mods/04-project-y-zone/src/main/java',
                 '../mods/06-project-y-movement/src/main/java',
-                '../mods/05-project-y-content/src/main/java'
+                '../mods/05-project-y-content/src/main/java',
+                '../mods/07-project-y-medical/src/main/java',
+                '../mods/08-project-y-builder/src/main/java',
+                '../mods/09-project-y-anomalies/src/main/java'
         ]
         resources.srcDirs = [
                 '../mods/01-project-y-core/src/main/resources',
                 '../mods/02-project-y-ai/src/main/resources',
                 '../mods/01-project-y-core/src/generated/resources',
-                '../mods/05-project-y-content/src/main/resources'
+                '../mods/05-project-y-content/src/main/resources',
+                '../mods/07-project-y-medical/src/main/resources',
+                '../mods/08-project-y-builder/src/main/resources',
+                '../mods/09-project-y-anomalies/src/main/resources'
         ]
     }
     test {
-        java.srcDirs = ['../mods/01-project-y-core/src/test/java']
+        java.srcDirs = ['../mods/01-project-y-core/src/test/java', '../mods/04-project-y-zone/src/test/java',
+                        '../mods/02-project-y-ai/src/test/java']
         resources.srcDirs = ['../mods/01-project-y-core/src/test/resources']
     }
 }
+
+// Pure Java protocol checks; this task does not bootstrap Minecraft or Forge.
+tasks.register('simulationTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.simulation.SimulationRuntimeTest'
+}
+tasks.register('rankTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.SquadRankTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('simulationTest'), tasks.named('rankTest') }
 
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 minecraft {
@@ -168,6 +189,11 @@ if (!modernUiJar.isFile()) {
     throw new GradleException("Modern UI jar was not found: ${modernUiJar}. Set modern_ui_jar in gradle.properties to the active Modern UI jar.")
 }
 
+def playerAnimatorJar = instanceMod('playeranimator_jar', 'player-animation-lib-forge-1.0.2-rc1+1.20.jar')
+if (!playerAnimatorJar.isFile()) {
+    throw new GradleException("PlayerAnimator jar was not found: ${playerAnimatorJar}. Set playeranimator_jar in gradle.properties to the active PlayerAnimator jar.")
+}
+
 def journeyMapJar = instanceMod('journeymap_jar', 'journeymap-forge-1.20.1-6.0.4.jar')
 if (!journeyMapJar.isFile()) {
     throw new GradleException("JourneyMap jar was not found: ${journeyMapJar}. Set journeymap_jar in gradle.properties to the active JourneyMap jar.")
@@ -209,6 +235,12 @@ dependencies {
     // for rounded geometry. It remains outside the Project Y jar.
     compileOnly files(modernUiJar)
     runtimeOnly files(modernUiJar)
+
+    // PlayerAnimator is an optional instance dependency used only by the
+    // medical third-person pose (isolated in medical/compat). It remains
+    // outside the Project Y jar; the mod loads without it.
+    compileOnly files(playerAnimatorJar)
+    runtimeOnly files(playerAnimatorJar)
 
     // JourneyMap exposes its v2 API from a nested jar. It is compile-only so
     // the mod remains loadable on servers and clients that do not install it.

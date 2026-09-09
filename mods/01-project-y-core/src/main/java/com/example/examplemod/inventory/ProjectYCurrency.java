@@ -43,6 +43,18 @@ public final class ProjectYCurrency {
         return result;
     }
 
+    public static int setRoubles(Player player, int amount) {
+        if (player == null) {
+            return 0;
+        }
+        if (player.level().isClientSide) {
+            return getRoubles(player);
+        }
+        int result = Math.max(0, amount);
+        player.getPersistentData().putInt(ROUBLES_KEY, result);
+        return result;
+    }
+
     @SubscribeEvent
     public static void onClone(PlayerEvent.Clone event) {
         CompoundTag source = event.getOriginal().getPersistentData();

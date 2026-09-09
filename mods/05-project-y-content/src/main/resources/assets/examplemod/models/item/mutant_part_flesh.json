@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "projecty_mutants:item/mutant_part_flesh"
+  }
+}

@@ -2,6 +2,7 @@ package com.example.examplemod.pda;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.network.SyncPdaReputationPacket;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -50,6 +51,16 @@ public final class ProjectYReputation {
         return next;
     }
 
+    private static void set(ServerPlayer player, int traderIndex, int value) {
+        if (player == null || traderIndex < 0 || traderIndex >= ProjectYPdaCatalog.TRADERS.size()) {
+            return;
+        }
+        CompoundTag reputation = player.getPersistentData().getCompound(ROOT_KEY);
+        String traderId = ProjectYPdaCatalog.TRADERS.get(traderIndex).id();
+        reputation.putInt(traderId, value);
+        player.getPersistentData().put(ROOT_KEY, reputation);
+    }
+
     public static int[] snapshot(Player player) {
         int[] result = new int[ProjectYPdaCatalog.TRADERS.size()];
         for (int index = 0; index < result.length; index++) {
@@ -58,11 +69,19 @@ public final class ProjectYReputation {
         return result;
     }
 
-    /** Applies the common failed-raid penalty to every current contact. */
+    /**
+     * Applies the common failed-raid penalty to every current contact.
+     * Quest reputation never drops below zero on failure, even though the
+     * general reputation scale still allows {@code MIN_REPUTATION}.
+     */
     public static void applyFailedRaid(ServerPlayer player) {
         for (int index = 0; index < ProjectYPdaCatalog.TRADERS.size(); index++) {
-            change(player, index, -ProjectYPdaCatalog.FAILED_RAID_PENALTY);
+            int next = Math.min(ProjectYPdaCatalog.MAX_REPUTATION,
+                    Math.max(0, get(player, index) - ProjectYPdaCatalog.FAILED_RAID_PENALTY));
+            set(player, index, next);
         }
+        ProjectYNotifications.notify(player, "Рейд провален: −"
+                + ProjectYPdaCatalog.FAILED_RAID_PENALTY + " репутации у всех контактов (не ниже 0).");
         sync(player);
     }
 

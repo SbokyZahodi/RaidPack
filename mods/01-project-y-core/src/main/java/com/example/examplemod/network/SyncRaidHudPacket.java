@@ -6,26 +6,49 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /** Server snapshot for the compact raid panel in the field HUD. */
 public record SyncRaidHudPacket(boolean active, String result, int remainingSeconds,
-                                String channelExit, int channelRemainingSeconds) {
+                                String channelExit, int channelRemainingSeconds,
+                                int bio, int thermal, int radiation, int psi,
+                                List<String> activeExits) {
     public static void encode(SyncRaidHudPacket packet, FriendlyByteBuf buffer) {
         buffer.writeBoolean(packet.active());
         buffer.writeUtf(packet.result(), 96);
         buffer.writeVarInt(Math.max(0, packet.remainingSeconds()));
         buffer.writeUtf(packet.channelExit(), 32);
         buffer.writeVarInt(Math.max(0, packet.channelRemainingSeconds()));
+        buffer.writeVarInt(Math.max(0, packet.bio()));
+        buffer.writeVarInt(Math.max(0, packet.thermal()));
+        buffer.writeVarInt(Math.max(0, packet.radiation()));
+        buffer.writeVarInt(Math.max(0, packet.psi()));
+        buffer.writeVarInt(packet.activeExits().size());
+        for (String exitId : packet.activeExits()) {
+            buffer.writeUtf(exitId, 64);
+        }
     }
 
     public static SyncRaidHudPacket decode(FriendlyByteBuf buffer) {
-        return new SyncRaidHudPacket(
-                buffer.readBoolean(),
-                buffer.readUtf(96),
-                Math.max(0, buffer.readVarInt()),
-                buffer.readUtf(32),
-                Math.max(0, buffer.readVarInt()));
+        boolean active = buffer.readBoolean();
+        String result = buffer.readUtf(96);
+        int remainingSeconds = Math.max(0, buffer.readVarInt());
+        String channelExit = buffer.readUtf(32);
+        int channelRemainingSeconds = Math.max(0, buffer.readVarInt());
+        int bio = Math.max(0, buffer.readVarInt());
+        int thermal = Math.max(0, buffer.readVarInt());
+        int radiation = Math.max(0, buffer.readVarInt());
+        int psi = Math.max(0, buffer.readVarInt());
+        int exitCount = Math.max(0, buffer.readVarInt());
+        List<String> activeExits = new ArrayList<>(exitCount);
+        for (int index = 0; index < exitCount; index++) {
+            activeExits.add(buffer.readUtf(64));
+        }
+        return new SyncRaidHudPacket(active, result, remainingSeconds, channelExit,
+                channelRemainingSeconds, bio, thermal, radiation, psi,
+                List.copyOf(activeExits));
     }
 
     public static void handle(SyncRaidHudPacket packet,
