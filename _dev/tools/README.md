@@ -6,6 +6,12 @@
   Launcher, запускает правильный instance, что в нём выбран Minecraft `1.20.1`
   и установлены compile/runtime-зависимости.
 - `read-instance-path.ps1` печатает путь к зафиксированному Prism instance для проектных скриптов.
+- `export-map-version.ps1` собирает снимок мира: канонизирует JSON зон,
+  очищает снимок от пользовательского состояния, создаёт разбитый архив
+  7-Zip и контрольные SHA-256.
+- `publish-map-release.ps1` публикует неизменяемую версию карты: экспорт,
+  commit и тег, зеркало Яндекс.Диска (append-only) и GitHub Release
+  с частями архива и `SHA256SUMS.txt`.
 - `zone-editor-web/start-zone-editor.bat` запускает внешний редактор зон Project Y на `http://127.0.0.1:8765`.
 
 Путь к instance можно переопределить переменной окружения

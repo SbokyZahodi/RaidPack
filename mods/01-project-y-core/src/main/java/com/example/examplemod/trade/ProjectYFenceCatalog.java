@@ -1,6 +1,7 @@
 package com.example.examplemod.trade;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.content.TradeLootContent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -22,6 +23,7 @@ public final class ProjectYFenceCatalog {
     public static List<Item> sellableItems() {
         List<Item> items = new java.util.ArrayList<>();
         items.add(ExampleMod.LOOT_PDA.get());
+        TradeLootContent.entries().forEach(entry -> items.add(entry.item().get()));
         for (com.example.examplemod.ai.mutant.MutantContent.Kind kind
                 : com.example.examplemod.ai.mutant.MutantContent.KINDS) {
             items.add(com.example.examplemod.ai.mutant.MutantContent.part(kind.type().get()));
@@ -45,6 +47,10 @@ public final class ProjectYFenceCatalog {
     public static int unitPrice(Item item) {
         if (item == ExampleMod.LOOT_PDA.get()) {
             return LOOT_PDA_PRICE;
+        }
+        int tradeLootPrice = TradeLootContent.price(item);
+        if (tradeLootPrice > 0) {
+            return tradeLootPrice;
         }
         int partPrice = com.example.examplemod.ai.mutant.MutantContent.partPrice(item);
         if (partPrice > 0) {

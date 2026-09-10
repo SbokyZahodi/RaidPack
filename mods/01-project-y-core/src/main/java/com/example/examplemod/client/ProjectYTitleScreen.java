@@ -35,11 +35,11 @@ public final class ProjectYTitleScreen extends Screen {
     private static final int COLOR_ACCENT = 0xFFFFB347;
     private static final int COLOR_ACCENT_SOFT = 0xFF9A6A35;
     private static final int COLOR_ACCENT_GLOW = 0x553D3020;
-    private static final int COLOR_PANEL = 0xBF101A1C;
-    private static final int COLOR_BUTTON = 0xB31A292A;
-    private static final int COLOR_BUTTON_HOVER = 0xDC35433D;
-    private static final int COLOR_BUTTON_BORDER = 0x7A6C8176;
-    private static final int COLOR_BUTTON_BORDER_HOVER = 0xD3FFB347;
+    private static final int COLOR_PANEL = GlassTheme.MENU_PANEL;
+    private static final int COLOR_BUTTON = GlassTheme.MENU_BUTTON;
+    private static final int COLOR_BUTTON_HOVER = GlassTheme.MENU_BUTTON_HOVER;
+    private static final int COLOR_BUTTON_BORDER = GlassTheme.MENU_BUTTON_BORDER;
+    private static final int COLOR_BUTTON_BORDER_HOVER = GlassTheme.MENU_BUTTON_BORDER_HOVER;
 
     private static final int MENU_LEFT = 421;
     private static final int MENU_TOP = 190;
@@ -137,22 +137,8 @@ public final class ProjectYTitleScreen extends Screen {
     private void drawGlassButton(GuiGraphics graphics, ExtendedGuiGraphics modern, ButtonSpec button,
                                  boolean focused, boolean hovered) {
         boolean active = focused || hovered;
-        int outer = active ? COLOR_BUTTON_BORDER_HOVER : COLOR_BUTTON_BORDER;
-        int inner = active ? COLOR_BUTTON_HOVER : COLOR_BUTTON;
-        modern.setColor(outer);
-        modern.fillRoundRect(button.left() - 1, button.top() - 1, button.right() + 1, button.bottom() + 1, 6.0F);
-        modern.setColor(inner);
-        modern.fillRoundRect(button.left(), button.top(), button.right(), button.bottom(), 5.0F);
-
-        // Modern UI glass recipe: top highlight, restrained side glint and an
-        // accent rail that becomes brighter on focus/hover.
-        modern.setColor(active ? 0xA9FFF0C4 : 0x505A7068);
-        modern.fillRoundRect(button.left() + 2, button.top() + 2,
-                button.right() - 2, button.top() + 4, 2.0F);
-        graphics.fill(button.left() + 8, button.top() + 9, button.left() + 10,
-                button.bottom() - 9, active ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
-        graphics.fill(button.right() - 10, button.top() + 10, button.right() - 8,
-                button.bottom() - 10, active ? 0x668EA79A : 0x263D504B);
+        GlassTheme.drawMenuButton(modern, graphics, button.left(), button.top(),
+                button.right(), button.bottom(), active, true, COLOR_ACCENT, COLOR_ACCENT_SOFT);
 
         int textColor = active ? COLOR_TEXT : COLOR_MUTED;
         int labelY = button.height() >= 47 ? button.top() + 11 : button.top() + 9;
@@ -163,14 +149,7 @@ public final class ProjectYTitleScreen extends Screen {
 
     private void drawGlassPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                 int left, int top, int right, int bottom, int color) {
-        modern.setColor(0x604F6761);
-        modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, 10.0F);
-        modern.setColor(color);
-        modern.fillRoundRect(left, top, right, bottom, 9.0F);
-        modern.setColor(0x5F789087);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 5, 3.0F);
-        graphics.fill(left + 17, top + 6, left + 19, bottom - 7, 0x263E504A);
-        graphics.fill(right - 19, top + 7, right - 17, bottom - 8, 0x182C3B37);
+        GlassTheme.drawMenuPanel(modern, graphics, left, top, right, bottom);
     }
 
     private void activate(int index) {

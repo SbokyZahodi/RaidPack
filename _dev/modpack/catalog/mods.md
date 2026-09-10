@@ -9,6 +9,7 @@
 | Project Y Core / `examplemod` | `1.0.1` | базовая игровая логика, Modern UI-инвентарь, редактор зон и интеграция JourneyMap | required |
 | TaCZ | `1.1.8-hotfix` | оружие и баллистическая база | required |
 | TACZ: NPCs / `tacznpcs` | `2.1.0` | вооружённые NPC с шаблонами экипировки; рейдовый отряд Project Y | required, client & server |
+| Ragdollified / `ragdollified` | `1.0.3-RELEASE` | физические регдоллы смерти NPC; Project Y оставляет лут в отдельном рюкзаке и исключает собственных мутантов через `ragdollified-common.toml` | required, client; server optional; Minecraft 1.20.1, Forge 47.4.0+ |
 | First-person Model | `2.7.2-mc1.20.1` | отображение тела и рук в первом лице, анимации движения | installed, client |
 | Not Enough Animations | `1.12.4-mc1.20.1` | анимационный слой для First-person Model | installed, client dependency |
 | TaCZ First Person Compat | `3.0.0` | адаптация First-person Model к моделям оружия TaCZ | installed, client adapter |

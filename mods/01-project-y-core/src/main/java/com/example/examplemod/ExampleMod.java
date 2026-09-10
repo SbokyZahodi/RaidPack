@@ -35,6 +35,7 @@ import com.example.examplemod.ai.LootBackpackEntity;
 import com.example.examplemod.region.ZoneWandItem;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.content.LegacyArmorContent;
+import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.medical.MedicalContent;
 
 // The value here should match an entry in the META-INF/mods.toml file
@@ -161,6 +162,7 @@ public class ExampleMod
                 output.accept(MedicalContent.BANDAGE.get());
                 output.accept(LOOT_PDA.get());
                 output.accept(CASH_ROUBLES.get());
+                TradeLootContent.entries().forEach(entry -> output.accept(entry.item().get()));
                 // Harvested mutant parts, sellable to the fence.
                 com.example.examplemod.ai.mutant.MutantContent.KINDS.forEach(kind ->
                         output.accept(com.example.examplemod.ai.mutant.MutantContent.part(kind.type().get())));
@@ -173,10 +175,12 @@ public class ExampleMod
         // Register the wearable OFT Legacy armor catalog before the shared
         // item and creative-tab registers are attached to the mod bus.
         LegacyArmorContent.register();
+        TradeLootContent.register();
         // Register field medicine items on the same shared item register.
         MedicalContent.register();
         com.example.examplemod.ai.mutant.MutantContent.register(modEventBus);
-        // Register ragdoll corpse entity types on the shared entity register.
+        // Human NPC ragdolls come from Ragdollified; Project Y registers only
+        // the custom lootable mutant corpse type here.
         com.example.examplemod.ai.corpse.CorpseContent.register();
         // Register anomaly field sounds on the shared sound register.
         com.example.examplemod.anomalies.AnomalySounds.register(SOUND_EVENTS);

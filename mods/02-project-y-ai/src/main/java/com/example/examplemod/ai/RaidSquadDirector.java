@@ -67,6 +67,12 @@ public final class RaidSquadDirector {
     private RaidSquadDirector() {
     }
 
+    /** NPCs whose death loot is owned by a Project Y backpack, not equipment drops. */
+    public static boolean usesBackpackLoot(Mob member) {
+        return member.getTags().contains(ENTITY_TAG)
+                || member.getTags().contains(QUEST_ENTITY_TAG);
+    }
+
     /** Spawns a separate three-member TACZ squad for the PDA hunt task. */
     public static SpawnResult spawnQuestSquad(ServerPlayer owner, String taskId) {
         return spawnQuestSquad(owner, taskId, null);
@@ -326,10 +332,13 @@ public final class RaidSquadDirector {
      * while loaded, so such drops would otherwise linger until the next raid.
      * The sweep discards every loaded NPC backpack whose owner is offline or
      * no longer in an active raid; ownerless simulation drops are discarded
-     * only when no one is raiding. Quest backpacks keep their quest-director
-     * lifecycle.
-     */
+    * only when no one is raiding. Quest backpacks keep their quest-director
+     * lifecycle. Mutant corpses follow the same rule.
+    */
     private static void sweepFinishedRaidBackpacks(MinecraftServer server) {
+        if (!hasActiveRaid(server)) {
+            com.example.examplemod.ai.corpse.CorpseSpawnEvents.cleanupCorpses(server);
+        }
         for (ServerLevel level : server.getAllLevels()) {
             List<LootBackpackEntity> finished = new ArrayList<>();
             for (LootBackpackEntity backpack

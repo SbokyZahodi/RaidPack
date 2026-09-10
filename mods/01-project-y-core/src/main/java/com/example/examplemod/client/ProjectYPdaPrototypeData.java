@@ -1,7 +1,9 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.ExampleMod;
 import com.example.examplemod.pda.ProjectYPdaCatalog;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 
@@ -42,6 +44,21 @@ final class ProjectYPdaPrototypeData {
             new Task(ProjectYPdaCatalog.TASKS.get(3).id(), "pda.examplemod.task.informant_pda.title",
                     "pda.examplemod.task.informant_pda.description",
                     "pda.examplemod.task.new"));
+
+    static final List<RaidMap> RAID_MAPS = List.of(
+            new RaidMap("agroprom", "pda.examplemod.raid.agroprom.name",
+                    "pda.examplemod.raid.agroprom.subtitle",
+                    "pda.examplemod.raid.agroprom.description",
+                    "pda.examplemod.raid.agroprom.territory",
+                    new ResourceLocation(ExampleMod.MODID, "textures/gui/raid/raid_agroprom.png")));
+
+    static final List<RaidModifier> RAID_MODIFIERS = List.of(
+            new RaidModifier("pda.examplemod.raid.mod.fog.title",
+                    "pda.examplemod.raid.mod.fog.desc"),
+            new RaidModifier("pda.examplemod.raid.mod.activity.title",
+                    "pda.examplemod.raid.mod.activity.desc"),
+            new RaidModifier("pda.examplemod.raid.mod.loot.title",
+                    "pda.examplemod.raid.mod.loot.desc"));
 
     private ProjectYPdaPrototypeData() {
     }
@@ -103,6 +120,35 @@ final class ProjectYPdaPrototypeData {
         int moneyReward() {
             ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(id);
             return task == null ? 0 : task.moneyReward();
+        }
+    }
+
+    record RaidMap(String id, String nameKey, String subtitleKey, String descriptionKey,
+                   String territoryKey, ResourceLocation preview) {
+        Component name() {
+            return Component.translatable(nameKey);
+        }
+
+        Component subtitle() {
+            return Component.translatable(subtitleKey);
+        }
+
+        Component description() {
+            return Component.translatable(descriptionKey);
+        }
+
+        Component territory() {
+            return Component.translatable(territoryKey);
+        }
+    }
+
+    record RaidModifier(String titleKey, String descriptionKey) {
+        Component title() {
+            return Component.translatable(titleKey);
+        }
+
+        Component description() {
+            return Component.translatable(descriptionKey);
         }
     }
 }

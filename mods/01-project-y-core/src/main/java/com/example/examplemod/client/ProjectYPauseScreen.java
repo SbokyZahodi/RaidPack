@@ -1,60 +1,56 @@
 package com.example.examplemod.client;
 
-import com.example.examplemod.ExampleMod;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.gui.screens.achievement.StatsScreen;
 import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
 import net.minecraft.client.gui.screens.OptionsScreen;
-import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ShareToLanScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.gui.ModListScreen;
 import org.lwjgl.glfw.GLFW;
 
-/** Project Y's pause menu, keeping the active world visible under a dark glass wash. */
+/**
+ * Minimal Project Y pause menu: a narrow single-column stack on the shared
+ * dark-glass material. One line per button, no hint sub-rows, no side rails,
+ * no gloss stripes — only the GlassTheme palette (text / muted / dim / amber).
+ */
 public final class ProjectYPauseScreen extends Screen {
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
-    private static final int PANEL_LEFT = 386;
-    private static final int PANEL_TOP = 70;
-    private static final int PANEL_RIGHT = 894;
-    private static final int PANEL_BOTTOM = 650;
 
-    private static final int COLOR_TEXT = 0xFFF2EEE5;
-    private static final int COLOR_MUTED = 0xFFB0B9B2;
-    private static final int COLOR_DIM = 0xFF74817A;
-    private static final int COLOR_ACCENT = 0xFFFFB347;
-    private static final int COLOR_ACCENT_SOFT = 0xFF9A6A35;
-    private static final int COLOR_PANEL = 0xD0101A1C;
-    private static final int COLOR_BUTTON = 0xB31A292A;
-    private static final int COLOR_BUTTON_HOVER = 0xDC35433D;
-    private static final int COLOR_BUTTON_BORDER = 0x7A6C8176;
-    private static final int COLOR_BUTTON_BORDER_HOVER = 0xD3FFB347;
-    private static final int COLOR_BUTTON_DISABLED = 0x55141D1E;
-    private static final int COLOR_BORDER_DISABLED = 0x3A46524E;
+    private static final int PANEL_LEFT = 440;
+    private static final int PANEL_TOP = 128;
+    private static final int PANEL_RIGHT = 840;
+    private static final int PANEL_BOTTOM = 596;
+
+    private static final int BUTTON_LEFT = 464;
+    private static final int BUTTON_WIDTH = 352;
+    private static final int BUTTON_HEIGHT = 36;
+    private static final int BUTTON_GAP = 8;
+    private static final int BUTTON_TOP = 200;
+
+    private static final int COLOR_TEXT = GlassTheme.TEXT;
+    private static final int COLOR_MUTED = GlassTheme.MUTED;
+    private static final int COLOR_DIM = GlassTheme.DIM;
+    private static final int COLOR_ACCENT = GlassTheme.ACCENT_HUD;
+    private static final int COLOR_ACCENT_SOFT = GlassTheme.ACCENT_SOFT_HUD;
+
+    /** Gap before the destructive exit action, with a 1px separator line. */
+    private static final int EXIT_SLOT = 7;
 
     private static final ButtonSpec[] BUTTONS = {
-            new ButtonSpec("ВЕРНУТЬСЯ В ЗОНУ", "ПРОДОЛЖИТЬ РЕЙД", 420, 154, 440, 48,
-                    ButtonAction.RESUME),
-            new ButtonSpec("ДОСТИЖЕНИЯ", "ПРОТОКОЛ ПРОГРЕССА", 420, 214, 210, 44,
-                    ButtonAction.ADVANCEMENTS),
-            new ButtonSpec("СТАТИСТИКА", "ОТЧЁТ ЭКСПЕДИЦИИ", 650, 214, 210, 44,
-                    ButtonAction.STATS),
-            new ButtonSpec("НАСТРОЙКИ", "ПАРАМЕТРЫ КЛИЕНТА", 420, 270, 210, 44,
-                    ButtonAction.OPTIONS),
-            new ButtonSpec("МОДЫ", "СИСТЕМЫ ЗОНЫ", 650, 270, 210, 44,
-                    ButtonAction.MODS),
-            new ButtonSpec("ОТКРЫТЬ В ЛОКАЛЬНУЮ СЕТЬ", "ДАТЬ ДОСТУП СОЮЗНИКАМ", 420, 326, 440, 44,
-                    ButtonAction.LAN),
-            new ButtonSpec("ВЫЙТИ В ГЛАВНОЕ МЕНЮ", "СОХРАНИТЬ И ЗАВЕРШИТЬ РЕЙД", 420, 522, 440, 48,
-                    ButtonAction.QUIT_TO_TITLE),
+            new ButtonSpec("ВЕРНУТЬСЯ В ЗОНУ", 0, ButtonAction.RESUME, true),
+            new ButtonSpec("ДОСТИЖЕНИЯ", 1, ButtonAction.ADVANCEMENTS, false),
+            new ButtonSpec("СТАТИСТИКА", 2, ButtonAction.STATS, false),
+            new ButtonSpec("НАСТРОЙКИ", 3, ButtonAction.OPTIONS, false),
+            new ButtonSpec("МОДЫ", 4, ButtonAction.MODS, false),
+            new ButtonSpec("ОТКРЫТЬ В ЛОКАЛЬНУЮ СЕТЬ", 5, ButtonAction.LAN, false),
+            new ButtonSpec("ВЫЙТИ В ГЛАВНОЕ МЕНЮ", EXIT_SLOT, ButtonAction.QUIT_TO_TITLE, false),
     };
-
     private float layoutScale = 1.0F;
     private float originX;
     private float originY;
@@ -82,10 +78,8 @@ public final class ProjectYPauseScreen extends Screen {
         double designMouseY = toDesignY(mouseY);
 
         // The 3D world has already been rendered beneath this screen. Keep it
-        // visible and add only the restrained Zone colour wash.
-        graphics.fill(0, 0, width, height, 0xA8071012);
-        graphics.fill(0, 0, width, Math.round(height * 0.18F), 0x32141F1D);
-        graphics.fill(0, Math.round(height * 0.78F), width, height, 0x42101617);
+        // visible under the shared dark-glass wash from the style guide.
+        GlassTheme.drawBackdrop(graphics, width, height);
 
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
@@ -100,65 +94,41 @@ public final class ProjectYPauseScreen extends Screen {
 
     private void drawPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                            double mouseX, double mouseY) {
-        drawGlassPanel(graphics, modern, PANEL_LEFT, PANEL_TOP, PANEL_RIGHT, PANEL_BOTTOM);
-        drawText(graphics, "СЕАНС ПРИОСТАНОВЛЕН", PANEL_LEFT + 26, PANEL_TOP + 22, COLOR_TEXT, 16);
-        drawText(graphics, "КОНТРОЛЬНЫЙ КАНАЛ // СОХРАНЕНИЕ КООРДИНАТ", PANEL_LEFT + 27,
-                PANEL_TOP + 45, COLOR_DIM, 8);
-        graphics.fill(PANEL_LEFT + 26, PANEL_TOP + 63, PANEL_RIGHT - 26,
-                PANEL_TOP + 64, COLOR_ACCENT_SOFT);
-        drawText(graphics, "PROJECT Y // ZONE PROTOCOL", PANEL_LEFT + 28,
-                PANEL_BOTTOM - 26, COLOR_DIM, 8);
-        drawText(graphics, "ESC  ПРОДОЛЖИТЬ", PANEL_RIGHT - 130,
-                PANEL_BOTTOM - 26, COLOR_MUTED, 8);
+        GlassTheme.drawMinimalPanel(modern, PANEL_LEFT, PANEL_TOP, PANEL_RIGHT, PANEL_BOTTOM);
 
-        graphics.fill(PANEL_LEFT + 28, 408, PANEL_RIGHT - 28, 409, 0x423E514A);
-        drawText(graphics, "УПРАВЛЕНИЕ СЕАНСОМ", PANEL_LEFT + 28, 421, COLOR_ACCENT, 8);
+        drawText(graphics, "СЕАНС ПРИОСТАНОВЛЕН", PANEL_LEFT + 24, PANEL_TOP + 22, COLOR_TEXT, 15);
+        graphics.fill(PANEL_LEFT + 24, PANEL_TOP + 52, PANEL_RIGHT - 24,
+                PANEL_TOP + 53, COLOR_ACCENT_SOFT);
 
         for (int index = 0; index < BUTTONS.length; index++) {
             ButtonSpec button = BUTTONS[index];
-            drawGlassButton(graphics, modern, button, index == focusedButton,
+            drawMinimalButton(graphics, modern, button, index == focusedButton,
                     inside(mouseX, mouseY, button.left(), button.top(), button.right(), button.bottom()),
                     isEnabled(button.action()));
         }
+
+        // Quiet separator ahead of the destructive action instead of a
+        // dedicated section header that would leave a hollow gap in the stack.
+        int separatorY = slotTop(EXIT_SLOT) - 12;
+        graphics.fill(BUTTON_LEFT, separatorY, BUTTON_LEFT + BUTTON_WIDTH,
+                separatorY + 1, GlassTheme.LINE);
+
+        drawText(graphics, "PROJECT Y", PANEL_LEFT + 24,
+                PANEL_BOTTOM - 24, COLOR_DIM, 8);
+        drawText(graphics, "ESC  ПРОДОЛЖИТЬ", PANEL_RIGHT - 118,
+                PANEL_BOTTOM - 24, COLOR_MUTED, 8);
     }
 
-    private void drawGlassButton(GuiGraphics graphics, ExtendedGuiGraphics modern, ButtonSpec button,
-                                 boolean focused, boolean hovered, boolean enabled) {
+    private void drawMinimalButton(GuiGraphics graphics, ExtendedGuiGraphics modern, ButtonSpec button,
+                                   boolean focused, boolean hovered, boolean enabled) {
         boolean active = enabled && (focused || hovered);
-        int outer = !enabled ? COLOR_BORDER_DISABLED
-                : active ? COLOR_BUTTON_BORDER_HOVER : COLOR_BUTTON_BORDER;
-        int inner = !enabled ? COLOR_BUTTON_DISABLED : active ? COLOR_BUTTON_HOVER : COLOR_BUTTON;
-        modern.setColor(outer);
-        modern.fillRoundRect(button.left() - 1, button.top() - 1, button.right() + 1,
-                button.bottom() + 1, 6.0F);
-        modern.setColor(inner);
-        modern.fillRoundRect(button.left(), button.top(), button.right(), button.bottom(), 5.0F);
-        modern.setColor(!enabled ? 0x251E2B2A : active ? 0xA9FFF0C4 : 0x505A7068);
-        modern.fillRoundRect(button.left() + 2, button.top() + 2, button.right() - 2,
-                button.top() + 4, 2.0F);
-        graphics.fill(button.left() + 8, button.top() + 8, button.left() + 10,
-                button.bottom() - 8, !enabled ? 0x303F4843 : active ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
-        graphics.fill(button.right() - 10, button.top() + 9, button.right() - 8,
-                button.bottom() - 9, active ? 0x668EA79A : 0x263D504B);
+        GlassTheme.drawMinimalButton(modern, button.left(), button.top(),
+                button.right(), button.bottom(), active, enabled, button.primary(),
+                COLOR_ACCENT, COLOR_ACCENT_SOFT);
 
-        int textColor = !enabled ? COLOR_DIM : active ? COLOR_TEXT : COLOR_MUTED;
-        int labelSize = button.height() >= 47 ? 12 : 10;
+        int textColor = !enabled ? COLOR_DIM : active || button.primary() ? COLOR_TEXT : COLOR_MUTED;
         drawTextCentered(graphics, button.label(), button.left(), button.right(),
-                button.height() >= 47 ? button.top() + 10 : button.top() + 8, textColor, labelSize);
-        drawTextCentered(graphics, button.hint(), button.left(), button.right(),
-                button.bottom() - 12, !enabled ? COLOR_DIM : active ? COLOR_ACCENT : COLOR_DIM, 7);
-    }
-
-    private void drawGlassPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                int left, int top, int right, int bottom) {
-        modern.setColor(0x604F6761);
-        modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, 10.0F);
-        modern.setColor(COLOR_PANEL);
-        modern.fillRoundRect(left, top, right, bottom, 9.0F);
-        modern.setColor(0x5F789087);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 5, 3.0F);
-        graphics.fill(left + 17, top + 6, left + 19, bottom - 7, 0x263E504A);
-        graphics.fill(right - 19, top + 7, right - 17, bottom - 8, 0x182C3B37);
+                button.top() + 12, textColor, 11);
     }
 
     private void activate(int index) {
@@ -252,6 +222,10 @@ public final class ProjectYPauseScreen extends Screen {
         return current;
     }
 
+    private static int slotTop(int slot) {
+        return BUTTON_TOP + slot * (BUTTON_HEIGHT + BUTTON_GAP);
+    }
+
     private void updateLayout() {
         layoutScale = Math.min(width / (float) DESIGN_WIDTH, height / (float) DESIGN_HEIGHT);
         originX = (width - DESIGN_WIDTH * layoutScale) * 0.5F;
@@ -284,14 +258,21 @@ public final class ProjectYPauseScreen extends Screen {
         drawText(graphics, text, left + (right - left - textWidth) / 2, y, color, size);
     }
 
-    private record ButtonSpec(String label, String hint, int left, int top, int width, int height,
-                              ButtonAction action) {
+    private record ButtonSpec(String label, int slot, ButtonAction action, boolean primary) {
+        int left() {
+            return BUTTON_LEFT;
+        }
+
+        int top() {
+            return slotTop(slot);
+        }
+
         int right() {
-            return left + width;
+            return BUTTON_LEFT + BUTTON_WIDTH;
         }
 
         int bottom() {
-            return top + height;
+            return top() + BUTTON_HEIGHT;
         }
     }
 

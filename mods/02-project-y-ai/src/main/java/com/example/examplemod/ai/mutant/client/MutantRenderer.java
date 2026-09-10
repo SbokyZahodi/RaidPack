@@ -25,7 +25,9 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         MutantContent.KINDS.forEach(kind -> event.registerEntityRenderer(kind.type().get(), MutantRenderer::new));
     }
     @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) manager -> MutantModel.invalidateAll());
+        event.registerReloadListener((ResourceManagerReloadListener) manager -> {
+            MutantModel.invalidateAll();
+        });
     }
     @Override public ResourceLocation getTextureLocation(MutantEntity entity) {
         return new ResourceLocation("projecty_mutants", "textures/boar/boar.png");
@@ -36,14 +38,15 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         var kind = MutantContent.kind(entity.getType());
         shadowRadius = kind.width() * .5F;
         MutantModel model = MutantModel.obtain(kind.id());
-        // Looped states share one global clock so every entity of a kind reuses one skinned pose per frame.
-        float sharedTime = (float) (((entity.level().getGameTime() & 0x3FFFFFL) + partial) * .05);
-        float time = sharedTime;
+        float time = (entity.tickCount + partial) * .05F;
         String state = "idle"; boolean loop = true;
         if (entity.deathTime > 0) { state = "death"; time = (entity.deathTime + partial) / 20F; loop = false; }
         else if (entity.tickCount - entity.attackAnimationTick < 20) {
             state = "attack"; time = (entity.tickCount - entity.attackAnimationTick + partial) / 20F; loop = false;
-        } else if (entity.walkAnimation.speed(partial) > .015F) state = "walk";
+        } else if (entity.walkAnimation.speed(partial) > .015F) {
+            state = "walk";
+            time = entity.walkAnimation.position(partial) * .25F;
+        }
         if (!loop && model.clips.containsKey(state)) {
             var clip = model.clips.get(state);
             time *= (clip.frames() - 1) * clip.rate();
@@ -51,8 +54,8 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         model.pose(state, time, loop);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot)));
-        float scale = kind.height() / (model.maxY - model.minY);
-        pose.scale(scale, scale, scale); pose.translate(0, -model.minY, 0);
+        float scale = kind.height() / (model.groundMaxY - model.groundMinY);
+        pose.scale(scale, scale, scale); pose.translate(0, -model.groundMinY, 0);
         if (entity.deathTime > 0 && !model.clips.containsKey("death"))
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(90, (entity.deathTime + partial) * 4.5F)));
         int overlay = OverlayTexture.pack(0, entity.hurtTime > 0 || entity.deathTime > 0);

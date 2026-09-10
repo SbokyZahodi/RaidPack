@@ -65,12 +65,13 @@ public final class ProjectYTraderScreen extends Screen {
     private static final int CLOSE_TOP = 30;
     private static final int CLOSE_BOTTOM = 62;
 
-    private static final int COLOR_BACKDROP = 0xED080B10;
-    private static final int COLOR_SHELL = 0xFF11161E;
-    private static final int COLOR_PANEL = 0xFF1A212C;
-    private static final int COLOR_ROW = 0xFF202936;
-    private static final int COLOR_ROW_HOVER = 0xFF2C3B4B;
-    private static final int COLOR_ROW_LOCKED = 0xFF1B212B;
+    // GLASS: dark stalker glass — translucent bodies, teal/gold identity kept.
+    private static final int COLOR_BACKDROP = 0xA8080B10;
+    private static final int COLOR_SHELL = 0xB311161E;
+    private static final int COLOR_PANEL = GlassTheme.TEAL_PANEL;
+    private static final int COLOR_ROW = GlassTheme.TEAL_ROW;
+    private static final int COLOR_ROW_HOVER = GlassTheme.TEAL_ROW_HOVER;
+    private static final int COLOR_ROW_LOCKED = 0x991B212B;
     private static final int COLOR_ICON_SLOT = 0xFF19212B;
     private static final int COLOR_TEXT = 0xFFF1F5F9;
     private static final int COLOR_MUTED = 0xFFBBC7D6;
@@ -266,10 +267,8 @@ public final class ProjectYTraderScreen extends Screen {
     }
 
     private void drawShell(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        modern.setColor(0xFF2A3442);
-        modern.fillRoundRect(SHELL_LEFT - 1, SHELL_TOP - 1, SHELL_RIGHT + 1, SHELL_BOTTOM + 1, 14.0F);
-        modern.setColor(COLOR_SHELL);
-        modern.fillRoundRect(SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM, 14.0F);
+        GlassTheme.drawGlassBody(modern, graphics, SHELL_LEFT - 1, SHELL_TOP - 1,
+                SHELL_RIGHT + 1, SHELL_BOTTOM + 1, 14.0F, COLOR_SHELL, 0x662A3442);
         graphics.fill(40, 100, 920, 101, 0xFF2A3442);
     }
 
@@ -295,8 +294,8 @@ public final class ProjectYTraderScreen extends Screen {
 
     private void drawNavigation(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                 double mouseX, double mouseY) {
-        modern.setColor(COLOR_PANEL);
-        modern.fillRoundRect(NAV_LEFT, NAV_TOP, NAV_RIGHT, NAV_BOTTOM, 9.0F);
+        GlassTheme.drawGlassBody(modern, graphics, NAV_LEFT, NAV_TOP, NAV_RIGHT, NAV_BOTTOM,
+                9.0F, COLOR_PANEL, 0x59565E60);
         ProjectYTradeCatalog.Category[] tabs = ProjectYTradeCatalog.Category.values();
         for (int index = 0; index < tabs.length; index++) {
             int top = NAV_TOP + 15 + index * 58;
@@ -333,8 +332,8 @@ public final class ProjectYTraderScreen extends Screen {
 
     private void drawOffers(GuiGraphics graphics, ExtendedGuiGraphics modern,
                             double mouseX, double mouseY) {
-        modern.setColor(COLOR_PANEL);
-        modern.fillRoundRect(LIST_LEFT, LIST_TOP, LIST_RIGHT, NAV_BOTTOM, 9.0F);
+        GlassTheme.drawGlassBody(modern, graphics, LIST_LEFT, LIST_TOP, LIST_RIGHT, NAV_BOTTOM,
+                9.0F, COLOR_PANEL, 0x59565E60);
 
         List<ProjectYTradeCatalog.Offer> offers = visibleOffers();
         drawSubChips(graphics, modern, mouseX, mouseY);

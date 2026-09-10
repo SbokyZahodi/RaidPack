@@ -54,13 +54,28 @@ public final class ProjectYPdaScreen extends Screen {
     private static final int CONTACT_ROW_HEIGHT = 43;
     private static final int CONTACT_ROW_GAP = 5;
 
-    private static final int COLOR_BACKDROP = 0xED080B10;
-    private static final int COLOR_SHELL = 0xFF11161E;
-    private static final int COLOR_SCREEN = 0xFF11161E;
-    private static final int COLOR_PANEL = 0xFF1A212C;
-    private static final int COLOR_ROW = 0xFF202936;
-    private static final int COLOR_ROW_HOVER = 0xFF2C3B4B;
-    private static final int COLOR_ROW_SELECTED = 0xFF25433F;
+    private static final int RAID_MAP_LEFT = MAIN_LEFT;
+    private static final int RAID_MAP_RIGHT = 560;
+    private static final int RAID_DETAIL_LEFT = 572;
+    private static final int RAID_DEPLOY_LEFT = RAID_DETAIL_LEFT;
+    private static final int RAID_PREVIEW_LEFT = RAID_MAP_LEFT + 12;
+    private static final int RAID_PREVIEW_RIGHT = RAID_MAP_RIGHT - 12;
+    private static final int RAID_PREVIEW_TOP = 208;
+    private static final int RAID_PREVIEW_BOTTOM = 338;
+    private static final int RAID_CARD_TOP = 166;
+    private static final int RAID_CARD_HEIGHT = 32;
+    private static final int RAID_MOD_TOP = 208;
+    private static final int RAID_MOD_HEIGHT = 62;
+    private static final int RAID_MOD_GAP = 6;
+
+    // GLASS: dark stalker glass — translucent bodies, teal identity kept.
+    private static final int COLOR_BACKDROP = 0xA8080B10;
+    private static final int COLOR_SHELL = 0xB311161E;
+    private static final int COLOR_SCREEN = 0xB311161E;
+    private static final int COLOR_PANEL = GlassTheme.TEAL_PANEL;
+    private static final int COLOR_ROW = GlassTheme.TEAL_ROW;
+    private static final int COLOR_ROW_HOVER = GlassTheme.TEAL_ROW_HOVER;
+    private static final int COLOR_ROW_SELECTED = 0xA625443F;
     private static final int COLOR_TEXT = 0xFFF1F5F9;
     private static final int COLOR_MUTED = 0xFFBBC7D6;
     private static final int COLOR_DIM = 0xFF99AABE;
@@ -78,6 +93,7 @@ public final class ProjectYPdaScreen extends Screen {
     private Tab activeTab = Tab.OVERVIEW;
     private int selectedContact;
     private int selectedTask;
+    private int selectedRaid;
 
     public ProjectYPdaScreen() {
         super(Component.translatable("screen.examplemod.pda"));
@@ -108,6 +124,7 @@ public final class ProjectYPdaScreen extends Screen {
                 case OVERVIEW -> drawOverview(graphics, modern, designMouseX, designMouseY);
                 case CONTACTS -> drawContacts(graphics, modern, designMouseX, designMouseY);
                 case TASKS -> drawTasks(graphics, modern, designMouseX, designMouseY);
+                case RAID -> drawRaid(graphics, modern, designMouseX, designMouseY);
             }
         } finally {
             graphics.pose().popPose();
@@ -147,6 +164,14 @@ public final class ProjectYPdaScreen extends Screen {
                     MAIN_RIGHT - 12, 476)) {
                 activateSelectedTask();
             }
+        } else if (activeTab == Tab.RAID) {
+            int raid = raidAt(designMouseX, designMouseY);
+            if (raid >= 0) {
+                selectedRaid = raid;
+            } else if (inside(designMouseX, designMouseY, RAID_DEPLOY_LEFT + 12, 438,
+                    MAIN_RIGHT - 12, 476)) {
+                deployToRaid();
+            }
         } else if (activeTab == Tab.OVERVIEW) {
             int contact = overviewContactAt(designMouseX, designMouseY);
             if (contact >= 0) {
@@ -168,12 +193,16 @@ public final class ProjectYPdaScreen extends Screen {
             onClose();
             return true;
         }
-        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_3) {
+        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_4) {
             activeTab = Tab.values()[keyCode - GLFW.GLFW_KEY_1];
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ENTER && activeTab == Tab.TASKS) {
             activateSelectedTask();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_ENTER && activeTab == Tab.RAID) {
+            deployToRaid();
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
@@ -194,6 +223,11 @@ public final class ProjectYPdaScreen extends Screen {
                         ProjectYPdaPrototypeData.TASKS.size());
                 return true;
             }
+            if (activeTab == Tab.RAID) {
+                selectedRaid = Math.floorMod(selectedRaid + direction,
+                        Math.max(1, ProjectYPdaPrototypeData.RAID_MAPS.size()));
+                return true;
+            }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
@@ -204,13 +238,12 @@ public final class ProjectYPdaScreen extends Screen {
     }
 
     private void drawBackdrop(GuiGraphics graphics) {
-        graphics.fill(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, 0xFF080B10);
+        GlassTheme.drawBackdrop(graphics, DESIGN_WIDTH, DESIGN_HEIGHT);
     }
 
     private void drawShell(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        fillRoundRect(modern, SHELL_LEFT - 1, SHELL_TOP - 1, SHELL_RIGHT + 1,
-                SHELL_BOTTOM + 1, 0xFF2A3442, 14);
-        fillRoundRect(modern, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM, COLOR_SHELL, 14);
+        GlassTheme.drawGlassBody(modern, graphics, SHELL_LEFT - 1, SHELL_TOP - 1,
+                SHELL_RIGHT + 1, SHELL_BOTTOM + 1, 14.0F, COLOR_SHELL, 0x662A3442);
         graphics.fill(40, 85, 920, 86, 0xFF2A3442);
         drawText(graphics, Component.translatable("pda.examplemod.controls"), 48, 501, COLOR_DIM, 8);
     }
@@ -389,6 +422,119 @@ public final class ProjectYPdaScreen extends Screen {
         boolean actionHovered = inside(mouseX, mouseY, TASK_DETAIL_LEFT + 12, 438,
                 MAIN_RIGHT - 12, 476);
         drawTaskAction(graphics, modern, task, actionHovered);
+    }
+
+    private void drawRaid(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                          double mouseX, double mouseY) {
+        drawText(graphics, Component.translatable("pda.examplemod.raid.title"),
+                MAIN_LEFT, CONTENT_TOP + 12, COLOR_TEXT, 16);
+        drawText(graphics, Component.translatable("pda.examplemod.raid.hint"),
+                MAIN_LEFT, CONTENT_TOP + 38, COLOR_MUTED, 9);
+
+        if (selectedRaid < 0 || selectedRaid >= ProjectYPdaPrototypeData.RAID_MAPS.size()) {
+            selectedRaid = 0;
+        }
+        ProjectYPdaPrototypeData.RaidMap map = ProjectYPdaPrototypeData.RAID_MAPS.get(selectedRaid);
+
+        drawPanel(graphics, modern, RAID_MAP_LEFT, 166, RAID_MAP_RIGHT, CONTENT_BOTTOM);
+        drawText(graphics, Component.translatable("pda.examplemod.raid.map_label",
+                        ProjectYPdaPrototypeData.RAID_MAPS.size()),
+                RAID_MAP_LEFT + 16, 184, COLOR_DIM, 9);
+        graphics.fill(RAID_MAP_LEFT + 16, 201, RAID_MAP_RIGHT - 16, 202, 0x573B514C);
+
+        for (int index = 0; index < ProjectYPdaPrototypeData.RAID_MAPS.size(); index++) {
+            ProjectYPdaPrototypeData.RaidMap candidate = ProjectYPdaPrototypeData.RAID_MAPS.get(index);
+            int top = RAID_CARD_TOP + 42 + index * (RAID_CARD_HEIGHT + 6);
+            boolean selected = selectedRaid == index;
+            boolean hovered = inside(mouseX, mouseY, RAID_MAP_LEFT + 10, top,
+                    RAID_MAP_RIGHT - 10, top + RAID_CARD_HEIGHT);
+            int fill = selected ? COLOR_ROW_SELECTED : hovered ? COLOR_ROW_HOVER : COLOR_ROW;
+            fillRoundRect(modern, RAID_MAP_LEFT + 10, top, RAID_MAP_RIGHT - 10,
+                    top + RAID_CARD_HEIGHT, fill, 3.0F);
+            graphics.fill(RAID_MAP_LEFT + 10, top + 1, RAID_MAP_LEFT + 13,
+                    top + RAID_CARD_HEIGHT - 1, selected ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
+            drawText(graphics, candidate.name(), RAID_MAP_LEFT + 24, top + 6,
+                    selected ? COLOR_TEXT : COLOR_MUTED, 9);
+            drawText(graphics, candidate.subtitle(), RAID_MAP_LEFT + 24, top + 20,
+                    COLOR_DIM, 6);
+        }
+
+        int previewTop = RAID_PREVIEW_TOP + ProjectYPdaPrototypeData.RAID_MAPS.size() * 8;
+        graphics.fill(RAID_PREVIEW_LEFT, previewTop, RAID_PREVIEW_RIGHT,
+                previewTop + (RAID_PREVIEW_BOTTOM - RAID_PREVIEW_TOP), 0xFF0B1114);
+        graphics.blit(map.preview(), RAID_PREVIEW_LEFT, previewTop,
+                RAID_PREVIEW_RIGHT - RAID_PREVIEW_LEFT,
+                RAID_PREVIEW_BOTTOM - RAID_PREVIEW_TOP,
+                0.0F, 0.0F, 16, 9, 16, 9);
+        strokeRect(graphics, RAID_PREVIEW_LEFT, previewTop, RAID_PREVIEW_RIGHT,
+                previewTop + (RAID_PREVIEW_BOTTOM - RAID_PREVIEW_TOP), COLOR_ACCENT_SOFT);
+
+        drawText(graphics, map.name(), RAID_PREVIEW_LEFT, 352, COLOR_TEXT, 11);
+        drawText(graphics, map.subtitle(), RAID_PREVIEW_LEFT, 370, COLOR_ACCENT, 7);
+        drawText(graphics, Component.translatable("pda.examplemod.raid.territory_label"),
+                RAID_PREVIEW_LEFT, 388, COLOR_DIM, 7);
+        drawWrappedText(graphics, map.territory(), RAID_PREVIEW_LEFT, 404,
+                RAID_PREVIEW_RIGHT, COLOR_MUTED, 8, 13);
+        drawWrappedText(graphics, map.description(), RAID_PREVIEW_LEFT, 442,
+                RAID_PREVIEW_RIGHT, COLOR_FAINT, 7, 11);
+
+        drawPanel(graphics, modern, RAID_DETAIL_LEFT, 166, MAIN_RIGHT, CONTENT_BOTTOM);
+        drawText(graphics, Component.translatable("pda.examplemod.raid.modifiers_label",
+                        ProjectYPdaPrototypeData.RAID_MODIFIERS.size()),
+                RAID_DETAIL_LEFT + 16, 184, COLOR_DIM, 9);
+        graphics.fill(RAID_DETAIL_LEFT + 16, 201, MAIN_RIGHT - 16, 202, 0x573B514C);
+        drawText(graphics, Component.translatable("pda.examplemod.raid.modifiers_hint"),
+                RAID_DETAIL_LEFT + 16, 208, COLOR_FAINT, 7);
+
+        for (int index = 0; index < ProjectYPdaPrototypeData.RAID_MODIFIERS.size(); index++) {
+            ProjectYPdaPrototypeData.RaidModifier modifier =
+                    ProjectYPdaPrototypeData.RAID_MODIFIERS.get(index);
+            int top = RAID_MOD_TOP + 32 + index * (RAID_MOD_HEIGHT + RAID_MOD_GAP);
+            fillRoundRect(modern, RAID_DETAIL_LEFT + 10, top, MAIN_RIGHT - 10,
+                    top + RAID_MOD_HEIGHT, COLOR_ROW, 3.0F);
+            graphics.fill(RAID_DETAIL_LEFT + 10, top + 1, RAID_DETAIL_LEFT + 13,
+                    top + RAID_MOD_HEIGHT - 1, COLOR_ACCENT_SOFT);
+            drawText(graphics, String.format(java.util.Locale.ROOT, "%02d", index + 1),
+                    RAID_DETAIL_LEFT + 22, top + 12, COLOR_FAINT, 7);
+            drawText(graphics, modifier.title(), RAID_DETAIL_LEFT + 48, top + 8,
+                    COLOR_MUTED, 8);
+            drawWrappedText(graphics, modifier.description(), RAID_DETAIL_LEFT + 48, top + 24,
+                    MAIN_RIGHT - 22, COLOR_DIM, 7, 11);
+            drawText(graphics, Component.translatable("pda.examplemod.raid.mod.stub"),
+                    MAIN_RIGHT - 68, top + 10, COLOR_FAINT, 6);
+        }
+
+        boolean deployHovered = inside(mouseX, mouseY, RAID_DEPLOY_LEFT + 12, 438,
+                MAIN_RIGHT - 12, 476);
+        fillRoundRect(modern, RAID_DEPLOY_LEFT + 12, 438, MAIN_RIGHT - 12, 476,
+                deployHovered ? COLOR_ACCENT_BRIGHT : COLOR_ACCENT, 3.0F);
+        drawTextCentered(graphics, Component.translatable("pda.examplemod.raid.deploy"),
+                RAID_DEPLOY_LEFT + 24, MAIN_RIGHT - 24, 452, COLOR_SHELL, 9);
+        drawTextCentered(graphics, Component.translatable("pda.examplemod.raid.deploy_hint"),
+                RAID_DEPLOY_LEFT + 24, MAIN_RIGHT - 24, 466, 0xFF3B4A44, 6);
+    }
+
+    private int raidAt(double mouseX, double mouseY) {
+        for (int index = 0; index < ProjectYPdaPrototypeData.RAID_MAPS.size(); index++) {
+            int top = RAID_CARD_TOP + 42 + index * (RAID_CARD_HEIGHT + 6);
+            if (inside(mouseX, mouseY, RAID_MAP_LEFT + 10, top,
+                    RAID_MAP_RIGHT - 10, top + RAID_CARD_HEIGHT)) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    private void deployToRaid() {
+        if (minecraft == null || minecraft.player == null
+                || minecraft.player.connection == null) {
+            return;
+        }
+        if (selectedRaid < 0 || selectedRaid >= ProjectYPdaPrototypeData.RAID_MAPS.size()) {
+            selectedRaid = 0;
+        }
+        onClose();
+        minecraft.player.connection.sendCommand("projecty raid start");
     }
 
     private void drawContactRow(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -581,6 +727,14 @@ public final class ProjectYPdaScreen extends Screen {
                 graphics.fill(centerX - 11, centerY - 1, centerX - 9, centerY + 1, color);
                 graphics.fill(centerX - 11, centerY + 5, centerX - 9, centerY + 7, color);
             }
+            case RAID -> {
+                graphics.fill(centerX - 8, centerY - 8, centerX + 8, centerY - 6, color);
+                graphics.fill(centerX - 8, centerY + 6, centerX + 8, centerY + 8, color);
+                graphics.fill(centerX - 8, centerY - 6, centerX - 6, centerY + 6, color);
+                graphics.fill(centerX + 6, centerY - 6, centerX + 8, centerY + 6, color);
+                graphics.fill(centerX - 4, centerY - 1, centerX + 4, centerY + 3, color);
+                graphics.fill(centerX - 1, centerY - 4, centerX + 1, centerY + 6, color);
+            }
         }
     }
 
@@ -637,7 +791,8 @@ public final class ProjectYPdaScreen extends Screen {
 
     private void drawPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                            int left, int top, int right, int bottom) {
-        fillRoundRect(modern, left, top, right, bottom, COLOR_PANEL, 9);
+        GlassTheme.drawGlassBody(modern, graphics, left, top, right, bottom, 9.0F,
+                COLOR_PANEL, 0x59565E60);
     }
 
     private void fillRoundRect(ExtendedGuiGraphics modern, int left, int top,
@@ -877,7 +1032,8 @@ public final class ProjectYPdaScreen extends Screen {
     private enum Tab {
         OVERVIEW("pda.examplemod.nav.overview"),
         CONTACTS("pda.examplemod.nav.contacts"),
-        TASKS("pda.examplemod.nav.tasks");
+        TASKS("pda.examplemod.nav.tasks"),
+        RAID("pda.examplemod.nav.raid");
 
         private final String labelKey;
 

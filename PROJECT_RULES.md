@@ -128,24 +128,39 @@ Map docs: <что изменилось в инструкции или manifest>
 Release укажи commit кода, commit зон, Minecraft/Forge и список архивных
 частей.
 
+### Неизменяемые версии и публикация
+
+- Опубликованная версия неизменяема: тег, GitHub Release и архивные части
+  после публикации не перезаписываются и не удаляются. Исправление — это
+  новая `PATCH`-версия, а не замена старой.
+- Каноническое хранилище снимков — GitHub Releases с тегом
+  `map-<map-id>-vX.Y.Z`. Зеркало (например, Яндекс.Диск) — append-only:
+  отдельная папка `vX.Y.Z` на каждую версию и файл `latest.txt` с номером
+  последней версии. Папки зеркала не перезаписываются.
+- Между снимками зоны правятся обычными commit в `maps/`; номер версии
+  повышается только при публикации нового снимка мира.
+- Публикацию выполняет `_dev/tools/publish-map-release.ps1`: он проверяет
+  занятость мира, запускает экспорт, сверяет `SHA256SUMS.txt` с частями,
+  создаёт commit и тег, отправляет тег в origin, при необходимости копирует
+  зеркало и создаёт GitHub Release. Повтор после сбоя — с `-SkipExport`.
+
 ### Практический цикл
 
 ```powershell
 # Выполнять после закрытия Minecraft
-powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/export-map-version.ps1 `
-  -WorldPath "$env:APPDATA\PrismLauncher\instances\Project Y - TaCZ\minecraft\saves\StalWar-1.20.1" `
+powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/publish-map-release.ps1 `
   -MapId stalwar-1.20.1 `
-  -Version 0.1.0
+  -Version 0.1.0 `
+  -WorldPath "$env:APPDATA\PrismLauncher\instances\Project Y - TaCZ\minecraft\saves\StalWar-1.20.1" `
+  -Push `
+  -YandexPath "<путь к папке зеркала на Яндекс.Диске>"
 
-git diff -- maps/
-git add maps/
-git diff --cached --check
-git commit -m "Map: publish StalWar 0.1.0 snapshot"
-git tag map-stalwar-1.20.1-v0.1.0
-git push origin main --tags
+# Повтор после сбоя публикации без повторного экспорта мира
+powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/publish-map-release.ps1 `
+  -MapId stalwar-1.20.1 -Version 0.1.0 -SkipExport
 ```
 
-После загрузки частей архива в Release другой компьютер должен: скачать все
-части с одинаковой версией, собрать архив 7-Zip, распаковать мир в `saves`,
-установить зависимости из каталога модпака, выполнить сборку и импортировать
-`project_y_zones.json`.
+После публикации другой компьютер должен: скачать все части одной версии
+из GitHub Release или зеркала, собрать архив 7-Zip, распаковать мир в
+`saves`, установить зависимости из каталога модпака, выполнить сборку и
+импортировать `project_y_zones.json`.

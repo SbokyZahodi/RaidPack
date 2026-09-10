@@ -1,222 +1,508 @@
 package com.example.examplemod.ai.corpse;
 
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import java.util.Random;
+import java.util.List;
 
-/**
- * Client-side ragdoll root shared by every corpse kind: ballistic
- * centre-of-mass flight with world collision plus a tumbling body-local
- * orientation that settles into a lying pose.
- *
- * <p>The ground clamp is orientation-aware: {@code halfHeight} is the
- * feet-to-centre distance, {@code restClearance} the lying half-thickness,
- * and the required clearance blends between them by how upright the body
- * currently is. An upright corpse therefore rests on its feet and tips over
- * instead of hovering or sinking.</p>
- *
- * <p>The server corpse entity never moves, so each client freely simulates
- * its own copy from the synced kill impulse. Once the body is asleep the rig
- * stops integrating and renderers freeze the last pose.</p>
+/** Articulated rigid boxes with positional joints and angular limits.
+ * Position-based projection follows Mueller et al., PBDBodies (2020).
+ * No Minecraft classes: exercised directly by offline terrain tests.
  */
 public final class CorpseRig {
-    private static final float DT = 1.0F / 20.0F;
-    private static final float GRAVITY = 24.0F;
-    private static final float TERMINAL = 16.0F;
-    private static final float MAX_SPIN = 2.2F;
-    /** Ticks grounded before the rig is forced asleep regardless of residual motion. */
-    private static final int FORCE_SLEEP_TICKS = 100;
-
-    /** Body centre in world blocks; {@link #pos} is the current step. */
-    public final Vector3f pos = new Vector3f();
-    /** Body-local orientation; identity means upright as rendered. */
-    public final Quaternionf rot = new Quaternionf();
-    /** Terrain height below the body from the last step; {@code -INF} over a void. */
-    public float groundY = Float.NEGATIVE_INFINITY;
-
-    private final Vector3f prevPos = new Vector3f();
-    private final Quaternionf prevRot = new Quaternionf();
-    private final Vector3f velocity = new Vector3f();
-    private final Vector3f angVel = new Vector3f();
-    private final Quaternionf settle = new Quaternionf();
-    private final Vector3f renderPos = new Vector3f();
-    private final Quaternionf renderRot = new Quaternionf();
-    private final Quaternionf scratch = new Quaternionf();
-    private final Vector3f bodyUp = new Vector3f();
-    private final float halfHeight;
-    private final float restClearance;
-    private int groundedTicks;
-    private int sleepTicks;
+    // Eight smaller substeps keep fast limbs from tunneling and joints from
+    // stretching on the first ground impact; ten solver passes per substep keep
+    // the star-topology NPC joints (all limbs hang off the torso) rigid without
+    // making resting contact chatter. Offline regression still runs in milliseconds.
+    private static final int SUBSTEPS = 8, ITERATIONS = 10;
+    private static final float H = .05F / SUBSTEPS;
+    /** Joints wider than this are visibly detached; the solver welds them hard. */
+    private static final float MAX_JOINT_GAP = .05F;
+    public record Box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
+        public boolean contains(Vector3f p) {
+            return p.x > minX && p.x < maxX && p.y > minY && p.y < maxY && p.z > minZ && p.z < maxZ;
+        }
+    }
+    public static final class Body {
+        public final Vector3f position = new Vector3f(), half, center;
+        public final Quaternionf rotation = new Quaternionf();
+        final Vector3f old = new Vector3f(), velocity = new Vector3f(), omega = new Vector3f(), inverseInertia;
+        final Quaternionf oldRotation = new Quaternionf();
+        final Vector3f tickPosition = new Vector3f();
+        final Quaternionf tickRotation = new Quaternionf();
+        final float inverseMass;
+        boolean contact;
+        Body(CorpseSkeleton.Bone bone, float scale) {
+            half = new Vector3f(bone.half()).mul(scale);
+            center = new Vector3f(bone.center()).mul(scale);
+            float density = bone.density() > 0 && Float.isFinite(bone.density()) ? bone.density() : 1.0F;
+            float mass = Math.max(.002F, density * 100 * half.x * half.y * half.z);
+            inverseMass = 1 / mass;
+            inverseInertia = new Vector3f(3 / (mass * (half.y * half.y + half.z * half.z)),
+                    3 / (mass * (half.x * half.x + half.z * half.z)),
+                    3 / (mass * (half.x * half.x + half.y * half.y)));
+        }
+    }
+    public final CorpseSkeleton skeleton;
+    public final Body[] bodies;
+    public final float scale;
+    private final int rootBody;
+    private final Vector3f rootUp, rootFwd;
+    private final Vector3f[] parentAnchor;
+    private final Quaternionf[] restRelative;
+    private final boolean[][] selfPairs;
+    private final Vector3f a = new Vector3f(), b = new Vector3f(), n = new Vector3f(), r = new Vector3f();
+    private final Vector3f torque = new Vector3f(), inertia = new Vector3f(), impulse = new Vector3f();
+    private final Vector3f point = new Vector3f(), before = new Vector3f(), correction = new Vector3f();
+    private final Quaternionf q = new Quaternionf(), dq = new Quaternionf();
+    private final Vector3f sa = new Vector3f(), sb = new Vector3f(), sc = new Vector3f(), sd = new Vector3f();
+    private final Vector3f u = new Vector3f(), v = new Vector3f(), w = new Vector3f();
+    private final Vector3f closestA = new Vector3f(), closestB = new Vector3f();
+    private int quietTicks;
+    private int massRest;
+    private float speedAverage;
     private boolean asleep;
 
+    public CorpseRig(CorpseSkeleton skeleton, float scale, float yaw, Vector3f velocity) {
+        this.skeleton = skeleton;
+        this.scale = scale;
+        bodies = new Body[skeleton.bones.length];
+        parentAnchor = new Vector3f[bodies.length];
+        restRelative = new Quaternionf[bodies.length];
+        selfPairs = new boolean[bodies.length][bodies.length];
+        // Dead bodies cannot keep their balance: a kill without a real fling
+        // still gets enough sideways push to leave the standing equilibrium.
+        Vector3f fling = new Vector3f(velocity);
+        if (fling.x * fling.x + fling.z * fling.z < 1F) {
+            fling.x += Math.cos(yaw + .9F) * 1.7F;
+            fling.z += Math.sin(yaw + .9F) * 1.7F;
+        }
+        Quaternionf facing = new Quaternionf().rotationY(yaw);
+        int root = -1;
+        for (int i = 0; i < bodies.length; i++) {
+            if (!skeleton.bones[i].active()) continue;
+            if (root < 0) root = i;
+            Body body = bodies[i] = new Body(skeleton.bones[i], scale);
+            body.rotation.set(facing).mul(skeleton.restRotation[i]);
+            body.position.set(skeleton.restPosition[i]).add(0, -skeleton.minY, 0).mul(scale).rotate(facing);
+            body.position.add(new Vector3f(body.center).rotate(body.rotation));
+            body.velocity.set(fling);
+            body.omega.set(fling.z, 0, -fling.x).mul(.25F);
+            int parent = skeleton.bodyParent[i];
+            if (parent >= 0) {
+                parentAnchor[i] = new Vector3f(skeleton.restPosition[i]).sub(skeleton.restPosition[parent])
+                        .rotate(new Quaternionf(skeleton.restRotation[parent]).conjugate()).mul(scale)
+                        .sub(bodies[parent].center);
+                restRelative[i] = new Quaternionf(skeleton.restRotation[parent]).conjugate().mul(skeleton.restRotation[i]);
+            }
+        }
+        if (root < 0) throw new IllegalArgumentException("Skeleton has no bodies");
+        rootBody = root;
+        // Model bones carry arbitrary bind orientations; express "upright" and
+        // "forward" in the root bone's own rest frame.
+        Quaternionf inverseRest = new Quaternionf(skeleton.restRotation[root]).conjugate();
+        rootUp = new Vector3f(0, 1, 0).rotate(inverseRest);
+        rootFwd = new Vector3f(0, 0, 1).rotate(inverseRest);
+        for (int i = 0; i < bodies.length; i++) for (int j = i + 1; j < bodies.length; j++) {
+            if (bodies[i] == null || bodies[j] == null || skeleton.bodyParent[i] == j || skeleton.bodyParent[j] == i) continue;
+            // Overlapping skin boxes in the source pose are intentional. Do not
+            // create an impossible contact constraint against those joints.
+            float radius = capsule(bodies[i], sa, sb) + capsule(bodies[j], sc, sd);
+            closestSegments();
+            selfPairs[i][j] = closestA.distance(closestB) > radius + .005F;
+        }
+    }
+
+    public boolean asleep() { return asleep; }
+    public void wake() { asleep = false; quietTicks = 0; speedAverage = 0; massRest = 0; }
+
+    public void tick(List<Box> terrain) {
+        if (asleep) return;
+        float maxSpeed = 0;
+        boolean supported = false;
+        for (Body body : bodies) if (body != null) {
+            body.tickPosition.set(body.position);
+            body.tickRotation.set(body.rotation);
+        }
+        for (int step = 0; step < SUBSTEPS; step++) {
+            for (Body body : bodies) {
+                if (body == null) continue;
+                body.old.set(body.position);
+                body.oldRotation.set(body.rotation);
+                body.contact = false;
+                body.velocity.y -= 9.81F * H;
+                body.position.fma(H, body.velocity);
+                rotate(body, r.set(body.omega).mul(H));
+            }
+            for (int iteration = 0; iteration < ITERATIONS; iteration++) {
+                for (int i = 0; i < bodies.length; i++) {
+                    Body child = bodies[i];
+                    int parent = skeleton.bodyParent[i];
+                    if (child == null || parent < 0) continue;
+                    Body p = bodies[parent];
+                    limit(p, child, restRelative[i], skeleton.bones[i].limit());
+                    a.set(parentAnchor[i]).rotate(p.rotation);
+                    b.set(child.center).negate().rotate(child.rotation);
+                    n.set(child.position).add(b).sub(p.position).sub(a);
+                    float length = n.length();
+                    if (length > 1e-6F) {
+                        n.div(length);
+                        float weight = weight(p, a, n) + weight(child, b, n);
+                        impulse.set(n).mul(length / weight);
+                        apply(p, a, impulse);
+                        apply(child, b, impulse.negate());
+                    }
+                }
+                for (int i = 0; i < bodies.length; i++) for (int j = i + 1; j < bodies.length; j++) {
+                    if (!selfPairs[i][j]) continue;
+                    Body first = bodies[i], second = bodies[j];
+                    float range = first.half.length() + second.half.length();
+                    if (first.position.distanceSquared(second.position) >= range * range) continue;
+                    collidePair(first, second);
+                }
+                for (Body body : bodies) if (body != null) collide(body, terrain);
+            }
+            // Safety weld: the iterative solver can leave a visible gap when a limb
+            // is wedged between ground seams while the torso keeps sliding. Pull the
+            // excess beyond 3cm together (mass-weighted) so legs never render detached.
+            // Smaller gaps are invisible (3cm is half a pixel) and welding them every
+            // substep injects velocity that keeps light mutants jittering forever.
+            // Wedged bodies keep 3cm of slack instead of being dragged through blocks.
+            for (int i = 0; i < bodies.length; i++) {
+                Body child = bodies[i];
+                int parent = skeleton.bodyParent[i];
+                if (child == null || parent < 0) continue;
+                Body p = bodies[parent];
+                a.set(parentAnchor[i]).rotate(p.rotation).add(p.position);
+                b.set(child.center).negate().rotate(child.rotation).add(child.position);
+                n.set(a).sub(b);
+                float length = n.length();
+                if (length > .03F && length > 1e-6F) {
+                    n.div(length);
+                    float excess = length - .03F;
+                    float total = p.inverseMass + child.inverseMass;
+                    if (total > 1e-9F) {
+                        p.position.fma(-p.inverseMass / total * excess, n);
+                        child.position.fma(child.inverseMass / total * excess, n);
+                    }
+                }
+            }
+            for (Body body : bodies) {
+                if (body == null) continue;
+                body.velocity.set(body.position).sub(body.old).div(H);
+                q.set(body.rotation).mul(dq.set(body.oldRotation).conjugate());
+                if (q.w < 0) q.mul(-1);
+                body.omega.set(q.x, q.y, q.z).mul(2 / H);
+                body.velocity.mul(body.contact ? .75F : .999F);
+                body.omega.mul(body.contact ? .7F : .98F);
+                cap(body.velocity, 20);
+                cap(body.omega, 12);
+                supported |= body.contact;
+                if (!body.position.isFinite() || !body.rotation.isFinite())
+                    throw new IllegalStateException("Nonfinite corpse physics");
+            }
+            // Joint friction damps relative limb motion, including limbs that
+            // are held above the floor by the torso and never touch a block.
+            for (int i = 0; i < bodies.length; i++) {
+                Body child = bodies[i];
+                int parent = skeleton.bodyParent[i];
+                if (child == null || parent < 0) continue;
+                Body p = bodies[parent];
+                n.set(child.omega).sub(p.omega).mul(.2F);
+                float share = p.inverseMass / (p.inverseMass + child.inverseMass);
+                p.omega.fma(share, n);
+                child.omega.fma(-(1 - share), n);
+            }
+        }
+        // Measure visible motion across the complete tick, not contact impulses
+        // within a substep (which include tiny gravity/penetration corrections).
+        for (Body body : bodies) if (body != null) {
+            float angle = 2 * (float) Math.acos(Math.min(1, Math.abs(body.rotation.dot(body.tickRotation))));
+            maxSpeed = Math.max(maxSpeed, body.position.distance(body.tickPosition) + body.half.length() * angle);
+        }
+        // A body whose heavy parts rest on the ground may sleep; a corpse
+        // balanced upright on light limbs never reaches that mass contact, so
+        // it keeps leaning until the torso reaches the ground. The window
+        // bridges contact flicker of corners resting exactly on a surface.
+        float contactMass = 0, totalMass = 0;
+        for (Body body : bodies) if (body != null) {
+            totalMass += 1 / body.inverseMass;
+            if (body.contact) contactMass += 1 / body.inverseMass;
+        }
+        massRest = contactMass >= totalMass * .5F ? 30 : Math.max(0, massRest - 1);
+        if (supported && massRest == 0) {
+            n.set(rootUp).rotate(bodies[rootBody].rotation);
+            if (n.y > .8F) {
+                n.set(rootFwd).rotate(bodies[rootBody].rotation);
+                if (n.y * n.y > 1 - 1e-6F) n.set(1, 0, 0);
+                else { n.y = 0; n.normalize(); }
+                bodies[rootBody].omega.add(-n.z * .1F, 0, n.x * .1F);
+            }
+        }
+        // Rest is an average: less than about one centimetre of surface motion
+        // per tick over the last half second, with a support contact. The
+        // average ignores single corner or limit spikes, while the lean above
+        // keeps a standing corpse above the threshold until it topples.
+        // A stretched joint must never freeze: if bodies are held apart by an
+        // obstacle (or a missed contact), the corpse stays awake and keeps
+        // pulling itself together instead of sleeping detached in mid-air.
+        float maxGap = 0;
+        for (int i = 0; i < bodies.length; i++) {
+            Body child = bodies[i];
+            int parent = skeleton.bodyParent[i];
+            if (child == null || parent < 0) continue;
+            Body p = bodies[parent];
+            a.set(parentAnchor[i]).rotate(p.rotation).add(p.position);
+            b.set(child.center).negate().rotate(child.rotation).add(child.position);
+            maxGap = Math.max(maxGap, a.distance(b));
+        }
+        speedAverage += (maxSpeed - speedAverage) * .08F;
+        quietTicks = supported && maxGap < MAX_JOINT_GAP && speedAverage < .01F ? quietTicks + 1 : 0;
+        if (quietTicks >= 30) asleep = true;
+    }
+
+    private static void cap(Vector3f v, float max) { if (v.lengthSquared() > max * max) v.normalize(max); }
+
+    private Vector3f inverseInertia(Body body, Vector3f value, Vector3f out) {
+        return body.rotation.transformInverse(value, out).mul(body.inverseInertia).rotate(body.rotation);
+    }
+
+    private float weight(Body body, Vector3f lever, Vector3f normal) {
+        torque.set(lever).cross(normal);
+        return body.inverseMass + torque.dot(inverseInertia(body, torque, inertia));
+    }
+
+    private void apply(Body body, Vector3f lever, Vector3f force) {
+        body.position.fma(body.inverseMass, force);
+        torque.set(lever).cross(force);
+        inverseInertia(body, torque, inertia);
+        rotate(body, inertia);
+    }
+
+    private void rotate(Body body, Vector3f angle) {
+        float length = angle.length();
+        if (length > 1e-8F) body.rotation.premul(dq.rotationAxis(Math.min(length, .25F),
+                angle.x / length, angle.y / length, angle.z / length)).normalize();
+    }
+
+    /** Per-axis angular limit: the rotation-vector component about each joint
+     * axis is clamped, so hips can fold 90 degrees flat while twisting stays
+     * small (Mueller et al., PBDBodies). */
+    private void limit(Body parent, Body child, Quaternionf rest, Vector3f limit) {
+        q.set(parent.rotation).mul(rest).conjugate().mul(child.rotation);
+        if (q.w < 0) q.mul(-1);
+        float angle = 2 * (float) Math.acos(Math.min(1, q.w));
+        if (angle < 1e-6F) return;
+        // q.xyz is sin(angle/2)*axis: normalize to the joint axis first.
+        // The old code divided limits by the unnormalized vector, which both
+        // allowed ~20 degrees of excess and scaled the correction by
+        // sin(angle/2), so small violations were barely corrected at all.
+        n.set(q.x, q.y, q.z);
+        float axisLength = n.length();
+        if (axisLength < 1e-6F) return;
+        n.div(axisLength);
+        float allowed = angle;
+        if (Math.abs(n.x) > 1e-6F) allowed = Math.min(allowed, limit.x / Math.abs(n.x));
+        if (Math.abs(n.y) > 1e-6F) allowed = Math.min(allowed, limit.y / Math.abs(n.y));
+        if (Math.abs(n.z) > 1e-6F) allowed = Math.min(allowed, limit.z / Math.abs(n.z));
+        // Deadband keeps a limb resting on its limit from chattering.
+        if (angle <= allowed + .003F) return;
+        float correctionAngle = Math.min(.15F, angle - allowed - .003F);
+        n.rotate(dq.set(parent.rotation).mul(rest));
+        float fraction = parent.inverseMass / (parent.inverseMass + child.inverseMass);
+        rotate(parent, r.set(n).mul(correctionAngle * fraction));
+        rotate(child, r.set(n).mul(-correctionAngle * (1 - fraction)));
+    }
+
+    private void collide(Body body, List<Box> boxes) {
+        for (int corner = 0; corner < 8; corner++) {
+            r.set((corner & 1) == 0 ? -body.half.x : body.half.x,
+                    (corner & 2) == 0 ? -body.half.y : body.half.y,
+                    (corner & 4) == 0 ? -body.half.z : body.half.z);
+            before.set(r).rotate(body.oldRotation).add(body.old);
+            a.set(r).rotate(body.rotation);
+            point.set(a).add(body.position);
+            for (Box box : boxes) {
+                if (!project(box, before, point, correction)) continue;
+                float depth = correction.length();
+                if (depth < 1e-7F) continue;
+                n.set(correction).div(depth);
+                float weight = weight(body, a, n);
+                impulse.set(n).mul(depth / weight);
+                apply(body, a, impulse);
+                body.contact = true;
+                a.set(r).rotate(body.rotation);
+                point.set(a).add(body.position);
+            }
+        }
+    }
+
+    /** Capsule self contacts avoid unstable box-edge contacts between small bones. */
+    private float capsule(Body body, Vector3f start, Vector3f end) {
+        int axis = body.half.x > body.half.y ? 0 : 1;
+        if (body.half.z > body.half.get(axis)) axis = 2;
+        float radius = Math.min(body.half.get((axis + 1) % 3), body.half.get((axis + 2) % 3));
+        start.zero().setComponent(axis, Math.max(0, body.half.get(axis) - radius)).rotate(body.rotation);
+        end.set(body.position).sub(start);
+        start.add(body.position);
+        return radius;
+    }
+
+    private void closestSegments() {
+        u.set(sb).sub(sa); v.set(sd).sub(sc); w.set(sa).sub(sc);
+        float aa = u.dot(u), bb = u.dot(v), cc = v.dot(v), dd = u.dot(w), ee = v.dot(w);
+        float s = 0, t = 0, denominator = aa * cc - bb * bb;
+        if (aa < 1e-8F) t = cc < 1e-8F ? 0 : clamp(ee / cc);
+        else if (cc < 1e-8F) s = clamp(-dd / aa);
+        else {
+            s = denominator > 1e-8F ? clamp((bb * ee - cc * dd) / denominator) : 0;
+            t = (bb * s + ee) / cc;
+            if (t < 0) { t = 0; s = clamp(-dd / aa); }
+            else if (t > 1) { t = 1; s = clamp((bb - dd) / aa); }
+        }
+        closestA.set(sa).fma(s, u); closestB.set(sc).fma(t, v);
+    }
+    private static float clamp(float value) { return Math.max(0, Math.min(1, value)); }
+
+    private void collidePair(Body first, Body second) {
+        float radius = capsule(first, sa, sb) + capsule(second, sc, sd);
+        closestSegments();
+        n.set(closestA).sub(closestB);
+        float distance = n.length();
+        // One millimetre of slop lets touching capsules rest without chatter.
+        if (distance >= radius - .001F) return;
+        if (distance > 1e-6F) n.div(distance);
+        else {
+            n.set(first.position).sub(second.position);
+            if (n.lengthSquared() < 1e-8F) n.set(1, 0, 0);
+            else n.normalize();
+        }
+        a.set(closestA).sub(first.position); b.set(closestB).sub(second.position);
+        float weight = weight(first, a, n) + weight(second, b, n);
+        impulse.set(n).mul((radius - distance) / weight);
+        apply(first, a, impulse);
+        apply(second, b, impulse.negate());
+    }
+
+    /** Swept point vs box; catches thin surfaces crossed between substeps. */
+    static boolean project(Box box, Vector3f from, Vector3f to, Vector3f out) {
+        out.zero();
+        float enter = 0, leave = 1;
+        int axis = -1;
+        float sign = 0;
+        for (int i = 0; i < 3; i++) {
+            float lo = i == 0 ? box.minX : i == 1 ? box.minY : box.minZ;
+            float hi = i == 0 ? box.maxX : i == 1 ? box.maxY : box.maxZ;
+            float start = from.get(i), delta = to.get(i) - start;
+            if (Math.abs(delta) < 1e-8F) {
+                if (start < lo || start > hi) return false;
+                continue;
+            }
+            float near = (lo - start) / delta, far = (hi - start) / delta;
+            float normal = -1;
+            if (near > far) { float swap = near; near = far; far = swap; normal = 1; }
+            if (near >= enter) { enter = near; axis = i; sign = normal; }
+            leave = Math.min(leave, far);
+            if (enter > leave) return false;
+        }
+        if (axis >= 0 && enter >= 0 && enter <= 1 && !box.contains(from)) {
+            float delta = to.get(axis) - from.get(axis);
+            out.setComponent(axis, from.get(axis) + delta * enter + sign * .002F - to.get(axis));
+            return true;
+        }
+        if (!box.contains(to)) return false;
+        // Tiled ground is many adjacent 1x1 boxes. A foot resting on top near a seam
+        // is millimetres from the side face, so smallest-penetration would push it
+        // sideways into the next block every substep: legs splay, joints stretch and
+        // visibly detach. When the upward exit is shallow, always take it.
+        float upMove = box.maxY - to.y + .002F;
+        if (upMove > 0 && upMove < .035F) {
+            out.zero().setComponent(1, upMove);
+            return true;
+        }
+        float best = Float.POSITIVE_INFINITY;
+        for (int i = 0; i < 3; i++) {
+            float lo = i == 0 ? box.minX : i == 1 ? box.minY : box.minZ;
+            float hi = i == 0 ? box.maxX : i == 1 ? box.maxY : box.maxZ;
+            float lower = lo - to.get(i) - .002F, upper = hi - to.get(i) + .002F;
+            float move = Math.abs(lower) < Math.abs(upper) ? lower : upper;
+            if (Math.abs(move) < best) { best = Math.abs(move); out.zero().setComponent(i, move); }
+        }
+        return true;
+    }
+
     /**
-     * @param x y z          world position of the body centre at death
-     * @param impulseX Y Z   kill impulse in blocks per tick
-     * @param halfHeight     upright feet-to-centre distance of the body
-     * @param restClearance  centre height above ground once the body lies still
-     * @param seed           per-corpse pose randomisation
+     * Adjacent block boxes form invisible seams: a foot resting on flat ground is
+     * millimetres from a side face, so the solver pushes it sideways into the next
+     * block instead of up. Merge face-touching boxes with identical cross-sections
+     * into slabs before solving; the offline single-slab test never sees the seams.
+     * Pure geometry, no Minecraft classes, so offline tests can use it directly.
      */
-    public CorpseRig(double x, double y, double z, double impulseX, double impulseY, double impulseZ,
-                     float halfHeight, float restClearance, int seed) {
-        this.halfHeight = halfHeight;
-        this.restClearance = restClearance;
-        pos.set((float) x, (float) y, (float) z);
-        prevPos.set(pos);
-        // Impulses arrive in blocks-per-tick; physics runs in blocks-per-second.
-        velocity.set((float) impulseX * 20.0F, (float) impulseY * 20.0F, (float) impulseZ * 20.0F);
-        Random random = new Random(seed);
-        // Tumble around the horizontal axis perpendicular to the flight direction.
-        Vector3f horizontal = new Vector3f(velocity.x, 0.0F, velocity.z);
-        if (horizontal.lengthSquared() > 1.0F) {
-            angVel.set(-horizontal.z, 0.0F, horizontal.x).normalize();
-        } else {
-            angVel.set(random.nextFloat() - 0.5F, random.nextFloat() - 0.5F, random.nextFloat() - 0.5F)
-                    .normalize();
-        }
-        angVel.mul(Math.min(MAX_SPIN, 1.4F + random.nextFloat() * 1.0F + horizontal.length() * 0.12F));
-        boolean onBack = random.nextBoolean();
-        settle.rotationY((random.nextFloat() - 0.5F) * 1.6F)
-                .rotateX((onBack ? 1.0F : -1.0F)
-                        * ((float) Math.PI * 0.5F + (random.nextFloat() - 0.5F) * 0.45F))
-                .rotateZ((random.nextFloat() - 0.5F) * 0.4F);
-        prevRot.set(rot);
-    }
-
-    /** Rig of a humanoid corpse; the pivot sits at hip height above the feet. */
-    public static CorpseRig forNpc(NpcCorpseEntity entity, float pivotY) {
-        return new CorpseRig(entity.getX(), entity.getY() + pivotY, entity.getZ(),
-                entity.getImpulseX(), entity.getImpulseY(), entity.getImpulseZ(),
-                pivotY, 0.16F, entity.getSeed());
-    }
-
-    public boolean asleep() {
-        return asleep;
-    }
-
-    public boolean grounded() {
-        return groundedTicks > 0;
-    }
-
-    /** Consecutive ticks the body has rested on the ground. */
-    public int groundedTicks() {
-        return groundedTicks;
-    }
-
-    /** Clearance the body needs right now, between lying thickness and upright half-height. */
-    private float currentExtent() {
-        bodyUp.set(0.0F, 1.0F, 0.0F).rotate(rot);
-        return restClearance + (halfHeight - restClearance) * Math.abs(bodyUp.y);
-    }
-
-    /** Advances the simulation by one client tick; skipped while asleep. */
-    public void tick(ClientLevel level) {
-        if (asleep) {
-            return;
-        }
-        prevPos.set(pos);
-        prevRot.set(rot);
-        velocity.y -= GRAVITY * DT;
-        if (velocity.lengthSquared() > TERMINAL * TERMINAL) {
-            velocity.normalize(TERMINAL);
-        }
-        Vec3 from = new Vec3(pos.x, pos.y, pos.z);
-        Vec3 to = from.add(velocity.x * DT, velocity.y * DT, velocity.z * DT);
-        BlockHitResult wall = level.clip(new ClipContext(from, to,
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
-        if (wall.getType() != BlockHitResult.Type.MISS) {
-            Direction normal = wall.getDirection();
-            pos.set((float) wall.getLocation().x + normal.getStepX() * 0.04F,
-                    (float) wall.getLocation().y + normal.getStepY() * 0.04F,
-                    (float) wall.getLocation().z + normal.getStepZ() * 0.04F);
-            Vector3f n = new Vector3f(normal.getStepX(), normal.getStepY(), normal.getStepZ());
-            float into = velocity.dot(n);
-            if (into < 0.0F) {
-                velocity.sub(n.mul(into * 1.3F)); // bounce with 0.3 restitution
+    public static java.util.List<Box> mergeTerrain(java.util.List<Box> boxes) {
+        var merged = new java.util.ArrayList<>(boxes);
+        merged.sort((a, b) -> {
+            int c = Float.compare(a.minX(), b.minX());
+            if (c != 0) return c;
+            c = Float.compare(a.minY(), b.minY());
+            if (c != 0) return c;
+            c = Float.compare(a.minZ(), b.minZ());
+            if (c != 0) return c;
+            c = Float.compare(a.maxX(), b.maxX());
+            if (c != 0) return c;
+            c = Float.compare(a.maxY(), b.maxY());
+            if (c != 0) return c;
+            return Float.compare(a.maxZ(), b.maxZ());
+        });
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            outer:
+            for (int i = 0; i < merged.size(); i++) {
+                for (int j = i + 1; j < merged.size(); j++) {
+                    var a = merged.get(i);
+                    var b = merged.get(j);
+                    Box joined = null;
+                    if (a.minY() == b.minY() && a.maxY() == b.maxY()
+                            && a.minZ() == b.minZ() && a.maxZ() == b.maxZ()
+                            && (a.maxX() == b.minX() || b.maxX() == a.minX())) {
+                        joined = new Box(Math.min(a.minX(), b.minX()), a.minY(), a.minZ(),
+                                Math.max(a.maxX(), b.maxX()), a.maxY(), a.maxZ());
+                    } else if (a.minY() == b.minY() && a.maxY() == b.maxY()
+                            && a.minX() == b.minX() && a.maxX() == b.maxX()
+                            && (a.maxZ() == b.minZ() || b.maxZ() == a.minZ())) {
+                        joined = new Box(a.minX(), a.minY(), Math.min(a.minZ(), b.minZ()),
+                                a.maxX(), a.maxY(), Math.max(a.maxZ(), b.maxZ()));
+                    }
+                    if (joined != null) {
+                        merged.set(i, joined);
+                        merged.remove(j);
+                        changed = true;
+                        break outer;
+                    }
+                }
             }
-            velocity.mul(0.65F);
-            angVel.mul(0.65F);
-        } else {
-            pos.add(velocity.x * DT, velocity.y * DT, velocity.z * DT);
         }
-        // Terrain contact keeps the body above the ground plane.
-        Vec3 down = new Vec3(pos.x, pos.y, pos.z).add(0.0D, -(halfHeight + 0.6D), 0.0D);
-        BlockHitResult ground = level.clip(new ClipContext(new Vec3(pos.x, pos.y, pos.z), down,
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
-        groundY = ground.getType() == BlockHitResult.Type.MISS
-                ? Float.NEGATIVE_INFINITY : (float) ground.getLocation().y;
-        if (groundY > -1.0E9F && pos.y - currentExtent() < groundY) {
-            pos.y = groundY + currentExtent();
-            if (velocity.y < 0.0F) velocity.y = -velocity.y * 0.25F;
-            velocity.x *= 0.5F;
-            velocity.z *= 0.5F;
-            angVel.mul(0.5F);
-            groundedTicks++;
-        } else {
-            groundedTicks = 0;
-        }
-        if (groundedTicks > 3 && groundY > -1.0E9F) {
-            // Settle: lean into the lying pose and ease the centre to its rest height.
-            rot.slerp(settle, Math.min(0.18F, 0.04F * groundedTicks));
-            pos.y += (groundY + restClearance - pos.y) * 0.2F;
-        } else {
-            float speed = angVel.length();
-            if (speed > 1.0E-4F) {
-                rot.premul(new Quaternionf().rotationAxis(
-                        speed * DT, angVel.x / speed, angVel.y / speed, angVel.z / speed));
+        return merged;
+    }
+
+    /** Reconstruct bone origins from rigid centers and fixed helper bones. */
+    public void pose(Vector3f[] positions, Quaternionf[] rotations) {
+        for (int i = 0; i < bodies.length; i++) {
+            Body body = bodies[i];
+            if (body != null) {
+                rotations[i].set(body.rotation);
+                positions[i].set(body.center).negate().rotate(body.rotation).add(body.position);
+            } else {
+                int anchor = skeleton.bodyParent[i];
+                if (anchor < 0) {
+                    anchor = 0;
+                    while (bodies[anchor] == null) anchor++;
+                }
+                Body attached = bodies[anchor];
+                q.set(skeleton.restRotation[anchor]).conjugate();
+                positions[i].set(skeleton.restPosition[i]).sub(skeleton.restPosition[anchor])
+                        .rotate(q).mul(scale).sub(attached.center).rotate(attached.rotation).add(attached.position);
+                rotations[i].set(attached.rotation).mul(q).mul(skeleton.restRotation[i]);
             }
-            angVel.mul(0.98F);
         }
-        boolean groundedLongEnough = groundedTicks > 15;
-        if (groundedLongEnough && velocity.lengthSquared() < 0.0025F
-                && angVel.lengthSquared() < 0.003F
-                && scratch.set(rot).difference(settle).angle() < 0.08F) {
-            if (++sleepTicks > 15) {
-                fallAsleep();
-                return;
-            }
-        } else {
-            sleepTicks = 0;
-        }
-        if (groundedTicks > FORCE_SLEEP_TICKS) {
-            fallAsleep();
-        }
-        // A NaN anywhere means the simulation diverged; freeze on the lying pose.
-        if (!isFinite()) {
-            fallAsleep();
-        }
-    }
-
-    private void fallAsleep() {
-        asleep = true;
-        rot.set(settle);
-        prevRot.set(rot);
-        if (groundY > -1.0E9F) {
-            pos.y = groundY + restClearance;
-        }
-        velocity.zero();
-        angVel.zero();
-        prevPos.set(pos);
-    }
-
-    private boolean isFinite() {
-        return Float.isFinite(pos.x) && Float.isFinite(pos.y) && Float.isFinite(pos.z)
-                && Float.isFinite(rot.x) && Float.isFinite(rot.y)
-                && Float.isFinite(rot.z) && Float.isFinite(rot.w);
-    }
-
-    /** Interpolated body centre this frame into {@code out}. */
-    public Vector3f renderPos(float partialTick, Vector3f out) {
-        return out.set(prevPos).lerp(pos, Mth.clamp(partialTick, 0.0F, 1.0F));
-    }
-
-    /** Interpolated body-local orientation this frame into {@code out}. */
-    public Quaternionf renderRot(float partialTick, Quaternionf out) {
-        return out.set(prevRot).nlerp(rot, Mth.clamp(partialTick, 0.0F, 1.0F));
     }
 }

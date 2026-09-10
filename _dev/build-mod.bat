@@ -48,7 +48,16 @@ if not exist "%PRISM_RESOURCEPACKS%" mkdir "%PRISM_RESOURCEPACKS%"
 
 for %%F in ("%~dp0build\libs\*.jar") do copy /Y "%%~fF" "%PRISM_MODS%\" >nul
 for %%F in ("%~dp0modpack\overrides\config\*.json") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
+for %%F in ("%~dp0modpack\overrides\config\*.toml") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
 for %%F in ("%~dp0modpack\overrides\resourcepacks\*.zip") do copy /Y "%%~fF" "%PRISM_RESOURCEPACKS%\" >nul
+
+rem Forge early window renders before mod coremods load, so it cannot be
+rem retextured from the mod: force its built-in dark scheme instead.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\ensure-dark-early-window.ps1" -InstancePath "%PRISM_INSTANCE%"
+if errorlevel 1 (
+    echo.
+    echo Не удалось переключить раннее окно Forge на темную схему, игра запустится с обычной.
+)
 
 echo.
 echo Мод собран и скопирован в Prism Launcher.

@@ -37,11 +37,12 @@ public final class ZoneEditorScreen extends Screen {
     private static final int LIST_TOP = 188;
     private static final int ROW_HEIGHT = 24;
 
-    private static final int COLOR_BACKGROUND = 0xF20C1116;
-    private static final int COLOR_TOP = 0xFF141D25;
-    private static final int COLOR_PANEL = 0xF219252E;
-    private static final int COLOR_PANEL_ALT = 0xFF202F39;
-    private static final int COLOR_MAP = 0xF0111A20;
+    // GLASS: dev workspace in the same dark glass material, amber kept.
+    private static final int COLOR_BACKGROUND = GlassTheme.EDITOR_BACKGROUND;
+    private static final int COLOR_TOP = GlassTheme.EDITOR_TOP;
+    private static final int COLOR_PANEL = GlassTheme.EDITOR_PANEL;
+    private static final int COLOR_PANEL_ALT = GlassTheme.EDITOR_PANEL_ALT;
+    private static final int COLOR_MAP = GlassTheme.EDITOR_MAP;
     private static final int COLOR_GRID = 0x442D424D;
     private static final int COLOR_GRID_MAJOR = 0x663E5662;
     private static final int COLOR_TEXT = 0xFFF1F2ED;
@@ -191,6 +192,9 @@ public final class ZoneEditorScreen extends Screen {
         roundRect(modern, left, top, right, bottom, color, radius);
         modern.setColor(0x664C5B62);
         modern.fillRoundRect(left + 1, top + 1, right - 1, top + 3, 2.0F);
+        // Glass gloss under the edge highlight.
+        modern.setColor(GlassTheme.PANEL_GLOSS);
+        modern.fillRoundRect(left + 2, top + 4, right - 2, top + 6, 1.5F);
     }
 
     private void drawControls(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -229,10 +233,10 @@ public final class ZoneEditorScreen extends Screen {
                                    int x, int y, int buttonWidth, int buttonHeight, boolean enabled,
                                    boolean selected, int mouseX, int mouseY) {
         boolean hovered = enabled && inside(mouseX, mouseY, x, y, x + buttonWidth, y + buttonHeight);
-        int background = !enabled ? 0xFF202A30
-                : selected ? 0xFF5A432A
-                : hovered ? 0xFF354650
-                : 0xFF27333A;
+        int background = !enabled ? 0xB3202A30
+                : selected ? 0xB35A432A
+                : hovered ? 0xB3354650
+                : 0xB327333A;
         drawPanel(modern, x, y, x + buttonWidth, y + buttonHeight, background, 5.0F);
         int accent = !enabled ? 0xFF273239 : selected ? COLOR_ACCENT : hovered ? 0xFF73858D : 0xFF3B4A52;
         modern.setColor(accent);

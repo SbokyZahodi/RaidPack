@@ -33,6 +33,8 @@ final class MutantModel {
     final Mesh[] meshes;
     final Map<String, Clip> clips = new HashMap<>();
     float minY = Float.POSITIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
+    /** Posed feet and top from idle frame 0; grounding uses these, not the bind bounds above. */
+    float groundMinY = 0, groundMaxY = 1;
     private final Vector3f p = new Vector3f(), n = new Vector3f(), v = new Vector3f();
     private final Quaternionf a = new Quaternionf(), b = new Quaternionf();
     private final Vector3f[] scratchPos;
@@ -130,6 +132,26 @@ final class MutantModel {
             scratchPos[i] = new Vector3f();
             scratchRot[i] = new Quaternionf();
         }
+        // Bind vertices can float far above the origin (snork bind feet are
+        // +0.74 while the idle pose crouches to -0.10). Grounding by bind
+        // bounds buries the living mesh ~1.1 blocks under the terrain.
+        // Skin idle frame 0 once and ground by the posed feet instead.
+        skin("idle", 0, false);
+        float posedMin = Float.POSITIVE_INFINITY, posedMax = Float.NEGATIVE_INFINITY;
+        for (Mesh mesh : meshes) {
+            for (int i = 0; i < mesh.vertices.length / 8; i++) {
+                float y = mesh.posed[i * 6 + 1];
+                if (y < posedMin) posedMin = y;
+                if (y > posedMax) posedMax = y;
+            }
+        }
+        if (Float.isFinite(posedMin) && Float.isFinite(posedMax) && posedMax > posedMin) {
+            groundMinY = posedMin;
+            groundMaxY = posedMax;
+        } else {
+            groundMinY = minY;
+            groundMaxY = maxY;
+        }
     }
     private static int count(DataInputStream input, int max) throws IOException {
         int value = input.readInt();
@@ -147,7 +169,7 @@ final class MutantModel {
     int bones() { return parents.length; }
     int parent(int bone) { return parents[bone]; }
     boolean hasClip(String name) { return clips.containsKey(name); }
-    float heightSpan() { return maxY - minY; }
+    float heightSpan() { return groundMaxY - groundMinY; }
     void pose(String state, float seconds, boolean loop) {
         if (loop) {
             long key = (long) state.hashCode() << 32 | Float.floatToIntBits(seconds);
@@ -217,6 +239,15 @@ final class MutantModel {
                 mesh.posed[offset + 3] = n.x; mesh.posed[offset + 4] = n.y; mesh.posed[offset + 5] = n.z;
             }
         }
+    }
+    void skinCorpse(com.example.examplemod.ai.corpse.CorpsePose frame, float scale) {
+        if (frame.positions.length != parents.length) throw new IllegalArgumentException("Corpse skeleton mismatch");
+        for (int i = 0; i < parents.length; i++) {
+            p.set(frame.positions[i]).div(scale);
+            world[i].translationRotate(p, frame.rotations[i]);
+            world[i].mul(inverse[i], skin[i]);
+        }
+        skinVertices();
     }
     float[][] snapshot() {
         float[][] copy = new float[meshes.length][];

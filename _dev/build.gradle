@@ -45,7 +45,7 @@ sourceSets {
     }
     test {
         java.srcDirs = ['../mods/01-project-y-core/src/test/java', '../mods/04-project-y-zone/src/test/java',
-                        '../mods/02-project-y-ai/src/test/java']
+                        '../mods/02-project-y-ai/src/test/java', '../mods/05-project-y-content/src/test/java']
         resources.srcDirs = ['../mods/01-project-y-core/src/test/resources']
     }
 }
@@ -61,7 +61,25 @@ tasks.register('rankTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.ai.SquadRankTest'
 }
+tasks.register('corpseTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.corpse.CorpseRigTest'
+}
+tasks.register('sortTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.inventory.InventorySortTest'
+}
+tasks.register('tradeLootTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.content.TradeLootContentTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('corpseTest') }
 tasks.named('check').configure { dependsOn tasks.named('simulationTest'), tasks.named('rankTest') }
+tasks.named('check').configure { dependsOn tasks.named('sortTest') }
+tasks.named('check').configure { dependsOn tasks.named('tradeLootTest') }
 
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 minecraft {
@@ -261,6 +279,70 @@ dependencies {
     // http://www.gradle.org/docs/current/userguide/artifact_dependencies_tutorial.html
     // http://www.gradle.org/docs/current/userguide/dependency_management.html
 }
+
+// ---------------------------------------------------------------------------
+// Project Y early loading agent (javaagent for Forge's early window).
+//
+// Forge's early loading window renders before mod coremods are discovered, so
+// no coremod can touch it. This tiny agent applies load-time ASM patches to
+// fmlearlydisplay instead: it drops the anvil icon and adds a
+// "PROJECT Y // THE ZONE" inscription. Every branch fails open to vanilla.
+// ---------------------------------------------------------------------------
+configurations {
+    earlyAgentBundle
+}
+
+sourceSets {
+    // Compile-only stubs mirroring Forge's early-display signatures. They are
+    // only on the agent's compile classpath and are never bundled.
+    earlyAgentStubs {
+        java.srcDirs = ['early-agent/stubs']
+    }
+    earlyAgent {
+        java.srcDirs = ['early-agent/src']
+    }
+    earlyAgentTest {
+        java.srcDirs = ['early-agent/test']
+    }
+}
+
+dependencies {
+    earlyAgentImplementation 'org.ow2.asm:asm:9.5'
+    earlyAgentImplementation 'org.ow2.asm:asm-tree:9.5'
+    earlyAgentTestImplementation 'org.ow2.asm:asm:9.5'
+    earlyAgentTestImplementation 'org.ow2.asm:asm-tree:9.5'
+    earlyAgentTestImplementation 'org.ow2.asm:asm-analysis:9.5'
+    earlyAgentBundle 'org.ow2.asm:asm:9.5'
+    earlyAgentBundle 'org.ow2.asm:asm-tree:9.5'
+}
+
+sourceSets.earlyAgent.compileClasspath += sourceSets.earlyAgentStubs.output
+sourceSets.earlyAgentTest.compileClasspath += sourceSets.earlyAgent.output
+sourceSets.earlyAgentTest.runtimeClasspath += sourceSets.earlyAgent.output
+
+tasks.register('earlyAgentJar', Jar) {
+    archiveBaseName = 'project-y-early-agent'
+    archiveVersion = ''
+    destinationDirectory = layout.buildDirectory.dir('early-agent')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from sourceSets.earlyAgent.output
+    from { configurations.earlyAgentBundle.collect { zipTree(it) } }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    manifest {
+        attributes('Premain-Class': 'com.projecty.earlyagent.ProjectYPremain')
+    }
+}
+
+// Offline bytecode self-test against the real fmlearlydisplay library: the
+// patch must apply, verify, and only reference members that really exist.
+tasks.register('earlyAgentTest', JavaExec) {
+    dependsOn 'compileEarlyAgentJava', 'compileEarlyAgentTestJava'
+    classpath = sourceSets.earlyAgentTest.runtimeClasspath
+    mainClass = 'com.projecty.earlyagent.test.EarlyAgentSelfTest'
+}
+
+tasks.named('assemble').configure { dependsOn 'earlyAgentJar' }
+tasks.named('check').configure { dependsOn 'earlyAgentTest' }
 
 // This block of code expands all declared replace properties in the specified resource targets.
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.

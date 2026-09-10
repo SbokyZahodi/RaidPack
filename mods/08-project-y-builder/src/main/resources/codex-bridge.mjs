@@ -55,13 +55,20 @@ function prompt(context) {
   const lines = [];
   lines.push('You are the architect and builder for modded Minecraft 1.20.1 Forge. First decide a coherent layout, then encode it. Return ONLY one JSON object with exactly: design, blocks, fills, hollow_boxes, lines, repeats, mirrors, clears. Every key is required; use [] when unused. No markdown or commentary.');
   lines.push(`SPACE: coordinates are relative to selection min and 0-based. Size x:${size.x} y:${size.y} z:${size.z}; valid maxima ${size.x-1},${size.y-1},${size.z-1}. +X=east, -X=west, +Z=south, -Z=north, +Y=up. Preserve entrances and two-block-high walking routes. Never obstruct protected anchors. Place only new or changed blocks. Up to 8192 changed positions after expansion.`);
+  lines.push('SETTING: post-apocalyptic S.T.A.L.K.E.R. Zone. Every interior must feel forgotten and abandoned — dusty, worn, partly broken — never sterile, never a pristine uniform box. Vary surfaces, avoid perfect symmetry and single-material fills.');
+  const decay = context.decay || {};
+  if (decay.level) {
+    lines.push(`DECAY LEVEL ${decay.level}: ${decay.hint || ''}${decay.gore ? ' Gore (blood/corpses) was explicitly requested and may be used sparingly (1-2 spots).' : ' Blood and corpses are NOT in the catalog unless the task explicitly asks for them — do not improvise gore.'}`);
+  }
+  lines.push('DECAY TECHNIQUES: patch walls/floors with damaged variants instead of one clean fill (vanilla cracked/mossy/brick variants plus wall_decay catalog); punch 1-2 collapsed holes with clears (breached wall/roof) where the task allows; scatter floor_debris with blocks/repeats (3-7 pieces, never fills); lay 1-3 broken_furn items (toppled stools, fallen doors, dead monitors); barricade windows/doors with barrier blocks; keep entrances and two-block-high routes walkable; never block declared zones.');
   lines.push('DESIGN: {"summary":"short architectural intent","entrances":[[x,y,z]],"zones":[{"name":"...","purpose":"...","from":[x,y,z],"to":[x,y,z]}]}. Entrances are feet-level walkable cells. Every functional zone must contain walkable space reachable from an entrance.');
   lines.push('OPERATIONS: fills are inclusive solid boxes. hollow_boxes create only the shell of an inclusive box using thickness. lines are axis-aligned inclusive lines. repeats place one block from start, adding step each time for count placements. mirrors copy already planned set-blocks inside from/to across axis x or z at plane (integer or half-integer) and correct mirrored facing/hinge/shape properties. clears are inclusive boxes to turn into air; use them only for requested openings/remodelling. Operation order is fills, hollow_boxes, lines, repeats, mirrors, clears, then individual blocks; later stages win. Use blocks only for detail.');
   lines.push('BLOCK RULES: NEVER set air, liquids, bedrock, barrier, command/structure blocks, jigsaw, spawners, portals, piston heads or fire. Use clears instead of air. Doors, beds and tall plants: output only the lower/foot coordinate; the server creates the other half. Every block operation requires properties as [{"name":"facing","value":"north"}]; use [] for defaults. Never provide half or bed part. Ensure every attached/decorative block has support in the final plan.');
-  lines.push(`PALETTE (blocks present in this room, guaranteed to exist — prefer them): ${palette || '(empty room, use vanilla IDs)'}. You may also use other minecraft:* IDs you are confident exist in 1.20.1${context.state_palette ? ', and block IDs already listed in state_palette below' : ''}. Use ONLY IDs from palette, relevant modded catalog, state_palette or well-known minecraft:* — invented mod IDs fail validation.`);
+  lines.push(`PALETTE (blocks present in this room — reuse them for load-bearing structure, but weather every surface with damaged variants; never rebuild the room as a clean copy): ${palette || '(empty room, use vanilla IDs)'}. You may also use other minecraft:* IDs you are confident exist in 1.20.1${context.state_palette ? ', and block IDs already listed in state_palette below' : ''}. Prefer vanilla cracked/mossy/brick variants over pristine stone. Use ONLY IDs from palette, relevant modded catalog, state_palette or well-known minecraft:* — invented mod IDs fail validation.`);
   const moddedCatalog = context.modded_catalog || [];
   if (moddedCatalog.length > 0) {
-    lines.push(`RELEVANT MODDED BLOCKS (all guaranteed registered; properties list valid values): ${JSON.stringify(moddedCatalog)}`);
+    lines.push(`RELEVANT MODDED BLOCKS (all guaranteed registered; cat = usage category, use = placement hint in Russian): ${JSON.stringify(moddedCatalog)}`);
+    lines.push('ZCRAFT RULES: take decor IDs from this catalog, never invent. floor_debris and broken bits go on the floor (blocks/repeats, need support below); wall_decay patches go inside walls; barriers barricade openings; military/medical/lived_furn mark 1-2 lived spots per room; outdoor (craters, tyres, wrecked cars) only with open space — wrecked cars never indoors; dead_tech is dead (no power, no light).');
   }
   if (context.geometry_omitted) {
     lines.push('ROOM: snapshot omitted (room too complex to encode); work around existing blocks using the palette.');
@@ -74,7 +81,7 @@ function prompt(context) {
   if (context.feedback && Array.isArray(context.feedback.errors) && context.feedback.errors.length > 0) {
     lines.push(`PREVIOUS PLAN REJECTED: ${context.feedback.errors.join(' | ')}. Revise the full previous compact plan, changing only what is necessary: ${(context.feedback.previous || '').slice(0, 20000)}`);
   }
-  lines.push('EXAMPLE: {"design":{"summary":"Simple bedroom with a clear route from the south door to the bed","entrances":[[3,1,4]],"zones":[{"name":"sleeping","purpose":"bed and bedside access","from":[0,1,0],"to":[2,2,2]}]},"blocks":[{"x":1,"y":1,"z":1,"block":"minecraft:white_bed","properties":[{"name":"facing","value":"north"}]},{"x":3,"y":1,"z":4,"block":"minecraft:oak_door","properties":[]}],"fills":[{"from":[0,0,0],"to":[4,0,4],"block":"minecraft:oak_planks","properties":[]}],"hollow_boxes":[],"lines":[],"repeats":[],"mirrors":[],"clears":[{"from":[3,1,4],"to":[3,2,4]}]}');
+  lines.push('EXAMPLE: {"design":{"summary":"Abandoned checkpoint room: breached north wall, debris on floor, toppled furniture, sandbag barricade at window","entrances":[[3,1,4]],"zones":[{"name":"search","purpose":"ransacked shelf corner","from":[0,1,0],"to":[2,2,2]}]},"blocks":[{"x":1,"y":1,"z":1,"block":"zcraft_decorations:sfz_daoxiadehongdengzi","properties":[]},{"x":2,"y":1,"z":2,"block":"zcraft_decorations:newspaper_1","properties":[]},{"x":0,"y":1,"z":3,"block":"zcraft_decorations:sandbag_1","properties":[]}],"fills":[{"from":[0,0,0],"to":[4,0,4],"block":"minecraft:cobblestone","properties":[]}],"hollow_boxes":[],"lines":[],"repeats":[{"start":[0,1,0],"step":[2,0,1],"count":3,"block":"zcraft_decorations:sfz_laji","properties":[]}],"mirrors":[],"clears":[{"from":[1,1,0],"to":[2,2,0]}]}');
   lines.push(`TASK: ${context.request || ''}`);
   return lines.join('\n');
 }
@@ -449,13 +456,20 @@ if (process.argv.includes('--smoke-test')) {
   assert.deepEqual(agentMessages(jsonl), [canonical]);
   assert.deepEqual(agentMessages(''), []);
   // prompt: палитра, модовые ID, пример и feedback попадают в текст для модели.
-  const promptText = prompt({request:'сделай склад из ZCraft',size:{x:5,y:3,z:5},palette:[{block:'minecraft:oak_planks',count:9}],modded_catalog:[{id:'zcraft_decorations:sfz_xiangzi',name:'crate',properties:{facing:['north','south']}}],feedback:{errors:['Неизвестные блоки (1): foo:bar'],previous:'{"blocks":[]}'}});
+  const promptText = prompt({request:'сделай склад из ZCraft',size:{x:5,y:3,z:5},palette:[{block:'minecraft:oak_planks',count:9}],decay:{level:'abandoned',hint:'Умеренная заброшенность.',gore:false},modded_catalog:[{id:'zcraft_decorations:sfz_laji',name:'Мусор',cat:'floor_debris',use:'Пол: рассыпать 3-7 шт',properties:{facing:['north','south']}}],feedback:{errors:['Неизвестные блоки (1): foo:bar'],previous:'{"blocks":[]}'}});
   assert.match(promptText, /oak_planks/);
   assert.match(promptText, /foo:bar/);
   assert.match(promptText, /EXAMPLE/);
-  assert.match(promptText, /zcraft_decorations:sfz_xiangzi/);
-  // Без модового каталога секция отсутствует, но промпт валиден.
-  assert.doesNotMatch(prompt({request:'x',size:{x:1,y:1,z:1},palette:[]}), /RELEVANT MODDED BLOCKS/);
+  assert.match(promptText, /zcraft_decorations:sfz_laji/);
+  assert.match(promptText, /SETTING/);
+  assert.match(promptText, /DECAY LEVEL abandoned/);
+  assert.match(promptText, /ZCRAFT RULES/);
+  assert.match(promptText, /do not improvise gore/);
+  // Без decay и модового каталога секции отсутствуют, но промпт валиден.
+  const barePrompt = prompt({request:'x',size:{x:1,y:1,z:1},palette:[]});
+  assert.doesNotMatch(barePrompt, /RELEVANT MODDED BLOCKS/);
+  assert.doesNotMatch(barePrompt, /DECAY LEVEL/);
+  assert.match(barePrompt, /SETTING/);
   console.log('stdin EOF/UTF-8 and plan validation: passed');
 } else createServer(async (request, response) => {
   if (!process.env.PROJECT_Y_BRIDGE_TOKEN || request.headers.authorization !== `Bearer ${process.env.PROJECT_Y_BRIDGE_TOKEN}`) { response.writeHead(403).end(); return; }

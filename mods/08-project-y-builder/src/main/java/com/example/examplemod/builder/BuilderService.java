@@ -34,6 +34,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 /** Server-authoritative validator and applier for local Codex build plans. */
 final class BuilderService {
@@ -70,6 +73,12 @@ final class BuilderService {
             "fire", "soul_fire");
     private static final Map<UUID, List<Change>> UNDO = new HashMap<>();
     private static final Map<UUID, String> STATES = new HashMap<>();
+    /**
+     * Курируемый каталог ZCraft ({@code resources/zcraft-catalog.json}): ID, русское имя,
+     * категория применения и хинт. Именно его видит модель, а не сырой дамп реестра
+     * с нечитаемыми pinyin-именами. Фильтруется по реально зарегистрированным блокам.
+     */
+    private static final List<ZcraftEntry> ZCRAFT_CATALOG = loadZcraftCatalog();
 
     private BuilderService() {
     }
@@ -271,6 +280,8 @@ final class BuilderService {
                 });
         root.add("palette", palette);
         root.add("modded_catalog", relevantModdedCatalog(request, counts.keySet()));
+        java.util.Set<String> requestWords = new HashSet<>(List.of(request.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}_-]+")));
+        root.add("decay", decayInfo(detectDecay(requestWords), wantsGore(requestWords)));
         // Exact snapshot, RLE along x, then z, then y. Air is encoded too.
         // Если рун слишком много, снимок не уходит в промпт совсем (geometry_omitted):
         // гигантский JSON замедляет Codex сильнее, чем помогает модели.
@@ -313,39 +324,150 @@ final class BuilderService {
                 player.serverLevel().dimension().location().toString());
     }
 
+    /** Уровень запустения из текста запроса. Дефолт — умеренная заброшенность. */
+    private enum Decay { PRISTINE, LIVED_IN, RUIN, ABANDONED }
+
+    private static boolean startsAny(String word, String... prefixes) {
+        for (String prefix : prefixes) if (word.startsWith(prefix)) return true;
+        return false;
+    }
+
+    private static Decay detectDecay(java.util.Set<String> words) {
+        if (words.stream().anyMatch(word -> startsAny(word, "нов", "чист", "свеж", "ухожен", "отрем", "pristine")
+                || word.equals("new") || word.equals("clean") || word.equals("fresh"))) return Decay.PRISTINE;
+        if (words.stream().anyMatch(word -> startsAny(word, "руин", "разруш", "развалин", "обруш", "сгоревш",
+                "ruin", "destroy", "collaps", "rubbl", "burnt", "burned"))) return Decay.RUIN;
+        if (words.stream().anyMatch(word -> startsAny(word, "жил", "обжит", "действующ", "inhabited")
+                || word.equals("lived"))) return Decay.LIVED_IN;
+        return Decay.ABANDONED;
+    }
+
+    /**
+     * Кровь и трупы — только по прямому запросу. Проверяем по целым словам, чтобы
+     * «кровля» не включала gore, а «телевизор» не считался «телом».
+     */
+    private static boolean wantsGore(java.util.Set<String> words) {
+        return words.stream().anyMatch(word ->
+                (word.startsWith("кров") && !word.startsWith("кровл") && !word.startsWith("кровель"))
+                        || word.startsWith("труп") || word.startsWith("мертв")
+                        || word.startsWith("кровав") || word.startsWith("окровав")
+                        || word.equals("blood") || word.equals("bloody")
+                        || word.equals("corpse") || word.equals("corpses")
+                        || word.equals("body") || word.equals("bodies") || word.equals("dead")
+                        || (word.startsWith("тел") && word.length() <= 6));
+    }
+
+    private static JsonObject decayInfo(Decay decay, boolean gore) {
+        String hint = switch (decay) {
+            case PRISTINE -> "Явно новая или чистая постройка: строить ровно и аккуратно, без разрухи и мусора.";
+            case LIVED_IN -> "Обжитая сталкерская точка: конструкция цела, кровля без дыр, проходы свободны; "
+                    + "допустимы потертости, легкий беспорядок и 1-2 обжитые детали.";
+            case RUIN -> "Сильная разруха: дыры в стенах и кровле через clears, обрушения и завалы; "
+                    + "проходимость от входа к зонам сохранить.";
+            case ABANDONED -> "Умеренная заброшенность: местами битые и треснувшие стены, немного мусора "
+                    + "и сломанной мебели на полу, потертые поверхности; все проходимо.";
+        };
+        JsonObject result = new JsonObject();
+        result.addProperty("level", decay.name().toLowerCase(Locale.ROOT));
+        result.addProperty("hint", hint);
+        result.addProperty("gore", gore);
+        return result;
+    }
+
+    private static List<ZcraftEntry> loadZcraftCatalog() {
+        try (InputStream in = BuilderService.class.getResourceAsStream("/zcraft-catalog.json")) {
+            if (in == null) {
+                LOGGER.warn("[AI Builder] zcraft-catalog.json не найден в ресурсах, ZCraft без категорий");
+                return List.of();
+            }
+            JsonArray array = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonArray();
+            List<ZcraftEntry> result = new ArrayList<>(array.size());
+            for (JsonElement item : array) {
+                JsonObject value = item.getAsJsonObject();
+                String cat = string(value.get("cat"));
+                result.add(new ZcraftEntry(string(value.get("id")), string(value.get("ru")),
+                        cat, string(value.get("use")), "restricted".equals(cat)));
+            }
+            return result;
+        } catch (RuntimeException | java.io.IOException error) {
+            LOGGER.warn("[AI Builder] не удалось прочитать zcraft-catalog.json: {}", error.toString());
+            return List.of();
+        }
+    }
+
+    /**
+     * Курируемый ZCraft-каталог уходит в промпт всегда (не только по ключевым словам):
+     * иначе модель о нём не знает и строит стерильную ваниллу. Категории разрухи
+     * приоритетны при decay-запросах, кровь/трупы — только при явном запросе.
+     * Прочие моды — как раньше, по ключевым словам, поверх.
+     */
     private static JsonArray relevantModdedCatalog(String request, Set<String> roomIds) {
         String query = request.toLowerCase(Locale.ROOT);
         Set<String> words = new HashSet<>(List.of(query.split("[^\\p{L}\\p{N}_-]+")));
-        boolean wantsZcraft = query.contains("zcraft") || query.contains("зкрафт");
-        boolean wantsMods = wantsZcraft || query.contains("мод") || query.contains("decor") || query.contains("декор")
+        Decay decay = detectDecay(words);
+        boolean gore = wantsGore(words);
+        boolean curated = !ZCRAFT_CATALOG.isEmpty();
+        boolean wantsMods = query.contains("zcraft") || query.contains("зкрафт") || query.contains("мод") || query.contains("decor") || query.contains("декор")
                 || query.contains("мебел") || query.contains("furniture") || query.contains("ящ")
                 || query.contains("шкаф") || query.contains("стол") || query.contains("стул")
                 || query.contains("полк") || query.contains("ламп") || query.contains("склад");
-        List<CatalogEntry> candidates = new ArrayList<>();
+        List<CatalogEntry> zcraft = new ArrayList<>();
+        if (curated) {
+            for (ZcraftEntry entry : ZCRAFT_CATALOG) {
+                if (entry.restricted() && !gore) continue;
+                if (decay == Decay.PRISTINE && (entry.cat().equals("wall_decay") || entry.cat().equals("floor_debris")
+                        || entry.cat().equals("broken_furn") || entry.cat().equals("outdoor"))) continue;
+                ResourceLocation parsed = ResourceLocation.tryParse(entry.id());
+                Block block = parsed == null ? null : ForgeRegistries.BLOCKS.getValue(parsed);
+                if (parsed == null || block == null || !ForgeRegistries.BLOCKS.containsKey(parsed)
+                        || !placeable(block.defaultBlockState())) continue;
+                String haystack = (entry.id() + " " + entry.ru() + " " + entry.cat()).toLowerCase(Locale.ROOT);
+                int score = roomIds.contains(entry.id()) ? 1000 : 0;
+                score += switch (entry.cat()) {
+                    case "wall_decay", "floor_debris", "broken_furn" ->
+                            decay == Decay.RUIN ? 500 : decay == Decay.ABANDONED ? 300 : 100;
+                    case "barrier", "military", "medical", "lived_furn" ->
+                            decay == Decay.LIVED_IN ? 400 : 200;
+                    default -> 150;
+                };
+                for (String word : words) if (word.length() >= 3 && haystack.contains(word)) score += 50;
+                zcraft.add(new CatalogEntry(block, entry.id(), entry.ru(), score, entry.cat(), entry.use()));
+            }
+            zcraft.sort(Comparator.comparingInt(CatalogEntry::score).reversed().thenComparing(CatalogEntry::id));
+            if (zcraft.size() > 150) zcraft = new ArrayList<>(zcraft.subList(0, 150));
+        }
+        List<CatalogEntry> other = new ArrayList<>();
         for (Block block : ForgeRegistries.BLOCKS.getValues()) {
             ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
             if (id == null || id.getNamespace().equals("minecraft") || !placeable(block.defaultBlockState())) continue;
+            if (curated && id.getNamespace().equals("zcraft_decorations")) continue;
             String idText = id.toString();
             String name = block.getName().getString();
             String haystack = (idText + " " + name).toLowerCase(Locale.ROOT);
             int score = roomIds.contains(idText) ? 1000 : 0;
-            if (wantsZcraft && id.getNamespace().equals("zcraft_decorations")) score += 500;
             for (String word : words) if (word.length() >= 3 && haystack.contains(word)) score += 50;
-            if (score > 0 || wantsMods) candidates.add(new CatalogEntry(block, idText, name, score));
+            if (score > 0 || wantsMods) other.add(new CatalogEntry(block, idText, name, score, null, null));
         }
-        candidates.sort(Comparator.comparingInt(CatalogEntry::score).reversed().thenComparing(CatalogEntry::id));
+        other.sort(Comparator.comparingInt(CatalogEntry::score).reversed().thenComparing(CatalogEntry::id));
+        int rest = Math.max(0, 160 - zcraft.size());
+        if (other.size() > rest) other = new ArrayList<>(other.subList(0, rest));
         JsonArray result = new JsonArray();
-        candidates.stream().limit(160).forEach(entry -> {
-            JsonObject item = new JsonObject();
-            item.addProperty("id", entry.id());
-            item.addProperty("name", entry.name());
-            JsonObject properties = new JsonObject();
-            for (var property : entry.block().getStateDefinition().getProperties())
-                describeAllowedProperty(property, properties);
-            if (properties.size() > 0) item.add("properties", properties);
-            result.add(item);
-        });
+        for (CatalogEntry entry : zcraft) result.add(describeCatalogEntry(entry));
+        for (CatalogEntry entry : other) result.add(describeCatalogEntry(entry));
         return result;
+    }
+
+    private static JsonObject describeCatalogEntry(CatalogEntry entry) {
+        JsonObject item = new JsonObject();
+        item.addProperty("id", entry.id());
+        item.addProperty("name", entry.name());
+        if (entry.cat() != null) item.addProperty("cat", entry.cat());
+        if (entry.use() != null) item.addProperty("use", entry.use());
+        JsonObject properties = new JsonObject();
+        for (var property : entry.block().getStateDefinition().getProperties())
+            describeAllowedProperty(property, properties);
+        if (properties.size() > 0) item.add("properties", properties);
+        return item;
     }
 
     private static <T extends Comparable<T>> void describeAllowedProperty(
@@ -890,7 +1012,8 @@ final class BuilderService {
     private record Placement(BlockPos pos, BlockState state) { }
     private record Change(BlockPos pos, BlockState previous) { }
     private record Resolved(BlockPos pos, BlockState state, String idText) { }
-    private record CatalogEntry(Block block, String id, String name, int score) { }
+    private record CatalogEntry(Block block, String id, String name, int score, String cat, String use) { }
+    private record ZcraftEntry(String id, String ru, String cat, String use, boolean restricted) { }
     private record DesignZone(String name, String purpose, BlockPos from, BlockPos to) { }
     private record BuildPlan(List<Placement> placements, List<BlockPos> clears, String summary,
                              List<BlockPos> entrances, List<DesignZone> zones, String source) { }

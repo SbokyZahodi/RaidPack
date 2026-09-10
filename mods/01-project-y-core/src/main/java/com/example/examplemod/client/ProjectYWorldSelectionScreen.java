@@ -38,13 +38,13 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private static final int COLOR_DIM = 0xFF74817A;
     private static final int COLOR_ACCENT = 0xFFFFB347;
     private static final int COLOR_ACCENT_SOFT = 0xFF9A6A35;
-    private static final int COLOR_PANEL = 0xC4111B1D;
-    private static final int COLOR_BUTTON = 0xB31A292A;
-    private static final int COLOR_BUTTON_HOVER = 0xDC35433D;
-    private static final int COLOR_BUTTON_BORDER = 0x7A6C8176;
-    private static final int COLOR_BUTTON_BORDER_HOVER = 0xD3FFB347;
-    private static final int COLOR_BUTTON_DISABLED = 0x55141D1E;
-    private static final int COLOR_BORDER_DISABLED = 0x3A46524E;
+    private static final int COLOR_PANEL = GlassTheme.MENU_PANEL;
+    private static final int COLOR_BUTTON = GlassTheme.MENU_BUTTON;
+    private static final int COLOR_BUTTON_HOVER = GlassTheme.MENU_BUTTON_HOVER;
+    private static final int COLOR_BUTTON_BORDER = GlassTheme.MENU_BUTTON_BORDER;
+    private static final int COLOR_BUTTON_BORDER_HOVER = GlassTheme.MENU_BUTTON_BORDER_HOVER;
+    private static final int COLOR_BUTTON_DISABLED = GlassTheme.MENU_BUTTON_DISABLED;
+    private static final int COLOR_BORDER_DISABLED = GlassTheme.MENU_BORDER_DISABLED;
 
     private static final ButtonSpec[] BUTTONS = {
             new ButtonSpec("ВОЙТИ В ЗОНУ", "ОТКРЫТЬ ВЫБРАННЫЙ МИР", 218, 516, 260, 46,
@@ -181,11 +181,9 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     }
 
     private void drawListFrame(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        modern.setColor(0x7A49625C);
-        modern.fillRoundRect(LIST_LEFT - 4, LIST_TOP - 5, LIST_LEFT + LIST_WIDTH + 4,
-                LIST_BOTTOM + 5, 7.0F);
-        modern.setColor(0x30111C1D);
-        modern.fillRoundRect(LIST_LEFT, LIST_TOP, LIST_LEFT + LIST_WIDTH, LIST_BOTTOM, 5.0F);
+        GlassTheme.drawGlassBody(modern, graphics, LIST_LEFT, LIST_TOP,
+                LIST_LEFT + LIST_WIDTH, LIST_BOTTOM, 5.0F,
+                0x8C111C1D, GlassTheme.MENU_PANEL_BORDER);
         graphics.fill(LIST_LEFT + 12, LIST_TOP + 1, LIST_LEFT + LIST_WIDTH - 12,
                 LIST_TOP + 2, 0x5F789087);
     }
@@ -209,11 +207,11 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             boolean hovered = inside(mouseX, mouseY, left, top, right, bottom);
             boolean active = selected || hovered;
 
-            modern.setColor(active ? 0xB66C8176 : 0x70485D57);
+            modern.setColor(active ? 0x66565E60 : 0x59565E60);
             modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, 6.0F);
-            modern.setColor(active ? 0xC92F403D : 0xA71A292A);
+            modern.setColor(active ? 0x8C2F403D : 0x7A1A292A);
             modern.fillRoundRect(left, top, right, bottom, 5.0F);
-            modern.setColor(active ? 0x8CFFF0C4 : 0x405A7068);
+            modern.setColor(active ? 0x8CFFF0C4 : GlassTheme.MENU_GLOSS_DIM);
             modern.fillRoundRect(left + 2, top + 2, right - 2, top + 4, 2.0F);
             graphics.fill(left + 10, top + 9, left + 13, bottom - 9,
                     active ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
@@ -239,19 +237,8 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private void drawGlassButton(GuiGraphics graphics, ExtendedGuiGraphics modern, ButtonSpec button,
                                  boolean focused, boolean hovered, boolean enabled) {
         boolean active = enabled && (focused || hovered);
-        int outer = !enabled ? COLOR_BORDER_DISABLED
-                : active ? COLOR_BUTTON_BORDER_HOVER : COLOR_BUTTON_BORDER;
-        int inner = !enabled ? COLOR_BUTTON_DISABLED : active ? COLOR_BUTTON_HOVER : COLOR_BUTTON;
-        modern.setColor(outer);
-        modern.fillRoundRect(button.left() - 1, button.top() - 1, button.right() + 1,
-                button.bottom() + 1, 6.0F);
-        modern.setColor(inner);
-        modern.fillRoundRect(button.left(), button.top(), button.right(), button.bottom(), 5.0F);
-        modern.setColor(!enabled ? 0x251E2B2A : active ? 0xA9FFF0C4 : 0x505A7068);
-        modern.fillRoundRect(button.left() + 2, button.top() + 2, button.right() - 2,
-                button.top() + 4, 2.0F);
-        graphics.fill(button.left() + 8, button.top() + 8, button.left() + 10,
-                button.bottom() - 8, !enabled ? 0x303F4843 : active ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
+        GlassTheme.drawMenuButton(modern, graphics, button.left(), button.top(),
+                button.right(), button.bottom(), active, enabled, COLOR_ACCENT, COLOR_ACCENT_SOFT);
         int textColor = !enabled ? COLOR_DIM : active ? COLOR_TEXT : COLOR_MUTED;
         int labelSize = button.height() >= 45 ? 12 : 10;
         drawTextCentered(graphics, button.label(), button.left(), button.right(),
@@ -262,14 +249,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     private void drawGlassPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                 int left, int top, int right, int bottom) {
-        modern.setColor(0x604F6761);
-        modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, 10.0F);
-        modern.setColor(COLOR_PANEL);
-        modern.fillRoundRect(left, top, right, bottom, 9.0F);
-        modern.setColor(0x5F789087);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 5, 3.0F);
-        graphics.fill(left + 17, top + 6, left + 19, bottom - 7, 0x263E504A);
-        graphics.fill(right - 19, top + 7, right - 17, bottom - 8, 0x182C3B37);
+        GlassTheme.drawMenuPanel(modern, graphics, left, top, right, bottom);
     }
 
     private void activate(int index) {

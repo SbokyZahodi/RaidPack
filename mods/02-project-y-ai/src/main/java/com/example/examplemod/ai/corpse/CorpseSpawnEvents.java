@@ -1,31 +1,44 @@
 package com.example.examplemod.ai.corpse;
 
-import com.example.examplemod.ai.corpse.compat.TaczCorpseAdapter;
 import com.example.examplemod.ai.mutant.MutantContent;
 import com.example.examplemod.ai.mutant.MutantEntity;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /**
- * Spawns a ragdoll corpse for every mutant and raid-operator death.
+ * Project Y's custom physical corpse path for mutants only. Human NPC death
+ * presentation is owned by Ragdollified and their loot stays in backpacks.
  *
- * <p>Runs at LOWEST priority so gameplay death handlers (quest progress,
- * awareness, loot) finish first; a canceled death never spawns a corpse.
- * The corpse replaces the body presentation only: mutant parts and NPC loot
- * backpacks keep spawning through their own handlers.</p>
+ * <p>Runs at LOWEST priority so quest/awareness handlers read the victim
+ * first; afterwards the victim is discarded to skip the 20-tick vanilla fall.
+ * All vanilla drops are suppressed (loot already lives inside the corpse), so
+ * no loose items or separate backpacks scatter around the body.</p>
  */
 @Mod.EventBusSubscriber(modid = com.example.examplemod.ExampleMod.MODID,
         bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CorpseSpawnEvents {
+    /** Victims already replaced by a corpse; their drops must be suppressed. */
+    private static final Set<UUID> REPLACED = new HashSet<>();
+
     private CorpseSpawnEvents() {
     }
 
@@ -36,11 +49,39 @@ public final class CorpseSpawnEvents {
                 || !(victim.level() instanceof ServerLevel level)) {
             return;
         }
-        if (victim instanceof MutantEntity mutant) {
-            spawnMutantCorpse(mutant, level, event.getSource());
-        } else {
-            TaczCorpseAdapter.capture(victim).ifPresent(
-                    capture -> spawnNpcCorpse(victim, capture, level, event.getSource()));
+        if (!(victim instanceof MutantEntity mutant)) return;
+        spawnMutantCorpse(mutant, level, event.getSource());
+        replaceVictim(victim);
+    }
+
+    /** Suppresses every vanilla/XP-adjacent drop of a replaced victim: loot is inside the corpse. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onDrops(LivingDropsEvent event) {
+        if (REPLACED.remove(event.getEntity().getUUID())) {
+            event.getDrops().clear();
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onCorpseInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || event.getLevel().isClientSide
+                || !(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getTarget() instanceof CorpseEntity corpse)) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
+        corpse.openScreenFor(player);
+    }
+
+    private static void replaceVictim(LivingEntity victim) {
+        REPLACED.add(victim.getUUID());
+        // Instant swap: no vanilla 20-tick fall, the corpse owns the frame immediately.
+        victim.discard();
+        if (REPLACED.size() > 256) {
+            REPLACED.clear();
         }
     }
 
@@ -49,28 +90,15 @@ public final class CorpseSpawnEvents {
         if (corpse == null) {
             return;
         }
+        Vec3 impulse = killImpulse(mutant, source, level);
         corpse.moveTo(mutant.getX(), mutant.getY(), mutant.getZ(), mutant.yBodyRot, 0.0F);
-        corpse.setup(MutantContent.kind(mutant.getType()).id(), mutant.yBodyRot,
-                killImpulse(mutant, source, level), level.random.nextInt());
+        corpse.setup(MutantContent.kind(mutant.getType()).id(), mutant.yBodyRot, impulse,
+                level.random.nextInt());
+        corpse.launch(impulse);
+        corpse.setCustomName(Component.literal("Тело // " + MutantContent.kind(mutant.getType()).id()));
+        corpse.addLoot(new ItemStack(MutantContent.part(mutant.getType())));
         if (level.addFreshEntity(corpse)) {
             mutant.markCorpseSpawned();
-            enforceCap(level);
-        }
-    }
-
-    private static void spawnNpcCorpse(LivingEntity victim, TaczCorpseAdapter.Capture capture,
-                                       ServerLevel level, DamageSource source) {
-        NpcCorpseEntity corpse = CorpseContent.NPC_CORPSE.get().create(level);
-        if (corpse == null) {
-            return;
-        }
-        corpse.moveTo(victim.getX(), victim.getY(), victim.getZ(), victim.yBodyRot, 0.0F);
-        corpse.setup(capture.skin(), capture.slim(), level.random.nextInt(),
-                capture.parentId(), killImpulse(victim, source, level));
-        for (int slot = 0; slot < NpcCorpseEntity.SLOTS.length; slot++) {
-            corpse.setItemSlot(NpcCorpseEntity.SLOTS[slot], capture.equipment()[slot]);
-        }
-        if (level.addFreshEntity(corpse)) {
             enforceCap(level);
         }
     }
@@ -96,7 +124,7 @@ public final class CorpseSpawnEvents {
             horizontal = new Vec3(0.0D, 0.0D, 1.0D);
         }
         double strength = Math.min(horizontal.length(),
-                CorpseBalance.IMPULSE_BASE + level.random.nextDouble() * 0.1D);
+                CorpseBalance.IMPULSE_BASE + level.random.nextDouble() * 0.02D);
         strength = Math.min(strength, CorpseBalance.IMPULSE_MAX);
         return horizontal.normalize().scale(strength)
                 .add(0.0D, CorpseBalance.IMPULSE_UP, 0.0D);
@@ -116,6 +144,20 @@ public final class CorpseSpawnEvents {
         corpses.sort((a, b) -> Integer.compare(b.tickCount, a.tickCount));
         for (int i = CorpseBalance.MAX_CORPSES; i < corpses.size(); i++) {
             corpses.get(i).discard();
+        }
+    }
+
+    /** Discards every corpse in every loaded level; called when a raid ends. */
+    public static void cleanupCorpses(MinecraftServer server) {
+        if (server == null) {
+            return;
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof CorpseEntity corpse) {
+                    corpse.discard();
+                }
+            }
         }
     }
 }

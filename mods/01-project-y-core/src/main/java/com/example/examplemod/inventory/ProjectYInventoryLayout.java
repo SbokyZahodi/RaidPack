@@ -3,9 +3,11 @@ package com.example.examplemod.inventory;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.HashMap;
 import java.util.ArrayList;
@@ -103,6 +105,150 @@ public final class ProjectYInventoryLayout {
 
         save(player, moved);
         return Map.copyOf(moved);
+    }
+
+    /**
+     * Server-side backpack sorting: first merges partial stacks of the same
+     * item, then repacks the visual grid top-left to bottom-right so equal
+     * items sit together. Vanilla slot contents stay in their slots (only
+     * counts move during the merge); only the placement map is rewritten.
+     * The active weapon's hand cell is excluded like everywhere else.
+     */
+    public static Map<Integer, Placement> sort(Player player) {
+        Inventory inventory = player.getInventory();
+        int activeSlot = activeInventorySlot(player);
+        mergeStacks(inventory, activeSlot);
+        inventory.setChanged();
+
+        List<Integer> occupiedSlots = new ArrayList<>();
+        for (int menuSlot = 0; menuSlot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; menuSlot++) {
+            if (menuSlot == activeSlot) {
+                continue;
+            }
+            if (!inventory.getItem(menuSlot).isEmpty()) {
+                occupiedSlots.add(menuSlot);
+            }
+        }
+        occupiedSlots.sort((first, second) ->
+                compareStacks(inventory.getItem(first), inventory.getItem(second)));
+
+        Map<Integer, InventoryItemSize> sizes = new HashMap<>();
+        for (int menuSlot : occupiedSlots) {
+            sizes.put(menuSlot, InventoryItemSize.resolve(inventory.getItem(menuSlot)));
+        }
+        Map<Integer, Placement> sorted = packInOrder(occupiedSlots, sizes);
+        save(player, sorted);
+        return Map.copyOf(sorted);
+    }
+
+    /**
+     * Pure first-fit packing used by sorting and covered by a framework-free
+     * unit test. Slots are placed in the given order, scanning rows top to
+     * bottom and columns left to right. Items that do not fit are skipped.
+     */
+    static Map<Integer, Placement> packInOrder(List<Integer> orderedSlots,
+                                               Map<Integer, InventoryItemSize> sizes) {
+        boolean[][] occupied = new boolean[ROWS][COLUMNS];
+        Map<Integer, Placement> packed = new HashMap<>();
+        for (int menuSlot : orderedSlots) {
+            InventoryItemSize size = sizes.get(menuSlot);
+            if (size == null) {
+                continue;
+            }
+            Placement placement = findFree(occupied, size);
+            if (placement == null) {
+                continue;
+            }
+            mark(occupied, placement, size, true);
+            packed.put(menuSlot, placement);
+        }
+        return packed;
+    }
+
+    static int compareStacks(ItemStack first, ItemStack second) {
+        boolean firstEmpty = first == null || first.isEmpty();
+        boolean secondEmpty = second == null || second.isEmpty();
+        if (firstEmpty && secondEmpty) {
+            return 0;
+        }
+        if (firstEmpty) {
+            return 1;
+        }
+        if (secondEmpty) {
+            return -1;
+        }
+        InventoryItemSize firstSize = InventoryItemSize.resolve(first);
+        InventoryItemSize secondSize = InventoryItemSize.resolve(second);
+        int area = Integer.compare(
+                secondSize.width() * secondSize.height(),
+                firstSize.width() * firstSize.height());
+        if (area != 0) {
+            return area;
+        }
+        int width = Integer.compare(secondSize.width(), firstSize.width());
+        if (width != 0) {
+            return width;
+        }
+        int id = itemId(first).compareTo(itemId(second));
+        if (id != 0) {
+            return id;
+        }
+        String firstTag = first.hasTag() ? String.valueOf(first.getTag()) : "";
+        String secondTag = second.hasTag() ? String.valueOf(second.getTag()) : "";
+        int tag = firstTag.compareTo(secondTag);
+        if (tag != 0) {
+            return tag;
+        }
+        int count = Integer.compare(second.getCount(), first.getCount());
+        if (count != 0) {
+            return count;
+        }
+        return Integer.compare(first.getDamageValue(), second.getDamageValue());
+    }
+
+    private static String itemId(ItemStack stack) {
+        try {
+            ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            if (key != null) {
+                return key.toString();
+            }
+        } catch (Exception ignored) {
+        }
+        return stack.getDescriptionId();
+    }
+
+    private static void mergeStacks(Inventory inventory, int activeSlot) {
+        for (int target = 0; target < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; target++) {
+            if (target == activeSlot) {
+                continue;
+            }
+            ItemStack targetStack = inventory.getItem(target);
+            if (targetStack.isEmpty() || targetStack.getMaxStackSize() <= 1) {
+                continue;
+            }
+            for (int source = 0; source < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; source++) {
+                if (source == target || source == activeSlot) {
+                    continue;
+                }
+                ItemStack sourceStack = inventory.getItem(source);
+                if (sourceStack.isEmpty()) {
+                    continue;
+                }
+                if (!ItemStack.isSameItemSameTags(targetStack, sourceStack)) {
+                    continue;
+                }
+                int freeSpace = targetStack.getMaxStackSize() - targetStack.getCount();
+                if (freeSpace <= 0) {
+                    break;
+                }
+                int transferred = Math.min(freeSpace, sourceStack.getCount());
+                targetStack.grow(transferred);
+                sourceStack.shrink(transferred);
+                if (sourceStack.isEmpty()) {
+                    inventory.setItem(source, ItemStack.EMPTY);
+                }
+            }
+        }
     }
 
     public static void write(Map<Integer, Placement> layout, FriendlyByteBuf buffer) {

@@ -1,6 +1,7 @@
 package com.example.examplemod.medical.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.client.GlassTheme;
 import com.example.examplemod.medical.MedicalItem;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.Minecraft;
@@ -28,12 +29,12 @@ import net.minecraftforge.fml.common.Mod;
 public final class MedicalHud {
     private static final float HUD_SCALE = 0.55F;
 
-    private static final int PANEL = 0xB4141A1D;
-    private static final int ACCENT = 0xFFFFB347;
-    private static final int ACCENT_GLOW = 0x553D3020;
-    private static final int TEXT = 0xFFF1EEE5;
-    private static final int MUTED = 0xFFA7B0AC;
-    private static final int BAR_BACKGROUND = 0x6C0D1214;
+    private static final int PANEL = GlassTheme.HUD_PANEL;
+    private static final int ACCENT = GlassTheme.ACCENT_HUD;
+    private static final int ACCENT_GLOW = GlassTheme.ACCENT_GLOW_HUD;
+    private static final int TEXT = GlassTheme.TEXT_HUD;
+    private static final int MUTED = GlassTheme.MUTED_HUD;
+    private static final int BAR_BACKGROUND = GlassTheme.HUD_BAR_BACKGROUND;
     private static final int BAR_FILL = 0xFF65C178;
 
     private MedicalHud() {
@@ -78,10 +79,7 @@ public final class MedicalHud {
             int top = bottom - panelHeight;
             int right = left + panelWidth;
 
-            modern.setColor(PANEL);
-            modern.fillRoundRect(left, top, right, bottom, 5.0F);
-            modern.setColor(ACCENT_GLOW);
-            modern.fillRoundRect(left + 1, top + 1, right - 1, top + 3, 2.0F);
+            GlassTheme.drawHudPanel(modern, graphics, left, top, right, bottom, PANEL, ACCENT_GLOW);
 
             Component label = Component.translatable(medical.statusKey());
             graphics.drawString(font, label, left + 10, top + 7, TEXT, true);

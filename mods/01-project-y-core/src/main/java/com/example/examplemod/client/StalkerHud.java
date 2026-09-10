@@ -48,17 +48,17 @@ public final class StalkerHud {
     };
 
     // Palette mirrors the Modern UI inventory screen so HUD and menus read
-    // as one interface.
-    private static final int ACCENT = 0xFFFFB347;
-    private static final int ACCENT_SOFT = 0xFF8E6B3D;
-    private static final int ACCENT_GLOW = 0x553D3020;
-    private static final int TEXT = 0xFFF1EEE5;
-    private static final int MUTED = 0xFFA7B0AC;
-    private static final int DIM = 0xFF68736F;
-    private static final int PANEL = 0xB4141A1D;
-    private static final int CELL = 0xB421282A;
-    private static final int CELL_ACTIVE = 0xB4313C3C;
-    private static final int BAR_BACKGROUND = 0x6C0D1214;
+    // as one interface. GLASS: dark stalker glass via GlassTheme, amber kept.
+    private static final int ACCENT = GlassTheme.ACCENT_HUD;
+    private static final int ACCENT_SOFT = GlassTheme.ACCENT_SOFT_HUD;
+    private static final int ACCENT_GLOW = GlassTheme.ACCENT_GLOW_HUD;
+    private static final int TEXT = GlassTheme.TEXT_HUD;
+    private static final int MUTED = GlassTheme.MUTED_HUD;
+    private static final int DIM = GlassTheme.DIM_HUD;
+    private static final int PANEL = GlassTheme.HUD_PANEL;
+    private static final int CELL = GlassTheme.HUD_CELL;
+    private static final int CELL_ACTIVE = GlassTheme.HUD_CELL_ACTIVE;
+    private static final int BAR_BACKGROUND = GlassTheme.HUD_BAR_BACKGROUND;
     private static final int HEALTH = 0xFFB96852;
     private static final int HUNGER = 0xFFB8954E;
     private static final int ARMOR = 0xFF728C92;
@@ -479,9 +479,14 @@ public final class StalkerHud {
     }
 
     private static void drawPanel(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
-                                  int panelColor, int accentColor) {
+                                   int panelColor, int accentColor) {
+        // GuiGraphics is only needed for 1px edge shading; panels drawn from
+        // StalkerHud pass graphics separately where available, otherwise the
+        // glass body + gloss + accent rail below is enough.
         modern.setColor(panelColor);
         modern.fillRoundRect(left, top, right, bottom, 5.0F);
+        modern.setColor(GlassTheme.HUD_GLOSS);
+        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 4, 2.0F);
         modern.setColor(accentColor);
         modern.fillRoundRect(left + 1, top + 1, right - 1, top + 3, 2.0F);
     }

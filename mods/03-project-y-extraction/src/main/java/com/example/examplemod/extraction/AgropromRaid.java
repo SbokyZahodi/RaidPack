@@ -592,6 +592,7 @@ public final class AgropromRaid {
         // NPC loot backpacks must not survive the raid: they despawn with it,
         // while quest backpacks keep the lifecycle owned by the quest director.
         RaidSquadDirector.cleanupLootBackpacks(player);
+        com.example.examplemod.ai.corpse.CorpseSpawnEvents.cleanupCorpses(player.getServer());
 
         if (failed) {
             ProjectYReputation.applyFailedRaid(player);

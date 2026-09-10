@@ -1,0 +1,19 @@
+["Ragdoll Settings"]
+ragdollLifetime = 800
+maxRagdolls = 48
+maxRagdollsPerPlayer = 3
+enableRagdolls = true
+enablePlayerRagdolls = false
+enableMobRagdolls = true
+entityDenylist = [
+    "examplemod:mutant_boar",
+    "examplemod:mutant_flesh",
+    "examplemod:mutant_dog",
+    "examplemod:mutant_pseudodog",
+    "examplemod:mutant_snork",
+    "examplemod:mutant_krovosos",
+    "examplemod:mutant_chimera",
+    "examplemod:mutant_pseudogigant",
+    "examplemod:mutant_tushkan",
+    "examplemod:mutant_cat"
+]

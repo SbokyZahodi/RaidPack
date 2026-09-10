@@ -2,6 +2,7 @@ package com.example.examplemod.ai;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.item.CashRoublesItem;
+import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.medical.MedicalContent;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
@@ -37,24 +38,28 @@ public final class NpcLootTable {
     private static final double MEDS_ARMY_MEDKIT = 0.45D;
 
     private static final double PDA_CHANCE = 0.15D;
+    private static final double TRADE_LOOT_CHANCE = 0.55D;
 
     private NpcLootTable() {
     }
 
-    /** Rolls every entry and places what dropped into free backpack slots. */
-    public static void fill(LootBackpackEntity backpack, Mob member, ServerLevel level) {
+    /** Rolls every entry and places what dropped into free container slots. */
+    public static void fill(net.minecraft.world.Container container, Mob member, ServerLevel level) {
         if (level.random.nextDouble() < CASH_CHANCE) {
             int value = CASH_MIN + level.random.nextInt(CASH_MAX - CASH_MIN + 1);
-            place(backpack, CashRoublesItem.create(value));
+            place(container, CashRoublesItem.create(value));
         }
         if (level.random.nextDouble() < AMMO_CHANCE) {
-            place(backpack, rollAmmo(member, level));
+            place(container, rollAmmo(member, level));
         }
         if (level.random.nextDouble() < MEDS_CHANCE) {
-            place(backpack, rollMeds(level));
+            place(container, rollMeds(level));
         }
         if (level.random.nextDouble() < PDA_CHANCE) {
-            place(backpack, new ItemStack(ExampleMod.LOOT_PDA.get()));
+            place(container, new ItemStack(ExampleMod.LOOT_PDA.get()));
+        }
+        if (level.random.nextDouble() < TRADE_LOOT_CHANCE) {
+            place(container, TradeLootContent.randomLoot(level.random));
         }
     }
 
@@ -101,14 +106,14 @@ public final class NpcLootTable {
         return new ItemStack(MedicalContent.BANDAGE.get(), 1 + level.random.nextInt(2));
     }
 
-    /** First-fit placement; silently drops the roll when the backpack is full. */
-    private static void place(LootBackpackEntity backpack, ItemStack stack) {
+    /** First-fit placement; silently drops the roll when the container is full. */
+    private static void place(net.minecraft.world.Container container, ItemStack stack) {
         if (stack.isEmpty()) {
             return;
         }
-        for (int slot = 0; slot < backpack.getContainerSize(); slot++) {
-            if (backpack.getItem(slot).isEmpty()) {
-                backpack.setItem(slot, stack);
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            if (container.getItem(slot).isEmpty()) {
+                container.setItem(slot, stack);
                 return;
             }
         }
