@@ -8,8 +8,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.items.ItemStackHandler;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -68,6 +70,43 @@ public class DecorCrateStorage extends SavedData
         boolean hadHistory = searchedBy.remove(key) != null;
         if (hadCrate || hadHistory)
             setDirty();
+    }
+
+    /** Есть ли история обыска ящика (его уже открывал хоть один игрок). */
+    public boolean hasHistory(BlockPos pos)
+    {
+        Set<UUID> players = searchedBy.get(pos.asLong());
+        return players != null && !players.isEmpty();
+    }
+
+    /** Пуст ли ящик (нет записи или все слоты пустые). */
+    public boolean isEmptyAt(BlockPos pos)
+    {
+        ItemStackHandler handler = crates.get(pos.asLong());
+        if (handler == null)
+            return true;
+        for (int slot = 0; slot < handler.getSlots(); slot++)
+        {
+            if (!handler.getStackInSlot(slot).isEmpty())
+                return false;
+        }
+        return true;
+    }
+
+    /** Сбрасывает историю обыска перед перезаполнением на новый рейд. */
+    public void clearSearchHistory(BlockPos pos)
+    {
+        if (searchedBy.remove(pos.asLong()) != null)
+            setDirty();
+    }
+
+    /** Позиции всех сохранённых ящиков (снимок для перезаполнения рейда). */
+    public List<BlockPos> storedPositions()
+    {
+        List<BlockPos> result = new ArrayList<>(crates.size());
+        for (long key : crates.keySet())
+            result.add(BlockPos.of(key));
+        return result;
     }
 
     private ItemStackHandler createHandler()

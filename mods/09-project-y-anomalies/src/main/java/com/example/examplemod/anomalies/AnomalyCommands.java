@@ -48,11 +48,58 @@ public final class AnomalyCommands {
                 .then(Commands.literal("anomaly")
                         .then(Commands.literal("list").executes(AnomalyCommands::list))
                         .then(Commands.literal("here").executes(AnomalyCommands::here))
+                        .then(Commands.literal("phase").executes(AnomalyCommands::phase))
+                        .then(Commands.literal("wand").executes(AnomalyCommands::wand))
+                        .then(Commands.literal("set")
+                                .then(Commands.argument("type", StringArgumentType.word())
+                                        .suggests(TYPE_SUGGESTIONS)
+                                        .executes(AnomalyCommands::setWandType)))
                         .then(Commands.literal("spawn")
                                 .then(Commands.argument("type", StringArgumentType.word())
                                         .suggests(TYPE_SUGGESTIONS)
                                         .executes(AnomalyCommands::spawn)))
                         .then(Commands.literal("remove").executes(AnomalyCommands::remove))));
+    }
+
+    private static int wand(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        net.minecraft.world.item.ItemStack wand =
+                new net.minecraft.world.item.ItemStack(ExampleMod.ANOMALY_WAND.get());
+        if (!player.getInventory().add(wand)) {
+            player.drop(wand, false);
+        }
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Пробник аномалий выдан. ПКМ по блоку — поставить, "
+                        + "Shift+ПКМ — убрать, Shift+ЛКМ — выбор типа.")
+                .withStyle(ChatFormatting.GREEN), false);
+        return 1;
+    }
+
+    private static int setWandType(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        String typeId = StringArgumentType.getString(context, "type").toLowerCase(Locale.ROOT);
+        AnomalyType type = AnomalyType.fromId(typeId);
+        if (type == null) {
+            context.getSource().sendFailure(Component.literal(
+                    "Неизвестный тип аномалии '" + typeId + "'. Доступно: " + String.join(", ", TYPE_IDS)));
+            return 0;
+        }
+        net.minecraft.world.item.ItemStack held = player.getMainHandItem();
+        if (!(held.getItem() instanceof AnomalyWandItem)) {
+            held = player.getOffhandItem();
+        }
+        if (!(held.getItem() instanceof AnomalyWandItem)) {
+            context.getSource().sendFailure(Component.literal(
+                    "Возьмите пробник аномалий в руку, затем задайте тип."));
+            return 0;
+        }
+        AnomalyWandItem.setType(held, type);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Пробник: " + type.title())
+                .withStyle(ChatFormatting.GREEN), false);
+        return 1;
     }
 
     private static int spawn(CommandContext<CommandSourceStack> context)
@@ -143,6 +190,26 @@ public final class AnomalyCommands {
         context.getSource().sendSuccess(() -> Component.literal(
                 "[Project Y] Вы внутри аномалии: " + String.join(", ", hits)), false);
         return hits.size();
+    }
+
+    private static int phase(CommandContext<CommandSourceStack> context) {
+        List<AnomalyInstance> instances = collect(context.getSource());
+        CommandSourceStack source = context.getSource();
+        String dimensionId = source.getLevel().dimension().location().toString();
+        if (instances.isEmpty()) {
+            source.sendSuccess(() -> Component.literal(
+                    "[Project Y] Аномальных полей нет."), false);
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(
+                "[Project Y] Фазы полей (" + instances.size() + "):")
+                .withStyle(ChatFormatting.YELLOW), false);
+        for (AnomalyInstance instance : instances) {
+            String state = AnomalyManager.describe(dimensionId, instance.region().id());
+            source.sendSuccess(() -> Component.literal("- " + instance.region().id()
+                    + " [" + instance.type().title() + "] " + state), false);
+        }
+        return instances.size();
     }
 
     private static List<AnomalyInstance> collect(CommandSourceStack source) {

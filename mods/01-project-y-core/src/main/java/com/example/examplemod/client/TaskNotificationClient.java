@@ -17,6 +17,10 @@ import java.util.List;
  * Client-only stack for short field notifications sent by the authoritative
  * server. The stack is intentionally transient: notifications are feedback
  * for a live event, not persistent quest state.
+ *
+ * <p>Every shown notification is also appended to a session-long history
+ * journal ({@link #history()}) which the PDA "History" tab renders as a
+ * read-only log. The journal lives until the player leaves the world.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class TaskNotificationClient {
@@ -24,7 +28,11 @@ public final class TaskNotificationClient {
     public static final int FADE_TICKS = 12;
 
     private static final int MAX_NOTIFICATIONS = 4;
+    /** Newest entries sit at the end of the log; the cap trims the oldest. */
+    private static final int MAX_HISTORY = 50;
     private static final List<ActiveNotification> NOTIFICATIONS = new ArrayList<>();
+    private static final List<HistoryEntry> HISTORY = new ArrayList<>();
+    private static int unreadCount;
 
     private TaskNotificationClient() {
     }
@@ -36,6 +44,7 @@ public final class TaskNotificationClient {
         }
 
         enqueue(new Notification(
+                Kind.TASK,
                 Component.translatable("pda.examplemod.notification.task_completed"),
                 Component.translatable("pda.examplemod.task." + taskId + ".title"),
                 Component.translatable("pda.examplemod.notification.task_reward",
@@ -49,6 +58,7 @@ public final class TaskNotificationClient {
         }
 
         enqueue(new Notification(
+                Kind.MESSAGE,
                 Component.translatable("pda.examplemod.notification.message"),
                 Component.literal(text.trim()),
                 Component.empty()));
@@ -61,6 +71,11 @@ public final class TaskNotificationClient {
             NOTIFICATIONS.remove(0);
         }
         NOTIFICATIONS.add(new ActiveNotification(notification, DISPLAY_TICKS));
+        HISTORY.add(new HistoryEntry(notification, System.currentTimeMillis()));
+        if (HISTORY.size() > MAX_HISTORY) {
+            HISTORY.remove(0);
+        }
+        unreadCount++;
     }
 
     /** Returns the current stack from oldest (top) to newest (bottom). */
@@ -70,6 +85,31 @@ public final class TaskNotificationClient {
             result.add(new DisplayedNotification(entry.notification(), entry.remainingTicks()));
         }
         return List.copyOf(result);
+    }
+
+    /** Newest-first snapshot of the session notification log for the PDA. */
+    public static List<HistoryEntry> history() {
+        List<HistoryEntry> result = new ArrayList<>(HISTORY.size());
+        for (int index = HISTORY.size() - 1; index >= 0; index--) {
+            result.add(HISTORY.get(index));
+        }
+        return List.copyOf(result);
+    }
+
+    /** Number of journal entries that appeared after the last PDA history view. */
+    public static int unreadCount() {
+        return unreadCount;
+    }
+
+    /** Clears the unread badge once the PDA history tab has been viewed. */
+    public static void markHistoryRead() {
+        unreadCount = 0;
+    }
+
+    /** Wipes the session notification journal (PDA "clear" button). */
+    public static void clearHistory() {
+        HISTORY.clear();
+        unreadCount = 0;
     }
 
     public static void clear() {
@@ -100,12 +140,27 @@ public final class TaskNotificationClient {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         clear();
+        clearHistory();
     }
 
-    public record Notification(Component completedLabel, Component title, Component rewardLabel) {
+    /** Category of a notification; drives the accent color on HUD and PDA. */
+    public enum Kind {
+        TASK,
+        MESSAGE
+    }
+
+    public record Notification(Kind kind, Component completedLabel, Component title,
+                               Component rewardLabel) {
+        public boolean hasReward() {
+            return rewardLabel != null && !rewardLabel.getString().isBlank();
+        }
     }
 
     public record DisplayedNotification(Notification notification, int remainingTicks) {
+    }
+
+    /** One immutable log row: what was shown and when (wall clock). */
+    public record HistoryEntry(Notification notification, long createdAtMillis) {
     }
 
     private static final class ActiveNotification {

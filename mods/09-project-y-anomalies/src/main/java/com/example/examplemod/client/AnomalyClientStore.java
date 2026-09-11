@@ -14,8 +14,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class AnomalyClientStore {
 
-    /** A one-shot anomaly discharge drawn and heard on the client. */
-    public record Trigger(AnomalyType type, double x, double y, double z, long expireGameTime) {
+    /** A one-shot anomaly event drawn and heard on the client. */
+    public record Trigger(AnomalyType type, double x, double y, double z,
+                           long expireGameTime, int ttlTicks, boolean windup) {
     }
 
     private static volatile List<AnomalyInstance> instances = List.of();
@@ -43,8 +44,8 @@ public final class AnomalyClientStore {
         return instances;
     }
 
-    public static void addTrigger(AnomalyType type, double x, double y, double z, long gameTime, int ttlTicks) {
-        TRIGGERS.add(new Trigger(type, x, y, z, gameTime + ttlTicks));
+    public static void addTrigger(AnomalyType type, double x, double y, double z, long gameTime, int ttlTicks, boolean windup) {
+        TRIGGERS.add(new Trigger(type, x, y, z, gameTime + ttlTicks, ttlTicks, windup));
     }
 
     public static List<Trigger> getTriggers() {

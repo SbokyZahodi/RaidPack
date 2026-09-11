@@ -9,7 +9,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "12";
+    private static final String PROTOCOL_VERSION = "14";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -95,6 +95,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, AnomalyTriggerPacket.class,
                 AnomalyTriggerPacket::encode, AnomalyTriggerPacket::decode,
                 AnomalyTriggerPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, RaidTransitionPacket.class,
+                RaidTransitionPacket::encode, RaidTransitionPacket::decode,
+                RaidTransitionPacket::handle);
     }
 
     public static void sendToServer(Object packet) {

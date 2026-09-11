@@ -45,12 +45,20 @@ sourceSets {
     }
     test {
         java.srcDirs = ['../mods/01-project-y-core/src/test/java', '../mods/04-project-y-zone/src/test/java',
-                        '../mods/02-project-y-ai/src/test/java', '../mods/05-project-y-content/src/test/java']
+                        '../mods/02-project-y-ai/src/test/java', '../mods/05-project-y-content/src/test/java',
+                        '../mods/08-project-y-builder/src/test/java']
         resources.srcDirs = ['../mods/01-project-y-core/src/test/resources']
     }
 }
 
 // Pure Java protocol checks; this task does not bootstrap Minecraft or Forge.
+tasks.register('builderCatalogTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.builder.BuilderCatalogTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('builderCatalogTest') }
+
 tasks.register('simulationTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -217,6 +225,11 @@ if (!journeyMapJar.isFile()) {
     throw new GradleException("JourneyMap jar was not found: ${journeyMapJar}. Set journeymap_jar in gradle.properties to the active JourneyMap jar.")
 }
 
+def framedBlocksJar = instanceMod('framedblocks_jar', 'FramedBlocks-9.4.3.jar')
+if (!framedBlocksJar.isFile()) {
+    throw new GradleException("FramedBlocks jar was not found: ${framedBlocksJar}. Set framedblocks_jar in gradle.properties to the active FramedBlocks jar.")
+}
+
 def journeyMapApiFile = file("${buildDir}/journeymap-api/journeymap-api-forge-1.20.1-2.0.0.jar")
 tasks.register('extractJourneyMapApi', Copy) {
     inputs.file journeyMapJar
@@ -263,6 +276,12 @@ dependencies {
     // JourneyMap exposes its v2 API from a nested jar. It is compile-only so
     // the mod remains loadable on servers and clients that do not install it.
     compileOnly files(journeyMapApiFile)
+
+    // FramedBlocks (Carpenter successor) is an instance dependency used only by
+    // the AI builder camo auto-apply (isolated in builder/compat). It remains
+    // outside the Project Y jar; calls are guarded by ModList.isLoaded.
+    compileOnly files(framedBlocksJar)
+    runtimeOnly files(framedBlocksJar)
 
     // Example mod dependency with JEI - using fg.deobf() ensures the dependency is remapped to your development mappings
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

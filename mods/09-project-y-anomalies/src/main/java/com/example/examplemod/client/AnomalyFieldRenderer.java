@@ -5,234 +5,316 @@ import com.example.examplemod.anomalies.AnomalyInstance;
 import com.example.examplemod.anomalies.AnomalyType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Vector3f;
 
 import java.util.List;
 
-/**
- * Draws anomaly fields in world space using the billboard textures imported
- * from the reference client. Fields are derived from the client region cache,
- * so no additional synchronization is needed beyond the existing zone sync.
- */
+/** World-space animated fields, without field-sized camera-facing texture sheets. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class AnomalyFieldRenderer {
-    private static final double MAX_RENDER_DISTANCE_SQR = 128.0D * 128.0D;
-    private static final int KISSEL_FRAMES = 32;
-    private static final int KISSEL_FRAME_TICKS = 2;
+    private static final double RANGE = 96.0;
 
-    private AnomalyFieldRenderer() {
-    }
+    private AnomalyFieldRenderer() { }
 
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
-            return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        Vec3 camera = event.getCamera().getPosition();
+        PoseStack poses = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        long tick = mc.level.getGameTime();
+        float partial = event.getPartialTick();
+        double time = (tick % 24000L) + partial;
+        AnomalyRenderTypes.setTime((float) (time / 20.0));
+        String dimension = mc.level.dimension().location().toString();
+        for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
+            if (!field.dimensionId().equals(dimension)) continue;
+            Vec3 center = field.center();
+            double distance = center.distanceTo(camera);
+            float fade = (float) Mth.clamp((RANGE - distance) / 24.0, 0.0, 1.0);
+            if (fade <= 0) continue;
+            Vec3 origin = new Vec3(center.x, field.region().min().getY() + 0.08, center.z);
+            poses.pushPose();
+            poses.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
+            float sx = field.region().sizeX() * 0.5F;
+            float sy = Math.min(field.region().sizeY(), 5.0F);
+            float sz = field.region().sizeZ() * 0.5F;
+            poses.scale(sx, sy, sz);
+            Vec3 localCamera = new Vec3((camera.x - origin.x) / sx,
+                    (camera.y - origin.y) / sy, (camera.z - origin.z) / sz);
+            long seed = field.region().id().hashCode();
+            VertexConsumer mesh = buffers.getBuffer(AnomalyRenderTypes.field());
+            drawBody(buffers, mesh, poses, localCamera, field.type(), time + Math.floorMod(seed, 997),
+                    tick + Math.floorMod(seed, 97), seed, fade, distance > 40 ? 20 : 40);
+            poses.popPose();
         }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
-            return;
-        }
-        List<AnomalyInstance> instances = AnomalyClientStore.getInstances();
-        List<AnomalyClientStore.Trigger> triggers = AnomalyClientStore.getTriggers();
-        if (instances.isEmpty() && triggers.isEmpty()) {
-            return;
-        }
-        String dimensionId = minecraft.level.dimension().location().toString();
-        Vec3 cameraPosition = event.getCamera().getPosition();
-        PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource.BufferSource buffer = minecraft.renderBuffers().bufferSource();
-        long gameTime = minecraft.level.getGameTime();
-        float partialTick = event.getPartialTick();
-
-        for (AnomalyInstance instance : instances) {
-            if (!instance.dimensionId().equals(dimensionId)) {
-                continue;
-            }
-            Vec3 center = instance.center();
-            if (center.distanceToSqr(cameraPosition) > MAX_RENDER_DISTANCE_SQR) {
-                continue;
-            }
-            drawField(buffer, poseStack, instance, center, cameraPosition, gameTime, partialTick);
-        }
-
-        if (!triggers.isEmpty()) {
-            drawTriggers(buffer, poseStack, triggers, cameraPosition, gameTime, dimensionId);
-        }
-        buffer.endBatch();
-    }
-
-    private static void drawField(MultiBufferSource.BufferSource buffer, PoseStack poseStack,
-                                  AnomalyInstance instance, Vec3 center, Vec3 cameraPosition,
-                                  long gameTime, float partialTick) {
-        AnomalyType type = instance.type();
-        float size = Mth.clamp(instance.horizontalSize(), 2.0F, 10.0F);
-        float baseY = instance.region().min().getY();
-        float centerY = (float) center.y;
-        switch (type.renderKind()) {
-            case VERTICAL -> {
-                float flicker = 0.75F + 0.25F * Mth.sin((gameTime + partialTick) * 0.35F);
-                drawBillboard(buffer, poseStack, texture("electra_idle"), center, cameraPosition,
-                        size, size, (int) (210 * flicker), 255, 255, 255, 0.0F);
-                drawBillboard(buffer, poseStack, texture("electra_idle"), center, cameraPosition,
-                        size * 0.7F, size * 0.7F, (int) (140 * flicker), 190, 240, 255, 90.0F);
-            }
-            case SPIN -> {
-                float rotation = (gameTime + partialTick) * 6.0F;
-                drawBillboard(buffer, poseStack, texture("electra_idle"), center, cameraPosition,
-                        size, size, 190, 255, 235, 200, rotation);
-            }
-            case POOL -> {
-                int frame = (int) ((gameTime / KISSEL_FRAME_TICKS) % KISSEL_FRAMES);
-                float v0 = frame / (float) KISSEL_FRAMES;
-                float v1 = (frame + 1) / (float) KISSEL_FRAMES;
-                drawPool(buffer, poseStack, texture("kissel_strip"), instance,
-                        cameraPosition, 220, 225, 255, 255, 0.0F, v0, v1);
-            }
-            case POOL_PULSE -> {
-                float pulse = 0.7F + 0.3F * Mth.sin((gameTime + partialTick) * 0.1F);
-                drawPool(buffer, poseStack, texture("trampoline_idle"), instance,
-                        cameraPosition, (int) (170 * pulse), 255, 255, 255, 0.0F, 0.0F, 1.0F);
-            }
-            case STEAM -> {
-                for (int index = -1; index <= 1; index++) {
-                    float offset = index * size / 3.0F;
-                    ResourceLocation texture = texture((gameTime / 20 + index) % 2 == 0 ? "steam1" : "steam2");
-                    float rise = ((gameTime % 40) + partialTick) / 40.0F;
-                    Vec3 position = new Vec3(center.x + offset, baseY + rise * 1.5D, center.z + offset * 0.5D);
-                    drawBillboard(buffer, poseStack, texture, position, cameraPosition,
-                            size * 0.5F, size * 0.8F, 110, 255, 255, 255, 0.0F);
-                }
-            }
-            case EYE -> {
-                float rotation = (gameTime + partialTick) * 2.0F;
-                drawBillboard(buffer, poseStack, texture("funnel_eye"), center, cameraPosition,
-                        size, size, 235, 255, 255, 255, rotation);
-            }
-            case FIRE -> {
-                ResourceLocation texture = texture("fire" + (1 + (int) ((gameTime / 5) % 4)));
-                float flicker = 0.8F + 0.2F * Mth.sin((gameTime + partialTick) * 0.9F);
-                drawBillboard(buffer, poseStack, texture, center, cameraPosition,
-                        size * 0.8F, size * 0.9F, (int) (230 * flicker), 255, 255, 255, 0.0F);
-            }
-            case BUBBLE -> {
-                float pulse = 0.9F + 0.1F * Mth.sin((gameTime + partialTick) * 0.15F);
-                drawBillboard(buffer, poseStack, texture("bubble"), center, cameraPosition,
-                        size * pulse, size * pulse, 200, 190, 210, 255, (gameTime + partialTick) * 0.5F);
-            }
-        }
-    }
-
-    private static void drawTriggers(MultiBufferSource.BufferSource buffer, PoseStack poseStack,
-                                     List<AnomalyClientStore.Trigger> triggers, Vec3 cameraPosition,
-                                     long gameTime, String dimensionId) {
-        for (AnomalyClientStore.Trigger trigger : triggers) {
-            if (trigger.expireGameTime() <= gameTime) {
+        for (AnomalyClientStore.Trigger trigger : AnomalyClientStore.getTriggers()) {
+            if (trigger.expireGameTime() <= tick) {
                 AnomalyClientStore.removeTrigger(trigger);
                 continue;
             }
-            Vec3 position = new Vec3(trigger.x(), trigger.y(), trigger.z());
-            if (position.distanceToSqr(cameraPosition) > MAX_RENDER_DISTANCE_SQR) {
-                continue;
+            Vec3 origin = new Vec3(trigger.x(), trigger.y(), trigger.z());
+            if (origin.distanceToSqr(camera) > RANGE * RANGE) continue;
+            float age = Mth.clamp(1 - (trigger.expireGameTime() - tick - partial)
+                    / trigger.ttlTicks(), 0, 1);
+            poses.pushPose();
+            poses.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
+            drawDischarge(buffers, poses, camera.subtract(origin), trigger, age, time);
+            poses.popPose();
+        }
+        buffers.endBatch(AnomalyRenderTypes.field());
+        buffers.endBatch(AnomalyRenderTypes.fire());
+        buffers.endBatch(AnomalyRenderTypes.heat());
+    }
+
+    private static void drawBody(MultiBufferSource.BufferSource buffers, VertexConsumer mesh, PoseStack poses, Vec3 camera,
+                                 AnomalyType type, double time, long tick, long seed,
+                                 float fade, int steps) {
+        int color = color(type);
+        if (type == AnomalyType.LIGHTER) {
+            // Stalker Burner at rest: heat shimmer over dull coals, no flame
+            // column. Buffers are acquired one material at a time because a
+            // material switch may flush the shared builder.
+            AnomalyBoltMesh.drawZharkaIdleFire(
+                    buffers.getBuffer(AnomalyRenderTypes.fire()), poses.last().pose(), time, fade, seed);
+            AnomalyBoltMesh.drawZharkaIdleSmoke(
+                    buffers.getBuffer(AnomalyRenderTypes.field()), poses.last().pose(), time, fade, seed);
+            AnomalyBoltMesh.drawHeatHaze(
+                    buffers.getBuffer(AnomalyRenderTypes.heat()), poses.last().pose(), time, fade);
+            return;
+        }
+        if (type == AnomalyType.ELECTRA) {
+            // Idle: five crackling ground-to-air leaders (halo + white core).
+            for (int i = 0; i < 5; i++) {
+                int phase = (int) Math.floorMod(tick + i * 5, 16);
+                if (phase > 8) continue;
+                RandomSource random = RandomSource.create(seed + (tick + i * 5) / 16 * 31 + i);
+                Vec3 from = new Vec3(random.nextDouble() * 1.4 - 0.7, 0.05,
+                        random.nextDouble() * 1.4 - 0.7);
+                Vec3 to = new Vec3(random.nextDouble() * 1.2 - 0.6, 0.3 + random.nextDouble() * 0.4,
+                        random.nextDouble() * 1.2 - 0.6);
+                float life = 1.0F - phase / 9.0F;
+                electraBolt(mesh, poses, camera, random, from, to, 0.016F,
+                        (int) (200 * fade * life), 4);
             }
-            float progress = (trigger.expireGameTime() - gameTime) / 15.0F;
-            float scale = 1.0F + 2.0F * (1.0F - progress);
-            int alpha = (int) (220 * progress);
-            ResourceLocation texture = texture(textureName(trigger.type()));
-            drawBillboard(buffer, poseStack, texture, position, cameraPosition,
-                    scale, scale, alpha, 255, 255, 255, 0.0F);
+            return;
+        }
+        if (type == AnomalyType.STEAM) return;
+        if (type == AnomalyType.KISSEL) {
+            AnomalyBoltMesh.drawLiquid(mesh, poses.last().pose(), time, fade, steps);
+            return;
+        }
+        boolean pressure = type == AnomalyType.TRAMPOLINE;
+        int lanes = pressure ? 28 : 18;
+        for (int lane = 0; lane < lanes; lane++) {
+            // Short traveling fragments, not complete geometric springs.
+            double head = AnomalyMotion.cycle(time, lane);
+            double length = (pressure ? 0.17 : 0.07) + 0.035 * Math.sin(lane * 3.7);
+            double start = Math.max(0, head - length);
+            double end = head;
+            int segments = 8;
+            Vec3 previous = point(type, start, time, lane);
+            for (int step = 1; step <= segments; step++) {
+                double along = step / (double) segments;
+                double u = start + (end - start) * along;
+                Vec3 next = point(type, u, time, lane);
+                float taper = (float) Math.sin(Math.PI * (along - 0.5 / segments));
+                float life = (float) Math.sin(Math.PI * head);
+                float width = (pressure ? 0.075F : 0.045F) * taper;
+                int alpha = (int) (fade * taper * life * (pressure ? 225 : 125));
+                trail(mesh, poses, camera, previous, next, width, color, alpha);
+                previous = next;
+            }
         }
     }
 
-    private static String textureName(AnomalyType type) {
+    private static Vec3 point(AnomalyType type, double u, double time, int lane) {
+        AnomalyMotion.Point p = AnomalyMotion.point(type, u, time, lane);
+        return new Vec3(p.x(), p.y(), p.z());
+    }
+
+    private static void drawDischarge(MultiBufferSource.BufferSource buffers, PoseStack poses, Vec3 camera,
+                                      AnomalyClientStore.Trigger trigger, float age, double time) {
+        AnomalyType type = trigger.type();
+        int color = color(type);
+        if (type == AnomalyType.LIGHTER) {
+            if (trigger.windup()) {
+                // Build-up hiss: coals brighten, low flames wake, ground glows.
+                AnomalyBoltMesh.drawZharkaWindupFire(
+                        buffers.getBuffer(AnomalyRenderTypes.fire()), poses.last().pose(), time, age, 0.9F);
+                AnomalyBoltMesh.drawZharkaWindupField(
+                        buffers.getBuffer(AnomalyRenderTypes.field()), poses.last().pose(), time, age, 0.9F);
+                AnomalyBoltMesh.drawHeatHaze(
+                        buffers.getBuffer(AnomalyRenderTypes.heat()), poses.last().pose(), time, 0.7F + 0.3F * age);
+            } else {
+                // Eruption: tall flame pillar with a spreading ground shockwave.
+                AnomalyBoltMesh.drawZharkaEruptionFire(
+                        buffers.getBuffer(AnomalyRenderTypes.fire()), poses.last().pose(), time, age, 1.0F);
+                AnomalyBoltMesh.drawZharkaEruptionField(
+                        buffers.getBuffer(AnomalyRenderTypes.field()), poses.last().pose(), time, age, 0.95F);
+                AnomalyBoltMesh.drawHeatHaze(
+                        buffers.getBuffer(AnomalyRenderTypes.heat()), poses.last().pose(), time, 1.0F);
+            }
+            return;
+        }
+        VertexConsumer mesh = buffers.getBuffer(AnomalyRenderTypes.field());
+        if (trigger.windup()) {
+            if (type == AnomalyType.ELECTRA) {
+                // Charge-up: converging leaders only, no rings.
+                int leaders = 2 + (int) (age * 3.0F);
+                RandomSource charge = RandomSource.create(trigger.expireGameTime());
+                for (int i = 0; i < leaders; i++) {
+                    double angle = charge.nextDouble() * Math.PI * 2.0D;
+                    Vec3 rim = new Vec3(Math.cos(angle) * 1.05, 0.1, Math.sin(angle) * 1.05);
+                    Vec3 core = new Vec3(0, 0.16, 0);
+                    electraBolt(mesh, poses, camera, charge, rim, core,
+                            0.012F + 0.014F * age, (int) (90 + 140 * age), 4);
+                }
+                return;
+            }
+            if (type == AnomalyType.CAROUSEL) {
+                // Spin-up: dust streaks orbit faster and sink toward the eye, no rings.
+                RandomSource spin = RandomSource.create(trigger.expireGameTime());
+                int streaks = 10;
+                for (int i = 0; i < streaks; i++) {
+                    double base = spin.nextDouble() * Math.PI * 2.0D;
+                    double radius = 1.1F * (1.0F - age * 0.72F);
+                    double sweep = base + age * Math.PI * 6.0D;
+                    double y = 0.08 + age * 0.25;
+                    int streakAlpha = (int) (60 + 150 * age);
+                    Vec3 prev = null;
+                    for (int step = 0; step <= 6; step++) {
+                        double a = sweep + step / 6.0D * 0.7D;
+                        Vec3 p = new Vec3(Math.cos(a) * radius, y, Math.sin(a) * radius);
+                        if (prev != null) {
+                            trail(mesh, poses, camera, prev, p, 0.05F, 0xA79C8B, streakAlpha);
+                        }
+                        prev = p;
+                    }
+                }
+                return;
+            }
+            AnomalyBoltMesh.drawRing(mesh, poses.last().pose(), 0, 0.12, 0,
+                    1.2F * (1 - age) + 0.12F, 0.025F, color >> 16, color >> 8 & 255, color & 255,
+                    (int) (70 + 150 * age));
+            return;
+        }
+        if (type == AnomalyType.ELECTRA) {
+            // Double-stroke: bright attack, brief dip, smaller re-strike bump.
+            float base = 1.0F - age;
+            float pulse = (age > 0.3F && age < 0.6F) ? 1.35F : 1.0F;
+            int strikeAlpha = (int) Math.min(255, 235 * base * base * pulse);
+            // Channels hold for ~3 ticks each: crackling instead of per-frame mush.
+            RandomSource random = RandomSource.create(trigger.expireGameTime() + (long) (age * 6));
+            // Main sky-to-ground channel with halo + white core.
+            Vec3 sky = new Vec3((random.nextDouble() - 0.5) * 0.3, 2.8, (random.nextDouble() - 0.5) * 0.3);
+            electraBolt(mesh, poses, camera, random, sky, new Vec3(0, 0.06, 0), 0.05F, strikeAlpha, 5);
+            // Radial ground web, no rings.
+            for (int i = 0; i < 4; i++) {
+                double angle = i * Math.PI * 2 / 4 + random.nextDouble() * 0.5;
+                double radius = 1.1 + random.nextDouble() * 0.35;
+                electraBolt(mesh, poses, camera, random, new Vec3(0, 0.14, 0),
+                        new Vec3(Math.cos(angle) * radius, 0.05, Math.sin(angle) * radius),
+                        0.03F, (int) (strikeAlpha * 0.85F), 5);
+            }
+            return;
+        }
+        if (type == AnomalyType.CAROUSEL) {
+            // Eruption: a tall dust column that widens and settles as it ages, no rings.
+            float fade = 1.0F - age;
+            int columnAlpha = (int) (220 * fade * fade);
+            float height = 2.6F * fade + 0.4F;
+            float spread = 0.35F + age * 1.3F;
+            RandomSource seed = RandomSource.create(trigger.expireGameTime());
+            for (int lane = 0; lane < 12; lane++) {
+                double phase = seed.nextDouble() * Math.PI * 2.0D;
+                Vec3 prev = null;
+                for (int step = 0; step <= 8; step++) {
+                    double v = step / 8.0D;
+                    double a = phase + v * Math.PI * 3.0D + age * 2.0D;
+                    double r = spread * (0.55D + 0.45D * v);
+                    Vec3 p = new Vec3(Math.cos(a) * r, 0.05 + v * height, Math.sin(a) * r);
+                    if (prev != null) {
+                        trail(mesh, poses, camera, prev, p, 0.06F * fade + 0.015F, 0xA79C8B, columnAlpha);
+                        trail(mesh, poses, camera, prev, p, 0.03F * fade + 0.008F, 0xD8CDB8, columnAlpha / 2);
+                    }
+                    prev = p;
+                }
+            }
+            return;
+        }
+        int alpha = (int) (230 * (1 - age) * (1 - age));
+        boolean collapse = type == AnomalyType.FUNNEL || type == AnomalyType.BLACKHOLE;
+        float radius = collapse ? 2.5F * (1 - age) : 0.15F + age * 3;
+        for (int i = 0; i < 3; i++) {
+            AnomalyBoltMesh.drawRing(mesh, poses.last().pose(), 0,
+                    0.08 + i * 0.18 + (type == AnomalyType.TRAMPOLINE ? age * 2 : 0), 0,
+                    radius * (1 - i * 0.17F), 0.035F,
+                    color >> 16, color >> 8 & 255, color & 255, alpha / (i + 1));
+        }
+    }
+
+    private static void bolt(VertexConsumer mesh, PoseStack poses, Vec3 camera, RandomSource random,
+                             Vec3 from, Vec3 to, float width, int color, int alpha) {
+        List<AnomalyBoltMesh.Segment> main = AnomalyBoltMesh.generateBolt(random, from, to, 4, 0.6);
+        for (AnomalyBoltMesh.Segment s : main) trail(mesh, poses, camera, s.from(), s.to(), width, color, alpha);
+        for (AnomalyBoltMesh.Segment s : AnomalyBoltMesh.generateBranches(random, main, 2, 0.4, 0.5)) {
+            trail(mesh, poses, camera, s.from(), s.to(), width * 0.5F, color, alpha / 2);
+        }
+    }
+
+    /**
+     * Electra channel in three passes: wide blue halo, light-blue body and a
+     * thin white-hot core. The core is what reads as sharp at any distance;
+     * depth 4 gives 16 sections for idle flicker, depth 5 gives 32 for the
+     * long discharge strike so kinks look detailed instead of polygonal.
+     */
+    private static void electraBolt(VertexConsumer mesh, PoseStack poses, Vec3 camera, RandomSource random,
+                                    Vec3 from, Vec3 to, float width, int alpha, int depth) {
+        if (alpha <= 0) {
+            return;
+        }
+        List<AnomalyBoltMesh.Segment> main = AnomalyBoltMesh.generateBolt(random, from, to, depth, 0.55);
+        for (AnomalyBoltMesh.Segment s : main) {
+            trail(mesh, poses, camera, s.from(), s.to(), width * 2.2F, 0x6FB7FF, alpha / 4);
+        }
+        for (AnomalyBoltMesh.Segment s : main) {
+            trail(mesh, poses, camera, s.from(), s.to(), width * 0.8F, 0xBFE0FF, (alpha * 3) / 4);
+        }
+        for (AnomalyBoltMesh.Segment s : main) {
+            trail(mesh, poses, camera, s.from(), s.to(), width * 0.35F, 0xFFFFFF, Math.min(255, alpha + 30));
+        }
+        for (AnomalyBoltMesh.Segment s : AnomalyBoltMesh.generateBranches(random, main, 2, 0.45, 0.5)) {
+            trail(mesh, poses, camera, s.from(), s.to(), width * 0.55F, 0xBFE0FF, alpha / 2);
+        }
+    }
+
+    private static void trail(VertexConsumer mesh, PoseStack poses, Vec3 camera, Vec3 from, Vec3 to,
+                              float width, int color, int alpha) {
+        AnomalyBoltMesh.drawSoftSegment(mesh, poses.last().pose(), camera, from, to, width,
+                color >> 16, color >> 8 & 255, color & 255, alpha);
+    }
+
+    private static int color(AnomalyType type) {
         return switch (type) {
-            case ELECTRA -> "electra_active";
-            case KISSEL, BLACKHOLE -> "bubble";
-            case CAROUSEL -> "electra_idle";
-            case TRAMPOLINE -> "trampoline_idle";
-            case STEAM -> "steam1";
-            case FUNNEL -> "funnel_eye";
-            case LIGHTER -> "fire1";
+            case ELECTRA -> 0x9BCFFF;
+            case KISSEL -> 0x78D94D;
+            case CAROUSEL -> 0xA79C8B;
+            case TRAMPOLINE -> 0xB9CED2;
+            case STEAM -> 0xBAC7CD;
+            case FUNNEL -> 0x8DA9B5;
+            case LIGHTER -> 0xFF751F;
+            case BLACKHOLE -> 0xA588CD;
         };
-    }
-
-    /** Upright camera-facing quad anchored at the given position (bottom center). */
-    private static void drawBillboard(MultiBufferSource.BufferSource buffer, PoseStack poseStack,
-                                      ResourceLocation texture, Vec3 position, Vec3 cameraPosition,
-                                      float size, float height, int alpha, int red, int green, int blue,
-                                      float rotationDegrees) {
-        if (alpha <= 0) {
-            return;
-        }
-        float cameraYaw = Minecraft.getInstance().gameRenderer.getMainCamera().getYRot();
-        poseStack.pushPose();
-        poseStack.translate(position.x - cameraPosition.x, position.y - cameraPosition.y,
-                position.z - cameraPosition.z);
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - cameraYaw));
-        if (rotationDegrees != 0.0F) {
-            poseStack.mulPose(Axis.ZP.rotationDegrees(rotationDegrees));
-        }
-        float half = size / 2.0F;
-        vertex(buffer, poseStack, texture, -half, 0.0F, 0.0F, red, green, blue, alpha, 0.0F, 1.0F);
-        vertex(buffer, poseStack, texture, half, 0.0F, 0.0F, red, green, blue, alpha, 1.0F, 1.0F);
-        vertex(buffer, poseStack, texture, half, height, 0.0F, red, green, blue, alpha, 1.0F, 0.0F);
-        vertex(buffer, poseStack, texture, -half, height, 0.0F, red, green, blue, alpha, 0.0F, 0.0F);
-        poseStack.popPose();
-    }
-
-    /** Horizontal quad covering the region footprint at the region floor. */
-    private static void drawPool(MultiBufferSource.BufferSource buffer, PoseStack poseStack,
-                                 ResourceLocation texture, AnomalyInstance instance, Vec3 cameraPosition,
-                                 int alpha, int red, int green, int blue, float rotationDegrees,
-                                 float v0, float v1) {
-        if (alpha <= 0) {
-            return;
-        }
-        Vec3 center = instance.center();
-        float halfX = instance.region().sizeX() / 2.0F;
-        float halfZ = instance.region().sizeZ() / 2.0F;
-        float y = instance.region().min().getY() + 0.05F;
-        poseStack.pushPose();
-        poseStack.translate(center.x - cameraPosition.x, y - cameraPosition.y,
-                center.z - cameraPosition.z);
-        poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
-        if (rotationDegrees != 0.0F) {
-            poseStack.mulPose(Axis.ZP.rotationDegrees(rotationDegrees));
-        }
-        vertex(buffer, poseStack, texture, -halfX, -halfZ, 0.0F, red, green, blue, alpha, 0.0F, v1);
-        vertex(buffer, poseStack, texture, halfX, -halfZ, 0.0F, red, green, blue, alpha, 1.0F, v1);
-        vertex(buffer, poseStack, texture, halfX, halfZ, 0.0F, red, green, blue, alpha, 1.0F, v0);
-        vertex(buffer, poseStack, texture, -halfX, halfZ, 0.0F, red, green, blue, alpha, 0.0F, v0);
-        poseStack.popPose();
-    }
-
-    private static void vertex(MultiBufferSource.BufferSource buffer, PoseStack poseStack,
-                               ResourceLocation texture, float x, float y, float z,
-                               int red, int green, int blue, int alpha, float u, float v) {
-        VertexConsumer consumer = buffer.getBuffer(RenderType.entityTranslucent(texture));
-        Vector3f normal = poseStack.last().normal().transform(new Vector3f(0.0F, 1.0F, 0.0F));
-        consumer.vertex(poseStack.last().pose(), x, y, z)
-                .color(red, green, blue, alpha)
-                .uv(u, v)
-                .overlayCoords(OverlayTexture.NO_OVERLAY)
-                .uv2(LightTexture.FULL_BRIGHT)
-                .normal(normal.x(), normal.y(), normal.z())
-                .endVertex();
-    }
-
-    private static ResourceLocation texture(String name) {
-        return new ResourceLocation(ExampleMod.MODID, "textures/anomaly/" + name + ".png");
     }
 }

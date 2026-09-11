@@ -1,6 +1,5 @@
 package com.example.examplemod.decor;
 
-import com.example.examplemod.Config;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
@@ -55,6 +54,10 @@ public final class DecorCrateEvents
         BlockState state = level.getBlockState(pos);
         if (!isLootCrate(state.getBlock()))
             return;
+
+        // Ящики из выгруженных на старте рейда чанков догенерируются здесь:
+        // только нетронутые пустые ящики внутри raid_boundary вне safe_zone.
+        RaidCrateLoot.fillIfNeeded(serverLevel, pos);
 
         ItemStackHandler contents = DecorCrateStorage.get(serverLevel).getOrCreate(pos);
         boolean alreadySearched = DecorCrateStorage.get(serverLevel)
@@ -128,8 +131,13 @@ public final class DecorCrateEvents
 
     private static boolean isLootCrate(Block block)
     {
-        ResourceLocation name = ForgeRegistries.BLOCKS.getKey(block);
-        return name != null && Config.decorCrateBlocks.contains(name.toString());
+        return RaidCrateLoot.isLootCrate(block);
+    }
+
+    /** Публичный доступ для скана рейдового лута без дублирования конфига. */
+    public static boolean isLootCrateBlock(Block block)
+    {
+        return RaidCrateLoot.isLootCrate(block);
     }
 
     /**

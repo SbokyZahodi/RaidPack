@@ -5,16 +5,20 @@ import com.example.examplemod.network.AnomalyTriggerPacket;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -23,25 +27,31 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Server-side anomaly simulation. Anomaly fields reuse Core regions with the
  * type {@code anomaly} (optionally {@code anomaly_<id>}); the manager scans
- * levels on a fixed interval, applies type-specific behaviour to entities
- * inside the field and broadcasts hit effects with sounds to nearby players.
+ * levels on a fixed interval and drives each field through its discharge
+ * cycle: traps arm with a visible warning (WINDUP) before they strike, auras
+ * press continuously and discharge periodically while occupied.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AnomalyManager {
     /** Behaviour scan interval in ticks; motion effects are scaled to it. */
     private static final int SCAN_INTERVAL = 4;
-    private static final int TRIGGER_COOLDOWN_TICKS = 40;
     private static final double TRIGGER_BROADCAST_RANGE_SQR = 64.0D * 64.0D;
+    /** Safety cap so deleted regions can never grow the state map. */
+    private static final int MAX_FIELD_STATES = 1024;
 
-    private static final Map<String, Long> TRIGGER_COOLDOWNS = new HashMap<>();
+    private static final Map<String, AnomalyFieldState> FIELD_STATES = new HashMap<>();
+    /** Light-block positions placed over electra fields, keyed like field states. */
+    private static final Map<String, BlockPos> FIELD_LIGHTS = new HashMap<>();
     private static long tickCounter;
 
     private AnomalyManager() {
@@ -61,11 +71,27 @@ public final class AnomalyManager {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
-        TRIGGER_COOLDOWNS.clear();
+        FIELD_STATES.clear();
+        FIELD_LIGHTS.clear();
+    }
+
+    /** Short phase/timer label for the {@code anomaly phase} debug command. */
+    public static String describe(String dimensionId, String regionId) {
+        AnomalyFieldState state = FIELD_STATES.get(fieldKey(dimensionId, regionId));
+        if (state == null) {
+            return "IDLE";
+        }
+        return state.phase().name() + "/" + Math.max(0, state.timerTicks());
+    }
+
+    private static String fieldKey(String dimensionId, String regionId) {
+        return dimensionId + "\n" + regionId;
     }
 
     private static void scanLevel(ServerLevel level) {
         String dimensionId = level.dimension().location().toString();
+        Set<String> seen = new HashSet<>();
+        Set<String> litSeen = new HashSet<>();
         for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
             AnomalyType type = AnomalyType.resolve(region.type(), region.id());
             if (type == null || !region.dimensionId().equals(dimensionId)) {
@@ -73,90 +99,359 @@ public final class AnomalyManager {
             }
             AnomalyInstance instance = new AnomalyInstance(region, type);
             playAmbientSound(level, instance);
-            List<LivingEntity> entities = level.getEntitiesOfClass(
-                    LivingEntity.class, instance.bounds().inflate(0.5D),
-                    entity -> entity.isAlive() && !entity.isSpectator());
-            for (LivingEntity entity : entities) {
-                if (region.contains(dimensionId, entity.blockPosition())) {
-                    applyBehaviour(level, instance, entity);
+            if (FIELD_STATES.size() >= MAX_FIELD_STATES && !FIELD_STATES.containsKey(fieldKey(dimensionId, region.id()))) {
+                continue;
+            }
+            String fieldKey = fieldKey(dimensionId, region.id());
+            AnomalyFieldState state = FIELD_STATES.computeIfAbsent(fieldKey, key -> new AnomalyFieldState());
+            seen.add(fieldKey);
+            if (type == AnomalyType.ELECTRA) {
+                updateFieldLight(level, fieldKey, instance, 2.0D, 15);
+                if (FIELD_LIGHTS.containsKey(fieldKey)) {
+                    litSeen.add(fieldKey);
                 }
+            } else if (type == AnomalyType.LIGHTER) {
+                // Stalker Burner stays dark at rest: light only builds up on
+                // trigger and flashes on eruption, then dies with the flames.
+                updateZharkaLight(level, fieldKey, instance, state);
+                if (FIELD_LIGHTS.containsKey(fieldKey)) {
+                    litSeen.add(fieldKey);
+                }
+            }
+            List<LivingEntity> occupants = occupants(level, instance, dimensionId);
+            applyPressure(level, instance, occupants);
+            if (type.isAura()) {
+                tickAura(level, instance, state, occupants);
+            } else {
+                tickTrap(level, instance, state, occupants);
+            }
+        }
+        FIELD_STATES.keySet().removeIf(key -> !seen.contains(key)
+                && key.startsWith(dimensionId + "\n"));
+        // Remove light blocks of electra/lighter fields that vanished or changed type.
+        var lightIt = FIELD_LIGHTS.entrySet().iterator();
+        while (lightIt.hasNext()) {
+            var entry = lightIt.next();
+            if (entry.getKey().startsWith(dimensionId + "\n") && !litSeen.contains(entry.getKey())) {
+                BlockPos pos = entry.getValue();
+                if (level.isLoaded(pos) && level.getBlockState(pos).is(Blocks.LIGHT)) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                }
+                lightIt.remove();
             }
         }
         if (tickCounter % 600L == 0) {
-            expireCooldowns();
+            FIELD_STATES.entrySet().removeIf(entry ->
+                    !seen.contains(entry.getKey()) && entry.getValue().phase() == AnomalyFieldState.Phase.IDLE);
         }
     }
 
-    private static void applyBehaviour(ServerLevel level, AnomalyInstance instance, LivingEntity entity) {
-        String key = instance.region().id() + ":" + entity.getUUID();
-        AnomalyType type = instance.type();
-        switch (type) {
-            case ELECTRA -> {
-                if (triggerReady(key, TRIGGER_COOLDOWN_TICKS)) {
-                    damage(level, entity, type.damage());
-                    broadcastTrigger(level, instance, entity.position());
+    private static List<LivingEntity> occupants(ServerLevel level, AnomalyInstance instance, String dimensionId) {
+        List<LivingEntity> found = level.getEntitiesOfClass(
+                LivingEntity.class, instance.bounds().inflate(0.5D),
+                entity -> entity.isAlive() && !entity.isSpectator());
+        List<LivingEntity> inside = new ArrayList<>(found.size());
+        for (LivingEntity entity : found) {
+            if (instance.region().contains(dimensionId, entity.blockPosition())) {
+                inside.add(entity);
+            }
+        }
+        return inside;
+    }
+
+    /**
+     * Real block light over electra fields so they illuminate terrain at
+     * night. The level is a parameter so the zharka build-up can glow dimmer
+     * than the full eruption flash.
+     */
+    private static void updateFieldLight(ServerLevel level, String key,
+                                         AnomalyInstance instance, double heightAboveGround,
+                                         int lightLevel) {
+        BlockPos pos = BlockPos.containing(instance.center().x,
+                instance.region().min().getY() + heightAboveGround, instance.center().z);
+        if (pos.getY() < level.getMinBuildHeight() + 1 || pos.getY() >= level.getMaxBuildHeight()) {
+            return;
+        }
+        if (!level.isLoaded(pos)) {
+            return;
+        }
+        var state = level.getBlockState(pos);
+        if (state.isAir()) {
+            level.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lightLevel), 3);
+            forgetMovedLight(level, key, pos);
+            FIELD_LIGHTS.put(key, pos);
+        } else if (state.is(Blocks.LIGHT)) {
+            if (state.getValue(LightBlock.LEVEL) != lightLevel) {
+                level.setBlock(pos, state.setValue(LightBlock.LEVEL, lightLevel), 3);
+            }
+            forgetMovedLight(level, key, pos);
+            FIELD_LIGHTS.put(key, pos);
+        }
+    }
+
+    /**
+     * Zharka light follows the trap phase: no light at rest (the danger stays
+     * hidden like the S.T.A.L.K.E.R. Burner), a dim build-up glow on windup
+     * and a full flash while the eruption visual is alive (~20 ticks).
+     */
+    private static void updateZharkaLight(ServerLevel level, String key,
+                                          AnomalyInstance instance, AnomalyFieldState state) {
+        switch (state.phase()) {
+            case WINDUP -> updateFieldLight(level, key, instance, 1.0D, 10);
+            case COOLDOWN -> {
+                if (state.timerTicks() > instance.type().cooldownTicks() - 20) {
+                    updateFieldLight(level, key, instance, 1.0D, 15);
+                } else {
+                    removeFieldLight(level, key);
                 }
             }
+            default -> removeFieldLight(level, key);
+        }
+    }
+
+    /** Clears a previously placed field light without touching other blocks. */
+    private static void removeFieldLight(ServerLevel level, String key) {
+        BlockPos old = FIELD_LIGHTS.remove(key);
+        if (old != null && level.isLoaded(old)
+                && level.getBlockState(old).is(Blocks.LIGHT)) {
+            level.setBlock(old, Blocks.AIR.defaultBlockState(), 3);
+        }
+    }
+
+    /** Clears a previously placed light if the region moved since. */
+    private static void forgetMovedLight(ServerLevel level, String key, BlockPos pos) {
+        BlockPos old = FIELD_LIGHTS.get(key);
+        if (old != null && !old.equals(pos) && level.isLoaded(old)
+                && level.getBlockState(old).is(Blocks.LIGHT)) {
+            level.setBlock(old, Blocks.AIR.defaultBlockState(), 3);
+        }
+    }
+
+    /** Continuous field pressure applied every scan while victims stay inside. */
+    private static void applyPressure(ServerLevel level, AnomalyInstance instance, List<LivingEntity> occupants) {
+        if (occupants.isEmpty()) {
+            return;
+        }
+        AnomalyType type = instance.type();
+        switch (type) {
             case KISSEL -> {
-                entity.addEffect(new MobEffectInstance(
-                        MobEffects.MOVEMENT_SLOWDOWN, 80, 2, true, false));
-                if (triggerReady(key, TRIGGER_COOLDOWN_TICKS)) {
-                    damage(level, entity, type.damage());
-                    broadcastTrigger(level, instance, entity.position());
+                for (LivingEntity entity : occupants) {
+                    entity.addEffect(new MobEffectInstance(
+                            MobEffects.MOVEMENT_SLOWDOWN, 80, 2, true, false));
                 }
             }
             case CAROUSEL -> {
-                Vec3 toCenter = instance.center().subtract(entity.position());
-                Vec3 horizontal = new Vec3(toCenter.z, 0.0D, -toCenter.x);
-                if (horizontal.lengthSqr() > 0.001D) {
-                    applyMotion(entity, horizontal.normalize().scale(0.35D)
-                            .add(0.0D, 0.12D, 0.0D));
-                }
-                if (triggerReady(key, 60)) {
-                    damage(level, entity, type.damage());
-                    broadcastTrigger(level, instance, entity.position());
-                }
-            }
-            case TRAMPOLINE -> {
-                if (entity.onGround() && triggerReady(key, TRIGGER_COOLDOWN_TICKS)) {
-                    entity.fallDistance = 0.0F;
-                    applyMotion(entity, new Vec3(0.0D, 1.2D, 0.0D));
-                    damage(level, entity, type.damage());
-                    broadcastTrigger(level, instance, entity.position());
-                }
-            }
-            case STEAM -> {
-                if (triggerReady(key, TRIGGER_COOLDOWN_TICKS)) {
-                    damage(level, entity, type.damage());
-                    broadcastTrigger(level, instance, entity.position());
+                for (LivingEntity entity : occupants) {
+                    Vec3 toCenter = instance.center().subtract(entity.position());
+                    Vec3 horizontal = new Vec3(toCenter.x, 0.0D, toCenter.z);
+                    double dist = horizontal.length();
+                    if (dist > 0.05D) {
+                        Vec3 inward = horizontal.normalize();
+                        Vec3 swirl = new Vec3(inward.z, 0.0D, -inward.x);
+                        // Gentle orbit so the player CAN walk in; suction does the dragging.
+                        double suck = type.pullStrength() * Math.min(1.0D, dist / 2.0D);
+                        double spin = 0.12D + 0.15D * (1.0D - Math.min(1.0D, dist / 3.0D));
+                        applyMotion(entity, inward.scale(suck).add(swirl.scale(spin))
+                                .add(0.0D, type.liftSpeed() * 0.5D, 0.0D));
+                    } else {
+                        applyMotion(entity, new Vec3(0.0D, 0.12D, 0.0D));
+                    }
                 }
             }
             case FUNNEL -> {
-                Vec3 pull = instance.center().subtract(entity.position());
-                Vec3 horizontalPull = new Vec3(pull.x, 0.0D, pull.z);
-                if (horizontalPull.lengthSqr() > 0.25D) {
-                    applyMotion(entity, horizontalPull.normalize().scale(0.12D));
-                } else if (triggerReady(key, 60)) {
-                    applyMotion(entity, new Vec3(0.0D, 0.9D, 0.0D));
-                    damage(level, entity, type.damage());
-                    broadcastTrigger(level, instance, entity.position());
+                for (LivingEntity entity : occupants) {
+                    Vec3 pull = instance.center().subtract(entity.position());
+                    Vec3 horizontal = new Vec3(pull.x, 0.0D, pull.z);
+                    if (horizontal.lengthSqr() > 0.25D) {
+                        applyMotion(entity, horizontal.normalize().scale(type.pullStrength()));
+                    }
                 }
             }
-            case LIGHTER -> {
-                entity.setSecondsOnFire(3);
-                if (triggerReady(key, TRIGGER_COOLDOWN_TICKS)) {
-                    damage(level, entity, type.damage());
-                    broadcastTrigger(level, instance, entity.position());
+            default -> {
+            }
+        }
+    }
+
+    /** Aura fields: discharge on a fixed period while occupied. */
+    private static void tickAura(ServerLevel level, AnomalyInstance instance,
+                                 AnomalyFieldState state, List<LivingEntity> occupants) {
+        if (occupants.isEmpty()) {
+            if (state.phase() != AnomalyFieldState.Phase.IDLE) {
+                state.disarm();
+            }
+            return;
+        }
+        if (state.timerTicks() <= 0) {
+            discharge(level, instance, occupants);
+            state.settle(instance.type().cooldownTicks());
+        } else {
+            state.tickDown(SCAN_INTERVAL);
+        }
+    }
+
+    /** Trap fields: arm with a warning, strike, then cool down. */
+    private static void tickTrap(ServerLevel level, AnomalyInstance instance,
+                                 AnomalyFieldState state, List<LivingEntity> occupants) {
+        // Electra strikes instantly on any touch: the whole region arms it, not the inner zone.
+        List<LivingEntity> victims = instance.type() == AnomalyType.ELECTRA
+                ? occupants : victims(instance, occupants);
+        switch (state.phase()) {
+            case IDLE -> {
+                if (!victims.isEmpty()) {
+                    state.arm(instance.type().windupTicks());
+                    broadcastTrigger(level, instance, instance.center(), true);
                 }
             }
-            case BLACKHOLE -> {
-                if (triggerReady(key, 100)) {
-                    teleportInsideField(level, instance, entity);
-                    damage(level, entity, type.damage());
-                    broadcastTrigger(level, instance, entity.position());
+            case WINDUP -> {
+                if (victims.isEmpty()) {
+                    state.disarm();
+                } else if (state.tickDown(SCAN_INTERVAL)) {
+                    List<LivingEntity> stillInside = instance.type() == AnomalyType.ELECTRA
+                            ? occupants : victims(instance, occupants);
+                    if (stillInside.isEmpty()) {
+                        state.disarm();
+                    } else {
+                        discharge(level, instance, stillInside);
+                        state.coolDown(instance.type().cooldownTicks());
+                    }
+                }
+            }
+            case COOLDOWN -> {
+                if (state.tickDown(SCAN_INTERVAL)) {
+                    state.disarm();
                 }
             }
         }
+    }
+
+    /** Victims able to arm the trap: inner zone (and on ground for trampoline). */
+    private static List<LivingEntity> victims(AnomalyInstance instance, List<LivingEntity> occupants) {
+        AnomalyType type = instance.type();
+        double innerRadius = innerRadius(instance);
+        Vec3 center = instance.center();
+        List<LivingEntity> victims = new ArrayList<>(occupants.size());
+        for (LivingEntity entity : occupants) {
+            if (type == AnomalyType.TRAMPOLINE && !entity.onGround()) {
+                continue;
+            }
+            double dx = entity.getX() - center.x;
+            double dz = entity.getZ() - center.z;
+            if (dx * dx + dz * dz <= innerRadius * innerRadius) {
+                victims.add(entity);
+            }
+        }
+        return victims;
+    }
+
+    private static double innerRadius(AnomalyInstance instance) {
+        return Math.max(1.5D, instance.horizontalSize() * 0.6D);
+    }
+
+    private static void discharge(ServerLevel level, AnomalyInstance instance, List<LivingEntity> victims) {
+        AnomalyType type = instance.type();
+        switch (type) {
+            case ELECTRA -> {
+                int sent = 0;
+                for (LivingEntity victim : victims) {
+                    damage(level, victim, falloffDamage(instance, victim));
+                    // Electric shock: brief muscle spasm (slow) + sharp shove away from the strike.
+                    victim.addEffect(new MobEffectInstance(
+                            MobEffects.MOVEMENT_SLOWDOWN, 40, 1, true, false));
+                    Vec3 away = victim.position().subtract(instance.center());
+                    Vec3 horizontal = new Vec3(away.x, 0.0D, away.z);
+                    if (horizontal.lengthSqr() < 0.01D) {
+                        double angle = level.random.nextDouble() * Math.PI * 2.0D;
+                        horizontal = new Vec3(Math.cos(angle), 0.0D, Math.sin(angle));
+                    }
+                    applyMotion(victim, horizontal.normalize().scale(0.35D).add(0.0D, 0.28D, 0.0D));
+                    if (sent < 5) {
+                        broadcastTrigger(level, instance, victim.position(), false);
+                        sent++;
+                    }
+                }
+                Vec3 anchor = victims.isEmpty() ? instance.center() : victims.get(0).position();
+                if (victims.isEmpty()) {
+                    broadcastTrigger(level, instance, anchor, false);
+                }
+                // Vanilla thunder body under the reference hit sound: sells the strike range.
+                level.playSound(null, anchor.x, anchor.y, anchor.z,
+                        SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.AMBIENT,
+                        0.5F, 1.5F + level.random.nextFloat() * 0.3F);
+            }
+            case KISSEL, STEAM -> {
+                for (LivingEntity victim : victims) {
+                    damage(level, victim, falloffDamage(instance, victim));
+                }
+                Vec3 anchor = victims.isEmpty() ? instance.center() : victims.get(0).position();
+                broadcastTrigger(level, instance, anchor, false);
+            }
+            case LIGHTER -> {
+                // Burner eruption: impact damage plus a long burn. No launch —
+                // zharka kills with heat, not with a trampoline throw.
+                for (LivingEntity victim : victims) {
+                    damage(level, victim, falloffDamage(instance, victim));
+                    victim.setSecondsOnFire(6);
+                }
+                Vec3 anchor = victims.isEmpty() ? instance.center() : victims.get(0).position();
+                broadcastTrigger(level, instance, anchor, false);
+            }
+            case CAROUSEL -> {
+                for (LivingEntity victim : victims) {
+                    Vec3 toCenter = instance.center().subtract(victim.position());
+                    Vec3 horizontal = new Vec3(toCenter.x, 0.0D, toCenter.z);
+                    Vec3 swirl = horizontal.lengthSqr() > 0.001D
+                            ? new Vec3(horizontal.z, 0.0D, -horizontal.x).normalize()
+                            : new Vec3(1.0D, 0.0D, 0.0D);
+                    // Torn off the ground along the spin: fall damage lands the rest.
+                    victim.fallDistance = 0.0F;
+                    applyMotion(victim, swirl.scale(0.9D).add(0.0D, 1.0D, 0.0D));
+                    victim.addEffect(new MobEffectInstance(
+                            MobEffects.CONFUSION, 60, 0, true, false));
+                    damage(level, victim, falloffDamage(instance, victim));
+                }
+                broadcastTrigger(level, instance, instance.center(), false);
+            }
+            case TRAMPOLINE -> {
+                List<LivingEntity> grounded = new ArrayList<>();
+                for (LivingEntity victim : victims) {
+                    if (victim.onGround()) {
+                        victim.fallDistance = 0.0F;
+                        applyMotion(victim, new Vec3(0.0D, type.liftSpeed(), 0.0D));
+                        damage(level, victim, falloffDamage(instance, victim));
+                        grounded.add(victim);
+                    }
+                }
+                Vec3 anchor = grounded.isEmpty() ? instance.center() : grounded.get(0).position();
+                broadcastTrigger(level, instance, anchor, false);
+            }
+            case FUNNEL -> {
+                for (LivingEntity victim : victims) {
+                    applyMotion(victim, new Vec3(0.0D, type.liftSpeed(), 0.0D));
+                    damage(level, victim, falloffDamage(instance, victim));
+                }
+                broadcastTrigger(level, instance, instance.center(), false);
+            }
+            case BLACKHOLE -> {
+                for (LivingEntity victim : victims) {
+                    teleportInsideField(level, instance, victim);
+                    damage(level, victim, falloffDamage(instance, victim));
+                    broadcastTrigger(level, instance, victim.position(), false);
+                }
+                if (victims.isEmpty()) {
+                    broadcastTrigger(level, instance, instance.center(), false);
+                }
+            }
+        }
+    }
+
+    /** Discharge damage fades to half at the field edge. */
+    private static float falloffDamage(AnomalyInstance instance, LivingEntity victim) {
+        Vec3 center = instance.center();
+        double dx = victim.getX() - center.x;
+        double dz = victim.getZ() - center.z;
+        double range = Math.max(1.0D, instance.horizontalSize());
+        double factor = 1.0D - 0.5D * Math.min(1.0D, Math.sqrt(dx * dx + dz * dz) / range);
+        return Math.max(1.0F, (float) (instance.type().damage() * factor));
     }
 
     private static void teleportInsideField(ServerLevel level, AnomalyInstance instance, LivingEntity entity) {
@@ -182,25 +477,6 @@ public final class AnomalyManager {
         entity.hurt(level.damageSources().magic(), amount);
     }
 
-    private static boolean triggerReady(String key, int cooldownTicks) {
-        long now = tickCounter;
-        Long last = TRIGGER_COOLDOWNS.get(key);
-        if (last != null && now - last < cooldownTicks) {
-            return false;
-        }
-        TRIGGER_COOLDOWNS.put(key, now);
-        return true;
-    }
-
-    private static void expireCooldowns() {
-        Iterator<Map.Entry<String, Long>> entries = TRIGGER_COOLDOWNS.entrySet().iterator();
-        while (entries.hasNext()) {
-            if (tickCounter - entries.next().getValue() > 1200L) {
-                entries.remove();
-            }
-        }
-    }
-
     private static void playAmbientSound(ServerLevel level, AnomalyInstance instance) {
         long phase = Math.abs(instance.region().id().hashCode());
         if ((level.getGameTime() + phase) % instance.type().ambientIntervalTicks() != 0) {
@@ -218,8 +494,8 @@ public final class AnomalyManager {
                 sound, SoundSource.AMBIENT, volume, pitch);
     }
 
-    private static void broadcastTrigger(ServerLevel level, AnomalyInstance instance, Vec3 position) {
-        SoundEvent hitSound = sound(instance.type().hitSoundId());
+    private static void broadcastTrigger(ServerLevel level, AnomalyInstance instance, Vec3 position, boolean windup) {
+        SoundEvent sound = sound(windup ? instance.type().ambientSoundId() : instance.type().hitSoundId());
         Vec3 center = instance.center();
         for (Player player : level.players()) {
             double distanceSqr = player.distanceToSqr(center.x, center.y, center.z);
@@ -227,33 +503,73 @@ public final class AnomalyManager {
                 continue;
             }
             ModNetworking.sendToPlayer((ServerPlayer) player,
-                    new AnomalyTriggerPacket(instance.type().id(), position.x, position.y, position.z));
+                    new AnomalyTriggerPacket(instance.type().id(), position.x, position.y, position.z, windup));
         }
-        if (hitSound != null) {
+        if (sound != null) {
+            float volume = windup ? 0.7F : 1.2F;
+            float pitch = windup ? 1.25F : 1.0F;
             level.playSound(null, position.x, position.y, position.z,
-                    hitSound, SoundSource.AMBIENT, 1.2F, 1.0F);
+                    sound, SoundSource.AMBIENT, volume, pitch);
         }
-        spawnFieldParticles(level, instance, position);
+        spawnFieldParticles(level, instance, position, windup);
     }
 
-    private static void spawnFieldParticles(ServerLevel level, AnomalyInstance instance, Vec3 position) {
+    private static void spawnFieldParticles(ServerLevel level, AnomalyInstance instance, Vec3 position, boolean windup) {
+        double x = position.x;
+        double y = position.y + 0.5D;
+        double z = position.z;
         switch (instance.type()) {
-            case ELECTRA -> level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                    position.x, position.y + 0.5D, position.z, 40, 1.2D, 0.8D, 1.2D, 0.2D);
-            case KISSEL -> level.sendParticles(ParticleTypes.FALLING_HONEY,
-                    position.x, position.y + 0.4D, position.z, 25, 1.0D, 0.6D, 1.0D, 0.05D);
-            case CAROUSEL -> level.sendParticles(ParticleTypes.SWEEP_ATTACK,
-                    position.x, position.y + 0.5D, position.z, 3, 0.8D, 0.4D, 0.8D, 0.0D);
-            case TRAMPOLINE -> level.sendParticles(ParticleTypes.CLOUD,
-                    position.x, position.y + 0.3D, position.z, 20, 1.0D, 0.3D, 1.0D, 0.05D);
-            case STEAM -> level.sendParticles(ParticleTypes.CLOUD,
-                    position.x, position.y + 0.5D, position.z, 30, 1.0D, 1.0D, 1.0D, 0.04D);
-            case FUNNEL -> level.sendParticles(ParticleTypes.REVERSE_PORTAL,
-                    position.x, position.y + 0.5D, position.z, 30, 0.8D, 0.8D, 0.8D, 0.1D);
-            case LIGHTER -> level.sendParticles(ParticleTypes.FLAME,
-                    position.x, position.y + 0.4D, position.z, 25, 1.0D, 0.6D, 1.0D, 0.01D);
-            case BLACKHOLE -> level.sendParticles(ParticleTypes.PORTAL,
-                    position.x, position.y + 0.5D, position.z, 40, 1.0D, 1.0D, 1.0D, 0.3D);
+            case ELECTRA -> {
+                // Pure geometry effect: bolts are procedural meshes, no sprite particles.
+            }
+            case KISSEL ->
+                    burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 4 : 14, 1.0D, 0.6D, 1.0D, 0.05D);
+            case CAROUSEL ->
+                    burst(level, AnomalyParticles.DUST, x, y, z, windup ? 8 : 24, 0.8D, 0.4D, 0.8D, 0.1D);
+            case TRAMPOLINE ->
+                    burst(level, AnomalyParticles.DUST, x, y, z, windup ? 6 : 20, 1.0D, 0.3D, 1.0D, 0.08D);
+            case STEAM ->
+                    burst(level, AnomalyParticles.STEAM, x, y, z, windup ? 8 : 30, 1.0D, 1.0D, 1.0D, 0.04D);
+            case FUNNEL -> {
+                if (windup) {
+                    burst(level, AnomalyParticles.GLOW, x, y, z, 6, 0.8D, 0.8D, 0.8D, 0.05D);
+                } else {
+                    burst(level, AnomalyParticles.GLOW, x, y, z, 20, 0.8D, 0.8D, 0.8D, 0.1D);
+                    burst(level, AnomalyParticles.DUST, x, y, z, 12, 1.0D, 0.8D, 1.0D, 0.1D);
+                }
+            }
+            case LIGHTER -> {
+                if (windup) {
+                    // Build-up hiss: low embers breathing, a few rising sparks.
+                    burst(level, AnomalyParticles.FLAME, x, position.y + 0.25D, z,
+                            10, 1.0D, 0.5D, 1.0D, 0.03D);
+                    burst(level, AnomalyParticles.SPARK, x, y, z, 8, 1.0D, 0.8D, 1.0D, 0.10D);
+                    burst(level, AnomalyParticles.GLOW, x, position.y + 0.25D, z,
+                            4, 1.2D, 0.3D, 1.2D, 0.04D);
+                } else {
+                    // Eruption: dense flame core, fountain of sparks, smoke cap.
+                    burst(level, AnomalyParticles.FLAME, x, position.y + 0.4D, z,
+                            34, 1.2D, 1.2D, 1.2D, 0.03D);
+                    burst(level, AnomalyParticles.SPARK, x, y, z, 22, 1.4D, 1.6D, 1.4D, 0.16D);
+                    burst(level, AnomalyParticles.SMOKE, x, position.y + 1.4D, z,
+                            14, 1.2D, 0.9D, 1.2D, 0.05D);
+                    burst(level, AnomalyParticles.GLOW, x, position.y + 0.4D, z,
+                            10, 1.6D, 0.6D, 1.6D, 0.06D);
+                }
+            }
+            case BLACKHOLE ->
+                    burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 10 : 30, 1.0D, 1.0D, 1.0D, 0.2D);
+        }
+        if (!windup) {
+            burst(level, AnomalyParticles.DUST, x, position.y + 0.3D, z, 8, 1.4D, 0.5D, 1.4D, 0.06D);
+        }
+    }
+
+    private static void burst(ServerLevel level, String particle, double x, double y, double z,
+                               int count, double dx, double dy, double dz, double speed) {
+        SimpleParticleType type = AnomalyParticles.get(particle);
+        if (type != null) {
+            level.sendParticles(type, x, y, z, count, dx, dy, dz, speed);
         }
     }
 

@@ -57,6 +57,8 @@ public class ExampleMod
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, MODID);
     public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS =
             DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, MODID);
+    public static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLE_TYPES =
+            DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, MODID);
 
     // Creates a new Block with the id "examplemod:example_block", combining the namespace and path
     public static final RegistryObject<Block> EXAMPLE_BLOCK = BLOCKS.register("example_block", () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.STONE)));
@@ -69,6 +71,10 @@ public class ExampleMod
 
     /** Creative-only authoring tool for defining server-side gameplay regions. */
     public static final RegistryObject<Item> ZONE_WAND = ITEMS.register("zone_wand", ZoneWandItem::new);
+
+    /** Creative-only authoring tool for placing single anomalies in the world. */
+    public static final RegistryObject<Item> ANOMALY_WAND =
+            ITEMS.register("anomaly_wand", com.example.examplemod.anomalies.AnomalyWandItem::new);
 
     /** Item model used by the world loot-backpack renderer. */
     public static final RegistryObject<Item> LOOT_BACKPACK_ITEM = ITEMS.register(
@@ -155,6 +161,7 @@ public class ExampleMod
             .displayItems((parameters, output) -> {
                 output.accept(EXAMPLE_ITEM.get()); // Add the example item to the tab. For your own tabs, this method is preferred over the event
                 output.accept(ZONE_WAND.get());
+                output.accept(ANOMALY_WAND.get());
                 output.accept(LOOT_BACKPACK_ITEM.get());
                 output.accept(MedicalContent.MEDKIT.get());
                 output.accept(MedicalContent.ARMY_MEDKIT.get());
@@ -184,6 +191,8 @@ public class ExampleMod
         com.example.examplemod.ai.corpse.CorpseContent.register();
         // Register anomaly field sounds on the shared sound register.
         com.example.examplemod.anomalies.AnomalySounds.register(SOUND_EVENTS);
+        // Register anomaly field particles on the shared particle register.
+        com.example.examplemod.anomalies.AnomalyParticles.register(PARTICLE_TYPES);
 
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
@@ -196,6 +205,8 @@ public class ExampleMod
         ENTITY_TYPES.register(modEventBus);
         // Register sound events (dosimeter clicks and future device audio).
         SOUND_EVENTS.register(modEventBus);
+        // Register texture-backed particle types (anomaly sparks, flames, dust).
+        PARTICLE_TYPES.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
 

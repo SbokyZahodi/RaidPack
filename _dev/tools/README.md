@@ -13,6 +13,9 @@
   commit и тег, зеркало Яндекс.Диска (append-only) и GitHub Release
   с частями архива и `SHA256SUMS.txt`.
 - `zone-editor-web/start-zone-editor.bat` запускает внешний редактор зон Project Y на `http://127.0.0.1:8765`.
+- `convert-mic.ps1` конвертирует reference-текстуры StalCraft (`.mic` — PNG
+  с подменённой 8-байтной сигнатурой) в `.png` с сохранением структуры
+  каталогов, проверяет чанк IHDR и печатает габариты каждого файла.
 
 Путь к instance можно переопределить переменной окружения
 `PROJECT_Y_PRISM_INSTANCE`. Ярлык и пользовательские настройки намеренно не

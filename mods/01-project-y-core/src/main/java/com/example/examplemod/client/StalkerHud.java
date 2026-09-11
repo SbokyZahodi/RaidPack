@@ -64,7 +64,10 @@ public final class StalkerHud {
     private static final int ARMOR = 0xFF728C92;
     private static final int AIR = 0xFF5A8DB8;
     private static final int NOTIFICATION = 0xFFFFB347;
-    private static final int NOTIFICATION_HEIGHT = 36;
+    private static final int NOTIFY_MESSAGE = 0xFF7FD0BE;
+    private static final int NOTIFY_TASK_RAIL = 0x66B87928;
+    private static final int NOTIFY_MESSAGE_RAIL = 0x663E6A5E;
+    private static final int NOTIFICATION_HEIGHT = 44;
     private static final int NOTIFICATION_GAP = 7;
     private static final int NOTIFICATION_BOTTOM_GAP = 7;
     private static final int RAID_ACTIVE = 0xFFFFB347;
@@ -305,7 +308,9 @@ public final class StalkerHud {
     /**
      * Stalker-style task feedback, anchored immediately above the health panel.
      * New cards stay at the bottom of the stack, pushing older cards upwards.
-     * It uses the same Modern UI geometry as the rest of the field HUD.
+     * Each card: drop shadow, kind-tinted top rail and side bar, category
+     * header, title with a right-aligned reward and a thin lifetime bar.
+     * Fresh cards slide in from the left edge.
      */
     private static void drawTaskNotifications(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                                Font font, int screenWidth, int vitalsTop) {
@@ -326,26 +331,73 @@ public final class StalkerHud {
                                               TaskNotificationClient.Notification notification,
                                               int remainingTicks, int bottom) {
         float alpha = notificationAlpha(remainingTicks);
-        Component completed = notification.completedLabel();
+        if (alpha <= 0.0F) {
+            return;
+        }
+        boolean isTask = notification.kind() == TaskNotificationClient.Kind.TASK;
+        int kindColor = isTask ? NOTIFICATION : NOTIFY_MESSAGE;
+        int railColor = isTask ? NOTIFY_TASK_RAIL : NOTIFY_MESSAGE_RAIL;
+
+        // Slide-in: fresh cards ease in from the left, then sit still.
+        int age = TaskNotificationClient.DISPLAY_TICKS - remainingTicks;
+        float slide = age < TaskNotificationClient.FADE_TICKS
+                ? 1.0F - age / (float) TaskNotificationClient.FADE_TICKS : 0.0F;
+        int slideX = Math.round(22 * slide * slide);
+
+        Component label = notification.completedLabel();
         Component title = notification.title();
+        boolean hasReward = notification.hasReward();
         Component reward = notification.rewardLabel();
-        int contentWidth = font.width(title) + font.width(reward) + 38;
-        int bannerWidth = Math.max(250, Math.max(font.width(completed) + 30, contentWidth));
-        bannerWidth = Math.min(bannerWidth, screenWidth - 16);
+        int contentWidth = font.width(title) + (hasReward ? font.width(reward) + 14 : 0) + 40;
+        int bannerWidth = Math.max(250, Math.max(font.width(label) + 34, contentWidth));
+        bannerWidth = Math.min(bannerWidth, Math.min(330, screenWidth - 16));
         if (bannerWidth <= 0) {
             return;
         }
 
-        int left = 8;
+        int left = 8 + slideX;
         int right = left + bannerWidth;
         int top = bottom - NOTIFICATION_HEIGHT;
-        drawPanel(modern, left, top, right, bottom,
-                withAlpha(PANEL, alpha), withAlpha(ACCENT_GLOW, alpha));
-        modern.setColor(withAlpha(NOTIFICATION, alpha));
-        modern.fillRoundRect(left + 8, top + 8, left + 12, bottom - 8, 2.0F);
-        drawText(graphics, font, completed, left + 20, top + 6, withAlpha(ACCENT, alpha));
-        drawText(graphics, font, title, left + 20, top + 20, withAlpha(TEXT, alpha));
-        drawTextRight(graphics, font, reward, right - 10, top + 20, withAlpha(ACCENT, alpha));
+
+        // Drop shadow separates the card from the busy world background.
+        modern.setColor(withAlpha(0x55000000, alpha));
+        modern.fillRoundRect(left + 2, top + 4, right + 3, bottom + 5, 7.0F);
+        // Glass body: a touch darker and denser than regular HUD panels.
+        modern.setColor(withAlpha(0xE6141C20, alpha));
+        modern.fillRoundRect(left, top, right, bottom, 6.0F);
+        // Top gloss plus a kind-tinted rail under it.
+        modern.setColor(withAlpha(GlassTheme.HUD_GLOSS, alpha));
+        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 4, 2.0F);
+        modern.setColor(withAlpha(railColor, alpha));
+        modern.fillRoundRect(left + 1, top + 1, right - 1, top + 3, 2.0F);
+        // Vertical kind bar: amber for task results, teal for messages.
+        modern.setColor(withAlpha(kindColor, alpha));
+        modern.fillRoundRect(left + 7, top + 9, left + 10, bottom - 9, 1.5F);
+
+        int textLeft = left + 19;
+        int textRight = right - 10;
+        drawText(graphics, font, label, textLeft, top + 6, withAlpha(kindColor, alpha));
+
+        int rewardWidth = hasReward ? font.width(reward) : 0;
+        int maxTitleWidth = textRight - textLeft - (hasReward ? rewardWidth + 12 : 0);
+        String titleText = title.getString();
+        if (font.width(titleText) > maxTitleWidth) {
+            titleText = font.plainSubstrByWidth(titleText, Math.max(0, maxTitleWidth - font.width("..."))) + "...";
+        }
+        int titleY = top + 21;
+        drawText(graphics, font, titleText, textLeft, titleY, withAlpha(TEXT, alpha));
+        if (hasReward) {
+            drawTextRight(graphics, font, reward, textRight, titleY, withAlpha(NOTIFICATION, alpha));
+        }
+
+        // Lifetime bar: quietly drains until the card fades out.
+        int barTop = bottom - 5;
+        graphics.fill(textLeft, barTop, textRight, barTop + 1, withAlpha(0x2EFFFFFF, alpha));
+        float fraction = clamp(remainingTicks / (float) TaskNotificationClient.DISPLAY_TICKS);
+        int filledRight = textLeft + Math.round((textRight - textLeft) * fraction);
+        if (filledRight > textLeft) {
+            graphics.fill(textLeft, barTop, filledRight, barTop + 1, withAlpha(kindColor, alpha * 0.7F));
+        }
     }
 
     /**

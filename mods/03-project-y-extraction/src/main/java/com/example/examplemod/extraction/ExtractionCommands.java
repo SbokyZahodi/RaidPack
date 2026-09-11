@@ -1,6 +1,7 @@
 package com.example.examplemod.extraction;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.decor.RaidCrateLoot;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
@@ -28,6 +29,7 @@ public final class ExtractionCommands {
                         .then(Commands.literal("status").executes(ExtractionCommands::status))
                         .then(Commands.literal("abort").executes(ExtractionCommands::abort))
                         .then(Commands.literal("extract").executes(ExtractionCommands::extract))
+                        .then(Commands.literal("loot").executes(ExtractionCommands::loot))
                         .then(Commands.literal("validate").executes(ExtractionCommands::validate))));
     }
 
@@ -100,6 +102,25 @@ public final class ExtractionCommands {
         source.sendFailure(Component.literal("[Project Y] Не хватает объектов: "
                 + String.join(", ", validation.missing())));
         return 0;
+    }
+
+    /**
+     * Ручной рефил рейдового лута: заполняет все декор-ящики внутри
+     * {@code raid_boundary} кроме {@code safe_zone}. Нужно для проверки
+     * расстановки лута без перезапуска рейда.
+     */
+    private static int loot(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        int filled = RaidCrateLoot.fillOnRaidStart(source.getLevel());
+        if (filled < 0) {
+            source.sendFailure(Component.literal("[Project Y] Не найдена граница рейда 'raid_boundary'."));
+            return 0;
+        }
+        int count = filled;
+        source.sendSuccess(() -> Component.literal(
+                "[Project Y] Рейдовый лут заполнен: ящиков " + count + " (safe_zone пропущена)."
+        ).withStyle(ChatFormatting.GREEN), false);
+        return 1;
     }
 
     private static long seconds(long ticks) {

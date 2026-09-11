@@ -2,6 +2,7 @@ package com.example.examplemod.extraction;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.RaidSquadDirector;
+import com.example.examplemod.decor.RaidCrateLoot;
 import com.example.examplemod.infection.InfectionLevels;
 import com.example.examplemod.infection.InfectionType;
 import com.example.examplemod.infection.PlayerInfections;
@@ -14,6 +15,7 @@ import com.example.examplemod.inventory.ProjectYInventoryMenu;
 import com.example.examplemod.inventory.ProjectYWeaponLoadout;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.ProjectYNotifications;
+import com.example.examplemod.network.RaidTransitionPacket;
 import com.example.examplemod.network.SyncRaidHudPacket;
 import com.example.examplemod.pda.ProjectYReputation;
 import com.example.examplemod.pda.ProjectYQuestDirector;
@@ -50,7 +52,10 @@ import net.minecraftforge.network.NetworkHooks;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Small, server-authoritative extraction loop for the Agroprom prototype.
@@ -87,6 +92,25 @@ public final class AgropromRaid {
 
     private static final long RAID_DURATION_TICKS = 15L * 60L * 20L;
     private static final long EXTRACTION_CHANNEL_TICKS = 8L * 20L;
+    /**
+     * Server-side deploy delay: the client fades to black in
+     * {@code RaidTransitionClient.FADE_OUT_TICKS} (2 seconds), the teleport
+     * lands half a second later on a fully dark screen, hiding the cut.
+     * Raid rules stay suspended until the reveal.
+     */
+    private static final long DEPLOY_FADE_TICKS = 50L;
+    /**
+     * Black hold after the teleport before the screen fades back in: gives
+     * the client time to load the chunks around the entry point, so the
+     * player never sees void or popping-in terrain. The client holds full
+     * black on its own until the server sends the arrival signal.
+     */
+    private static final long ARRIVE_DELAY_TICKS = 60L;
+    /** Translation keys for the arrival title card (client renders its own locale). */
+    private static final String RAID_TITLE_KEY = "pda.examplemod.raid.agroprom.name";
+    private static final String RAID_SUBTITLE_KEY = "pda.examplemod.raid.agroprom.subtitle";
+    /** Players mid-deploy: fading out, teleported under black, or waiting for the reveal. */
+    private static final Map<UUID, PendingDeploy> PENDING_DEPLOYS = new ConcurrentHashMap<>();
     private static final long INFECTION_TICK_INTERVAL = 20L;
     private static final int RADIATION_PER_INTERVAL = 1;
     private static final String KEY_ACTIVE_EXITS = "project_y_raid_active_exits";
@@ -152,10 +176,20 @@ public final class AgropromRaid {
             return StartResult.failure(simulationError);
         }
 
+        // Рейдовый лут: все декор-ящики внутри raid_boundary (кроме safe_zone)
+        // перезаполняются случайным лутом. Ящики из выгруженных чанков
+        // догенерируются при первом открытии (см. RaidCrateLoot.fillIfNeeded).
+        int lootCrates = RaidCrateLoot.fillOnRaidStart(level);
+        if (lootCrates < 0) {
+            lootCrates = 0;
+        }
+
         CompoundTag data = player.getPersistentData();
         data.putBoolean(KEY_ACTIVE, true);
         data.putString(KEY_RAID_ID, RAID_ID);
-        data.putLong(KEY_DEADLINE, level.getGameTime() + RAID_DURATION_TICKS);
+        long teleportTick = level.getGameTime() + DEPLOY_FADE_TICKS;
+        long arrivedTick = teleportTick + ARRIVE_DELAY_TICKS;
+        data.putLong(KEY_DEADLINE, arrivedTick + RAID_DURATION_TICKS);
         data.putLong(KEY_CHANNEL_END, 0L);
         data.putString(KEY_CHANNEL_EXIT, "");
         data.putString(KEY_ACTIVE_EXITS, exitIds(activeExits));
@@ -170,14 +204,69 @@ public final class AgropromRaid {
         data.putLong(KEY_LAST_STATUS_TICK, -1L);
         data.putLong(KEY_LAST_BOUNDARY_WARNING, -1L);
 
-        teleportToEntry(player, entry);
+        // Cinematic entry: fade the client to full black first, teleport onto
+        // the dark screen, hold black while chunks load, then fade back in
+        // with the map title. Everything below runs across the two phases.
+        PENDING_DEPLOYS.put(player.getUUID(),
+                new PendingDeploy(entry.position(), teleportTick, arrivedTick, lootCrates));
+        ModNetworking.sendToPlayer(player, RaidTransitionPacket.fadeOut());
+        return StartResult.success();
+    }
+
+    /**
+     * Teleports a faded-out player into the raid and opens it for real. Runs
+     * on the server tick once the client screen has gone fully black. The
+     * reveal signal follows later, after the post-teleport hold.
+     */
+    private static void finishDeploy(ServerPlayer player, BlockPos entryPos) {
+        teleportToPos(player, entryPos);
         RaidSquadDirector.cleanupLegacyPatrolNpcs(player);
         ProjectYQuestDirector.onRaidStarted(player);
-        ProjectYNotifications.notify(player, "Рейд Агропрома начат. Возвращайтесь живым.");
+        PendingDeploy pending = PENDING_DEPLOYS.get(player.getUUID());
+        String lootLine = pending == null ? ""
+                : " Ящиков с лутом заполнено: " + Math.max(0, pending.lootCrates) + ".";
+        ProjectYNotifications.notify(player, "Рейд Агропрома начат. Возвращайтесь живым." + lootLine);
         ProjectYNotifications.notify(player,
-                "Активные выходы: " + exitLabels(activeExits) + ". Время: 15 минут.");
+                "Активные выходы: " + exitLabels(activeExits(player.getPersistentData()))
+                        + ". Время: 15 минут.");
         syncHud(player);
-        return StartResult.success();
+    }
+
+    /**
+     * Lifts the black veil once the world around the entry point had time to
+     * load: fades the client back in and shows the map title card.
+     */
+    private static void revealDeploy(ServerPlayer player) {
+        syncHud(player);
+        ModNetworking.sendToPlayer(player,
+                RaidTransitionPacket.arrived(RAID_TITLE_KEY, RAID_SUBTITLE_KEY));
+    }
+
+    /**
+     * Advances a player that is still deploying. Returns {@code true} while
+     * any deploy phase is pending so the regular raid rules (boundary
+     * pressure, exits, deadline) stay suspended until the reveal.
+     */
+    private static boolean handlePendingDeploy(ServerPlayer player) {
+        PendingDeploy pending = PENDING_DEPLOYS.get(player.getUUID());
+        if (pending == null) {
+            return false;
+        }
+        long now = player.serverLevel().getGameTime();
+        if (!pending.teleported) {
+            if (now < pending.teleportTick) {
+                return true;
+            }
+            pending.teleported = true;
+            finishDeploy(player, pending.entry);
+            return true;
+        }
+        if (now < pending.arrivedTick) {
+            return true;
+        }
+        PENDING_DEPLOYS.remove(player.getUUID());
+        revealDeploy(player);
+        return true;
     }
 
     public static boolean abort(ServerPlayer player, String reason) {
@@ -323,6 +412,7 @@ public final class AgropromRaid {
     @SubscribeEvent
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+            PENDING_DEPLOYS.remove(player.getUUID());
             RaidSimulationLifecycle.finish(player);
             player.getPersistentData().putBoolean(KEY_PENDING_RETURN, true);
             player.getPersistentData().putString(KEY_RESULT,
@@ -349,6 +439,9 @@ public final class AgropromRaid {
     }
 
     private static void tickPlayer(ServerPlayer player) {
+        if (handlePendingDeploy(player)) {
+            return;
+        }
         if (!isActive(player)) {
             return;
         }
@@ -588,6 +681,9 @@ public final class AgropromRaid {
             return;
         }
 
+        // A deploy interrupted before arrival never teleported: just lift the black veil.
+        boolean wasDeploying = PENDING_DEPLOYS.remove(player.getUUID()) != null;
+
         RaidSimulationLifecycle.finish(player);
         // NPC loot backpacks must not survive the raid: they despawn with it,
         // while quest backpacks keep the lifecycle owned by the quest director.
@@ -623,6 +719,9 @@ public final class AgropromRaid {
         clearRaidData(data);
         syncHud(player);
         ProjectYNotifications.notify(player, message);
+        if (wasDeploying) {
+            ModNetworking.sendToPlayer(player, RaidTransitionPacket.cancel());
+        }
     }
 
     private static void clearRaidData(CompoundTag data) {
@@ -659,9 +758,13 @@ public final class AgropromRaid {
     }
 
     private static void teleportToEntry(ServerPlayer player, ZonePoint entry) {
-        player.teleportTo(entry.position().getX() + 0.5D,
-                entry.position().getY() + 1.0D,
-                entry.position().getZ() + 0.5D);
+        teleportToPos(player, entry.position());
+    }
+
+    private static void teleportToPos(ServerPlayer player, BlockPos entryPos) {
+        player.teleportTo(entryPos.getX() + 0.5D,
+                entryPos.getY() + 1.0D,
+                entryPos.getZ() + 0.5D);
         player.setDeltaMovement(0.0, 0.0, 0.0);
         player.fallDistance = 0.0F;
     }
@@ -722,6 +825,26 @@ public final class AgropromRaid {
     public record Exit(String id, String regionId, String markerId) {
         public String label() {
             return id;
+        }
+    }
+
+    /**
+     * Deploy state for one player: entry point, server tick of the hidden
+     * teleport and server tick of the reveal. Mutable flag tracks which
+     * phase the player is in.
+     */
+    private static final class PendingDeploy {
+        private final BlockPos entry;
+        private final long teleportTick;
+        private final long arrivedTick;
+        private final int lootCrates;
+        private boolean teleported;
+
+        private PendingDeploy(BlockPos entry, long teleportTick, long arrivedTick, int lootCrates) {
+            this.entry = entry;
+            this.teleportTick = teleportTick;
+            this.arrivedTick = arrivedTick;
+            this.lootCrates = lootCrates;
         }
     }
 
