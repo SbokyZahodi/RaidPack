@@ -2,7 +2,7 @@
   "format": "project-y-zone-studio",
   "version": 1,
   "worldName": "StalWar-1.20.1",
-  "updatedAt": "2026-09-05T14:30:00.000Z",
+  "updatedAt": "2026-09-11T12:00:00.000Z",
   "objects": [
     {
       "kind": "region",
@@ -890,6 +890,576 @@
         "z": 2754
       },
       "radius": 0
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_01",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5344,
+        "y": 69,
+        "z": 2400
+      },
+      "max": {
+        "x": -5328,
+        "y": 82,
+        "z": 2414
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_02",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5322,
+        "y": 69,
+        "z": 2400
+      },
+      "max": {
+        "x": -5306,
+        "y": 82,
+        "z": 2414
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_03",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5300,
+        "y": 69,
+        "z": 2400
+      },
+      "max": {
+        "x": -5284,
+        "y": 82,
+        "z": 2414
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_04",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5280,
+        "y": 69,
+        "z": 2406
+      },
+      "max": {
+        "x": -5270,
+        "y": 82,
+        "z": 2414
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_05",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5356,
+        "y": 69,
+        "z": 2418
+      },
+      "max": {
+        "x": -5340,
+        "y": 82,
+        "z": 2427
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_06",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5334,
+        "y": 69,
+        "z": 2416
+      },
+      "max": {
+        "x": -5318,
+        "y": 82,
+        "z": 2427
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_07",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5312,
+        "y": 69,
+        "z": 2416
+      },
+      "max": {
+        "x": -5296,
+        "y": 82,
+        "z": 2427
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_08",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5290,
+        "y": 69,
+        "z": 2416
+      },
+      "max": {
+        "x": -5274,
+        "y": 82,
+        "z": 2427
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_09",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5318,
+        "y": 69,
+        "z": 2431
+      },
+      "max": {
+        "x": -5304,
+        "y": 82,
+        "z": 2443
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_kissel_cluster_10",
+      "type": "anomaly_kissel",
+      "label": "Аномальное поле: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5298,
+        "y": 69,
+        "z": 2431
+      },
+      "max": {
+        "x": -5282,
+        "y": 82,
+        "z": 2443
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_01",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4924,
+        "y": 81,
+        "z": 2500
+      },
+      "max": {
+        "x": -4910,
+        "y": 94,
+        "z": 2512
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_02",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4904,
+        "y": 81,
+        "z": 2500
+      },
+      "max": {
+        "x": -4890,
+        "y": 94,
+        "z": 2512
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_03",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4884,
+        "y": 81,
+        "z": 2500
+      },
+      "max": {
+        "x": -4872,
+        "y": 94,
+        "z": 2512
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_04",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4934,
+        "y": 81,
+        "z": 2516
+      },
+      "max": {
+        "x": -4920,
+        "y": 94,
+        "z": 2528
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_05",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4914,
+        "y": 81,
+        "z": 2516
+      },
+      "max": {
+        "x": -4900,
+        "y": 94,
+        "z": 2528
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_06",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4894,
+        "y": 81,
+        "z": 2516
+      },
+      "max": {
+        "x": -4880,
+        "y": 94,
+        "z": 2528
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_07",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4938,
+        "y": 81,
+        "z": 2532
+      },
+      "max": {
+        "x": -4924,
+        "y": 94,
+        "z": 2544
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_08",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4918,
+        "y": 81,
+        "z": 2532
+      },
+      "max": {
+        "x": -4906,
+        "y": 94,
+        "z": 2544
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_carousel_cluster_09",
+      "type": "anomaly_carousel",
+      "label": "Аномальное поле: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4936,
+        "y": 81,
+        "z": 2548
+      },
+      "max": {
+        "x": -4924,
+        "y": 94,
+        "z": 2556
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_01",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5166,
+        "y": 71,
+        "z": 2570
+      },
+      "max": {
+        "x": -5150,
+        "y": 84,
+        "z": 2584
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_02",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5144,
+        "y": 66,
+        "z": 2570
+      },
+      "max": {
+        "x": -5128,
+        "y": 79,
+        "z": 2584
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_03",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5122,
+        "y": 68,
+        "z": 2570
+      },
+      "max": {
+        "x": -5106,
+        "y": 81,
+        "z": 2584
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_04",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5100,
+        "y": 69,
+        "z": 2574
+      },
+      "max": {
+        "x": -5088,
+        "y": 82,
+        "z": 2586
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_05",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5170,
+        "y": 68,
+        "z": 2588
+      },
+      "max": {
+        "x": -5154,
+        "y": 81,
+        "z": 2602
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_06",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5148,
+        "y": 66,
+        "z": 2588
+      },
+      "max": {
+        "x": -5132,
+        "y": 79,
+        "z": 2602
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_07",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5126,
+        "y": 67,
+        "z": 2588
+      },
+      "max": {
+        "x": -5110,
+        "y": 80,
+        "z": 2602
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_08",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5104,
+        "y": 69,
+        "z": 2590
+      },
+      "max": {
+        "x": -5090,
+        "y": 82,
+        "z": 2600
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_09",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5160,
+        "y": 67,
+        "z": 2606
+      },
+      "max": {
+        "x": -5144,
+        "y": 80,
+        "z": 2620
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_10",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5138,
+        "y": 66,
+        "z": 2606
+      },
+      "max": {
+        "x": -5122,
+        "y": 79,
+        "z": 2620
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "anomaly_lighter_cluster_11",
+      "type": "anomaly_lighter",
+      "label": "Аномальное поле: Жарки",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5116,
+        "y": 69,
+        "z": 2604
+      },
+      "max": {
+        "x": -5100,
+        "y": 82,
+        "z": 2616
+      },
+      "chunks": []
     }
   ]
 }
