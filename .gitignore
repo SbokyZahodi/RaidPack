@@ -45,3 +45,8 @@ forge*changelog.txt
 # Agent tool state and temp dirs
 .zcode/
 _dev/.mutant-temp/
+
+# Build artifacts and local logs
+*.jar
+!_dev/gradle/wrapper/gradle-wrapper.jar
+_dev/logs/
