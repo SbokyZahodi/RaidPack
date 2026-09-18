@@ -36,6 +36,7 @@ import com.example.examplemod.region.ZoneWandItem;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.content.LegacyArmorContent;
 import com.example.examplemod.content.TradeLootContent;
+import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.medical.MedicalContent;
 
 // The value here should match an entry in the META-INF/mods.toml file
@@ -45,7 +46,7 @@ public class ExampleMod
     // Define mod id in a common place for everything to reference
     public static final String MODID = "examplemod";
     // Directly reference a slf4j logger
-    private static final Logger LOGGER = LogUtils.getLogger();
+    public static final Logger LOGGER = LogUtils.getLogger();
     // Create a Deferred Register to hold Blocks which will all be registered under the "examplemod" namespace
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MODID);
     // Create a Deferred Register to hold Items which will all be registered under the "examplemod" namespace
@@ -84,6 +85,10 @@ public class ExampleMod
     public static final RegistryObject<Item> QUEST_PDA = ITEMS.register(
             "quest_pda", () -> new Item(new Item.Properties().stacksTo(1)));
 
+    /** Quest-only sealed artifact container looted from a dead stalker's body. */
+    public static final RegistryObject<Item> ARTIFACT_CONTAINER = ITEMS.register(
+            "artifact_container", () -> new Item(new Item.Properties().stacksTo(1)));
+
     /** Loot PDA carried by raid NPCs; a valuable extraction item. */
     public static final RegistryObject<Item> LOOT_PDA = ITEMS.register(
             "loot_pda", () -> new Item(new Item.Properties().stacksTo(1)));
@@ -103,10 +108,47 @@ public class ExampleMod
             SOUND_EVENTS.register("loot_search", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "loot_search")));
 
+    /** Wet cutting/slicing sound replacing the cloth rustle when skinning a mutant. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> LOOT_SKIN =
+            SOUND_EVENTS.register("loot_skin", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "loot_skin")));
+
     /** Soft handling sound played as each found loot stack is revealed. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> LOOT_FOUND =
             SOUND_EVENTS.register("loot_found", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "loot_found")));
+
+    /** Short two-pulse radio chirp used when a field notification arrives. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> NOTIFICATION_PING =
+            SOUND_EVENTS.register("notification_ping", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "notification_ping")));
+
+    /**
+     * Blowout deep rumble bed. Sourced from the Stalcraft_pre reference
+     * ({@code matmos_hl/cave/rumble1.ogg}, 5.5 s) for distant warning rumble
+     * and the strike bass layer.
+     */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_RUMBLE =
+            SOUND_EVENTS.register("blowout_rumble", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "blowout_rumble")));
+
+    /**
+     * Blowout strike crash. Sourced from the Stalcraft_pre reference
+     * ({@code matmos_hl/weather/thunder2.ogg}, 10.5 s rolling thunder),
+     * played on fake-lightning flashes during STRIKE.
+     */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_STRIKE =
+            SOUND_EVENTS.register("blowout_strike", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "blowout_strike")));
+
+    /**
+     * Blowout psy pressure. Sourced from the Stalcraft_pre reference
+     * ({@code stalker/sound/psy_voices_1.ogg}, 15.9 s whisper bed),
+     * layered quietly over STRIKE.
+     */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_PSY =
+            SOUND_EVENTS.register("blowout_psy", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "blowout_psy")));
 
     public static final RegistryObject<EntityType<LootBackpackEntity>> LOOT_BACKPACK =
             ENTITY_TYPES.register("loot_backpack", () -> EntityType.Builder
@@ -170,6 +212,7 @@ public class ExampleMod
                 output.accept(LOOT_PDA.get());
                 output.accept(CASH_ROUBLES.get());
                 TradeLootContent.entries().forEach(entry -> output.accept(entry.item().get()));
+                ArtefactContent.entries().forEach(entry -> output.accept(entry.item().get()));
                 // Harvested mutant parts, sellable to the fence.
                 com.example.examplemod.ai.mutant.MutantContent.KINDS.forEach(kind ->
                         output.accept(com.example.examplemod.ai.mutant.MutantContent.part(kind.type().get())));
@@ -183,6 +226,8 @@ public class ExampleMod
         // item and creative-tab registers are attached to the mod bus.
         LegacyArmorContent.register();
         TradeLootContent.register();
+        ArtefactContent.register();
+        ArtefactContent.registerTab();
         // Register field medicine items on the same shared item register.
         MedicalContent.register();
         com.example.examplemod.ai.mutant.MutantContent.register(modEventBus);
@@ -201,7 +246,7 @@ public class ExampleMod
         BLOCKS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so items get registered
         ITEMS.register(modEventBus);
-        // Register the world loot backpack entity used by NPC deaths.
+        // Register the quest/world loot backpack entity; NPC deaths use corpses.
         ENTITY_TYPES.register(modEventBus);
         // Register sound events (dosimeter clicks and future device audio).
         SOUND_EVENTS.register(modEventBus);

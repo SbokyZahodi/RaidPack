@@ -1,0 +1,3 @@
+newmtl body
+map_Kd examplemod:models/artefacts/prujina
+Kd 1.000000 1.000000 1.000000

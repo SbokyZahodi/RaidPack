@@ -1,0 +1,9 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:directory",
+      "source": "models/artefacts",
+      "prefix": "models/artefacts/"
+    }
+  ]
+}

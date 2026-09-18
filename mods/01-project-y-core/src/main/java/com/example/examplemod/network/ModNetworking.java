@@ -1,6 +1,7 @@
 package com.example.examplemod.network;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.extraction.StartRaidPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkRegistry;
@@ -9,7 +10,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "14";
+    private static final String PROTOCOL_VERSION = "17";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -58,6 +59,8 @@ public final class ModNetworking {
                 DeleteZoneObjectPacket::encode, DeleteZoneObjectPacket::decode, DeleteZoneObjectPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, SyncRaidHudPacket.class,
                 SyncRaidHudPacket::encode, SyncRaidHudPacket::decode, SyncRaidHudPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncInfectionPacket.class,
+                SyncInfectionPacket::encode, SyncInfectionPacket::decode, SyncInfectionPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, SyncPdaReputationPacket.class,
                 SyncPdaReputationPacket::encode, SyncPdaReputationPacket::decode,
                 SyncPdaReputationPacket::handle);
@@ -95,9 +98,17 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, AnomalyTriggerPacket.class,
                 AnomalyTriggerPacket::encode, AnomalyTriggerPacket::decode,
                 AnomalyTriggerPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, AnomalyFieldSyncPacket.class,
+                AnomalyFieldSyncPacket::encode, AnomalyFieldSyncPacket::decode,
+                AnomalyFieldSyncPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, RaidTransitionPacket.class,
                 RaidTransitionPacket::encode, RaidTransitionPacket::decode,
                 RaidTransitionPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncBlowoutPacket.class,
+                SyncBlowoutPacket::encode, SyncBlowoutPacket::decode,
+                SyncBlowoutPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, StartRaidPacket.class,
+                StartRaidPacket::encode, StartRaidPacket::decode, StartRaidPacket::handle);
     }
 
     public static void sendToServer(Object packet) {

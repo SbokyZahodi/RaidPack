@@ -141,23 +141,43 @@ public final class DecorCrateEvents
     }
 
     /**
-     * Decor crate blocks have no translation key, so turn the registry path
-     * "yi_lao_xiang_1" into a readable "Yi Lao Xiang 1" for the screen title.
+     * Human-readable loot container name.
+     *
+     * <p>Zcraft registry paths are pinyin without translations
+     * ({@code sfz_yiliaoxiangzi}), so showing them raw gives titles like
+     * "Sfz Yiliaoxiangzi". Known crates resolve to our
+     * {@code loot.examplemod.crate.<path>} keys (see {@code ru_ru.json} /
+     * {@code en_us.json}); custom blocks added via config fall back to the
+     * real block name instead of the raw path.</p>
      */
+    private static final java.util.Set<String> NAMED_CRATE_PATHS = java.util.Set.of(
+            "sfz_baoxiangui", "sfz_baoxianxiang", "sfz_wuqibaoxianxiang",
+            "sfz_cangkuxiangzi", "sfz_csdanyaoxiang", "sfz_csfanbuxiang", "sfz_csmuxiang",
+            "sfz_mutouxiangzi", "sfz_muxiang", "sfz_wuqimuxiang",
+            "sfz_daxinggongjuxiang", "sfz_gongjuxiang",
+            "sfz_duidiepeijianxiang", "sfz_duidiewuqimuxiang", "sfz_peijianxiang",
+            "sfz_daxingwuqixiang", "sfz_lvsewuqixiang", "sfz_wqx_11",
+            "sfz_dengshanbao", "sfz_dengshanbao_2",
+            "sfz_heisebeibao", "sfz_heisebeibao_2", "sfz_lvsebeibao",
+            "sfz_zhixiang", "sfz_zhixiangdui", "sfz_yiliaoxiangzi",
+            "sfz_xlx_1", "sfz_xlx_2", "sfz_xlx_3", "sfz_xlx_4", "sfz_xlx_5",
+            "sfz_qiangguizi", "sfz_zm_xiang_zi_1", "sfz_zmxiangzi_2", "sfz_zmxiangzi_3",
+            "sfz_zmxiangzi_4", "sfz_zmxiangzi_5", "sfz_zmxiangzi_6", "sfz_zmguizi", "sfz_zmdaguizi",
+            "zhi_xiang_1", "zhi_xiang_2", "yi_yao_xiang", "yi_lao_xiang_1",
+            "zi_liao_xiang_1", "xing_li_xiang_1", "xin_li_xiang_2",
+            "wu_zi_xiang_1", "wu_zi_xiang_2", "wu_zi_xiang_3", "wu_zi_xiang_4", "wu_zi_xiang_5",
+            "wu_zi_xiang_6", "wu_zi_xiang_7", "wu_zi_xiang_8", "wu_zi_xiang_9", "wu_zi_xiang_10",
+            "wu_zi_xiang_11",
+            "wu_liao_he_1", "wu_liao_he_2",
+            "yao_xiang_1", "yao_xiang_2", "yao_xiang_3", "yao_xiang_4", "yao_xiang_6");
+
     private static Component crateTitle(Block block)
     {
         ResourceLocation name = ForgeRegistries.BLOCKS.getKey(block);
-        String path = name == null ? block.getDescriptionId() : name.getPath();
-        StringBuilder title = new StringBuilder(path.length());
-        for (String part : path.split("_"))
-        {
-            if (part.isEmpty())
-                continue;
-            if (title.length() > 0)
-                title.append(' ');
-            title.append(Character.toUpperCase(part.charAt(0)))
-                    .append(part.substring(1));
-        }
-        return Component.literal(title.toString());
+        String path = name == null ? "" : name.getPath();
+        if (NAMED_CRATE_PATHS.contains(path))
+            return Component.translatable("loot.examplemod.crate." + path);
+        // Custom config blocks without our key: real block name, never the raw path.
+        return block.getName();
     }
 }

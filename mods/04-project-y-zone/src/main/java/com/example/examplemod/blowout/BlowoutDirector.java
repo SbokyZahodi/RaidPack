@@ -1,0 +1,444 @@
+package com.example.examplemod.blowout;
+
+import com.example.examplemod.Config;
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.awareness.CombatAwareness;
+import com.example.examplemod.anomalies.AnomalyManager;
+import com.example.examplemod.blowout.BlowoutPhase;
+import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.ProjectYNotifications;
+import com.example.examplemod.network.SyncBlowoutPacket;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+/**
+ * Server-authoritative global blowout (emission) director.
+ *
+ * <p>Runs on the overworld game clock only: one state machine per server,
+ * synced to every player. The warning siren gives time to hide; the strike
+ * is unsurvivable on open ground (see {@link BlowoutBalance}); the aftermath
+ * reshuffles anomaly fields and seeds fresh artefacts. The client only
+ * renders what this director broadcasts.</p>
+ */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class BlowoutDirector {
+    private static final Map<UUID, Boolean> SHELTER_CACHE = new HashMap<>();
+    private static long strikeStartGameTime;
+
+    private BlowoutDirector() {
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        MinecraftServer server = event.getServer();
+        if (server == null) {
+            return;
+        }
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) {
+            return;
+        }
+        tick(overworld);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        MinecraftServer server = player.getServer();
+        ServerLevel overworld = server == null ? null : server.getLevel(Level.OVERWORLD);
+        if (overworld == null) {
+            return;
+        }
+        BlowoutSavedData data = BlowoutSavedData.get(overworld);
+        boolean sheltered = BlowoutShelter.isSheltered(player.serverLevel(), player.blockPosition());
+        SHELTER_CACHE.put(player.getUUID(), sheltered);
+        ModNetworking.sendToPlayer(player, snapshot(overworld, data, sheltered));
+    }
+
+    /**
+     * Players outside the overworld are skipped by periodic broadcasts, so a
+     * returning client would otherwise hold a stale STRIKE/FADING snapshot
+     * (frozen red sky) for the rest of the calm period.
+     */
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        MinecraftServer server = player.getServer();
+        ServerLevel overworld = server == null ? null : server.getLevel(Level.OVERWORLD);
+        if (overworld == null) {
+            return;
+        }
+        sendSnapshot(overworld, player);
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        SHELTER_CACHE.clear();
+        AnomalyManager.setBlowoutSurge(false);
+        CombatAwareness.setBlowoutHold(false);
+    }
+
+    private static void tick(ServerLevel overworld) {
+        BlowoutSavedData data = BlowoutSavedData.get(overworld);
+        long now = overworld.getGameTime();
+        switch (data.phase()) {
+            case IDLE -> tickIdle(overworld, data, now);
+            case WARNING -> tickWarning(overworld, data, now);
+            case STRIKE -> tickStrike(overworld, data, now);
+            case FADING -> tickFading(overworld, data, now);
+        }
+        tickFertile(overworld, data, now);
+    }
+
+    /**
+     * Fertile window upkeep: decaying reticks while the window is open plus
+     * periodic decay sweeps so surfaced artefacts vanish after their lifetime
+     * and cannot be batch-collected across emissions.
+     */
+    private static void tickFertile(ServerLevel overworld, BlowoutSavedData data, long now) {
+        if (data.artefactsSpawned() <= 0 && data.fertileUntilGameTime() <= 0L) {
+            return;
+        }
+        if (ArtefactDropTable.isFertile(now, data.fertileUntilGameTime())
+                && (data.phase() == BlowoutPhase.IDLE || data.phase() == BlowoutPhase.FADING)) {
+            long interval = (long) Config.artefactRetickSec * 20L;
+            if (ArtefactDropTable.shouldRetick(now, data.lastRetickGameTime(), interval)) {
+                data.setLastRetick(now);
+                BlowoutAftermath.retick(overworld, data);
+            }
+        }
+        if (now % 200L == 0L && data.artefactsSpawned() > 0) {
+            BlowoutAftermath.sweepExpired(overworld, (long) Config.artefactLifetimeSec * 20L);
+        }
+    }
+
+    private static void tickIdle(ServerLevel overworld, BlowoutSavedData data, long now) {
+        if (data.nextBlowoutGameTime() <= 0L) {
+            data.scheduleNext(now + BlowoutBalance.rollCalmTicks(new Random(),
+                    Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
+            return;
+        }
+        if (!Config.blowoutEnabled) {
+            // Parked while disabled; manual commands still work.
+            if (data.nextBlowoutGameTime() < now) {
+                data.scheduleNext(now + 36000L);
+            }
+            return;
+        }
+        if (now >= data.nextBlowoutGameTime()) {
+            enterWarning(overworld, data, now,
+                    (long) Config.blowoutWarningSec * 20L, (long) Config.blowoutStrikeSec * 20L);
+        }
+    }
+
+    private static void tickWarning(ServerLevel overworld, BlowoutSavedData data, long now) {
+        long remaining = data.phaseEndGameTime() - now;
+        if (remaining <= 0L) {
+            enterStrike(overworld, data, now);
+            return;
+        }
+        if (now % 400L == 0L) {
+            distantRumble(overworld);
+        }
+        if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
+            refreshShelterCache(overworld);
+            broadcast(overworld, data, now);
+        }
+    }
+
+    private static void tickStrike(ServerLevel overworld, BlowoutSavedData data, long now) {
+        long remaining = data.phaseEndGameTime() - now;
+        if (remaining <= 0L) {
+            enterFading(overworld, data, now);
+            return;
+        }
+        long elapsed = now - strikeStartGameTime;
+        if (now % BlowoutBalance.LIGHTNING_INTERVAL_TICKS == 0L) {
+            fakeLightning(overworld);
+        }
+        if (now % 200L == 0L) {
+            psyWail(overworld);
+        }
+        if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
+            refreshShelterCache(overworld);
+            pressureParticles(overworld);
+            broadcast(overworld, data, now);
+        }
+        if (now % BlowoutBalance.DAMAGE_HIT_INTERVAL_TICKS == 0L) {
+            applyStrikeDamage(overworld, elapsed);
+        }
+    }
+
+    private static void tickFading(ServerLevel overworld, BlowoutSavedData data, long now) {
+        if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
+            broadcast(overworld, data, now);
+        }
+        if (data.phaseEndGameTime() - now <= 0L) {
+            overworld.setWeatherParameters(12000, 0, false, false);
+            data.enter(BlowoutPhase.IDLE, 0L, 0L, 0L);
+            data.scheduleNext(now + BlowoutBalance.rollCalmTicks(new Random(),
+                    Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
+            // Without this the client never learns the blowout ended: it keeps
+            // the last FADING snapshot, so the red sky tint never clears.
+            broadcast(overworld, data, now);
+        }
+    }
+
+    // -- transitions -------------------------------------------------------
+
+    private static void enterWarning(ServerLevel overworld, BlowoutSavedData data, long now,
+                                     long warningTicks, long strikeTicks) {
+        // A fresh emission wipes the previous cycle: no batch-collecting across blowouts.
+        BlowoutAftermath.clearLeftovers(overworld);
+        data.clearFertile();
+        data.enter(BlowoutPhase.WARNING, now + Math.max(20L, warningTicks),
+                Math.max(20L, warningTicks), Math.max(20L, strikeTicks));
+        AnomalyManager.setBlowoutSurge(true);
+        CombatAwareness.setBlowoutHold(true);
+        refreshShelterCache(overworld);
+        broadcast(overworld, data, now);
+    }
+
+    private static void enterStrike(ServerLevel overworld, BlowoutSavedData data, long now) {
+        strikeStartGameTime = now;
+        data.enter(BlowoutPhase.STRIKE, now + data.strikeTicks(), 0L, 0L);
+        // Dark overcast sky for free: rain without thunder (no real lightning
+        // entities, so no grief fires). Flashes and rumble are faked below.
+        overworld.setWeatherParameters(0,
+                (int) Math.min(Integer.MAX_VALUE, data.strikeTicks() + 400L), true, false);
+        refreshShelterCache(overworld);
+        playRumble(overworld);
+        broadcast(overworld, data, now);
+    }
+
+    private static void enterFading(ServerLevel overworld, BlowoutSavedData data, long now) {
+        data.enter(BlowoutPhase.FADING, now + (long) Config.blowoutFadingSec * 20L, 0L, 0L);
+        AnomalyManager.setBlowoutSurge(false);
+        CombatAwareness.setBlowoutHold(false);
+        BlowoutAftermath.onStrikeEnd(overworld);
+        ProjectYNotifications.notifyAll(overworld.players(),
+                "Выброс окончен. Зона изменилась — появились новые артефакты.");
+        broadcast(overworld, data, now);
+    }
+
+    // -- per-player pressure ------------------------------------------------
+
+    private static void refreshShelterCache(ServerLevel overworld) {
+        for (ServerPlayer player : overworld.players()) {
+            SHELTER_CACHE.put(player.getUUID(),
+                    BlowoutShelter.isSheltered(overworld, player.blockPosition()));
+        }
+    }
+
+    private static void applyStrikeDamage(ServerLevel overworld, long strikeElapsedTicks) {
+        float damage = BlowoutBalance.strikeDamage(strikeElapsedTicks);
+        for (ServerPlayer player : overworld.players()) {
+            if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
+                continue;
+            }
+            // Re-check immediately before damage instead of trusting the
+            // once-per-second HUD cache. This prevents a player who just
+            // stepped under a roof from taking the next strike hit because
+            // the cache was one tick behind.
+            boolean sheltered = BlowoutShelter.isSheltered(
+                    player.serverLevel(), player.blockPosition());
+            SHELTER_CACHE.put(player.getUUID(), sheltered);
+            if (sheltered) {
+                continue;
+            }
+            player.hurt(overworld.damageSources().magic(), damage);
+            int effectTicks = 100;
+            player.addEffect(new MobEffectInstance(
+                    MobEffects.MOVEMENT_SLOWDOWN, effectTicks, 1, true, false));
+            player.addEffect(new MobEffectInstance(
+                    MobEffects.CONFUSION, effectTicks, 0, true, false));
+            if (strikeElapsedTicks >= 200L) {
+                player.addEffect(new MobEffectInstance(
+                        MobEffects.BLINDNESS, 60, 0, true, false));
+            }
+        }
+    }
+
+    private static void pressureParticles(ServerLevel overworld) {
+        for (ServerPlayer player : overworld.players()) {
+            if (!player.isAlive()) {
+                continue;
+            }
+            boolean sheltered = Boolean.TRUE.equals(SHELTER_CACHE.get(player.getUUID()));
+            double x = player.getX();
+            double y = player.getY() + 1.0D;
+            double z = player.getZ();
+            if (sheltered) {
+                overworld.sendParticles(ParticleTypes.ASH, x, y, z, 2, 2.0D, 1.0D, 2.0D, 0.01D);
+            } else {
+                overworld.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y + 1.0D, z,
+                        6, 1.0D, 2.0D, 1.0D, 0.05D);
+                overworld.sendParticles(ParticleTypes.SMOKE, x, y + 2.0D, z,
+                        4, 1.5D, 1.0D, 1.5D, 0.02D);
+            }
+        }
+    }
+
+    // -- sound & sky fakery --------------------------------------------------
+    // The warning has no repetitive bell pulse. The distant rumble, strike
+    // flashes and quiet psy bed remain as the event's sound layers.
+
+    private static void distantRumble(ServerLevel overworld) {
+        playRumble(overworld);
+    }
+
+    private static void playRumble(ServerLevel overworld) {
+        for (ServerPlayer player : overworld.players()) {
+            overworld.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 0.6F, 0.7F);
+            overworld.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    ExampleMod.BLOWOUT_RUMBLE.get(), SoundSource.WEATHER, 1.0F, 1.0F);
+        }
+    }
+
+    private static void fakeLightning(ServerLevel overworld) {
+        List<ServerPlayer> players = overworld.players();
+        if (players.isEmpty()) {
+            return;
+        }
+        ServerPlayer target = players.get(overworld.random.nextInt(players.size()));
+        double x = target.getX() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
+        double y = target.getY() + 8.0D;
+        double z = target.getZ() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
+        overworld.playSound(null, x, y, z,
+                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER,
+                1.0F, 0.9F + overworld.random.nextFloat() * 0.2F);
+        // Stalcraft_pre rolling thunder layered under the vanilla crack.
+        overworld.playSound(null, x, y, z,
+                ExampleMod.BLOWOUT_STRIKE.get(), SoundSource.WEATHER,
+                0.9F, 0.9F + overworld.random.nextFloat() * 0.2F);
+        overworld.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z,
+                12, 0.5D, 3.0D, 0.5D, 0.1D);
+    }
+
+    private static void psyWail(ServerLevel overworld) {
+        for (ServerPlayer player : overworld.players()) {
+            // Quiet Stalcraft_pre psy whisper bed over the strike.
+            overworld.playSound(null, player.getX(), player.getY() + 1.0D, player.getZ(),
+                    ExampleMod.BLOWOUT_PSY.get(), SoundSource.WEATHER, 0.45F, 1.0F);
+        }
+    }
+
+    // -- sync -----------------------------------------------------------------
+
+    private static void broadcast(ServerLevel overworld, BlowoutSavedData data, long now) {
+        for (ServerPlayer player : overworld.players()) {
+            boolean sheltered = Boolean.TRUE.equals(SHELTER_CACHE.get(player.getUUID()));
+            ModNetworking.sendToPlayer(player, snapshot(overworld, data, sheltered));
+        }
+    }
+
+    /** Fresh snapshot for a single client (login, dimension change, manual sync). */
+    private static void sendSnapshot(ServerLevel overworld, ServerPlayer player) {
+        BlowoutSavedData data = BlowoutSavedData.get(overworld);
+        boolean sheltered = BlowoutShelter.isSheltered(player.serverLevel(), player.blockPosition());
+        SHELTER_CACHE.put(player.getUUID(), sheltered);
+        ModNetworking.sendToPlayer(player, snapshot(overworld, data, sheltered));
+    }
+
+    private static SyncBlowoutPacket snapshot(ServerLevel overworld, BlowoutSavedData data, boolean sheltered) {
+        BlowoutPhase phase = data.phase();
+        long now = overworld.getGameTime();
+        long total = switch (phase) {
+            case WARNING -> data.warningTicks();
+            case STRIKE -> data.strikeTicks();
+            case FADING -> (long) Config.blowoutFadingSec * 20L;
+            default -> 0L;
+        };
+        long remaining = Math.max(0L, data.phaseEndGameTime() - now);
+        return new SyncBlowoutPacket(phase.id(),
+                (int) BlowoutBalance.secondsLeft(now, data.phaseEndGameTime()),
+                BlowoutBalance.intensity(phase, remaining, total),
+                sheltered);
+    }
+
+    // -- command entry points --------------------------------------------------
+
+    /** Manual start, e.g. from {@code /projecty blowout start}. */
+    public static String startNow(MinecraftServer server, long warningTicks, long strikeTicks) {
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) {
+            return "Нет доступа к верхнему миру.";
+        }
+        BlowoutSavedData data = BlowoutSavedData.get(overworld);
+        if (data.phase().active()) {
+            return "Выброс уже идёт (" + data.phase().id() + ").";
+        }
+        enterWarning(overworld, data, overworld.getGameTime(), warningTicks, strikeTicks);
+        return "";
+    }
+
+    /** Manual stop: event ends, weather clears, next occurrence re-planned. */
+    public static String stopNow(MinecraftServer server) {
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) {
+            return "Нет доступа к верхнему миру.";
+        }
+        BlowoutSavedData data = BlowoutSavedData.get(overworld);
+        if (!data.phase().active()) {
+            return "Сейчас нет выброса.";
+        }
+        AnomalyManager.setBlowoutSurge(false);
+        CombatAwareness.setBlowoutHold(false);
+        overworld.setWeatherParameters(12000, 0, false, false);
+        long now = overworld.getGameTime();
+        data.enter(BlowoutPhase.IDLE, 0L, 0L, 0L);
+        data.clearFertile();
+        data.scheduleNext(now + BlowoutBalance.rollCalmTicks(new Random(),
+                Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
+        broadcast(overworld, data, now);
+        return "";
+    }
+
+    public static Status status(MinecraftServer server) {
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) {
+            return new Status("idle", 0L, 0L, 0L, 0, Config.artefactMaxPerBlowout);
+        }
+        BlowoutSavedData data = BlowoutSavedData.get(overworld);
+        long now = overworld.getGameTime();
+        long left = data.phase().active()
+                ? BlowoutBalance.secondsLeft(now, data.phaseEndGameTime())
+                : BlowoutBalance.secondsLeft(now, data.nextBlowoutGameTime());
+        long fertileLeft = ArtefactDropTable.isFertile(now, data.fertileUntilGameTime())
+                ? BlowoutBalance.secondsLeft(now, data.fertileUntilGameTime())
+                : 0L;
+        return new Status(data.phase().id(), left,
+                BlowoutBalance.secondsLeft(now, data.nextBlowoutGameTime()),
+                fertileLeft, data.artefactsSpawned(), Config.artefactMaxPerBlowout);
+    }
+
+    public record Status(String phaseId, long secondsLeft, long nextInSeconds,
+                         long fertileSecondsLeft, int artefactsSpawned, int artefactsCap) {
+    }
+}

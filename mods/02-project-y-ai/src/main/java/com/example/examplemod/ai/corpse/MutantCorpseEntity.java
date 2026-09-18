@@ -1,7 +1,13 @@
 package com.example.examplemod.ai.corpse;
 
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.inventory.ProjectYPickupRelay;
+import com.example.examplemod.network.ProjectYNotifications;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -27,6 +33,46 @@ public final class MutantCorpseEntity extends CorpseEntity {
     @Override
     public String corpseKind() {
         return "mutant:" + kind;
+    }
+
+    @Override
+    public CorpseSkeleton corpseSkeleton() {
+        return CorpseSkeleton.mutant(kind);
+    }
+
+    @Override
+    public float corpseScale() {
+        var mutant = com.example.examplemod.ai.mutant.MutantContent.find("mutant_" + kind);
+        return mutant == null ? 1.0F : mutant.height() / corpseSkeleton().height;
+    }
+
+    /**
+     * Right-click cuts the remaining parts off the body straight into the
+     * player's inventory; no loot screen is opened for mutant remains.
+     */
+    @Override
+    protected void interact(ServerPlayer player) {
+        boolean cut = false;
+        for (int slot = 0; slot < getContainerSize(); slot++) {
+            ItemStack part = getItem(slot);
+            if (part.isEmpty()) {
+                continue;
+            }
+            ItemStack remainder = ProjectYPickupRelay.addBackpackFirst(
+                    player.getInventory(), part.copy());
+            if (!remainder.isEmpty()) {
+                player.drop(remainder, false);
+            }
+            removeItemNoUpdate(slot);
+            cut = true;
+            ProjectYNotifications.notify(player, "Срезано: " + part.getHoverName().getString());
+        }
+        if (cut) {
+            player.serverLevel().playSound(null, blockPosition(), ExampleMod.LOOT_SKIN.get(),
+                    SoundSource.PLAYERS, 1.0F, 0.85F + random.nextFloat() * 0.3F);
+        } else {
+            ProjectYNotifications.notify(player, "С мутанта больше нечего срезать.");
+        }
     }
 
     /** One-shot presentation setup; call before the entity enters the level. */

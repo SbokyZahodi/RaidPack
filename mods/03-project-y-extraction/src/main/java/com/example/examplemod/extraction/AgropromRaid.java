@@ -179,10 +179,7 @@ public final class AgropromRaid {
         // Рейдовый лут: все декор-ящики внутри raid_boundary (кроме safe_zone)
         // перезаполняются случайным лутом. Ящики из выгруженных чанков
         // догенерируются при первом открытии (см. RaidCrateLoot.fillIfNeeded).
-        int lootCrates = RaidCrateLoot.fillOnRaidStart(level);
-        if (lootCrates < 0) {
-            lootCrates = 0;
-        }
+        RaidCrateLoot.fillOnRaidStart(level);
 
         CompoundTag data = player.getPersistentData();
         data.putBoolean(KEY_ACTIVE, true);
@@ -208,7 +205,7 @@ public final class AgropromRaid {
         // the dark screen, hold black while chunks load, then fade back in
         // with the map title. Everything below runs across the two phases.
         PENDING_DEPLOYS.put(player.getUUID(),
-                new PendingDeploy(entry.position(), teleportTick, arrivedTick, lootCrates));
+                new PendingDeploy(entry.position(), teleportTick, arrivedTick));
         ModNetworking.sendToPlayer(player, RaidTransitionPacket.fadeOut());
         return StartResult.success();
     }
@@ -222,13 +219,6 @@ public final class AgropromRaid {
         teleportToPos(player, entryPos);
         RaidSquadDirector.cleanupLegacyPatrolNpcs(player);
         ProjectYQuestDirector.onRaidStarted(player);
-        PendingDeploy pending = PENDING_DEPLOYS.get(player.getUUID());
-        String lootLine = pending == null ? ""
-                : " Ящиков с лутом заполнено: " + Math.max(0, pending.lootCrates) + ".";
-        ProjectYNotifications.notify(player, "Рейд Агропрома начат. Возвращайтесь живым." + lootLine);
-        ProjectYNotifications.notify(player,
-                "Активные выходы: " + exitLabels(activeExits(player.getPersistentData()))
-                        + ". Время: 15 минут.");
         syncHud(player);
     }
 
@@ -281,7 +271,7 @@ public final class AgropromRaid {
         if (!isActive(player)) {
             return false;
         }
-        completeExtraction(player, "тестовый выход");
+        completeExtraction(player);
         return true;
     }
 
@@ -478,10 +468,8 @@ public final class AgropromRaid {
         } else if (!currentExit.id().equals(channelExit)) {
             data.putString(KEY_CHANNEL_EXIT, currentExit.id());
             data.putLong(KEY_CHANNEL_END, now + EXTRACTION_CHANNEL_TICKS);
-            ProjectYNotifications.notify(player, "Выход " + currentExit.label()
-                    + " активирован. Не покидайте зону 8 секунд.");
         } else if (channelEnd > 0L && now >= channelEnd) {
-            completeExtraction(player, currentExit.label());
+            completeExtraction(player);
             return;
         }
 
@@ -641,17 +629,6 @@ public final class AgropromRaid {
         return active;
     }
 
-    private static String exitLabels(List<Exit> exits) {
-        StringBuilder labels = new StringBuilder();
-        for (Exit exit : exits) {
-            if (labels.length() > 0) {
-                labels.append(", ");
-            }
-            labels.append(exit.label());
-        }
-        return labels.toString();
-    }
-
     private static void cancelChannel(ServerPlayer player, String message) {
         CompoundTag data = player.getPersistentData();
         data.putLong(KEY_CHANNEL_END, 0L);
@@ -659,9 +636,8 @@ public final class AgropromRaid {
         ProjectYNotifications.notify(player, message);
     }
 
-    private static void completeExtraction(ServerPlayer player, String exitLabel) {
-        returnToBase(player, "Эвакуация успешна через " + exitLabel + ". Добыча сохранена.",
-                ChatFormatting.GREEN, false, true);
+    private static void completeExtraction(ServerPlayer player) {
+        returnToBase(player, "", ChatFormatting.GREEN, false, true);
     }
 
     private static void returnToBase(ServerPlayer player, String message, ChatFormatting color) {
@@ -837,14 +813,12 @@ public final class AgropromRaid {
         private final BlockPos entry;
         private final long teleportTick;
         private final long arrivedTick;
-        private final int lootCrates;
         private boolean teleported;
 
-        private PendingDeploy(BlockPos entry, long teleportTick, long arrivedTick, int lootCrates) {
+        private PendingDeploy(BlockPos entry, long teleportTick, long arrivedTick) {
             this.entry = entry;
             this.teleportTick = teleportTick;
             this.arrivedTick = arrivedTick;
-            this.lootCrates = lootCrates;
         }
     }
 

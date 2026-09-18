@@ -244,7 +244,15 @@ public final class SimulationRuntimeTest {
                 List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(2, 0, 2)), POIS), "duplicate slots rejected");
         rejects(() -> new GroupSpec("bad", "x", "project_y:roam", 0.1, 40, ORIGIN,
                 List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
-                        new Position(0, 0, 3), new Position(0, 0, 4)), POIS), "five slots rejected");
+                        new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                        new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6)),
+                POIS), "nine slots rejected");
+        GroupSpec eight = new GroupSpec("eight", "x", "project_y:roam", 0.1, 40, ORIGIN,
+                List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                        new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                        new Position(0, 0, 6), new Position(2, 0, 6)),
+                POIS);
+        check(eight.slots().size() == 8, "eight slots accepted for a large pack");
         rejects(() -> new GroupSpec("bad", "x", "project_y:roam", 0.1, 40, ORIGIN,
                 List.of(new Position(0, 0, 0)), List.of()), "points of interest required");
         rejects(() -> new GroupSpec("bad", "x", "project_y:roam", 0.1, -1, ORIGIN,

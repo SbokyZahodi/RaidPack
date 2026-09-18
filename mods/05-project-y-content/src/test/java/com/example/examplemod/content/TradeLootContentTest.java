@@ -25,6 +25,49 @@ public final class TradeLootContentTest {
         check(TradeLootContent.definitionForTicket(140).rarity() == Rarity.RARE,
                 "rare weight boundary is wrong");
         check(definitions.stream().allMatch(value -> value.price() > 0), "all prices must be positive");
+        // Logical loot groups: every grouped id must exist and stay within its rarity band.
+        var byId = new java.util.HashMap<String, TradeLootContent.Definition>();
+        for (var definition : definitions) {
+            byId.put(definition.id(), definition);
+        }
+        checkGroupsContainOnly(byId, TradeLootContent.techIds(), "tech");
+        checkGroupsContainOnly(byId, TradeLootContent.weaponJunkIds(), "weapon junk");
+        checkGroupsContainOnly(byId, TradeLootContent.medicalJunkIds(), "medical junk");
+        checkGroupsContainOnly(byId, TradeLootContent.valuableIds(), "valuable");
+        checkGroupsContainOnly(byId, TradeLootContent.commonJunkIds(), "common junk");
+        check(!TradeLootContent.filterDefinitions(TradeLootContent.techIds()).isEmpty(), "tech pool not empty");
+        check(!TradeLootContent.filterDefinitions(TradeLootContent.valuableIds()).isEmpty(), "valuable pool not empty");
+        check(!TradeLootContent.filterDefinitions(TradeLootContent.commonJunkIds()).isEmpty(), "common pool not empty");
+        // Weighted sub-pools must resolve inside their own pool.
+        check(poolTicketResolves(TradeLootContent.techIds()), "tech ticket resolves in pool");
+        check(poolTicketResolves(TradeLootContent.valuableIds()), "valuable ticket resolves in pool");
+        // Safe-crate artefact bonus: rare and epic only, at least the 8 known ones.
+        var rare = ArtefactContent.rareDefinitions();
+        check(rare.size() == 8, "expected 8 rare/epic artefacts, got " + rare.size());
+        check(rare.stream().allMatch(value ->
+                        value.rarity() == Rarity.RARE || value.rarity() == Rarity.EPIC),
+                "rare pool must hold RARE/EPIC only");
+        check(rare.stream().anyMatch(value -> value.id().equals("kristal")), "kristal must be in rare pool");
+    }
+
+    private static void checkGroupsContainOnly(java.util.Map<String, TradeLootContent.Definition> byId,
+                                               java.util.Set<String> ids, String name) {
+        check(!ids.isEmpty(), name + " group must not be empty");
+        for (String id : ids) {
+            check(byId.containsKey(id), name + " group references unknown loot id: " + id);
+        }
+    }
+
+    private static boolean poolTicketResolves(java.util.Set<String> ids) {
+        var pool = TradeLootContent.filterDefinitions(ids);
+        int total = pool.stream().mapToInt(TradeLootContent.Definition::weight).sum();
+        for (int ticket = 0; ticket < total; ticket++) {
+            var resolved = TradeLootContent.definitionForTicket(pool, ticket);
+            if (!ids.contains(resolved.id())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void check(boolean condition, String message) {

@@ -37,6 +37,16 @@ public final class RaidHudClient {
         return snapshot;
     }
 
+    public static void acceptInfection(int bio, int thermal, int radiation, int psi) {
+        Snapshot current = snapshot;
+        snapshot = new Snapshot(current.active(), current.result(), current.remainingSeconds(),
+                current.channelExit(), current.channelRemainingSeconds(), bio, thermal,
+                radiation, psi, current.activeExits());
+        for (Runnable listener : LISTENERS) {
+            listener.run();
+        }
+    }
+
     @SubscribeEvent
     public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
         snapshot = new Snapshot(false, "На базе", 0, "", 0, 0, 0, 0, 0, List.of());

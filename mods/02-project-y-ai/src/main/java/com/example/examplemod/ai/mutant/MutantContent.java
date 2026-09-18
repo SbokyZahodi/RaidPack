@@ -72,8 +72,16 @@ public final class MutantContent {
     public static SoundEvent sound(EntityType<?> type, String state) {
         return SOUND_EVENTS.get(kind(type).id() + "." + state).get();
     }
+    /** Per-frame hot path (renderers call this for every visible mutant), so cache the lookup. */
+    private static final Map<EntityType<?>, Kind> BY_TYPE = new java.util.IdentityHashMap<>();
     public static Kind kind(EntityType<?> type) {
-        return KINDS.stream().filter(k -> k.type().get() == type).findFirst().orElseThrow();
+        synchronized (BY_TYPE) {
+            Kind cached = BY_TYPE.get(type);
+            if (cached != null) return cached;
+            Kind found = KINDS.stream().filter(k -> k.type().get() == type).findFirst().orElseThrow();
+            BY_TYPE.put(type, found);
+            return found;
+        }
     }
     /** The harvested part item of a mutant kind. */
     public static Item part(EntityType<?> type) {

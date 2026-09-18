@@ -14,7 +14,7 @@ import net.minecraft.world.entity.player.Player;
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ProjectYCurrency {
-    public static final int DEFAULT_ROUBLES = 250_000;
+    public static final int DEFAULT_ROUBLES = 30_000;
     private static final String ROUBLES_KEY = "project_y_roubles";
 
     private ProjectYCurrency() {

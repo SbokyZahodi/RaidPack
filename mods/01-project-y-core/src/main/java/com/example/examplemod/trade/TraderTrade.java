@@ -16,6 +16,12 @@ import java.util.Optional;
 public final class TraderTrade {
     /** Persistent-data key holding the PDA trader id (e.g. {@code "centa"}). */
     public static final String KEY_TRADER_ID = "project_y_trader_id";
+    /**
+     * The only contact who trades. Every base NPC opens through the same
+     * shop code, but only the merchant's id unlocks the screen — all other
+     * contacts are quest-givers and redirect the player to the PDA board.
+     */
+    public static final String MERCHANT_TRADER_ID = "centa";
     /** A buyer must stand within this distance of the trader to purchase. */
     public static final double INTERACT_RANGE = 5.0D;
 

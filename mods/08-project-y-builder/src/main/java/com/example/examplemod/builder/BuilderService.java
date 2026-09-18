@@ -35,7 +35,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/** Server-authoritative validator and applier for local Codex build plans. */
+/** Server-authoritative validator and applier for local AI build plans. */
 final class BuilderService {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MAX_SELECTION_VOLUME = 32_768;
@@ -43,7 +43,7 @@ final class BuilderService {
     private static final int MAX_PLACEMENTS = 8_192;
     /**
      * Снимок комнаты (RLE) не отправляется модели, если рун больше этого предела:
-     * промпт на десятки тысяч токенов замедляет Codex и повышает шанс сбоя.
+     * промпт на десятки тысяч токенов замедляет модель и повышает шанс сбоя.
      * Вместо снимка уходит palette + флаг geometry_omitted.
      */
     private static final int MAX_SNAPSHOT_RUNS = 4_000;
@@ -96,8 +96,8 @@ final class BuilderService {
         }
         LOGGER.info("[AI Builder] timing: подготовка контекста {} мс, промпт {} символов, выделение {} блоков",
                 elapsedMs(contextStart), buildContext.payload().toString().length(), volume);
-        STATES.put(id, "Codex готовит план");
-        player.sendSystemMessage(Component.literal("[AI Builder] Codex готовит план для " + volume + " блоков..."));
+        STATES.put(id, "ИИ готовит план");
+        player.sendSystemMessage(Component.literal("[AI Builder] ИИ готовит план для " + volume + " блоков..."));
         MinecraftServer server = player.getServer();
         CompletableFuture.supplyAsync(() -> attemptPlan(buildContext, selection, player, startedNanos), WORKER)
                 .whenComplete((plan, error) -> server.execute(() -> finish(player, selection, buildContext, plan, error, startedNanos)));
@@ -110,8 +110,8 @@ final class BuilderService {
 
     /**
      * Цикл самопочинки (replan/retry, как у SteveAI и mineflayer-свормов): семантические ошибки
-     * валидации скармливаются Codex обратно, максимум MAX_ATTEMPTS попыток. Транспортные ошибки
-     * моста (таймаут, 502) не повторяются — это не галлюцинация модели, а недоступность Codex.
+     * валидации скармливаются модели обратно, максимум MAX_ATTEMPTS попыток. Транспортные ошибки
+     * моста (таймаут, 502) не повторяются — это не галлюцинация модели, а недоступность бэкенда.
      */
     private static BuildPlan attemptPlan(BuildContext buildContext, WorldEditSelectionCompat.Selection selection,
                                                ServerPlayer player, long startedNanos) {
@@ -129,12 +129,12 @@ final class BuilderService {
                 String last = errors.get(errors.size() - 1);
                 int next = attempt;
                 player.getServer().execute(() -> player.sendSystemMessage(Component.literal(
-                        "[AI Builder] План отклонён валидацией, прошу Codex исправить (попытка "
+                        "[AI Builder] План отклонён валидацией, прошу модель исправить (попытка "
                                 + next + "/" + MAX_ATTEMPTS + "): " + last)));
             }
             long bridgeStart = System.nanoTime();
             String raw = askBridge(payload);
-            LOGGER.info("[AI Builder] timing: попытка {}/{} — Codex {} мс, ответ {} символов, прошло с запроса {} мс",
+            LOGGER.info("[AI Builder] timing: попытка {}/{} — модель {} мс, ответ {} символов, прошло с запроса {} мс",
                     attempt, MAX_ATTEMPTS, elapsedMs(bridgeStart), raw == null ? 0 : raw.length(), elapsedMs(startedNanos));
             long parseStart = System.nanoTime();
             try {
@@ -271,17 +271,9 @@ final class BuilderService {
                 });
         root.add("palette", palette);
         root.add("modded_catalog", relevantModdedCatalog(request, counts.keySet()));
-        JsonArray profiles = new JsonArray();
-        for (var profile : BuilderCatalog.profiles(request)) {
-            JsonObject item = new JsonObject();
-            item.addProperty("id", profile.id());
-            item.addProperty("layout", profile.layout());
-            profiles.add(item);
-        }
-        root.add("room_profiles", profiles);
         // Exact snapshot, RLE along x, then z, then y. Air is encoded too.
         // Если рун слишком много, снимок не уходит в промпт совсем (geometry_omitted):
-        // гигантский JSON замедляет Codex сильнее, чем помогает модели.
+        // гигантский JSON замедляет модель сильнее, чем помогает ей.
         JsonArray statePalette = new JsonArray();
         Map<BlockState, Integer> indices = new java.util.LinkedHashMap<>();
         List<int[]> runs = new ArrayList<>();
@@ -323,7 +315,6 @@ final class BuilderService {
 
     private static JsonArray relevantModdedCatalog(String request, Set<String> roomIds) {
         String query = request.toLowerCase(Locale.ROOT);
-        var profiles = BuilderCatalog.profiles(request);
         Set<String> words = new HashSet<>(List.of(query.split("[^\\p{L}\\p{N}_-]+")));
         boolean wantsZcraft = query.contains("zcraft") || query.contains("зкрафт");
         boolean wantsMods = wantsZcraft || query.contains("мод") || query.contains("decor") || query.contains("декор")
@@ -335,39 +326,20 @@ final class BuilderService {
             ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
             if (id == null || id.getNamespace().equals("minecraft") || !placeable(block.defaultBlockState())) continue;
             String idText = id.toString();
-            String name = ZCRAFT_NAMES.getOrDefault(block.getDescriptionId(), block.getName().getString());
-            var categories = BuilderCatalog.categories(name);
+            String name = block.getName().getString();
             String haystack = (idText + " " + name).toLowerCase(Locale.ROOT);
             int score = roomIds.contains(idText) ? 1000 : 0;
-            // ZCraft is the default Zone palette, even for requests without a mod name.
+            // ZCraft is the default Zone palette, even when the request only says "обустрой комнату".
             if (id.getNamespace().equals("zcraft_decorations")) score += wantsZcraft ? 500 : 100;
-            score += BuilderCatalog.relevance(categories, profiles);
             for (String word : words) if (word.length() >= 3 && haystack.contains(word)) score += 50;
-            if (score > 0 || wantsMods) candidates.add(new CatalogEntry(block, idText, name, score, categories));
+            if (score > 0 || wantsMods) candidates.add(new CatalogEntry(block, idText, name, score));
         }
         candidates.sort(Comparator.comparingInt(CatalogEntry::score).reversed().thenComparing(CatalogEntry::id));
         JsonArray result = new JsonArray();
-        // Reserve room for different uses before filling remaining slots by relevance.
-        Map<String, CatalogEntry> selected = new LinkedHashMap<>();
-        Map<String, Integer> categoryCounts = new HashMap<>();
-        for (var entry : candidates) {
-            String category = entry.categories().get(0);
-            if (categoryCounts.getOrDefault(category, 0) >= 12) continue;
-            selected.put(entry.id(), entry);
-            categoryCounts.merge(category, 1, Integer::sum);
-        }
-        for (var entry : candidates) {
-            if (selected.size() >= 160) break;
-            selected.putIfAbsent(entry.id(), entry);
-        }
-        selected.values().stream().limit(160).forEach(entry -> {
+        candidates.stream().limit(160).forEach(entry -> {
             JsonObject item = new JsonObject();
             item.addProperty("id", entry.id());
             item.addProperty("name", entry.name());
-            JsonArray categories = new JsonArray();
-            entry.categories().forEach(categories::add);
-            item.add("categories", categories);
-            item.add("outline_bounds", outlineBounds(entry.block()));
             JsonObject properties = new JsonObject();
             for (var property : entry.block().getStateDefinition().getProperties())
                 describeAllowedProperty(property, properties);
@@ -375,51 +347,6 @@ final class BuilderService {
             result.add(item);
         });
         return result;
-    }
-
-    private static final Map<String, String> ZCRAFT_NAMES = zcraftNames();
-
-    private static Map<String, String> zcraftNames() {
-        Map<String, String> names = new HashMap<>();
-        var modFile = net.minecraftforge.fml.ModList.get().getModFileById("zcraft_decorations");
-        if (modFile == null) return names;
-        try (var reader = java.nio.file.Files.newBufferedReader(modFile.getFile().findResource(
-                "assets", "zcraft_decorations", "lang", "en_us.json"), java.nio.charset.StandardCharsets.UTF_8)) {
-            var json = JsonParser.parseReader(reader).getAsJsonObject();
-            json.entrySet().forEach(entry -> names.put(entry.getKey(), entry.getValue().getAsString()));
-        } catch (Exception error) {
-            LOGGER.warn("[AI Builder] Cannot read ZCraft names; using registry display names", error);
-        }
-        return names;
-    }
-
-    /** Relative outline bounds, not renderer/model bounds or a placement guarantee. */
-    private static JsonObject outlineBounds(Block block) {
-        JsonObject result = new JsonObject();
-        BlockState state = block.defaultBlockState();
-        try {
-            if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
-                for (Direction facing : Direction.Plane.HORIZONTAL)
-                    addOutline(result, facing.getName(), state.setValue(BlockStateProperties.HORIZONTAL_FACING, facing));
-            } else if (state.hasProperty(BlockStateProperties.FACING)) {
-                for (Direction facing : Direction.values())
-                    addOutline(result, facing.getName(), state.setValue(BlockStateProperties.FACING, facing));
-            } else addOutline(result, "default", state);
-        } catch (RuntimeException error) {
-            // Some mod shapes require real world/block-entity context. Do not guess their size.
-            result = new JsonObject();
-        }
-        return result;
-    }
-
-    private static void addOutline(JsonObject target, String facing, BlockState state) {
-        var shape = state.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-        if (shape.isEmpty()) return;
-        var box = shape.bounds();
-        JsonArray bounds = new JsonArray();
-        for (double value : new double[]{box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ})
-            bounds.add(Math.round(value * 1000.0) / 1000.0);
-        target.add(facing, bounds);
     }
 
     private static <T extends Comparable<T>> void describeAllowedProperty(
@@ -626,6 +553,16 @@ final class BuilderService {
                 .filter(placement -> !placement.state().equals(level.getBlockState(placement.pos()))).count()
                 + plan.clears().stream().filter(pos -> !level.getBlockState(pos).isAir()).count();
         if (effective == 0) errors.add("план не изменяет ни одного блока");
+        List<String> plannedIds = new ArrayList<>(plan.placements().size());
+        List<BlockPos> plannedPositions = new ArrayList<>(plan.placements().size());
+        for (Placement placement : plan.placements()) {
+            ResourceLocation id = ForgeRegistries.BLOCKS.getKey(placement.state().getBlock());
+            plannedIds.add(id == null ? "" : id.toString());
+            plannedPositions.add(placement.pos().subtract(selection.min()));
+        }
+        errors.addAll(decorationQualityErrors(context.payload().get("request").getAsString(),
+                selection.max().getX() - selection.min().getX() + 1,
+                selection.max().getZ() - selection.min().getZ() + 1, plannedIds, plannedPositions));
         for (BlockPos pos : context.protectedPositions()) {
             BlockState replacement = sets.get(pos);
             if (clears.contains(pos) || replacement != null && !replacement.equals(level.getBlockState(pos)))
@@ -669,6 +606,63 @@ final class BuilderService {
             if (!reached) errors.add("зона '" + zone.name() + "' недоступна от входа");
         }
         return errors.stream().distinct().limit(12).toList();
+    }
+
+    /** Проверяемая защита от результата вида «пара предметов» или «штабель мебели». */
+    static List<String> decorationQualityErrors(String request, int width, int depth,
+                                                 List<String> ids, List<BlockPos> positions) {
+        String query = request.toLowerCase(Locale.ROOT);
+        boolean furnish = query.contains("обустр") || query.contains("обстав") || query.contains("оформ")
+                || query.contains("decorat") || query.contains("furnish");
+        boolean sparse = query.contains("минимал") || query.contains("пуст") || query.contains("без мусор")
+                || query.contains("minimal") || query.contains("empty") || query.contains("no clutter");
+        if (!furnish || sparse) return List.of();
+
+        int target = Math.max(10, Math.min(36, (width * depth + 3) / 4));
+        int minimumDecor = Math.max(8, (target * 2 + 2) / 3);
+        int minimumGround = Math.max(4, target / 3);
+        int baseY = Integer.MAX_VALUE;
+        for (int index = 0; index < ids.size(); index++)
+            if (ids.get(index).startsWith("zcraft_decorations:"))
+                baseY = Math.min(baseY, positions.get(index).getY());
+        int decor = 0, ground = 0, furniture = 0;
+        Map<String, Integer> furnitureColumns = new HashMap<>();
+        Set<Integer> occupiedSectors = new HashSet<>();
+        for (int index = 0; index < ids.size(); index++) {
+            String id = ids.get(index);
+            String path = id.substring(id.indexOf(':') + 1);
+            boolean zcraft = id.startsWith("zcraft_decorations:");
+            boolean isFurniture = path.contains("chair") || path.contains("table") || path.contains("desk")
+                    || path.contains("bed") || path.contains("стул") || path.contains("стол");
+            boolean isGround = path.contains("paper") || path.contains("newspaper") || path.contains("bottle")
+                    || path.contains("can_") || path.contains("trash") || path.contains("brickbroken")
+                    || path.contains("rubble") || path.contains("debris") || path.contains("fallen_door")
+                    || path.contains("bag_") || path.contains("pallet") || path.contains("tray");
+            BlockPos pos = positions.get(index);
+            if (zcraft) {
+                decor++;
+                occupiedSectors.add(Math.min(2, pos.getX() * 3 / Math.max(1, width))
+                        + 3 * Math.min(2, pos.getZ() * 3 / Math.max(1, depth)));
+            }
+            if (zcraft && isGround && pos.getY() == baseY) ground++;
+            if (isFurniture) {
+                furniture++;
+                furnitureColumns.merge(pos.getX() + "," + pos.getZ(), 1, Integer::sum);
+            }
+        }
+        List<String> errors = new ArrayList<>();
+        if (decor < minimumDecor)
+            errors.add("слишком пустая сцена: нужно хотя бы " + minimumDecor + " деталей ZCraft, сейчас " + decor);
+        if (ground < minimumGround)
+            errors.add("мало осмысленного беспорядка на полу: нужно хотя бы " + minimumGround
+                    + " бумаг/бутылок/обломков/сумок/поддонов, сейчас " + ground);
+        if (furniture > 4 && furniture * 2 >= Math.max(1, decor))
+            errors.add("мебель не должна составлять половину декора: добавьте следы, мусор и архитектурные детали");
+        long stacks = furnitureColumns.values().stream().filter(count -> count > 1).count();
+        if (stacks > 0) errors.add("запрещены штабели мебели: найдено вертикальных стопок " + stacks);
+        if (width >= 6 && depth >= 6 && occupiedSectors.size() < 3)
+            errors.add("весь декор скучен в центре: распределите связанные кластеры минимум по трём участкам комнаты");
+        return errors;
     }
 
     private static Set<BlockPos> reachable(ServerLevel level, WorldEditSelectionCompat.Selection selection,
@@ -904,8 +898,8 @@ final class BuilderService {
     }
 
     /**
-     * Мост отдаёт plain-text финального сообщения Codex, а не гарантированный JSON:
-     * снимаем markdown-fences и преамбулы до первого '{'. Зеркалит extractJson() в codex-bridge.mjs.
+     * Мост отдаёт plain-text финального сообщения модели, а не гарантированный JSON:
+     * снимаем markdown-fences и преамбулы до первого '{'. Зеркалит extractJson() в мостах.
      */
     private static String extractJson(String raw) {
         String candidate = raw.trim();
@@ -915,7 +909,7 @@ final class BuilderService {
         if (fence.find()) candidate = fence.group(1);
         int start = candidate.indexOf('{');
         int end = candidate.lastIndexOf('}');
-        if (start < 0 || end <= start) throw new IllegalArgumentException("В ответе Codex нет JSON-объекта, начало: " + snippet(raw));
+        if (start < 0 || end <= start) throw new IllegalArgumentException("В ответе модели нет JSON-объекта, начало: " + snippet(raw));
         candidate = candidate.substring(start, end + 1);
         return candidate.replaceAll(",\\s*([}\\]])", "$1");
     }
@@ -964,14 +958,14 @@ final class BuilderService {
     private record Placement(BlockPos pos, BlockState state) { }
     private record Change(BlockPos pos, BlockState previous) { }
     private record Resolved(BlockPos pos, BlockState state, String idText) { }
-    private record CatalogEntry(Block block, String id, String name, int score, List<String> categories) { }
+    private record CatalogEntry(Block block, String id, String name, int score) { }
     private record DesignZone(String name, String purpose, BlockPos from, BlockPos to) { }
     private record BuildPlan(List<Placement> placements, List<BlockPos> clears, String summary,
                              List<BlockPos> entrances, List<DesignZone> zones, String source) { }
     private record BuildContext(JsonObject payload, long fingerprint, List<BlockPos> anchors,
                                 List<BlockPos> protectedPositions, String dimension) { }
 
-    /** Семантическая ошибка плана: retry-loop отправляет её текст Codex как feedback. */
+    /** Семантическая ошибка плана: retry-loop отправляет её текст модели как feedback. */
     private static final class ValidationException extends RuntimeException {
         private final String excerpt;
 

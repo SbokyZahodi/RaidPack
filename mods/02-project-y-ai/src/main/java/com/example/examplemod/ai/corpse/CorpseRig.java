@@ -50,6 +50,7 @@ public final class CorpseRig {
     private final Vector3f[] parentAnchor;
     private final Quaternionf[] restRelative;
     private final boolean[][] selfPairs;
+    private final float toppleStrength;
     private final Vector3f a = new Vector3f(), b = new Vector3f(), n = new Vector3f(), r = new Vector3f();
     private final Vector3f torque = new Vector3f(), inertia = new Vector3f(), impulse = new Vector3f();
     private final Vector3f point = new Vector3f(), before = new Vector3f(), correction = new Vector3f();
@@ -65,14 +66,18 @@ public final class CorpseRig {
     public CorpseRig(CorpseSkeleton skeleton, float scale, float yaw, Vector3f velocity) {
         this.skeleton = skeleton;
         this.scale = scale;
+        // NPCs use a predictable prone fall. Mutants keep the more physical
+        // impulse-driven topple that was tuned for their different skeletons.
+        toppleStrength = skeleton == CorpseSkeleton.NPC ? .65F : .1F;
         bodies = new Body[skeleton.bones.length];
         parentAnchor = new Vector3f[bodies.length];
         restRelative = new Quaternionf[bodies.length];
         selfPairs = new boolean[bodies.length][bodies.length];
-        // Dead bodies cannot keep their balance: a kill without a real fling
-        // still gets enough sideways push to leave the standing equilibrium.
+        // Dead bodies cannot keep their balance. NPCs deliberately start with
+        // no horizontal fling so every body falls into the same prone pose;
+        // mutant callers may still provide their own death impulse.
         Vector3f fling = new Vector3f(velocity);
-        if (fling.x * fling.x + fling.z * fling.z < 1F) {
+        if (skeleton != CorpseSkeleton.NPC && fling.x * fling.x + fling.z * fling.z < 1F) {
             fling.x += Math.cos(yaw + .9F) * 1.7F;
             fling.z += Math.sin(yaw + .9F) * 1.7F;
         }
@@ -235,7 +240,7 @@ public final class CorpseRig {
                 n.set(rootFwd).rotate(bodies[rootBody].rotation);
                 if (n.y * n.y > 1 - 1e-6F) n.set(1, 0, 0);
                 else { n.y = 0; n.normalize(); }
-                bodies[rootBody].omega.add(-n.z * .1F, 0, n.x * .1F);
+                bodies[rootBody].omega.add(-n.z * toppleStrength, 0, n.x * toppleStrength);
             }
         }
         // Rest is an average: less than about one centimetre of surface motion

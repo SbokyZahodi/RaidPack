@@ -15,6 +15,9 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Administrative inspection and test commands for the prototype PDA data. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class PdaCommands {
@@ -33,8 +36,7 @@ public final class PdaCommands {
                                 .then(Commands.literal("start")
                                         .then(Commands.argument("id", StringArgumentType.word())
                                                 .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                                                        ProjectYPdaCatalog.TASKS.stream()
-                                                                .map(ProjectYPdaCatalog.Task::id), builder))
+                                                        offerAndActiveIds(context.getSource()), builder))
                                                 .executes(PdaCommands::startTask)))
                                 .then(Commands.literal("abandon")
                                         .executes(PdaCommands::abandonTask))
@@ -50,9 +52,14 @@ public final class PdaCommands {
                                         .requires(source -> source.hasPermission(2))
                                         .then(Commands.argument("id", StringArgumentType.word())
                                                 .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                                                        ProjectYPdaCatalog.TASKS.stream()
-                                                                .map(ProjectYPdaCatalog.Task::id), builder))
-                                                .executes(PdaCommands::completeTask)))))
+                                                        offerAndActiveIds(context.getSource()), builder))
+                                                .executes(PdaCommands::completeTask)))
+                                .then(Commands.literal("board")
+                                        .then(Commands.literal("list")
+                                                .executes(PdaCommands::boardList))
+                                        .then(Commands.literal("refresh")
+                                                .requires(source -> source.hasPermission(2))
+                                                .executes(PdaCommands::boardRefresh)))))
                 .then(Commands.literal("notification")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("text", StringArgumentType.greedyString())
@@ -96,6 +103,20 @@ public final class PdaCommands {
         return 1;
     }
 
+    private static Iterable<String> offerAndActiveIds(CommandSourceStack source) {
+        List<String> ids = new ArrayList<>(ProjectYPdaCatalog.TASKS.stream()
+                .map(ProjectYPdaCatalog.Task::id).toList());
+        if (source.getEntity() instanceof ServerPlayer player) {
+            for (ProjectYOfferBoard.Offer offer : ProjectYOfferBoard.offers(player)) {
+                ids.add(offer.id());
+            }
+            for (ProjectYQuestDirector.Snapshot snapshot : ProjectYQuestDirector.snapshots(player)) {
+                ids.add(snapshot.activeTaskId());
+            }
+        }
+        return ids;
+    }
+
     private static int taskStatus(CommandContext<CommandSourceStack> context)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
@@ -110,13 +131,66 @@ public final class PdaCommands {
                     "[Project Y] Активных заданий нет."), false);
         } else {
             for (ProjectYQuestDirector.Snapshot snapshot : snapshots) {
+                String trader = snapshot.traderIndex() < 0 ? "?"
+                        : ProjectYPdaCatalog.TRADERS.get(snapshot.traderIndex()).id();
                 context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] " + snapshot.activeTaskId() + ": "
+                        "[Project Y] " + snapshot.activeTaskId() + " [" + snapshot.type()
+                                + " от " + trader + "]: "
                                 + snapshot.progress() + "/" + snapshot.required()
                                 + (snapshot.targetId().isBlank() ? "" : " @ " + snapshot.targetId())), false);
             }
         }
+        return boardList(context);
+    }
+
+    private static int boardList(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        var offers = ProjectYOfferBoard.offers(player);
+        long left = Math.max(0L, ProjectYOfferBoard.nextRotationAt(player) - System.currentTimeMillis());
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Доска офферов (" + offers.size() + "), обновление через "
+                        + (left / 60_000L) + " мин " + ((left / 1_000L) % 60L) + " с:")
+                .withStyle(ChatFormatting.GOLD), false);
+        if (offers.isEmpty()) {
+            context.getSource().sendSuccess(() -> Component.literal(
+                    "[Project Y] Офферов нет — дождитесь ротации."), false);
+        }
+        for (ProjectYOfferBoard.Offer offer : offers) {
+            String traderId = ProjectYPdaCatalog.TRADERS.get(offer.traderIndex()).id();
+            int preview = OfferEconomy.moneyFor(offer.baseMoney(),
+                    ProjectYReputation.get(player, offer.traderIndex()));
+            net.minecraft.network.chat.MutableComponent line = Component.literal(
+                    "- " + offer.id() + " [" + offer.type() + ", тир " + offer.tier()
+                            + ", " + traderId + "]: +" + offer.repReward()
+                            + " реп, ~" + preview + " ₽");
+            if (!offer.items().isEmpty()) {
+                line.append(Component.literal(", предметы: "));
+                boolean firstItem = true;
+                for (QuestRewardTable.RewardItem item : offer.items()) {
+                    if (!firstItem) {
+                        line.append(Component.literal(", "));
+                    }
+                    firstItem = false;
+                    line.append(QuestRewardTable.displayName(item.catalogId()));
+                    if (item.count() > 1) {
+                        line.append(Component.literal(" ×" + item.count()));
+                    }
+                }
+            }
+            context.getSource().sendSuccess(() -> line, false);
+        }
         return 1;
+    }
+
+    private static int boardRefresh(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        ProjectYOfferBoard.forceRefresh(player);
+        ProjectYReputation.sync(player);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Доска офферов перетасована принудительно."), false);
+        return boardList(context);
     }
 
     private static int resetTasks(CommandContext<CommandSourceStack> context)

@@ -55,6 +55,7 @@ public final class ZoneCommands {
                         .then(Commands.literal("wand").executes(ZoneCommands::giveWand))
                         .then(Commands.literal("editor").executes(ZoneCommands::openEditor))
                         .then(Commands.literal("import").executes(ZoneCommands::importSidecar))
+                        .then(Commands.literal("sync").executes(ZoneCommands::syncSidecar))
                         .then(Commands.literal("create")
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .then(Commands.argument("type", StringArgumentType.word())
@@ -91,6 +92,140 @@ public final class ZoneCommands {
     }
 
     private static int importSidecar(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return applySidecar(context, false);
+    }
+
+    /**
+     * Mirrors the world's zone store to project_y_zones.json: imports and
+     * updates every object from the file and deletes regions, points and
+     * markers that are no longer present in the file.
+     */
+    private static int syncSidecar(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return applySidecar(context, true);
+    }
+
+    /** Parsed snapshot of the world-sidecar zone file. */
+    private static final class SidecarData {
+        final List<ZoneRegion> regions = new ArrayList<>();
+        final List<ZonePoint> points = new ArrayList<>();
+        final List<ZoneMarker> markers = new ArrayList<>();
+        /** Raw ids of every well-formed object, used as the keep-set for sync. */
+        final Set<String> regionIds = new HashSet<>();
+        final Set<String> pointIds = new HashSet<>();
+        final Set<String> markerIds = new HashSet<>();
+        int skipped;
+    }
+
+    private static SidecarData parseSidecar(Path source) throws java.io.IOException {
+        SidecarData data = new SidecarData();
+        JsonObject root = JsonParser.parseString(Files.readString(source)).getAsJsonObject();
+        JsonArray objects = root.has("objects") && root.get("objects").isJsonArray()
+                ? root.getAsJsonArray("objects") : new JsonArray();
+        for (JsonElement element : objects) {
+            try {
+                JsonObject object = element.getAsJsonObject();
+                String kind = object.get("kind").getAsString().toLowerCase(Locale.ROOT);
+                String id = normalize(String.valueOf(object.get("id").getAsString()));
+                String type = normalize(String.valueOf(object.get("type").getAsString()));
+                String dimension = object.has("dimensionId")
+                        ? object.get("dimensionId").getAsString() : "minecraft:overworld";
+                if (!ID_PATTERN.matcher(id).matches() || !ID_PATTERN.matcher(type).matches()) {
+                    throw new IllegalArgumentException("invalid id or type");
+                }
+                switch (kind) {
+                    case "region" -> {
+                        data.regionIds.add(id);
+                        String shape = object.has("shape")
+                        ? object.get("shape").getAsString().toLowerCase(Locale.ROOT) : "box";
+                        if ("polygon".equals(shape)) {
+                            List<BlockPos> polygon = readJsonPolygon(object.getAsJsonArray("points"));
+                            if (object.has("min") && object.has("max")) {
+                                data.regions.add(ZoneRegion.polygon(id, type, dimension,
+                                        readJsonPosition(object.getAsJsonObject("min")),
+                                        readJsonPosition(object.getAsJsonObject("max")), polygon));
+                            } else {
+                                data.regions.add(ZoneRegion.polygon(id, type, dimension, polygon));
+                            }
+                        } else if ("chunks".equals(shape)) {
+                            BlockPos min = readJsonPosition(object.getAsJsonObject("min"));
+                            BlockPos max = readJsonPosition(object.getAsJsonObject("max"));
+                            Set<Long> chunks = new HashSet<>();
+                            if (object.has("chunks") && object.get("chunks").isJsonArray()) {
+                                for (JsonElement chunk : object.getAsJsonArray("chunks")) {
+                                    chunks.add(Long.parseLong(chunk.getAsString()));
+                                }
+                            }
+                            if (chunks.isEmpty()) throw new IllegalArgumentException("empty chunk region");
+                            data.regions.add(ZoneRegion.chunks(id, type, dimension, min, max, chunks));
+                        } else {
+                            BlockPos min = readJsonPosition(object.getAsJsonObject("min"));
+                            BlockPos max = readJsonPosition(object.getAsJsonObject("max"));
+                            data.regions.add(new ZoneRegion(id, type, dimension, min, max));
+                        }
+                    }
+                    case "point" -> {
+                        data.pointIds.add(id);
+                        BlockPos position = readJsonPosition(object.getAsJsonObject("position"));
+                        int radius = object.has("radius") ? Math.max(0, object.get("radius").getAsInt()) : 0;
+                        data.points.add(new ZonePoint(id, type, dimension, position, radius));
+                    }
+                    case "marker" -> {
+                        data.markerIds.add(id);
+                        BlockPos position = readJsonPosition(object.getAsJsonObject("position"));
+                        String label = object.has("label") ? object.get("label").getAsString() : id;
+                        data.markers.add(new ZoneMarker(id, type, label, dimension, position));
+                    }
+                    default -> throw new IllegalArgumentException("unknown kind");
+                }
+            } catch (RuntimeException exception) {
+                data.skipped++;
+            }
+        }
+        return data;
+    }
+
+    /**
+     * Imports the bundled world sidecar during character-save bootstrap.
+     * This is deliberately server-side and does not require a command source,
+     * so a freshly created character is playable before the first operator
+     * command is entered.
+     */
+    public static int importFromWorld(ServerLevel level, boolean removeStale)
+            throws java.io.IOException {
+        Path source = level.getServer().getWorldPath(LevelResource.ROOT)
+                .resolve("project_y_zones.json");
+        if (!Files.isRegularFile(source)) {
+            throw new java.io.IOException("Файл project_y_zones.json не найден в папке мира.");
+        }
+
+        SidecarData data = parseSidecar(source);
+        ZoneRegionStore regions = ZoneRegionStore.get(level);
+        ZoneAnnotationStore annotations = ZoneAnnotationStore.get(level);
+        for (ZoneRegion region : data.regions) {
+            regions.put(region);
+        }
+        for (ZonePoint point : data.points) {
+            annotations.put(point);
+        }
+        for (ZoneMarker marker : data.markers) {
+            annotations.put(marker);
+        }
+        if (removeStale) {
+            regions.removeExcept(data.regionIds);
+            annotations.removePointsExcept(data.pointIds);
+            annotations.removeMarkersExcept(data.markerIds);
+        }
+        ZoneRegionSync.broadcast(level.getServer());
+        return data.regions.size() + data.points.size() + data.markers.size();
+    }
+
+    /**
+     * Applies the sidecar file to the world stores. With {@code removeStale}
+     * it also deletes regions, points and markers whose ids are missing from
+     * the file, making the world an exact mirror of the JSON.
+     */
+    private static int applySidecar(CommandContext<CommandSourceStack> context, boolean removeStale)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
         Path source = player.getServer().getWorldPath(LevelResource.ROOT).resolve("project_y_zones.json");
         if (!Files.isRegularFile(source)) {
@@ -99,79 +234,76 @@ public final class ZoneCommands {
             return 0;
         }
 
-        int imported = 0;
-        int skipped = 0;
+        SidecarData data;
         try {
-            JsonObject root = JsonParser.parseString(Files.readString(source)).getAsJsonObject();
-            JsonArray objects = root.has("objects") && root.get("objects").isJsonArray()
-                    ? root.getAsJsonArray("objects") : new JsonArray();
-            ZoneRegionStore regions = ZoneRegionStore.get(player.serverLevel());
-            ZoneAnnotationStore annotations = ZoneAnnotationStore.get(player.serverLevel());
-            for (JsonElement element : objects) {
-                try {
-                    JsonObject object = element.getAsJsonObject();
-                    String kind = object.get("kind").getAsString().toLowerCase(Locale.ROOT);
-                    String id = normalize(String.valueOf(object.get("id").getAsString()));
-                    String type = normalize(String.valueOf(object.get("type").getAsString()));
-                    String dimension = object.has("dimensionId")
-                            ? object.get("dimensionId").getAsString() : "minecraft:overworld";
-                    if (!ID_PATTERN.matcher(id).matches() || !ID_PATTERN.matcher(type).matches()) {
-                        throw new IllegalArgumentException("invalid id or type");
-                    }
-                    switch (kind) {
-                        case "region" -> {
-                            String shape = object.has("shape")
-                                    ? object.get("shape").getAsString().toLowerCase(Locale.ROOT) : "box";
-                            if ("polygon".equals(shape)) {
-                                List<BlockPos> polygon = readJsonPolygon(object.getAsJsonArray("points"));
-                                regions.put(ZoneRegion.polygon(id, type, dimension, polygon));
-                            } else if ("chunks".equals(shape)) {
-                                BlockPos min = readJsonPosition(object.getAsJsonObject("min"));
-                                BlockPos max = readJsonPosition(object.getAsJsonObject("max"));
-                                Set<Long> chunks = new HashSet<>();
-                                if (object.has("chunks") && object.get("chunks").isJsonArray()) {
-                                    for (JsonElement chunk : object.getAsJsonArray("chunks")) {
-                                        chunks.add(Long.parseLong(chunk.getAsString()));
-                                    }
-                                }
-                                if (chunks.isEmpty()) throw new IllegalArgumentException("empty chunk region");
-                                regions.put(ZoneRegion.chunks(id, type, dimension, min, max, chunks));
-                            } else {
-                                BlockPos min = readJsonPosition(object.getAsJsonObject("min"));
-                                BlockPos max = readJsonPosition(object.getAsJsonObject("max"));
-                                regions.put(new ZoneRegion(id, type, dimension, min, max));
-                            }
-                            imported++;
-                        }
-                        case "point" -> {
-                            BlockPos position = readJsonPosition(object.getAsJsonObject("position"));
-                            int radius = object.has("radius") ? Math.max(0, object.get("radius").getAsInt()) : 0;
-                            annotations.put(new ZonePoint(id, type, dimension, position, radius));
-                            imported++;
-                        }
-                        case "marker" -> {
-                            BlockPos position = readJsonPosition(object.getAsJsonObject("position"));
-                            String label = object.has("label") ? object.get("label").getAsString() : id;
-                            annotations.put(new ZoneMarker(id, type, label, dimension, position));
-                            imported++;
-                        }
-                        default -> throw new IllegalArgumentException("unknown kind");
-                    }
-                } catch (RuntimeException exception) {
-                    skipped++;
-                }
-            }
-            ZoneRegionSync.broadcast(player.getServer());
-            int importedCount = imported;
-            int skippedCount = skipped;
-            context.getSource().sendSuccess(() -> Component.literal(
-                    "Импортировано объектов: " + importedCount + ", пропущено: " + skippedCount), true);
-            return imported;
+            data = parseSidecar(source);
         } catch (Exception exception) {
             context.getSource().sendFailure(Component.literal(
                     "Не удалось прочитать project_y_zones.json: " + exception.getMessage()));
             return 0;
         }
+
+        ZoneRegionStore regions = ZoneRegionStore.get(player.serverLevel());
+        ZoneAnnotationStore annotations = ZoneAnnotationStore.get(player.serverLevel());
+        for (ZoneRegion region : data.regions) {
+            regions.put(region);
+        }
+        for (ZonePoint point : data.points) {
+            annotations.put(point);
+        }
+        for (ZoneMarker marker : data.markers) {
+            annotations.put(marker);
+        }
+
+        List<String> removedRegions = List.of();
+        List<String> removedPoints = List.of();
+        List<String> removedMarkers = List.of();
+        if (removeStale) {
+            removedRegions = regions.removeExcept(data.regionIds);
+            removedPoints = annotations.removePointsExcept(data.pointIds);
+            removedMarkers = annotations.removeMarkersExcept(data.markerIds);
+        }
+        ZoneRegionSync.broadcast(player.getServer());
+
+        int regionCount = data.regions.size();
+        int pointCount = data.points.size();
+        int markerCount = data.markers.size();
+        int skippedCount = data.skipped;
+        if (removeStale) {
+            final List<String> staleRegions = removedRegions;
+            final List<String> stalePoints = removedPoints;
+            final List<String> staleMarkers = removedMarkers;
+            final int staleRegionCount = removedRegions.size();
+            final int stalePointCount = removedPoints.size();
+            final int staleMarkerCount = removedMarkers.size();
+            context.getSource().sendSuccess(() -> Component.literal(
+                    "[Project Y] Синхронизация с project_y_zones.json завершена: регионов "
+                            + regionCount + " (удалено " + staleRegionCount
+                            + "), точек " + pointCount + " (удалено " + stalePointCount
+                            + "), меток " + markerCount + " (удалено " + staleMarkerCount
+                            + "), пропущено битых записей: " + skippedCount)
+                    .withStyle(ChatFormatting.GREEN), true);
+            reportRemoved(context, "регионов", staleRegions);
+            reportRemoved(context, "точек", stalePoints);
+            reportRemoved(context, "меток", staleMarkers);
+        } else {
+            int imported = regionCount + pointCount + markerCount;
+            context.getSource().sendSuccess(() -> Component.literal(
+                    "Импортировано объектов: " + imported + ", пропущено: " + skippedCount), true);
+        }
+        return regionCount + pointCount + markerCount;
+    }
+
+    private static void reportRemoved(CommandContext<CommandSourceStack> context,
+                                      String what, List<String> removed) {
+        if (removed.isEmpty()) {
+            return;
+        }
+        int shown = Math.min(removed.size(), 12);
+        String preview = String.join(", ", removed.subList(0, shown))
+                + (removed.size() > shown ? " … и ещё " + (removed.size() - shown) : "");
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Удалено " + what + ": " + preview), false);
     }
 
     private static BlockPos readJsonPosition(JsonObject object) {

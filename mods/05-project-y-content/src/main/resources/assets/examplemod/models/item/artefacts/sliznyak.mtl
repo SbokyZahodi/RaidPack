@@ -1,0 +1,7 @@
+newmtl z
+map_Kd examplemod:models/artefacts/sliznyak__z
+Kd 1.000000 1.000000 1.000000
+
+newmtl Material
+map_Kd examplemod:models/artefacts/sliznyak__material
+Kd 1.000000 1.000000 1.000000

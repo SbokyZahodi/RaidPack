@@ -1,6 +1,8 @@
 package com.example.examplemod.anomalies;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.infection.InfectionType;
+import com.example.examplemod.infection.PlayerInfections;
 import com.example.examplemod.network.AnomalyTriggerPacket;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.region.ZoneRegion;
@@ -28,18 +30,21 @@ import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Server-side anomaly simulation. Anomaly fields reuse Core regions with the
- * type {@code anomaly} (optionally {@code anomaly_<id>}); the manager scans
- * levels on a fixed interval and drives each field through its discharge
- * cycle: traps arm with a visible warning (WINDUP) before they strike, auras
- * press continuously and discharge periodically while occupied.
+ * type {@code anomaly} (optionally {@code anomaly_<id>}); an
+ * {@code anomaly_zone_<id>} region also exposes its whole footprint. The
+ * manager scans levels on a fixed interval and drives each field through its
+ * discharge cycle: traps arm with a visible warning (WINDUP) before they
+ * strike, auras press continuously and discharge periodically while occupied.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AnomalyManager {
@@ -53,6 +58,12 @@ public final class AnomalyManager {
     /** Light-block positions placed over electra fields, keyed like field states. */
     private static final Map<String, BlockPos> FIELD_LIGHTS = new HashMap<>();
     private static long tickCounter;
+    /**
+     * Blowout surge, driven by the zone blowout director: while a blowout
+     * warning/strike runs, anomaly cooldowns tick twice as fast, so the Zone
+     * reads as agitated. Pure presentation pressure — no damage retuning.
+     */
+    private static volatile boolean blowoutSurge;
 
     private AnomalyManager() {
     }
@@ -63,7 +74,8 @@ public final class AnomalyManager {
             return;
         }
         tickCounter++;
-        if (tickCounter % SCAN_INTERVAL != 0 || !(event.level instanceof ServerLevel level)) {
+        if (!(event.level instanceof ServerLevel level)
+                || level.getGameTime() % SCAN_INTERVAL != 0) {
             return;
         }
         scanLevel(level);
@@ -88,21 +100,73 @@ public final class AnomalyManager {
         return dimensionId + "\n" + regionId;
     }
 
+    /** Called by the blowout director: agitate (or calm) every anomaly field. */
+    public static void setBlowoutSurge(boolean active) {
+        blowoutSurge = active;
+    }
+
+    /** Cooldown step, doubled while a blowout agitates the Zone. */
+    private static int cooldownStep() {
+        return blowoutSurge ? SCAN_INTERVAL * 2 : SCAN_INTERVAL;
+    }
+
+    /**
+     * Short warning burst played when a zone spawner brings a new field into
+     * the world: sells the "anomaly migration" moment without being loud.
+     */
+    public static void announceFieldAppearance(ServerLevel level, AnomalyInstance instance) {
+        broadcastTrigger(level, instance, instance.center(), true);
+    }
+
     private static void scanLevel(ServerLevel level) {
         String dimensionId = level.dimension().location().toString();
         Set<String> seen = new HashSet<>();
         Set<String> litSeen = new HashSet<>();
+        List<AnomalyInstance> instances = new ArrayList<>();
+        List<ZoneRegion> zones = new ArrayList<>();
         for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
+            if (!region.dimensionId().equals(dimensionId)) {
+                continue;
+            }
             AnomalyType type = AnomalyType.resolve(region.type(), region.id());
-            if (type == null || !region.dimensionId().equals(dimensionId)) {
+            if (type != null) {
+                instances.add(new AnomalyInstance(region, type));
                 continue;
             }
-            AnomalyInstance instance = new AnomalyInstance(region, type);
+            AnomalyType zoneType = AnomalyZoneSpawner.zoneAnomalyType(region.type());
+            if (zoneType != null) {
+                zones.add(region);
+            }
+        }
+        for (ZoneRegion zone : zones) {
+            instances.addAll(AnomalyZoneSpawner.tickZone(level, zone,
+                    AnomalyZoneSpawner.zoneAnomalyType(zone.type())));
+        }
+        Map<UUID, EnumMap<InfectionType, Integer>> exposures = new HashMap<>();
+        for (ZoneRegion zone : zones) {
+            AnomalyType type = AnomalyZoneSpawner.zoneAnomalyType(zone.type());
+            AnomalyInstance instance = new AnomalyInstance(zone, type);
+            // Authored anomaly zones are horizontal map footprints. Their
+            // polygon points are drawn on the ground plane, so a player
+            // standing on that ground is normally above the polygon's Y.
+            registerExposure(instance, zoneOccupants(level, instance, dimensionId), exposures);
+        }
+        Set<String> zoneIds = new HashSet<>();
+        for (ZoneRegion zone : zones) {
+            zoneIds.add(zone.id());
+        }
+        if (AnomalyZoneSpawner.pruneMissing(level, zoneIds)
+                | AnomalyZoneSpawner.pruneExpiredRaid(level)) {
+            AnomalyZoneSpawner.broadcast(level.getServer());
+        }
+        for (AnomalyInstance instance : instances) {
+            AnomalyType type = instance.type();
+            String regionId = instance.region().id();
             playAmbientSound(level, instance);
-            if (FIELD_STATES.size() >= MAX_FIELD_STATES && !FIELD_STATES.containsKey(fieldKey(dimensionId, region.id()))) {
+            if (FIELD_STATES.size() >= MAX_FIELD_STATES && !FIELD_STATES.containsKey(fieldKey(dimensionId, regionId))) {
                 continue;
             }
-            String fieldKey = fieldKey(dimensionId, region.id());
+            String fieldKey = fieldKey(dimensionId, regionId);
             AnomalyFieldState state = FIELD_STATES.computeIfAbsent(fieldKey, key -> new AnomalyFieldState());
             seen.add(fieldKey);
             if (type == AnomalyType.ELECTRA) {
@@ -117,8 +181,15 @@ public final class AnomalyManager {
                 if (FIELD_LIGHTS.containsKey(fieldKey)) {
                     litSeen.add(fieldKey);
                 }
+            } else if (type == AnomalyType.KISSEL) {
+                // Toxic glow: steady acid light over the pool so it reads at night.
+                updateFieldLight(level, fieldKey, instance, 1.0D, 12);
+                if (FIELD_LIGHTS.containsKey(fieldKey)) {
+                    litSeen.add(fieldKey);
+                }
             }
             List<LivingEntity> occupants = occupants(level, instance, dimensionId);
+            registerExposure(instance, occupants, exposures);
             applyPressure(level, instance, occupants);
             if (type.isAura()) {
                 tickAura(level, instance, state, occupants);
@@ -128,7 +199,8 @@ public final class AnomalyManager {
         }
         FIELD_STATES.keySet().removeIf(key -> !seen.contains(key)
                 && key.startsWith(dimensionId + "\n"));
-        // Remove light blocks of electra/lighter fields that vanished or changed type.
+        applyInfectionTick(level, exposures);
+        // Remove light blocks of electra/lighter/kissel fields that vanished or changed type.
         var lightIt = FIELD_LIGHTS.entrySet().iterator();
         while (lightIt.hasNext()) {
             var entry = lightIt.next();
@@ -157,6 +229,43 @@ public final class AnomalyManager {
             }
         }
         return inside;
+    }
+
+    /** Finds players in a full anomaly-zone footprint, independent of height. */
+    private static List<LivingEntity> zoneOccupants(ServerLevel level, AnomalyInstance instance,
+                                                     String dimensionId) {
+        List<LivingEntity> inside = new ArrayList<>();
+        for (ServerPlayer player : level.players()) {
+            if (player.isAlive() && !player.isSpectator()
+                    && instance.region().containsHorizontal(dimensionId, player.blockPosition())) {
+                inside.add(player);
+            }
+        }
+        return inside;
+    }
+
+    /** Adds one channel per player; overlapping same-channel fields do not double the dose. */
+    private static void registerExposure(AnomalyInstance instance, List<LivingEntity> occupants,
+                                         Map<UUID, EnumMap<InfectionType, Integer>> exposures) {
+        InfectionType channel = instance.type().infectionType();
+        if (channel == null || instance.type().infectionPerTick() <= 0) {
+            return;
+        }
+        for (LivingEntity entity : occupants) {
+            if (entity instanceof ServerPlayer player) {
+                exposures.computeIfAbsent(player.getUUID(), ignored ->
+                                new EnumMap<>(InfectionType.class))
+                        .merge(channel, instance.type().infectionPerTick(), Math::max);
+            }
+        }
+    }
+
+    private static void applyInfectionTick(ServerLevel level,
+                                            Map<UUID, EnumMap<InfectionType, Integer>> exposures) {
+        for (ServerPlayer player : level.players()) {
+            EnumMap<InfectionType, Integer> channels = exposures.get(player.getUUID());
+            PlayerInfections.passiveTick(player, channels, SCAN_INTERVAL);
+        }
     }
 
     /**
@@ -285,7 +394,7 @@ public final class AnomalyManager {
             discharge(level, instance, occupants);
             state.settle(instance.type().cooldownTicks());
         } else {
-            state.tickDown(SCAN_INTERVAL);
+            state.tickDown(cooldownStep());
         }
     }
 
@@ -305,7 +414,7 @@ public final class AnomalyManager {
             case WINDUP -> {
                 if (victims.isEmpty()) {
                     state.disarm();
-                } else if (state.tickDown(SCAN_INTERVAL)) {
+                } else if (state.tickDown(cooldownStep())) {
                     List<LivingEntity> stillInside = instance.type() == AnomalyType.ELECTRA
                             ? occupants : victims(instance, occupants);
                     if (stillInside.isEmpty()) {
@@ -317,7 +426,7 @@ public final class AnomalyManager {
                 }
             }
             case COOLDOWN -> {
-                if (state.tickDown(SCAN_INTERVAL)) {
+                if (state.tickDown(cooldownStep())) {
                     state.disarm();
                 }
             }
@@ -445,8 +554,7 @@ public final class AnomalyManager {
     }
 
     /** Discharge damage fades to half at the field edge. */
-    private static float falloffDamage(AnomalyInstance instance, LivingEntity victim) {
-        Vec3 center = instance.center();
+    private static float falloffDamage(AnomalyInstance instance, LivingEntity victim) {        Vec3 center = instance.center();
         double dx = victim.getX() - center.x;
         double dz = victim.getZ() - center.z;
         double range = Math.max(1.0D, instance.horizontalSize());
@@ -522,8 +630,10 @@ public final class AnomalyManager {
             case ELECTRA -> {
                 // Pure geometry effect: bolts are procedural meshes, no sprite particles.
             }
-            case KISSEL ->
-                    burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 4 : 14, 1.0D, 0.6D, 1.0D, 0.05D);
+            case KISSEL -> {
+                burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 4 : 14, 1.0D, 0.6D, 1.0D, 0.05D);
+                burst(level, AnomalyParticles.TOXIC, x, y, z, windup ? 4 : 16, 1.2D, 0.7D, 1.2D, 0.05D);
+            }
             case CAROUSEL ->
                     burst(level, AnomalyParticles.DUST, x, y, z, windup ? 8 : 24, 0.8D, 0.4D, 0.8D, 0.1D);
             case TRAMPOLINE ->

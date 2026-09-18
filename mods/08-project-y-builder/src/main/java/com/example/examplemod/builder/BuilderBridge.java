@@ -8,9 +8,14 @@ import java.net.URI;
 import java.net.http.*;
 import java.nio.file.*;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.UUID;
 
-/** Each server session owns its bridge; an ephemeral port prevents stale bridge reuse. */
+/**
+ * Each server session owns its bridge; an ephemeral port prevents stale bridge reuse.
+ * Backend is selected by PROJECT_Y_BUILDER_BACKEND: `opencode` (default, DeepSeek 4.1
+ * Flash via the OpenCode CLI) or `codex` (local Codex CLI).
+ */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class BuilderBridge {
     private static Process process;
@@ -21,17 +26,21 @@ public final class BuilderBridge {
     private static synchronized void start() throws Exception {
         if (process != null && process.isAlive() && endpoint != null) return;
         stop();
+        String backend = System.getenv("PROJECT_Y_BUILDER_BACKEND");
+        if (backend == null || backend.isBlank()) backend = "opencode";
+        backend = backend.trim().toLowerCase(Locale.ROOT);
+        if (!backend.equals("opencode") && !backend.equals("codex"))
+            throw new IllegalStateException("Unknown PROJECT_Y_BUILDER_BACKEND: " + backend + " (expected opencode or codex)");
+        boolean codex = backend.equals("codex");
         Path directory = Path.of(System.getProperty("user.dir"), "config", "project-y-builder");
         Files.createDirectories(directory);
-        Path script = directory.resolve("codex-bridge.mjs");
-        try (var input = BuilderBridge.class.getResourceAsStream("/codex-bridge.mjs")) {
-            if (input == null) throw new IllegalStateException("Missing bridge resource");
-            Files.copy(input, script, StandardCopyOption.REPLACE_EXISTING);
-        }
-        Path schema = directory.resolve("plan-schema.json");
-        try (var input = BuilderBridge.class.getResourceAsStream("/plan-schema.json")) {
-            if (input == null) throw new IllegalStateException("Missing plan schema resource");
-            Files.copy(input, schema, StandardCopyOption.REPLACE_EXISTING);
+        Path script = directory.resolve(codex ? "codex-bridge.mjs" : "opencode-bridge.mjs");
+        copyResource(codex ? "/codex-bridge.mjs" : "/opencode-bridge.mjs", script);
+        // Схема используется Codex (--output-schema); OpenCode валидирует план без неё.
+        copyResource("/plan-schema.json", directory.resolve("plan-schema.json"));
+        if (!codex) {
+            // Bridge-scoped конфиг: модель DeepSeek 4.1 Flash и запрет инструментов.
+            copyResource("/builder-opencode.json", directory.resolve("opencode.json"));
         }
         token = UUID.randomUUID().toString();
         ProcessBuilder builder = new ProcessBuilder("node", script.toString()).directory(directory.toFile());
@@ -53,6 +62,13 @@ public final class BuilderBridge {
             if (port < 1 || port > 65535) throw new IllegalStateException("Invalid bridge port");
             endpoint = URI.create("http://127.0.0.1:" + port + "/build");
         } catch (Exception error) { stop(); throw error; }
+    }
+
+    private static void copyResource(String resource, Path target) throws Exception {
+        try (var input = BuilderBridge.class.getResourceAsStream(resource)) {
+            if (input == null) throw new IllegalStateException("Missing bridge resource: " + resource);
+            Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     static String ask(String payload) {

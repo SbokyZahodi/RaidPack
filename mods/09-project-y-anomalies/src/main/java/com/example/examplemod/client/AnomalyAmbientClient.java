@@ -67,8 +67,16 @@ public final class AnomalyAmbientClient {
                 yield 0;
             }
             case KISSEL -> {
-                mote(minecraft, AnomalyParticles.GLOW, x, y, z, 0.0D, 0.015D, 0.0D);
-                yield 1;
+                // Toxic fumes: low acid glow drifting up plus a rising vapour wisp.
+                mote(minecraft, AnomalyParticles.GLOW, x, y, z, 0.0D, 0.045D, 0.0D);
+                mote(minecraft, AnomalyParticles.GLOW, x, y + 0.15D, z,
+                        (minecraft.level.random.nextDouble() - 0.5D) * 0.02D, 0.06D,
+                        (minecraft.level.random.nextDouble() - 0.5D) * 0.02D);
+                mote(minecraft, AnomalyParticles.STEAM, x, y + 0.1D, z,
+                        Math.sin(angle) * 0.008, 0.07, Math.cos(angle) * 0.008);
+                mote(minecraft, AnomalyParticles.TOXIC, x, y + 0.15D, z,
+                        Math.sin(angle) * 0.008, 0.055, Math.cos(angle) * 0.008);
+                yield 4;
             }
             case CAROUSEL -> {
                 // Dense debris stream on the rim band, spiralling inward.

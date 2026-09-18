@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "dimension": "minecraft:overworld",
-  "maxActive": 16,
+  "maxActive": 64,
   "maxGroupsPerTick": 2,
   "activationRadius": 112,
   "releaseRadius": 288,
@@ -38,14 +38,54 @@
       "template": "mutant_dog",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.15,
-      "size": 3
+      "sizeMin": 3,
+      "sizeMax": 8
     },
     {
-      "id": "pack_boars",
-      "template": "mutant_boar",
+      "id": "pack_flesh",
+      "template": "mutant_flesh",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
-      "size": 2
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "pack_cats",
+      "template": "mutant_cat",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.13,
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "pack_pseudodogs",
+      "template": "mutant_pseudodog",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "pack_tushkans",
+      "template": "mutant_tushkan",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.16,
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "lone_pseudogigant",
+      "template": "mutant_pseudogigant",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.05,
+      "size": 1
+    },
+    {
+      "id": "lone_chimera",
+      "template": "mutant_chimera",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.07,
+      "size": 1
     }
   ]
 }

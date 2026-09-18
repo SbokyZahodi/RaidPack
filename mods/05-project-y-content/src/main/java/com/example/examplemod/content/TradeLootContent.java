@@ -41,6 +41,37 @@ public final class TradeLootContent {
 
     private static List<Entry> entries = List.of();
 
+    /**
+     * Technical junk for toolboxes and spare-part crates: wiring, power,
+     * fasteners and field electronics. Pure id sets so loot grouping stays
+     * testable without Forge registries.
+     */
+    private static final java.util.Set<String> TECH_IDS = java.util.Set.of(
+            "copper_wire", "battery_pack", "electrical_tape", "spark_plug",
+            "precision_screwdriver_set", "army_radio_tube", "optical_lens_set",
+            "pocket_dosimeter", "encrypted_flash_drive");
+
+    /** Optic-flavoured junk for weapon crates (lenses, tubes, night optics). */
+    private static final java.util.Set<String> WEAPON_JUNK_IDS = java.util.Set.of(
+            "optical_lens_set", "army_radio_tube", "prototype_night_optics",
+            "precision_screwdriver_set", "electrical_tape");
+
+    /** Medical-flavoured junk for medical crates: dosimeter and sewing kit. */
+    private static final java.util.Set<String> MEDICAL_JUNK_IDS = java.util.Set.of(
+            "pocket_dosimeter", "sewing_kit", "optical_lens_set");
+
+    /** High-price valuables for safes: cases, recorders, sealed research goods. */
+    private static final java.util.Set<String> VALUABLE_IDS = java.util.Set.of(
+            "silver_cigarette_case", "encrypted_flash_drive",
+            "flight_recorder_module", "prototype_night_optics",
+            "sealed_research_container", "optical_lens_set", "pocket_dosimeter");
+
+    /** Cheap everyday items for backpacks, suitcases and generic crates. */
+    private static final java.util.Set<String> COMMON_JUNK_IDS = java.util.Set.of(
+            "copper_wire", "battery_pack", "lighter", "electrical_tape",
+            "spark_plug", "precision_screwdriver_set", "cigarettes",
+            "wristwatch", "sewing_kit", "brass_door_handle");
+
     private TradeLootContent() {
     }
 
@@ -73,8 +104,41 @@ public final class TradeLootContent {
 
     /** Weighted roll: common 120, uncommon 20 and rare 3 tickets. */
     public static ItemStack randomLoot(RandomSource random) {
-        int totalWeight = DEFINITIONS.stream().mapToInt(Definition::weight).sum();
-        Definition selected = definitionForTicket(random.nextInt(totalWeight));
+        return randomFrom(DEFINITIONS, random);
+    }
+
+    /** Weighted roll limited to toolbox-grade technical junk. */
+    public static ItemStack randomTechLoot(RandomSource random) {
+        return randomFrom(filterDefinitions(TECH_IDS), random);
+    }
+
+    /** Weighted roll limited to optic-flavoured weapon-crate junk. */
+    public static ItemStack randomWeaponJunkLoot(RandomSource random) {
+        return randomFrom(filterDefinitions(WEAPON_JUNK_IDS), random);
+    }
+
+    /** Weighted roll limited to medical-flavoured junk. */
+    public static ItemStack randomMedicalJunkLoot(RandomSource random) {
+        return randomFrom(filterDefinitions(MEDICAL_JUNK_IDS), random);
+    }
+
+    /** Weighted roll limited to high-price safe valuables. */
+    public static ItemStack randomValuableLoot(RandomSource random) {
+        return randomFrom(filterDefinitions(VALUABLE_IDS), random);
+    }
+
+    /** Weighted roll limited to cheap everyday items. */
+    public static ItemStack randomCommonLoot(RandomSource random) {
+        return randomFrom(filterDefinitions(COMMON_JUNK_IDS), random);
+    }
+
+    private static ItemStack randomFrom(List<Definition> pool, RandomSource random) {
+        if (pool.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        int totalWeight = pool.stream().mapToInt(Definition::weight).sum();
+        int ticket = random.nextInt(totalWeight);
+        Definition selected = definitionForTicket(pool, ticket);
         for (Entry entry : entries) {
             if (entry.definition() == selected) {
                 return new ItemStack(entry.item().get());
@@ -83,8 +147,42 @@ public final class TradeLootContent {
         return ItemStack.EMPTY;
     }
 
-    static Definition definitionForTicket(int ticket) {
+    static List<Definition> filterDefinitions(java.util.Set<String> ids) {
+        List<Definition> filtered = new ArrayList<>();
         for (Definition definition : DEFINITIONS) {
+            if (ids.contains(definition.id())) {
+                filtered.add(definition);
+            }
+        }
+        return Collections.unmodifiableList(filtered);
+    }
+
+    static java.util.Set<String> techIds() {
+        return TECH_IDS;
+    }
+
+    static java.util.Set<String> weaponJunkIds() {
+        return WEAPON_JUNK_IDS;
+    }
+
+    static java.util.Set<String> medicalJunkIds() {
+        return MEDICAL_JUNK_IDS;
+    }
+
+    static java.util.Set<String> valuableIds() {
+        return VALUABLE_IDS;
+    }
+
+    static java.util.Set<String> commonJunkIds() {
+        return COMMON_JUNK_IDS;
+    }
+
+    static Definition definitionForTicket(int ticket) {
+        return definitionForTicket(DEFINITIONS, ticket);
+    }
+
+    static Definition definitionForTicket(List<Definition> pool, int ticket) {
+        for (Definition definition : pool) {
             ticket -= definition.weight();
             if (ticket < 0) {
                 return definition;

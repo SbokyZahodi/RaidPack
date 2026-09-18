@@ -8,7 +8,7 @@ import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Client-only renderer registration for Project Y mutant corpses. */
+/** Client-only renderer registration for Project Y physical corpses. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD,
         value = Dist.CLIENT)
 public final class CorpseClient {
@@ -18,5 +18,6 @@ public final class CorpseClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(CorpseContent.MUTANT_CORPSE.get(), MutantCorpseRenderer::new);
+        event.registerEntityRenderer(CorpseContent.NPC_CORPSE.get(), NpcCorpseRenderer::new);
     }
 }

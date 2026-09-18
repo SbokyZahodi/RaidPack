@@ -23,15 +23,15 @@ import java.util.Optional;
  * Fence (Скупщик) sell window.
  *
  * <p>Drawn in the shared 960x540 design space with the same amber glass kit
- * as the inventory screen ({@link GlassTheme}): shell, inner panels with
- * amber ticks, bordered cells, item cards with an amber top edge and a
- * footer row of key chips. The left panel is the sell staging grid: only
- * items listed in {@link ProjectYFenceCatalog} are accepted, the payout
- * label sums the staged stacks live, and the sell button sends an
- * authoritative request that deletes the items and credits the wallet. The
- * right panel is the plain 36-slot backpack grid plus the fence's scrollable
- * price list. Clicks go through the vanilla container click machinery, so
- * client and server stay in sync without extra packets.</p>
+ * as the PDA ({@link GlassTheme}): shell, flat borderless surfaces, amber
+ * ticks and a footer row of key chips. The left panel is the sell staging
+ * grid: only items listed in {@link ProjectYFenceCatalog} are accepted, the
+ * staged stacks sum into one large centered payout figure, and the sell
+ * button sends an authoritative request that deletes the items and credits
+ * the wallet. The right panel is the plain 36-slot backpack grid plus the
+ * fence's scrollable price list. Clicks go through the vanilla container
+ * click machinery, so client and server stay in sync without extra
+ * packets.</p>
  */
 public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYFenceMenu> {
     private static final int DESIGN_WIDTH = 960;
@@ -41,7 +41,8 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private static final int SHELL_TOP = 22;
     private static final int SHELL_RIGHT = 936;
     private static final int SHELL_BOTTOM = 518;
-    private static final int HEADER_LINE = SHELL_TOP + 52;
+    private static final int HEADER_TITLE_Y = SHELL_TOP + 22;
+    private static final int HEADER_LINE = SHELL_TOP + 56;
     private static final int FOOTER_LINE = SHELL_BOTTOM - 31;
 
     private static final int SELL_PANEL_LEFT = 40;
@@ -79,7 +80,6 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private static final int COLOR_SHELL_BORDER = GlassTheme.SHELL_BORDER;
     private static final int COLOR_SHELL_SHADOW = GlassTheme.SHELL_SHADOW;
     private static final int COLOR_PANEL = GlassTheme.PANEL;
-    private static final int COLOR_PANEL_BORDER = GlassTheme.PANEL_BORDER;
     private static final int COLOR_LINE = GlassTheme.LINE;
     private static final int COLOR_CELL = GlassTheme.CELL;
     private static final int COLOR_CELL_BORDER = GlassTheme.CELL_BORDER;
@@ -278,21 +278,21 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private void drawHeader(GuiGraphics graphics, ExtendedGuiGraphics modern,
                             double mouseX, double mouseY) {
         drawText(graphics, Component.translatable("fence.examplemod.title"),
-                SHELL_LEFT + 22, SHELL_TOP + 12, COLOR_TEXT);
+                SHELL_LEFT + 22, HEADER_TITLE_Y, COLOR_TEXT);
         drawText(graphics, Component.translatable("fence.examplemod.subtitle"),
-                SHELL_LEFT + 22, SHELL_TOP + 27, COLOR_DIM);
+                SHELL_LEFT + 22, HEADER_TITLE_Y + 16, COLOR_DIM);
 
         String money = formatRoubles(menu.getRoubles()) + " ₽";
         int moneyRight = closeButtonRect()[0] - 28;
         Component balanceLabel = Component.translatable("fence.examplemod.balance");
         drawText(graphics, balanceLabel,
                 moneyRight - font.width(balanceLabel),
-                SHELL_TOP + 12, COLOR_MUTED);
+                HEADER_TITLE_Y - 2, COLOR_MUTED);
         drawText(graphics, Component.literal(money),
-                moneyRight - font.width(money), SHELL_TOP + 26, COLOR_ACCENT);
+                moneyRight - font.width(money), HEADER_TITLE_Y + 13, COLOR_ACCENT);
 
         drawKeyChip(graphics, modern, "E", "ЗАКРЫТЬ",
-                SHELL_RIGHT - 14 - closeButtonWidth(), SHELL_TOP + 15);
+                SHELL_RIGHT - 14 - closeButtonWidth(), SHELL_TOP + 25);
     }
 
     private void drawSellPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -308,12 +308,9 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                 boolean hovered = inside(mouseX, mouseY, left, top,
                         left + SELL_CELL, top + SELL_CELL);
                 ItemStack stack = menu.getSellContainer().getItem(row * 3 + col);
-                if (stack.isEmpty()) {
-                    GlassTheme.drawCell(modern, left, top,
-                            left + SELL_CELL, top + SELL_CELL, hovered, false);
-                } else {
-                    GlassTheme.drawItemCard(modern, graphics, left, top,
-                            left + SELL_CELL, top + SELL_CELL, hovered, false);
+                drawFlatCell(modern, left, top, left + SELL_CELL, top + SELL_CELL,
+                        hovered, !stack.isEmpty());
+                if (!stack.isEmpty()) {
                     renderScaledIcon(graphics, stack,
                             left + SELL_CELL / 2, top + SELL_CELL / 2 + 1,
                             cellIconScale(SELL_CELL));
@@ -322,13 +319,9 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         }
 
         int payout = payout();
-        drawText(graphics, Component.translatable("fence.examplemod.payout"),
-                SELL_PANEL_LEFT + 24, 322, COLOR_DIM);
-        drawText(graphics, Component.literal(formatRoubles(payout) + " ₽"),
-                SELL_PANEL_LEFT + 24, 336, payout > 0 ? COLOR_ACCENT : COLOR_DIM);
-        drawText(graphics, Component.translatable(payout > 0
-                        ? "fence.examplemod.quote.ready" : "fence.examplemod.quote.empty"),
-                SELL_PANEL_LEFT + 24, 356, payout > 0 ? COLOR_MUTED : COLOR_DIM);
+        drawBigTextCentered(graphics, Component.literal(formatRoubles(payout) + " ₽"),
+                (SELL_PANEL_LEFT + SELL_PANEL_RIGHT) / 2, 351, 2.0F,
+                payout > 0 ? COLOR_ACCENT : COLOR_DIM);
 
         boolean sellHover = inside(mouseX, mouseY, SELL_BUTTON_LEFT, SELL_BUTTON_TOP,
                 SELL_BUTTON_RIGHT, SELL_BUTTON_BOTTOM);
@@ -367,16 +360,13 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                               double mouseX, double mouseY, int col, int top, ItemStack stack) {
         int left = BACK_GRID_LEFT + col * (BACK_CELL + BACK_GAP);
         boolean hovered = inside(mouseX, mouseY, left, top, left + BACK_CELL, top + BACK_CELL);
-        if (stack.isEmpty()) {
-            GlassTheme.drawCell(modern, left, top,
-                    left + BACK_CELL, top + BACK_CELL, hovered, false);
-            return;
+        drawFlatCell(modern, left, top, left + BACK_CELL, top + BACK_CELL,
+                hovered, !stack.isEmpty());
+        if (!stack.isEmpty()) {
+            renderScaledIcon(graphics, stack,
+                    left + BACK_CELL / 2, top + BACK_CELL / 2 + 1,
+                    cellIconScale(BACK_CELL));
         }
-        GlassTheme.drawItemCard(modern, graphics, left, top,
-                left + BACK_CELL, top + BACK_CELL, hovered, false);
-        renderScaledIcon(graphics, stack,
-                left + BACK_CELL / 2, top + BACK_CELL / 2 + 1,
-                cellIconScale(BACK_CELL));
     }
 
     /** The fence's buy-back list, so the player sees what has value. */
@@ -479,11 +469,10 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     }
 
     private void drawFooter(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        int y = SHELL_BOTTOM - 25;
+        int y = SHELL_BOTTOM - 18;
         int x = SHELL_LEFT + 22;
         x = drawKeyChip(graphics, modern, "ЛКМ", "ВЗЯТЬ / ПОЛОЖИТЬ", x, y) + 22;
-        x = drawKeyChip(graphics, modern, "SHIFT+ЛКМ", "БЫСТРЫЙ ПЕРЕНОС", x, y) + 22;
-        drawText(graphics, Component.translatable("fence.examplemod.hint"), x, y, COLOR_DIM);
+        drawKeyChip(graphics, modern, "SHIFT+ЛКМ", "БЫСТРЫЙ ПЕРЕНОС", x, y);
     }
 
     private void renderScaledIcon(GuiGraphics graphics, ItemStack stack,
@@ -530,12 +519,20 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     }
 
     private void drawPanel(ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
-        GlassTheme.fillRoundRect(modern, left - 1, top - 1, right + 1, bottom + 1,
-                COLOR_PANEL_BORDER, 8.0F);
         modern.setColor(COLOR_PANEL);
-        modern.fillRoundRect(left, top, right, bottom, 7.0F);
-        modern.setColor(GlassTheme.PANEL_GLOSS);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 5, 2.5F);
+        modern.fillRoundRect(left, top, right, bottom, 8.0F);
+    }
+
+    /** Flat slot: a plain glass tile, no border, so panels read like the PDA. */
+    private void drawFlatCell(ExtendedGuiGraphics modern,
+                              int left, int top, int right, int bottom,
+                              boolean hovered, boolean occupied) {
+        modern.setColor(hovered ? COLOR_CELL_HOVER : occupied ? COLOR_ITEM_CARD : COLOR_CELL);
+        modern.fillRoundRect(left, top, right, bottom, 4.0F);
+        if (hovered) {
+            modern.setColor(0x1EFFB347);
+            modern.fillRoundRect(left, top, right, bottom, 4.0F);
+        }
     }
 
     private void drawPanelHeader(GuiGraphics graphics, int left, int right, int top, String title) {
@@ -564,7 +561,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
     private int[] closeButtonRect() {
         int right = SHELL_RIGHT - 14;
-        int top = SHELL_TOP + 15;
+        int top = SHELL_TOP + 25;
         return new int[]{right - closeButtonWidth() - 6, top - 4, right + 1, top + 13};
     }
 
@@ -603,5 +600,15 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                                   int y, int color) {
         int textWidth = font.width(text);
         drawText(graphics, text, left + (right - left - textWidth) / 2, y, color);
+    }
+
+    private void drawBigTextCentered(GuiGraphics graphics, Component text,
+                                     int centerX, int y, float scale, int color) {
+        int scaledWidth = Math.round(font.width(text) * scale);
+        graphics.pose().pushPose();
+        graphics.pose().translate(centerX - scaledWidth / 2.0F, y, 0.0F);
+        graphics.pose().scale(scale, scale, 1.0F);
+        graphics.drawString(font, text, 0, 0, color, true);
+        graphics.pose().popPose();
     }
 }

@@ -1,6 +1,7 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.armor.ArmorStats;
 import com.example.examplemod.inventory.InventoryItemSize;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
@@ -13,21 +14,19 @@ import com.example.examplemod.network.SetInventoryGridPositionPacket;
 import com.example.examplemod.network.SortInventoryPacket;
 import com.example.examplemod.network.TransferInventoryItemPacket;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
@@ -81,6 +80,56 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int QUICK_SLOT_GAP = 2;
     private static final int QUICK_SLOT_TOP = 386;
     private static final int QUICK_SLOT_LABEL_TOP = 366;
+
+    // Equipment header tabs: "СНАРЯЖЕНИЕ" shows the loadout cards, "СТАТЫ"
+    // swaps the panel body for the worn armor protection readout. The chips
+    // sit in the header row, right-aligned above the divider line.
+    private static final String TAB_GEAR_LABEL = "СНАРЯЖЕНИЕ";
+    private static final String TAB_STATS_LABEL = "СТАТЫ";
+    private static final int EQUIPMENT_TAB_TOP = EQUIPMENT_TOP + 10;
+    private static final int EQUIPMENT_TAB_HEIGHT = 15;
+    private static final int EQUIPMENT_TAB_GAP = 6;
+    private static final int EQUIPMENT_TAB_PAD = 6;
+    private static final int EQUIPMENT_TAB_ICON_SIZE = 12;
+    private static final int EQUIPMENT_TAB_ICON_GAP = 3;
+
+    // Stats readout: generated transparent UI icons for the physical rows,
+    // plus the HUD contamination textures (32x32, tinted per channel).
+    private static final ResourceLocation ICON_STAT_OVERVIEW =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/stats/stats.png");
+    private static final ResourceLocation ICON_STAT_MUTANT =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/stats/mutant.png");
+    private static final ResourceLocation ICON_STAT_MUTANT_RESISTANCE =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/stats/mutant_resistance.png");
+    private static final ResourceLocation ICON_STAT_BULLET_RESISTANCE =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/stats/bullet_resistance.png");
+    private static final ResourceLocation ICON_STAT_BIO =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/bio.png");
+    private static final ResourceLocation ICON_STAT_THERMAL =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/thermal.png");
+    private static final ResourceLocation ICON_STAT_RADIATION =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/radiation.png");
+    private static final ResourceLocation ICON_STAT_PSI =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/psi.png");
+    private static final ResourceLocation ICON_EMPTY_PRIMARY =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/inventory/primary_weapon.png");
+    private static final ResourceLocation ICON_EMPTY_SECONDARY =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/inventory/secondary_weapon.png");
+    private static final ResourceLocation ICON_EMPTY_ARMOR =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/inventory/armor.png");
+    private static final int ICON_EMPTY_PRIMARY_WIDTH = 768;
+    private static final int ICON_EMPTY_PRIMARY_HEIGHT = 256;
+    private static final int ICON_EMPTY_SECONDARY_WIDTH = 512;
+    private static final int ICON_EMPTY_SECONDARY_HEIGHT = 341;
+    private static final int ICON_EMPTY_ARMOR_WIDTH = 512;
+    private static final int ICON_EMPTY_ARMOR_HEIGHT = 512;
+    private static final int COLOR_STAT_BULLET = 0xFFFF7A5E;
+    private static final int COLOR_STAT_MUTANT = 0xFFE3B341;
+    private static final int COLOR_STAT_BIO = 0xFF65C178;
+    private static final int COLOR_STAT_THERMAL = 0xFFFF7A45;
+    private static final int COLOR_STAT_RADIATION = 0xFFD89F3F;
+    private static final int COLOR_STAT_PSI = 0xFFB388FF;
+    private static final int ARMOR_STAT_ROW_HEIGHT = 30;
 
     // Loot mode replaces the equipment panel with a container panel of the
     // same frame height and gives the backpack panel the remaining width, so
@@ -169,6 +218,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private int[] closeChipRect;
     private double lastMouseX;
     private double lastMouseY;
+    /** Equipment panel tab: false shows the loadout cards, true the armor stats. */
+    private boolean equipmentStatsTab;
     /** Suppresses the backpack close animation when switching to the vanilla inventory screen. */
     private boolean skipBackpackCloseAnimation;
 
@@ -360,6 +411,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             if (tooltipStack.getCount() > 1) {
                 tooltip.add(Component.literal("КОЛИЧЕСТВО  " + tooltipStack.getCount()));
             }
+            addArmorStatsTooltip(tooltipStack, tooltip);
             graphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
         }
     }
@@ -398,6 +450,22 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (button == 0 && isInsideRect(mouseX, mouseY, sortButtonRect())) {
             requestSort();
             return true;
+        }
+
+        // Equipment header tabs (gear/stats switch). The equipment panel is
+        // replaced by the loot container in loot mode, so the tabs are inert
+        // there.
+        if (button == 0 && !menu.hasLootContainer()) {
+            if (isInsideRect(mouseX, mouseY, gearTabRect())) {
+                equipmentStatsTab = false;
+                playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 1.0F);
+                return true;
+            }
+            if (isInsideRect(mouseX, mouseY, statsTabRect())) {
+                equipmentStatsTab = true;
+                playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 1.0F);
+                return true;
+            }
         }
 
         GridEntry targetEntry = entryAt(mouseX, mouseY);
@@ -628,6 +696,12 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private void drawEquipment(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
         drawPanel(modern, EQUIPMENT_LEFT, EQUIPMENT_TOP, EQUIPMENT_RIGHT, EQUIPMENT_BOTTOM);
         drawPanelHeader(graphics, EQUIPMENT_LEFT, EQUIPMENT_RIGHT, EQUIPMENT_TOP, "ЭКИПИРОВКА");
+        drawEquipmentTabs(graphics, modern, mouseX, mouseY);
+
+        if (equipmentStatsTab) {
+            drawArmorStats(graphics);
+            return;
+        }
         drawArmorCard(graphics, modern, mouseX, mouseY);
 
         drawWeaponLoadoutSlot(graphics, modern, ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT, 0,
@@ -638,6 +712,158 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
         drawText(graphics, "1–9 — В СЛОТ / КОЛЕСО — СМЕНА", EQUIPMENT_LEFT + 18,
                 EQUIPMENT_BOTTOM - 24, COLOR_DIM);
+    }
+
+    /**
+     * Header tab chips: "СНАРЯЖЕНИЕ" restores the loadout cards, "СТАТЫ"
+     * swaps the panel body for the worn armor protection readout.
+     */
+    private void drawEquipmentTabs(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                   int mouseX, int mouseY) {
+        drawEquipmentTab(graphics, modern, mouseX, mouseY,
+                gearTabRect(), TAB_GEAR_LABEL, !equipmentStatsTab, null);
+        drawEquipmentTab(graphics, modern, mouseX, mouseY,
+                statsTabRect(), TAB_STATS_LABEL, equipmentStatsTab, ICON_STAT_OVERVIEW);
+    }
+
+    private void drawEquipmentTab(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                  int mouseX, int mouseY, int[] rect, String label, boolean selected,
+                                  ResourceLocation icon) {
+        boolean hovered = !selected && isInsideRect(mouseX, mouseY, rect);
+        roundRect(modern, rect[0], rect[1], rect[2], rect[3],
+                selected ? COLOR_ACCENT : (hovered ? COLOR_ACCENT_SOFT : COLOR_CELL_BORDER), 4.0F);
+        roundRect(modern, rect[0] + 1, rect[1] + 1, rect[2] - 1, rect[3] - 1,
+                selected || hovered ? COLOR_CELL_HOVER : COLOR_CELL, 3.0F);
+        int iconOffset = icon == null ? 0 : EQUIPMENT_TAB_ICON_SIZE + EQUIPMENT_TAB_ICON_GAP;
+        int contentWidth = iconOffset + font.width(label);
+        int contentLeft = rect[0] + (rect[2] - rect[0] - contentWidth) / 2;
+        if (icon != null) {
+            drawTextureIcon(graphics, icon, 32, 32,
+                    contentLeft + EQUIPMENT_TAB_ICON_SIZE / 2,
+                    rect[1] + EQUIPMENT_TAB_HEIGHT / 2,
+                    EQUIPMENT_TAB_ICON_SIZE, EQUIPMENT_TAB_ICON_SIZE,
+                    selected || hovered ? 1.0F : 0.78F);
+        }
+        drawText(graphics, label, contentLeft + iconOffset, rect[1] + 3,
+                selected ? COLOR_ACCENT : (hovered ? COLOR_TEXT : COLOR_MUTED));
+    }
+
+    private int[] gearTabRect() {
+        int statsWidth = font.width(TAB_STATS_LABEL) + EQUIPMENT_TAB_PAD * 2
+                + EQUIPMENT_TAB_ICON_SIZE + EQUIPMENT_TAB_ICON_GAP;
+        int gearWidth = font.width(TAB_GEAR_LABEL) + EQUIPMENT_TAB_PAD * 2;
+        int statsRight = EQUIPMENT_RIGHT - 16;
+        int gearRight = statsRight - statsWidth - EQUIPMENT_TAB_GAP;
+        return new int[]{gearRight - gearWidth, EQUIPMENT_TAB_TOP,
+                gearRight, EQUIPMENT_TAB_TOP + EQUIPMENT_TAB_HEIGHT};
+    }
+
+    private int[] statsTabRect() {
+        int statsWidth = font.width(TAB_STATS_LABEL) + EQUIPMENT_TAB_PAD * 2
+                + EQUIPMENT_TAB_ICON_SIZE + EQUIPMENT_TAB_ICON_GAP;
+        int statsRight = EQUIPMENT_RIGHT - 16;
+        return new int[]{statsRight - statsWidth, EQUIPMENT_TAB_TOP,
+                statsRight, EQUIPMENT_TAB_TOP + EQUIPMENT_TAB_HEIGHT};
+    }
+
+    /**
+     * Protection readout of the worn suit. The panel intentionally contains
+     * only the resistance rows; armor's separate numeric stat is not shown.
+     */
+    private void drawArmorStats(GuiGraphics graphics) {
+        ItemStack stack = stackAt(ProjectYInventoryMenu.ARMOR_SLOT);
+        ArmorStats stats = ArmorStats.get(ArmorStats.suitIdOf(stack));
+        int left = EQUIPMENT_LEFT + 18;
+        int right = EQUIPMENT_RIGHT - 18;
+        boolean armored = stats != null;
+        int rowTop = EQUIPMENT_TOP + 46;
+        rowTop = drawArmorStatIconRow(graphics, "ПУЛИ",
+                armored ? armorPercent(0.0F, stats.bullet()) : "0%", armored ? stats.bullet() : 0.0F,
+                ICON_STAT_BULLET_RESISTANCE, COLOR_STAT_BULLET, left, rowTop, right);
+        rowTop = drawArmorStatIconRow(graphics, "МУТАНТЫ",
+                armored ? armorPercent(0.0F, stats.mutant()) : "0%", armored ? stats.mutant() : 0.0F,
+                ICON_STAT_MUTANT_RESISTANCE, COLOR_STAT_MUTANT, left, rowTop, right);
+        rowTop = drawArmorStatTextureRow(graphics, "БИО",
+                armored ? armorPercent(0.0F, stats.bio()) : "0%", armored ? stats.bio() : 0.0F,
+                ICON_STAT_BIO, COLOR_STAT_BIO, left, rowTop, right);
+        rowTop = drawArmorStatTextureRow(graphics, "ТЕРМО",
+                armored ? armorPercent(0.0F, stats.thermal()) : "0%", armored ? stats.thermal() : 0.0F,
+                ICON_STAT_THERMAL, COLOR_STAT_THERMAL, left, rowTop, right);
+        rowTop = drawArmorStatTextureRow(graphics, "РАДИАЦИЯ",
+                armored ? armorPercent(0.0F, stats.radiation()) : "0%", armored ? stats.radiation() : 0.0F,
+                ICON_STAT_RADIATION, COLOR_STAT_RADIATION, left, rowTop, right);
+        drawArmorStatTextureRow(graphics, "ПСИ",
+                armored ? armorPercent(0.0F, stats.psi()) : "0%", armored ? stats.psi() : 0.0F,
+                ICON_STAT_PSI, COLOR_STAT_PSI, left, rowTop, right);
+    }
+
+    private int drawArmorStatIconRow(GuiGraphics graphics, String label, String value,
+                                     float ratio, ResourceLocation icon, int color,
+                                     int left, int top, int right) {
+        drawTextureIcon(graphics, icon, 32, 32, left + 8, top + 8, 16, 16, 1.0F);
+        return drawArmorStatRowFrame(graphics, label, value, ratio, color,
+                left + 22, top, right);
+    }
+
+    private int drawArmorStatTextureRow(GuiGraphics graphics, String label, String value,
+                                        float ratio, ResourceLocation icon, int color,
+                                        int left, int top, int right) {
+        // Same tinted-quad technique as the HUD contamination rows: the
+        // 32x32 source canvas reads fully into a 16x16 quad.
+        graphics.setColor(
+                ((color >> 16) & 0xFF) / 255.0F,
+                ((color >> 8) & 0xFF) / 255.0F,
+                (color & 0xFF) / 255.0F,
+                1.0F);
+        graphics.blit(icon, left, top, 16, 16,
+                0.0F, 0.0F, 32, 32, 32, 32);
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        return drawArmorStatRowFrame(graphics, label, value, ratio, color,
+                left + 22, top, right);
+    }
+
+    private int drawArmorStatRowFrame(GuiGraphics graphics, String label, String value,
+                                      float ratio, int color, int textLeft, int top, int right) {
+        int valueX = right - font.width(value);
+        drawText(graphics, label, textLeft, top + 1, COLOR_MUTED);
+        drawText(graphics, value, valueX, top + 1, COLOR_TEXT);
+        graphics.fill(textLeft, top + 14, right, top + 18, COLOR_CHIP);
+        int filledRight = textLeft
+                + Math.round((right - textLeft) * Math.max(0.0F, Math.min(1.0F, ratio)));
+        if (filledRight > textLeft) {
+            graphics.fill(textLeft, top + 14, filledRight, top + 18, color);
+        }
+        return top + ARMOR_STAT_ROW_HEIGHT;
+    }
+
+    private static String armorPercent(float base, float total) {
+        String baseText = Math.round(base * 100.0F) + "%";
+        String totalText = Math.round(total * 100.0F) + "%";
+        return Float.compare(base, total) == 0 ? baseText : baseText + " → " + totalText;
+    }
+
+    /**
+     * Armor hover readout for the custom tooltip: the screen bypasses the
+     * vanilla item tooltip (name + count only), so legacy suits get the same
+     * four balance lines here as in {@code LegacyArmorItem}.
+     */
+    private static void addArmorStatsTooltip(ItemStack stack, List<Component> tooltip) {
+        ArmorStats stats = ArmorStats.get(ArmorStats.suitIdOf(stack));
+        if (stats == null) {
+            return;
+        }
+        tooltip.add(Component.translatable("tooltip.examplemod.armor.defense",
+                stats.defense(),
+                String.format(java.util.Locale.ROOT, "%.1f", stats.toughness()))
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.examplemod.armor.bullet",
+                Math.round(stats.bullet() * 100.0F)).withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("tooltip.examplemod.armor.mutant",
+                Math.round(stats.mutant() * 100.0F)).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("tooltip.examplemod.armor.infection",
+                Math.round(stats.bio() * 100.0F), Math.round(stats.thermal() * 100.0F),
+                Math.round(stats.radiation() * 100.0F), Math.round(stats.psi() * 100.0F))
+                .withStyle(ChatFormatting.GREEN));
     }
 
     /**
@@ -692,9 +918,11 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
         ItemStack stack = stackAt(ProjectYInventoryMenu.ARMOR_SLOT);
         if (stack.isEmpty()) {
-            drawEquipmentGlyph(graphics, left + ARMOR_CARD_SIZE / 2,
-                    top + ARMOR_CARD_SIZE / 2 + 4, EquipmentSlot.CHEST,
-                    hovered ? COLOR_ACCENT : COLOR_DIM);
+            drawTextureIcon(graphics, ICON_EMPTY_ARMOR,
+                    ICON_EMPTY_ARMOR_WIDTH, ICON_EMPTY_ARMOR_HEIGHT,
+                    left + ARMOR_CARD_SIZE / 2, top + ARMOR_CARD_SIZE / 2 + 4,
+                    ARMOR_CARD_SIZE - 10, ARMOR_CARD_SIZE - 10,
+                    hovered ? 1.0F : 0.82F);
         } else {
             renderScaledIcon(graphics, stack, left + ARMOR_CARD_SIZE / 2,
                     top + ARMOR_CARD_SIZE / 2 + 2, cellIconScale(ARMOR_CARD_SIZE - 6));
@@ -735,7 +963,14 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int centerX = (rect[0] + rect[2]) / 2;
         int centerY = rect[1] + 48;
         if (stack.isEmpty()) {
-            drawEmptyWeaponSlot(graphics, centerX, centerY, hovered ? COLOR_ACCENT : COLOR_DIM);
+            ResourceLocation icon = loadoutIndex == 0
+                    ? ICON_EMPTY_PRIMARY : ICON_EMPTY_SECONDARY;
+            int iconWidth = loadoutIndex == 0
+                    ? ICON_EMPTY_PRIMARY_WIDTH : ICON_EMPTY_SECONDARY_WIDTH;
+            int iconHeight = loadoutIndex == 0
+                    ? ICON_EMPTY_PRIMARY_HEIGHT : ICON_EMPTY_SECONDARY_HEIGHT;
+            drawTextureIcon(graphics, icon, iconWidth, iconHeight,
+                    centerX, centerY, 124, 31, hovered ? 1.0F : 0.82F);
         } else {
             renderModelItem(graphics, stack, centerX, centerY, 96, 28);
         }
@@ -1158,17 +1393,20 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         return labelX + font.width(label);
     }
 
-    private void drawEquipmentGlyph(GuiGraphics graphics, int centerX, int centerY,
-                                    EquipmentSlot slot, int color) {
-        ResourceLocation spriteId = switch (slot) {
-            case HEAD -> InventoryMenu.EMPTY_ARMOR_SLOT_HELMET;
-            case CHEST -> InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE;
-            case LEGS -> InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS;
-            case FEET -> InventoryMenu.EMPTY_ARMOR_SLOT_BOOTS;
-            default -> InventoryMenu.EMPTY_ARMOR_SLOT_HELMET;
-        };
-        TextureAtlasSprite sprite = minecraft.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(spriteId);
-        graphics.blit(centerX - 8, centerY - 8, 0, 16, 16, sprite);
+    /** Draws a generated black-background icon while preserving its aspect ratio. */
+    private void drawTextureIcon(GuiGraphics graphics, ResourceLocation texture,
+                                 int textureWidth, int textureHeight,
+                                 int centerX, int centerY, int maxWidth, int maxHeight,
+                                 float opacity) {
+        float scale = Math.min(maxWidth / (float) textureWidth,
+                maxHeight / (float) textureHeight);
+        int width = Math.max(1, Math.round(textureWidth * scale));
+        int height = Math.max(1, Math.round(textureHeight * scale));
+        graphics.setColor(1.0F, 1.0F, 1.0F, opacity);
+        graphics.blit(texture, centerX - width / 2, centerY - height / 2,
+                width, height, 0.0F, 0.0F,
+                textureWidth, textureHeight, textureWidth, textureHeight);
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     /**
@@ -1222,13 +1460,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     private float cellIconScale(int cellSize) {
         return Math.max(1.0F, (cellSize - 12) / 16.0F);
-    }
-
-    private void drawEmptyWeaponSlot(GuiGraphics graphics, int centerX, int centerY, int color) {
-        graphics.fill(centerX - 15, centerY - 9, centerX + 15, centerY - 7, color);
-        graphics.fill(centerX - 15, centerY + 7, centerX + 15, centerY + 9, color);
-        graphics.fill(centerX - 15, centerY - 7, centerX - 13, centerY + 7, color);
-        graphics.fill(centerX + 13, centerY - 7, centerX + 15, centerY + 7, color);
     }
 
     private String truncate(String text, int maxLength) {
@@ -1477,6 +1708,9 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     }
 
     private int equipmentSlotAt(double mouseX, double mouseY) {
+        if (equipmentStatsTab) {
+            return -1;
+        }
         if (isInsideRect(mouseX, mouseY, armorCardRect())) {
             return ProjectYInventoryMenu.ARMOR_SLOT;
         }

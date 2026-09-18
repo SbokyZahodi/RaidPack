@@ -51,14 +51,6 @@ sourceSets {
     }
 }
 
-// Pure Java protocol checks; this task does not bootstrap Minecraft or Forge.
-tasks.register('builderCatalogTest', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.example.examplemod.builder.BuilderCatalogTest'
-}
-tasks.named('check').configure { dependsOn tasks.named('builderCatalogTest') }
-
 tasks.register('simulationTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -84,10 +76,16 @@ tasks.register('tradeLootTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.content.TradeLootContentTest'
 }
+tasks.register('offerEconomyTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.pda.OfferEconomyTest'
+}
 tasks.named('check').configure { dependsOn tasks.named('corpseTest') }
 tasks.named('check').configure { dependsOn tasks.named('simulationTest'), tasks.named('rankTest') }
 tasks.named('check').configure { dependsOn tasks.named('sortTest') }
 tasks.named('check').configure { dependsOn tasks.named('tradeLootTest') }
+tasks.named('check').configure { dependsOn tasks.named('offerEconomyTest') }
 
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 minecraft {

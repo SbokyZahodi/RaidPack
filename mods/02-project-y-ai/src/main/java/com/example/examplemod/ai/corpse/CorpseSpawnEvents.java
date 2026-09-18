@@ -1,7 +1,11 @@
 package com.example.examplemod.ai.corpse;
 
+import com.example.examplemod.ai.RaidSquadDirector;
+import com.example.examplemod.ai.NpcLootTable;
+import com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.example.examplemod.ai.mutant.MutantContent;
 import com.example.examplemod.ai.mutant.MutantEntity;
+import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -25,8 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Project Y's custom physical corpse path for mutants only. Human NPC death
- * presentation is owned by Ragdollified and their loot stays in backpacks.
+ * Project Y's custom physical corpse path for mutants and raid NPCs.
  *
  * <p>Runs at LOWEST priority so quest/awareness handlers read the victim
  * first; afterwards the victim is discarded to skip the 20-tick vanilla fall.
@@ -49,9 +52,17 @@ public final class CorpseSpawnEvents {
                 || !(victim.level() instanceof ServerLevel level)) {
             return;
         }
-        if (!(victim instanceof MutantEntity mutant)) return;
-        spawnMutantCorpse(mutant, level, event.getSource());
-        replaceVictim(victim);
+        if (victim instanceof MutantEntity mutant) {
+            if (spawnMutantCorpse(mutant, level, event.getSource())) {
+                replaceVictim(victim);
+            }
+            return;
+        }
+        if (victim instanceof AutoGunOperator operator && isProjectYNpc(operator)) {
+            if (spawnNpcCorpse(operator, level)) {
+                replaceVictim(victim);
+            }
+        }
     }
 
     /** Suppresses every vanilla/XP-adjacent drop of a replaced victim: loot is inside the corpse. */
@@ -73,7 +84,7 @@ public final class CorpseSpawnEvents {
         }
         event.setCanceled(true);
         event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
-        corpse.openScreenFor(player);
+        corpse.interact(player);
     }
 
     private static void replaceVictim(LivingEntity victim) {
@@ -85,10 +96,15 @@ public final class CorpseSpawnEvents {
         }
     }
 
-    private static void spawnMutantCorpse(MutantEntity mutant, ServerLevel level, DamageSource source) {
+    private static boolean isProjectYNpc(AutoGunOperator operator) {
+        return operator.getTags().contains(TaczSimulationAdapter.TAG)
+                || RaidSquadDirector.usesCorpseLoot(operator);
+    }
+
+    private static boolean spawnMutantCorpse(MutantEntity mutant, ServerLevel level, DamageSource source) {
         MutantCorpseEntity corpse = CorpseContent.MUTANT_CORPSE.get().create(level);
         if (corpse == null) {
-            return;
+            return false;
         }
         Vec3 impulse = killImpulse(mutant, source, level);
         corpse.moveTo(mutant.getX(), mutant.getY(), mutant.getZ(), mutant.yBodyRot, 0.0F);
@@ -100,7 +116,34 @@ public final class CorpseSpawnEvents {
         if (level.addFreshEntity(corpse)) {
             mutant.markCorpseSpawned();
             enforceCap(level);
+            return true;
         }
+        corpse.discard();
+        return false;
+    }
+
+    private static boolean spawnNpcCorpse(AutoGunOperator operator, ServerLevel level) {
+        NpcCorpseEntity corpse = CorpseContent.NPC_CORPSE.get().create(level);
+        if (corpse == null) {
+            return false;
+        }
+        corpse.moveTo(operator.getX(), operator.getY(), operator.getZ(), operator.yBodyRot, 0.0F);
+        // NPC bodies use one deterministic prone fall. The old kill impulse
+        // launched the whole articulated body across the terrain and made it
+        // look as if corpses were flying instead of settling on the ground.
+        corpse.setup(operator, Vec3.ZERO, level.random.nextInt());
+        corpse.launch(Vec3.ZERO);
+        String role = operator.getPersistentData().getString("project_y_squad_role");
+        corpse.setCustomName(Component.literal(role.isBlank()
+                ? "Тело // ОПЕРАТОР"
+                : "Тело // " + role.toUpperCase(java.util.Locale.ROOT)));
+        NpcLootTable.fill(corpse, operator, level);
+        if (level.addFreshEntity(corpse)) {
+            enforceCap(level);
+            return true;
+        }
+        corpse.discard();
+        return false;
     }
 
     /** Death fling: inherited knockback when present, otherwise a push from the attack direction. */

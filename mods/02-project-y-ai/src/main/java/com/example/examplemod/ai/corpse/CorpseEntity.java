@@ -41,8 +41,7 @@ import java.util.ArrayList;
  *
  * <p>On death the victim is removed instantly (no 20-tick vanilla fall) and a
  * corpse spawns in its place with the kill impulse as initial velocity. Mutants
- * use an articulated server skeleton; humanoids use one stable root collider
- * and a deterministic rendered fall. Loot lives inside the corpse itself, so
+ * and humanoids use an articulated server skeleton. Loot lives inside the corpse itself, so
  * no separate backpack entity is spawned for NPC/mutant deaths.</p>
  *
  * <p>Corpses persist until the raid ends (long lifetime + cleanup on raid
@@ -74,6 +73,12 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
 
     /** Stable presentation key, e.g. {@code mutant:boar} or {@code npc}. */
     public abstract String corpseKind();
+
+    /** Physics/render skeleton shared by the server solver and the client renderer. */
+    public abstract CorpseSkeleton corpseSkeleton();
+
+    /** Scale that maps the authored skeleton into world blocks. */
+    public abstract float corpseScale();
 
     /** Kill impulse in blocks per tick; becomes the initial server velocity. */
     public void launch(Vec3 impulse) {
@@ -138,16 +143,6 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     public void travel(Vec3 input) {
         // The articulated mutant solver owns translation, gravity and contacts.
         if (rig != null) setDeltaMovement(Vec3.ZERO);
-    }
-
-    public CorpseSkeleton corpseSkeleton() {
-        return CorpseSkeleton.mutant(((MutantCorpseEntity) this).getKind());
-    }
-
-    public float corpseScale() {
-        var mutant = (MutantCorpseEntity) this;
-        var kind = com.example.examplemod.ai.mutant.MutantContent.find("mutant_" + mutant.getKind());
-        return kind.height() / corpseSkeleton().height;
     }
 
     @Override protected void defineSynchedData() {
@@ -230,10 +225,19 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            openScreenFor(serverPlayer);
+            interact(serverPlayer);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
+    }
+
+    /**
+     * Server-side right-click behaviour. Mutants override this to cut their
+     * parts straight into the inventory; every other corpse opens the loot
+     * screen.
+     */
+    protected void interact(ServerPlayer player) {
+        openScreenFor(player);
     }
 
     public void openScreenFor(ServerPlayer player) {
@@ -246,11 +250,12 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         Component title = getCustomName() == null
                 ? Component.literal("Тело") : getCustomName();
         startOpen(player);
+        boolean skinning = this instanceof MutantCorpseEntity;
 
         MenuProvider provider = new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.serverLoot(
                         containerId, inventory, roubles, layout, armor, weaponLoadout,
-                        this, blockPosition(), title, alreadySearched), title);
+                        this, blockPosition(), title, alreadySearched, skinning), title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
@@ -261,6 +266,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
             buffer.writeBlockPos(blockPosition());
             buffer.writeComponent(title);
             buffer.writeBoolean(alreadySearched);
+            buffer.writeBoolean(skinning);
         });
     }
 

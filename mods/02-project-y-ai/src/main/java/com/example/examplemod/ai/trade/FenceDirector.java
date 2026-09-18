@@ -9,6 +9,7 @@ import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,9 +26,9 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.NetworkHooks;
 
 /**
- * Server-side owner of the fence (Скупщик). Spawned by an operator command
- * like the base traders; right-clicking opens the sell staging menu
- * directly from the server, so no extra open packet is required.
+ * Server-side owner of the fence (Скупщик). The fence is authored in the map
+ * and copied with its entity data; the operator command remains available for
+ * deliberate placement.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class FenceDirector {
@@ -88,18 +89,8 @@ public final class FenceDirector {
         double x = player.getX() + look.x * 1.5D;
         double z = player.getZ() + look.z * 1.5D;
         double y = player.getY();
-        FenceEntity fence = ExampleMod.FENCE.get().create(level);
-        if (fence == null) {
-            context.getSource().sendFailure(Component.literal(
-                    "[Project Y] Не удалось создать скупщика."));
-            return 0;
-        }
-        fence.moveTo(x, y, z, player.getYRot(), 0.0F);
-        fence.setPersistenceRequired();
-        fence.setInvulnerable(true);
-        fence.setCanPickUpLoot(false);
-        fence.applyFenceName("Скупщик // Приёмка");
-        if (!level.addFreshEntity(fence)) {
+        if (!spawnFence(level, new BlockPos((int) Math.floor(x), (int) Math.floor(y),
+                (int) Math.floor(z)), player.getYRot())) {
             context.getSource().sendFailure(Component.literal(
                     "[Project Y] Мир отклонил появление скупщика."));
             return 0;
@@ -108,6 +99,19 @@ public final class FenceDirector {
                         "[Project Y] Скупщик поставлен на базу.")
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
+    }
+
+    private static boolean spawnFence(ServerLevel level, BlockPos position, float yaw) {
+        FenceEntity fence = ExampleMod.FENCE.get().create(level);
+        if (fence == null) {
+            return false;
+        }
+        fence.moveTo(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D, yaw, 0.0F);
+        fence.setPersistenceRequired();
+        fence.setInvulnerable(true);
+        fence.setCanPickUpLoot(false);
+        fence.applyFenceName("Скупщик // Приёмка");
+        return level.addFreshEntity(fence);
     }
 
     private static int removeNearby(CommandContext<CommandSourceStack> context)

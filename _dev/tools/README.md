@@ -16,6 +16,11 @@
 - `convert-mic.ps1` конвертирует reference-текстуры StalCraft (`.mic` — PNG
   с подменённой 8-байтной сигнатурой) в `.png` с сохранением структуры
   каталогов, проверяет чанк IHDR и печатает габариты каждого файла.
+- `import-artefacts.ps1` переимпортирует артефакты из `stalcraft_pre` через
+  `sc-file` (`pip install sc-file`): `.mcsa→.obj` и `.ol→.dds` складываются в
+  `_dev/assets-source/artefacts/` как 3D-референс вне jar, а `.mic→.png`
+  иконки копируются в `05-project-y-content` по provisional-маппингу
+  (`.t`-конфиги референса зашифрованы, иконка меняется заменой одного PNG).
 
 Путь к instance можно переопределить переменной окружения
 `PROJECT_Y_PRISM_INSTANCE`. Ярлык и пользовательские настройки намеренно не

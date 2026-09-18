@@ -14,7 +14,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Random loot packed into the backpack of a dead NPC instead of its gear.
+ * Random loot packed into the corpse of a dead NPC instead of its gear.
  *
  * <p>Equipped items never drop: the corpse yields only cash, ammo for the
  * calibre the NPC was shooting, field medicine and, rarely, a stalker PDA.

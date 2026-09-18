@@ -1,0 +1,7 @@
+newmtl Material.001
+map_Kd examplemod:models/artefacts/vivert__material_001
+Kd 0.621622 0.621622 1.000000
+
+newmtl Material.002
+map_Kd examplemod:models/artefacts/vivert__material_002
+Kd 1.000000 0.701754 0.614035

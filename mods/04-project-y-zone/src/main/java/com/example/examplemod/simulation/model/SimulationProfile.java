@@ -31,7 +31,7 @@ public record SimulationProfile(int version, int maxActive, int maxGroupsPerTick
         public GroupSpec {
             slots = List.copyOf(slots); pois = List.copyOf(pois);
             if (name == null || !name.matches("[a-z0-9_-]{1,48}") || template == null || template.isBlank()
-                    || behavior == null || slots.isEmpty() || slots.size() > 4
+                    || behavior == null || slots.isEmpty() || slots.size() > 8
                     || pois.isEmpty() || pois.size() > 64 || spawn == null
                     || !Double.isFinite(blocksPerTick) || blocksPerTick <= 0 || blocksPerTick > 0.3
                     || holdTicks < 0 || holdTicks > 24000) {

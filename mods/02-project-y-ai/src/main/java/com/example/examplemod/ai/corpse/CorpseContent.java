@@ -10,10 +10,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.RegistryObject;
 
-/**
- * Physical lootable mutant corpse type. Human NPC ragdolls are supplied by
- * Ragdollified; Project Y keeps this entity only for its custom mutant rigs.
- */
+/** Physical lootable corpse types used by Project Y's server-authoritative ragdolls. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class CorpseContent {
     public static final RegistryObject<EntityType<MutantCorpseEntity>> MUTANT_CORPSE =
@@ -25,6 +22,16 @@ public final class CorpseContent {
                     .noSummon()
                     .noSave()
                     .build("mutant_corpse"));
+
+    public static final RegistryObject<EntityType<NpcCorpseEntity>> NPC_CORPSE =
+            ExampleMod.ENTITY_TYPES.register("npc_corpse", () -> EntityType.Builder
+                    .<NpcCorpseEntity>of(NpcCorpseEntity::new, MobCategory.MISC)
+                    .sized(0.8F, 1.0F)
+                    .clientTrackingRange(10)
+                    .updateInterval(1)
+                    .noSummon()
+                    .noSave()
+                    .build("npc_corpse"));
 
     private CorpseContent() {
     }
@@ -40,6 +47,8 @@ public final class CorpseContent {
     @SubscribeEvent
     public static void attributes(EntityAttributeCreationEvent event) {
         event.put(MUTANT_CORPSE.get(), Monster.createMonsterAttributes()
+                .add(Attributes.MAX_HEALTH, 1.0D).build());
+        event.put(NPC_CORPSE.get(), Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 1.0D).build());
     }
 }

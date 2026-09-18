@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Persistent, server-authoritative storage for Project Y regions. */
 public final class ZoneRegionStore extends SavedData {
@@ -84,6 +85,22 @@ public final class ZoneRegionStore extends SavedData {
             return true;
         }
         return false;
+    }
+
+    /** Deletes every region whose id is not in {@code keepIds}, returning removed ids. */
+    public List<String> removeExcept(Set<String> keepIds) {
+        List<String> removed = new ArrayList<>();
+        regions.keySet().removeIf(id -> {
+            if (keepIds.contains(id)) {
+                return false;
+            }
+            removed.add(id);
+            return true;
+        });
+        if (!removed.isEmpty()) {
+            setDirty();
+        }
+        return removed;
     }
 
     private static String normalizeId(String id) {

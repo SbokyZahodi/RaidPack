@@ -70,18 +70,28 @@ public final class ProjectYReputation {
     }
 
     /**
-     * Applies the common failed-raid penalty to every current contact.
-     * Quest reputation never drops below zero on failure, even though the
-     * general reputation scale still allows {@code MIN_REPUTATION}.
+     * Applies the failed-raid penalty to the ordering contacts of the active
+     * quests only. Contacts without ongoing work are unaffected. Quest
+     * reputation never drops below zero on failure, even though the general
+     * reputation scale still allows {@code MIN_REPUTATION}.
      */
     public static void applyFailedRaid(ServerPlayer player) {
-        for (int index = 0; index < ProjectYPdaCatalog.TRADERS.size(); index++) {
+        List<Integer> traders = ProjectYQuestDirector.activeTraderIndexes(player);
+        if (traders.isEmpty()) {
+            ProjectYNotifications.notify(player, "Рейд провален: активных заданий не было.");
+            sync(player);
+            return;
+        }
+        for (int index : traders) {
             int next = Math.min(ProjectYPdaCatalog.MAX_REPUTATION,
                     Math.max(0, get(player, index) - ProjectYPdaCatalog.FAILED_RAID_PENALTY));
             set(player, index, next);
         }
+        List<String> names = traders.stream()
+                .map(index -> ProjectYPdaCatalog.TRADERS.get(index).id()).toList();
         ProjectYNotifications.notify(player, "Рейд провален: −"
-                + ProjectYPdaCatalog.FAILED_RAID_PENALTY + " репутации у всех контактов (не ниже 0).");
+                + ProjectYPdaCatalog.FAILED_RAID_PENALTY + " репутации у заказчиков ("
+                + String.join(", ", names) + ", не ниже 0).");
         sync(player);
     }
 
@@ -89,16 +99,47 @@ public final class ProjectYReputation {
         if (player == null) {
             return;
         }
+        // The board rotates on wall-clock time, so every sync first rolls an
+        // expired board: login, respawn and periodic quest syncs all deliver
+        // a fresh board without a dedicated timer packet.
+        if (!ProjectYQuestDirector.tasksDisabled(player)) {
+            ProjectYOfferBoard.tick(player);
+        }
         List<SyncPdaReputationPacket.TaskSnapshot> activeTasks =
                 ProjectYQuestDirector.snapshots(player).stream()
                         .map(task -> new SyncPdaReputationPacket.TaskSnapshot(
                                 task.activeTaskId(), task.progress(), task.required(), task.targetId(),
-                                task.targetX(), task.targetY(), task.targetZ(), task.targetRadius()))
+                                task.targetX(), task.targetY(), task.targetZ(), task.targetRadius(),
+                                task.points().stream()
+                                        .map(point -> new SyncPdaReputationPacket.PointView(
+                                                point.x(), point.y(), point.z()))
+                                        .toList(),
+                                task.pointTicks(),
+                                task.type(), task.traderIndex(), task.baseMoney(), task.repReward(),
+                                itemViews(task.items())))
+                        .toList();
+        List<SyncPdaReputationPacket.OfferSnapshot> offers =
+                ProjectYOfferBoard.offers(player).stream()
+                        .map(offer -> new SyncPdaReputationPacket.OfferSnapshot(
+                                offer.id(), offer.traderIndex(), offer.type().name(), offer.tier(),
+                                offer.baseMoney(), offer.repReward(),
+                                itemViews(offer.items())))
                         .toList();
         ModNetworking.sendToPlayer(player, new SyncPdaReputationPacket(
                 snapshot(player), ProjectYQuestDirector.tasksDisabled(player)
                         ? List.of() : ProjectYPdaTasks.completedTaskIds(player),
-                activeTasks));
+                activeTasks, offers, ProjectYOfferBoard.nextRotationAt(player)));
+    }
+
+    private static List<SyncPdaReputationPacket.ItemView> itemViews(
+            List<QuestRewardTable.RewardItem> items) {
+        if (items == null || items.isEmpty()) {
+            return List.of();
+        }
+        return items.stream()
+                .map(item -> new SyncPdaReputationPacket.ItemView(
+                        item.catalogId(), Math.max(1, item.count())))
+                .toList();
     }
 
     @SubscribeEvent

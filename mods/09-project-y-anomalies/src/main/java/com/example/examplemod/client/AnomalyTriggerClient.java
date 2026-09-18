@@ -58,6 +58,11 @@ public final class AnomalyTriggerClient {
                 double distance = Math.sqrt(distanceSqr);
                 float closeness = (float) (1.0D - distance / 10.0D);
                 AnomalyShakeClient.addTrauma(0.15F + 0.3F * closeness);
+            } else if (type == AnomalyType.KISSEL && distanceSqr < 10.0D * 10.0D) {
+                AnomalyOverlayRenderer.flashHit(type);
+                double distance = Math.sqrt(distanceSqr);
+                float closeness = (float) (1.0D - distance / 10.0D);
+                AnomalyShakeClient.addTrauma(0.12F + 0.25F * closeness);
             }
         }
     }

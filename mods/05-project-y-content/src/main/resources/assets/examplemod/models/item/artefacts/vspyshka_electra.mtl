@@ -1,0 +1,9 @@
+newmtl glow
+map_Kd examplemod:models/artefacts/vspyshka_electra__glow
+Kd 0.000000 1.000000 0.666667
+
+newmtl bod2
+map_Kd examplemod:models/artefacts/vspyshka_electra__bod2
+
+newmtl dist_body
+map_Kd examplemod:models/artefacts/vspyshka_electra__dist_body

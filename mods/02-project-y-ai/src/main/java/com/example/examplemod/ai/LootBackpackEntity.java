@@ -162,7 +162,7 @@ public final class LootBackpackEntity extends Entity implements Container {
         return questId;
     }
 
-    /** Quest backpacks own their lifecycle via the quest director; NPC drops do not. */
+    /** This entity is reserved for quest/world containers; NPC deaths use corpses. */
     public boolean isQuestBackpack() {
         return questId != null && !questId.isBlank();
     }

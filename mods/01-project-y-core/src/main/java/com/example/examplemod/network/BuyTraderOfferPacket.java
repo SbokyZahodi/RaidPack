@@ -44,6 +44,10 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
     }
 
     private static void buy(ServerPlayer player, String traderId, String offerId) {
+        if (!com.example.examplemod.trade.TraderTrade.MERCHANT_TRADER_ID.equals(traderId)) {
+            deny(player, "Торгует только Цента.");
+            return;
+        }
         if (TraderTrade.findNearby(player, traderId).isEmpty()) {
             return;
         }

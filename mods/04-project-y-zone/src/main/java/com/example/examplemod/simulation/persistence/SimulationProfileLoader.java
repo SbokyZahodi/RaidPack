@@ -65,7 +65,7 @@ public final class SimulationProfileLoader {
             spawns.add(spawn);
             groups.add(new GroupSpec(group.get("id").getAsString(), group.get("template").getAsString(), behavior,
                     group.get("blocksPerTick").getAsDouble(), holdTicks, spawn,
-                    formation(group.get("size").getAsInt()), pois));
+                    formation(groupSize(group, random)), pois));
         }
         SimulationProfile profile = new SimulationProfile(root.get("schemaVersion").getAsInt(),
                 root.get("maxActive").getAsInt(), root.get("maxGroupsPerTick").getAsInt(),
@@ -192,8 +192,46 @@ public final class SimulationProfileLoader {
             case 2 -> List.of(new Position(0, 0, 0), new Position(1.5, 0, 1.5));
             case 3 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2));
             case 4 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2), new Position(0, 0, 4));
+            case 5 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4));
+            case 6 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4));
+            case 7 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                    new Position(0, 0, 6));
+            case 8 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                    new Position(0, 0, 6), new Position(2, 0, 6));
             default -> throw new IllegalArgumentException("Invalid group size: " + size);
         };
+    }
+    /** Smallest/largest pack a single group may roll; singles (1) cover the apex mutants. */
+    private static final int MIN_GROUP_SIZE = 1;
+    private static final int MAX_GROUP_SIZE = 8;
+    /**
+     * Resolves a group's member count. Fixed profiles keep the exact {@code size};
+     * packs may instead declare {@code sizeMin}/{@code sizeMax} (inclusive) and roll
+     * a fresh count on every raid so packs of three to eight appear over time.
+     */
+    private static int groupSize(JsonObject group, Random random) {
+        if (group.has("sizeMin") || group.has("sizeMax")) {
+            int min = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : MIN_GROUP_SIZE;
+            int max = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : min;
+            if (min < MIN_GROUP_SIZE || max > MAX_GROUP_SIZE || min > max) {
+                throw new IllegalArgumentException("Интервал размера группы должен быть в "
+                        + MIN_GROUP_SIZE + ".." + MAX_GROUP_SIZE + " и sizeMin <= sizeMax: " + group.get("id").getAsString());
+            }
+            return min + random.nextInt(max - min + 1);
+        }
+        if (!group.has("size")) {
+            throw new IllegalArgumentException("У группы нет ни size, ни sizeMin/sizeMax: "
+                    + group.get("id").getAsString());
+        }
+        int size = group.get("size").getAsInt();
+        if (size < MIN_GROUP_SIZE || size > MAX_GROUP_SIZE) {
+            throw new IllegalArgumentException("Недопустимый размер группы: " + size);
+        }
+        return size;
     }
     private static long holdTicks(double seconds) {
         if (!Double.isFinite(seconds) || seconds < 5 || seconds > 1200) {

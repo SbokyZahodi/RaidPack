@@ -166,8 +166,9 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         CompoundTag data = npc.getPersistentData();
         data.putUUID("sim_session", identity.session()); data.putUUID("sim_group", identity.group());
         data.putUUID("sim_member", identity.member()); data.putInt("sim_generation", identity.generation());
-        // Equipment never drops loose: SimulationLoot packs it into a loot
-        // backpack on death. Technical removal uses discard, never kill.
+        // Equipment never drops loose: CorpseSpawnEvents transfers the
+        // generated NPC loot into the physical corpse on death. Technical
+        // removal uses discard, never kill.
         staged.put(npc.getUUID(), npc);
         if (!level.addFreshEntity(npc)) { staged.remove(npc.getUUID()); npc.discard(); throw new IllegalStateException("NPC insertion refused"); }
         return npc.getUUID();

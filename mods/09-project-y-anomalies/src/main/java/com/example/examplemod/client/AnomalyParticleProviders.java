@@ -38,6 +38,8 @@ public final class AnomalyParticleProviders {
             true, false, 0.30F, 0.29F, 0.27F, false);
     private static final MoteConfig ARC = new MoteConfig(0.0F, 0.9F, 14, 0.65F, 0.0F, false, true);
     private static final MoteConfig GLOW = new MoteConfig(-0.01F, 0.96F, 30, 0.035F, 0.0F, false, true);
+    private static final MoteConfig TOXIC = new MoteConfig(-0.04F, 0.965F, 60, 0.42F, 0.016F,
+            true, false, 0.55F, 1.0F, 0.25F, true);
 
     /**
      * Additive sheet for glow-authored sprites (arc lines, sparks, glow orbs):
@@ -88,6 +90,8 @@ public final class AnomalyParticleProviders {
                 sprites -> new MoteProvider(sprites, ARC));
         event.registerSpriteSet(AnomalyParticles.get(AnomalyParticles.GLOW),
                 sprites -> new MoteProvider(sprites, GLOW));
+        event.registerSpriteSet(AnomalyParticles.get(AnomalyParticles.TOXIC),
+                sprites -> new MoteProvider(sprites, TOXIC));
     }
 
     /** Motion and lifetime profile shared by one particle type. */

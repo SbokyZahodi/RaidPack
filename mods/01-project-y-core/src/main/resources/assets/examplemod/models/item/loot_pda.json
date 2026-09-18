@@ -1,6 +1,6 @@
 {
   "parent": "item/generated",
   "textures": {
-    "layer0": "examplemod:item/loot_pda"
+    "layer0": "examplemod:item/loot_pda_v2"
   }
 }

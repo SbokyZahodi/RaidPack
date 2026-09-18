@@ -4,7 +4,6 @@ import com.example.examplemod.ExampleMod;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.network.chat.Component;
@@ -49,7 +48,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private static final ButtonSpec[] BUTTONS = {
             new ButtonSpec("ВОЙТИ В ЗОНУ", "ОТКРЫТЬ ВЫБРАННЫЙ МИР", 218, 516, 260, 46,
                     ButtonAction.JOIN),
-            new ButtonSpec("СОЗДАТЬ МИР", "НОВАЯ ЭКСПЕДИЦИЯ", 500, 516, 260, 46,
+            new ButtonSpec("СОЗДАТЬ ПЕРСОНАЖА", "НОВЫЙ ВЫХОД В ОДНУ ЗОНУ", 500, 516, 260, 46,
                     ButtonAction.CREATE),
             new ButtonSpec("НАЗАД", "ВЕРНУТЬСЯ К ПОДГОТОВКЕ", 782, 516, 280, 46,
                     ButtonAction.BACK),
@@ -150,8 +149,8 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private void drawWorldPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                 double mouseX, double mouseY, float partialTick) {
         drawGlassPanel(graphics, modern, PANEL_LEFT, PANEL_TOP, PANEL_RIGHT, PANEL_BOTTOM);
-        drawText(graphics, "АРХИВ ЭКСПЕДИЦИЙ", PANEL_LEFT + 26, PANEL_TOP + 20, COLOR_TEXT, 16);
-        drawText(graphics, "ВЫБЕРИТЕ МИР ДЛЯ ВЫХОДА В ЗОНУ", PANEL_LEFT + 27,
+        drawText(graphics, "АРХИВ ПЕРСОНАЖЕЙ", PANEL_LEFT + 26, PANEL_TOP + 20, COLOR_TEXT, 16);
+        drawText(graphics, "ВЫБЕРИТЕ ПЕРСОНАЖА ДЛЯ ВЫХОДА В ЗОНУ", PANEL_LEFT + 27,
                 PANEL_TOP + 43, COLOR_DIM, 9);
         graphics.fill(PANEL_LEFT + 26, PANEL_TOP + 61, PANEL_RIGHT - 26,
                 PANEL_TOP + 62, COLOR_ACCENT_SOFT);
@@ -176,7 +175,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         }
 
         String selected = selectedWorldName();
-        drawText(graphics, selected == null ? "МИР НЕ ВЫБРАН" : "ВЫБРАН: " + selected,
+        drawText(graphics, selected == null ? "ПЕРСОНАЖ НЕ ВЫБРАН" : "ВЫБРАН: " + selected,
                 PANEL_LEFT + 29, PANEL_BOTTOM - 23, selected == null ? COLOR_DIM : COLOR_MUTED, 8);
     }
 
@@ -218,7 +217,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
             drawText(graphics, world.getLevelName(), left + 28, top + 9,
                     active ? COLOR_TEXT : COLOR_MUTED, 12);
-            drawText(graphics, "СОХРАНЕНИЕ // ЛОКАЛЬНЫЙ КОНТУР", left + 29,
+            drawText(graphics, "ПЕРСОНАЖ // ЛОКАЛЬНЫЙ КОНТУР", left + 29,
                     top + 28, active ? COLOR_ACCENT : COLOR_DIM, 7);
             drawText(graphics, String.format("%02d", rowIndex + 1), right - 28,
                     top + 14, active ? COLOR_ACCENT : COLOR_DIM, 8);
@@ -264,7 +263,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
                     selected.joinWorld();
                 }
             }
-            case CREATE -> CreateWorldScreen.openFresh(minecraft, this);
+            case CREATE -> minecraft.setScreen(new ProjectYCharacterCreationScreen(this));
             case BACK -> onClose();
             case RENAME -> selected.editWorld();
             case DELETE -> selected.deleteWorld();

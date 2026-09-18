@@ -38,11 +38,14 @@ final class ProjectYPdaPrototypeData {
             new Task(ProjectYPdaCatalog.TASKS.get(1).id(), "pda.examplemod.task.squad_hunt.title",
                     "pda.examplemod.task.squad_hunt.description",
                     "pda.examplemod.task.new"),
-            new Task(ProjectYPdaCatalog.TASKS.get(2).id(), "pda.examplemod.task.supply_run.title",
-                    "pda.examplemod.task.supply_run.description",
+            new Task(ProjectYPdaCatalog.TASKS.get(2).id(), "pda.examplemod.task.stash_raid.title",
+                    "pda.examplemod.task.stash_raid.description",
                     "pda.examplemod.task.new"),
             new Task(ProjectYPdaCatalog.TASKS.get(3).id(), "pda.examplemod.task.informant_pda.title",
                     "pda.examplemod.task.informant_pda.description",
+                    "pda.examplemod.task.new"),
+            new Task(ProjectYPdaCatalog.TASKS.get(6).id(), "pda.examplemod.task.mutant_hunt.title",
+                    "pda.examplemod.task.mutant_hunt.description",
                     "pda.examplemod.task.new"));
 
     static final List<RaidMap> RAID_MAPS = List.of(

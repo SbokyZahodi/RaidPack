@@ -39,9 +39,14 @@ final class MutantModel {
     private final Quaternionf a = new Quaternionf(), b = new Quaternionf();
     private final Vector3f[] scratchPos;
     private final Quaternionf[] scratchRot;
-    /** Looped states are skinned once and shared by every entity that shows the same state and phase. */
-    private final Map<Long, float[][]> loopCache = new LinkedHashMap<Long, float[][]>(16, .75F, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Long, float[][]> eldest) { return size() > 8; }
+    /** Looped states are skinned once per quantized phase and shared by every
+     * entity that shows the same state and phase. Time is quantized to the
+     * caller's rate (30 Hz near, coarser far) so consecutive frames and
+     * nearby entities reuse one skinning pass instead of re-skinning every
+     * vertex every frame. Snapshots are immutable: renderers must never
+     * write into them, they render directly from the returned reference. */
+    private final Map<Long, float[][]> loopCache = new LinkedHashMap<Long, float[][]>(32, .75F, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Long, float[][]> eldest) { return size() > 24; }
     };
 
     private static final Map<String, MutantModel> CACHE = new HashMap<>();
@@ -170,14 +175,26 @@ final class MutantModel {
     int parent(int bone) { return parents[bone]; }
     boolean hasClip(String name) { return clips.containsKey(name); }
     float heightSpan() { return groundMaxY - groundMinY; }
-    void pose(String state, float seconds, boolean loop) {
-        if (loop) {
-            long key = (long) state.hashCode() << 32 | Float.floatToIntBits(seconds);
-            float[][] cached = loopCache.get(key);
-            if (cached != null) { restore(cached); return; }
-        }
-        skin(state, seconds, loop);
-        if (loop) loopCache.put((long) state.hashCode() << 32 | Float.floatToIntBits(seconds), snapshot());
+    /**
+     * Skinned vertices for a looped state at the given time, quantized to
+     * {@code quantHz} steps. Hits return the shared snapshot with no copy
+     * and no skinning; misses skin the quantized phase once. The returned
+     * arrays must be treated as read-only and passed to
+     * {@link #renderSnapshot}.
+     */
+    float[][] loopPose(String state, float seconds, float quantHz) {
+        long step = Math.round((double) seconds * quantHz);
+        long key = ((long) state.hashCode() << 32) ^ (step & 0xffffffffL);
+        float[][] cached = loopCache.get(key);
+        if (cached != null) return cached;
+        skin(state, step / quantHz, true);
+        float[][] snap = snapshot();
+        loopCache.put(key, snap);
+        return snap;
+    }
+    /** Skins a one-shot (attack/death) pose into the working buffer; render with {@link #render}. */
+    void oneShot(String state, float seconds) {
+        skin(state, seconds, false);
     }
     private void skin(String state, float seconds, boolean loop) {
         localsAt(state, seconds, loop, scratchPos, scratchRot);
@@ -220,23 +237,29 @@ final class MutantModel {
         }
     }
     private void skinVertices() {
+        final Matrix4f[] skinMats = skin;
+        final Vector3f pp = p, nn = n, vv = v;
         for (Mesh mesh : meshes) {
-            for (int i = 0; i < mesh.vertices.length / 8; i++) {
-                p.zero(); n.zero();
+            final float[] bind = mesh.vertices;
+            final int[] boneIds = mesh.bones;
+            final float[] boneWeights = mesh.weights;
+            final float[] out = mesh.posed;
+            final int verts = bind.length / 8;
+            for (int i = 0; i < verts; i++) {
+                pp.zero(); nn.zero();
+                final int vOffset = i * 8, wOffset = i * 4, oOffset = i * 6;
                 for (int j = 0; j < 4; j++) {
-                    float weight = mesh.weights[i * 4 + j];
+                    float weight = boneWeights[wOffset + j];
                     if (weight == 0) continue;
-                    Matrix4f matrix = skin[mesh.bones[i * 4 + j]];
-                    int offset = i * 8;
-                    v.set(mesh.vertices[offset], mesh.vertices[offset + 1], mesh.vertices[offset + 2]);
-                    matrix.transformPosition(v); p.fma(weight, v);
-                    v.set(mesh.vertices[offset + 3], mesh.vertices[offset + 4], mesh.vertices[offset + 5]);
-                    matrix.transformDirection(v); n.fma(weight, v);
+                    Matrix4f matrix = skinMats[boneIds[wOffset + j]];
+                    vv.set(bind[vOffset], bind[vOffset + 1], bind[vOffset + 2]);
+                    matrix.transformPosition(vv); pp.fma(weight, vv);
+                    vv.set(bind[vOffset + 3], bind[vOffset + 4], bind[vOffset + 5]);
+                    matrix.transformDirection(vv); nn.fma(weight, vv);
                 }
-                if (n.lengthSquared() > 0) n.normalize();
-                int offset = i * 6;
-                mesh.posed[offset] = p.x; mesh.posed[offset + 1] = p.y; mesh.posed[offset + 2] = p.z;
-                mesh.posed[offset + 3] = n.x; mesh.posed[offset + 4] = n.y; mesh.posed[offset + 5] = n.z;
+                if (nn.lengthSquared() > 0) nn.normalize();
+                out[oOffset] = pp.x; out[oOffset + 1] = pp.y; out[oOffset + 2] = pp.z;
+                out[oOffset + 3] = nn.x; out[oOffset + 4] = nn.y; out[oOffset + 5] = nn.z;
             }
         }
     }
@@ -255,19 +278,37 @@ final class MutantModel {
             copy[m] = java.util.Arrays.copyOf(meshes[m].posed, meshes[m].posed.length);
         return copy;
     }
-    void restore(float[][] cached) {
-        for (int m = 0; m < meshes.length; m++)
-            System.arraycopy(cached[m], 0, meshes[m].posed, 0, meshes[m].posed.length);
-    }
-    /** Draws the currently skinned meshes; call after pose()/skinWithLocals(). */
+    /** Draws the working buffer skinned by {@link #oneShot}, {@link #skinCorpse} or {@link #skinWithLocals}. */
     void render(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        Matrix4f poseMatrix = pose.last().pose();
+        org.joml.Matrix3f normalMatrix = pose.last().normal();
         for (Mesh mesh : meshes) {
             VertexConsumer consumer = buffers.getBuffer(type(mesh.texture()));
+            float[] bind = mesh.vertices;
+            float[] skin = mesh.posed;
+            int[] indices = mesh.indices;
+            for (int i = 0; i < indices.length; i++) {
+                vertex(consumer, poseMatrix, normalMatrix, bind, skin, indices[i], light, overlay);
+            }
+        }
+    }
+    /**
+     * Draws previously skinned vertices (a {@link #loopPose} snapshot or a
+     * caller-cached corpse snapshot) without touching the working buffer,
+     * so one entity's render never clobbers another's reused pose.
+     */
+    void renderSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay, float[][] posed) {
+        Matrix4f poseMatrix = pose.last().pose();
+        org.joml.Matrix3f normalMatrix = pose.last().normal();
+        for (int m = 0; m < meshes.length; m++) {
+            Mesh mesh = meshes[m];
+            float[] skin = posed[m];
+            float[] bind = mesh.vertices;
+            int[] indices = mesh.indices;
+            VertexConsumer consumer = buffers.getBuffer(type(mesh.texture()));
             // TRIANGLES mode takes the source triangles as-is, three corners each.
-            for (int i = 0; i < mesh.indices().length; i += 3) {
-                vertex(consumer, pose, mesh, mesh.indices()[i], light, overlay);
-                vertex(consumer, pose, mesh, mesh.indices()[i + 1], light, overlay);
-                vertex(consumer, pose, mesh, mesh.indices()[i + 2], light, overlay);
+            for (int i = 0; i < indices.length; i++) {
+                vertex(consumer, poseMatrix, normalMatrix, bind, skin, indices[i], light, overlay);
             }
         }
     }
@@ -287,12 +328,12 @@ final class MutantModel {
                     VertexFormat.Mode.TRIANGLES, 1 << 18, false, true, composite);
         }
     }
-    private static void vertex(VertexConsumer consumer, PoseStack pose, Mesh mesh,
-                               int index, int light, int overlay) {
-        float[] pos = mesh.posed(); int offset = index * 6;
-        consumer.vertex(pose.last().pose(), pos[offset], pos[offset + 1], pos[offset + 2]).color(255, 255, 255, 255)
-                .uv(mesh.vertices()[index * 8 + 6], mesh.vertices()[index * 8 + 7])
+    private static void vertex(VertexConsumer consumer, Matrix4f poseMatrix, org.joml.Matrix3f normalMatrix,
+                               float[] bind, float[] skin, int index, int light, int overlay) {
+        int posedOffset = index * 6, bindOffset = index * 8;
+        consumer.vertex(poseMatrix, skin[posedOffset], skin[posedOffset + 1], skin[posedOffset + 2]).color(255, 255, 255, 255)
+                .uv(bind[bindOffset + 6], bind[bindOffset + 7])
                 .overlayCoords(overlay).uv2(light)
-                .normal(pose.last().normal(), pos[offset + 3], pos[offset + 4], pos[offset + 5]).endVertex();
+                .normal(normalMatrix, skin[posedOffset + 3], skin[posedOffset + 4], skin[posedOffset + 5]).endVertex();
     }
 }

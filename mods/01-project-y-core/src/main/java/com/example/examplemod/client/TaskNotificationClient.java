@@ -1,7 +1,8 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
-import com.example.examplemod.pda.ProjectYPdaCatalog;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -38,17 +39,39 @@ public final class TaskNotificationClient {
     }
 
     /** Called by the client packet handler after a successful task completion. */
-    public static void showTaskCompleted(String taskId, int reputationDelta, int moneyDelta) {
-        if (taskId == null || ProjectYPdaCatalog.task(taskId) == null) {
+    public static void showTaskCompleted(String titleKey, int reputationDelta, int moneyDelta,
+                                         List<com.example.examplemod.network.SyncPdaReputationPacket.ItemView> items) {
+        if (titleKey == null || titleKey.isBlank()) {
             return;
         }
 
+        net.minecraft.network.chat.MutableComponent reward = Component.translatable(
+                "pda.examplemod.notification.task_reward", reputationDelta, moneyDelta);
+        if (items != null && !items.isEmpty()) {
+            reward.append(Component.literal(" // "));
+            boolean first = true;
+            for (com.example.examplemod.network.SyncPdaReputationPacket.ItemView item : items) {
+                if (!first) {
+                    reward.append(Component.literal(", "));
+                }
+                first = false;
+                reward.append(com.example.examplemod.pda.QuestRewardTable.displayName(
+                        item.catalogId()));
+                if (item.count() > 1) {
+                    reward.append(Component.literal(" ×" + item.count()));
+                }
+            }
+        }
         enqueue(new Notification(
                 Kind.TASK,
                 Component.translatable("pda.examplemod.notification.task_completed"),
-                Component.translatable("pda.examplemod.task." + taskId + ".title"),
-                Component.translatable("pda.examplemod.notification.task_reward",
-                        reputationDelta, moneyDelta)));
+                Component.translatable(titleKey),
+                reward));
+    }
+
+    /** Called by the client packet handler after a successful task completion. */
+    public static void showTaskCompleted(String titleKey, int reputationDelta, int moneyDelta) {
+        showTaskCompleted(titleKey, reputationDelta, moneyDelta, List.of());
     }
 
     /** Called by the client packet handler for an operator-triggered message. */
@@ -76,6 +99,15 @@ public final class TaskNotificationClient {
             HISTORY.remove(0);
         }
         unreadCount++;
+        playNotificationSound(notification);
+    }
+
+    /** A quiet UI cue keeps the notification noticeable without competing with the field audio. */
+    private static void playNotificationSound(Notification notification) {
+        Minecraft minecraft = Minecraft.getInstance();
+        float pitch = notification.kind() == Kind.TASK ? 0.98F : 1.08F;
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
+                ExampleMod.NOTIFICATION_PING.get(), pitch, 0.42F));
     }
 
     /** Returns the current stack from oldest (top) to newest (bottom). */

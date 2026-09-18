@@ -6,6 +6,7 @@ enableRagdolls = true
 enablePlayerRagdolls = false
 enableMobRagdolls = true
 entityDenylist = [
+    "tacznpcs:npc",
     "examplemod:mutant_boar",
     "examplemod:mutant_flesh",
     "examplemod:mutant_dog",

@@ -44,7 +44,6 @@ public final class RaidSquadDirector {
     private static final String KEY_ENTITY_OWNER = "project_y_squad_owner";
     private static final String KEY_ENTITY_ROLE = "project_y_squad_role";
     private static final String KEY_ENTITY_RANK = "project_y_squad_rank";
-    private static final String KEY_LOOT_SPAWNED = "project_y_raid_loot_spawned";
     /** Tag shared with the awareness module: any tagged NPC hears combat noise. */
     public static final String ENTITY_TAG = "project_y_raid_npc";
     private static final String QUEST_ENTITY_TAG = "project_y_quest_squad";
@@ -67,10 +66,16 @@ public final class RaidSquadDirector {
     private RaidSquadDirector() {
     }
 
-    /** NPCs whose death loot is owned by a Project Y backpack, not equipment drops. */
-    public static boolean usesBackpackLoot(Mob member) {
+    /** Raid NPCs that use Project Y's physical corpse loot path. */
+    public static boolean usesCorpseLoot(Mob member) {
         return member.getTags().contains(ENTITY_TAG)
                 || member.getTags().contains(QUEST_ENTITY_TAG);
+    }
+
+    /** Compatibility name for callers from older integrations. */
+    @Deprecated
+    public static boolean usesBackpackLoot(Mob member) {
+        return usesCorpseLoot(member);
     }
 
     /** Spawns a separate three-member TACZ squad for the PDA hunt task. */
@@ -163,11 +168,8 @@ public final class RaidSquadDirector {
 
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof Mob member && member.getTags().contains(ENTITY_TAG)) {
-            spawnLootBackpack(member);
-        } else if (event.getEntity() instanceof Mob member
+        if (event.getEntity() instanceof Mob member
                 && member.getTags().contains(QUEST_ENTITY_TAG)) {
-            spawnLootBackpack(member);
             if (member.level() instanceof ServerLevel level
                     && level.getServer() != null
                     && member.getPersistentData().hasUUID(KEY_ENTITY_OWNER)) {
@@ -222,7 +224,7 @@ public final class RaidSquadDirector {
         // Remove idle wandering so squad members hold the quest point instead
         // of strolling off cliffs and roofs; TACZ combat goals stay intact.
         TaczSimulationAdapter.configureMovement(member);
-        // Equipped gear must never fall off a dead member: the loot backpack
+        // Equipped gear must never fall off a dead member: the physical corpse
         // carries the NpcLootTable rolls instead of the actual loadout.
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             member.setDropChance(slot, 0.0F);
@@ -247,41 +249,6 @@ public final class RaidSquadDirector {
         return member;
     }
 
-    private static void spawnLootBackpack(Mob member) {
-        if (!(member.level() instanceof ServerLevel level)) {
-            return;
-        }
-
-        if (member.getPersistentData().getBoolean(KEY_LOOT_SPAWNED)) {
-            return;
-        }
-        member.getPersistentData().putBoolean(KEY_LOOT_SPAWNED, true);
-
-        LootBackpackEntity backpack = ExampleMod.LOOT_BACKPACK.get().create(level);
-        if (backpack == null) {
-            return;
-        }
-        backpack.setPos(member.getX(), member.getY() + 0.1D, member.getZ());
-        String role = member.getPersistentData().getString(KEY_ENTITY_ROLE);
-        SquadRank rank = SquadRank.parse(member.getPersistentData().getString(KEY_ENTITY_RANK));
-        String rankLabel = rank == null ? "" : " // " + rank.title().toUpperCase();
-        backpack.setCustomName(Component.literal("РЮКЗАК // "
-                + (role.isBlank() ? "ОТРЯД ALPHA" : role.toUpperCase()) + rankLabel));
-        if (member.getPersistentData().hasUUID(KEY_ENTITY_OWNER)) {
-            backpack.setLootOwner(member.getPersistentData().getUUID(KEY_ENTITY_OWNER));
-        }
-        backpack.setRaidId(AgropromRaid.RAID_ID);
-
-        // Equipped gear never drops; the backpack holds only rolled loot.
-        NpcLootTable.fill(backpack, member, level);
-
-        if (level.addFreshEntity(backpack)) {
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
-                    member.getX(), member.getY() + 0.6D, member.getZ(),
-                    12, 0.25D, 0.2D, 0.25D, 0.02D);
-        }
-    }
-
     /**
      * Discards patrol NPCs of the removed test hook ("ОТРЯД ALPHA"). Old
      * saves still keep them inside the raid area; new code never spawns the
@@ -303,10 +270,10 @@ public final class RaidSquadDirector {
     }
 
     /**
-     * Removes NPC loot backpacks of this player after a raid ends, so drops
-     * never survive into the base or the next raid. Quest backpacks keep
-     * their own lifecycle owned by the quest director and are left intact.
-     */    public static void cleanupLootBackpacks(ServerPlayer player) {
+     * Removes legacy NPC loot backpacks of this player after a raid ends.
+     * Quest backpacks keep their own lifecycle owned by the quest director.
+     */
+    public static void cleanupLootBackpacks(ServerPlayer player) {
         if (player == null || player.getServer() == null) {
             return;
         }
@@ -326,15 +293,7 @@ public final class RaidSquadDirector {
         }
     }
 
-    /**
-     * NPC loot backpacks only make sense during a raid: UUID cleanup at raid
-     * end misses any whose chunk is unloaded, and their lifetime only ticks
-     * while loaded, so such drops would otherwise linger until the next raid.
-     * The sweep discards every loaded NPC backpack whose owner is offline or
-     * no longer in an active raid; ownerless simulation drops are discarded
-    * only when no one is raiding. Quest backpacks keep their quest-director
-     * lifecycle. Mutant corpses follow the same rule.
-    */
+    /** Removes legacy NPC backpacks and physical corpses after all raids end. */
     private static void sweepFinishedRaidBackpacks(MinecraftServer server) {
         if (!hasActiveRaid(server)) {
             com.example.examplemod.ai.corpse.CorpseSpawnEvents.cleanupCorpses(server);
@@ -348,9 +307,8 @@ public final class RaidSquadDirector {
                 }
                 UUID lootOwner = backpack.getLootOwner();
                 if (lootOwner == null) {
-                    // Simulation drops carry no owner: keep them while anyone
-                    // is raiding, discard only after all raids ended so they
-                    // never leak into the base or the next raid.
+                    // Legacy ownerless drops are safe to remove after all
+                    // raids ended so they never leak into the base.
                     if (!hasActiveRaid(server)) {
                         finished.add(backpack);
                     }
@@ -369,8 +327,8 @@ public final class RaidSquadDirector {
 
     /**
      * True while at least one online player is inside an active raid.
-     * Simulation backpacks carry no owner, so their sweep lifetime is tied
-     * to any active raid instead of a single owner.
+     * Legacy simulation backpacks carry no owner, so their sweep lifetime is
+     * tied to any active raid instead of a single owner.
      */
     private static boolean hasActiveRaid(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {

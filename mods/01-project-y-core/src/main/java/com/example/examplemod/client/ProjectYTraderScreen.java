@@ -24,11 +24,11 @@ import java.util.Locale;
  *
  * <p>Drawn in the shared 960x540 design space like the PDA, with Modern UI
  * rounded surfaces and vanilla item icons. The header carries the trader
- * brand mark and the rouble balance; the left column holds the three
- * category tabs (weapons, armor, consumables) with stock badges plus a
+ * brand mark and the rouble balance; the left column holds the four
+ * category tabs (weapons, armor, consumables, furniture) with stock badges plus a
  * reputation summary block. The list panel adds a row of
  * sub-category filter chips above the offers (weapon classes per the TaCZ
- * type, armor weight classes, consumable kinds). A left-click on an
+ * type, armor weight classes, consumable kinds and furniture zones). A left-click on an
  * unlocked row sends an authoritative purchase request to the server,
  * which answers with the trade sound and a balance refresh. Long tabs
  * scroll with the mouse wheel; only rows inside the list viewport are
@@ -47,6 +47,10 @@ public final class ProjectYTraderScreen extends Screen {
     private static final int NAV_RIGHT = 200;
     private static final int NAV_TOP = 120;
     private static final int NAV_BOTTOM = SHELL_BOTTOM - 37;
+    private static final int NAV_TAB_OFFSET = 15;
+    private static final int NAV_TAB_HEIGHT = 44;
+    private static final int NAV_TAB_PITCH = 50;
+    private static final int NAV_SUMMARY_TOP = 344;
     private static final int LIST_LEFT = 216;
     private static final int LIST_RIGHT = 920;
     private static final int LIST_TOP = 120;
@@ -226,7 +230,8 @@ public final class ProjectYTraderScreen extends Screen {
             onClose();
             return true;
         }
-        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_3) {
+        if (keyCode >= GLFW.GLFW_KEY_1
+                && keyCode < GLFW.GLFW_KEY_1 + ProjectYTradeCatalog.Category.values().length) {
             activeTab = ProjectYTradeCatalog.Category.values()[keyCode - GLFW.GLFW_KEY_1];
             activeSub = null;
             scrollPixels = 0;
@@ -298,12 +303,13 @@ public final class ProjectYTraderScreen extends Screen {
                 9.0F, COLOR_PANEL, 0x59565E60);
         ProjectYTradeCatalog.Category[] tabs = ProjectYTradeCatalog.Category.values();
         for (int index = 0; index < tabs.length; index++) {
-            int top = NAV_TOP + 15 + index * 58;
+            int top = NAV_TOP + NAV_TAB_OFFSET + index * NAV_TAB_PITCH;
             boolean selected = activeTab == tabs[index];
-            boolean hovered = inside(mouseX, mouseY, NAV_LEFT + 8, top, NAV_RIGHT - 8, top + 52);
+            boolean hovered = inside(mouseX, mouseY, NAV_LEFT + 8, top,
+                    NAV_RIGHT - 8, top + NAV_TAB_HEIGHT);
             modern.setColor(selected ? COLOR_ROW_HOVER : hovered ? COLOR_ROW : COLOR_PANEL);
-            modern.fillRoundRect(NAV_LEFT + 8, top, NAV_RIGHT - 8, top + 52, 3.0F);
-            graphics.fill(NAV_LEFT + 8, top + 8, NAV_LEFT + 11, top + 44,
+            modern.fillRoundRect(NAV_LEFT + 8, top, NAV_RIGHT - 8, top + NAV_TAB_HEIGHT, 3.0F);
+            graphics.fill(NAV_LEFT + 8, top + 6, NAV_LEFT + 11, top + NAV_TAB_HEIGHT - 8,
                     selected ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
             drawCategoryIcon(graphics, tabs[index], NAV_LEFT + 29, top + 26,
                     selected ? COLOR_ACCENT_BRIGHT : COLOR_DIM);
@@ -320,14 +326,15 @@ public final class ProjectYTraderScreen extends Screen {
     private void drawNavSummary(GuiGraphics graphics, ExtendedGuiGraphics modern) {
         int left = NAV_LEFT + 8;
         int right = NAV_RIGHT - 8;
-        modernBlock(modern, left, 315, right, 380);
+        modernBlock(modern, left, NAV_SUMMARY_TOP, right, NAV_SUMMARY_TOP + 65);
 
         drawText(graphics, Component.translatable("trader.examplemod.reputation_label"),
-                left + 12, 329, COLOR_DIM, 7);
+                left + 12, NAV_SUMMARY_TOP + 14, COLOR_DIM, 7);
         drawText(graphics, Component.translatable("trader.examplemod.rep_value",
                         reputation, ProjectYPdaCatalog.MAX_REPUTATION),
-                left + 12, 343, COLOR_ACCENT_BRIGHT, 9);
-        drawMeter(graphics, left + 12, 362, right - 12, 366, reputationProgress(), COLOR_ACCENT);
+                left + 12, NAV_SUMMARY_TOP + 28, COLOR_ACCENT_BRIGHT, 9);
+        drawMeter(graphics, left + 12, NAV_SUMMARY_TOP + 47, right - 12,
+                NAV_SUMMARY_TOP + 51, reputationProgress(), COLOR_ACCENT);
     }
 
     private void drawOffers(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -543,6 +550,14 @@ public final class ProjectYTraderScreen extends Screen {
                 graphics.fill(centerX - 2, centerY - 7, centerX + 2, centerY + 7, color);
                 graphics.fill(centerX - 7, centerY - 2, centerX + 7, centerY + 2, color);
             }
+            case FURNITURE -> {
+                // Small cabinet/bench mark for the base-furnishing tab.
+                graphics.fill(centerX - 9, centerY - 7, centerX + 9, centerY - 4, color);
+                graphics.fill(centerX - 7, centerY - 4, centerX + 7, centerY + 5, color);
+                graphics.fill(centerX - 9, centerY + 5, centerX - 6, centerY + 9, color);
+                graphics.fill(centerX + 6, centerY + 5, centerX + 9, centerY + 9, color);
+                graphics.fill(centerX - 1, centerY - 1, centerX + 1, centerY + 1, COLOR_ICON_SLOT);
+            }
         }
     }
 
@@ -562,9 +577,10 @@ public final class ProjectYTraderScreen extends Screen {
     }
 
     /**
-     * Two-to-four line tooltip: name, class, and for guns the caliber and
-     * damage read from the TaCZ index. Missing index entries simply drop
-     * their line instead of failing the render.
+     * Two-to-six line tooltip: name, class, guns keep caliber/damage, armor
+     * suits show the balance split (bullets/claws/contamination) read from
+     * the shared {@code ArmorStats} registry. Missing index entries simply
+     * drop their line instead of failing the render.
      */
     private List<Component> compactTooltip(ProjectYTradeCatalog.Offer offer, ItemStack stack) {
         List<Component> lines = new ArrayList<>();
@@ -573,6 +589,7 @@ public final class ProjectYTraderScreen extends Screen {
             lines.add(Component.translatable("trader.examplemod.tooltip.class",
                     Component.translatable(offer.sub().key())).withStyle(ChatFormatting.GRAY));
         }
+        addArmorTooltipLines(offer, lines);
         if (offer.gunId() != null) {
             TimelessAPI.getCommonGunIndex(new ResourceLocation(offer.gunId())).ifPresent(index -> {
                 TimelessAPI.getClientAmmoIndex(index.getGunData().getAmmoId()).ifPresent(ammo ->
@@ -589,6 +606,34 @@ public final class ProjectYTraderScreen extends Screen {
             });
         }
         return lines;
+    }
+
+    /**
+     * Armor balance readout for suit offers. The suit id is parsed from the
+     * {@code examplemod:legacy_armor_<id>} item id so the client screen does
+     * not depend on content classes; unknown suits simply add no lines.
+     */
+    private static void addArmorTooltipLines(ProjectYTradeCatalog.Offer offer, List<Component> lines) {
+        if (offer.category() != ProjectYTradeCatalog.Category.ARMOR || offer.itemId() == null) {
+            return;
+        }
+        final String prefix = "examplemod:legacy_armor_";
+        if (!offer.itemId().startsWith(prefix)) {
+            return;
+        }
+        String suitId = offer.itemId().substring(prefix.length());
+        com.example.examplemod.armor.ArmorStats stats =
+                com.example.examplemod.armor.ArmorStats.get(suitId);
+        if (stats == null) {
+            return;
+        }
+        lines.add(Component.translatable("trader.examplemod.tooltip.armor",
+                Math.round(stats.bullet() * 100.0F), Math.round(stats.mutant() * 100.0F))
+                .withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("trader.examplemod.tooltip.armor_infection",
+                Math.round(stats.bio() * 100.0F), Math.round(stats.thermal() * 100.0F),
+                Math.round(stats.radiation() * 100.0F), Math.round(stats.psi() * 100.0F))
+                .withStyle(ChatFormatting.GRAY));
     }
 
     /** Whole numbers without the decimal tail (6.0 -> "6"). */
@@ -614,6 +659,7 @@ public final class ProjectYTraderScreen extends Screen {
             case WEAPONS -> "trader.examplemod.tab.weapons";
             case ARMOR -> "trader.examplemod.tab.armor";
             case CONSUMABLES -> "trader.examplemod.tab.consumables";
+            case FURNITURE -> "trader.examplemod.tab.furniture";
         };
     }
 
@@ -634,8 +680,8 @@ public final class ProjectYTraderScreen extends Screen {
     private ProjectYTradeCatalog.Category tabAt(double x, double y) {
         ProjectYTradeCatalog.Category[] tabs = ProjectYTradeCatalog.Category.values();
         for (int index = 0; index < tabs.length; index++) {
-            int top = NAV_TOP + 15 + index * 58;
-            if (inside(x, y, NAV_LEFT + 8, top, NAV_RIGHT - 8, top + 52)) {
+            int top = NAV_TOP + NAV_TAB_OFFSET + index * NAV_TAB_PITCH;
+            if (inside(x, y, NAV_LEFT + 8, top, NAV_RIGHT - 8, top + NAV_TAB_HEIGHT)) {
                 return tabs[index];
             }
         }

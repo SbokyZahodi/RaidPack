@@ -7,8 +7,8 @@ import net.minecraft.client.gui.GuiGraphics;
  * Shared GLASS kit for Project Y: dark stalker glass with the warm amber accent.
  *
  * <p>Minecraft has no real backdrop blur for GuiGraphics, so glass is faked
- * with the classic recipe: translucent dark body, translucent light border,
- * white top highlight, faint side glints and a 2px amber accent rail.
+ * with the classic recipe: translucent dark body, translucent light border
+ * and faint side glints.
  * All screens and HUD panels draw through here so the interface reads as
  * one material. Amber is the default menu/HUD accent; PDA, trader and fence
  * keep their teal/gold identity via the TEAL_* and GOLD_* constants and the
@@ -132,26 +132,30 @@ public final class GlassTheme {
         modern.fillRoundRect(left + 2, top + 2, right - 2, top + 5, 2.5F);
     }
 
-    /** Small HUD panel: glass body plus the amber accent rail on top. */
+    /** Small HUD panel: quiet glass body without a decorative top strip. */
     public static void drawHudPanel(ExtendedGuiGraphics modern, GuiGraphics graphics,
                                     int left, int top, int right, int bottom) {
-        drawHudPanel(modern, graphics, left, top, right, bottom, HUD_PANEL, ACCENT_GLOW_HUD);
+        drawHudPanel(modern, graphics, left, top, right, bottom, HUD_PANEL);
     }
 
     public static void drawHudPanel(ExtendedGuiGraphics modern, GuiGraphics graphics,
                                     int left, int top, int right, int bottom,
-                                    int panelColor, int accentColor) {
+                                    int panelColor) {
         modern.setColor(panelColor);
         modern.fillRoundRect(left, top, right, bottom, 5.0F);
-        // Top glass highlight.
-        modern.setColor(HUD_GLOSS);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 4, 2.0F);
-        // Amber accent rail directly under the gloss.
-        modern.setColor(accentColor);
-        modern.fillRoundRect(left + 1, top + 1, right - 1, top + 3, 2.0F);
         // Faint outer edge so stacked HUD cards separate from the world.
         graphics.fill(left, top + 4, left + 1, bottom - 1, 0x22000000);
         graphics.fill(right - 1, top + 4, right, bottom - 1, 0x22000000);
+    }
+
+    /**
+     * Compatibility overload for HUD modules that still provide an accent
+     * color; the decorative top strip is intentionally no longer drawn.
+     */
+    public static void drawHudPanel(ExtendedGuiGraphics modern, GuiGraphics graphics,
+                                    int left, int top, int right, int bottom,
+                                    int panelColor, int ignoredAccentColor) {
+        drawHudPanel(modern, graphics, left, top, right, bottom, panelColor);
     }
 
     /** Inventory cell with glass hover/active states. */

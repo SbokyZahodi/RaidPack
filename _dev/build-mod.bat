@@ -45,11 +45,14 @@ set "PRISM_CONFIG=%PRISM_INSTANCE%\minecraft\config"
 if not exist "%PRISM_CONFIG%" mkdir "%PRISM_CONFIG%"
 set "PRISM_RESOURCEPACKS=%PRISM_INSTANCE%\minecraft\resourcepacks"
 if not exist "%PRISM_RESOURCEPACKS%" mkdir "%PRISM_RESOURCEPACKS%"
+set "PRISM_TACZ=%PRISM_INSTANCE%\minecraft\tacz"
+if not exist "%PRISM_TACZ%" mkdir "%PRISM_TACZ%"
 
 for %%F in ("%~dp0build\libs\*.jar") do copy /Y "%%~fF" "%PRISM_MODS%\" >nul
 for %%F in ("%~dp0modpack\overrides\config\*.json") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
 for %%F in ("%~dp0modpack\overrides\config\*.toml") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
 for %%F in ("%~dp0modpack\overrides\resourcepacks\*.zip") do copy /Y "%%~fF" "%PRISM_RESOURCEPACKS%\" >nul
+for %%F in ("%~dp0modpack\overrides\tacz\*.zip") do copy /Y "%%~fF" "%PRISM_TACZ%\" >nul
 
 rem Forge early window renders before mod coremods load, so it cannot be
 rem retextured from the mod: force its built-in dark scheme instead.

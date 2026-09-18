@@ -7,6 +7,8 @@
 - `overrides/config/` — конфиги, которые должны поставляться с проектом;
 - `overrides/defaultconfigs/` — дефолтные конфиги;
 - `overrides/resourcepacks/` — проектные resource packs;
+- `overrides/tacz/` — дополнительные TaCZ gun packs, которые копируются в
+  `minecraft/tacz/`;
 - `overrides/shaderpacks/` — выбранные shader packs или их manifest;
 - `catalog/` — список модов, версии, назначение и обязательность.
 

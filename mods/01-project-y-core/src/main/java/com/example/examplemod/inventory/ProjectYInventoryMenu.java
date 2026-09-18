@@ -45,6 +45,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     private final BlockPos lootPosition;
     private final Component lootTitle;
     private final boolean lootAlreadySearched;
+    private final boolean lootSkinning;
     private Map<Integer, ProjectYInventoryLayout.Placement> layout;
 
     public ProjectYInventoryMenu(int containerId, Inventory playerInventory) {
@@ -73,6 +74,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         this.lootPosition = lootData.position();
         this.lootTitle = lootData.title();
         this.lootAlreadySearched = lootData.searched();
+        this.lootSkinning = lootData.skinning();
         this.layout = Map.copyOf(layout);
 
         // Positions are intentionally neutral. ProjectYInventoryScreen owns
@@ -136,6 +138,18 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
                                                      ProjectYWeaponLoadout weaponLoadout,
                                                      Container lootContainer, BlockPos lootPosition,
                                                      Component lootTitle, boolean alreadySearched) {
+        return serverLoot(containerId, playerInventory, roubles, layout, armorStorage,
+                weaponLoadout, lootContainer, lootPosition, lootTitle, alreadySearched, false);
+    }
+
+    public static ProjectYInventoryMenu serverLoot(int containerId, Inventory playerInventory,
+                                                     int roubles,
+                                                     Map<Integer, ProjectYInventoryLayout.Placement> layout,
+                                                     ProjectYArmorStorage armorStorage,
+                                                     ProjectYWeaponLoadout weaponLoadout,
+                                                     Container lootContainer, BlockPos lootPosition,
+                                                     Component lootTitle, boolean alreadySearched,
+                                                     boolean skinning) {
         int slotCount = Math.max(0, Math.min(MAX_LOOT_SLOTS, lootContainer.getContainerSize()));
         if (slotCount != lootContainer.getContainerSize()) {
             throw new IllegalArgumentException("Loot container exceeds " + MAX_LOOT_SLOTS + " slots");
@@ -143,7 +157,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         return new ProjectYInventoryMenu(containerId, playerInventory, roubles, layout,
                 armorStorage, weaponLoadout, new LootData(lootContainer, lootPosition,
                         lootTitle == null ? Component.literal("КОНТЕЙНЕР") : lootTitle,
-                        alreadySearched));
+                        alreadySearched, skinning));
     }
 
     public int getRoubles() {
@@ -183,6 +197,11 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     /** True when this player already searched the container: no animation. */
     public boolean isLootAlreadySearched() {
         return lootAlreadySearched;
+    }
+
+    /** True for mutant remains: the search plays cutting instead of rustling. */
+    public boolean isLootSkinning() {
+        return lootSkinning;
     }
 
     public void applyLayout(Map<Integer, ProjectYInventoryLayout.Placement> newLayout) {
@@ -488,13 +507,14 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         BlockPos position = data.readBlockPos();
         Component title = data.readComponent();
         boolean searched = data.readBoolean();
-        return new LootData(new SimpleContainer(size), position, title, searched);
+        boolean skinning = data.readableBytes() > 0 && data.readBoolean();
+        return new LootData(new SimpleContainer(size), position, title, searched, skinning);
     }
 
     private record LootData(Container container, BlockPos position, Component title,
-                            boolean searched) {
+                            boolean searched, boolean skinning) {
         private static LootData none() {
-            return new LootData(null, null, Component.empty(), false);
+            return new LootData(null, null, Component.empty(), false, false);
         }
     }
 }

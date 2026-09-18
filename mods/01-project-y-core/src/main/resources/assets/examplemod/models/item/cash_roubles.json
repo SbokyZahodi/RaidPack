@@ -1,6 +1,6 @@
 {
   "parent": "item/generated",
   "textures": {
-    "layer0": "examplemod:item/cash_roubles"
+    "layer0": "examplemod:item/cash_roubles_v2"
   }
 }

@@ -1,0 +1,12 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "model": "examplemod:models/item/artefacts/dusha.obj",
+  "textures": {
+    "layer0": "examplemod:models/artefacts/dusha",
+    "diffuse": "examplemod:models/artefacts/dusha",
+    "particle": "examplemod:models/artefacts/dusha"
+  }
+}

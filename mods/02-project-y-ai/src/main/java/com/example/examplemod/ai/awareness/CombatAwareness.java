@@ -81,8 +81,22 @@ public final class CombatAwareness {
     private static Predicate<BlockPos> restricted;
     private static final Map<UUID, Alert> pending = new LinkedHashMap<>();
     private static final Map<UUID, Investigation> investigating = new HashMap<>();
+    /**
+     * Blowout hold, driven by the zone blowout director: while the emission
+     * runs, NPCs hunker down instead of chasing distant noise. Ongoing fights
+     * keep their targets; only NEW investigations are suppressed.
+     */
+    private static volatile boolean blowoutHold;
 
     private CombatAwareness() {}
+
+    /** Called by the blowout director; fails open to normal behaviour. */
+    public static void setBlowoutHold(boolean active) {
+        blowoutHold = active;
+        if (active) {
+            pending.clear();
+        }
+    }
 
     /** Activates awareness for the raid level; the predicate marks protected ground. */
     public static void bind(ServerLevel raidLevel, Predicate<BlockPos> restrictedGround) {
@@ -137,6 +151,9 @@ public final class CombatAwareness {
      * realize where the sound came from.
      */
     private static void broadcast(LivingEntity threat, Vec3 noise, double radius, Mob context) {
+        if (blowoutHold) {
+            return;
+        }
         ServerLevel current = level;
         if (current == null || current != threat.level() || current.isClientSide || !threat.isAlive()) return;
         UUID threatId = threat.getUUID();

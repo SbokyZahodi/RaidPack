@@ -1,6 +1,7 @@
 package com.example.examplemod.content;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.armor.ArmorStats;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -12,38 +13,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Registration catalog for the 28 wearable OFT Legacy armor suits. */
+/**
+ * Registration catalog for the 28 wearable OFT Legacy armor suits.
+ * Balance numbers live in {@link LegacyArmorBalance} (pure data, unit
+ * tested); this class only registers items and feeds the shared
+ * {@link ArmorStats} registry.
+ */
 public final class LegacyArmorContent {
-    public static final List<LegacyArmorDefinition> DEFINITIONS = List.of(
-            new LegacyArmorDefinition("abo", "АБО", "abo", "abo_diff.png", "abo.png"),
-            new LegacyArmorDefinition("alba_h", "Альба H", "alba_h", "alba_h.png", "alba_h.png"),
-            new LegacyArmorDefinition("alba_l", "Альба L", "alba_l", "alba_l.png", "alba_l.png"),
-            new LegacyArmorDefinition("alba_m", "Альба M", "alba_m", "albam_diff.png", "alba_m.png"),
-            new LegacyArmorDefinition("albatros_scout", "Альбатрос — разведчик", "albatros_scout", "albatros_scout_diff.png", "albatros_scout.png"),
-            new LegacyArmorDefinition("altyn", "Алтын", "altyn", "altyn_diff.png", "altyn.png"),
-            new LegacyArmorDefinition("ao1", "АО-1", "ao1", "ao1_diff.png", "ao1.png"),
-            new LegacyArmorDefinition("ao2", "АО-2", "ao2", "ao2_diff.png", "ao2.png"),
-            new LegacyArmorDefinition("ao3", "АО-3", "ao3", "ao3_diff.png", "ao3.png"),
-            new LegacyArmorDefinition("ao4", "АО-4", "ao4", "ao4_diff.png", "ao4.png"),
-            new LegacyArmorDefinition("ao5", "АО-5", "ao5", "ao5_diff.png", "ao5.png"),
-            new LegacyArmorDefinition("atlas", "Атлас", "atlas", "atlas_diff.png", "atlas.png"),
-            new LegacyArmorDefinition("berill", "Берилл", "berill", "berill_diff.png", "berill.png"),
-            new LegacyArmorDefinition("bover", "Боец в ОВЕР", "bover", "bover_diff.png", "bover.png"),
-            new LegacyArmorDefinition("bover_balon", "Боец в ОВЕР — баллон", "bover", "bover_diff.png", "bover_balon.png"),
-            new LegacyArmorDefinition("bronj", "Бронежилет", "bronj", "bronj_diff.png", "bronj.png"),
-            new LegacyArmorDefinition("bulat", "Булат", "bulat", "bulat_diff.png", "bulat.png"),
-            new LegacyArmorDefinition("dio", "ДИО", "dio", "dio_diff.png", "dio.png"),
-            new LegacyArmorDefinition("gorka", "Горка", "gorka", "gorka.png", "gorka.png"),
-            new LegacyArmorDefinition("kyrtka", "Куртка", "kyrtka", "kyrtka_layer_1.png", "kyrtka.png"),
-            new LegacyArmorDefinition("legion", "Легион", "legion", "legion_diff.png", "legion.png"),
-            new LegacyArmorDefinition("ozk", "ОЗК", "ozk", "ozk_diff.png", "ozk.png"),
-            new LegacyArmorDefinition("rigel", "Ригель", "rigel", "world_diff.png", "rigel.png"),
-            new LegacyArmorDefinition("seva", "СЕВА", "seva", "seva_diff.png", "seva.png"),
-            new LegacyArmorDefinition("tonga", "Тонга", "tonga", "tonga.png", "tonga.png"),
-            new LegacyArmorDefinition("zarya", "Заря", "zarya", "zarya_diff.png", "zarya.png"),
-            new LegacyArmorDefinition("zivcas", "ZIVCAS", "zivcas", "zivcas.png", "zivcas.png"),
-            new LegacyArmorDefinition("zseva", "Z-СЕВА", "zseva", "zseva_diff.png", "placeholder.png")
-    );
+    /** The 28 suits, see {@link LegacyArmorBalance} for the balance rationale. */
+    public static final List<LegacyArmorDefinition> DEFINITIONS = LegacyArmorBalance.DEFINITIONS;
 
     private static final Map<String, RegistryObject<LegacyArmorItem>> ARMOR_ITEMS = new LinkedHashMap<>();
 
@@ -60,6 +38,9 @@ public final class LegacyArmorContent {
     }
 
     public static void register() {
+        for (LegacyArmorDefinition definition : DEFINITIONS) {
+            ArmorStats.register(definition.id(), definition.stats());
+        }
         if (!ARMOR_ITEMS.isEmpty()) {
             return;
         }
@@ -76,14 +57,6 @@ public final class LegacyArmorContent {
 
     /** Finds the suit definition by id, or {@code null} when unknown. */
     public static LegacyArmorDefinition definition(String id) {
-        if (id == null) {
-            return null;
-        }
-        for (LegacyArmorDefinition definition : DEFINITIONS) {
-            if (definition.id().equals(id)) {
-                return definition;
-            }
-        }
-        return null;
+        return LegacyArmorBalance.definition(id);
     }
 }

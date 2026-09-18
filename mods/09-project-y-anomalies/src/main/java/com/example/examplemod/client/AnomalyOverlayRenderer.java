@@ -28,6 +28,9 @@ public final class AnomalyOverlayRenderer {
         if (type == AnomalyType.ELECTRA) {
             flashRgb = 0xD6ECFF;
             flashStrength = 1.0F;
+        } else if (type == AnomalyType.KISSEL) {
+            flashRgb = 0x8CFF2E;
+            flashStrength = 0.75F;
         } else if (type == AnomalyType.LIGHTER) {
             flashRgb = 0xFF7A1A;
             flashStrength = 0.8F;
@@ -56,6 +59,11 @@ public final class AnomalyOverlayRenderer {
         String dimension = mc.level.dimension().location().toString();
         for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
             if (field.region().contains(dimension, mc.player.blockPosition())) inside[field.type().ordinal()] = true;
+        }
+        for (AnomalyInstance zone : AnomalyClientStore.getExposureZones()) {
+            if (zone.region().containsHorizontal(dimension, mc.player.blockPosition())) {
+                inside[zone.type().ordinal()] = true;
+            }
         }
         for (int i = 0; i < strength.length; i++) {
             previous[i] = strength[i];
@@ -86,7 +94,7 @@ public final class AnomalyOverlayRenderer {
         if (dominant == null) return;
         int rgb = switch (dominant) {
             case ELECTRA -> 0x709CD9;
-            case KISSEL -> 0x68852D;
+            case KISSEL -> 0x7FE81A;
             case LIGHTER -> 0xD96020;
             case STEAM -> 0xB3BBC0;
             case CAROUSEL, TRAMPOLINE, FUNNEL -> 0x8F9DA5;

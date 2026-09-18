@@ -8,6 +8,7 @@ import java.util.List;
 public final class CorpseRigTest {
     private static final List<CorpseRig.Box> FLOOR = List.of(new CorpseRig.Box(-30, -2, -30, 30, 0, 30));
     public static void main(String[] args) {
+        checkNpcRendering();
         simulate("npc", CorpseSkeleton.NPC, 1, FLOOR);
         for (String kind : List.of("boar", "cat", "chimera", "dog", "flesh", "krovosos",
                 "pseudodog", "pseudogigant", "snork", "tushkan")) {
@@ -36,6 +37,32 @@ public final class CorpseRigTest {
                 new Vector3f(-1, 0, 0), new Vector3f(1, 0, 0), correction) && correction.x < -1,
                 "Thin wall tunneling");
         System.out.println("Articulated corpse checks passed: 11 rigs, stairs, tiled, topple, long fall, thin wall, pose round trip.");
+    }
+    private static void checkNpcRendering() {
+        CorpseRig rig = new CorpseRig(CorpseSkeleton.NPC, 1, .73F, new Vector3f());
+        CorpsePose frame = new CorpsePose(6);
+        for (int tick = 0; tick < 400; tick++) {
+            rig.tick(FLOOR);
+            rig.pose(frame.positions, frame.rotations);
+            for (int i = 0; i < 6; i++) {
+                Vector3f pivot = NpcCorpseTransform.pivot(frame.positions[i]).div(16);
+                Vector3f angles = NpcCorpseTransform.angles(frame.rotations[i]);
+                Quaternionf rotation = new Quaternionf().rotationZYX(angles.z, angles.y, angles.x);
+                var bone = CorpseSkeleton.NPC.bones[i];
+                for (int corner = 0; corner < 8; corner++) {
+                    Vector3f local = new Vector3f(bone.center()).add(
+                            (corner & 1) == 0 ? -bone.half().x : bone.half().x,
+                            (corner & 2) == 0 ? -bone.half().y : bone.half().y,
+                            (corner & 4) == 0 ? -bone.half().z : bone.half().z);
+                    Vector3f expected = new Vector3f(local).rotate(frame.rotations[i]).add(frame.positions[i]);
+                    Vector3f rendered = new Vector3f(local).mul(-1, -1, 1)
+                            .rotate(rotation).add(pivot).mul(-1, -1, 1);
+                    require(rendered.distance(expected) < .00001F,
+                            "NPC rendered corner detached from physics at tick " + tick + ", bone " + i);
+                }
+            }
+        }
+        System.out.println("NPC render/physics alignment: 400 frames, all six bones and corners passed.");
     }
     private static void simulate(String name, CorpseSkeleton skeleton, float scale, List<CorpseRig.Box> terrain) {
         CorpseRig rig = new CorpseRig(skeleton, scale, .4F, new Vector3f(1.5F, .2F, .4F));

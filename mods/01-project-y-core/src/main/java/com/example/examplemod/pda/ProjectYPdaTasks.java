@@ -23,26 +23,68 @@ public final class ProjectYPdaTasks {
     }
 
     /**
-     * Completes one run of a task and awards its configured reputation and money.
-     * Tasks are intentionally repeatable, so no permanent completed flag blocks
-     * a future run.
+     * Completes one accepted quest and awards its offer-bound reputation,
+     * reputation-scaled money and rolled item stacks. Items land in the
+     * backpack first (same path as trader purchases); whatever does not fit
+     * drops at the player's feet — completion always happens at the base.
      */
-    public static CompletionResult complete(ServerPlayer player, String taskId) {
+    public static CompletionResult complete(ServerPlayer player, String activeId) {
         if (ProjectYQuestDirector.tasksDisabled(player)) {
             return CompletionResult.failure("Задания отключены командой сброса.");
         }
-        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
-        if (task == null) {
-            return CompletionResult.failure("Неизвестное задание: " + taskId);
+        ProjectYQuestDirector.ActiveMeta meta = ProjectYQuestDirector.metaOf(player, activeId);
+        if (meta == null) {
+            return CompletionResult.failure("Неизвестное задание: " + activeId);
         }
-        int reputation = ProjectYReputation.change(player, task.traderIndex(), task.reputationReward());
-        int money = ProjectYCurrency.addRoubles(player, task.moneyReward());
+        int scaledMoney = OfferEconomy.moneyFor(meta.baseMoney(),
+                ProjectYReputation.get(player, meta.traderIndex()));
+        int reputation = ProjectYReputation.change(player, meta.traderIndex(), meta.repReward());
+        int money = ProjectYCurrency.addRoubles(player, scaledMoney);
+        grantItems(player, meta.items());
         ProjectYReputation.sync(player);
-        String traderId = ProjectYPdaCatalog.TRADERS.get(task.traderIndex()).id();
+        String traderId = ProjectYPdaCatalog.TRADERS.get(meta.traderIndex()).id();
         ModNetworking.sendToPlayer(player,
-                new SyncTaskNotificationPacket(task.id(), task.reputationReward(), task.moneyReward()));
-        return CompletionResult.success(task.id(), traderId, task.reputationReward(),
-                task.moneyReward(), reputation, money);
+                new SyncTaskNotificationPacket(ProjectYPdaCatalog.titleKey(meta.type()),
+                        meta.repReward(), scaledMoney, packetItems(meta.items())));
+        return CompletionResult.success(activeId, traderId, meta.repReward(),
+                scaledMoney, reputation, money);
+    }
+
+    private static List<com.example.examplemod.network.SyncPdaReputationPacket.ItemView> packetItems(
+            List<QuestRewardTable.RewardItem> items) {
+        if (items == null || items.isEmpty()) {
+            return List.of();
+        }
+        return items.stream()
+                .map(item -> new com.example.examplemod.network.SyncPdaReputationPacket.ItemView(
+                        item.catalogId(), Math.max(1, item.count())))
+                .toList();
+    }
+
+    private static void grantItems(ServerPlayer player,
+                                   List<QuestRewardTable.RewardItem> items) {
+        if (player == null || items == null || items.isEmpty()) {
+            return;
+        }
+        for (QuestRewardTable.RewardItem reward : items) {
+            com.example.examplemod.trade.ProjectYTradeCatalog.Offer catalog =
+                    com.example.examplemod.trade.ProjectYTradeCatalog.byId(reward.catalogId());
+            if (catalog == null || !catalog.isAvailable()) {
+                continue;
+            }
+            for (int stack = 0; stack < Math.max(1, reward.count()); stack++) {
+                net.minecraft.world.item.ItemStack handed = catalog.createStack();
+                if (handed.isEmpty()) {
+                    break;
+                }
+                net.minecraft.world.item.ItemStack remainder =
+                        com.example.examplemod.inventory.ProjectYPickupRelay.addBackpackFirst(
+                                player.getInventory(), handed);
+                if (!remainder.isEmpty()) {
+                    player.drop(remainder, false);
+                }
+            }
+        }
     }
 
     public static boolean isCompleted(Player player, String taskId) {

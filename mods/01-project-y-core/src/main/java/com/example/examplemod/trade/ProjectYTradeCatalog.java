@@ -1,5 +1,6 @@
 package com.example.examplemod.trade;
 
+import com.example.examplemod.compat.zcraft.ZcraftFurnitureCatalog;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import net.minecraft.resources.ResourceLocation;
@@ -20,9 +21,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Weapons are TaCZ guns and ammo only, built through the TaCZ item
  * builders so every stack arrives with valid NBT (model, name, fire mode).
  * Guns are grouped by the TaCZ weapon type (pistol, SMG, rifle, shotgun,
- * sniper, MG, RPG) and ammo forms its own group. Armor is OFT Legacy suits
+ * sniper, MG) and ammo forms its own group. Armor is OFT Legacy suits
  * from the content module, split into light/medium/heavy. Consumables are
- * split into medicine, food and misc. Offers whose content is absent
+ * split into medicine, food and misc. ZCraft furniture is exposed through
+ * a separate tab with storage, living, kitchen, workshop, bathroom and
+ * base-building groups. Offers whose content is absent
  * (unknown gun/ammo data, missing item) resolve to empty and are hidden
  * automatically. Reputation gating reuses the PDA reputation scale
  * ({@code -100..1000}) owned by {@code ProjectYReputation}; this catalog
@@ -32,7 +35,8 @@ public final class ProjectYTradeCatalog {
     public enum Category {
         WEAPONS,
         ARMOR,
-        CONSUMABLES
+        CONSUMABLES,
+        FURNITURE
     }
 
     /** Second-level group inside a {@link Category}, shown as filter chips. */
@@ -43,14 +47,19 @@ public final class ProjectYTradeCatalog {
         SHOTGUN(Category.WEAPONS),
         SNIPER(Category.WEAPONS),
         MG(Category.WEAPONS),
-        RPG(Category.WEAPONS),
         AMMO(Category.WEAPONS),
         ARMOR_LIGHT(Category.ARMOR),
         ARMOR_MEDIUM(Category.ARMOR),
         ARMOR_HEAVY(Category.ARMOR),
         MEDICINE(Category.CONSUMABLES),
         FOOD(Category.CONSUMABLES),
-        MISC(Category.CONSUMABLES);
+        MISC(Category.CONSUMABLES),
+        FURNITURE_STORAGE(Category.FURNITURE),
+        FURNITURE_LIVING(Category.FURNITURE),
+        FURNITURE_KITCHEN(Category.FURNITURE),
+        FURNITURE_WORKSHOP(Category.FURNITURE),
+        FURNITURE_BATHROOM(Category.FURNITURE),
+        FURNITURE_BASE(Category.FURNITURE);
 
         public final Category parent;
 
@@ -87,6 +96,12 @@ public final class ProjectYTradeCatalog {
                                  Sub sub) {
             return new Offer(id, Category.ARMOR, sub, "examplemod:legacy_armor_" + suitId, 1,
                     price, minReputation, null, null, 0);
+        }
+
+        public static Offer furniture(String id, String blockPath, int price,
+                                      int minReputation, Sub sub) {
+            return new Offer(id, Category.FURNITURE, sub,
+                    "zcraft_decorations:" + blockPath, 1, price, minReputation);
         }
 
         /** True when the referenced content resolves to a real stack. */
@@ -138,74 +153,73 @@ public final class ProjectYTradeCatalog {
     private static final Map<String, ItemStack> PREVIEWS = new ConcurrentHashMap<>();
 
     static {
-        // Every gun from the TaCZ default pack, grouped by the type declared
-        // in the pack's gun index (pistol / smg / rifle / shotgun / sniper /
-        // mg / rpg). Unknown gun data resolves to empty and hides the row
-        // instead of showing a broken stack.
+        // Every gun from the TaCZ default pack that fits the Zone concept,
+        // grouped by the type declared in the pack's gun index (pistol / smg /
+        // rifle / shotgun / sniper / mg). Heavy western military hardware
+        // (M249, FN Evolys, minigun, M107, M320, RPG-7) is deliberately not
+        // sold. Prices follow the TaCZ-stats formula documented in
+        // _dev/docs/architecture/economy.md §7. Unknown gun data resolves to
+        // empty and hides the row instead of showing a broken stack.
         // NOTE: reputation gates are parked at 0 for now. The gating system
         // (Offer.minReputation, lock visuals, server checks) stays in place
         // and can be re-tuned per offer later.
         // --- Pistols ---
-        add(Offer.gun("pistol_taurus943", "tacz:taurus943", 22_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_glock", "tacz:glock_17", 25_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_cz75", "tacz:cz75", 26_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_p320", "tacz:p320", 27_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_m1911", "tacz:m1911", 28_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_m9a4", "tacz:m9a4", 29_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_b93r", "tacz:b93r", 30_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_rhino357", "tacz:rhino357", 36_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_mk23", "tacz:hk_mk23", 38_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_lonetrail", "tacz:lonetrail", 40_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_taurus500", "tacz:taurus500", 44_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_deagle", "tacz:deagle", 45_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_timeless50", "tacz:timeless50", 48_000, 0, Sub.PISTOL));
-        add(Offer.gun("pistol_deagle_golden", "tacz:deagle_golden", 60_000, 0, Sub.PISTOL));
+        // Prices follow a TaCZ-stats formula (see _dev/docs/architecture/economy.md §7):
+        // price ≈ k × effective DPS × armour-ignore × range × accuracy × magazine factors,
+        // so a budget pistol costs ~4x less than a top one and marker guns
+        // that broke the Zone concept (minigun, M249, Evolys, M107, M320, RPG-7)
+        // are not sold at all.
+        add(Offer.gun("pistol_taurus943", "tacz:taurus943", 3_000, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_glock", "tacz:glock_17", 3_500, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_m9a4", "tacz:m9a4", 3_500, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_mk23", "tacz:hk_mk23", 3_500, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_rhino357", "tacz:rhino357", 3_500, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_b93r", "tacz:b93r", 5_000, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_m1911", "tacz:m1911", 6_500, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_p320", "tacz:p320", 7_000, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_deagle", "tacz:deagle", 7_000, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_cz75", "tacz:cz75", 7_500, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_deagle_golden", "tacz:deagle_golden", 7_000, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_timeless50", "tacz:timeless50", 8_000, 0, Sub.PISTOL));
+        add(Offer.gun("pistol_taurus500", "tacz:taurus500", 9_000, 0, Sub.PISTOL));
         // --- SMGs ---
-        add(Offer.gun("smg_uzi", "tacz:uzi", 30_000, 0, Sub.SMG));
-        add(Offer.gun("smg_ump45", "tacz:ump45", 46_000, 0, Sub.SMG));
-        add(Offer.gun("smg_mp5", "tacz:hk_mp5a5", 48_000, 0, Sub.SMG));
-        add(Offer.gun("smg_p90", "tacz:p90", 52_000, 0, Sub.SMG));
-        add(Offer.gun("smg_vector", "tacz:vector45", 55_000, 0, Sub.SMG));
+        add(Offer.gun("smg_uzi", "tacz:uzi", 7_000, 0, Sub.SMG));
+        add(Offer.gun("smg_mp5", "tacz:hk_mp5a5", 11_000, 0, Sub.SMG));
+        add(Offer.gun("smg_ump45", "tacz:ump45", 11_500, 0, Sub.SMG));
+        add(Offer.gun("smg_vector", "tacz:vector45", 17_500, 0, Sub.SMG));
+        add(Offer.gun("smg_p90", "tacz:p90", 20_000, 0, Sub.SMG));
         // --- Rifles ---
-        add(Offer.gun("rifle_m16a1", "tacz:m16a1", 45_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_type81", "tacz:type_81", 48_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_m16a4", "tacz:m16a4", 50_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_qbz95", "tacz:qbz_95", 52_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_g36k", "tacz:g36k", 56_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_aug", "tacz:aug", 58_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_hkg3", "tacz:hk_g3", 58_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_ak47", "tacz:ak47", 60_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_fnfal", "tacz:fn_fal", 62_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_scarl", "tacz:scar_l", 64_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_m4a1", "tacz:m4a1", 65_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_qbz191", "tacz:qbz_191", 66_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_mk14", "tacz:mk14", 68_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_hk416", "tacz:hk416d", 70_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_spr15", "tacz:spr15hb", 72_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_scarh", "tacz:scar_h", 75_000, 0, Sub.RIFLE));
-        add(Offer.gun("rifle_sks", "tacz:sks_tactical", 42_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_m16a4", "tacz:m16a4", 8_500, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_sks", "tacz:sks_tactical", 8_500, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_m16a1", "tacz:m16a1", 16_500, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_m4a1", "tacz:m4a1", 15_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_qbz191", "tacz:qbz_191", 18_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_g36k", "tacz:g36k", 18_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_ak47", "tacz:ak47", 15_500, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_fnfal", "tacz:fn_fal", 14_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_scarl", "tacz:scar_l", 15_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_qbz95", "tacz:qbz_95", 15_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_aug", "tacz:aug", 15_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_hkg3", "tacz:hk_g3", 12_500, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_mk14", "tacz:mk14", 12_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_type81", "tacz:type_81", 15_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_spr15", "tacz:spr15hb", 11_000, 0, Sub.RIFLE));
+        add(Offer.gun("rifle_scarh", "tacz:scar_h", 25_500, 0, Sub.RIFLE));
         // --- Shotguns ---
-        add(Offer.gun("shotgun_db_short", "tacz:db_short", 32_000, 0, Sub.SHOTGUN));
-        add(Offer.gun("shotgun_db_long", "tacz:db_long", 36_000, 0, Sub.SHOTGUN));
-        add(Offer.gun("shotgun_m870", "tacz:m870", 40_000, 0, Sub.SHOTGUN));
-        add(Offer.gun("shotgun_m1014", "tacz:m1014", 50_000, 0, Sub.SHOTGUN));
-        add(Offer.gun("shotgun_spas12", "tacz:spas_12", 58_000, 0, Sub.SHOTGUN));
-        add(Offer.gun("shotgun_aa12", "tacz:aa12", 72_000, 0, Sub.SHOTGUN));
+        add(Offer.gun("shotgun_db_short", "tacz:db_short", 14_000, 0, Sub.SHOTGUN));
+        add(Offer.gun("shotgun_db_long", "tacz:db_long", 14_000, 0, Sub.SHOTGUN));
+        add(Offer.gun("shotgun_m870", "tacz:m870", 30_500, 0, Sub.SHOTGUN));
+        add(Offer.gun("shotgun_m1014", "tacz:m1014", 33_500, 0, Sub.SHOTGUN));
+        add(Offer.gun("shotgun_aa12", "tacz:aa12", 48_500, 0, Sub.SHOTGUN));
+        add(Offer.gun("shotgun_spas12", "tacz:spas_12", 62_000, 0, Sub.SHOTGUN));
         // --- Snipers ---
-        add(Offer.gun("sniper_springfield1873", "tacz:springfield1873", 48_000, 0, Sub.SNIPER));
-        add(Offer.gun("sniper_kar98", "tacz:kar98", 55_000, 0, Sub.SNIPER));
-        add(Offer.gun("sniper_m700", "tacz:m700", 60_000, 0, Sub.SNIPER));
-        add(Offer.gun("sniper_m95", "tacz:m95", 85_000, 0, Sub.SNIPER));
-        add(Offer.gun("sniper_awp", "tacz:ai_awp", 90_000, 0, Sub.SNIPER));
-        add(Offer.gun("sniper_m107", "tacz:m107", 120_000, 0, Sub.SNIPER));
+        add(Offer.gun("sniper_springfield1873", "tacz:springfield1873", 3_000, 0, Sub.SNIPER));
+        add(Offer.gun("sniper_m700", "tacz:m700", 10_500, 0, Sub.SNIPER));
+        add(Offer.gun("sniper_kar98", "tacz:kar98", 13_500, 0, Sub.SNIPER));
+        add(Offer.gun("sniper_awp", "tacz:ai_awp", 18_000, 0, Sub.SNIPER));
+        add(Offer.gun("sniper_m95", "tacz:m95", 30_000, 0, Sub.SNIPER));
         // --- Machine guns ---
-        add(Offer.gun("mg_rpk", "tacz:rpk", 65_000, 0, Sub.MG));
-        add(Offer.gun("mg_evolys", "tacz:fn_evolys", 95_000, 0, Sub.MG));
-        add(Offer.gun("mg_m249", "tacz:m249", 100_000, 0, Sub.MG));
-        add(Offer.gun("mg_minigun", "tacz:minigun", 150_000, 0, Sub.MG));
-        // --- Launchers ---
-        add(Offer.gun("rpg_m320", "tacz:m320", 90_000, 0, Sub.RPG));
-        add(Offer.gun("rpg_rpg7", "tacz:rpg7", 110_000, 0, Sub.RPG));
+        add(Offer.gun("mg_rpk", "tacz:rpk", 22_000, 0, Sub.MG));
         // TaCZ ammunition boxes for every caliber used by the pack.
         add(Offer.ammo("ammo_9mm", "tacz:9mm", 60, 3_000, 0));
         add(Offer.ammo("ammo_45acp", "tacz:45acp", 42, 3_500, 0));
@@ -224,8 +238,6 @@ public final class ProjectYTradeCatalog {
         add(Offer.ammo("ammo_500mag", "tacz:500mag", 15, 7_500, 0));
         add(Offer.ammo("ammo_338", "tacz:338", 20, 8_000, 0));
         add(Offer.ammo("ammo_50bmg", "tacz:50bmg", 10, 12_000, 0));
-        add(Offer.ammo("ammo_40mm", "tacz:40mm", 6, 15_000, 0));
-        add(Offer.ammo("ammo_rpg_rocket", "tacz:rpg_rocket", 3, 25_000, 0));
 
         // OFT Legacy suits, grouped by armor weight: light jackets and
         // cloths, plated mid-tier rigs, heavy sealed/exo systems.
@@ -252,6 +264,14 @@ public final class ProjectYTradeCatalog {
         add(new Offer("rations_carrot", Category.CONSUMABLES, Sub.FOOD, "minecraft:golden_carrot", 5, 3_500, 0));
         add(new Offer("torch_bundle", Category.CONSUMABLES, Sub.MISC, "minecraft:torch", 16, 400, 0));
         add(new Offer("totem", Category.CONSUMABLES, Sub.MISC, "minecraft:totem_of_undying", 1, 40_000, 0));
+
+        // Optional ZCraft Decorations integration. These are plain registry
+        // paths, so the offers remain hidden automatically when ZCraft is not
+        // present in the active instance.
+        for (ZcraftFurnitureCatalog.Entry entry : ZcraftFurnitureCatalog.entries()) {
+            add(Offer.furniture(entry.offerId(), entry.path(), entry.price(),
+                    entry.minReputation(), entry.sub()));
+        }
     }
 
     private ProjectYTradeCatalog() {
@@ -263,6 +283,22 @@ public final class ProjectYTradeCatalog {
 
     public static Offer byId(String offerId) {
         return offerId == null ? null : OFFERS.get(offerId);
+    }
+
+    /**
+     * Registered offers of one sub-group whose content resolves in this
+     * instance (guns/ammo with present TaCZ data, existing items). Used by
+     * the quest reward table; reputation gates are ignored on purpose —
+     * quest loot is earned in the field, not bought.
+     */
+    public static List<Offer> availableOf(Sub sub) {
+        List<Offer> result = new ArrayList<>();
+        for (Offer offer : OFFERS.values()) {
+            if (offer.sub() == sub && offer.isAvailable()) {
+                result.add(offer);
+            }
+        }
+        return Collections.unmodifiableList(result);
     }
 
     /**

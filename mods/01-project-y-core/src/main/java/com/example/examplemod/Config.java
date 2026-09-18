@@ -21,7 +21,7 @@ public class Config
     /**
      * Zcraft Decorations blocks treated as loot crates by default: military
      * and wooden crates, ammo/weapon boxes, safes, toolboxes, supply and
-     * medicine boxes, suitcases and cardboard boxes.
+     * medicine boxes, suitcases, cardboard boxes and hiking/backpacks.
      */
     private static final List<String> DEFAULT_DECOR_CRATE_BLOCKS = List.of(
             "sfz_baoxiangui", "sfz_baoxianxiang", "sfz_wuqibaoxianxiang",
@@ -30,6 +30,8 @@ public class Config
             "sfz_daxinggongjuxiang", "sfz_gongjuxiang",
             "sfz_duidiepeijianxiang", "sfz_duidiewuqimuxiang", "sfz_peijianxiang",
             "sfz_daxingwuqixiang", "sfz_lvsewuqixiang", "sfz_wqx_11",
+            "sfz_dengshanbao", "sfz_dengshanbao_2",
+            "sfz_heisebeibao", "sfz_heisebeibao_2", "sfz_lvsebeibao",
             "sfz_zhixiang", "sfz_zhixiangdui", "sfz_yiliaoxiangzi",
             "sfz_xlx_1", "sfz_xlx_2", "sfz_xlx_3", "sfz_xlx_4", "sfz_xlx_5",
             "sfz_qiangguizi", "sfz_zm_xiang_zi_1", "sfz_zmxiangzi_2", "sfz_zmxiangzi_3",
@@ -66,6 +68,54 @@ public class Config
                     "Entries without a namespace are treated as zcraft_decorations blocks.")
             .defineListAllowEmpty("decorCrateBlocks", DEFAULT_DECOR_CRATE_BLOCKS, Config::validateBlockName);
 
+    private static final ForgeConfigSpec.BooleanValue BLOWOUT_ENABLED = BUILDER
+            .comment("Global blowout (emission) timer. Manual /projecty blowout commands work regardless.")
+            .define("blowoutEnabled", true);
+
+    private static final ForgeConfigSpec.IntValue BLOWOUT_INTERVAL_MIN_SEC = BUILDER
+            .comment("Minimum calm time between blowouts, in seconds.")
+            .defineInRange("blowoutIntervalMinSec", 1080, 60, 86400);
+
+    private static final ForgeConfigSpec.IntValue BLOWOUT_INTERVAL_MAX_SEC = BUILDER
+            .comment("Maximum calm time between blowouts, in seconds.")
+            .defineInRange("blowoutIntervalMaxSec", 1800, 60, 86400);
+
+    private static final ForgeConfigSpec.IntValue BLOWOUT_WARNING_SEC = BUILDER
+            .comment("Siren warning before the strike, in seconds. No damage yet.")
+            .defineInRange("blowoutWarningSec", 90, 10, 600);
+
+    private static final ForgeConfigSpec.IntValue BLOWOUT_STRIKE_SEC = BUILDER
+            .comment("Strike duration, in seconds. Deadly outside shelter.")
+            .defineInRange("blowoutStrikeSec", 60, 10, 600);
+
+    private static final ForgeConfigSpec.IntValue BLOWOUT_FADING_SEC = BUILDER
+            .comment("Aftermath calm before the next countdown, in seconds.")
+            .defineInRange("blowoutFadingSec", 15, 5, 300);
+
+    private static final ForgeConfigSpec.IntValue BLOWOUT_FERTILE_SEC = BUILDER
+            .comment("Fertile window after the strike when anomalies can surface artefacts, in seconds.")
+            .defineInRange("blowoutFertileSec", 600, 60, 3600);
+
+    private static final ForgeConfigSpec.DoubleValue ARTEFACT_INITIAL_CHANCE = BUILDER
+            .comment("Starter roll per anomaly field right after the strike (0-1).")
+            .defineInRange("artefactInitialChance", 0.10D, 0.0D, 1.0D);
+
+    private static final ForgeConfigSpec.IntValue ARTEFACT_RETICK_SEC = BUILDER
+            .comment("Cadence of repeat rolls inside the fertile window, in seconds.")
+            .defineInRange("artefactRetickSec", 120, 20, 3600);
+
+    private static final ForgeConfigSpec.DoubleValue ARTEFACT_RETICK_BASE_CHANCE = BUILDER
+            .comment("Repeat-roll base per field before the linear decay (0-1).")
+            .defineInRange("artefactRetickBaseChance", 0.025D, 0.0D, 1.0D);
+
+    private static final ForgeConfigSpec.IntValue ARTEFACT_MAX_PER_BLOWOUT = BUILDER
+            .comment("Server-wide cap of artefacts surfaced per blowout.")
+            .defineInRange("artefactMaxPerBlowout", 10, 1, 200);
+
+    private static final ForgeConfigSpec.IntValue ARTEFACT_LIFETIME_SEC = BUILDER
+            .comment("Ground lifetime of a surfaced artefact before it decays, in seconds.")
+            .defineInRange("artefactLifetimeSec", 1800, 60, 86400);
+
     static final ForgeConfigSpec SPEC = BUILDER.build();
 
     public static boolean logDirtBlock;
@@ -74,6 +124,19 @@ public class Config
     public static Set<Item> items;
     /** Normalized full block ids ("namespace:path") that act as loot crates. */
     public static Set<String> decorCrateBlocks;
+    /** Global blowout timer switch (commands always work). */
+    public static boolean blowoutEnabled;
+    public static int blowoutIntervalMinSec;
+    public static int blowoutIntervalMaxSec;
+    public static int blowoutWarningSec;
+    public static int blowoutStrikeSec;
+    public static int blowoutFadingSec;
+    public static int blowoutFertileSec;
+    public static double artefactInitialChance;
+    public static int artefactRetickSec;
+    public static double artefactRetickBaseChance;
+    public static int artefactMaxPerBlowout;
+    public static int artefactLifetimeSec;
 
     private static boolean validateItemName(final Object obj)
     {
@@ -108,5 +171,18 @@ public class Config
         decorCrateBlocks = DECOR_CRATE_BLOCKS.get().stream()
                 .map(name -> normalizeBlockName((String) name))
                 .collect(Collectors.toSet());
+
+        blowoutEnabled = BLOWOUT_ENABLED.get();
+        blowoutIntervalMinSec = Math.max(1, BLOWOUT_INTERVAL_MIN_SEC.get());
+        blowoutIntervalMaxSec = Math.max(blowoutIntervalMinSec, BLOWOUT_INTERVAL_MAX_SEC.get());
+        blowoutWarningSec = Math.max(1, BLOWOUT_WARNING_SEC.get());
+        blowoutStrikeSec = Math.max(1, BLOWOUT_STRIKE_SEC.get());
+        blowoutFadingSec = Math.max(1, BLOWOUT_FADING_SEC.get());
+        blowoutFertileSec = Math.max(1, BLOWOUT_FERTILE_SEC.get());
+        artefactInitialChance = Math.min(1.0D, Math.max(0.0D, ARTEFACT_INITIAL_CHANCE.get()));
+        artefactRetickSec = Math.max(1, ARTEFACT_RETICK_SEC.get());
+        artefactRetickBaseChance = Math.min(1.0D, Math.max(0.0D, ARTEFACT_RETICK_BASE_CHANCE.get()));
+        artefactMaxPerBlowout = Math.max(1, ARTEFACT_MAX_PER_BLOWOUT.get());
+        artefactLifetimeSec = Math.max(1, ARTEFACT_LIFETIME_SEC.get());
     }
 }

@@ -3,7 +3,11 @@ package com.example.examplemod.pda;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.LootBackpackEntity;
 import com.example.examplemod.ai.RaidSquadDirector;
+import com.example.examplemod.ai.mutant.RaidMutantDirector;
+import com.example.examplemod.ai.corpse.CorpseContent;
+import com.example.examplemod.ai.corpse.NpcCorpseEntity;
 import com.example.examplemod.ai.trade.InformantEntity;
+import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.extraction.AgropromRaid;
 import com.example.examplemod.inventory.ProjectYPickupRelay;
 import com.example.examplemod.network.ProjectYNotifications;
@@ -13,15 +17,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.item.Rarity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -30,6 +39,8 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 
 /**
@@ -45,6 +56,13 @@ public final class ProjectYQuestDirector {
     public static final String INFORMANT_TAG = "project_y_quest_informant";
     public static final String QUEST_ENTITY_TASK_KEY = "project_y_quest_entity_task";
     public static final String QUEST_ENTITY_OWNER_KEY = "project_y_quest_entity_owner";
+    /** Canonical stash-raider quest id; {@code supply_run} is its legacy alias. */
+    public static final String STASH_RAID_ID = ProjectYPdaCatalog.STASH_RAID_ID;
+    /** Find-a-corpse quest id (Потеряшка). */
+    public static final String POTERYASHKA_ID = ProjectYPdaCatalog.POTERYASHKA_ID;
+    /** Bring-the-artefact quest id: tip points at a wide search zone. */
+    public static final String ARTIFACT_DELIVERY_ID = ProjectYPdaCatalog.ARTIFACT_DELIVERY_ID;
+    private static final String LEGACY_SUPPLY_RUN_ID = ProjectYPdaCatalog.LEGACY_SUPPLY_RUN_ID;
 
     private static final String ACTIVE_KEY = "project_y_quest_active";
     private static final String TASK_STATES_KEY = "project_y_quest_states";
@@ -59,8 +77,37 @@ public final class ProjectYQuestDirector {
     private static final String FIELD_VISITED_KEY = "project_y_quest_field_visited";
     private static final String ENTITY_IDS_KEY = "project_y_quest_entity_ids";
     private static final String ITEM_TASK_KEY = "project_y_quest_item";
+    // Offer snapshot copied into the active state on accept: the reward and
+    // the ordering contact travel with the quest, the board offer is consumed.
+    private static final String STATE_TYPE_KEY = "project_y_quest_offer_type";
+    private static final String STATE_TRADER_KEY = "project_y_quest_offer_trader";
+    private static final String STATE_MONEY_KEY = "project_y_quest_offer_money";
+    private static final String STATE_REP_KEY = "project_y_quest_offer_rep";
+    private static final String STATE_ITEMS_KEY = "project_y_quest_offer_items";
+    private static final String STATE_REWARD_ID_KEY = "reward_id";
+    private static final String STATE_REWARD_COUNT_KEY = "reward_count";
     private static final long TERRITORY_CHECK_TICKS = 10L * 20L;
+    /** Number of field points a single territory-check quest asks to verify. */
+    private static final int TERRITORY_POINT_COUNT = 3;
     private static final int TERRITORY_TARGET_RADIUS = 6;
+    /** Horizontal distance at which the mutant pack is materialized in live chunks. */
+    private static final int PACK_MATERIALIZE_RADIUS = 64;
+    private static final String TERRITORY_POINTS_KEY = "project_y_quest_points";
+    private static final String TERRITORY_POINT_TICKS_KEY = "project_y_quest_point_ticks";
+    private static final String TERRITORY_CHECKED_KEY = "checked";
+    private static final String TERRITORY_TICKS_KEY = "ticks";
+    // Artifact-delivery keys: the client only ever sees the broad search-zone
+    // centre (TARGET_*), the exact artefact column stays server-side.
+    private static final String ARTEFACT_X_KEY = "project_y_quest_artefact_x";
+    private static final String ARTEFACT_Y_KEY = "project_y_quest_artefact_y";
+    private static final String ARTEFACT_Z_KEY = "project_y_quest_artefact_z";
+    /** Horizontal radius (blocks) of the fake "navodka" search zone on the map. */
+    private static final int ARTEFACT_SEARCH_RADIUS = 64;
+    /** Distance between the search-zone centre and the actual artefact spawn. */
+    private static final int ARTEFACT_ZONE_OFFSET_MIN = 24;
+    private static final int ARTEFACT_ZONE_OFFSET_RANGE = 32;
+    /** Radius at which the detector starts clicking near the buried artefact. */
+    private static final int ARTEFACT_HINT_RADIUS = 14;
     private static final int RANDOM_POSITION_ATTEMPTS = 256;
     private static final int SPAWN_FLATNESS_TOLERANCE = 2;
     private static final long INFORMANT_SWEEP_TICKS = 100L;
@@ -69,17 +116,18 @@ public final class ProjectYQuestDirector {
     private ProjectYQuestDirector() {
     }
 
-    /** Accepts one repeatable task while the player is standing in the configured base. */
-    public static TaskResult start(ServerPlayer player, String taskId) {
+    /** Accepts one board offer while the player is standing in the configured base. */
+    public static TaskResult start(ServerPlayer player, String offerId) {
         if (tasksDisabled(player)) {
             return TaskResult.failure("Задания отключены командой сброса. Выполните /projecty pda task enable.");
         }
-        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
-        if (task == null) {
-            return TaskResult.failure("Неизвестное задание: " + taskId);
+        migrateLegacySupplyRun(player);
+        ProjectYOfferBoard.Offer offer = ProjectYOfferBoard.byId(player, offerId);
+        if (offer == null) {
+            return TaskResult.failure("Оффер не найден: доска уже обновилась. Откройте ПДА и выберите новый.");
         }
-        if (hasActiveTask(player, task.id())) {
-            return TaskResult.failure("Задание уже взято: " + task.id());
+        if (hasActiveTask(player, offer.id())) {
+            return TaskResult.failure("Задание уже взято: " + offer.id());
         }
 
         ServerLevel level = player.serverLevel();
@@ -103,13 +151,29 @@ public final class ProjectYQuestDirector {
         // that the PDA only shows the accepted task without a map marker.
         data.putString(TARGET_KEY, "будет выдана при выходе в рейд");
         data.putInt(PROGRESS_KEY, 0);
-        data.putInt(REQUIRED_KEY, requiredTicks(task.type()));
-        data.putInt(REMAINING_KEY, task.type() == ProjectYPdaCatalog.Type.SQUAD_HUNT ? 3 : 0);
+        data.putInt(REQUIRED_KEY, requiredTicks(offer.type()));
+        data.putInt(REMAINING_KEY, switch (offer.type()) {
+            case SQUAD_HUNT, MUTANT_HUNT -> 3;
+            case HUNTER_HUNT -> 1;
+            default -> 0;
+        });
         data.putBoolean(FIELD_VISITED_KEY, false);
         data.put(ENTITY_IDS_KEY, new ListTag());
-        putTaskState(player, task.id(), data);
+        data.putString(STATE_TYPE_KEY, offer.type().name());
+        data.putInt(STATE_TRADER_KEY, offer.traderIndex());
+        data.putInt(STATE_MONEY_KEY, offer.baseMoney());
+        data.putInt(STATE_REP_KEY, offer.repReward());
+        data.put(STATE_ITEMS_KEY, writeRewardItems(offer.items()));
+        putTaskState(player, offer.id(), data);
+        ProjectYOfferBoard.consume(player, offer.id());
 
-        ProjectYNotifications.notify(player, "Задание принято: " + task.id()
+        String traderId = ProjectYPdaCatalog.TRADERS.get(offer.traderIndex()).id();
+        int previewMoney = OfferEconomy.moneyFor(offer.baseMoney(),
+                ProjectYReputation.get(player, offer.traderIndex()));
+        ProjectYNotifications.notify(player, "Задание принято от " + traderId
+                + " (тир " + offer.tier() + "). Награда: +" + offer.repReward()
+                + " реп, ~" + previewMoney + " ₽"
+                + (offer.items().isEmpty() ? "" : ", +" + offer.items().size() + " предм.")
                 + ". Точка выполнения будет выдана при выходе в рейд.");
         ProjectYReputation.sync(player);
         return TaskResult.success();
@@ -120,95 +184,181 @@ public final class ProjectYQuestDirector {
         if (tasksDisabled(player)) {
             return;
         }
+        migrateLegacySupplyRun(player);
 
         ServerLevel level = player.serverLevel();
-        for (ProjectYPdaCatalog.Task task : ProjectYPdaCatalog.TASKS) {
-            if (!hasActiveTask(player, task.id())) {
+        for (String activeId : activeTaskIds(player)) {
+            ActiveMeta meta = metaOf(player, activeId);
+            if (meta == null) {
                 continue;
             }
 
-            CompoundTag data = taskState(player, task.id());
+            CompoundTag data = taskState(player, activeId);
             // A task may survive a successful extraction unfinished. Remove
             // the previous raid's world objective before creating its next
             // instance, while keeping the accepted task and its map target.
             cleanupEntities(player, data);
             data.put(ENTITY_IDS_KEY, new ListTag());
             data.putBoolean(FIELD_VISITED_KEY, true);
-            if (task.type() == ProjectYPdaCatalog.Type.TERRITORY_CHECK) {
+            if (meta.type() == ProjectYPdaCatalog.Type.TERRITORY_CHECK) {
                 data.putInt(PROGRESS_KEY, 0);
+                data.putInt(TERRITORY_POINT_TICKS_KEY, 0);
             }
-            switch (task.type()) {
+            switch (meta.type()) {
                 case TERRITORY_CHECK -> {
                     // Each raid issues a fresh validated objective point, so
                     // the map marker always matches the field objective.
-                    BlockPos target = randomPositionInRaid(level);
-                    if (target == null) {
-                        failToStart(player, task.id(), "Не удалось выбрать зону проверки.");
+                    List<BlockPos> targets = new ArrayList<>(TERRITORY_POINT_COUNT);
+                    for (int index = 0; index < TERRITORY_POINT_COUNT; index++) {
+                        BlockPos target = randomPositionInRaid(level);
+                        if (target == null) {
+                            failToStart(player, activeId, "Не удалось выбрать зону проверки.");
+                            targets.clear();
+                            break;
+                        }
+                        // One raid must never issue two identical check points.
+                        while (targets.contains(target)) {
+                            target = randomPositionInRaid(level);
+                            if (target == null) {
+                                break;
+                            }
+                        }
+                        if (target == null) {
+                            failToStart(player, activeId, "Не удалось выбрать зону проверки.");
+                            targets.clear();
+                            break;
+                        }
+                        targets.add(target);
+                    }
+                    if (targets.isEmpty()) {
                         continue;
                     }
-                    saveTargetPosition(data, target);
-                    ProjectYNotifications.notify(player, "Цель: проверить точку " + formatTarget(target)
-                            + ". Оставайтесь рядом 10 секунд.");
+                    ListTag points = new ListTag();
+                    for (BlockPos target : targets) {
+                        CompoundTag entry = new CompoundTag();
+                        entry.putInt("x", target.getX());
+                        entry.putInt("y", target.getY());
+                        entry.putInt("z", target.getZ());
+                        entry.putBoolean(TERRITORY_CHECKED_KEY, false);
+                        entry.putInt(TERRITORY_TICKS_KEY, 0);
+                        points.add(entry);
+                    }
+                    data.put(TERRITORY_POINTS_KEY, points);
+                    // The primary target mirrors the first point so the legacy
+                    // target fields and command output keep showing something.
+                    saveTargetPosition(data, targets.get(0));
+                    data.putString(TARGET_KEY, TERRITORY_POINT_COUNT + " точки проверки: "
+                            + targets.stream().map(ProjectYQuestDirector::formatTarget)
+                            .collect(java.util.stream.Collectors.joining("; ")));
                 }
                 case SQUAD_HUNT -> {
                     BlockPos target = randomPositionInRaid(level);
                     if (target == null) {
-                        failToStart(player, task.id(), "Не удалось выбрать зону охоты.");
+                        failToStart(player, activeId, "Не удалось выбрать зону охоты.");
                         continue;
                     }
                     saveTargetPosition(data, target);
                     RaidSquadDirector.SpawnResult result =
-                            RaidSquadDirector.spawnQuestSquad(player, task.id(), target);
+                            RaidSquadDirector.spawnQuestSquad(player, activeId, target);
                     if (!result.ok()) {
-                        failToStart(player, task.id(), result.message());
+                        failToStart(player, activeId, result.message());
                         continue;
                     }
                     data.putInt(REQUIRED_KEY, result.memberIds().size());
                     data.putInt(REMAINING_KEY, result.memberIds().size());
                     data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
                     data.putString(TARGET_KEY, result.targetId());
-                    ProjectYNotifications.notify(player, "На карте замечен отряд. Уничтожьте всех: "
-                            + result.memberIds().size() + " бойца.");
                 }
-                case SUPPLY_DELIVERY -> {
-                    BlockPos spawn = randomPositionInRaid(level);
-                    if (spawn == null) {
-                        failToStart(player, task.id(), "Не удалось выбрать точку груза.");
+                case MUTANT_HUNT -> {
+                    BlockPos target = randomPositionInRaid(level);
+                    if (target == null) {
+                        failToStart(player, activeId, "Не удалось выбрать зону охоты на фауну.");
                         continue;
                     }
-                    LootBackpackEntity backpack = spawnQuestBackpack(level, player, task.id(), spawn);
+                    // Only the marker is issued at raid start; the pack is
+                    // materialized by trySpawnQuestMutantPack when the player
+                    // walks close enough for the chunk to be live.
+                    saveTargetPosition(data, target);
+                }
+                case HUNTER_HUNT -> {
+                    BlockPos target = randomPositionInRaid(level);
+                    if (target == null) {
+                        failToStart(player, activeId, "Не удалось выбрать зону охоты на хищника.");
+                        continue;
+                    }
+                    // Same deferred materialization as the mutant pack: the
+                    // elite is created next to the marker once the player is
+                    // close enough for its chunk to tick.
+                    saveTargetPosition(data, target);
+                }
+                case STASH_RAID -> {
+                    BlockPos spawn = randomPositionInRaid(level);
+                    if (spawn == null) {
+                        failToStart(player, activeId, "Не удалось выбрать точку тайника.");
+                        continue;
+                    }
+                    LootBackpackEntity backpack = spawnQuestStash(level, player, activeId, spawn);
                     if (backpack == null) {
-                        failToStart(player, task.id(), "Не удалось создать рюкзак с заданием.");
+                        failToStart(player, activeId, "Не удалось создать тайник с заданием.");
                         continue;
                     }
                     saveTargetPosition(data, spawn);
                     data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(backpack.getUUID())));
-                    ProjectYNotifications.notify(player, "Полевой рюкзак с грузом отмечен: " + formatTarget(spawn)
-                            + ". Заберите его и вынесите в убежище.");
                 }
                 case INFORMANT_EXTRACTION -> {
                     BlockPos spawn = randomPositionInRaid(level);
                     if (spawn == null) {
-                        failToStart(player, task.id(), "Не удалось выбрать точку информатора.");
+                        failToStart(player, activeId, "Не удалось выбрать точку информатора.");
                         continue;
                     }
-                    InformantEntity informant = spawnInformant(level, player, task.id(), spawn);
+                    InformantEntity informant = spawnInformant(level, player, activeId, spawn);
                     if (informant == null) {
-                        failToStart(player, task.id(), "Не удалось создать информатора.");
+                        failToStart(player, activeId, "Не удалось создать информатора.");
                         continue;
                     }
                     saveTargetPosition(data, spawn);
                     data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(informant.getUUID())));
-                    ProjectYNotifications.notify(player, "Информатор замечен в точке " + formatTarget(spawn)
-                            + ". Подойдите и взаимодействуйте с ним.");
+                }
+                case POTERYASHKA -> {
+                    BlockPos spawn = randomPositionInRaid(level);
+                    if (spawn == null) {
+                        failToStart(player, activeId, "Не удалось выбрать точку тела.");
+                        continue;
+                    }
+                    NpcCorpseEntity corpse = spawnQuestCorpse(level, activeId, spawn);
+                    if (corpse == null) {
+                        failToStart(player, activeId, "Не удалось создать тело с контейнером.");
+                        continue;
+                    }
+                    saveTargetPosition(data, spawn);
+                    data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(corpse.getUUID())));
+                }
+                case ARTIFACT_DELIVERY -> {
+                    BlockPos spawn = randomPositionInRaid(level);
+                    if (spawn == null) {
+                        failToStart(player, activeId, "Не удалось выбрать зону поиска.");
+                        continue;
+                    }
+                    ItemEntity artefact = spawnQuestArtefact(level, player, activeId, spawn);
+                    if (artefact == null) {
+                        failToStart(player, activeId, "Не удалось создать артефакт.");
+                        continue;
+                    }
+                    saveArtefactPosition(data, spawn);
+                    // The map marker shows only the broad tip zone, offset away
+                    // from the artefact so the exact column stays hidden.
+                    saveTargetPosition(data, randomSearchCenter(level, spawn));
+                    data.putString(TARGET_KEY, "Зона поиска: наводка, артефакт где-то внутри");
+                    data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(artefact.getUUID())));
                 }
             }
-            putTaskState(player, task.id(), data);
+            putTaskState(player, activeId, data);
         }
         ProjectYReputation.sync(player);
     }
 
     public static TaskResult abandon(ServerPlayer player) {
+        migrateLegacySupplyRun(player);
         List<String> taskIds = activeTaskIds(player);
         if (taskIds.isEmpty()) {
             return TaskResult.failure("Активных заданий нет.");
@@ -231,6 +381,7 @@ public final class ProjectYQuestDirector {
         cleanupEntities(player, legacyData);
         clearLegacyActive(legacyData);
         clearAllTaskStates(player);
+        ProjectYOfferBoard.clear(player);
         CompoundTag data = player.getPersistentData();
         ProjectYPdaTasks.reset(player);
         data.putBoolean(TASKS_DISABLED_KEY, true);
@@ -258,17 +409,18 @@ public final class ProjectYQuestDirector {
         if (player == null || tasksDisabled(player)) {
             return;
         }
+        migrateLegacySupplyRun(player);
 
         List<String> completed = new ArrayList<>();
         for (String taskId : activeTaskIds(player)) {
-            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
-            if (task == null) {
+            ActiveMeta meta = metaOf(player, taskId);
+            if (meta == null) {
                 continue;
             }
 
             CompoundTag data = taskState(player, taskId);
             cleanupEntities(player, data);
-            if (isReadyForCompletion(player, task, data)) {
+            if (isReadyForCompletion(player, meta.type(), taskId, data)) {
                 completed.add(taskId);
             } else {
                 putTaskState(player, taskId, data);
@@ -283,6 +435,7 @@ public final class ProjectYQuestDirector {
 
     /** Failed raids reset all active quests and remove their world objectives. */
     public static void onRaidFailed(ServerPlayer player) {
+        migrateLegacySupplyRun(player);
         List<String> taskIds = activeTaskIds(player);
         if (taskIds.isEmpty()) {
             return;
@@ -301,19 +454,50 @@ public final class ProjectYQuestDirector {
 
     /** Called by the AI module when one member of a quest squad dies. */
     public static void onQuestSquadMemberDeath(ServerPlayer player, String taskId) {
+        onQuestPackMemberDeath(player, taskId, ProjectYPdaCatalog.Type.SQUAD_HUNT);
+    }
+
+    /** Called by the AI module when one beast of a quest mutant pack dies. */
+    public static void onQuestMutantDeath(ServerPlayer player, String taskId) {
+        onQuestPackMemberDeath(player, taskId, ProjectYPdaCatalog.Type.MUTANT_HUNT);
+    }
+
+    /**
+     * Called by the AI module when any quest wilderness beast dies. The active
+     * task's own type decides whether the kill counted for a fauna pack or for
+     * the single elite target of the hunter hunt.
+     */
+    public static void onQuestWildBeastDeath(ServerPlayer player, String taskId) {
+        ActiveMeta meta = metaOf(player, taskId);
+        if (meta == null) {
+            return;
+        }
+        switch (meta.type()) {
+            case MUTANT_HUNT -> onQuestPackMemberDeath(player, taskId,
+                    ProjectYPdaCatalog.Type.MUTANT_HUNT);
+            case HUNTER_HUNT -> onQuestPackMemberDeath(player, taskId,
+                    ProjectYPdaCatalog.Type.HUNTER_HUNT);
+            default -> {
+            }
+        }
+    }
+
+    private static void onQuestPackMemberDeath(ServerPlayer player, String taskId,
+                                               ProjectYPdaCatalog.Type expectedType) {
         if (player == null || taskId == null || !hasActiveTask(player, taskId)) {
             return;
         }
-        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
-        if (task == null || task.type() != ProjectYPdaCatalog.Type.SQUAD_HUNT) {
+        ActiveMeta meta = metaOf(player, taskId);
+        if (meta == null || meta.type() != expectedType) {
             return;
         }
 
+        // Kill progress is shown by the PDA/HUD counters only: no chat line
+        // about the remaining beasts, so the hunt stays quiet.
         CompoundTag data = taskState(player, taskId);
         int remaining = Math.max(0, data.getInt(REMAINING_KEY) - 1);
         data.putInt(REMAINING_KEY, remaining);
         data.putInt(PROGRESS_KEY, Math.max(0, data.getInt(REQUIRED_KEY) - remaining));
-        ProjectYNotifications.notify(player, "Отряд: осталось бойцов — " + remaining + ".");
         putTaskState(player, taskId, data);
         ProjectYReputation.sync(player);
     }
@@ -324,8 +508,8 @@ public final class ProjectYQuestDirector {
             return;
         }
         String taskId = entity.getPersistentData().getString(QUEST_ENTITY_TASK_KEY);
-        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
-        if (task == null || task.type() != ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION
+        ActiveMeta meta = metaOf(player, taskId);
+        if (meta == null || meta.type() != ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION
                 || !hasActiveTask(player, taskId)) {
             ProjectYNotifications.notify(player, "Информатор не связан с вашим текущим заданием.");
             return;
@@ -404,10 +588,11 @@ public final class ProjectYQuestDirector {
         if (tasksDisabled(player)) {
             return List.of();
         }
+        migrateLegacySupplyRun(player);
         List<Snapshot> result = new ArrayList<>();
         for (String taskId : activeTaskIds(player)) {
-            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
-            if (task == null) {
+            ActiveMeta meta = metaOf(player, taskId);
+            if (meta == null) {
                 continue;
             }
             CompoundTag data = taskState(player, taskId);
@@ -419,20 +604,34 @@ public final class ProjectYQuestDirector {
                     target == null ? 0 : target.getX(),
                     target == null ? 0 : target.getY(),
                     target == null ? 0 : target.getZ(),
-                    target == null ? 0 : targetRadius(task.type())));
+                    target == null ? 0 : targetRadius(meta.type()),
+                    snapshotPoints(data, meta.type()),
+                    data.getInt(TERRITORY_POINT_TICKS_KEY),
+                    meta.type().name(), meta.traderIndex(), meta.baseMoney(), meta.repReward(),
+                    meta.items()));
         }
         return List.copyOf(result);
     }
 
     private static void tickPlayer(ServerPlayer player) {
-        if (tasksDisabled(player) || !AgropromRaid.isActive(player)) {
+        if (tasksDisabled(player)) {
             return;
         }
+        // The offer board rotates on real time even outside raids; quest
+        // objectives only tick inside a raid.
+        boolean boardChanged = ProjectYOfferBoard.tick(player);
+        if (!AgropromRaid.isActive(player)) {
+            if (boardChanged) {
+                ProjectYReputation.sync(player);
+            }
+            return;
+        }
+        migrateLegacySupplyRun(player);
 
-        boolean changed = false;
+        boolean changed = boardChanged;
         for (String taskId : activeTaskIds(player)) {
-            ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
-            if (task != null && tickTask(player, task)) {
+            ActiveMeta meta = metaOf(player, taskId);
+            if (meta != null && tickTask(player, taskId, meta.type())) {
                 changed = true;
             }
         }
@@ -441,27 +640,70 @@ public final class ProjectYQuestDirector {
         }
     }
 
-    private static boolean tickTask(ServerPlayer player, ProjectYPdaCatalog.Task task) {
-        String taskId = task.id();
+    private static boolean tickTask(ServerPlayer player, String taskId, ProjectYPdaCatalog.Type type) {
         CompoundTag data = taskState(player, taskId);
         data.putBoolean(FIELD_VISITED_KEY, true);
 
         boolean changed = false;
-        switch (task.type()) {
+        switch (type) {
             case TERRITORY_CHECK -> {
-                boolean horizontal = isNearTargetHorizontal(player, data, TERRITORY_TARGET_RADIUS);
-                boolean inside = horizontal && isNearTargetVertical(player, data, TERRITORY_TARGET_RADIUS);
-                int current = Math.min((int) TERRITORY_CHECK_TICKS,
-                        Math.max(0, data.getInt(PROGRESS_KEY)));
-                int next = current >= TERRITORY_CHECK_TICKS
-                        ? current : (inside ? current + 1 : 0);
-                if (next != current) {
-                    data.putInt(PROGRESS_KEY, next);
-                    changed = true;
+                ListTag points = data.getList(TERRITORY_POINTS_KEY, Tag.TAG_COMPOUND);
+                if (points.isEmpty() && hasTarget(data)) {
+                    // Legacy in-progress quest from an older save: upgrade it
+                    // in place to a single-point variant of the new scheme.
+                    BlockPos legacy = targetPosition(data);
+                    CompoundTag entry = new CompoundTag();
+                    entry.putInt("x", legacy.getX());
+                    entry.putInt("y", legacy.getY());
+                    entry.putInt("z", legacy.getZ());
+                    entry.putBoolean(TERRITORY_CHECKED_KEY, false);
+                    entry.putInt(TERRITORY_TICKS_KEY, 0);
+                    points.add(entry);
+                    data.put(TERRITORY_POINTS_KEY, points);
                 }
+                int checked = 0;
+                boolean nearWithoutHeight = false;
+                for (int index = 0; index < points.size(); index++) {
+                    CompoundTag point = points.getCompound(index);
+                    if (point.getBoolean(TERRITORY_CHECKED_KEY)) {
+                        checked++;
+                        continue;
+                    }
+                    boolean horizontal = isNearPointHorizontal(player, point, TERRITORY_TARGET_RADIUS);
+                    boolean inside = horizontal
+                            && isNearPointVertical(player, point, TERRITORY_TARGET_RADIUS);
+                    int current = Math.min((int) TERRITORY_CHECK_TICKS,
+                            Math.max(0, point.getInt(TERRITORY_TICKS_KEY)));
+                    if (inside) {
+                        int next = current >= TERRITORY_CHECK_TICKS ? current : current + 1;
+                        point.putInt(TERRITORY_TICKS_KEY, next);
+                        data.putInt(TERRITORY_POINT_TICKS_KEY, next);
+                        if (next >= TERRITORY_CHECK_TICKS) {
+                            point.putBoolean(TERRITORY_CHECKED_KEY, true);
+                            checked++;
+                            changed = true;
+                            int remaining = TERRITORY_POINT_COUNT - checked;
+                            ProjectYNotifications.notify(player,
+                                    "Точка " + checked + "/" + TERRITORY_POINT_COUNT + " проверена."
+                                            + (remaining > 0
+                                            ? " Осталось: " + remaining + "."
+                                            : " Возвращайтесь на эвакуацию."));
+                        }
+                    } else {
+                        if (current > 0) {
+                            point.putInt(TERRITORY_TICKS_KEY, 0);
+                            data.putInt(TERRITORY_POINT_TICKS_KEY, 0);
+                        }
+                        if (horizontal) {
+                            nearWithoutHeight = true;
+                        }
+                    }
+                }
+                data.putInt(PROGRESS_KEY, checked);
+                data.put(TERRITORY_POINTS_KEY, points);
                 // Check progress is reported by the field HUD progress panel
                 // (StalkerHud), not by per-second chat notifications.
-                if (horizontal && !inside && next == 0
+                if (nearWithoutHeight
                         && player.serverLevel().getGameTime() % 100L == 0L) {
                     // The point may sit on a roof or a mound: without this hint
                     // standing "in the marker" silently does nothing.
@@ -473,11 +715,32 @@ public final class ProjectYQuestDirector {
                 // The hunt is complete in the field, but its reward is
                 // committed only by onRaidCompleted after extraction.
             }
-            case SUPPLY_DELIVERY -> {
+            case MUTANT_HUNT -> {
+                // The pack materializes only when the player comes near the
+                // marked point: the raid-start anchor usually sits in chunks
+                // that are untouched at that moment, and entities force-spawned
+                // there never appear in the world (same rule the raid life
+                // simulation obeys with its VIRTUAL groups). Deaths are
+                // counted by onQuestMutantDeath and the reward is committed by
+                // onRaidCompleted after extraction.
+                if (data.getInt(REMAINING_KEY) > 0 && readEntityIds(data).isEmpty()) {
+                    trySpawnQuestMutantPack(player, taskId, data);
+                }
+            }
+            case HUNTER_HUNT -> {
+                // The elite is materialized only when the player comes near the
+                // marked point, exactly like the mutant pack: raid-start anchors
+                // often sit in chunks that are not live yet, and entities
+                // force-spawned there never appear in the world.
+                if (data.getInt(REMAINING_KEY) > 0 && readEntityIds(data).isEmpty()) {
+                    trySpawnQuestHunter(player, taskId, data);
+                }
+            }
+            case STASH_RAID -> {
                 if (hasQuestItem(player, taskId)) {
                     if (data.getInt(PROGRESS_KEY) != 1) {
                         data.putInt(PROGRESS_KEY, 1);
-                        ProjectYNotifications.notify(player, "Груз у вас. Теперь вынесите его в убежище.");
+                        ProjectYNotifications.notify(player, "Тайник вскрыт: груз у вас. Вынесите его в убежище.");
                         changed = true;
                     }
                     discardStoredEntities(player, data);
@@ -491,36 +754,92 @@ public final class ProjectYQuestDirector {
                     }
                 }
             }
+            case POTERYASHKA -> {
+                if (hasQuestContainer(player, taskId)) {
+                    if (data.getInt(PROGRESS_KEY) != 1) {
+                        data.putInt(PROGRESS_KEY, 1);
+                        ProjectYNotifications.notify(player,
+                                "Контейнер с артефактом найден. Вынесите его в убежище.");
+                        changed = true;
+                    }
+                    // The container is safe in the inventory, but the body
+                    // must stay in the world: it is removed only by the
+                    // raid-end cleanup, like any other corpse.
+                } else {
+                    // The body may expire (lifetime/cap) before the loot is
+                    // taken: keep the quest completable-again on the next raid
+                    // by warning the player instead of stranding the objective.
+                    if (readEntityIds(data).stream()
+                            .noneMatch(id -> findEntity(player.getServer(), id) != null)) {
+                        if (data.getInt(PROGRESS_KEY) != 0) {
+                            data.putInt(PROGRESS_KEY, 0);
+                            changed = true;
+                        }
+                        if (player.serverLevel().getGameTime() % 100L == 0L) {
+                            ProjectYNotifications.notify(player,
+                                    "Тело пропало до того, как вы забрали контейнер. "
+                                            + "Задание можно отменить: /projecty pda task abandon.");
+                        }
+                    }
+                }
+            }
+            case ARTIFACT_DELIVERY -> {
+                if (hasQuestArtefact(player, taskId)) {
+                    if (data.getInt(PROGRESS_KEY) != 1) {
+                        data.putInt(PROGRESS_KEY, 1);
+                        ProjectYNotifications.notify(player,
+                                "Артефакт найден и у вас. Вынесите его в убежище.");
+                        changed = true;
+                    }
+                    // Artefact is safe in the inventory: its ItemEntity copy
+                    // (or the ground spawn) is no longer needed in the world.
+                    discardStoredEntities(player, data);
+                } else {
+                    BlockPos artefact = artefactPosition(data);
+                    if (artefact != null) {
+                        changed |= tickArtefactHints(player, data, artefact);
+                    }
+                }
+            }
         }
         putTaskState(player, taskId, data);
         return changed;
     }
 
     private static boolean isReadyForCompletion(ServerPlayer player,
-                                                 ProjectYPdaCatalog.Task task,
-                                                 CompoundTag data) {
-        return switch (task.type()) {
-            case TERRITORY_CHECK -> data.getInt(PROGRESS_KEY) >= TERRITORY_CHECK_TICKS;
-            case SQUAD_HUNT -> data.getInt(REMAINING_KEY) <= 0;
-            case SUPPLY_DELIVERY -> hasQuestItem(player, task.id());
-            case INFORMANT_EXTRACTION -> hasQuestPda(player, task.id());
+                                                ProjectYPdaCatalog.Type type,
+                                                String taskId,
+                                                CompoundTag data) {
+        return switch (type) {
+            case TERRITORY_CHECK -> data.getInt(PROGRESS_KEY) >= TERRITORY_CHECK_TICKS
+                    || territoryPointsChecked(data);
+            case SQUAD_HUNT, MUTANT_HUNT, HUNTER_HUNT -> data.getInt(REMAINING_KEY) <= 0;
+            case STASH_RAID -> hasQuestItem(player, taskId);
+            case INFORMANT_EXTRACTION -> hasQuestPda(player, taskId);
+            case POTERYASHKA -> hasQuestContainer(player, taskId);
+            case ARTIFACT_DELIVERY -> hasQuestArtefact(player, taskId);
         };
     }
 
     private static void finish(ServerPlayer player, String taskId) {
         CompoundTag data = taskState(player, taskId);
         cleanupEntities(player, data);
-        ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(taskId);
-        if (task != null && task.type() == ProjectYPdaCatalog.Type.SUPPLY_DELIVERY) {
+        ActiveMeta meta = metaOf(player, taskId);
+        ProjectYPdaCatalog.Type type = meta == null ? null : meta.type();
+        if (type == ProjectYPdaCatalog.Type.STASH_RAID) {
             consumeQuestItem(player, taskId);
-        } else if (task != null
-                && task.type() == ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION) {
+        } else if (type == ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION) {
             consumeQuestPda(player, taskId);
+        } else if (type == ProjectYPdaCatalog.Type.POTERYASHKA) {
+            consumeQuestContainer(player, taskId);
+        } else if (type == ProjectYPdaCatalog.Type.ARTIFACT_DELIVERY) {
+            consumeQuestArtefact(player, taskId);
         }
-        removeTaskState(player, taskId);
-        // Reward feedback is delivered by the core task notification sent
-        // inside ProjectYPdaTasks.complete; no extra chat line is needed.
+        // Complete before dropping the state: the reward snapshot (items,
+        // money, reputation) lives in the task state and is read by
+        // ProjectYPdaTasks.complete through metaOf.
         ProjectYPdaTasks.complete(player, taskId);
+        removeTaskState(player, taskId);
     }
 
     private static void failToStart(ServerPlayer player, String taskId, String reason) {
@@ -530,8 +849,8 @@ public final class ProjectYQuestDirector {
         ProjectYNotifications.notify(player, "Задание не запустилось: " + reason);
     }
 
-    private static LootBackpackEntity spawnQuestBackpack(ServerLevel level, ServerPlayer owner,
-                                                         String taskId, BlockPos position) {
+    private static LootBackpackEntity spawnQuestStash(ServerLevel level, ServerPlayer owner,
+                                                        String taskId, BlockPos position) {
         if (position == null) {
             return null;
         }
@@ -543,8 +862,9 @@ public final class ProjectYQuestDirector {
         backpack.setLootOwner(owner.getUUID());
         backpack.setRaidId(AgropromRaid.RAID_ID);
         backpack.setQuestId(taskId);
-        backpack.setCustomName(Component.literal("РЮКЗАК // ПОЛЕВОЙ ГРУЗ"));
+        backpack.setCustomName(Component.literal("ТАЙНИК // СХРОН"));
         backpack.setItem(0, questItem(taskId));
+        QuestStashLoot.fillExtra(backpack, level.random);
         return level.addFreshEntity(backpack) ? backpack : null;
     }
 
@@ -566,6 +886,30 @@ public final class ProjectYQuestDirector {
         informant.getPersistentData().putUUID(QUEST_ENTITY_OWNER_KEY, owner.getUUID());
         informant.applyInformantName("ИНФОРМАТОР");
         return level.addFreshEntity(informant) ? informant : null;
+    }
+
+    /**
+     * Spawns a physical NPC corpse of a lost stalker with the quest artifact
+     * container inside its loot. The player must open the body and take the
+     * container, then extract it to the shelter.
+     */
+    private static NpcCorpseEntity spawnQuestCorpse(ServerLevel level, String taskId,
+                                                    BlockPos position) {
+        if (position == null) {
+            return null;
+        }
+        NpcCorpseEntity corpse = CorpseContent.NPC_CORPSE.get().create(level);
+        if (corpse == null) {
+            return null;
+        }
+        corpse.moveTo(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D,
+                level.random.nextFloat() * 360.0F, 0.0F);
+        // Default presentation data: no killed operator is behind this body.
+        corpse.launch(Vec3.ZERO);
+        corpse.setCustomName(Component.literal("Тело // ПРОПАВШИЙ СТАЛКЕР"));
+        corpse.getPersistentData().putString(QUEST_ENTITY_TASK_KEY, taskId);
+        corpse.setItem(0, questContainer(taskId));
+        return level.addFreshEntity(corpse) ? corpse : null;
     }
 
     /**
@@ -661,7 +1005,9 @@ public final class ProjectYQuestDirector {
     private static ItemStack questItem(String taskId) {
         ItemStack stack = new ItemStack(Items.PAPER);
         stack.getOrCreateTag().putString(ITEM_TASK_KEY, taskId);
-        stack.setHoverName(Component.literal("Полевой груз // " + taskId));
+        // The binding tag stays unique per accepted offer; the visible name
+        // is shared so parallel stash quests read the same in the inventory.
+        stack.setHoverName(Component.literal("Груз из тайника"));
         return stack;
     }
 
@@ -709,9 +1055,207 @@ public final class ProjectYQuestDirector {
         }
     }
 
+    private static ItemStack questContainer(String taskId) {
+        ItemStack stack = new ItemStack(ExampleMod.ARTIFACT_CONTAINER.get());
+        stack.getOrCreateTag().putString(ITEM_TASK_KEY, taskId);
+        stack.setHoverName(Component.literal("Контейнер с артефактом"));
+        return stack;
+    }
+
+    private static boolean hasQuestContainer(ServerPlayer player, String taskId) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            CompoundTag tag = stack.getTag();
+            if (stack.is(ExampleMod.ARTIFACT_CONTAINER.get()) && tag != null
+                    && taskId.equals(tag.getString(ITEM_TASK_KEY))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void consumeQuestContainer(ServerPlayer player, String taskId) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            CompoundTag tag = stack.getTag();
+            if (stack.is(ExampleMod.ARTIFACT_CONTAINER.get()) && tag != null
+                    && taskId.equals(tag.getString(ITEM_TASK_KEY))) {
+                stack.shrink(1);
+                player.getInventory().setChanged();
+                return;
+            }
+        }
+    }
+
+    /**
+     * Rolls one quest artefact with rarity weights: commons dominate, rarities
+     * stay possible, an epic is a rare stroke of luck. The stack keeps its
+     * original name — the hard part is finding it, not identifying it.
+     */
+    private static ItemStack rollQuestArtefact(ServerLevel level) {
+        List<ArtefactContent.Entry> catalog = ArtefactContent.entries();
+        if (catalog.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        int total = 0;
+        int[] weights = new int[catalog.size()];
+        for (int index = 0; index < catalog.size(); index++) {
+            Rarity rarity = catalog.get(index).definition().rarity();
+            weights[index] = switch (rarity) {
+                case COMMON -> 50;
+                case UNCOMMON -> 30;
+                case RARE -> 15;
+                default -> 5; // EPIC and any future rarity tiers
+            };
+            total += weights[index];
+        }
+        int roll = level.random.nextInt(total);
+        for (int index = 0; index < catalog.size(); index++) {
+            roll -= weights[index];
+            if (roll < 0) {
+                return new ItemStack(catalog.get(index).item().get());
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * Drops the quest artefact on the ground as an unlimited-lifetime item
+     * entity bound to the task. It follows the BlowoutAftermath pattern, plus
+     * a spawn pulse so a nearby player can spot it in grass.
+     */
+    private static ItemEntity spawnQuestArtefact(ServerLevel level, ServerPlayer owner,
+                                                  String taskId, BlockPos position) {
+        if (position == null) {
+            return null;
+        }
+        ItemStack stack = rollQuestArtefact(level);
+        if (stack.isEmpty()) {
+            return null;
+        }
+        stack.getOrCreateTag().putString(ITEM_TASK_KEY, taskId);
+        ItemEntity artefact = new ItemEntity(level,
+                position.getX() + 0.5D, position.getY() + 1.0D, position.getZ() + 0.5D, stack);
+        artefact.setDefaultPickUpDelay();
+        artefact.setUnlimitedLifetime();
+        artefact.getPersistentData().putString(QUEST_ENTITY_TASK_KEY, taskId);
+        artefact.getPersistentData().putUUID(QUEST_ENTITY_OWNER_KEY, owner.getUUID());
+        if (!level.addFreshEntity(artefact)) {
+            return null;
+        }
+        level.sendParticles(ParticleTypes.END_ROD,
+                position.getX() + 0.5D, position.getY() + 1.2D, position.getZ() + 0.5D,
+                8, 0.4D, 0.5D, 0.4D, 0.02D);
+        return artefact;
+    }
+
+    private static void saveArtefactPosition(CompoundTag data, BlockPos position) {
+        data.putInt(ARTEFACT_X_KEY, position.getX());
+        data.putInt(ARTEFACT_Y_KEY, position.getY());
+        data.putInt(ARTEFACT_Z_KEY, position.getZ());
+    }
+
+    private static BlockPos artefactPosition(CompoundTag data) {
+        if (!data.contains(ARTEFACT_X_KEY, Tag.TAG_INT)
+                || !data.contains(ARTEFACT_Y_KEY, Tag.TAG_INT)
+                || !data.contains(ARTEFACT_Z_KEY, Tag.TAG_INT)) {
+            return null;
+        }
+        return new BlockPos(data.getInt(ARTEFACT_X_KEY), data.getInt(ARTEFACT_Y_KEY),
+                data.getInt(ARTEFACT_Z_KEY));
+    }
+
+    /**
+     * The map marker only shows the tip zone: a random offset keeps the exact
+     * artefact column away from the marker centre while staying inside the
+     * advertised radius, so a player walking the whole zone cannot miss it.
+     */
+    private static BlockPos randomSearchCenter(ServerLevel level, BlockPos artefact) {
+        double angle = level.random.nextDouble() * Math.PI * 2.0D;
+        double distance = ARTEFACT_ZONE_OFFSET_MIN
+                + level.random.nextDouble() * ARTEFACT_ZONE_OFFSET_RANGE;
+        int x = (int) Math.round(artefact.getX() + Math.cos(angle) * distance);
+        int z = (int) Math.round(artefact.getZ() + Math.sin(angle) * distance);
+        return new BlockPos(x, artefact.getY(), z);
+    }
+
+    private static boolean isQuestArtefact(ItemStack stack, String taskId) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null) {
+            return false;
+        }
+        if (!taskId.equals(tag.getString(ITEM_TASK_KEY))) {
+            return false;
+        }
+        for (ArtefactContent.Entry entry : ArtefactContent.entries()) {
+            if (stack.is(entry.item().get())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasQuestArtefact(ServerPlayer player, String taskId) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (isQuestArtefact(player.getInventory().getItem(slot), taskId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void consumeQuestArtefact(ServerPlayer player, String taskId) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (isQuestArtefact(player.getInventory().getItem(slot), taskId)) {
+                player.getInventory().getItem(slot).shrink(1);
+                player.getInventory().setChanged();
+                return;
+            }
+        }
+    }
+
+    /**
+     * Only visual searching aid: a faint end-rod pulse marks the artefact
+     * column while the player sweeps the advertised zone (BlowoutAftermath
+     * style), repeating faster inside detector range. No chat hints, no
+     * distance readouts — the player must find the exact spot on their own.
+     */
+    private static boolean tickArtefactHints(ServerPlayer player, CompoundTag data,
+                                              BlockPos artefact) {
+        ServerLevel level = player.serverLevel();
+        long gameTime = level.getGameTime();
+        long dx = (long) player.blockPosition().getX() - artefact.getX();
+        long dz = (long) player.blockPosition().getZ() - artefact.getZ();
+        long distanceSqr = dx * dx + dz * dz;
+        if (distanceSqr > (long) ARTEFACT_SEARCH_RADIUS * ARTEFACT_SEARCH_RADIUS
+                || !hasTarget(data)) {
+            return false;
+        }
+        boolean near = distanceSqr <= (long) ARTEFACT_HINT_RADIUS * ARTEFACT_HINT_RADIUS;
+        if (near && gameTime % 60L == 0L) {
+            level.sendParticles(ParticleTypes.END_ROD,
+                    artefact.getX() + 0.5D, artefact.getY() + 1.2D, artefact.getZ() + 0.5D,
+                    3, 0.3D, 0.4D, 0.3D, 0.01D);
+        } else if (!near && gameTime % 200L == 0L) {
+            level.sendParticles(ParticleTypes.END_ROD,
+                    artefact.getX() + 0.5D, artefact.getY() + 1.2D, artefact.getZ() + 0.5D,
+                    1, 0.2D, 0.4D, 0.2D, 0.0D);
+        }
+        return false;
+    }
+
     private static boolean isQuestItem(ItemStack stack, String taskId) {
         CompoundTag tag = stack.getTag();
-        return stack.is(Items.PAPER) && tag != null && taskId.equals(tag.getString(ITEM_TASK_KEY));
+        if (!stack.is(Items.PAPER) || tag == null) {
+            return false;
+        }
+        String itemTask = tag.getString(ITEM_TASK_KEY);
+        return taskId.equals(itemTask)
+                || (isStashTaskId(taskId) && isStashTaskId(itemTask));
+    }
+
+    private static boolean isStashTaskId(String taskId) {
+        return STASH_RAID_ID.equals(taskId) || LEGACY_SUPPLY_RUN_ID.equals(taskId);
     }
 
     private static void saveTargetPosition(CompoundTag data, BlockPos position) {
@@ -731,11 +1275,99 @@ public final class ProjectYQuestDirector {
                 data.getInt(TARGET_Z_KEY));
     }
 
+    /** True when every stored territory-check point is verified. */
+    private static boolean territoryPointsChecked(CompoundTag data) {
+        ListTag points = data.getList(TERRITORY_POINTS_KEY, Tag.TAG_COMPOUND);
+        if (points.isEmpty()) {
+            return false;
+        }
+        for (int index = 0; index < points.size(); index++) {
+            if (!points.getCompound(index).getBoolean(TERRITORY_CHECKED_KEY)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Materializes the quest mutant pack once the player is close enough for
+     * the anchor chunks to be live and ticking. Retries quietly until the
+     * pack stands: a single failure must never strand the quest.
+     */
+    private static boolean trySpawnQuestMutantPack(ServerPlayer player, String taskId,
+                                                   CompoundTag data) {
+        BlockPos target = targetPosition(data);
+        if (target == null) {
+            return false;
+        }
+        ServerLevel level = player.serverLevel();
+        long dx = (long) player.blockPosition().getX() - target.getX();
+        long dz = (long) player.blockPosition().getZ() - target.getZ();
+        boolean close = dx * dx + dz * dz <= (long) PACK_MATERIALIZE_RADIUS * PACK_MATERIALIZE_RADIUS
+                && Math.abs(player.blockPosition().getY() - target.getY()) <= 32;
+        if (!close) {
+            return false;
+        }
+        RaidSquadDirector.SpawnResult result =
+                RaidMutantDirector.spawnQuestPack(player, taskId, target);
+        if (!result.ok()) {
+            return false;
+        }
+        data.putInt(REQUIRED_KEY, result.memberIds().size());
+        data.putInt(REMAINING_KEY, result.memberIds().size());
+        data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
+        return true;
+    }
+
+    /**
+     * Materializes the single elite predator of the hunter hunt once the
+     * player is close enough for the anchor chunks to tick. Retries quietly
+     * until the beast stands so a transient spawn failure never strands the
+     * objective.
+     */
+    private static boolean trySpawnQuestHunter(ServerPlayer player, String taskId,
+                                               CompoundTag data) {
+        BlockPos target = targetPosition(data);
+        if (target == null) {
+            return false;
+        }
+        ServerLevel level = player.serverLevel();
+        long dx = (long) player.blockPosition().getX() - target.getX();
+        long dz = (long) player.blockPosition().getZ() - target.getZ();
+        boolean close = dx * dx + dz * dz <= (long) PACK_MATERIALIZE_RADIUS * PACK_MATERIALIZE_RADIUS
+                && Math.abs(player.blockPosition().getY() - target.getY()) <= 32;
+        if (!close) {
+            return false;
+        }
+        RaidSquadDirector.SpawnResult result =
+                RaidMutantDirector.spawnQuestElite(player, taskId, target);
+        if (!result.ok()) {
+            return false;
+        }
+        data.putInt(REQUIRED_KEY, result.memberIds().size());
+        data.putInt(REMAINING_KEY, result.memberIds().size());
+        data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
+        return true;
+    }
+
+    private static boolean isNearPointHorizontal(ServerPlayer player, CompoundTag point, int radius) {
+        long dx = (long) player.blockPosition().getX() - point.getInt("x");
+        long dz = (long) player.blockPosition().getZ() - point.getInt("z");
+        return dx * dx + dz * dz <= (long) radius * radius;
+    }
+
+    private static boolean isNearPointVertical(ServerPlayer player, CompoundTag point, int radius) {
+        return Math.abs((long) player.blockPosition().getY() - point.getInt("y"))
+                <= Math.max(3, radius);
+    }
+
     private static int targetRadius(ProjectYPdaCatalog.Type type) {
         return switch (type) {
             case TERRITORY_CHECK -> TERRITORY_TARGET_RADIUS;
-            case SQUAD_HUNT -> 18;
-            case SUPPLY_DELIVERY, INFORMANT_EXTRACTION -> 10;
+            case SQUAD_HUNT, MUTANT_HUNT, HUNTER_HUNT -> 18;
+            case STASH_RAID, INFORMANT_EXTRACTION -> 10;
+            case POTERYASHKA -> 10;
+            case ARTIFACT_DELIVERY -> ARTEFACT_SEARCH_RADIUS;
         };
     }
 
@@ -843,6 +1475,35 @@ public final class ProjectYQuestDirector {
                 : player.getPersistentData().getCompound(TASK_STATES_KEY);
     }
 
+    /**
+     * Renames the legacy {@code supply_run} task state to {@code stash_raid}.
+     * The stored world-objective entity ids move with the state, so an
+     * in-progress legacy quest keeps its stash and map target after the
+     * rebrand. When both keys exist the orphaned legacy objective is removed.
+     */
+    private static void migrateLegacySupplyRun(net.minecraft.world.entity.player.Player player) {
+        if (player == null) {
+            return;
+        }
+        CompoundTag states = player.getPersistentData().getCompound(TASK_STATES_KEY);
+        if (!states.contains(LEGACY_SUPPLY_RUN_ID, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            return;
+        }
+        if (player instanceof ServerPlayer server
+                && states.contains(STASH_RAID_ID, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            cleanupEntities(server, states.getCompound(LEGACY_SUPPLY_RUN_ID));
+        }
+        if (!states.contains(STASH_RAID_ID, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            states.put(STASH_RAID_ID, states.getCompound(LEGACY_SUPPLY_RUN_ID).copy());
+        }
+        states.remove(LEGACY_SUPPLY_RUN_ID);
+        if (states.isEmpty()) {
+            player.getPersistentData().remove(TASK_STATES_KEY);
+        } else {
+            player.getPersistentData().put(TASK_STATES_KEY, states);
+        }
+    }
+
     private static boolean hasActiveTask(net.minecraft.world.entity.player.Player player, String taskId) {
         return taskId != null && taskStates(player).contains(taskId, net.minecraft.nbt.Tag.TAG_COMPOUND);
     }
@@ -855,14 +1516,60 @@ public final class ProjectYQuestDirector {
         if (player == null) {
             return List.of();
         }
-        CompoundTag states = taskStates(player);
-        List<String> result = new ArrayList<>();
-        for (ProjectYPdaCatalog.Task task : ProjectYPdaCatalog.TASKS) {
-            if (states.contains(task.id(), net.minecraft.nbt.Tag.TAG_COMPOUND)) {
-                result.add(task.id());
+        // Active states are keyed by accepted offer id (plus legacy template
+        // ids from older saves), so the key set itself is the source of truth.
+        return List.copyOf(new TreeSet<>(taskStates(player).getAllKeys()));
+    }
+
+    /**
+     * Offer snapshot bound to one active quest. New quests store it in their
+     * state on accept; legacy template quests fall back to the catalog entry
+     * so old saves keep their original fixed rewards.
+     */
+    public record ActiveMeta(ProjectYPdaCatalog.Type type, int traderIndex,
+                             int baseMoney, int repReward,
+                             List<QuestRewardTable.RewardItem> items) {
+    }
+
+    public static ActiveMeta metaOf(net.minecraft.world.entity.player.Player player, String activeId) {
+        if (player == null || activeId == null || activeId.isBlank()) {
+            return null;
+        }
+        CompoundTag data = taskState(player, activeId);
+        if (data.contains(STATE_TYPE_KEY, Tag.TAG_STRING)) {
+            try {
+                ProjectYPdaCatalog.Type type =
+                        ProjectYPdaCatalog.Type.valueOf(data.getString(STATE_TYPE_KEY));
+                int traderIndex = data.getInt(STATE_TRADER_KEY);
+                if (traderIndex < 0 || traderIndex >= ProjectYPdaCatalog.TRADERS.size()) {
+                    return null;
+                }
+                return new ActiveMeta(type, traderIndex,
+                        Math.max(0, data.getInt(STATE_MONEY_KEY)),
+                        Math.max(0, data.getInt(STATE_REP_KEY)),
+                        readRewardItems(data));
+            } catch (IllegalArgumentException unknownType) {
+                return null;
             }
         }
-        return result;
+        ProjectYPdaCatalog.Task legacy = ProjectYPdaCatalog.task(activeId);
+        if (legacy == null) {
+            return null;
+        }
+        return new ActiveMeta(legacy.type(), legacy.traderIndex(),
+                legacy.moneyReward(), legacy.reputationReward(), List.of());
+    }
+
+    /** Distinct ordering contacts of the player's active quests, sorted. */
+    public static List<Integer> activeTraderIndexes(net.minecraft.world.entity.player.Player player) {
+        Set<Integer> result = new TreeSet<>();
+        for (String activeId : activeTaskIds(player)) {
+            ActiveMeta meta = metaOf(player, activeId);
+            if (meta != null) {
+                result.add(meta.traderIndex());
+            }
+        }
+        return List.copyOf(result);
     }
 
     private static void putTaskState(ServerPlayer player, String taskId, CompoundTag state) {
@@ -910,6 +1617,41 @@ public final class ProjectYQuestDirector {
         }
     }
 
+    private static ListTag writeRewardItems(List<QuestRewardTable.RewardItem> items) {
+        ListTag result = new ListTag();
+        if (items == null) {
+            return result;
+        }
+        for (QuestRewardTable.RewardItem item : items) {
+            if (item == null || item.catalogId() == null || item.catalogId().isBlank()) {
+                continue;
+            }
+            CompoundTag entry = new CompoundTag();
+            entry.putString(STATE_REWARD_ID_KEY, item.catalogId());
+            entry.putInt(STATE_REWARD_COUNT_KEY, Math.max(1, item.count()));
+            result.add(entry);
+            if (result.size() >= OfferEconomy.MAX_REWARD_ITEMS) {
+                break;
+            }
+        }
+        return result;
+    }
+
+    private static List<QuestRewardTable.RewardItem> readRewardItems(CompoundTag data) {
+        List<QuestRewardTable.RewardItem> result = new ArrayList<>();
+        ListTag stored = data.getList(STATE_ITEMS_KEY, Tag.TAG_COMPOUND);
+        for (int index = 0; index < stored.size()
+                && result.size() < OfferEconomy.MAX_REWARD_ITEMS; index++) {
+            CompoundTag entry = stored.getCompound(index);
+            String rewardId = entry.getString(STATE_REWARD_ID_KEY);
+            if (!rewardId.isBlank()) {
+                result.add(new QuestRewardTable.RewardItem(rewardId,
+                        Math.max(1, entry.getInt(STATE_REWARD_COUNT_KEY))));
+            }
+        }
+        return List.copyOf(result);
+    }
+
     private static ListTag writeEntityIds(List<UUID> ids) {
         ListTag result = new ListTag();
         for (UUID id : ids) {
@@ -935,13 +1677,39 @@ public final class ProjectYQuestDirector {
 
     private static int requiredTicks(ProjectYPdaCatalog.Type type) {
         return type == ProjectYPdaCatalog.Type.TERRITORY_CHECK
-                ? (int) TERRITORY_CHECK_TICKS : 1;
+                ? TERRITORY_POINT_COUNT : 1;
+    }
+
+    /** One field point of a territory-check quest, as seen by clients. */
+    public record TaskPoint(int x, int y, int z) {
+    }
+
+    private static List<TaskPoint> snapshotPoints(CompoundTag data, ProjectYPdaCatalog.Type type) {
+        BlockPos target = targetPosition(data);
+        if (type != ProjectYPdaCatalog.Type.TERRITORY_CHECK) {
+            return target == null ? List.of()
+                    : List.of(new TaskPoint(target.getX(), target.getY(), target.getZ()));
+        }
+        ListTag points = data.getList(TERRITORY_POINTS_KEY, Tag.TAG_COMPOUND);
+        if (points.isEmpty()) {
+            return target == null ? List.of()
+                    : List.of(new TaskPoint(target.getX(), target.getY(), target.getZ()));
+        }
+        List<TaskPoint> result = new ArrayList<>(points.size());
+        for (int index = 0; index < points.size(); index++) {
+            CompoundTag point = points.getCompound(index);
+            result.add(new TaskPoint(point.getInt("x"), point.getInt("y"), point.getInt("z")));
+        }
+        return List.copyOf(result);
     }
 
     public record Snapshot(String activeTaskId, int progress, int required, String targetId,
-                           int targetX, int targetY, int targetZ, int targetRadius) {
+                           int targetX, int targetY, int targetZ, int targetRadius,
+                           List<TaskPoint> points, int pointTicks,
+                           String type, int traderIndex, int baseMoney, int repReward,
+                           List<QuestRewardTable.RewardItem> items) {
         public static Snapshot empty() {
-            return new Snapshot("", 0, 0, "", 0, 0, 0, 0);
+            return new Snapshot("", 0, 0, "", 0, 0, 0, 0, List.of(), 0, "", -1, 0, 0, List.of());
         }
     }
 

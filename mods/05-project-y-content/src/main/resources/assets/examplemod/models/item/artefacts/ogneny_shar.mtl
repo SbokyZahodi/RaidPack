@@ -1,0 +1,7 @@
+newmtl bod2
+map_Kd examplemod:models/artefacts/ogneny_shar__bod2
+Kd 1.000000 0.750000 0.750000
+
+newmtl bod1
+map_Kd examplemod:models/artefacts/ogneny_shar__bod1
+Kd 1.000000 0.750000 0.750000

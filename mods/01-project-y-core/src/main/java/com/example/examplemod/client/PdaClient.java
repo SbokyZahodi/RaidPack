@@ -30,6 +30,8 @@ public final class PdaClient {
     private static int[] reputation = new int[ProjectYPdaCatalog.TRADERS.size()];
     private static Set<String> completedTasks = Set.of();
     private static List<SyncPdaReputationPacket.TaskSnapshot> activeTasks = List.of();
+    private static List<SyncPdaReputationPacket.OfferSnapshot> offers = List.of();
+    private static long nextRotationAt;
     private static final CopyOnWriteArrayList<Runnable> TASK_MAP_LISTENERS =
             new CopyOnWriteArrayList<>();
 
@@ -80,6 +82,43 @@ public final class PdaClient {
         return activeTasks;
     }
 
+    public static List<SyncPdaReputationPacket.OfferSnapshot> offers() {
+        return offers;
+    }
+
+    public static List<SyncPdaReputationPacket.OfferSnapshot> offersFor(int traderIndex) {
+        List<SyncPdaReputationPacket.OfferSnapshot> result = new java.util.ArrayList<>();
+        for (SyncPdaReputationPacket.OfferSnapshot offer : offers) {
+            if (offer.traderIndex() == traderIndex) {
+                result.add(offer);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Absolute wall-clock time of the next board rotation, or 0 when unknown. */
+    public static long nextRotationAt() {
+        return nextRotationAt;
+    }
+
+    /** Reputation-scaled money preview for one offer at the current reputation. */
+    public static int predictedMoney(SyncPdaReputationPacket.OfferSnapshot offer) {
+        if (offer == null) {
+            return 0;
+        }
+        return com.example.examplemod.pda.OfferEconomy.moneyFor(
+                offer.baseMoney(), reputationFor(offer.traderIndex()));
+    }
+
+    /** Reputation-scaled money preview for one active quest. */
+    public static int predictedMoney(SyncPdaReputationPacket.TaskSnapshot task) {
+        if (task == null) {
+            return 0;
+        }
+        return com.example.examplemod.pda.OfferEconomy.moneyFor(
+                task.baseMoney(), reputationFor(task.traderIndex()));
+    }
+
     /** Registers a client callback for changes that affect the JourneyMap task area. */
     public static void addTaskMapListener(Runnable listener) {
         TASK_MAP_LISTENERS.addIfAbsent(listener);
@@ -90,7 +129,9 @@ public final class PdaClient {
     }
 
     public static void acceptSync(int[] values, List<String> completed,
-                                  List<SyncPdaReputationPacket.TaskSnapshot> nextActiveTasks) {
+                                  List<SyncPdaReputationPacket.TaskSnapshot> nextActiveTasks,
+                                  List<SyncPdaReputationPacket.OfferSnapshot> nextOffers,
+                                  long nextRotation) {
         List<SyncPdaReputationPacket.TaskSnapshot> nextTaskStates = nextActiveTasks == null
                 ? List.of() : List.copyOf(nextActiveTasks);
         boolean taskMapChanged = !sameTaskMap(nextTaskStates, activeTasks);
@@ -99,6 +140,8 @@ public final class PdaClient {
         reputation = nextReputation;
         completedTasks = Set.copyOf(completed);
         activeTasks = nextTaskStates;
+        offers = nextOffers == null ? List.of() : List.copyOf(nextOffers);
+        nextRotationAt = nextRotation;
         if (taskMapChanged) {
             for (Runnable listener : TASK_MAP_LISTENERS) {
                 listener.run();

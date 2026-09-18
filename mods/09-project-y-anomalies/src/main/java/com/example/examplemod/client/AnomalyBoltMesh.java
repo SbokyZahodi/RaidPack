@@ -68,12 +68,11 @@ public final class AnomalyBoltMesh {
                 double swayX = Math.sin(t * 7.1 + phase + v * 7.0) * v * 0.05;
                 double swayZ = Math.cos(t * 6.3 + phase + v * 8.0) * v * 0.045;
                 double across = (u * 2 - 1) * halfW;
-                consumer.vertex(pose,
-                                (float) (cx + swayX + dx * across),
-                                (float) (0.02 + v * height),
-                                (float) (cz + swayZ + dz * across))
-                        .color(255, 255, 255, alpha)
-                        .uv(u, v).endVertex();
+                vertex(consumer, pose,
+                        (float) (cx + swayX + dx * across),
+                        (float) (0.02 + v * height),
+                        (float) (cz + swayZ + dz * across),
+                        255, 255, 255, alpha, u, v);
             }
         }
     }
@@ -94,12 +93,11 @@ public final class AnomalyBoltMesh {
                 double swayZ = Math.cos(t * 1.5 + phase * 1.3 + v * 2.7) * v * 0.13;
                 double across = (u * 2.0 - 1.0) * halfW * widen;
                 int vertexAlpha = (int) (alpha * Math.sin(Math.PI * v));
-                consumer.vertex(pose,
-                                (float) (cx + swayX + dx * across),
-                                (float) (0.06 + v * height),
-                                (float) (cz + swayZ + dz * across))
-                        .color(112, 108, 101, vertexAlpha)
-                        .uv(u, v).endVertex();
+                vertex(consumer, pose,
+                        (float) (cx + swayX + dx * across),
+                        (float) (0.06 + v * height),
+                        (float) (cz + swayZ + dz * across),
+                        112, 108, 101, vertexAlpha, u, v);
             }
         }
     }
@@ -262,12 +260,11 @@ public final class AnomalyBoltMesh {
                         + Math.sin(t * 7.3 + phase * 1.7 + v * 9.0) * v * 0.035;
                 double swayZ = Math.cos(t * 3.6 + phase + v * 6.2) * v * 0.09;
                 double across = (u * 2 - 1) * halfW * taper;
-                consumer.vertex(pose,
-                                (float) (cx + swayX + dx * across),
-                                (float) (yBase + v * height * breathe),
-                                (float) (cz + swayZ + dz * across))
-                        .color(255, 255, 255, alpha)
-                        .uv(u, v).endVertex();
+                vertex(consumer, pose,
+                        (float) (cx + swayX + dx * across),
+                        (float) (yBase + v * height * breathe),
+                        (float) (cz + swayZ + dz * across),
+                        255, 255, 255, alpha, u, v);
             }
         }
     }
@@ -290,19 +287,23 @@ public final class AnomalyBoltMesh {
             for (int step = 0; step < segments; step++) {
                 double a0 = step * Math.PI * 2 / segments;
                 double a1 = (step + 1) * Math.PI * 2 / segments;
-                consumer.vertex(pose, (float) (Math.cos(a0) * r0), (float) y, (float) (Math.sin(a0) * r0))
-                        .color(255, 255, 255, alpha).uv(0.46F, v0).endVertex();
-                consumer.vertex(pose, (float) (Math.cos(a0) * r1), (float) y, (float) (Math.sin(a0) * r1))
-                        .color(255, 255, 255, alpha).uv(0.54F, v1).endVertex();
-                consumer.vertex(pose, (float) (Math.cos(a1) * r1), (float) y, (float) (Math.sin(a1) * r1))
-                        .color(255, 255, 255, alpha).uv(0.54F, v1).endVertex();
-                consumer.vertex(pose, (float) (Math.cos(a1) * r0), (float) y, (float) (Math.sin(a1) * r0))
-                        .color(255, 255, 255, alpha).uv(0.46F, v0).endVertex();
+                vertex(consumer, pose, (float) (Math.cos(a0) * r0), (float) y,
+                        (float) (Math.sin(a0) * r0), 255, 255, 255, alpha, 0.46F, v0);
+                vertex(consumer, pose, (float) (Math.cos(a0) * r1), (float) y,
+                        (float) (Math.sin(a0) * r1), 255, 255, 255, alpha, 0.54F, v1);
+                vertex(consumer, pose, (float) (Math.cos(a1) * r1), (float) y,
+                        (float) (Math.sin(a1) * r1), 255, 255, 255, alpha, 0.54F, v1);
+                vertex(consumer, pose, (float) (Math.cos(a1) * r0), (float) y,
+                        (float) (Math.sin(a1) * r0), 255, 255, 255, alpha, 0.46F, v0);
             }
         }
     }
 
-    /** Rippling liquid disk with an irregular, transparent perimeter. */
+    /**
+     * Toxic kissel pool: an acid-bright domed surface with bubbling bumps, dark
+     * venom cores and a glowing yellow-green rim. The dome reads as a boiling
+     * mass instead of a flat puddle; the rim marks the danger border.
+     */
     public static void drawLiquid(VertexConsumer consumer, Matrix4f pose,
                                   double time, float fade, int steps) {
         double t = time * Math.PI / 120;
@@ -312,14 +313,113 @@ public final class AnomalyBoltMesh {
                     double a = (step + (corner >= 2 ? 1 : 0)) * Math.PI * 2 / steps;
                     double r = (band + (corner == 1 || corner == 2 ? 1 : 0)) / 12.0;
                     double edge = 0.87 + 0.04 * Math.sin(a * 5 + t) + 0.025 * Math.cos(a * 9 - t);
-                    double y = 0.012 + 0.008 * Math.sin(a * 3 + r * 12 - t * 2);
+                    // Domed boiling surface: center rises, plus fast bubble bumps.
+                    double dome = (1 - r * r) * 0.055;
+                    double bubbles = 0.010 * Math.sin(a * 7 + r * 16 - t * 3.1)
+                            * Math.sin(a * 3 - r * 9 + t * 2.2);
+                    double y = 0.012 + dome + bubbles
+                            + 0.008 * Math.sin(a * 3 + r * 12 - t * 2);
                     double veins = 0.5 + 0.5 * Math.sin(a * 5 + Math.sin(r * 13 - t) * 2 + t);
-                    int alpha = (int) (fade * Math.min(1, (1 - r) * 6) * 215);
+                    double cores = 0.5 + 0.5 * Math.sin(a * 3 - r * 10 + t * 1.4)
+                            * Math.sin(a * 8 + r * 6 - t * 0.9);
+                    double rim = Math.max(0.0, (r - 0.80) / 0.20);
+                    int alpha = (int) (fade * Math.min(1, (1 - r) * 6 + rim * 0.9) * 235);
+                    // Acid palette: lime body, yellow-hot veins, dark venom cores,
+                    // glowing chartreuse rim.
+                    int red = (int) (110 + 110 * veins - 55 * cores + rim * 60);
+                    int green = (int) (200 + 55 * veins - 40 * cores + rim * 20);
+                    int blue = (int) (22 + 30 * veins - 12 * cores);
                     vertex(consumer, pose, new Vec3(Math.cos(a) * r * edge, y, Math.sin(a) * r * edge),
-                            (int) (28 + 35 * veins), (int) (58 + 48 * veins), 18, alpha);
+                            clamp8(red), clamp8(green), clamp8(blue), alpha);
                 }
             }
         }
+    }
+
+    private static int clamp8(int value) {
+        return value < 0 ? 0 : Math.min(255, value);
+    }
+
+    /**
+     * Toxic fumes over the kissel pool: rising acid bubbles and thin vapour
+     * jets. Drawn as camera-facing soft segments so they read from any angle;
+     * coordinates are field-local (pool radius ~1, surface at y ~0.07).
+     */
+    public static void drawKisselFumes(VertexConsumer consumer, Matrix4f pose, Vec3 camera,
+                                       double time, float fade, long seed, int fadeAlpha) {
+        if (fade <= 0.0F) {
+            return;
+        }
+        double t = time * Math.PI / 120;
+        double seedPhase = (double) (seed & 1023L) / 1023.0 * Math.PI * 2.0;
+        // Rising bubble columns: short glowing dashes spiralling upward.
+        for (int lane = 0; lane < 10; lane++) {
+            double phase = seedPhase + lane * 2.399963;
+            double rise = (t * 0.35 + lane * 0.61803398875) % 1.0;
+            double radius = 0.15 + 0.55 * ((lane * 0.37) % 1.0)
+                    + 0.05 * Math.sin(phase + rise * 9.0);
+            double angle = phase + rise * 5.0 + 0.4 * Math.sin(t * 1.7 + phase);
+            double yBase = 0.06 + rise * 0.55;
+            double length = 0.05 + 0.06 * (1.0 - rise);
+            Vec3 from = new Vec3(Math.cos(angle) * radius, yBase,
+                    Math.sin(angle) * radius);
+            Vec3 to = new Vec3(Math.cos(angle + 0.25) * radius, yBase + length,
+                    Math.sin(angle + 0.25) * radius);
+            float life = (float) (Math.sin(Math.PI * Math.min(1.0, rise * 1.05)) * fade);
+            int alpha = (int) (fadeAlpha * life * 0.55);
+            float width = 0.020F + 0.022F * (1.0F - (float) rise);
+            drawSoftSegment(consumer, pose, camera, from, to, width,
+                    150, 255, 60, alpha);
+            drawSoftSegment(consumer, pose, camera, from, to, width * 0.45F,
+                    235, 255, 180, Math.min(255, alpha + 40));
+        }
+        // Surface bubble pops: small bright rings breathing on the dome.
+        for (int i = 0; i < 5; i++) {
+            double phase = seedPhase * 1.3 + i * 1.256637;
+            double pop = 0.5 + 0.5 * Math.sin(t * 2.6 + phase * 2.0);
+            double radius = 0.12 + 0.45 * ((i * 0.53) % 1.0);
+            double cx = Math.cos(phase) * radius;
+            double cz = Math.sin(phase) * radius;
+            float ringR = (float) (0.10 + pop * 0.10);
+            int ringAlpha = (int) (fade * (40 + 130 * pop * pop));
+            drawRing(consumer, pose, cx, 0.075, cz, ringR, 0.022F,
+                    190, 255, 90, ringAlpha);
+        }
+    }
+
+    /**
+     * Toxic discharge burst: a bright acid dome flash plus one wide and two
+     * inner chartreuse shockwaves. Age runs 0 (strike) to 1 (dissipated).
+     */
+    public static void drawKisselDischarge(VertexConsumer consumer, Matrix4f pose,
+                                           double time, float age, float fade) {
+        if (fade <= 0.0F) {
+            return;
+        }
+        float power = 1.0F - age;
+        // Dome flash: flat bright disk collapsing as the burst fades.
+        int diskBands = 6, diskSteps = 28;
+        double diskR = 0.35 + power * 0.75;
+        int diskAlpha = (int) (fade * 200 * power * power);
+        for (int band = 0; band < diskBands; band++) {
+            for (int step = 0; step < diskSteps; step++) {
+                for (int corner = 0; corner < 4; corner++) {
+                    double a = (step + (corner >= 2 ? 1 : 0)) * Math.PI * 2 / diskSteps;
+                    double r = (band + (corner == 1 || corner == 2 ? 1 : 0)) / (double) diskBands;
+                    double y = 0.07 + (1 - r * r) * 0.22 * power;
+                    vertex(consumer, pose,
+                            new Vec3(Math.cos(a) * r * diskR, y, Math.sin(a) * r * diskR),
+                            160, 255, 70, (int) (diskAlpha * (1 - r * 0.55)));
+                }
+            }
+        }
+        int ringAlpha = (int) (fade * 230 * power * power);
+        drawRing(consumer, pose, 0, 0.08, 0, 0.25F + age * 2.9F, 0.14F,
+                140, 255, 40, ringAlpha);
+        drawRing(consumer, pose, 0, 0.13, 0, 0.18F + age * 2.0F, 0.09F,
+                220, 255, 150, ringAlpha / 2);
+        drawRing(consumer, pose, 0, 0.05, 0, 0.12F + age * 1.2F, 0.07F,
+                90, 200, 30, ringAlpha / 2);
     }
 
     /** A luminous center fading to transparent edges, with a stable end-on fallback. */
@@ -495,10 +595,21 @@ public final class AnomalyBoltMesh {
 
     private static void vertex(VertexConsumer consumer, Matrix4f pose, Vec3 pos,
                                int red, int green, int blue, int alpha) {
-        consumer.vertex(pose, (float) pos.x, (float) pos.y, (float) pos.z)
-                .color(red, green, blue, alpha)
-                .uv((float) (pos.x * 3 + pos.y), (float) (pos.z * 3 + pos.y * 2))
-                .endVertex();
+        vertex(consumer, pose, (float) pos.x, (float) pos.y, (float) pos.z,
+                red, green, blue, alpha,
+                (float) (pos.x * 3 + pos.y), (float) (pos.z * 3 + pos.y * 2));
+    }
+
+    private static void vertex(VertexConsumer consumer, Matrix4f pose,
+                               float x, float y, float z,
+                               int red, int green, int blue, int alpha,
+                               float u, float v) {
+        VertexConsumer writer = consumer.vertex(pose, x, y, z)
+                .color(red, green, blue, alpha);
+        if (!AnomalyRenderTypes.usesShaderPackFallback()) {
+            writer.uv(u, v);
+        }
+        writer.endVertex();
     }
 
     /** Yaw-only billboard rotation reused by procedural sheets. */

@@ -7,14 +7,14 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** Client request to accept the selected PDA task at the safe zone. */
+/** Client request to accept one board offer at the safe zone. */
 public record StartPdaTaskPacket(String taskId) {
     public static void encode(StartPdaTaskPacket packet, FriendlyByteBuf buffer) {
-        buffer.writeUtf(packet.taskId(), 32);
+        buffer.writeUtf(packet.taskId(), 64);
     }
 
     public static StartPdaTaskPacket decode(FriendlyByteBuf buffer) {
-        return new StartPdaTaskPacket(buffer.readUtf(32));
+        return new StartPdaTaskPacket(buffer.readUtf(64));
     }
 
     public static void handle(StartPdaTaskPacket packet,

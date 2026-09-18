@@ -23,6 +23,7 @@ public final class AnomalyParticles {
     public static final String SMOKE = "anomaly_smoke";
     public static final String ARC = "anomaly_arc";
     public static final String GLOW = "anomaly_glow";
+    public static final String TOXIC = "anomaly_toxic";
 
     private static final Map<String, RegistryObject<SimpleParticleType>> TYPES = new HashMap<>();
 
@@ -38,6 +39,7 @@ public final class AnomalyParticles {
         register(particleTypes, SMOKE);
         register(particleTypes, ARC);
         register(particleTypes, GLOW);
+        register(particleTypes, TOXIC);
     }
 
     private static void register(DeferredRegister<ParticleType<?>> particleTypes, String name) {

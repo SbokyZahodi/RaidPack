@@ -14,6 +14,9 @@
 
 - Рабочая версия Minecraft — только `1.20.1`.
 - Рабочий Prism Launcher instance — только `Project Y - TaCZ`.
+- Основной рабочий мир — только `STALCRAFT Zone`: `%APPDATA%/PrismLauncher/instances/Project Y - TaCZ/minecraft/saves/STALCRAFT Zone`.
+- Zone Studio открывается с путём к миру `STALCRAFT Zone`; правки зон, копирование JSON в корень мира и команда `/projecty zones sync` выполняются против него.
+- Канонический исходник зон до публикации нового снимка — `maps/stalwar-1.20.1/zones/project_y_zones.json` (геометрия сверена с `STALCRAFT Zone`); новый снимок этого мира публикуется только с новым `map-id`, тег `map-stalwar-1.20.1-v*` к нему не применяется.
 - Игровой запуск — только через `Project Y - TaCZ.lnk` в корне `F:\project-y`.
 - Не запускать игру вручную из списка Prism Launcher, другим ярлыком или через `gradlew runClient`.
 - `_dev/build-mod.bat` только собирает моды и копирует jar в instance; саму игру он не запускает.

@@ -14,6 +14,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,9 +29,9 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * Server-side owner of base traders.
  *
- * <p>Traders are spawned by an operator command next to the player, persist
- * with the world and never take part in raids: they are invulnerable,
- * stationary and cleaned up only by an explicit command.</p>
+ * <p>Base traders are authored map entities. The operator command remains
+ * available for deliberate placement, but character creation never creates
+ * additional traders.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class TraderDirector {
@@ -76,8 +77,15 @@ public final class TraderDirector {
         }
         String traderId = trader.getTraderId();
         if (traderId.isBlank()) {
-            traderId = ProjectYPdaCatalog.TRADERS.get(0).id();
+            traderId = TraderTrade.MERCHANT_TRADER_ID;
             trader.setTraderId(traderId);
+        }
+        if (!TraderTrade.MERCHANT_TRADER_ID.equals(traderId)) {
+            // Quest-givers do not trade: their work lives on the PDA board.
+            com.example.examplemod.network.ProjectYNotifications.notify(player,
+                    displayName(traderId) + ": я не торгую. Задания смотри в ПДА (P),"
+                            + " за покупками — к Центе.");
+            return;
         }
         // The suit is the trader's rendered body now, not equipment.
         // Strip legacy chest pieces from earlier spawns so the armor layer
@@ -119,28 +127,37 @@ public final class TraderDirector {
         double x = player.getX() + look.x * 1.5D;
         double z = player.getZ() + look.z * 1.5D;
         double y = player.getY();
-        TraderEntity trader = ExampleMod.TRADER.get().create(level);
-        if (trader == null) {
-            context.getSource().sendFailure(Component.literal(
-                    "[Project Y] Не удалось создать торговца."));
-            return 0;
-        }
-        trader.moveTo(x, y, z, player.getYRot(), 0.0F);
-        trader.setTraderId(traderId);
-        trader.setPersistenceRequired();
-        trader.setInvulnerable(true);
-        trader.setCanPickUpLoot(false);
-        trader.applyTraderName(displayName(traderId));
-        if (!level.addFreshEntity(trader)) {
+        if (!spawnTrader(level, traderId, new BlockPos((int) Math.floor(x), (int) Math.floor(y),
+                (int) Math.floor(z)), player.getYRot())) {
             context.getSource().sendFailure(Component.literal(
                     "[Project Y] Мир отклонил появление торговца."));
             return 0;
         }
         String finalTraderId = traderId;
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Торговец " + finalTraderId + " поставлен на базу.")
+                        "[Project Y] " + displayName(finalTraderId) + " поставлен на базу."
+                                + (TraderTrade.MERCHANT_TRADER_ID.equals(finalTraderId)
+                                        ? "" : " Торгует только Цента."))
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
+    }
+
+    private static boolean spawnTrader(ServerLevel level, String traderId, BlockPos position) {
+        return spawnTrader(level, traderId, position, 0.0F);
+    }
+
+    private static boolean spawnTrader(ServerLevel level, String traderId, BlockPos position, float yaw) {
+        TraderEntity trader = ExampleMod.TRADER.get().create(level);
+        if (trader == null) {
+            return false;
+        }
+        trader.moveTo(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D, yaw, 0.0F);
+        trader.setTraderId(traderId);
+        trader.setPersistenceRequired();
+        trader.setInvulnerable(true);
+        trader.setCanPickUpLoot(false);
+        trader.applyTraderName(displayName(traderId));
+        return level.addFreshEntity(trader);
     }
 
     private static int removeNearby(CommandContext<CommandSourceStack> context)

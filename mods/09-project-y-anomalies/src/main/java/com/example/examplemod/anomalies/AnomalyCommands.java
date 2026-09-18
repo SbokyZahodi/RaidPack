@@ -221,6 +221,7 @@ public final class AnomalyCommands {
                 instances.add(new AnomalyInstance(region, type));
             }
         }
+        instances.addAll(AnomalyZoneSpawner.activeInstances(dimensionId));
         return instances;
     }
 

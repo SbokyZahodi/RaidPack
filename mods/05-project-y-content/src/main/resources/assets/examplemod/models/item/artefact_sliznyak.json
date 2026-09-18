@@ -1,0 +1,14 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "examplemod:models/item/artefacts/sliznyak.obj",
+  "textures": {
+    "layer0": "examplemod:models/artefacts/sliznyak__z",
+    "layer1": "examplemod:models/artefacts/sliznyak__material",
+    "diffuse": "examplemod:models/artefacts/sliznyak__z",
+    "particle": "examplemod:models/artefacts/sliznyak__z"
+  }
+}

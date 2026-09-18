@@ -6,12 +6,15 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Persistent store for point and marker objects used by the native editor. */
 public final class ZoneAnnotationStore extends SavedData {
@@ -108,6 +111,38 @@ public final class ZoneAnnotationStore extends SavedData {
             return true;
         }
         return false;
+    }
+
+    /** Deletes every point whose id is not in {@code keepIds}, returning removed ids. */
+    public List<String> removePointsExcept(Set<String> keepIds) {
+        List<String> removed = new ArrayList<>();
+        points.keySet().removeIf(id -> {
+            if (keepIds.contains(id)) {
+                return false;
+            }
+            removed.add(id);
+            return true;
+        });
+        if (!removed.isEmpty()) {
+            setDirty();
+        }
+        return removed;
+    }
+
+    /** Deletes every marker whose id is not in {@code keepIds}, returning removed ids. */
+    public List<String> removeMarkersExcept(Set<String> keepIds) {
+        List<String> removed = new ArrayList<>();
+        markers.keySet().removeIf(id -> {
+            if (keepIds.contains(id)) {
+                return false;
+            }
+            removed.add(id);
+            return true;
+        });
+        if (!removed.isEmpty()) {
+            setDirty();
+        }
+        return removed;
     }
 
     private static String normalizeId(String id) {

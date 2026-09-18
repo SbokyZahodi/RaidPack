@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 2,
+  "dimension": "minecraft:overworld",
+  "maxActive": 64,
+  "maxGroupsPerTick": 2,
+  "activationRadius": 112,
+  "releaseRadius": 288,
+  "spawnMinDistance": 128,
+  "poiHoldSeconds": 120,
+  "pois": [
+    "poi_01", "poi_02", "poi_03", "poi_04", "poi_05", "poi_06", "poi_07",
+    "poi_08", "poi_09", "poi_10", "poi_11", "poi_12", "poi_13", "poi_14"
+  ],
+  "groups": [
+    {
+      "id": "squad_alpha",
+      "template": "project_y_raid",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 3
+    },
+    {
+      "id": "squad_bravo",
+      "template": "project_y_raid",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 3
+    },
+    {
+      "id": "squad_charlie",
+      "template": "project_y_raid",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 2
+    },
+    {
+      "id": "pack_dogs",
+      "template": "mutant_dog",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.15,
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "pack_flesh",
+      "template": "mutant_flesh",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "pack_cats",
+      "template": "mutant_cat",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.13,
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "pack_pseudodogs",
+      "template": "mutant_pseudodog",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "pack_tushkans",
+      "template": "mutant_tushkan",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.16,
+      "sizeMin": 3,
+      "sizeMax": 8
+    },
+    {
+      "id": "lone_pseudogigant",
+      "template": "mutant_pseudogigant",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.05,
+      "size": 1
+    },
+    {
+      "id": "lone_chimera",
+      "template": "mutant_chimera",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.07,
+      "size": 1
+    }
+  ]
+}

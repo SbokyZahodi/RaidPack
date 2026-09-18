@@ -1,0 +1,24 @@
+{
+  "date": "2026-09-17",
+  "world": "STALCRAFT Zone",
+  "status": "read_only_preliminary_survey_not_an_edit_plan",
+  "boundary_source": "data/project_y_regions.dat, matched to project_y_zones.json",
+  "boundary_id": "raid_boundary",
+  "bounds_xz": [-5603, -4751, 2107, 2873],
+  "polygon_columns": 464930,
+  "read_chunks": 2695,
+  "excluded_gameplay_columns": 37244,
+  "excluded_block_entity_columns": 393,
+  "excluded_non_natural_surface_columns": 36912,
+  "natural_surface_columns": 390381,
+  "natural_columns_with_two_block_buffer": 304735,
+  "preliminary_gentle_slope_columns": 166325,
+  "previous_pilot_center_inside_raid": false,
+  "world_modified": false,
+  "limitations": [
+    "Counts are not a count of required FramedBlocks or an FPS prediction.",
+    "Survey does not authorize or implement terrain changes.",
+    "Subsurface structures, individual entities, plants, local surface fit and chunk seams need further checks before any edit.",
+    "Planar pilot algorithm is tuned for one site; it is not a raid-wide fitter."
+  ]
+}

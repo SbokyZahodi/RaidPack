@@ -1,0 +1,10 @@
+newmtl glow
+map_Kd examplemod:models/artefacts/svetlyak__glow
+Kd 0.300000 1.000000 1.000000
+
+newmtl bod2
+map_Kd examplemod:models/artefacts/svetlyak__bod2
+Kd 0.300000 1.000000 0.600000
+
+newmtl dist_body
+map_Kd examplemod:models/artefacts/svetlyak__dist_body

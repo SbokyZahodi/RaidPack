@@ -22,10 +22,13 @@ public final class AnomalyMotion {
         double y;
         switch (type) {
             case CAROUSEL -> {
-                // Squat dust column like FUNNEL: streams widen upward and race around.
-                radius = 0.15 + 0.62 * u + 0.035 * Math.sin(phase + u * 17 + t * 2);
-                y = 0.04 + u * 0.55 + 0.02 * Math.sin(phase + u * 9 - t * 2);
-                angle = phase + u * Math.PI * 4 + t * 2;
+                // A low, warm dust vortex: the outer stream opens upward while
+                // the inner stream stays close to the ground as a readable eye.
+                double turbulence = Math.sin(phase * 1.7 + u * 11.0 - t * 2.5);
+                radius = 0.12 + 0.67 * u + 0.045 * turbulence;
+                y = 0.035 + u * 0.62 + 0.018 * Math.sin(phase + u * 9.0 - t * 2.0);
+                angle = phase + u * Math.PI * 4.5 + t * 2.0
+                        + 0.16 * Math.sin(phase + u * 6.0 + t);
             }
             case FUNNEL -> {
                 radius = 0.12 + 0.73 * u + 0.035 * Math.sin(phase + u * 15 + t);

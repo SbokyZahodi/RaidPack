@@ -69,8 +69,21 @@ public final class ProjectYTitleScreen extends Screen {
 
     @Override
     protected void init() {
+        restoreNativeCursor();
         updateLayout();
         focusedButton = 0;
+    }
+
+    /**
+     * A screen change normally releases the cursor through MouseHandler, but
+     * that method is guarded by its private grabbed flag. A client-side hook
+     * can leave GLFW in a hidden/disabled mode while that flag is already
+     * false, so explicitly restore both the mode and the default arrow here.
+     */
+    private void restoreNativeCursor() {
+        long window = minecraft.getWindow().getWindow();
+        GLFW.glfwSetInputMode(window, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+        GLFW.glfwSetCursor(window, 0L);
     }
 
     @Override

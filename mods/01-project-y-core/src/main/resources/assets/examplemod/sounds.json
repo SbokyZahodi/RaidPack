@@ -20,6 +20,19 @@
       "examplemod:search/found_2"
     ]
   },
+  "loot_skin": {
+    "sounds": [
+      "examplemod:search/skin_1",
+      "examplemod:search/skin_2",
+      "examplemod:search/skin_3"
+    ]
+  },
+  "notification_ping": {
+    "sounds": [
+      "examplemod:notification/radio_ping_1",
+      "examplemod:notification/radio_ping_2"
+    ]
+  },
   "anomaly_electra": {
     "sounds": ["examplemod:anomalies/electra"]
   },
@@ -61,5 +74,14 @@
   },
   "anomaly_lighter": {
     "sounds": ["examplemod:anomalies/lighter"]
+  },
+  "blowout_rumble": {
+    "sounds": ["examplemod:blowout/rumble"]
+  },
+  "blowout_strike": {
+    "sounds": ["examplemod:blowout/strike"]
+  },
+  "blowout_psy": {
+    "sounds": ["examplemod:blowout/psy"]
   }
 }

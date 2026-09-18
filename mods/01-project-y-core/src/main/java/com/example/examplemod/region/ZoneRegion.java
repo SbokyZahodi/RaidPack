@@ -262,6 +262,17 @@ public record ZoneRegion(String id, String type, String dimensionId, BlockPos mi
                 Shape.POLYGON, Set.of(), polygon);
     }
 
+    /**
+     * Creates a polygon while preserving an explicit vertical range from a
+     * sidecar file. Polygon points describe the X/Z contour; min/max carry the
+     * independent Y range used by three-dimensional containment.
+     */
+    public static ZoneRegion polygon(String id, String type, String dimensionId,
+                                     BlockPos min, BlockPos max, List<BlockPos> polygon) {
+        return new ZoneRegion(id, type, dimensionId, min, max,
+                Shape.POLYGON, Set.of(), polygon);
+    }
+
     private static Set<Long> toSet(long[] values) {
         Set<Long> result = new HashSet<>();
         for (long value : values) {

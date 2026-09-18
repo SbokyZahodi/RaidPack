@@ -4,6 +4,7 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.anomalies.AnomalyInstance;
 import com.example.examplemod.anomalies.AnomalyType;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -21,6 +22,11 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class AnomalyFieldRenderer {
     private static final double RANGE = 96.0;
+    // Oculus replaces the world's shared source with a deferred source whose
+    // endBatch(RenderType) is a no-op. Late world effects must own their source
+    // so their vertices are submitted during this render stage.
+    private static final MultiBufferSource.BufferSource FIELD_BUFFERS =
+            MultiBufferSource.immediate(new BufferBuilder(65536));
 
     private AnomalyFieldRenderer() { }
 
@@ -29,9 +35,10 @@ public final class AnomalyFieldRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
+        AnomalyRenderTypes.refreshShaderPackState();
         Vec3 camera = event.getCamera().getPosition();
         PoseStack poses = event.getPoseStack();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = FIELD_BUFFERS;
         long tick = mc.level.getGameTime();
         float partial = event.getPartialTick();
         double time = (tick % 24000L) + partial;
@@ -72,9 +79,7 @@ public final class AnomalyFieldRenderer {
             drawDischarge(buffers, poses, camera.subtract(origin), trigger, age, time);
             poses.popPose();
         }
-        buffers.endBatch(AnomalyRenderTypes.field());
-        buffers.endBatch(AnomalyRenderTypes.fire());
-        buffers.endBatch(AnomalyRenderTypes.heat());
+        buffers.endBatch();
     }
 
     private static void drawBody(MultiBufferSource.BufferSource buffers, VertexConsumer mesh, PoseStack poses, Vec3 camera,
@@ -112,6 +117,12 @@ public final class AnomalyFieldRenderer {
         if (type == AnomalyType.STEAM) return;
         if (type == AnomalyType.KISSEL) {
             AnomalyBoltMesh.drawLiquid(mesh, poses.last().pose(), time, fade, steps);
+            AnomalyBoltMesh.drawKisselFumes(mesh, poses.last().pose(), camera,
+                    time, fade, seed, (int) (200 * fade));
+            return;
+        }
+        if (type == AnomalyType.CAROUSEL) {
+            drawCarousel(mesh, poses, camera, time, fade, steps);
             return;
         }
         boolean pressure = type == AnomalyType.TRAMPOLINE;
@@ -133,6 +144,47 @@ public final class AnomalyFieldRenderer {
                 float width = (pressure ? 0.075F : 0.045F) * taper;
                 int alpha = (int) (fade * taper * life * (pressure ? 225 : 125));
                 trail(mesh, poses, camera, previous, next, width, color, alpha);
+                previous = next;
+            }
+        }
+    }
+
+    /**
+     * Layered dust ribbons for Carousel. The broad, low-alpha pass keeps the
+     * field readable against pale terrain; the warm inner pass gives each
+     * fragment a visible direction without turning the anomaly into a solid
+     * beam. Both passes use the same points, so there is no extra animation
+     * state or layout-like popping as the camera moves.
+     */
+    private static void drawCarousel(VertexConsumer mesh, PoseStack poses, Vec3 camera,
+                                     double time, float fade, int steps) {
+        boolean shaderPack = AnomalyRenderTypes.usesShaderPackFallback();
+        int lanes = 20;
+        int segments = steps >= 40 ? 10 : 7;
+        for (int lane = 0; lane < lanes; lane++) {
+            double head = AnomalyMotion.cycle(time + lane * 1.7, lane);
+            double length = 0.09 + 0.035 * Math.sin(lane * 2.3);
+            double start = Math.max(0.0, head - length);
+            double life = Math.sin(Math.PI * head);
+            if (life <= 0.0) {
+                continue;
+            }
+            Vec3 previous = point(AnomalyType.CAROUSEL, start, time, lane);
+            for (int step = 1; step <= segments; step++) {
+                double along = step / (double) segments;
+                double u = start + (head - start) * along;
+                Vec3 next = point(AnomalyType.CAROUSEL, u, time, lane);
+                float taper = (float) Math.sin(Math.PI * (along - 0.5 / segments));
+                int dustAlpha = (int) (fade * taper * life * (lane % 3 == 0 ? 165 : 115));
+                float dustWidth = 0.052F + (lane % 4 == 0 ? 0.012F : 0.0F);
+                if (shaderPack) {
+                    dustWidth *= 1.6F;
+                    dustAlpha = (int) (fade * taper * life * 235);
+                }
+                trail(mesh, poses, camera, previous, next, dustWidth,
+                        shaderPack ? 0xCEC6B8 : 0x887A6B, dustAlpha);
+                trail(mesh, poses, camera, previous, next, dustWidth * 0.34F,
+                        shaderPack ? 0xFFF2D6 : 0xE0C18E, (int) (dustAlpha * 0.82F));
                 previous = next;
             }
         }
@@ -168,6 +220,11 @@ public final class AnomalyFieldRenderer {
             return;
         }
         VertexConsumer mesh = buffers.getBuffer(AnomalyRenderTypes.field());
+        if (type == AnomalyType.KISSEL && !trigger.windup()) {
+            // Toxic burst: acid dome flash plus chartreuse shockwaves.
+            AnomalyBoltMesh.drawKisselDischarge(mesh, poses.last().pose(), time, age, 0.95F);
+            return;
+        }
         if (trigger.windup()) {
             if (type == AnomalyType.ELECTRA) {
                 // Charge-up: converging leaders only, no rings.
@@ -308,7 +365,7 @@ public final class AnomalyFieldRenderer {
     private static int color(AnomalyType type) {
         return switch (type) {
             case ELECTRA -> 0x9BCFFF;
-            case KISSEL -> 0x78D94D;
+            case KISSEL -> 0x8CFF2E;
             case CAROUSEL -> 0xA79C8B;
             case TRAMPOLINE -> 0xB9CED2;
             case STEAM -> 0xBAC7CD;
