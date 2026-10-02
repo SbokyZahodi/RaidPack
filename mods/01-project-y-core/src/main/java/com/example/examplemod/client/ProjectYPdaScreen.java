@@ -99,6 +99,7 @@ public final class ProjectYPdaScreen extends Screen {
     private int taskScroll;
     private int expandedTask = -1;
     private final long openTimeMillis = System.currentTimeMillis();
+    private boolean playedOpenSound;
 
     public ProjectYPdaScreen() {
         super(Component.translatable("screen.examplemod.pda"));
@@ -107,6 +108,10 @@ public final class ProjectYPdaScreen extends Screen {
     @Override
     protected void init() {
         updateLayout();
+        if (!playedOpenSound) {
+            playedOpenSound = true;
+            ProjectYUiSounds.pdaOpen();
+        }
     }
 
     @Override
@@ -158,26 +163,32 @@ public final class ProjectYPdaScreen extends Screen {
                     && inside(x, y, MARGIN, 436, SHELL_RIGHT - MARGIN, 470)) {
                 TaskNotificationClient.clearHistory();
                 historyScroll = 0;
+                ProjectYUiSounds.click();
             }
             return true;
         }
 
         if (activeTab == Tab.CONTACTS) {
             int contact = contactAt(x, y);
-            if (contact >= 0) {
+            if (contact >= 0 && contact != selectedContact) {
                 selectedContact = contact;
+                ProjectYUiSounds.click();
             }
         } else if (activeTab == Tab.TASKS) {
             List<TaskRow> rows = taskRows();
             int task = taskCardAt(x, y, rows.size());
             if (task >= 0) {
-                selectedTask = task;
+                if (task != selectedTask) {
+                    selectedTask = task;
+                    ProjectYUiSounds.click();
+                }
                 int top = taskCardTop(task, rows.size());
                 int bottom = top + TASK_CARD_HEIGHT;
                 int btnLeft = TASK_SEC3_RIGHT + 20;
                 int btnRight = SHELL_RIGHT - MARGIN - 12;
                 if (inside(x, y, btnLeft, top + 8, btnRight, top + 8 + TASK_BTN_HEIGHT)) {
                     expandedTask = expandedTask == task ? -1 : task;
+                    ProjectYUiSounds.click();
                 } else if (inside(x, y, btnLeft, bottom - 8 - TASK_BTN_HEIGHT,
                         btnRight, bottom - 8)) {
                     activateSelectedTask();
@@ -186,7 +197,10 @@ public final class ProjectYPdaScreen extends Screen {
         } else if (activeTab == Tab.RAID) {
             int raid = raidAt(x, y);
             if (raid >= 0) {
-                selectedRaid = raid;
+                if (raid != selectedRaid) {
+                    selectedRaid = raid;
+                    ProjectYUiSounds.click();
+                }
             } else if (inside(x, y, RAID_SPLIT_X + 12, 436, SHELL_RIGHT - MARGIN, 470)) {
                 deployToRaid();
             }
@@ -270,10 +284,19 @@ public final class ProjectYPdaScreen extends Screen {
 
     /** Single entry point for tab switches; marks the journal read on History. */
     private void setActiveTab(Tab tab) {
+        if (activeTab != tab) {
+            ProjectYUiSounds.pdaTab();
+        }
         activeTab = tab;
         if (tab == Tab.HISTORY) {
             TaskNotificationClient.markHistoryRead();
         }
+    }
+
+    @Override
+    public void onClose() {
+        ProjectYUiSounds.pdaClose();
+        super.onClose();
     }
 
     @Override
@@ -383,10 +406,7 @@ public final class ProjectYPdaScreen extends Screen {
 
     private void drawHeader(GuiGraphics graphics, ExtendedGuiGraphics modern,
                             double mouseX, double mouseY) {
-        modern.setColor(COLOR_ACCENT);
-        modern.fillRoundRect(HEADER_LEFT, HEADER_TOP + 3,
-                HEADER_LEFT + 4, HEADER_TOP + 17, 2.0F);
-        drawText(graphics, "ПДА", HEADER_LEFT + 10, HEADER_TOP, COLOR_TEXT, 16);
+        drawText(graphics, "ПДА", HEADER_LEFT + 2, HEADER_TOP, COLOR_TEXT, 16);
         drawText(graphics, Component.translatable("pda.examplemod.header.title"),
                 HEADER_LEFT + 58, HEADER_TOP + 7, COLOR_DIM, 8);
 
@@ -913,7 +933,7 @@ public final class ProjectYPdaScreen extends Screen {
             graphics.fill(HISTORY_SCROLLBAR_X, HISTORY_LIST_TOP,
                     HISTORY_SCROLLBAR_X + 1, HISTORY_LIST_BOTTOM, COLOR_LINE);
             graphics.fill(HISTORY_SCROLLBAR_X, thumbTop,
-                    HISTORY_SCROLLBAR_X + 1, thumbTop + thumbHeight, COLOR_ACCENT_SOFT);
+                    HISTORY_SCROLLBAR_X + 1, thumbTop + thumbHeight, 0xFF66716C);
         }
 
         boolean clearHovered = inside(mouseX, mouseY, MARGIN, 436, SHELL_RIGHT - MARGIN, 470);
@@ -1087,9 +1107,6 @@ public final class ProjectYPdaScreen extends Screen {
         if (selected || hovered) {
             modern.setColor(selected ? COLOR_ROW_ACTIVE : COLOR_ROW_HOVER);
             modern.fillRoundRect(left, top, right, bottom, 3.0F);
-        }
-        if (selected) {
-            graphics.fill(left, top, left + 2, bottom, COLOR_ACCENT);
         }
         graphics.fill(left, bottom - 1, right, bottom, COLOR_LINE);
     }
@@ -1355,6 +1372,7 @@ public final class ProjectYPdaScreen extends Screen {
         TaskRow row = rows.get(selectedTask);
         if (!row.active()) {
             PdaClient.requestStartTask(row.id());
+            ProjectYUiSounds.confirm();
         }
     }
 

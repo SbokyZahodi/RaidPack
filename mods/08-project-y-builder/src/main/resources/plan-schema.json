@@ -1,166 +1,56 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Project Y AI Builder semantic plan",
+  "title": "Project Y AI Builder plan",
   "type": "object",
-  "required": ["design", "blocks", "fills", "hollow_boxes", "lines", "repeats", "mirrors", "clears"],
+  "required": ["blocks", "fills"],
   "additionalProperties": false,
-  "definitions": {
-    "coordinate": {
-      "type": "array",
-      "minItems": 3,
-      "maxItems": 3,
-      "items": { "type": "integer" }
-    },
-    "properties": {
-      "type": "array",
-      "maxItems": 16,
-      "items": {
-        "type": "object",
-        "required": ["name", "value"],
-        "additionalProperties": false,
-        "properties": {
-          "name": { "type": "string" },
-          "value": { "type": "string" }
-        }
-      }
-    },
-    "block": {
-      "type": "object",
-      "required": ["x", "y", "z", "block", "properties"],
-      "additionalProperties": false,
-      "properties": {
-        "x": { "type": "integer", "minimum": 0 },
-        "y": { "type": "integer", "minimum": 0 },
-        "z": { "type": "integer", "minimum": 0 },
-        "block": { "type": "string", "minLength": 1 },
-        "properties": { "$ref": "#/definitions/properties" }
-      }
-    },
-    "region": {
-      "type": "object",
-      "required": ["from", "to"],
-      "additionalProperties": false,
-      "properties": {
-        "from": { "$ref": "#/definitions/coordinate" },
-        "to": { "$ref": "#/definitions/coordinate" }
-      }
-    }
-  },
   "properties": {
-    "design": {
-      "type": "object",
-      "required": ["summary", "entrances", "zones"],
-      "additionalProperties": false,
-      "properties": {
-        "summary": { "type": "string", "minLength": 1, "maxLength": 1000 },
-        "entrances": {
-          "type": "array",
-          "maxItems": 32,
-          "items": { "$ref": "#/definitions/coordinate" }
-        },
-        "zones": {
-          "type": "array",
-          "maxItems": 64,
-          "items": {
-            "type": "object",
-            "required": ["name", "purpose", "from", "to"],
-            "additionalProperties": false,
-            "properties": {
-              "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-              "purpose": { "type": "string", "minLength": 1, "maxLength": 240 },
-              "from": { "$ref": "#/definitions/coordinate" },
-              "to": { "$ref": "#/definitions/coordinate" }
-            }
-          }
-        }
-      }
-    },
     "blocks": {
       "type": "array",
       "maxItems": 8192,
-      "items": { "$ref": "#/definitions/block" }
+      "items": {
+        "type": "object",
+        "required": ["x", "y", "z", "block"],
+        "additionalProperties": false,
+        "properties": {
+          "x": { "type": "integer", "minimum": 0 },
+          "y": { "type": "integer", "minimum": 0 },
+          "z": { "type": "integer", "minimum": 0 },
+          "block": { "type": "string", "minLength": 1 },
+          "properties": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
+        }
+      }
     },
     "fills": {
       "type": "array",
       "maxItems": 512,
       "items": {
         "type": "object",
-        "required": ["from", "to", "block", "properties"],
+        "required": ["from", "to", "block"],
         "additionalProperties": false,
         "properties": {
-          "from": { "$ref": "#/definitions/coordinate" },
-          "to": { "$ref": "#/definitions/coordinate" },
+          "from": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "integer", "minimum": 0 }
+          },
+          "to": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "integer", "minimum": 0 }
+          },
           "block": { "type": "string", "minLength": 1 },
-          "properties": { "$ref": "#/definitions/properties" }
+          "properties": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
         }
       }
-    },
-    "hollow_boxes": {
-      "type": "array",
-      "maxItems": 256,
-      "items": {
-        "type": "object",
-        "required": ["from", "to", "thickness", "block", "properties"],
-        "additionalProperties": false,
-        "properties": {
-          "from": { "$ref": "#/definitions/coordinate" },
-          "to": { "$ref": "#/definitions/coordinate" },
-          "thickness": { "type": "integer", "minimum": 1, "maximum": 8 },
-          "block": { "type": "string", "minLength": 1 },
-          "properties": { "$ref": "#/definitions/properties" }
-        }
-      }
-    },
-    "lines": {
-      "type": "array",
-      "maxItems": 512,
-      "items": {
-        "type": "object",
-        "required": ["from", "to", "block", "properties"],
-        "additionalProperties": false,
-        "properties": {
-          "from": { "$ref": "#/definitions/coordinate" },
-          "to": { "$ref": "#/definitions/coordinate" },
-          "block": { "type": "string", "minLength": 1 },
-          "properties": { "$ref": "#/definitions/properties" }
-        }
-      }
-    },
-    "repeats": {
-      "type": "array",
-      "maxItems": 512,
-      "items": {
-        "type": "object",
-        "required": ["start", "step", "count", "block", "properties"],
-        "additionalProperties": false,
-        "properties": {
-          "start": { "$ref": "#/definitions/coordinate" },
-          "step": { "$ref": "#/definitions/coordinate" },
-          "count": { "type": "integer", "minimum": 1, "maximum": 512 },
-          "block": { "type": "string", "minLength": 1 },
-          "properties": { "$ref": "#/definitions/properties" }
-        }
-      }
-    },
-    "mirrors": {
-      "type": "array",
-      "maxItems": 64,
-      "items": {
-        "type": "object",
-        "required": ["from", "to", "axis", "plane"],
-        "additionalProperties": false,
-        "properties": {
-          "from": { "$ref": "#/definitions/coordinate" },
-          "to": { "$ref": "#/definitions/coordinate" },
-          "axis": { "type": "string", "enum": ["x", "z"] },
-          "plane": { "type": "number" }
-        }
-      }
-    },
-    "clears": {
-      "type": "array",
-      "maxItems": 512,
-      "items": { "$ref": "#/definitions/region" }
     }
   }
 }

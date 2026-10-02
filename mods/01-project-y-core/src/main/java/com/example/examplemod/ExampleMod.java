@@ -39,6 +39,8 @@ import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.medical.MedicalContent;
 
+import java.util.List;
+
 // The value here should match an entry in the META-INF/mods.toml file
 @Mod(ExampleMod.MODID)
 public class ExampleMod
@@ -123,6 +125,23 @@ public class ExampleMod
             SOUND_EVENTS.register("notification_ping", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "notification_ping")));
 
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_BACKPACK_OPEN = uiSound("ui_backpack_open");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_BACKPACK_CLOSE = uiSound("ui_backpack_close");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_ITEM_PICKUP = uiSound("ui_item_pickup");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_ITEM_PLACE = uiSound("ui_item_place");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_ITEM_DENY = uiSound("ui_item_deny");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_ITEM_DROP = uiSound("ui_item_drop");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_ARMOR_EQUIP = uiSound("ui_armor_equip");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_WEAPON_DRAW = uiSound("ui_weapon_draw");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_QUICKSLOT = uiSound("ui_quickslot");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_CLICK = uiSound("ui_click");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_SORT = uiSound("ui_sort");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_PDA_OPEN = uiSound("ui_pda_open");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_PDA_CLOSE = uiSound("ui_pda_close");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_PDA_TAB = uiSound("ui_pda_tab");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_CONFIRM = uiSound("ui_confirm");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_COIN = uiSound("ui_coin");
+
     /**
      * Blowout deep rumble bed. Sourced from the Stalcraft_pre reference
      * ({@code matmos_hl/cave/rumble1.ogg}, 5.5 s) for distant warning rumble
@@ -149,6 +168,41 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_PSY =
             SOUND_EVENTS.register("blowout_psy", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "blowout_psy")));
+
+    /** Wet body impact replacing the vanilla player-hurt oof for combat hits. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> COMBAT_FLESH_HIT =
+            SOUND_EVENTS.register("combat_flesh_hit", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "combat_flesh_hit")));
+
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> COMBAT_MUTANT_HIT =
+            SOUND_EVENTS.register("combat_mutant_hit", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "combat_mutant_hit")));
+
+    /** Short plate impact for bullets stopped by a worn suit. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> COMBAT_ARMOR_HIT =
+            SOUND_EVENTS.register("combat_armor_hit", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "combat_armor_hit")));
+
+    /**
+     * Ambient music pool for the global Zone atmosphere player
+     * ({@link com.example.examplemod.client.AmbientMusicClient}). All tracks
+     * are CC0 from OpenGameArt:
+     * <ul>
+     * <li>empty_city — Redefinity "Empty City", devastated-city dark loop;</li>
+     * <li>stalker — Ruskerdax "The Stalker", dark electronic;</li>
+     * <li>creep — Ruskerdax "The Creep", Quake-style creepy ambience;</li>
+     * <li>corrupt — Tsorthan Grove "Corrupt Data Stream", dark cyberpunk;</li>
+     * <li>paranoia — Tsorthan Grove "Paranoid Truth", survival-horror dread;</li>
+     * <li>dirty_rain — Tsorthan Grove "Dirty Rain", background post-nuclear drone.</li>
+     * </ul>
+     */
+    public static final List<RegistryObject<net.minecraft.sounds.SoundEvent>> AMBIENT_MUSIC = List.of(
+            musicTrack("ambient_zone_empty_city"),
+            musicTrack("ambient_zone_stalker"),
+            musicTrack("ambient_zone_creep"),
+            musicTrack("ambient_zone_corrupt"),
+            musicTrack("ambient_zone_paranoia"),
+            musicTrack("ambient_zone_dirty_rain"));
 
     public static final RegistryObject<EntityType<LootBackpackEntity>> LOOT_BACKPACK =
             ENTITY_TYPES.register("loot_backpack", () -> EntityType.Builder
@@ -209,6 +263,7 @@ public class ExampleMod
                 output.accept(MedicalContent.ARMY_MEDKIT.get());
                 output.accept(MedicalContent.SCI_MEDKIT.get());
                 output.accept(MedicalContent.BANDAGE.get());
+                output.accept(MedicalContent.MED_COCKTAIL.get());
                 output.accept(LOOT_PDA.get());
                 output.accept(CASH_ROUBLES.get());
                 TradeLootContent.entries().forEach(entry -> output.accept(entry.item().get()));
@@ -288,6 +343,16 @@ public class ExampleMod
     {
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS)
             event.accept(EXAMPLE_BLOCK_ITEM);
+    }
+
+    private static RegistryObject<net.minecraft.sounds.SoundEvent> uiSound(String name) {
+        return SOUND_EVENTS.register(name, () -> net.minecraft.sounds.SoundEvent
+                .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, name)));
+    }
+
+    private static RegistryObject<net.minecraft.sounds.SoundEvent> musicTrack(String name) {
+        return SOUND_EVENTS.register(name, () -> net.minecraft.sounds.SoundEvent
+                .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, name)));
     }
 
     // You can use SubscribeEvent and let the Event Bus discover methods to call

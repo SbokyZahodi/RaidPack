@@ -83,5 +83,114 @@
   },
   "blowout_psy": {
     "sounds": ["examplemod:blowout/psy"]
+  },
+  "ui_backpack_open": {
+    "sounds": ["examplemod:ui/backpack_open"]
+  },
+  "ui_backpack_close": {
+    "sounds": ["examplemod:ui/backpack_close"]
+  },
+  "ui_item_pickup": {
+    "sounds": [
+      "examplemod:ui/item_pickup_1",
+      "examplemod:ui/item_pickup_2",
+      "examplemod:ui/item_pickup_3"
+    ]
+  },
+  "ui_item_place": {
+    "sounds": [
+      "examplemod:ui/item_place_1",
+      "examplemod:ui/item_place_2"
+    ]
+  },
+  "ui_item_deny": {
+    "sounds": ["examplemod:ui/item_deny"]
+  },
+  "ui_item_drop": {
+    "sounds": ["examplemod:ui/drop"]
+  },
+  "ui_armor_equip": {
+    "sounds": ["examplemod:ui/armor_1"]
+  },
+  "ui_weapon_draw": {
+    "sounds": [
+      "examplemod:ui/weapon_1",
+      "examplemod:ui/weapon_2",
+      "examplemod:ui/weapon_3"
+    ]
+  },
+  "ui_quickslot": {
+    "sounds": [
+      "examplemod:ui/quickslot_1",
+      "examplemod:ui/quickslot_2"
+    ]
+  },
+  "ui_click": {
+    "sounds": ["examplemod:ui/pda_tab"]
+  },
+  "ui_sort": {
+    "sounds": ["examplemod:ui/sort"]
+  },
+  "ui_pda_open": {
+    "sounds": ["examplemod:ui/pda_open"]
+  },
+  "ui_pda_close": {
+    "sounds": ["examplemod:ui/pda_close"]
+  },
+  "ui_pda_tab": {
+    "sounds": ["examplemod:ui/pda_tab"]
+  },
+  "ui_confirm": {
+    "sounds": ["examplemod:ui/confirm"]
+  },
+  "ui_coin": {
+    "sounds": ["examplemod:ui/coin"]
+  },
+  "combat_flesh_hit": {
+    "sounds": ["examplemod:combat/flesh_hit"]
+  },
+  "combat_mutant_hit": {
+    "sounds": [
+      "examplemod:search/skin_1",
+      "examplemod:search/skin_2",
+      "examplemod:search/skin_3"
+    ]
+  },
+  "combat_armor_hit": {
+    "sounds": [
+      "examplemod:combat/armor_1",
+      "examplemod:combat/armor_2",
+      "examplemod:combat/armor_3"
+    ]
+  },
+  "ambient_zone_empty_city": {
+    "category": "music",
+    "stream": true,
+    "sounds": ["examplemod:ambient/zone_empty_city"]
+  },
+  "ambient_zone_stalker": {
+    "category": "music",
+    "stream": true,
+    "sounds": ["examplemod:ambient/zone_stalker"]
+  },
+  "ambient_zone_creep": {
+    "category": "music",
+    "stream": true,
+    "sounds": ["examplemod:ambient/zone_creep"]
+  },
+  "ambient_zone_corrupt": {
+    "category": "music",
+    "stream": true,
+    "sounds": ["examplemod:ambient/zone_corrupt"]
+  },
+  "ambient_zone_paranoia": {
+    "category": "music",
+    "stream": true,
+    "sounds": ["examplemod:ambient/zone_paranoia"]
+  },
+  "ambient_zone_dirty_rain": {
+    "category": "music",
+    "stream": true,
+    "sounds": ["examplemod:ambient/zone_dirty_rain"]
   }
 }

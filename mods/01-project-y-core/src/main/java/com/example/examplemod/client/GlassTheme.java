@@ -172,7 +172,7 @@ public final class GlassTheme {
         }
     }
 
-    /** Item card with drop shadow, glass body and amber top edge. */
+    /** Item card with drop shadow and glass body. */
     public static void drawItemCard(ExtendedGuiGraphics modern, GuiGraphics graphics,
                                     int left, int top, int right, int bottom,
                                     boolean hovered, boolean held) {
@@ -180,11 +180,6 @@ public final class GlassTheme {
         modern.fillRoundRect(left + 2, top + 4, right - 2, bottom, 4.0F);
         modern.setColor(held ? 0xFF4A3A22 : hovered ? 0xFF42382A : ITEM_CARD);
         modern.fillRoundRect(left + 2, top + 2, right - 2, bottom - 2, 4.0F);
-        graphics.fill(left + 2, top + 2, right - 2, top + 4,
-                held || hovered ? ACCENT : ACCENT_SOFT);
-        // Glass sheen across the top of the card.
-        modern.setColor(0x14FFFFFF);
-        modern.fillRoundRect(left + 4, top + 5, right - 4, top + 7, 1.5F);
     }
 
     public static void fillRoundRect(ExtendedGuiGraphics modern,
@@ -240,12 +235,6 @@ public final class GlassTheme {
         modern.fillRoundRect(left, top, right, bottom, 5.0F);
         modern.setColor(!enabled ? 0x251E2B2A : active ? 0xA9FFF0C4 : MENU_GLOSS_DIM);
         modern.fillRoundRect(left + 2, top + 2, right - 2, top + 4, 2.0F);
-        if (graphics != null) {
-            graphics.fill(left + 8, top + 8, left + 10, bottom - 8,
-                    !enabled ? 0x303F4843 : active ? accent : accentSoft);
-            graphics.fill(right - 10, top + 9, right - 8, bottom - 9,
-                    active && enabled ? 0x668EA79A : 0x263D504B);
-        }
     }
 
     /** Multiplies the alpha channel of an ARGB color by a 0..1 factor. */

@@ -1,17 +1,15 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.inventory.InventoryItemSize;
 import com.example.examplemod.network.BuyTraderOfferPacket;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.pda.ProjectYPdaCatalog;
 import com.example.examplemod.trade.ProjectYTradeCatalog;
 import com.example.examplemod.trade.ProjectYTradeCatalog.Sub;
-import com.tacz.guns.api.TimelessAPI;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
@@ -22,17 +20,13 @@ import java.util.Locale;
 /**
  * Base trader storefront.
  *
- * <p>Drawn in the shared 960x540 design space like the PDA, with Modern UI
- * rounded surfaces and vanilla item icons. The header carries the trader
- * brand mark and the rouble balance; the left column holds the four
- * category tabs (weapons, armor, consumables, furniture) with stock badges plus a
- * reputation summary block. The list panel adds a row of
- * sub-category filter chips above the offers (weapon classes per the TaCZ
- * type, armor weight classes, consumable kinds and furniture zones). A left-click on an
- * unlocked row sends an authoritative purchase request to the server,
- * which answers with the trade sound and a balance refresh. Long tabs
- * scroll with the mouse wheel; only rows inside the list viewport are
- * drawn and clickable.</p>
+ * <p>Drawn in the shared 960x540 design space like the PDA and inventory.
+ * The header carries the trader brand mark and the rouble balance; the left
+ * column holds the four category tabs with stock badges plus a reputation
+ * summary. The right panel is an inventory-style grid: offers occupy the
+ * same footprints as backpack items and are drawn as 3D models. A left-click
+ * on an unlocked card sends an authoritative purchase request. The grid
+ * scrolls with the mouse wheel when stock exceeds the viewport.</p>
  */
 public final class ProjectYTraderScreen extends Screen {
     private static final int DESIGN_WIDTH = 960;
@@ -58,25 +52,26 @@ public final class ProjectYTraderScreen extends Screen {
     private static final int CHIP_HEIGHT = 22;
     private static final int CHIP_PITCH = CHIP_HEIGHT + 4;
     private static final int LIST_VIEW_BOTTOM = NAV_BOTTOM - 8;
-    private static final int ROW_HEIGHT = 52;
-    private static final int ROW_GAP = 5;
-    private static final int ROW_LEFT = LIST_LEFT + 12;
-    private static final int ROW_RIGHT = LIST_RIGHT - 22;
-    private static final int PRICE_RIGHT = LIST_RIGHT - 34;
+
+    private static final int GRID_COLUMNS = 10;
+    private static final int GRID_CELL = 54;
+    private static final int GRID_GAP = 6;
+    private static final int GRID_STRIDE = GRID_CELL + GRID_GAP;
+    private static final int PRICE_BAR = 12;
+    private static final int SCROLL_LEFT = LIST_RIGHT - 14;
+    private static final int SCROLL_RIGHT = LIST_RIGHT - 8;
 
     private static final int CLOSE_LEFT = LIST_RIGHT - 88;
     private static final int CLOSE_RIGHT = LIST_RIGHT;
     private static final int CLOSE_TOP = 30;
     private static final int CLOSE_BOTTOM = 62;
 
-    // GLASS: dark stalker glass — translucent bodies, teal/gold identity kept.
     private static final int COLOR_BACKDROP = 0xA8080B10;
     private static final int COLOR_SHELL = 0xB311161E;
     private static final int COLOR_PANEL = GlassTheme.TEAL_PANEL;
     private static final int COLOR_ROW = GlassTheme.TEAL_ROW;
     private static final int COLOR_ROW_HOVER = GlassTheme.TEAL_ROW_HOVER;
     private static final int COLOR_ROW_LOCKED = 0x991B212B;
-    private static final int COLOR_ICON_SLOT = 0xFF19212B;
     private static final int COLOR_TEXT = 0xFFF1F5F9;
     private static final int COLOR_MUTED = 0xFFBBC7D6;
     private static final int COLOR_DIM = 0xFF99AABE;
@@ -88,17 +83,34 @@ public final class ProjectYTraderScreen extends Screen {
     private static final int COLOR_GOLD_DIM = 0xFF8A744D;
     private static final int COLOR_LOCK = 0xFFC96B5D;
     private static final int COLOR_LOCK_CHIP = 0x4D3A2A28;
-    private static final int COLOR_DIVIDER = 0x573B514C;
-    private static final int COLOR_METER_TRACK = 0xA92A3735;
-    private static final int COLOR_METER_HIGHLIGHT = 0x663F6257;
     private static final int COLOR_COIN_BG = 0x5D443721;
     private static final int COLOR_COIN_INNER = 0x856B4E26;
     private static final int COLOR_COIN_SLOT = 0xFF654B2E;
     private static final int COLOR_SCROLL_TRACK = 0xFF242E38;
     private static final int COLOR_SCROLL_THUMB = 0xFF3D4A57;
+    private static final int COLOR_CARD_LOCKED = 0xA61C2228;
+    private static final int COLOR_METER_TRACK = 0xA92A3735;
+    private static final int COLOR_METER_HIGHLIGHT = 0x663F6257;
 
-    /** One drawn filter chip: a sub-group, or {@code null} for "all". */
     private record ChipRect(Sub sub, int left, int top, int right, int bottom) {
+    }
+
+    private record GridOffer(ProjectYTradeCatalog.Offer offer, int x, int y, int width, int height) {
+        int left() {
+            return cellLeft(x);
+        }
+
+        int top(int scrollPixels, int gridTop) {
+            return gridTop + y * GRID_STRIDE - scrollPixels;
+        }
+
+        int right() {
+            return cellLeft(x + width - 1) + GRID_CELL;
+        }
+
+        int bottom(int scrollPixels, int gridTop) {
+            return top(scrollPixels, gridTop) + height * GRID_STRIDE - GRID_GAP;
+        }
     }
 
     private final String traderId;
@@ -106,10 +118,11 @@ public final class ProjectYTraderScreen extends Screen {
     private int reputation;
     private int roubles;
     private ProjectYTradeCatalog.Category activeTab = ProjectYTradeCatalog.Category.WEAPONS;
-    /** Active sub-group filter, {@code null} shows the whole tab. */
     private ProjectYTradeCatalog.Sub activeSub;
     private List<ChipRect> chipRects = List.of();
     private int chipRowCount = 1;
+    private List<GridOffer> gridOffers = List.of();
+    private int gridRowCount;
     private int scrollPixels;
     private float layoutScale = 1.0F;
     private float originX;
@@ -130,17 +143,20 @@ public final class ProjectYTraderScreen extends Screen {
     public void onSync(int nextReputation, int nextRoubles) {
         reputation = nextReputation;
         roubles = nextRoubles;
+        refreshGrid();
         scrollPixels = Math.min(scrollPixels, maxScroll());
     }
 
     @Override
     protected void init() {
         updateLayout();
+        refreshGrid();
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         updateLayout();
+        refreshGrid();
         double designMouseX = toDesignX(mouseX);
         double designMouseY = toDesignY(mouseY);
 
@@ -154,19 +170,14 @@ public final class ProjectYTraderScreen extends Screen {
             drawHeader(graphics, modern, designMouseX, designMouseY);
             drawNavigation(graphics, modern, designMouseX, designMouseY);
             drawOffers(graphics, modern, designMouseX, designMouseY);
+            GridOffer hovered = offerAt(designMouseX, designMouseY);
+            if (hovered != null) {
+                GlassHoverCard.draw(graphics, modern, font, hoverContent(hovered.offer()),
+                        designMouseX, designMouseY, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM,
+                        COLOR_ACCENT, COLOR_ACCENT_SOFT);
+            }
         } finally {
             graphics.pose().popPose();
-        }
-
-        ProjectYTradeCatalog.Offer hovered = offerAt(designMouseX, designMouseY);
-        if (hovered != null) {
-            ItemStack preview = hovered.previewStack();
-            if (!preview.isEmpty()) {
-                // Compact custom tooltip; the full TaCZ gun tooltip is a
-                // dozen lines tall and covers half of the storefront.
-                graphics.renderComponentTooltip(font, compactTooltip(hovered, preview),
-                        mouseX, mouseY);
-            }
         }
     }
 
@@ -175,6 +186,7 @@ public final class ProjectYTraderScreen extends Screen {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return true;
         }
+        refreshGrid();
         double designMouseX = toDesignX(mouseX);
         double designMouseY = toDesignY(mouseY);
 
@@ -187,38 +199,47 @@ public final class ProjectYTraderScreen extends Screen {
         if (tab != null) {
             if (activeTab != tab) {
                 activeSub = null;
+                ProjectYUiSounds.click();
             }
             activeTab = tab;
             scrollPixels = 0;
+            refreshGrid();
             return true;
         }
 
         ChipRect chip = chipAt(designMouseX, designMouseY);
         if (chip != null) {
+            if (activeSub != chip.sub()) {
+                ProjectYUiSounds.click();
+            }
             activeSub = chip.sub();
             scrollPixels = 0;
+            refreshGrid();
             return true;
         }
 
-        // A left-click on an unlocked row is the purchase gesture. The server
-        // re-validates everything and plays the trade sound; locked rows are
-        // inert so reputation-gated stock cannot be requested from the UI.
-        ProjectYTradeCatalog.Offer offer = offerAt(designMouseX, designMouseY);
-        if (offer != null && offer.isUnlocked(reputation)) {
-            ModNetworking.sendToServer(new BuyTraderOfferPacket(traderId, offer.id()));
+        GridOffer entry = offerAt(designMouseX, designMouseY);
+        if (entry != null) {
+            ProjectYTradeCatalog.Offer offer = entry.offer();
+            if (offer.isUnlocked(reputation) && roubles >= offer.price()) {
+                ProjectYUiSounds.coin();
+                ModNetworking.sendToServer(new BuyTraderOfferPacket(traderId, offer.id()));
+            } else {
+                ProjectYUiSounds.itemDeny();
+            }
         }
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollDelta) {
+        refreshGrid();
         double designMouseY = toDesignY(mouseY);
         double designMouseX = toDesignX(mouseX);
         if (designMouseX >= LIST_LEFT && designMouseX < LIST_RIGHT
                 && designMouseY >= listViewTop() && designMouseY < LIST_VIEW_BOTTOM
                 && maxScroll() > 0) {
-            scrollPixels = clampScroll(scrollPixels - (int) Math.signum(scrollDelta)
-                    * (ROW_HEIGHT + ROW_GAP));
+            scrollPixels = clampScroll(scrollPixels - (int) Math.signum(scrollDelta) * GRID_STRIDE);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollDelta);
@@ -232,9 +253,15 @@ public final class ProjectYTraderScreen extends Screen {
         }
         if (keyCode >= GLFW.GLFW_KEY_1
                 && keyCode < GLFW.GLFW_KEY_1 + ProjectYTradeCatalog.Category.values().length) {
-            activeTab = ProjectYTradeCatalog.Category.values()[keyCode - GLFW.GLFW_KEY_1];
+            ProjectYTradeCatalog.Category next =
+                    ProjectYTradeCatalog.Category.values()[keyCode - GLFW.GLFW_KEY_1];
+            if (activeTab != next) {
+                ProjectYUiSounds.click();
+            }
+            activeTab = next;
             activeSub = null;
             scrollPixels = 0;
+            refreshGrid();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -249,26 +276,90 @@ public final class ProjectYTraderScreen extends Screen {
         return ProjectYTradeCatalog.visible(activeTab, activeSub, reputation);
     }
 
-    /** First row slot below the chip filter rows. */
     private int listViewTop() {
         return CHIP_TOP + chipRowCount * CHIP_PITCH;
     }
 
-    private int rowTop(int index) {
-        return listViewTop() + index * (ROW_HEIGHT + ROW_GAP) - scrollPixels;
+    private int gridTop() {
+        return listViewTop() + 4;
+    }
+
+    private static int cellLeft(int column) {
+        int gridWidth = GRID_COLUMNS * GRID_STRIDE - GRID_GAP;
+        int available = SCROLL_LEFT - 10 - (LIST_LEFT + 12);
+        int left = LIST_LEFT + 12 + Math.max(0, (available - gridWidth) / 2);
+        return left + column * GRID_STRIDE;
     }
 
     private int maxScroll() {
-        int count = visibleOffers().size();
-        if (count == 0) {
+        if (gridRowCount <= 0) {
             return 0;
         }
-        int totalHeight = count * (ROW_HEIGHT + ROW_GAP) - ROW_GAP;
-        return Math.max(0, totalHeight - (LIST_VIEW_BOTTOM - listViewTop()));
+        int totalHeight = gridRowCount * GRID_STRIDE - GRID_GAP;
+        return Math.max(0, totalHeight - (LIST_VIEW_BOTTOM - gridTop()));
     }
 
     private int clampScroll(int value) {
         return Math.max(0, Math.min(maxScroll(), value));
+    }
+
+    private void refreshGrid() {
+        chipRects = layoutChips();
+        List<ProjectYTradeCatalog.Offer> offers = visibleOffers();
+        List<boolean[]> occupied = new ArrayList<>();
+        List<GridOffer> packed = new ArrayList<>(offers.size());
+        int maxRow = 0;
+        for (ProjectYTradeCatalog.Offer offer : offers) {
+            InventoryItemSize size = InventoryItemSize.resolve(offer.previewStack());
+            int[] position = findFreePosition(occupied, size.width(), size.height());
+            occupy(occupied, position[0], position[1], size.width(), size.height());
+            packed.add(new GridOffer(offer, position[0], position[1], size.width(), size.height()));
+            maxRow = Math.max(maxRow, position[1] + size.height());
+        }
+        gridOffers = List.copyOf(packed);
+        gridRowCount = maxRow;
+        scrollPixels = clampScroll(scrollPixels);
+    }
+
+    private static int[] findFreePosition(List<boolean[]> occupied, int itemWidth, int itemHeight) {
+        int row = 0;
+        while (true) {
+            ensureRows(occupied, row + itemHeight);
+            for (int column = 0; column <= GRID_COLUMNS - itemWidth; column++) {
+                if (fits(occupied, column, row, itemWidth, itemHeight)) {
+                    return new int[]{column, row};
+                }
+            }
+            row++;
+        }
+    }
+
+    private static void ensureRows(List<boolean[]> occupied, int count) {
+        while (occupied.size() < count) {
+            occupied.add(new boolean[GRID_COLUMNS]);
+        }
+    }
+
+    private static boolean fits(List<boolean[]> occupied, int x, int y, int width, int height) {
+        for (int row = y; row < y + height; row++) {
+            boolean[] cells = occupied.get(row);
+            for (int column = x; column < x + width; column++) {
+                if (cells[column]) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static void occupy(List<boolean[]> occupied, int x, int y, int width, int height) {
+        ensureRows(occupied, y + height);
+        for (int row = y; row < y + height; row++) {
+            boolean[] cells = occupied.get(row);
+            for (int column = x; column < x + width; column++) {
+                cells[column] = true;
+            }
+        }
     }
 
     private void drawShell(GuiGraphics graphics, ExtendedGuiGraphics modern) {
@@ -322,7 +413,6 @@ public final class ProjectYTraderScreen extends Screen {
         drawNavSummary(graphics, modern);
     }
 
-    /** Reputation scale for the active tab. */
     private void drawNavSummary(GuiGraphics graphics, ExtendedGuiGraphics modern) {
         int left = NAV_LEFT + 8;
         int right = NAV_RIGHT - 8;
@@ -341,46 +431,97 @@ public final class ProjectYTraderScreen extends Screen {
                             double mouseX, double mouseY) {
         GlassTheme.drawGlassBody(modern, graphics, LIST_LEFT, LIST_TOP, LIST_RIGHT, NAV_BOTTOM,
                 9.0F, COLOR_PANEL, 0x59565E60);
-
-        List<ProjectYTradeCatalog.Offer> offers = visibleOffers();
         drawSubChips(graphics, modern, mouseX, mouseY);
 
-        scrollPixels = clampScroll(scrollPixels);
-        // Clip rows to the list viewport so scrolled content never bleeds
-        // over the panel edges. Scissor takes raw screen coordinates, hence
-        // the design-space conversion below.
-        int viewTop = listViewTop();
+        int viewTop = gridTop();
         int clipLeft = Math.round(originX + LIST_LEFT * layoutScale);
         int clipTop = Math.round(originY + viewTop * layoutScale);
-        int clipRight = Math.round(originX + (LIST_RIGHT - 16) * layoutScale);
+        int clipRight = Math.round(originX + SCROLL_LEFT * layoutScale);
         int clipBottom = Math.round(originY + LIST_VIEW_BOTTOM * layoutScale);
         graphics.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
         try {
-            for (int index = 0; index < offers.size(); index++) {
-                int top = rowTop(index);
-                if (top + ROW_HEIGHT <= viewTop || top >= LIST_VIEW_BOTTOM) {
+            drawGridCells(modern, viewTop);
+            for (GridOffer entry : gridOffers) {
+                int top = entry.top(scrollPixels, viewTop);
+                int bottom = entry.bottom(scrollPixels, viewTop);
+                if (bottom <= viewTop || top >= LIST_VIEW_BOTTOM) {
                     continue;
                 }
-                drawRow(graphics, modern, offers.get(index), index, top, mouseX, mouseY);
+                drawOfferCard(graphics, modern, entry, top, mouseX, mouseY);
             }
         } finally {
             graphics.disableScissor();
         }
-        if (offers.isEmpty()) {
+        if (gridOffers.isEmpty()) {
             drawText(graphics, Component.translatable("trader.examplemod.empty"),
                     LIST_LEFT + 24, viewTop + 18, COLOR_DIM, 9);
         }
         drawScrollbar(modern);
     }
 
-    /**
-     * Sub-category filter chips between the list header and the rows. The
-     * first chip clears the filter ("all"), the rest follow the tab's
-     * sub-groups; layout wraps and the viewport top follows the row count.
-     */
+    private void drawGridCells(ExtendedGuiGraphics modern, int viewTop) {
+        int firstRow = Math.max(0, scrollPixels / GRID_STRIDE);
+        int lastRow = Math.min(Math.max(gridRowCount, 1) - 1,
+                (scrollPixels + LIST_VIEW_BOTTOM - viewTop) / GRID_STRIDE);
+        for (int row = firstRow; row <= lastRow; row++) {
+            int top = viewTop + row * GRID_STRIDE - scrollPixels;
+            for (int column = 0; column < GRID_COLUMNS; column++) {
+                int left = cellLeft(column);
+                GlassTheme.drawCell(modern, left, top, left + GRID_CELL, top + GRID_CELL,
+                        false, false);
+            }
+        }
+    }
+
+    private void drawOfferCard(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                               GridOffer entry, int top, double mouseX, double mouseY) {
+        ProjectYTradeCatalog.Offer offer = entry.offer();
+        ItemStack stack = offer.previewStack();
+        int left = entry.left();
+        int right = entry.right();
+        int bottom = top + entry.height() * GRID_STRIDE - GRID_GAP;
+        boolean unlocked = offer.isUnlocked(reputation);
+        boolean afford = roubles >= offer.price();
+        boolean hovered = inside(mouseX, mouseY, left, top, right, bottom);
+
+        if (!unlocked) {
+            modern.setColor(GlassTheme.SHELL_SHADOW);
+            modern.fillRoundRect(left + 2, top + 4, right - 2, bottom, 4.0F);
+            modern.setColor(COLOR_CARD_LOCKED);
+            modern.fillRoundRect(left + 2, top + 2, right - 2, bottom - 2, 4.0F);
+            graphics.fill(left + 2, top + 2, right - 2, top + 4, COLOR_LOCK);
+        } else {
+            GlassTheme.drawItemCard(modern, graphics, left, top, right, bottom, hovered, false);
+        }
+
+        int iconX = left + (right - left) / 2;
+        int iconY = top + (bottom - top - PRICE_BAR) / 2 + 1;
+        int modelWidth = right - left - 14;
+        int modelHeight = bottom - top - PRICE_BAR - 10;
+        if (entry.width() > 1 || entry.height() > 1) {
+            GlassItemIcons.renderModel(graphics, font, stack, iconX, iconY, modelWidth, modelHeight);
+        } else {
+            GlassItemIcons.renderScaled(graphics, font, stack, iconX, iconY,
+                    cellIconScale(GRID_CELL - PRICE_BAR));
+        }
+
+        if (!unlocked) {
+            modern.setColor(COLOR_ROW_LOCKED);
+            modern.fillRoundRect(left + 2, top + 2, right - 2, bottom - 2, 4.0F);
+        }
+
+        modern.setColor(!unlocked ? COLOR_LOCK_CHIP : 0xCC141A1E);
+        modern.fillRoundRect(left + 4, bottom - PRICE_BAR - 3, right - 4, bottom - 4, 3.0F);
+        Component priceLabel = !unlocked
+                ? Component.translatable("trader.examplemod.locked", offer.minReputation())
+                : Component.literal(formatRoubles(offer.price()) + " ₽");
+        int priceColor = !unlocked ? COLOR_LOCK : !afford ? COLOR_LOCK : hovered ? COLOR_GOLD : COLOR_GOLD_DIM;
+        drawTextFittedCentered(graphics, priceLabel, left + 6, right - 6,
+                bottom - PRICE_BAR - 1, priceColor, 6);
+    }
+
     private void drawSubChips(GuiGraphics graphics, ExtendedGuiGraphics modern,
                               double mouseX, double mouseY) {
-        chipRects = layoutChips();
         for (ChipRect chip : chipRects) {
             boolean selected = activeSub == chip.sub();
             boolean hovered = inside(mouseX, mouseY,
@@ -397,7 +538,6 @@ public final class ProjectYTraderScreen extends Screen {
         }
     }
 
-    /** Greedy left-to-right wrap of the active tab's chips. */
     private List<ChipRect> layoutChips() {
         List<ChipRect> rects = new ArrayList<>();
         int left = LIST_LEFT + 14;
@@ -421,7 +561,6 @@ public final class ProjectYTraderScreen extends Screen {
         return rects;
     }
 
-    /** The "all" chip followed by the active tab's sub-groups. */
     private List<ProjectYTradeCatalog.Sub> allChipSubs() {
         List<ProjectYTradeCatalog.Sub> subs = new ArrayList<>();
         subs.add(null);
@@ -438,85 +577,20 @@ public final class ProjectYTraderScreen extends Screen {
         return null;
     }
 
-    private void drawRow(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                         ProjectYTradeCatalog.Offer offer, int index, int top,
-                         double mouseX, double mouseY) {
-        boolean unlocked = offer.isUnlocked(reputation);
-        boolean afford = roubles >= offer.price();
-        boolean hovered = unlocked && inside(mouseX, mouseY, ROW_LEFT, top,
-                ROW_RIGHT, top + ROW_HEIGHT);
-        modern.setColor(!unlocked ? COLOR_ROW_LOCKED : hovered ? COLOR_ROW_HOVER : COLOR_ROW);
-        modern.fillRoundRect(ROW_LEFT, top, ROW_RIGHT, top + ROW_HEIGHT, 4.0F);
-        graphics.fill(ROW_LEFT, top + 8, ROW_LEFT + 2, top + ROW_HEIGHT - 8,
-                !unlocked ? COLOR_LOCK : hovered ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
-
-        drawText(graphics, String.format(Locale.ROOT, "%02d", index + 1),
-                ROW_LEFT + 12, top + 22, COLOR_FAINT, 7);
-
-        modern.setColor(COLOR_ICON_SLOT);
-        modern.fillRoundRect(ROW_LEFT + 32, top + 12, ROW_LEFT + 60, top + 40, 4.0F);
-        ItemStack stack = offer.previewStack();
-        if (!stack.isEmpty()) {
-            graphics.renderItem(stack, ROW_LEFT + 38, top + 18);
-            if (stack.getCount() > 1) {
-                graphics.renderItemDecorations(font, stack,
-                        ROW_LEFT + 38, top + 18);
-            }
-        }
-        drawText(graphics, offerName(offer, stack), ROW_LEFT + 72, top + 9,
-                unlocked ? COLOR_TEXT : COLOR_DIM, 10);
-        if (!unlocked) {
-            drawRequirementChip(graphics, modern, offer, top);
-        } else if (!afford) {
-            drawText(graphics, Component.translatable("trader.examplemod.cannot_afford"),
-                    ROW_LEFT + 72, top + 31, COLOR_LOCK, 7);
-        } else {
-            drawText(graphics, Component.translatable("trader.examplemod.buy"),
-                    ROW_LEFT + 72, top + 31, hovered ? COLOR_ACCENT : COLOR_FAINT, 7);
-        }
-
-        String price = formatRoubles(offer.price()) + " ₽";
-        int priceColor = !unlocked ? COLOR_GOLD_DIM : !afford ? COLOR_LOCK : COLOR_GOLD;
-        drawTextRight(graphics, Component.literal(price), PRICE_RIGHT,
-                unlocked ? top + 17 : top + 9, priceColor, 11);
-    }
-
-    /**
-     * Reputation requirement as a small chip under the price: same row
-     * geometry as unlocked stock, no dark slab over the icon, and a lock
-     * stripe on the left so the state reads at a glance.
-     */
-    private void drawRequirementChip(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                     ProjectYTradeCatalog.Offer offer, int top) {
-        Component label = Component.translatable("trader.examplemod.locked", offer.minReputation());
-        int textWidth = Math.round(font.width(label) * (7.0F / 9.0F));
-        int chipWidth = textWidth + 14;
-        int chipHeight = 15;
-        int chipTop = top + 27;
-        modern.setColor(COLOR_LOCK_CHIP);
-        modern.fillRoundRect(PRICE_RIGHT - chipWidth, chipTop,
-                PRICE_RIGHT, chipTop + chipHeight, 3.0F);
-        drawText(graphics, label, PRICE_RIGHT - chipWidth + 7, chipTop + 4, COLOR_LOCK, 7);
-    }
-
     private void drawScrollbar(ExtendedGuiGraphics modern) {
         int max = maxScroll();
         if (max <= 0) {
             return;
         }
-        int trackLeft = LIST_RIGHT - 14;
-        int trackRight = LIST_RIGHT - 8;
         modern.setColor(COLOR_SCROLL_TRACK);
-        modern.fillRoundRect(trackLeft, listViewTop(), trackRight, LIST_VIEW_BOTTOM, 3.0F);
-        int viewHeight = LIST_VIEW_BOTTOM - listViewTop();
-        int thumbHeight = Math.max(24, viewHeight * viewHeight
-                / (viewHeight + max));
-        int thumbTop = listViewTop() + (viewHeight - thumbHeight) * scrollPixels / max;
+        modern.fillRoundRect(SCROLL_LEFT, gridTop(), SCROLL_RIGHT, LIST_VIEW_BOTTOM, 3.0F);
+        int viewHeight = LIST_VIEW_BOTTOM - gridTop();
+        int thumbHeight = Math.max(24, viewHeight * viewHeight / (viewHeight + max));
+        int thumbTop = gridTop() + (viewHeight - thumbHeight) * scrollPixels / max;
         modern.setColor(COLOR_SCROLL_THUMB);
-        modern.fillRoundRect(trackLeft, thumbTop, trackRight, thumbTop + thumbHeight, 3.0F);
+        modern.fillRoundRect(SCROLL_LEFT, thumbTop, SCROLL_RIGHT, thumbTop + thumbHeight, 3.0F);
     }
 
-    /** Coin monogram of the storefront, echoing the PDA brand mark. */
     private void drawCoinMark(GuiGraphics graphics, ExtendedGuiGraphics modern,
                               int centerX, int centerY) {
         modern.setColor(COLOR_COIN_BG);
@@ -551,96 +625,49 @@ public final class ProjectYTraderScreen extends Screen {
                 graphics.fill(centerX - 7, centerY - 2, centerX + 7, centerY + 2, color);
             }
             case FURNITURE -> {
-                // Small cabinet/bench mark for the base-furnishing tab.
                 graphics.fill(centerX - 9, centerY - 7, centerX + 9, centerY - 4, color);
                 graphics.fill(centerX - 7, centerY - 4, centerX + 7, centerY + 5, color);
                 graphics.fill(centerX - 9, centerY + 5, centerX - 6, centerY + 9, color);
                 graphics.fill(centerX + 6, centerY + 5, centerX + 9, centerY + 9, color);
-                graphics.fill(centerX - 1, centerY - 1, centerX + 1, centerY + 1, COLOR_ICON_SLOT);
+                graphics.fill(centerX - 1, centerY - 1, centerX + 1, centerY + 1, COLOR_ROW);
             }
         }
     }
 
-    /** Slightly raised inner plate of the left column. */
     private void modernBlock(ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
         modern.setColor(COLOR_ROW);
         modern.fillRoundRect(left, top, right, bottom, 5.0F);
     }
 
-    private Component offerName(ProjectYTradeCatalog.Offer offer, ItemStack stack) {
-        if (!stack.isEmpty()) {
-            String name = stack.getHoverName().getString();
-            return Component.literal(stack.getCount() > 1
-                    ? name + " × " + stack.getCount() : name);
-        }
-        return Component.literal(offer.id());
+    private float cellIconScale(int cellSize) {
+        return Math.max(1.0F, (cellSize - 12) / 16.0F);
     }
 
-    /**
-     * Two-to-six line tooltip: name, class, guns keep caliber/damage, armor
-     * suits show the balance split (bullets/claws/contamination) read from
-     * the shared {@code ArmorStats} registry. Missing index entries simply
-     * drop their line instead of failing the render.
-     */
-    private List<Component> compactTooltip(ProjectYTradeCatalog.Offer offer, ItemStack stack) {
-        List<Component> lines = new ArrayList<>();
-        lines.add(stack.getHoverName().copy().withStyle(ChatFormatting.WHITE));
+    private GlassHoverCard.Content hoverContent(ProjectYTradeCatalog.Offer offer) {
+        ItemStack stack = offer.previewStack();
+        if (stack.isEmpty()) {
+            return GlassHoverCard.ofItem(ItemStack.EMPTY);
+        }
+        List<GlassHoverCard.Row> leading = new ArrayList<>();
+        leading.add(GlassHoverCard.row("ui.examplemod.hover.price",
+                GlassHoverCard.roubles(offer.price()), COLOR_GOLD));
         if (offer.sub() != null && offer.sub() != Sub.AMMO) {
-            lines.add(Component.translatable("trader.examplemod.tooltip.class",
-                    Component.translatable(offer.sub().key())).withStyle(ChatFormatting.GRAY));
+            leading.add(GlassHoverCard.row("ui.examplemod.hover.class",
+                    Component.translatable(offer.sub().key()).getString(), COLOR_TEXT));
         }
-        addArmorTooltipLines(offer, lines);
-        if (offer.gunId() != null) {
-            TimelessAPI.getCommonGunIndex(new ResourceLocation(offer.gunId())).ifPresent(index -> {
-                TimelessAPI.getClientAmmoIndex(index.getGunData().getAmmoId()).ifPresent(ammo ->
-                        lines.add(Component.translatable("trader.examplemod.tooltip.caliber",
-                                Component.translatable(ammo.getName())).withStyle(ChatFormatting.GRAY)));
-                var bullet = index.getBulletData();
-                float damage = bullet.getDamageAmount();
-                int pellets = bullet.getBulletAmount();
-                String value = pellets > 1
-                        ? trimDamage(damage) + " × " + pellets
-                        : trimDamage(damage);
-                lines.add(Component.translatable("trader.examplemod.tooltip.damage", value)
-                        .withStyle(ChatFormatting.GRAY));
-            });
+        String footer;
+        int footerColor;
+        if (!offer.isUnlocked(reputation)) {
+            footer = Component.translatable("trader.examplemod.locked", offer.minReputation()).getString();
+            footerColor = COLOR_LOCK;
+        } else if (roubles < offer.price()) {
+            footer = Component.translatable("trader.examplemod.cannot_afford").getString();
+            footerColor = COLOR_LOCK;
+        } else {
+            footer = Component.translatable("trader.examplemod.buy").getString();
+            footerColor = COLOR_ACCENT;
         }
-        return lines;
-    }
-
-    /**
-     * Armor balance readout for suit offers. The suit id is parsed from the
-     * {@code examplemod:legacy_armor_<id>} item id so the client screen does
-     * not depend on content classes; unknown suits simply add no lines.
-     */
-    private static void addArmorTooltipLines(ProjectYTradeCatalog.Offer offer, List<Component> lines) {
-        if (offer.category() != ProjectYTradeCatalog.Category.ARMOR || offer.itemId() == null) {
-            return;
-        }
-        final String prefix = "examplemod:legacy_armor_";
-        if (!offer.itemId().startsWith(prefix)) {
-            return;
-        }
-        String suitId = offer.itemId().substring(prefix.length());
-        com.example.examplemod.armor.ArmorStats stats =
-                com.example.examplemod.armor.ArmorStats.get(suitId);
-        if (stats == null) {
-            return;
-        }
-        lines.add(Component.translatable("trader.examplemod.tooltip.armor",
-                Math.round(stats.bullet() * 100.0F), Math.round(stats.mutant() * 100.0F))
-                .withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("trader.examplemod.tooltip.armor_infection",
-                Math.round(stats.bio() * 100.0F), Math.round(stats.thermal() * 100.0F),
-                Math.round(stats.radiation() * 100.0F), Math.round(stats.psi() * 100.0F))
-                .withStyle(ChatFormatting.GRAY));
-    }
-
-    /** Whole numbers without the decimal tail (6.0 -> "6"). */
-    private static String trimDamage(float damage) {
-        return damage == Math.floor(damage)
-                ? String.valueOf((int) damage)
-                : String.format(Locale.ROOT, "%.1f", damage);
+        return GlassHoverCard.ofItem(stack).withLeadingRows(leading).withFooter(footer, footerColor);
     }
 
     private String traderName() {
@@ -663,15 +690,16 @@ public final class ProjectYTraderScreen extends Screen {
         };
     }
 
-    private ProjectYTradeCatalog.Offer offerAt(double x, double y) {
-        if (x < ROW_LEFT || x >= ROW_RIGHT || y < listViewTop() || y >= LIST_VIEW_BOTTOM) {
+    private GridOffer offerAt(double x, double y) {
+        int viewTop = gridTop();
+        if (x < LIST_LEFT || x >= SCROLL_LEFT || y < viewTop || y >= LIST_VIEW_BOTTOM) {
             return null;
         }
-        List<ProjectYTradeCatalog.Offer> offers = visibleOffers();
-        for (int index = 0; index < offers.size(); index++) {
-            int top = rowTop(index);
-            if (y >= top && y < top + ROW_HEIGHT) {
-                return offers.get(index);
+        for (GridOffer entry : gridOffers) {
+            int top = entry.top(scrollPixels, viewTop);
+            int bottom = entry.bottom(scrollPixels, viewTop);
+            if (inside(x, y, entry.left(), top, entry.right(), bottom)) {
+                return entry;
             }
         }
         return null;
@@ -748,5 +776,17 @@ public final class ProjectYTraderScreen extends Screen {
                                   int y, int color, int size) {
         int scaledWidth = Math.round(font.width(text) * (size / 9.0F));
         drawText(graphics, text, left + (right - left - scaledWidth) / 2, y, color, size);
+    }
+
+    private void drawTextFittedCentered(GuiGraphics graphics, Component text, int left, int right,
+                                        int y, int color, int size) {
+        int maxWidth = Math.max(1, right - left);
+        float fitted = size;
+        int scaledWidth = Math.round(font.width(text) * (fitted / 9.0F));
+        if (scaledWidth > maxWidth) {
+            fitted = fitted * maxWidth / (float) scaledWidth;
+        }
+        int width = Math.round(font.width(text) * (fitted / 9.0F));
+        drawText(graphics, text, left + (maxWidth - width) / 2, y, color, Math.max(4, Math.round(fitted)));
     }
 }

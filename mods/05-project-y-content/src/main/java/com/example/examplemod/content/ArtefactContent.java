@@ -24,8 +24,8 @@ import java.util.List;
  * into {@code forge:obj} item models ({@code models/item/artefact_<id>.json} +
  * {@code models/item/artefacts/<id>.obj/.mtl} +
  * {@code textures/models/artefacts/<id>[__<mat>].png}); all 34 artefacts use
- * 3D models, {@code dist*} distortion shells are dropped and texture-less
- * materials stay flat {@code Kd} colours.</p>
+ * 3D models, {@code dist*} refraction shells become translucent glass maps,
+ * and texture-less materials stay flat {@code Kd} colours.</p>
  *
  * <p>Icon-to-artefact mapping is provisional (the reference {@code .t} configs
  * are encrypted, so numeric icon ids like {@code 11000.mic} cannot be resolved

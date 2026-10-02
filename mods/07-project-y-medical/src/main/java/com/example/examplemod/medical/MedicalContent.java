@@ -13,6 +13,8 @@ public final class MedicalContent {
             ExampleMod.ITEMS.register("sci_medkit", MedicalItem::sciMedkit);
     public static final RegistryObject<MedicalItem> BANDAGE =
             ExampleMod.ITEMS.register("bandage", MedicalItem::bandage);
+    public static final RegistryObject<MedicalItem> MED_COCKTAIL =
+            ExampleMod.ITEMS.register("med_cocktail", MedicalItem::medCocktail);
 
     private MedicalContent() {
     }

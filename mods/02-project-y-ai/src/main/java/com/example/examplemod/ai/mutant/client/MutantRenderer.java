@@ -13,6 +13,9 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import java.util.Map;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
@@ -24,9 +27,22 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
     /** getTextureLocation is unused (meshes carry their own textures); a shared constant avoids per-frame allocation. */
     private static final ResourceLocation FALLBACK_TEXTURE =
             new ResourceLocation("projecty_mutants", "textures/boar/boar.png");
-    /** Beyond this the animation updates at 15 Hz, beyond FAR at 10 Hz; the mesh still renders every frame. */
-    private static final double LOD_MID_SQR = 24 * 24;
-    private static final double LOD_FAR_SQR = 48 * 48;
+    /** Beyond this the animation updates less often and fur is dropped. */
+    static final double LOD_MID_SQR = 24 * 24;
+    static final double LOD_FAR_SQR = 48 * 48;
+    /** Meters covered by one full walk clip, including clips with several repeated steps. */
+    private static final Map<String, Float> WALK_STRIDE = Map.of(
+            "boar", 8F,
+            "flesh", 8F,
+            "dog", 5F,
+            "pseudodog", 5.5F,
+            "snork", 5F,
+            "krovosos", 5.5F,
+            "chimera", 18F,
+            "pseudogigant", 12F,
+            "tushkan", 2.5F,
+            "cat", 4F
+    );
 
     public MutantRenderer(EntityRendererProvider.Context context) { super(context); shadowRadius = .5F; }
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
@@ -42,10 +58,12 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
     }
     @Override public void render(MutantEntity entity, float yaw, float partial, PoseStack pose,
                                  MultiBufferSource buffers, int light) {
-        if (entity.hasCorpse()) return; // the ragdoll corpse took over the body
-        if (entity.isInvisible()) return; // bloodsucker stalk: no body, no shadow, no skinning cost
+        if (entity.hasCorpse()) return;
+        if (entity.isInvisible()) return;
         var kind = MutantContent.kind(entity.getType());
-        shadowRadius = kind.width() * .5F;
+        double distSqr = distSqr(entity);
+        boolean details = distSqr <= LOD_MID_SQR;
+        shadowRadius = distSqr > LOD_FAR_SQR ? 0 : kind.width() * .5F;
         MutantModel model = MutantModel.obtain(kind.id());
         float time;
         String state = "idle"; boolean loop = true;
@@ -54,19 +72,18 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
             state = "attack"; time = (entity.tickCount - entity.attackAnimationTick + partial) / 20F; loop = false;
         } else if (entity.walkAnimation.speed(partial) > .015F) {
             state = "walk";
-            time = entity.walkAnimation.position(partial) * .25F;
+            var walk = model.clips.getOrDefault("walk", model.clips.get("idle"));
+            // Vanilla walkAnimation advances about four units per block travelled.
+            // Convert it to distance before mapping distance onto the baked clip.
+            time = entity.walkAnimation.position(partial) * walk.frames() * walk.rate()
+                    / (4F * WALK_STRIDE.getOrDefault(kind.id(), 2F));
         } else {
             time = (entity.tickCount + partial) * .05F;
         }
+        float hz = quantHz(distSqr);
         if (!loop && model.clips.containsKey(state)) {
             var clip = model.clips.get(state);
             time *= (clip.frames() - 1) * clip.rate();
-        }
-        float[][] looped = null;
-        if (loop) {
-            looped = model.loopPose(state, time, quantHz(entity));
-        } else {
-            model.oneShot(state, time);
         }
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot)));
@@ -75,24 +92,38 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         if (entity.deathTime > 0 && !model.clips.containsKey("death"))
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(90, (entity.deathTime + partial) * 4.5F)));
         int overlay = OverlayTexture.pack(0, entity.hurtTime > 0 || entity.deathTime > 0);
-        if (looped != null) model.renderSnapshot(pose, buffers, light, overlay, looped);
-        else model.render(pose, buffers, light, overlay);
+        if (loop) {
+            if (details) {
+                model.pose(state, time, true);
+                model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), true);
+            } else if (!model.drawLooped(pose, light, overlay, state, time, hz, false)) {
+                model.renderSnapshot(pose, buffers, light, overlay, model.loopPose(state, time, hz), false);
+            }
+        } else {
+            float snapped = details ? time : Math.round(time * hz) / hz;
+            model.oneShot(state, snapped);
+            if (details || !model.drawPosed(pose, light, overlay, model.workingPosed(),
+                    MutantModel.poseKey(state, snapped, hz), details)) {
+                model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), details);
+            }
+        }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
     }
 
-    /** Animation update rate by camera distance: full 30 Hz near, coarser far. */
-    private static float quantHz(MutantEntity entity) {
+    static double distSqr(Entity entity) {
         try {
-            var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-            var at = camera.getPosition();
+            Vec3 at = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double dx = entity.getX() - at.x, dy = entity.getY() - at.y, dz = entity.getZ() - at.z;
-            double distSqr = dx * dx + dy * dy + dz * dz;
-            if (distSqr > LOD_FAR_SQR) return 10;
-            if (distSqr > LOD_MID_SQR) return 15;
+            return dx * dx + dy * dy + dz * dz;
         } catch (RuntimeException ignored) {
-            // Camera unavailable (tests, early init): fall back to full rate.
+            return 0;
         }
-        return 30;
+    }
+
+    /** Animation update rate for distant cached poses; nearby poses use exact render time. */
+    static float quantHz(double distSqr) {
+        if (distSqr > LOD_FAR_SQR) return 10;
+        return 15;
     }
 }

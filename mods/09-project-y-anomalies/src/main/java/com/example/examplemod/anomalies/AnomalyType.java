@@ -9,14 +9,10 @@ import java.util.Locale;
  * the reference StalCraft anomaly config. Every entry is backed by assets
  * imported from the reference client (textures and OGG sounds).
  *
- * <p>Each type carries its discharge timing: traps (electra, carousel,
- * trampoline, funnel, blackhole, lighter) run {@code IDLE -> WINDUP ->
- * DISCHARGE -> COOLDOWN} when a victim enters the inner zone, while auras
- * (kissel, steam) apply continuous pressure inside the field and discharge
- * periodically. WINDUP gives the warning flash/sound so escape stays possible.
- * Lighter follows the S.T.A.L.K.E.R. Burner: almost invisible heat shimmer at
- * rest, a short audible/visible build-up once triggered, then a tall flame
- * pillar — never a permanent campfire.</p>
+ * <p>Traps discharge on contact and then cool down; auras (kissel, steam)
+ * apply continuous pressure and discharge periodically. Lighter follows the
+ * S.T.A.L.K.E.R. Burner: almost invisible heat shimmer at rest, then a sudden
+ * flame pillar.</p>
  *
  * <p>Regions authored with the type {@code anomaly_<id>} select the anomaly
  * explicitly; a plain {@code anomaly} region gets a stable per-region type
@@ -30,7 +26,7 @@ import java.util.Locale;
 public enum AnomalyType {
     ELECTRA("electra", "Электра", 10.0F,
             "anomaly_electra", "anomaly_electra_hit", 90, RenderKind.VERTICAL,
-            4, 40, 0.0D, 0.0D, false,
+            0, 40, 0.0D, 0.0D, false,
             InfectionType.RADIATION, 2),
     KISSEL("kissel", "Кисель", 8.0F,
             "anomaly_kissel", "anomaly_kissel_hit", 120, RenderKind.POOL,
@@ -38,11 +34,11 @@ public enum AnomalyType {
             InfectionType.BIO, 2),
     CAROUSEL("carousel", "Карусель", 5.0F,
             "anomaly_carousel", "anomaly_carousel", 110, RenderKind.SPIN,
-            24, 60, 0.35D, 0.12D, false,
+            0, 60, 0.35D, 0.12D, false,
             InfectionType.RADIATION, 1),
     TRAMPOLINE("trampoline", "Трамплина", 8.0F,
             "anomaly_trampoline", "anomaly_trampoline_hit", 120, RenderKind.POOL_PULSE,
-            10, 40, 0.0D, 1.2D, false,
+            0, 40, 0.0D, 1.2D, false,
             InfectionType.RADIATION, 2),
     STEAM("steam", "Пар", 8.0F,
             "anomaly_steam", "anomaly_steam_hit", 80, RenderKind.STEAM,
@@ -50,15 +46,15 @@ public enum AnomalyType {
             InfectionType.THERMAL, 2),
     FUNNEL("funnel", "Воронка", 10.0F,
             "anomaly_funnel", "anomaly_funnel", 100, RenderKind.EYE,
-            30, 60, 0.12D, 0.9D, false,
+            0, 60, 0.12D, 0.9D, false,
             InfectionType.PSI, 2),
     LIGHTER("lighter", "Жарка", 8.0F,
             "anomaly_lighter", "anomaly_lighter", 70, RenderKind.FIRE,
-            20, 70, 0.0D, 0.0D, false,
+            0, 70, 0.0D, 0.0D, false,
             InfectionType.THERMAL, 2),
     BLACKHOLE("blackhole", "Чёрная дыра", 1.0F,
             "anomaly_blackhole", "anomaly_blackhole_active", 90, RenderKind.BUBBLE,
-            40, 100, 0.0D, 0.0D, false,
+            0, 100, 0.0D, 0.0D, false,
             InfectionType.RADIATION, 1);
 
     /** How the client draws the anomaly field. */
@@ -145,7 +141,7 @@ public enum AnomalyType {
         return renderKind;
     }
 
-    /** Warning ticks between arming and discharge for trap anomalies. */
+    /** Kept for appearance-notice packet compatibility; traps have no windup. */
     public int windupTicks() {
         return windupTicks;
     }

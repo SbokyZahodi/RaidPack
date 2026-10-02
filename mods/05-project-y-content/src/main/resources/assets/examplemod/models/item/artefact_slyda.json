@@ -6,8 +6,9 @@
   "render_type": "minecraft:translucent",
   "model": "examplemod:models/item/artefacts/slyda.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/slyda",
-    "diffuse": "examplemod:models/artefacts/slyda",
-    "particle": "examplemod:models/artefacts/slyda"
+    "layer0": "examplemod:models/artefacts/slyda__material",
+    "layer1": "examplemod:models/artefacts/slyda__dist_body",
+    "diffuse": "examplemod:models/artefacts/slyda__material",
+    "particle": "examplemod:models/artefacts/slyda__material"
   }
 }

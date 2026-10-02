@@ -1,8 +1,10 @@
 package com.example.examplemod.ai.compat.tacznpcs;
 
 import com.example.examplemod.ai.SquadRank;
+import com.example.examplemod.ai.awareness.AwarenessTiming;
 import com.example.examplemod.ai.awareness.CombatAwareness;
 import com.example.examplemod.ai.mutant.MutantContent;
+import com.example.examplemod.ai.tactics.CoverMoveGoal;
 import com.example.examplemod.ai.mutant.MutantEntity;
 import com.example.examplemod.simulation.api.NpcAdapter;
 import mod.cdv.tnpc.entity.AutoGunOperator;
@@ -241,7 +243,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()) return false;
         if (mob.getTarget() != null) return false; // Combat owns the body until the fight ends.
         if (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200) return false;
-        if (CombatAwareness.isInvestigating(mob)) return false;
+        if (CombatAwareness.isInvestigating(mob) || CombatAwareness.isAlert(mob)) return false;
         for (var player : level.players()) if (player.distanceToSqr(mob) < 64 * 64) return false;
         return true;
     }
@@ -265,39 +267,84 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     @Override public void move(UUID entity, Position target) {
         if (!(level.getEntity(entity) instanceof Mob mob) || mob.getTarget() != null
                 || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
-        if (CombatAwareness.isInvestigating(mob)) return; // Awareness owns steering until the suspicion clears.
-        long now = level.getGameTime();
-        if (now < nextMove.getOrDefault(entity, 0L)) return;
+        if (CombatAwareness.isInvestigating(mob)) return;
+        long now = level.getGameTime();        if (now < nextMove.getOrDefault(entity, 0L)) return;
         nextMove.put(entity, now + 20);
-        if (mob.position().distanceToSqr(vec(target)) <= 4) {
-            mob.getNavigation().stop();
+        Vec3 dest = vec(target);
+        if (mob.position().distanceToSqr(dest) <= 36) {
+            idleAt(mob, dest, now);
             return;
         }
         BlockPos goal = BlockPos.containing(target.x(), target.y(), target.z());
         if (restricted.test(goal)) {
-            mob.getNavigation().stop(); // The route target itself is protected ground.
+            mob.getNavigation().stop();
             return;
         }
-        // Waypoints can be far beyond the pathfinder range; walk short hops toward the route target.
-        Vec3 delta = vec(target).subtract(mob.position());
-        double length = delta.length();
-        if (length > MOVE_HOP) delta = delta.scale(MOVE_HOP / length);
-        Vec3 hop = mob.position().add(delta);
-        BlockPos column = BlockPos.containing(hop.x, hop.y, hop.z);
-        if (restricted.test(column)) {
-            mob.getNavigation().stop(); // Halt at the boundary; never step into restricted ground.
+        long hash = mob.getUUID().getLeastSignificantBits();
+        if (Math.floorMod(now + hash, 160L) < 12L) {
+            mob.getNavigation().stop();
+            lookAround(mob, dest, now, hash);
             return;
         }
-        if (!loadedBox(column)) return;
-        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
-        mob.getNavigation().moveTo(hop.x, ground, hop.z, 0.8);
+        double side = (Math.floorMod(hash, 7L) - 3) * 0.7;
+        double[] xz = AwarenessTiming.hop(mob.getX(), mob.getZ(), dest.x, dest.z, MOVE_HOP, side);
+        walkTo(mob, xz[0], xz[1], dest, 0.8);
     }
     public static void configureMovement(Mob mob) {
-        // Remove only idle wandering; keep TACZ combat, retaliation and perception goals.
         mob.goalSelector.getAvailableGoals().stream()
                 .filter(goal -> goal.getGoal() instanceof net.minecraft.world.entity.ai.goal.RandomStrollGoal)
                 .map(net.minecraft.world.entity.ai.goal.WrappedGoal::getGoal).toList()
                 .forEach(mob.goalSelector::removeGoal);
+        if (!(mob instanceof AutoGunOperator)) {
+            return;
+        }
+        boolean hasCover = mob.goalSelector.getAvailableGoals().stream()
+                .anyMatch(goal -> goal.getGoal() instanceof CoverMoveGoal);
+        if (!hasCover) {
+            mob.goalSelector.addGoal(2, new CoverMoveGoal(mob));
+        }
+    }
+    private void idleAt(Mob mob, Vec3 anchor, long now) {
+        long hash = mob.getUUID().getLeastSignificantBits();
+        int role = Math.floorMod((int) (now / 100) + Long.hashCode(hash), 3);
+        if (role == 1) {
+            double angle = hash * 0.13 + now / 40.0;
+            double radius = 3.5 + Math.abs(hash % 3);
+            double[] xz = {
+                    anchor.x + Math.cos(angle) * radius,
+                    anchor.z + Math.sin(angle) * radius
+            };
+            walkTo(mob, xz[0], xz[1], anchor, 0.7);
+            return;
+        }
+        mob.getNavigation().stop();
+        lookAround(mob, anchor, now, hash);
+    }
+    private void lookAround(Mob mob, Vec3 focus, long now, long hash) {
+        double angle = now / 12.0 + hash * 0.01;
+        mob.getLookControl().setLookAt(
+                mob.getX() + Math.cos(angle) * 6,
+                mob.getY() + 1.5,
+                mob.getZ() + Math.sin(angle) * 6);
+        if (roleLookAtAnchor(hash, now)) {
+            mob.getLookControl().setLookAt(focus.x, focus.y + 1.5, focus.z);
+        }
+    }
+    private static boolean roleLookAtAnchor(long hash, long now) {
+        return Math.floorMod(hash + now, 40L) < 8L;
+    }
+    private void walkTo(Mob mob, double x, double z, Vec3 look, double speed) {
+        BlockPos column = BlockPos.containing(x, mob.getY(), z);
+        if (restricted.test(column)) {
+            mob.getNavigation().stop();
+            return;
+        }
+        if (!loadedBox(column)) {
+            return;
+        }
+        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
+        mob.getNavigation().moveTo(x, ground, z, speed);
+        mob.getLookControl().setLookAt(look.x, look.y + 1.5, look.z);
     }
     public static Optional<Identity> identity(Entity entity) {
         CompoundTag data = entity.getPersistentData();

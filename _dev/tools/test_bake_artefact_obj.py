@@ -54,6 +54,23 @@ with tempfile.TemporaryDirectory(prefix="artefact-check-") as tmp:
             for x in range(image.width):
                 pixel = tile.getpixel((x % 2, y % 2))
                 assert image.getpixel((x, y)) == (*pixel[:3], round(pixel[3] * 0.4))
+
+    opaque = root / "opaque.png"
+    Image.new("RGBA", (2, 2), (40, 80, 120, 255)).save(opaque)
+    derived = root / "derived.png"
+    baker.dds_to_png(opaque, derived, (1, 1), alpha=True, opacity=1.0)
+    with Image.open(derived) as image:
+        assert image.mode == "RGBA"
+        alpha_value = image.getpixel((0, 0))[3]
+        assert 48 <= alpha_value <= 230
+
+    glass = root / "glass.png"
+    assert baker.write_flat_png(glass, baker.GLASS_SHELL_COLOR, opacity=baker.GLASS_SHELL_OPACITY) == (16, 16, "RGBA")
+    with Image.open(glass) as image:
+        assert image.mode == "RGBA"
+        assert image.getpixel((5, 5))[3] == round(baker.GLASS_SHELL_OPACITY * 255)
+    assert baker.glass_shell_material()["glass_shell"] and baker.glass_shell_material()["alpha"]
+
     mtl = root / "baked.mtl"
     baker.write_mtl_multi(mtl, [("glow", "examplemod:models/artefacts/plamya", info["glow"]["diffuse_color"])])
     assert "map_Kd examplemod:models/artefacts/plamya\nKd 1.000000 0.100000 0.000000" in mtl.read_text()
@@ -76,4 +93,5 @@ with tempfile.TemporaryDirectory(prefix="artefact-check-") as tmp:
     with Image.open(white) as image:
         assert image.getpixel((5, 5)) == (255, 255, 255)
 
-print("OK: UV repeats, tint, glow opacity/render type, gloss/specular alpha and flat colour verified.")
+print("OK: UV repeats, tint, glow opacity/render type, gloss/specular alpha, "
+      "derived crystal alpha, glass shells and flat colour verified.")

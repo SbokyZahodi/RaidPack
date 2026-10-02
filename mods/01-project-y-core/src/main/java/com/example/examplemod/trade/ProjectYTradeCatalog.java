@@ -258,6 +258,7 @@ public final class ProjectYTradeCatalog {
         add(new Offer("bandage", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:bandage", 2, 1_500, 0));
         add(new Offer("medkit", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:medkit", 1, 3_000, 0));
         add(new Offer("medkit_plus", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:medkit", 2, 5_500, 0));
+        add(new Offer("med_cocktail", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:med_cocktail", 2, 2_200, 0));
         add(new Offer("ration_bread", Category.CONSUMABLES, Sub.FOOD, "minecraft:bread", 5, 500, 0));
         add(new Offer("ration_beef", Category.CONSUMABLES, Sub.FOOD, "minecraft:cooked_beef", 5, 1_200, 0));
         add(new Offer("milk_bucket", Category.CONSUMABLES, Sub.FOOD, "minecraft:milk_bucket", 1, 700, 0));

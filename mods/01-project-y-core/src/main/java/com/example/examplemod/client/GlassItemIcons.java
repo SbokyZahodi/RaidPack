@@ -1,0 +1,567 @@
+package com.example.examplemod.client;
+
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.compat.tacz.GunIconGeometry;
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.item.IAmmo;
+import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.util.RenderDistance;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.joml.Matrix4f;
+
+import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Scaled GUI item icons. TaCZ guns use {@link ItemDisplayContext#FIXED} so the
+ * 3D Bedrock model (high-poly/LOD via {@link RenderDistance}) is drawn instead
+ * of the flat slot sprite. Fixed models have arbitrary per-gun extents, so
+ * every gun is measured once through a capturing buffer source and then scaled
+ * to exactly fit its slot rectangle; the legacy fill heuristic remains as a
+ * fallback when the measurement is unavailable. Ammo stays on the slot sprite
+ * path. Other items keep atlas bilinear filtering.
+ *
+ * <p>Lighting: 3D gun geometry needs {@link Lighting#setupFor3DItems()} while
+ * it is drawn (flat-item lighting leaves it unlit/black on the dark glass
+ * background); the flat setup is restored afterwards for the rest of the UI.
+ */
+public final class GlassItemIcons {
+    private static final int ITEM_LIGHT = 0xF000F0;
+    private static final float SLOT_FILL = 0.68F;
+    private static final float GUN_FILL = 0.28F;
+    private static final float GUN_PISTOL_FILL = 0.88F;
+    private static final float GUN_STRIP_FILL = 0.42F;
+    private static final int GUN_BOUNDS_CACHE_LIMIT = 64;
+
+    /** Cached FIXED-space gun bounds: {minX, minY, minZ, maxX, maxY, maxZ}. */
+    private static final Map<String, float[]> GUN_BOUNDS_CACHE =
+            Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, float[]> eldest) {
+                    return size() > GUN_BOUNDS_CACHE_LIMIT;
+                }
+            });
+
+    /** The RenderBuffers field holding the buffer source TaCZ actually writes to. */
+    private static Field globalBufferSourceField;
+    private static boolean gunBoundsCaptureBroken;
+    /** Keys whose measurement already failed once; keeps the log readable. */
+    private static final Set<String> GUN_BOUNDS_FAILURE_LOGS = new HashSet<>();
+
+    private GlassItemIcons() {
+    }
+
+    public static void renderModel(GuiGraphics graphics, Font font, ItemStack stack,
+                                   int centerX, int centerY, int maxWidth, int maxHeight) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        if (prefersGunModel(stack)) {
+            renderGun(graphics, font, stack, centerX, centerY, maxWidth, maxHeight);
+            return;
+        }
+        float scale = Math.min(maxWidth, maxHeight) / 16.0F * SLOT_FILL;
+        renderCentered(graphics, stack, centerX, centerY, scale);
+        graphics.renderItemDecorations(font, stack, centerX - 8, centerY - 8);
+    }
+
+    public static void renderScaled(GuiGraphics graphics, Font font, ItemStack stack,
+                                    int centerX, int centerY, float scale) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        if (prefersGunModel(stack)) {
+            float drawScale = scale * (GUN_PISTOL_FILL / SLOT_FILL);
+            int box = Math.max(1, Math.round(16.0F * drawScale));
+            renderGun(graphics, font, stack, centerX, centerY, box, box);
+            return;
+        }
+        if (scale <= 1.01F) {
+            withSmoothFiltering(graphics, stack,
+                    () -> graphics.renderItem(stack, centerX - 8, centerY - 8));
+            graphics.renderItemDecorations(font, stack, centerX - 8, centerY - 8);
+            return;
+        }
+        renderCentered(graphics, stack, centerX, centerY, scale);
+        int decX = Math.round(centerX + 8.0F * scale - 16.0F);
+        int decY = Math.round(centerY + 8.0F * scale - 16.0F);
+        graphics.renderItemDecorations(font, stack, decX, decY);
+    }
+
+    /**
+     * Draws the gun's FIXED 3D model centred inside the given rectangle. With
+     * the measured bounds the model fits inside the rectangle with a small
+     * inset; without them the legacy fill heuristic is used.
+     */
+    private static void renderGun(GuiGraphics graphics, Font font, ItemStack stack,
+                                  int centerX, int centerY, int maxWidth, int maxHeight) {
+        if (maxWidth <= 0 || maxHeight <= 0) {
+            return;
+        }
+        float[] bounds = gunBounds(stack);
+        graphics.pose().pushPose();
+        graphics.pose().translate(centerX, centerY, 100.0F);
+        graphics.pose().mulPoseMatrix(new Matrix4f().scaling(1.0F, -1.0F, 1.0F));
+        if (bounds != null) {
+            float width = Math.max(0.001F, bounds[3] - bounds[0]);
+            float height = Math.max(0.001F, bounds[4] - bounds[1]);
+            float padding = Math.min(2.0F, Math.min(maxWidth, maxHeight) * 0.05F);
+            float unit = Math.min((maxWidth - 2 * padding) / width,
+                    (maxHeight - 2 * padding) / height);
+            // Keep the complete depth range in front of the slot background.
+            float depth = Math.max(0.001F, bounds[5] - bounds[2]);
+            graphics.pose().scale(unit, unit, Math.min(unit, 80.0F / depth));
+            graphics.pose().translate(-(bounds[0] + bounds[3]) * 0.5F,
+                    -(bounds[1] + bounds[4]) * 0.5F,
+                    -(bounds[2] + bounds[5]) * 0.5F);
+        } else {
+            float scale = Math.min(maxWidth, maxHeight) / 16.0F * gunFill(maxWidth, maxHeight);
+            graphics.pose().scale(16.0F * scale, 16.0F * scale, 16.0F * scale);
+            graphics.pose().translate(-0.5F, -0.5F, -0.5F);
+        }
+        try {
+            withSmoothFiltering(graphics, stack, () -> {
+                RenderSystem.enableDepthTest();
+                Lighting.setupFor3DItems();
+                try {
+                    drawGunModel(graphics, stack);
+                } finally {
+                    Lighting.setupForFlatItems();
+                }
+            });
+        } finally {
+            graphics.pose().popPose();
+        }
+
+        int decX = Math.round(centerX + maxWidth / 2.0F) - 16;
+        int decY = Math.round(centerY + maxHeight / 2.0F) - 16;
+        graphics.renderItemDecorations(font, stack, decX, decY);
+    }
+
+    private static void drawGunModel(GuiGraphics graphics, ItemStack stack) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ItemRenderer items = minecraft.getItemRenderer();
+        BakedModel baked = items.getModel(stack, null, minecraft.player, 0);
+        // Both the visible render and the measurement must pick the same model
+        // (high-poly vs LOD), otherwise the cached bounds do not match.
+        markGunGuiRender();
+        warmGunModels(stack);
+        items.render(stack, ItemDisplayContext.FIXED, false, graphics.pose(),
+                minecraft.renderBuffers().bufferSource(), ITEM_LIGHT,
+                OverlayTexture.NO_OVERLAY, baked);
+        graphics.flush();
+    }
+
+    private static void markGunGuiRender() {
+        try {
+            RenderDistance.markGuiRenderTimestamp();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static float[] gunBounds(ItemStack stack) {
+        String key = gunBoundsKey(stack);
+        float[] cached = GUN_BOUNDS_CACHE.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        float[] measured = measureGunBounds(stack, key);
+        if (measured == null) {
+            return null;
+        }
+        GUN_BOUNDS_CACHE.put(key, measured);
+        return measured;
+    }
+
+    private static String gunBoundsKey(ItemStack stack) {
+        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        CompoundTag tag = stack.getTag();
+        return (id == null ? stack.getDescriptionId() : id.toString())
+                + "|" + (tag == null ? "" : tag);
+    }
+
+    /**
+     * Measures the real FIXED-context geometry of the gun. TaCZ renders the
+     * Bedrock model through the global {@link RenderBuffers} buffer source and
+     * ignores the buffer the item renderer passes down, so the measurement
+     * swaps the global source for a recording one and restores it afterwards.
+     */
+    private static float[] measureGunBounds(ItemStack stack, String key) {
+        if (gunBoundsCaptureBroken || !RenderSystem.isOnRenderThread()) {
+            return null;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        RenderBuffers renderBuffers = minecraft.renderBuffers();
+        if (renderBuffers == null) {
+            return null;
+        }
+        Field field = globalBufferSourceField();
+        if (field == null) {
+            gunBoundsCaptureBroken = true;
+            logBoundsFailure(key, "buffer source field not found");
+            return null;
+        }
+        GunBoundsSource source = new GunBoundsSource();
+        Object original;
+        try {
+            original = field.get(renderBuffers);
+            field.set(renderBuffers, source);
+        } catch (Throwable t) {
+            gunBoundsCaptureBroken = true;
+            logBoundsFailure(key, "buffer source swap failed: " + t);
+            return null;
+        }
+        try {
+            markGunGuiRender();
+            PoseStack pose = new PoseStack();
+            // Measure in model space. A GUI depth offset here would be cached
+            // and then subtracted *after scaling*, pushing guns behind the UI.
+            RenderSystem.enableDepthTest();
+            Lighting.setupFor3DItems();
+            ItemRenderer items = minecraft.getItemRenderer();
+            BakedModel baked = items.getModel(stack, null, minecraft.player, 0);
+            warmGunModels(stack);
+            items.render(stack, ItemDisplayContext.FIXED, false, pose, source,
+                    ITEM_LIGHT, OverlayTexture.NO_OVERLAY, baked);
+            float[] bounds = robustBounds(source.samples, source.sampleCount);
+            if (bounds == null) {
+                logBoundsFailure(key, "no usable geometry, samples="
+                        + source.sampleCount);
+            } else {
+                ExampleMod.LOGGER.info(
+                        "[GunIcon] measured {}: samples={} bounds={}",
+                        key, source.sampleCount, Arrays.toString(bounds));
+            }
+            return bounds;
+        } catch (Throwable t) {
+            // Render-side problems (missing display, shader quirks) only skip
+            // this measurement; the next frame retries.
+            logBoundsFailure(key, "render failed: " + t);
+            return null;
+        } finally {
+            Lighting.setupForFlatItems();
+            try {
+                field.set(renderBuffers, original);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * Bounds from raw vertices, tolerant to stray functional-render quads:
+     * non-finite and far-from-median samples are dropped, so one laser beam
+     * or muzzle flash cannot inflate the footprint. The result must look like
+     * a gun (a few units across) or the measurement is rejected outright.
+     */
+    private static float[] robustBounds(float[] samples, int sampleCount) {
+        if (sampleCount < 16) {
+            return null;
+        }
+        float[] axis = new float[sampleCount];
+        float[] min = new float[3];
+        float[] max = new float[3];
+        for (int axisIndex = 0; axisIndex < 3; axisIndex++) {
+            int finite = 0;
+            for (int i = 0; i < sampleCount; i++) {
+                float value = samples[i * 3 + axisIndex];
+                if (Float.isFinite(value)) {
+                    axis[finite++] = value;
+                }
+            }
+            if (finite < 16) {
+                return null;
+            }
+            Arrays.sort(axis, 0, finite);
+            float median = axis[finite / 2];
+            float low = median - 6.0F;
+            float high = median + 6.0F;
+            float axisMin = Float.POSITIVE_INFINITY;
+            float axisMax = Float.NEGATIVE_INFINITY;
+            for (int i = 0; i < sampleCount; i++) {
+                float value = samples[i * 3 + axisIndex];
+                if (Float.isFinite(value) && value >= low && value <= high) {
+                    axisMin = Math.min(axisMin, value);
+                    axisMax = Math.max(axisMax, value);
+                }
+            }
+            if (!Float.isFinite(axisMin) || !Float.isFinite(axisMax)) {
+                return null;
+            }
+            min[axisIndex] = axisMin;
+            max[axisIndex] = axisMax;
+        }
+        float width = max[0] - min[0];
+        float height = max[1] - min[1];
+        if (width < 0.02F || width > 48.0F || height < 0.02F || height > 48.0F) {
+            return null;
+        }
+        return new float[]{min[0], min[1], min[2], max[0], max[1], max[2]};
+    }
+
+    private static void logBoundsFailure(String key, String reason) {
+        if (GUN_BOUNDS_FAILURE_LOGS.add(key)) {
+            ExampleMod.LOGGER.warn("[GunIcon] bounds measurement failed for {}: {}",
+                    key, reason);
+        }
+    }
+
+    private static Field globalBufferSourceField() {
+        Field field = globalBufferSourceField;
+        if (field != null) {
+            return field;
+        }
+        RenderBuffers renderBuffers = Minecraft.getInstance().renderBuffers();
+        Object current = renderBuffers.bufferSource();
+        for (Field candidate : RenderBuffers.class.getDeclaredFields()) {
+            if (candidate.getType() != MultiBufferSource.BufferSource.class) {
+                continue;
+            }
+            try {
+                candidate.setAccessible(true);
+                if (candidate.get(renderBuffers) == current) {
+                    globalBufferSourceField = candidate;
+                    return candidate;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static float gunFill(int maxWidth, int maxHeight) {
+        float aspect = maxWidth / (float) Math.max(1, maxHeight);
+        if (aspect >= 2.5F) {
+            return GUN_STRIP_FILL;
+        }
+        return GUN_FILL;
+    }
+
+    public static void withSmoothFiltering(GuiGraphics graphics, ItemStack stack, Runnable render) {
+        TextureManager textures = Minecraft.getInstance().getTextureManager();
+        ensureTaczTexturesSmooth(stack, textures);
+
+        AbstractTexture atlas = textures.getTexture(InventoryMenu.BLOCK_ATLAS);
+        if (atlas != null) {
+            atlas.setFilter(true, false);
+        }
+        try {
+            render.run();
+            graphics.flush();
+        } finally {
+            if (atlas != null) {
+                atlas.setFilter(false, false);
+            }
+        }
+    }
+
+    private static void renderCentered(GuiGraphics graphics, ItemStack stack,
+                                       int centerX, int centerY, float scale) {
+        withSmoothFiltering(graphics, stack, () -> {
+            graphics.pose().pushPose();
+            graphics.pose().translate(centerX, centerY, 0.0F);
+            graphics.pose().scale(scale, scale, 1.0F);
+            graphics.renderItem(stack, -8, -8);
+            graphics.pose().popPose();
+        });
+    }
+
+    private static boolean prefersGunModel(ItemStack stack) {
+        try {
+            return IGun.getIGunOrNull(stack) != null;
+        } catch (LinkageError | RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private static void warmGunModels(ItemStack stack) {
+        try {
+            if (IGun.getIGunOrNull(stack) == null) {
+                return;
+            }
+            TimelessAPI.getGunDisplay(stack).ifPresent(display -> {
+                display.warmUpModel();
+                display.warmUpLod();
+                display.getGunModel();
+                display.getLodModel();
+            });
+        } catch (LinkageError | RuntimeException ignored) {
+        }
+    }
+
+    private static void ensureTaczTexturesSmooth(ItemStack stack, TextureManager textures) {
+        try {
+            if (IGun.getIGunOrNull(stack) != null) {
+                TimelessAPI.getGunDisplay(stack).ifPresent(display -> {
+                    keepSmooth(textures, display.getSlotTexture());
+                    keepSmooth(textures, display.getModelTexture());
+                    var lod = display.getLodModel();
+                    if (lod != null) {
+                        keepSmooth(textures, lod.getRight());
+                    }
+                });
+            }
+            IAmmo ammo = IAmmo.getIAmmoOrNull(stack);
+            if (ammo != null) {
+                TimelessAPI.getClientAmmoIndex(ammo.getAmmoId(stack)).ifPresent(index -> {
+                    keepSmooth(textures, index.getSlotTextureLocation());
+                    keepSmooth(textures, index.getModelTextureLocation());
+                });
+            }
+        } catch (LinkageError | RuntimeException ignored) {
+        }
+    }
+
+    private static void keepSmooth(TextureManager textures, ResourceLocation id) {
+        if (id == null) {
+            return;
+        }
+        AbstractTexture texture = textures.getTexture(id);
+        if (texture == null) {
+            return;
+        }
+        texture.setFilter(true, false);
+    }
+
+    /**
+     * Buffer source that records the raw vertex positions of everything
+     * rendered through it; the caller derives robust bounds from the samples.
+     * TaCZ calls back into the global buffer source, so this subclass
+     * replaces it for the duration of one measurement render.
+     */
+    private static final class GunBoundsSource extends MultiBufferSource.BufferSource {
+        private final Map<RenderType, Recorder> recorders = new LinkedHashMap<>();
+        private float[] samples = new float[16384 * 3];
+        private int sampleCount;
+
+        private GunBoundsSource() {
+            super(new BufferBuilder(256), Map.of());
+        }
+
+        @Override
+        public VertexConsumer getBuffer(RenderType renderType) {
+            return recorders.computeIfAbsent(renderType, type -> new Recorder());
+        }
+
+        @Override
+        public void endBatch() {
+        }
+
+        @Override
+        public void endBatch(RenderType renderType) {
+        }
+
+        @Override
+        public void endLastBatch() {
+        }
+
+        private void record(float x, float y, float z) {
+            if (sampleCount * 3 == samples.length) {
+                // Complex guns and attachments must not lose their last vertices.
+                samples = Arrays.copyOf(samples, samples.length * 2);
+            }
+            int offset = sampleCount * 3;
+            samples[offset] = x;
+            samples[offset + 1] = y;
+            samples[offset + 2] = z;
+            sampleCount++;
+        }
+
+        private final class Recorder implements VertexConsumer {
+            private final float[] quad = new float[12];
+            private int vertexCount;
+            private float x, y, z;
+            private int alpha = 255;
+            private boolean visible;
+
+            @Override
+            public VertexConsumer vertex(double x, double y, double z) {
+                this.x = (float) x;
+                this.y = (float) y;
+                this.z = (float) z;
+                return this;
+            }
+
+            @Override
+            public VertexConsumer color(int red, int green, int blue, int alpha) {
+                this.alpha = alpha;
+                return this;
+            }
+
+            @Override
+            public VertexConsumer uv(float u, float v) {
+                return this;
+            }
+
+            @Override
+            public VertexConsumer overlayCoords(int u, int v) {
+                return this;
+            }
+
+            @Override
+            public VertexConsumer uv2(int u, int v) {
+                return this;
+            }
+
+            @Override
+            public VertexConsumer normal(float x, float y, float z) {
+                return this;
+            }
+
+            @Override
+            public void endVertex() {
+                int offset = vertexCount++ * 3;
+                quad[offset] = x;
+                quad[offset + 1] = y;
+                quad[offset + 2] = z;
+                visible |= alpha > 0;
+                if (vertexCount == 4) {
+                    // TaCZ emits EMPTY_VERTEX quads for missing cube faces.
+                    // Their transformed origins are not part of the silhouette.
+                    if (visible && GunIconGeometry.hasProjectedArea(quad)) {
+                        for (int i = 0; i < 12; i += 3) {
+                            record(quad[i], quad[i + 1], quad[i + 2]);
+                        }
+                    }
+                    vertexCount = 0;
+                    visible = false;
+                }
+            }
+
+            @Override
+            public void defaultColor(int red, int green, int blue, int alpha) {
+                this.alpha = alpha;
+            }
+
+            @Override
+            public void unsetDefaultColor() {
+                alpha = 255;
+            }
+        }
+    }
+}

@@ -22,7 +22,7 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class RaidTransitionClient {
-    /** Must stay shorter than the server teleport delay so arrival lands on full black. */
+    /** Fade to full black takeoff; the server teleports only after the client acks it via {@code RaidFadeCompletePacket}. */
     public static final int FADE_OUT_TICKS = 40;
     private static final int FADE_IN_TICKS = 40;
     private static final int TITLE_HOLD_TICKS = 110;
@@ -132,6 +132,10 @@ public final class RaidTransitionClient {
                 if (stageTick >= FADE_OUT_TICKS) {
                     stage = Stage.BLACK;
                     stageTick = 0;
+                    // Tell the server the screen is fully dark: it may now
+                    // teleport the player without the cut being visible.
+                    com.example.examplemod.network.ModNetworking.sendToServer(
+                            new com.example.examplemod.extraction.RaidFadeCompletePacket());
                 }
             }
             case FADING_IN -> {

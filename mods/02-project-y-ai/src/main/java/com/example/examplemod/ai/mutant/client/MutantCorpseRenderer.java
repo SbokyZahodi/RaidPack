@@ -20,7 +20,7 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
      * Settled corpses keep one skinned snapshot instead of re-skinning every
      * visible frame: the server stops publishing once the ragdoll sleeps, so
      * the interpolated frame is bit-identical and skinning would redo the
-     * same 2-38k vertices for nothing. Weak keys release the snapshot with
+     * same vertices for nothing. Weak keys release the snapshot with
      * the entity; moving bodies never enter the cache.
      */
     private static final Map<MutantCorpseEntity, CachedCorpse> SETTLED = new WeakHashMap<>();
@@ -41,16 +41,17 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
         MutantModel model = MutantModel.obtain(entity.getKind());
         float scale = entity.corpseScale();
         var origin = entity.renderOrigin(partial);
+        boolean details = MutantRenderer.distSqr(entity) <= MutantRenderer.LOD_MID_SQR;
         pose.pushPose();
         pose.translate(origin.x, origin.y, origin.z);
         pose.scale(scale, scale, scale);
         float[][] posed = settledSnapshot(entity, model, frame, scale);
         if (posed == null) {
-            // Moving body (or first sighting): full skin this frame.
             model.skinCorpse(frame, scale);
-            model.render(pose, buffers, light, OverlayTexture.NO_OVERLAY);
-        } else {
-            model.renderSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY, posed);
+            model.renderSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY, model.workingPosed(), details);
+        } else if (!model.drawPosed(pose, light, OverlayTexture.NO_OVERLAY, posed,
+                System.identityHashCode(posed), details)) {
+            model.renderSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY, posed, details);
         }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
@@ -77,18 +78,14 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
             if (cached != null && cached.scale == scale && cached.key != null
                     && cached.key.length == key.length && java.util.Arrays.equals(cached.key, key)) {
                 if (cached.posed != null) return cached.posed;
-                // First repeat of the frame: the body just settled. Skin once
-                // more (identical input) and keep the snapshot from now on.
                 model.skinCorpse(frame, scale);
                 cached.posed = model.snapshot();
                 return cached.posed;
             }
-            // Moving body or first sighting: skin this frame, snapshot only
-            // after the frame proves stable by repeating.
             CachedCorpse entry = cached != null ? cached : new CachedCorpse();
             entry.key = key;
             entry.scale = scale;
-            entry.posed = null; // wait for one repeat before snapshotting
+            entry.posed = null;
             SETTLED.put(entity, entry);
             return null;
         }

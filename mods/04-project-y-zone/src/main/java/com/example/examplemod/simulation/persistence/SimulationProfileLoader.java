@@ -57,8 +57,10 @@ public final class SimulationProfileLoader {
         Random random = new Random();
         List<Position> spawns = new ArrayList<>();
         List<GroupSpec> groups = new ArrayList<>();
+        List<String> skippedRaid = new ArrayList<>();
         for (JsonElement element : root.getAsJsonArray("groups")) {
             JsonObject group = element.getAsJsonObject();
+            if (failedChanceRoll(group, random)) { skippedRaid.add(group.get("id").getAsString()); continue; }
             String behavior = group.get("behavior").getAsString(); behaviors.require(behavior);
             long holdTicks = group.has("holdSeconds") ? holdTicks(group.get("holdSeconds").getAsDouble()) : defaultHold;
             Position spawn = randomSpawn(level, boundary, noGo, entry, spawnMinDistance, spawns, random);
@@ -77,10 +79,26 @@ public final class SimulationProfileLoader {
         ResolvedPois resolved = resolvePois(level, root.getAsJsonArray("pois"), boundary, dimension);
         String skippedNote = resolved.skipped().isEmpty() ? ""
                 : " Точки в защищённых зонах пропущены: " + String.join(", ", resolved.skipped());
+        String raidNote = skippedRaid.isEmpty() ? ""
+                : " Группы не выброшены шансом этого рейда: " + String.join(", ", skippedRaid);
         return new Loaded(profile, hash, "Профиль: " + groups.size() + " групп, "
-                + resolved.pois().size() + " точек интереса. Спавны отрядов: " + spawnList + "." + skippedNote);
+                + resolved.pois().size() + " точек интереса. Спавны отрядов: " + spawnList + "." + skippedNote + raidNote);
     }
     private record ResolvedPois(List<Position> pois, List<String> skipped) {}
+    /**
+     * Optional per-raid rarity: {@code spawnChance} (percent, 0..100). Groups that
+     * fail the roll are left out of this raid entirely — they consume no spawn
+     * slot and no population budget. Absent field means always spawn.
+     */
+    private static boolean failedChanceRoll(JsonObject group, Random random) {
+        if (!group.has("spawnChance")) return false;
+        JsonElement element = group.get("spawnChance");
+        double chance = element.getAsDouble();
+        if (!Double.isFinite(chance) || chance < 0 || chance > 100) {
+            throw new IllegalArgumentException("spawnChance must be within 0..100: " + group.get("id").getAsString());
+        }
+        return random.nextDouble() * 100 >= chance;
+    }
     private static ResolvedPois resolvePois(ServerLevel level, JsonArray ids, ZoneRegion boundary, String dimension) {
         if (ids == null || ids.isEmpty()) throw new IllegalArgumentException("Profile needs at least one point of interest");
         Set<String> unique = new LinkedHashSet<>();

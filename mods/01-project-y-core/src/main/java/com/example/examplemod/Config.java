@@ -116,6 +116,17 @@ public class Config
             .comment("Ground lifetime of a surfaced artefact before it decays, in seconds.")
             .defineInRange("artefactLifetimeSec", 1800, 60, 86400);
 
+    private static final ForgeConfigSpec.BooleanValue NATURAL_REGENERATION_ENABLED = BUILDER
+            .comment("Keep vanilla health regeneration from hunger.",
+                    "When false the naturalRegeneration gamerule is forced off at every server start.",
+                    "Medical module healing (medkits, stimulants) is not affected.")
+            .define("naturalRegenerationEnabled", false);
+
+    private static final ForgeConfigSpec.DoubleValue HUNGER_EXHAUSTION_FACTOR = BUILDER
+            .comment("Multiplier applied to hunger exhaustion gains.", 
+                    "1.0 = vanilla pace, 0.35 = hunger lasts roughly three times longer.")
+            .defineInRange("hungerExhaustionFactor", 0.35D, 0.0D, 1.0D);
+
     static final ForgeConfigSpec SPEC = BUILDER.build();
 
     public static boolean logDirtBlock;
@@ -137,6 +148,10 @@ public class Config
     public static double artefactRetickBaseChance;
     public static int artefactMaxPerBlowout;
     public static int artefactLifetimeSec;
+    /** Vanilla food-based health regeneration gate. */
+    public static boolean naturalRegenerationEnabled;
+    /** Multiplier for hunger exhaustion gains (1.0 = vanilla drain pace). */
+    public static double hungerExhaustionFactor;
 
     private static boolean validateItemName(final Object obj)
     {
@@ -184,5 +199,7 @@ public class Config
         artefactRetickBaseChance = Math.min(1.0D, Math.max(0.0D, ARTEFACT_RETICK_BASE_CHANCE.get()));
         artefactMaxPerBlowout = Math.max(1, ARTEFACT_MAX_PER_BLOWOUT.get());
         artefactLifetimeSec = Math.max(1, ARTEFACT_LIFETIME_SEC.get());
+        naturalRegenerationEnabled = NATURAL_REGENERATION_ENABLED.get();
+        hungerExhaustionFactor = Math.min(1.0D, Math.max(0.0D, HUNGER_EXHAUSTION_FACTOR.get()));
     }
 }

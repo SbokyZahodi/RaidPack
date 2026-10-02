@@ -43,8 +43,8 @@ import java.util.UUID;
  * type {@code anomaly} (optionally {@code anomaly_<id>}); an
  * {@code anomaly_zone_<id>} region also exposes its whole footprint. The
  * manager scans levels on a fixed interval and drives each field through its
- * discharge cycle: traps arm with a visible warning (WINDUP) before they
- * strike, auras press continuously and discharge periodically while occupied.
+ * discharge cycle: traps strike on contact, while auras press continuously
+ * and discharge periodically while occupied.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AnomalyManager {
@@ -55,7 +55,7 @@ public final class AnomalyManager {
     private static final int MAX_FIELD_STATES = 1024;
 
     private static final Map<String, AnomalyFieldState> FIELD_STATES = new HashMap<>();
-    /** Light-block positions placed over electra fields, keyed like field states. */
+    /** Current light positions; durable ownership lives in AnomalyLightStore. */
     private static final Map<String, BlockPos> FIELD_LIGHTS = new HashMap<>();
     private static long tickCounter;
     /**
@@ -142,6 +142,10 @@ public final class AnomalyManager {
             instances.addAll(AnomalyZoneSpawner.tickZone(level, zone,
                     AnomalyZoneSpawner.zoneAnomalyType(zone.type())));
         }
+        // Random raid-boundary layout: lazily seeded rotation of spawned
+        // fields (not in the region store), simulated exactly like authored
+        // anomalies and re-rolled in full after every blowout.
+        instances.addAll(AnomalyZoneSpawner.ensureRaidPopulation(level));
         Map<UUID, EnumMap<InfectionType, Integer>> exposures = new HashMap<>();
         for (ZoneRegion zone : zones) {
             AnomalyType type = AnomalyZoneSpawner.zoneAnomalyType(zone.type());
@@ -174,13 +178,6 @@ public final class AnomalyManager {
                 if (FIELD_LIGHTS.containsKey(fieldKey)) {
                     litSeen.add(fieldKey);
                 }
-            } else if (type == AnomalyType.LIGHTER) {
-                // Stalker Burner stays dark at rest: light only builds up on
-                // trigger and flashes on eruption, then dies with the flames.
-                updateZharkaLight(level, fieldKey, instance, state);
-                if (FIELD_LIGHTS.containsKey(fieldKey)) {
-                    litSeen.add(fieldKey);
-                }
             } else if (type == AnomalyType.KISSEL) {
                 // Toxic glow: steady acid light over the pool so it reads at night.
                 updateFieldLight(level, fieldKey, instance, 1.0D, 12);
@@ -196,6 +193,13 @@ public final class AnomalyManager {
             } else {
                 tickTrap(level, instance, state, occupants);
             }
+            if (type == AnomalyType.LIGHTER) {
+                // Light starts on the same scan as the immediate eruption.
+                updateZharkaLight(level, fieldKey, instance, state);
+                if (FIELD_LIGHTS.containsKey(fieldKey)) {
+                    litSeen.add(fieldKey);
+                }
+            }
         }
         FIELD_STATES.keySet().removeIf(key -> !seen.contains(key)
                 && key.startsWith(dimensionId + "\n"));
@@ -205,13 +209,16 @@ public final class AnomalyManager {
         while (lightIt.hasNext()) {
             var entry = lightIt.next();
             if (entry.getKey().startsWith(dimensionId + "\n") && !litSeen.contains(entry.getKey())) {
-                BlockPos pos = entry.getValue();
-                if (level.isLoaded(pos) && level.getBlockState(pos).is(Blocks.LIGHT)) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-                }
                 lightIt.remove();
             }
         }
+        Set<BlockPos> activeLights = new HashSet<>();
+        FIELD_LIGHTS.forEach((key, pos) -> {
+            if (key.startsWith(dimensionId + "\n")) {
+                activeLights.add(pos);
+            }
+        });
+        AnomalyLightStore.get(level).cleanup(level, activeLights);
         if (tickCounter % 600L == 0) {
             FIELD_STATES.entrySet().removeIf(entry ->
                     !seen.contains(entry.getKey()) && entry.getValue().phase() == AnomalyFieldState.Phase.IDLE);
@@ -278,61 +285,48 @@ public final class AnomalyManager {
                                          int lightLevel) {
         BlockPos pos = BlockPos.containing(instance.center().x,
                 instance.region().min().getY() + heightAboveGround, instance.center().z);
+        FIELD_LIGHTS.remove(key);
         if (pos.getY() < level.getMinBuildHeight() + 1 || pos.getY() >= level.getMaxBuildHeight()) {
             return;
         }
+        AnomalyLightStore lights = AnomalyLightStore.get(level);
         if (!level.isLoaded(pos)) {
+            if (lights.owns(pos)) {
+                FIELD_LIGHTS.put(key, pos);
+            }
             return;
         }
         var state = level.getBlockState(pos);
         if (state.isAir()) {
-            level.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lightLevel), 3);
-            forgetMovedLight(level, key, pos);
+            if (!level.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lightLevel), 3)) {
+                return;
+            }
+            lights.remember(pos);
             FIELD_LIGHTS.put(key, pos);
-        } else if (state.is(Blocks.LIGHT)) {
+        } else if (state.is(Blocks.LIGHT) && lights.owns(pos)) {
             if (state.getValue(LightBlock.LEVEL) != lightLevel) {
                 level.setBlock(pos, state.setValue(LightBlock.LEVEL, lightLevel), 3);
             }
-            forgetMovedLight(level, key, pos);
             FIELD_LIGHTS.put(key, pos);
         }
     }
 
     /**
      * Zharka light follows the trap phase: no light at rest (the danger stays
-     * hidden like the S.T.A.L.K.E.R. Burner), a dim build-up glow on windup
-     * and a full flash while the eruption visual is alive (~20 ticks).
+     * hidden like the S.T.A.L.K.E.R. Burner), with a flash while the
+     * eruption visual is alive (~20 ticks).
      */
     private static void updateZharkaLight(ServerLevel level, String key,
                                           AnomalyInstance instance, AnomalyFieldState state) {
         switch (state.phase()) {
-            case WINDUP -> updateFieldLight(level, key, instance, 1.0D, 10);
             case COOLDOWN -> {
                 if (state.timerTicks() > instance.type().cooldownTicks() - 20) {
                     updateFieldLight(level, key, instance, 1.0D, 15);
                 } else {
-                    removeFieldLight(level, key);
+                    FIELD_LIGHTS.remove(key);
                 }
             }
-            default -> removeFieldLight(level, key);
-        }
-    }
-
-    /** Clears a previously placed field light without touching other blocks. */
-    private static void removeFieldLight(ServerLevel level, String key) {
-        BlockPos old = FIELD_LIGHTS.remove(key);
-        if (old != null && level.isLoaded(old)
-                && level.getBlockState(old).is(Blocks.LIGHT)) {
-            level.setBlock(old, Blocks.AIR.defaultBlockState(), 3);
-        }
-    }
-
-    /** Clears a previously placed light if the region moved since. */
-    private static void forgetMovedLight(ServerLevel level, String key, BlockPos pos) {
-        BlockPos old = FIELD_LIGHTS.get(key);
-        if (old != null && !old.equals(pos) && level.isLoaded(old)
-                && level.getBlockState(old).is(Blocks.LIGHT)) {
-            level.setBlock(old, Blocks.AIR.defaultBlockState(), 3);
+            default -> FIELD_LIGHTS.remove(key);
         }
     }
 
@@ -398,31 +392,17 @@ public final class AnomalyManager {
         }
     }
 
-    /** Trap fields: arm with a warning, strike, then cool down. */
+    /** Trap fields: strike on the first occupied scan, then cool down. */
     private static void tickTrap(ServerLevel level, AnomalyInstance instance,
                                  AnomalyFieldState state, List<LivingEntity> occupants) {
-        // Electra strikes instantly on any touch: the whole region arms it, not the inner zone.
+        // Electra strikes on any touch; other traps use their inner zone.
         List<LivingEntity> victims = instance.type() == AnomalyType.ELECTRA
                 ? occupants : victims(instance, occupants);
         switch (state.phase()) {
             case IDLE -> {
                 if (!victims.isEmpty()) {
-                    state.arm(instance.type().windupTicks());
-                    broadcastTrigger(level, instance, instance.center(), true);
-                }
-            }
-            case WINDUP -> {
-                if (victims.isEmpty()) {
-                    state.disarm();
-                } else if (state.tickDown(cooldownStep())) {
-                    List<LivingEntity> stillInside = instance.type() == AnomalyType.ELECTRA
-                            ? occupants : victims(instance, occupants);
-                    if (stillInside.isEmpty()) {
-                        state.disarm();
-                    } else {
-                        discharge(level, instance, stillInside);
-                        state.coolDown(instance.type().cooldownTicks());
-                    }
+                    discharge(level, instance, victims);
+                    state.coolDown(instance.type().cooldownTicks());
                 }
             }
             case COOLDOWN -> {

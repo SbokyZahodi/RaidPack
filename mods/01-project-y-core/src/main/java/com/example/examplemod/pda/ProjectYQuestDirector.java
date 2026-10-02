@@ -767,18 +767,13 @@ public final class ProjectYQuestDirector {
                     // raid-end cleanup, like any other corpse.
                 } else {
                     // The body may expire (lifetime/cap) before the loot is
-                    // taken: keep the quest completable-again on the next raid
-                    // by warning the player instead of stranding the objective.
+                    // taken: reset the progress so the quest becomes
+                    // completable again on the next raid (a new body spawns).
                     if (readEntityIds(data).stream()
                             .noneMatch(id -> findEntity(player.getServer(), id) != null)) {
                         if (data.getInt(PROGRESS_KEY) != 0) {
                             data.putInt(PROGRESS_KEY, 0);
                             changed = true;
-                        }
-                        if (player.serverLevel().getGameTime() % 100L == 0L) {
-                            ProjectYNotifications.notify(player,
-                                    "Тело пропало до того, как вы забрали контейнер. "
-                                            + "Задание можно отменить: /projecty pda task abandon.");
                         }
                     }
                 }

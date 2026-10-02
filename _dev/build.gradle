@@ -46,10 +46,18 @@ sourceSets {
     test {
         java.srcDirs = ['../mods/01-project-y-core/src/test/java', '../mods/04-project-y-zone/src/test/java',
                         '../mods/02-project-y-ai/src/test/java', '../mods/05-project-y-content/src/test/java',
-                        '../mods/08-project-y-builder/src/test/java']
+                        '../mods/08-project-y-builder/src/test/java', '../mods/09-project-y-anomalies/src/test/java']
         resources.srcDirs = ['../mods/01-project-y-core/src/test/resources']
     }
 }
+
+tasks.register('anomalyLightTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.anomalies.AnomalyLightStoreTest'
+}
+
+tasks.named('check').configure { dependsOn tasks.named('anomalyLightTest') }
 
 tasks.register('simulationTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -61,10 +69,25 @@ tasks.register('rankTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.ai.SquadRankTest'
 }
+tasks.register('awarenessTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.awareness.AwarenessTimingTest'
+}
+tasks.register('coverSearchTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.tactics.CoverSearchTest'
+}
 tasks.register('corpseTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.ai.corpse.CorpseRigTest'
+}
+tasks.register('mutantMeshTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.mutant.MutantMeshOptTest'
 }
 tasks.register('sortTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -81,11 +104,24 @@ tasks.register('offerEconomyTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.pda.OfferEconomyTest'
 }
-tasks.named('check').configure { dependsOn tasks.named('corpseTest') }
+tasks.register('combatImpactTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.combat.CombatImpactTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('corpseTest'), tasks.named('mutantMeshTest') }
 tasks.named('check').configure { dependsOn tasks.named('simulationTest'), tasks.named('rankTest') }
+tasks.named('check').configure { dependsOn tasks.named('awarenessTest'), tasks.named('coverSearchTest') }
 tasks.named('check').configure { dependsOn tasks.named('sortTest') }
+tasks.register('gunIconGeometryTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.compat.tacz.GunIconGeometryTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('gunIconGeometryTest') }
 tasks.named('check').configure { dependsOn tasks.named('tradeLootTest') }
 tasks.named('check').configure { dependsOn tasks.named('offerEconomyTest') }
+tasks.named('check').configure { dependsOn tasks.named('combatImpactTest') }
 
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 minecraft {
@@ -302,8 +338,14 @@ dependencies {
 //
 // Forge's early loading window renders before mod coremods are discovered, so
 // no coremod can touch it. This tiny agent applies load-time ASM patches to
-// fmlearlydisplay instead: it drops the anvil icon and adds a
-// "PROJECT Y // THE ZONE" inscription. Every branch fails open to vanilla.
+// fmlearlydisplay instead: it empties the anvil renderer and weaves a
+// two-line "PROJECT Y" inscription into the log-message renderer. The patch
+// references only Forge's own early-display classes: at runtime
+// RenderElement lives in Forge's module classloader, which cannot see the
+// agent jar, so an external brand helper there would crash the game.
+// The transformer (and its bundled ASM) loads in an isolated child loader,
+// keeping org.objectweb.asm out of the application loader where ForgeWrapper
+// defines it as a JPMS module. Every branch fails open to vanilla.
 // ---------------------------------------------------------------------------
 configurations {
     earlyAgentBundle
@@ -358,8 +400,20 @@ tasks.register('earlyAgentTest', JavaExec) {
     mainClass = 'com.projecty.earlyagent.test.EarlyAgentSelfTest'
 }
 
+// The agent jar doubles as its own -javaagent for this probe: premain must
+// run, yet the bundled ASM must stay invisible to the application loader.
+// The probe classpath is the bare test-classes output on purpose: any ASM
+// jar there would make the invisibility check meaningless.
+tasks.register('earlyAgentIsolationTest', JavaExec) {
+    dependsOn 'earlyAgentJar', 'compileEarlyAgentTestJava'
+    classpath = sourceSets.earlyAgentTest.output
+    mainClass = 'com.projecty.earlyagent.test.EarlyAgentIsolationProbe'
+    jvmArgs = ['-javaagent:' + tasks.named('earlyAgentJar').get().archiveFile.get().asFile.absolutePath]
+}
+
 tasks.named('assemble').configure { dependsOn 'earlyAgentJar' }
 tasks.named('check').configure { dependsOn 'earlyAgentTest' }
+tasks.named('check').configure { dependsOn 'earlyAgentIsolationTest' }
 
 // This block of code expands all declared replace properties in the specified resource targets.
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.

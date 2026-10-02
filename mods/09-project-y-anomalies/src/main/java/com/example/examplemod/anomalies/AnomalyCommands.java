@@ -6,15 +6,19 @@ import com.example.examplemod.region.ZoneRegionStore;
 import com.example.examplemod.region.ZoneRegionSync;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -50,6 +54,15 @@ public final class AnomalyCommands {
                         .then(Commands.literal("here").executes(AnomalyCommands::here))
                         .then(Commands.literal("phase").executes(AnomalyCommands::phase))
                         .then(Commands.literal("wand").executes(AnomalyCommands::wand))
+                        .then(Commands.literal("lights")
+                                .then(Commands.literal("scan")
+                                        .executes(context -> scanLights(context, 16))
+                                        .then(Commands.argument("radius", IntegerArgumentType.integer(1, 32))
+                                                .executes(context -> scanLights(context,
+                                                        IntegerArgumentType.getInteger(context, "radius")))))
+                                .then(Commands.literal("remove")
+                                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                                .executes(AnomalyCommands::removeLegacyLight))))
                         .then(Commands.literal("set")
                                 .then(Commands.argument("type", StringArgumentType.word())
                                         .suggests(TYPE_SUGGESTIONS)
@@ -59,6 +72,57 @@ public final class AnomalyCommands {
                                         .suggests(TYPE_SUGGESTIONS)
                                         .executes(AnomalyCommands::spawn)))
                         .then(Commands.literal("remove").executes(AnomalyCommands::remove))));
+    }
+
+    private static int scanLights(CommandContext<CommandSourceStack> context, int radius)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        var level = player.serverLevel();
+        var lights = AnomalyLightStore.get(level);
+        BlockPos center = player.blockPosition();
+        List<String> found = new ArrayList<>();
+        int count = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -radius, -radius),
+                center.offset(radius, radius, radius))) {
+            if (!level.isLoaded(pos) || lights.owns(pos)) {
+                continue;
+            }
+            var state = level.getBlockState(pos);
+            if (state.is(Blocks.LIGHT)) {
+                count++;
+                if (found.size() < 16) {
+                    found.add(pos.getX() + " " + pos.getY() + " " + pos.getZ()
+                            + " (свет " + state.getValue(LightBlock.LEVEL) + ")");
+                }
+            }
+        }
+        final int total = count;
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Неучтённых блоков света: " + total + ". " + String.join("; ", found)
+                        + ". Это могут быть старые аномалии или освещение карты. "
+                        + "Точечное удаление: /projecty anomaly lights remove <x> <y> <z>"), false);
+        return count;
+    }
+
+    private static int removeLegacyLight(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var level = context.getSource().getLevel();
+        BlockPos pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
+        var state = level.getBlockState(pos);
+        if (!state.is(Blocks.LIGHT) || AnomalyLightStore.get(level).owns(pos)) {
+            context.getSource().sendFailure(Component.literal(
+                    "Здесь нет неучтённого блока света. Источники действующих аномалий защищены."));
+            return 0;
+        }
+        var replacement = state.getValue(LightBlock.WATERLOGGED)
+                ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
+        if (!level.setBlock(pos, replacement, 3)) {
+            return 0;
+        }
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Неучтённый блок света удалён: "
+                        + pos.getX() + " " + pos.getY() + " " + pos.getZ()), true);
+        return 1;
     }
 
     private static int wand(CommandContext<CommandSourceStack> context)

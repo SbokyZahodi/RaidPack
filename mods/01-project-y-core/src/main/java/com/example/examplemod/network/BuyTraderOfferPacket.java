@@ -8,8 +8,6 @@ import com.example.examplemod.trade.ProjectYTradeCatalog;
 import com.example.examplemod.trade.TraderTrade;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -18,7 +16,7 @@ import java.util.function.Supplier;
 /**
  * Client purchase request. The server is the source of truth: it re-checks
  * trader proximity, reputation, balance and item availability, then charges
- * roubles, hands over the stack and plays the trade sound for nearby players.
+ * roubles, hands over the stack and notifies the buyer.
  */
 public record BuyTraderOfferPacket(String traderId, String offerId) {
     private static final int MAX_ID_LENGTH = 64;
@@ -76,8 +74,6 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
         if (!remainder.isEmpty()) {
             player.drop(remainder, false);
         }
-        player.serverLevel().playSound(null, player.blockPosition(),
-                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8F, 1.0F);
         ProjectYNotifications.notify(player, "Куплено: " + stack.getHoverName().getString()
                 + " — " + offer.price() + " ₽.");
         ModNetworking.sendToPlayer(player, new SyncTraderPacket(traderId, reputation,
@@ -85,8 +81,6 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
     }
 
     private static void deny(ServerPlayer player, String reason) {
-        player.serverLevel().playSound(null, player.blockPosition(),
-                SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.8F, 1.0F);
         ProjectYNotifications.notify(player, reason);
     }
 }

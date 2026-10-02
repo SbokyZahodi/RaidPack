@@ -37,5 +37,14 @@ public final class MedicalBalanceTest {
                 || MedicalBalance.SCI_MEDKIT_RADIATION_CURE <= MedicalBalance.ARMY_MEDKIT_RADIATION_CURE) {
             throw new AssertionError("medkit tiers must strictly increase radiation cure: field < army < scientific");
         }
+        // Med cocktail: faster channel than the bandage, heal delivered as
+        // a timed regeneration pulse with positive duration and amplifier.
+        if (MedicalBalance.MED_COCKTAIL_USE_TICKS >= MedicalBalance.BANDAGE_USE_TICKS) {
+            throw new AssertionError("med cocktail must channel faster than a bandage");
+        }
+        if (MedicalBalance.MED_COCKTAIL_REGEN_TICKS <= 0
+                || MedicalBalance.MED_COCKTAIL_REGEN_AMPLIFIER < 0) {
+            throw new AssertionError("med cocktail regeneration pulse must be a positive effect");
+        }
     }
 }

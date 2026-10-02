@@ -13,7 +13,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/projecty_mutants/models'
 OUT = ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse'
-
+LOCKED = {
+    'flesh': {11, 13, 14},
+}
 
 def convert(path):
     stream = io.BytesIO(gzip.decompress(path.read_bytes()))
@@ -98,9 +100,12 @@ def convert(path):
         bounds = np.array(points[i]) if active[i] else np.zeros((1, 3))
         low, high = bounds.min(axis=0), bounds.max(axis=0)
         half = np.maximum((high - low) * .5, .012)
-        bones.append(dict(parent=parents[i], position=idle[i, :3].tolist(),
-                          rotation=idle[i, 3:].tolist(), center=((low + high) * .5).tolist(),
-                          half=half.tolist(), active=active[i]))
+        bone = dict(parent=parents[i], position=idle[i, :3].tolist(),
+                    rotation=idle[i, 3:].tolist(), center=((low + high) * .5).tolist(),
+                    half=half.tolist(), active=active[i])
+        if i in LOCKED.get(path.stem, ()):
+            bone['limit'] = [0.0, 0.0, 0.0]
+        bones.append(bone)
     result = dict(minY=min_y, height=max_y-min_y, bones=bones)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / (path.stem + '.json')).write_text(json.dumps(result, separators=(',', ':')) + '\n')

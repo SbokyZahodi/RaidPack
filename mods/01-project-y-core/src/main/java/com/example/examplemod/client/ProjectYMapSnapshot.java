@@ -5,6 +5,7 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import net.minecraft.FileUtil;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -23,6 +24,8 @@ import java.util.stream.Stream;
 /** Creates a character save by copying the map payload from the base world. */
 public final class ProjectYMapSnapshot {
     public static final String BASE_WORLD_ID = ProjectYCharacterSpawn.BASE_WORLD_ID;
+    /** Instance-level folder that is hidden from the world list and safe from deletion. */
+    public static final String BASE_WORLD_DIRECTORY = "projecty";
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Set<String> ROOT_FILES = Set.of(
@@ -39,6 +42,18 @@ public final class ProjectYMapSnapshot {
     }
 
     /**
+     * The base map lives outside {@code saves} inside the instance folder so the
+     * vanilla world list cannot delete it. Older fallback: {@code saves}.
+     */
+    public static Path baseWorldSource(Path saves, String baseWorldId) {
+        Path external = FMLPaths.GAMEDIR.get().resolve(BASE_WORLD_DIRECTORY).resolve(baseWorldId);
+        if (Files.isRegularFile(external.resolve("level.dat"))) {
+            return external;
+        }
+        return saves.resolve(baseWorldId);
+    }
+
+    /**
      * Reads the base world's generation settings and copies its map files off
      * the client thread. The returned world is ready for WorldOpenFlows.
      */
@@ -48,7 +63,11 @@ public final class ProjectYMapSnapshot {
 
     private static PreparedWorld prepare(Minecraft minecraft, String characterName) {
         Path saves = minecraft.getLevelSource().getBaseDir();
-        Path source = saves.resolve(BASE_WORLD_ID);
+        Path source = baseWorldSource(saves, BASE_WORLD_ID);
+        Path baseDirectory = source.getParent();
+        boolean externalBase = !baseDirectory.equals(saves);
+        LevelStorageSource baseSource = externalBase ? LevelStorageSource.createDefault(baseDirectory)
+                : minecraft.getLevelSource();
         if (!Files.isDirectory(source) || !Files.isRegularFile(source.resolve("level.dat"))) {
             throw new IllegalStateException("Не найден базовый мир: " + source);
         }
@@ -69,7 +88,7 @@ public final class ProjectYMapSnapshot {
         boolean targetCreated = false;
         try {
             Pair<LevelSettings, WorldCreationContext> sourceData;
-            try (LevelStorageSource.LevelStorageAccess access = minecraft.getLevelSource().createAccess(BASE_WORLD_ID)) {
+            try (LevelStorageSource.LevelStorageAccess access = baseSource.createAccess(BASE_WORLD_ID)) {
                 sourceData = minecraft.createWorldOpenFlows().recreateWorldData(access);
             }
 
@@ -79,6 +98,7 @@ public final class ProjectYMapSnapshot {
             copyMapPayload(source, target);
             Files.createFile(target.resolve(ProjectYCharacterSpawn.MARKER_FILE));
             Files.createFile(target.resolve(ProjectYCharacterSpawn.CHARACTER_WORLD_MARKER_FILE));
+            Files.createFile(target.resolve(ProjectYCharacterSpawn.KIT_PENDING_FILE));
             LOGGER.info("Created character map copy {} from {}", targetId, BASE_WORLD_ID);
             return new PreparedWorld(targetId, settings, sourceData.getSecond());
         } catch (Exception exception) {

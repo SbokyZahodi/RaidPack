@@ -78,6 +78,7 @@
       "template": "mutant_pseudogigant",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.05,
+      "spawnChance": 5,
       "size": 1
     },
     {
@@ -85,6 +86,7 @@
       "template": "mutant_chimera",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.07,
+      "spawnChance": 5,
       "size": 1
     }
   ]

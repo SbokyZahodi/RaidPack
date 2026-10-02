@@ -5,6 +5,7 @@ import com.example.examplemod.ai.RaidSquadDirector;
 import com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.example.examplemod.ai.mutant.MutantEntity;
 import com.tacz.guns.api.event.common.GunFireEvent;
+import com.tacz.guns.api.event.server.AmmoHitBlockEvent;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -33,64 +34,36 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
- * Combat awareness for TACZ raid NPCs: gunshots, screams of the wounded and
- * deaths propagate through the zone as "noise" that nearby NPCs react to.
+ * Combat awareness for TACZ raid NPCs: gunshots, nearby impacts, screams of
+ * the wounded and deaths propagate through the zone as noise.
  *
- * <p>TACZ NPCs already see enemies within their follow range and retaliate
- * when personally hurt, and {@code AlertAlliesGoal} copies targets only from
- * allies within 24 blocks. This module covers the missing gap: a fight that
- * starts far away or out of sight. NPC reactions:</p>
- * <ul>
- *   <li>within follow range with line of sight — immediately join the fight
- *       (standard TACZ combat takes over);</li>
- *   <li>otherwise — investigation: the NPC suspends roaming and walks short
- *       hops toward the last known noise position, looking around, then
- *       returns to its route. {@link TaczSimulationAdapter#move} yields
- *       steering to this module while an investigation is running.</li>
- * </ul>
- *
- * <p>Server-thread only, raid-scoped: bound by the raid lifecycle, inert
- * outside it. Noise sources: player and NPC gunshots ({@link GunFireEvent}),
- * any raid NPC being hurt and any raid NPC death with a known attacker.
- * NPCs never react to non-hostile threats and never react while already
- * in combat.</p>
+ * <p>Close shots flinch immediately (look + stop).</p>
+ * Movement toward the sound waits a distance-scaled beat, then investigates
+ * with sidestep hops and a short search circle before returning to the route
+ * still alert.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class CombatAwareness {
-    /** Everything that hears the shot knows roughly where it came from. */
-    public static final double GUNSHOT_RADIUS = 96.0;
-    /** Wounded ally scream / suppressed nearby fight. */
+    public static final double GUNSHOT_RADIUS = 160.0;
     public static final double HURT_RADIUS = 64.0;
-    /** A death is loud: nearby groups learn that this area is lost. */
     public static final double DEATH_RADIUS = 80.0;
-    /** Noise ignores mostly-flat vertical offsets but not cliffs and floors. */
     public static final double VERTICAL_RADIUS = 24.0;
-    /** Investigation lasts 10 seconds before the NPC returns to its route. */
-    private static final long INVESTIGATE_TICKS = 200;
-    /** Distance at which the NPC considers the noise point reached. */
     private static final double ARRIVED_SQR = 8 * 8;
-    /** Investigation hop length, mirroring the roaming movement hop. */
-    private static final double MOVE_HOP = 8.0;
     private static final int MAX_PENDING = 256;
     private static final Random RANDOM = new Random();
 
     private record Alert(UUID npcId, UUID threatId, Vec3 noise, long dueTick) {}
-    private record Investigation(Vec3 noise, long untilTick, long nextHopTick) {}
+    private record Investigation(Vec3 noise, long untilTick, long nextHopTick, int searchLeft) {}
 
     private static ServerLevel level;
     private static Predicate<BlockPos> restricted;
     private static final Map<UUID, Alert> pending = new LinkedHashMap<>();
     private static final Map<UUID, Investigation> investigating = new HashMap<>();
-    /**
-     * Blowout hold, driven by the zone blowout director: while the emission
-     * runs, NPCs hunker down instead of chasing distant noise. Ongoing fights
-     * keep their targets; only NEW investigations are suppressed.
-     */
+    private static final Map<UUID, Long> alertUntil = new HashMap<>();
     private static volatile boolean blowoutHold;
 
     private CombatAwareness() {}
 
-    /** Called by the blowout director; fails open to normal behaviour. */
     public static void setBlowoutHold(boolean active) {
         blowoutHold = active;
         if (active) {
@@ -98,28 +71,38 @@ public final class CombatAwareness {
         }
     }
 
-    /** Activates awareness for the raid level; the predicate marks protected ground. */
     public static void bind(ServerLevel raidLevel, Predicate<BlockPos> restrictedGround) {
         level = raidLevel;
         restricted = restrictedGround;
         pending.clear();
         investigating.clear();
+        alertUntil.clear();
     }
 
-    /** Releases the raid level; all pending alerts and investigations are dropped. */
     public static void unbind() {
         level = null;
         restricted = null;
         pending.clear();
         investigating.clear();
+        alertUntil.clear();
     }
 
-    /** True while the NPC is investigating a noise instead of following its route. */
     public static boolean isInvestigating(Mob mob) {
-        return mob != null && investigating.containsKey(mob.getUUID());
+        return mob != null && (investigating.containsKey(mob.getUUID()) || pending.containsKey(mob.getUUID()));
     }
 
-    /** Active noise of a player or NPC gunshot; the shooter is the threat. */
+    public static boolean isAlert(Mob mob) {
+        if (mob == null || level == null) {
+            return false;
+        }
+        Long until = alertUntil.get(mob.getUUID());
+        return until != null && level.getGameTime() < until;
+    }
+
+    public static boolean isRestricted(BlockPos position) {
+        return position != null && restricted != null && restricted.test(position);
+    }
+
     @SubscribeEvent
     public static void onGunFire(GunFireEvent event) {
         if (event.getLogicalSide() != LogicalSide.SERVER || event.getShooter() == null
@@ -129,7 +112,19 @@ public final class CombatAwareness {
         broadcast(event.getShooter(), event.getShooter().position(), GUNSHOT_RADIUS, null);
     }
 
-    /** A raid NPC crying out in pain reveals the direction of its attacker. */
+    @SubscribeEvent
+    public static void onAmmoHitBlock(AmmoHitBlockEvent event) {
+        if (event.getLevel() == null || event.getLevel().isClientSide || event.getAmmo() == null
+                || event.getHitResult() == null) {
+            return;
+        }
+        Entity owner = event.getAmmo().getOwner();
+        if (!(owner instanceof LivingEntity shooter) || !shooter.isAlive()) {
+            return;
+        }
+        broadcast(shooter, event.getHitResult().getLocation(), AwarenessTiming.IMPACT_RADIUS, null);
+    }
+
     @SubscribeEvent
     public static void onNpcHurt(LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Mob victim) || victim.level().isClientSide) return;
@@ -137,7 +132,6 @@ public final class CombatAwareness {
         broadcast(attacker, victim.position(), HURT_RADIUS, victim);
     }
 
-    /** A killed raid NPC passes its last known position to everyone nearby. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onNpcDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof Mob victim) || victim.level().isClientSide) return;
@@ -145,11 +139,6 @@ public final class CombatAwareness {
         broadcast(attacker, victim.position(), DEATH_RADIUS, victim);
     }
 
-    /**
-     * Schedules reactions for every raid NPC within earshot of the noise.
-     * Squadmates of the victim react fastest; other groups take a moment to
-     * realize where the sound came from.
-     */
     private static void broadcast(LivingEntity threat, Vec3 noise, double radius, Mob context) {
         if (blowoutHold) {
             return;
@@ -158,28 +147,10 @@ public final class CombatAwareness {
         if (current == null || current != threat.level() || current.isClientSide || !threat.isAlive()) return;
         UUID threatId = threat.getUUID();
         UUID contextGroup = context != null ? groupOf(context) : null;
-        for (AutoGunOperator npc : current.getEntitiesOfClass(AutoGunOperator.class, box(noise, radius),
-                CombatAwareness::isRaidNpc)) {
-            if (npc == threat || !npc.isAlive()) continue;
-            if (npc.getTarget() != null) continue; // Already fighting; TACZ owns it.
-            if (!npc.isOpposedTo(threat)) continue; // Friendly shots do not cause panic.
-            UUID npcGroup = groupOf(npc);
-            boolean squadmate = contextGroup != null && contextGroup.equals(npcGroup);
-            long due = current.getGameTime() + (squadmate ? 5 + RANDOM.nextInt(10) : 15 + RANDOM.nextInt(30));
-            pending.put(npc.getUUID(), new Alert(npc.getUUID(), threatId, noise, due));
-        }
-        // Simulation mutants share the protocol with their own perception: a
-        // fight nearby draws packs to the noise, both to help packmates and to
-        // scavenge other groups' battles.
-        for (MutantEntity mutant : current.getEntitiesOfClass(MutantEntity.class, box(noise, radius),
-                CombatAwareness::isSimulationMutant)) {
-            if (mutant == threat || !mutant.isAlive()) continue;
-            if (mutant.getTarget() != null) continue; // Already busy with its own fight.
-            UUID mutantGroup = groupOf(mutant);
-            boolean packmate = contextGroup != null && contextGroup.equals(mutantGroup);
-            long due = current.getGameTime() + (packmate ? 5 + RANDOM.nextInt(10) : 15 + RANDOM.nextInt(30));
-            pending.put(mutant.getUUID(), new Alert(mutant.getUUID(), threatId, noise, due));
-        }
+        hear(current.getEntitiesOfClass(AutoGunOperator.class, box(noise, radius), CombatAwareness::isRaidNpc),
+                threat, threatId, noise, contextGroup, current.getGameTime());
+        hear(current.getEntitiesOfClass(MutantEntity.class, box(noise, radius), CombatAwareness::isSimulationMutant),
+                threat, threatId, noise, contextGroup, current.getGameTime());
         while (pending.size() > MAX_PENDING) {
             Iterator<UUID> oldest = pending.keySet().iterator();
             oldest.next();
@@ -187,14 +158,51 @@ public final class CombatAwareness {
         }
     }
 
-    /** Only raid-simulation mutants answer noise; hand-summoned beasts stay vanilla. */
+    private static void hear(Iterable<? extends Mob> listeners, LivingEntity threat, UUID threatId,
+                             Vec3 noise, UUID contextGroup, long now) {
+        for (Mob npc : listeners) {
+            if (npc == threat || !npc.isAlive()) continue;
+            if (npc.getTarget() != null) continue;
+            if (npc instanceof AutoGunOperator operator && !operator.isOpposedTo(threat)) continue;
+            Investigation running = investigating.get(npc.getUUID());
+            if (running != null) {
+                // Automatic fire must keep the search alive without cancelling
+                // its current path on every round.
+                investigating.put(npc.getUUID(), new Investigation(noise,
+                        Math.max(running.untilTick(), now + AwarenessTiming.investigationTicks(
+                                Math.sqrt(npc.distanceToSqr(noise)))), now, running.searchLeft()));
+                continue;
+            }
+            Alert existing = pending.get(npc.getUUID());
+            if (existing != null) {
+                // Keep the first response deadline during a burst. Refresh the
+                // source position as the shooter moves.
+                pending.put(npc.getUUID(), new Alert(npc.getUUID(), threatId, noise, existing.dueTick()));
+                continue;
+            }
+            flinch(npc, noise);
+            UUID npcGroup = groupOf(npc);
+            boolean squadmate = contextGroup != null && contextGroup.equals(npcGroup);
+            int delay = AwarenessTiming.movementDelayTicks(Math.sqrt(npc.distanceToSqr(noise)),
+                    squadmate, RANDOM.nextInt(64));
+            pending.put(npc.getUUID(), new Alert(npc.getUUID(), threatId, noise, now + delay));
+        }
+    }
+
+    private static void flinch(Mob npc, Vec3 noise) {
+        npc.getLookControl().setLookAt(noise.x, noise.y + 1.5, noise.z);
+        if (npc.distanceToSqr(noise) <= 32 * 32) {
+            npc.getNavigation().stop();
+        }
+    }
+
     private static boolean isSimulationMutant(MutantEntity mutant) {
         return mutant.isAlive() && mutant.getTags().contains(TaczSimulationAdapter.TAG);
     }
 
     private static boolean isRaidNpc(AutoGunOperator npc) {
         return npc.isAlive() && (npc.getTags().contains(TaczSimulationAdapter.TAG)
-                || npc.getTags().contains(RaidSquadDirector.ENTITY_TAG));
+                || RaidSquadDirector.usesCorpseLoot(npc));
     }
 
     private static UUID groupOf(Mob npc) {
@@ -221,6 +229,7 @@ public final class CombatAwareness {
         if (event.phase != TickEvent.Phase.END || level == null) return;
         processAlerts();
         tickInvestigations();
+        tickFlinch();
     }
 
     @SubscribeEvent
@@ -246,15 +255,15 @@ public final class CombatAwareness {
         if (threat == null || npc.getTarget() != null) return;
         if (npc.getLastHurtByMob() != null && npc.tickCount - npc.getLastHurtByMobTimestamp() < 200) return;
         if (npc instanceof AutoGunOperator operator && !operator.isOpposedTo(threat)) return;
-        // Mutants charge anything that made the noise: their target selector
-        // is player-only, so setTarget is what lets packs defend themselves.
         double followRange = npc.getAttributeValue(Attributes.FOLLOW_RANGE);
         if (npc.distanceTo(threat) <= followRange && npc.getSensing().hasLineOfSight(threat)) {
-            npc.setTarget(threat); // Sees the threat up close: join the fight.
+            npc.setTarget(threat);
             return;
         }
         investigating.put(npc.getUUID(), new Investigation(alert.noise(),
-                current.getGameTime() + INVESTIGATE_TICKS, current.getGameTime()));
+                current.getGameTime() + AwarenessTiming.investigationTicks(
+                        Math.sqrt(npc.distanceToSqr(alert.noise()))), current.getGameTime(),
+                AwarenessTiming.SEARCH_HOPS));
     }
 
     private static void tickInvestigations() {
@@ -270,36 +279,50 @@ public final class CombatAwareness {
             Investigation state = entry.getValue();
             if (now >= state.untilTick() || mob.getTarget() != null
                     || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) {
-                iterator.remove(); // Gave up, joined the fight, or was ambushed.
-                continue;
-            }
-            if (mob.distanceToSqr(state.noise()) < ARRIVED_SQR) {
-                iterator.remove(); // At the noise point: look around, then resume the route.
-                mob.getNavigation().stop();
-                mob.getLookControl().setLookAt(state.noise().x, state.noise().y + 1.5, state.noise().z);
+                if (mob.getTarget() == null) {
+                    alertUntil.put(mob.getUUID(), now + AwarenessTiming.ALERT_TICKS);
+                }
+                iterator.remove();
                 continue;
             }
             if (now < state.nextHopTick()) continue;
-            entry.setValue(new Investigation(state.noise(), state.untilTick(), now + 20));
-            hopToward(mob, state.noise());
+            if (mob.distanceToSqr(state.noise()) < ARRIVED_SQR) {
+                if (state.searchLeft() <= 0) {
+                    mob.getNavigation().stop();
+                    mob.getLookControl().setLookAt(state.noise().x, state.noise().y + 1.5, state.noise().z);
+                    alertUntil.put(mob.getUUID(), now + AwarenessTiming.ALERT_TICKS);
+                    iterator.remove();
+                    continue;
+                }
+                double[] around = AwarenessTiming.searchHop(state.noise().x, state.noise().z,
+                        AwarenessTiming.SEARCH_HOPS - state.searchLeft(), AwarenessTiming.SEARCH_RADIUS);
+                hopToward(mob, new Vec3(around[0], state.noise().y, around[1]), 0);
+                entry.setValue(new Investigation(state.noise(),
+                        Math.max(state.untilTick(), now + 80), now + 25, state.searchLeft() - 1));
+                continue;
+            }
+            double side = RANDOM.nextDouble() * 6.0 - 3.0;
+            hopToward(mob, state.noise(), side);
+            entry.setValue(new Investigation(state.noise(), state.untilTick(), now + 20, state.searchLeft()));
         }
     }
 
-    /** Short navigation hop toward the noise; the mob walks, it never teleports. */
-    private static void hopToward(Mob mob, Vec3 noise) {
-        Vec3 delta = new Vec3(noise.x - mob.getX(), 0, noise.z - mob.getZ());
-        double length = delta.length();
-        if (length < 1) return;
-        if (length > MOVE_HOP) delta = delta.scale(MOVE_HOP / length);
-        Vec3 hop = mob.position().add(delta);
-        BlockPos column = BlockPos.containing(hop.x, mob.getY(), hop.z);
+    private static void tickFlinch() {
+        long now = level.getGameTime();
+        alertUntil.entrySet().removeIf(entry -> now >= entry.getValue());
+    }
+
+    private static void hopToward(Mob mob, Vec3 dest, double side) {
+        double[] xz = AwarenessTiming.hop(mob.getX(), mob.getZ(), dest.x, dest.z,
+                AwarenessTiming.MOVE_HOP, side);
+        BlockPos column = BlockPos.containing(xz[0], mob.getY(), xz[1]);
         if (restricted != null && restricted.test(column)) {
-            mob.getNavigation().stop(); // The noise came from protected ground.
+            mob.getNavigation().stop();
             return;
         }
         if (!level.hasChunk(column.getX() >> 4, column.getZ() >> 4)) return;
         int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
-        mob.getNavigation().moveTo(hop.x, ground, hop.z, 1.0);
-        mob.getLookControl().setLookAt(noise.x, noise.y + 1.5, noise.z);
+        mob.getNavigation().moveTo(xz[0], ground, xz[1], 1.15);
+        mob.getLookControl().setLookAt(dest.x, dest.y + 1.5, dest.z);
     }
 }

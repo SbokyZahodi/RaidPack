@@ -64,8 +64,9 @@ public final class RaidCrateLoot {
 
     /** Medicine chance for generic crates: bandage 60%, medkit 25%, army 12%, sci 3%. */
     private static final double MEDS_CHANCE = 0.15D;
-    private static final double MEDS_BANDAGE = 0.60D;
-    private static final double MEDS_MEDKIT = 0.85D;
+    private static final double MEDS_BANDAGE = 0.55D;
+    private static final double MEDS_COCKTAIL = 0.75D;
+    private static final double MEDS_MEDKIT = 0.88D;
     private static final double MEDS_ARMY = 0.97D;
 
     /** Random TaCZ ammo chance for generic crates (10-36 rounds). */
@@ -507,6 +508,9 @@ public final class RaidCrateLoot {
         double roll = random.nextDouble();
         if (roll < MEDS_BANDAGE) {
             return new ItemStack(MedicalContent.BANDAGE.get(), 1 + random.nextInt(2));
+        }
+        if (roll < MEDS_COCKTAIL) {
+            return new ItemStack(MedicalContent.MED_COCKTAIL.get());
         }
         if (roll < MEDS_MEDKIT) {
             return new ItemStack(MedicalContent.MEDKIT.get());

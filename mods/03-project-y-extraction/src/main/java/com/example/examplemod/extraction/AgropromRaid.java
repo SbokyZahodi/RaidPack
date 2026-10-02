@@ -93,12 +93,11 @@ public final class AgropromRaid {
     private static final long RAID_DURATION_TICKS = 15L * 60L * 20L;
     private static final long EXTRACTION_CHANNEL_TICKS = 8L * 20L;
     /**
-     * Server-side deploy delay: the client fades to black in
-     * {@code RaidTransitionClient.FADE_OUT_TICKS} (2 seconds), the teleport
-     * lands half a second later on a fully dark screen, hiding the cut.
-     * Raid rules stay suspended until the reveal.
+     * Safety timeout for the client blackout confirmation: if the ack never
+     * arrives (lag, reordered packets), the deploy proceeds anyway so the
+     * player never gets stuck on a black screen.
      */
-    private static final long DEPLOY_FADE_TICKS = 50L;
+    private static final long FADE_ACK_TIMEOUT_TICKS = 100L;
     /**
      * Black hold after the teleport before the screen fades back in: gives
      * the client time to load the chunks around the entry point, so the
@@ -184,9 +183,7 @@ public final class AgropromRaid {
         CompoundTag data = player.getPersistentData();
         data.putBoolean(KEY_ACTIVE, true);
         data.putString(KEY_RAID_ID, RAID_ID);
-        long teleportTick = level.getGameTime() + DEPLOY_FADE_TICKS;
-        long arrivedTick = teleportTick + ARRIVE_DELAY_TICKS;
-        data.putLong(KEY_DEADLINE, arrivedTick + RAID_DURATION_TICKS);
+        long fadeTimeoutTick = level.getGameTime() + FADE_ACK_TIMEOUT_TICKS;
         data.putLong(KEY_CHANNEL_END, 0L);
         data.putString(KEY_CHANNEL_EXIT, "");
         data.putString(KEY_ACTIVE_EXITS, exitIds(activeExits));
@@ -202,10 +199,9 @@ public final class AgropromRaid {
         data.putLong(KEY_LAST_BOUNDARY_WARNING, -1L);
 
         // Cinematic entry: fade the client to full black first, teleport onto
-        // the dark screen, hold black while chunks load, then fade back in
-        // with the map title. Everything below runs across the two phases.
-        PENDING_DEPLOYS.put(player.getUUID(),
-                new PendingDeploy(entry.position(), teleportTick, arrivedTick));
+        // the dark screen only once the client confirms full black, hold black
+        // while chunks load, then fade back in with the map title.
+        PENDING_DEPLOYS.put(player.getUUID(), new PendingDeploy(entry.position(), fadeTimeoutTick));
         ModNetworking.sendToPlayer(player, RaidTransitionPacket.fadeOut());
         return StartResult.success();
     }
@@ -215,11 +211,26 @@ public final class AgropromRaid {
      * on the server tick once the client screen has gone fully black. The
      * reveal signal follows later, after the post-teleport hold.
      */
-    private static void finishDeploy(ServerPlayer player, BlockPos entryPos) {
-        teleportToPos(player, entryPos);
+    private static void finishDeploy(ServerPlayer player, PendingDeploy pending) {
+        teleportToPos(player, pending.entry);
         RaidSquadDirector.cleanupLegacyPatrolNpcs(player);
         ProjectYQuestDirector.onRaidStarted(player);
+        pending.arrivedTick = player.serverLevel().getGameTime() + ARRIVE_DELAY_TICKS;
+        player.getPersistentData().putLong(KEY_DEADLINE, pending.arrivedTick + RAID_DURATION_TICKS);
         syncHud(player);
+    }
+
+    /**
+     * Client confirmed full black: safe moment to teleport. Called from the
+     * {@code RaidFadeCompletePacket} handler on the server thread.
+     */
+    public static void onClientFadeComplete(ServerPlayer player) {
+        PendingDeploy pending = PENDING_DEPLOYS.get(player.getUUID());
+        if (pending == null || pending.teleported) {
+            return;
+        }
+        pending.teleported = true;
+        finishDeploy(player, pending);
     }
 
     /**
@@ -244,11 +255,13 @@ public final class AgropromRaid {
         }
         long now = player.serverLevel().getGameTime();
         if (!pending.teleported) {
-            if (now < pending.teleportTick) {
+            if (now < pending.fadeAckDeadline) {
                 return true;
             }
+            // The client never confirmed full black (lag/reordered packets):
+            // teleport anyway so the deploy cannot stall forever.
             pending.teleported = true;
-            finishDeploy(player, pending.entry);
+            finishDeploy(player, pending);
             return true;
         }
         if (now < pending.arrivedTick) {
@@ -805,20 +818,19 @@ public final class AgropromRaid {
     }
 
     /**
-     * Deploy state for one player: entry point, server tick of the hidden
-     * teleport and server tick of the reveal. Mutable flag tracks which
-     * phase the player is in.
+     * Deploy state for one player: entry point, server tick after which the
+     * deploy proceeds even without the client blackout ack, and (set once the
+     * teleport happens) the server tick of the reveal.
      */
     private static final class PendingDeploy {
         private final BlockPos entry;
-        private final long teleportTick;
-        private final long arrivedTick;
-        private boolean teleported;
+        private final long fadeAckDeadline;
+        private volatile long arrivedTick;
+        private volatile boolean teleported;
 
-        private PendingDeploy(BlockPos entry, long teleportTick, long arrivedTick) {
+        private PendingDeploy(BlockPos entry, long fadeAckDeadline) {
             this.entry = entry;
-            this.teleportTick = teleportTick;
-            this.arrivedTick = arrivedTick;
+            this.fadeAckDeadline = fadeAckDeadline;
         }
     }
 

@@ -16,6 +16,18 @@ public class SimpleBufferBuilder {
         throw new UnsupportedOperationException("compile-only stub");
     }
 
+    public SimpleBufferBuilder pos(float x, float y) {
+        throw new UnsupportedOperationException("compile-only stub");
+    }
+
+    public SimpleBufferBuilder colour(int colour) {
+        throw new UnsupportedOperationException("compile-only stub");
+    }
+
+    public SimpleBufferBuilder endVertex() {
+        throw new UnsupportedOperationException("compile-only stub");
+    }
+
     public void draw() {
         throw new UnsupportedOperationException("compile-only stub");
     }

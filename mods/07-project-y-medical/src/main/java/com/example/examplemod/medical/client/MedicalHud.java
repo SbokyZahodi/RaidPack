@@ -94,8 +94,6 @@ public final class MedicalHud {
             if (filledRight > barLeft) {
                 graphics.fill(barLeft, barTop, filledRight, barTop + 6, BAR_FILL);
             }
-            modern.setColor(ACCENT);
-            modern.fillRoundRect(barLeft, barTop, filledRight, barTop + 1, 1.0F);
         } finally {
             graphics.pose().popPose();
         }

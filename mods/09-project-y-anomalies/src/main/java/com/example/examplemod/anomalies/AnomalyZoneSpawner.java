@@ -42,6 +42,8 @@ import java.util.Set;
 public final class AnomalyZoneSpawner {
     /** Spawn logic runs this often per zone; staggered by zone id hash. */
     private static final int TICK_PERIOD = 20;
+    /** Raid population top-up runs this often (lazy reseed between raids). */
+    private static final int RAID_RECHECK_PERIOD = 100;
     private static final int MIN_FIELDS = 8;
     private static final int MAX_FIELDS = 22;
     /** Zone bbox area (blocks squared) consumed by one active anomaly. */
@@ -141,6 +143,70 @@ public final class AnomalyZoneSpawner {
         if (changed) {
             broadcast(level.getServer());
         }
+    }
+
+    /**
+     * Keeps the random raid population alive between blowouts: seeds the raid
+     * boundary runtime lazily (raid start, server restart, runtime wipe) and
+     * tops it up if iт ever fell below the target outside a blowout. Runs only
+     * while somebody is inside the raid boundary. Returns the current raid
+     * field set of the dimension, so the caller can feed it to the simulation
+     * loop — spawned raid fields are not in the region store.
+     */
+    public static List<AnomalyInstance> ensureRaidPopulation(ServerLevel level) {
+        String dimensionId = level.dimension().location().toString();
+        ZoneRegion boundary = boundaryRegion(level, dimensionId);
+        if (boundary == null
+                || !playerInsideBoundary(level, boundary, dimensionId)) {
+            return raidInstances(dimensionId);
+        }
+        String key = dimensionId + "\nraid:" + boundary.id();
+        ZoneRuntime runtime = RUNTIMES.computeIfAbsent(key,
+                id -> new ZoneRuntime(boundary, null));
+        long now = level.getGameTime();
+        int target = targetCount(boundary);
+        if (runtime.fields.size() < target && now >= runtime.nextCheckGameTime) {
+            runtime.nextCheckGameTime = now + RAID_RECHECK_PERIOD;
+            List<ZoneRegion> protectedRegions = protectedRegions(level);
+            boolean changed = false;
+            int attempts = SPAWN_ATTEMPTS_PER_TICK * 4;
+            while (runtime.fields.size() < target && attempts-- > 0) {
+                ActiveField created = trySpawn(level, runtime, protectedRegions);
+                if (created != null) {
+                    runtime.fields.add(created);
+                    changed = true;
+                    AnomalyManager.announceFieldAppearance(level,
+                            new AnomalyInstance(created.region, created.type));
+                }
+            }
+            if (changed) {
+                broadcast(level.getServer());
+            }
+        }
+        return snapshot(runtime);
+    }
+
+    /** Currently active raid-boundary fields of one dimension. */
+    public static List<AnomalyInstance> raidInstances(String dimensionId) {
+        List<AnomalyInstance> instances = new ArrayList<>();
+        for (Map.Entry<String, ZoneRuntime> entry : RUNTIMES.entrySet()) {
+            if (entry.getKey().contains("\nraid:")
+                    && entry.getValue().dimensionId.equals(dimensionId)) {
+                instances.addAll(snapshot(entry.getValue()));
+            }
+        }
+        return instances;
+    }
+
+    private static boolean playerInsideBoundary(ServerLevel level, ZoneRegion boundary,
+                                                String dimensionId) {
+        for (ServerPlayer player : level.players()) {
+            if (!player.isSpectator()
+                    && boundary.containsHorizontal(dimensionId, player.blockPosition())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -268,9 +334,17 @@ public final class AnomalyZoneSpawner {
             ZoneRegion field = new ZoneRegion(id, "anomaly_" + spawnedType.id(), dimensionId,
                     new BlockPos(x - half, surface, z - half),
                     new BlockPos(x + half, surface + FIELD_HEIGHT, z + half));
-            long lifetime = MIN_LIFETIME_TICKS
-                    + level.random.nextInt(Math.max(1, MAX_LIFETIME_TICKS - MIN_LIFETIME_TICKS));
-            return new ActiveField(field, spawnedType, level.getGameTime() + lifetime);
+            // Raid-boundary fields (runtime.type == null) make up the random
+            // raid layout: they persist until the next blowout tears the whole
+            // set up (full rotation). Authored zone fields keep migrating.
+            // The lifetime must never be added to game time for persistent
+            // fields: now + Long.MAX_VALUE would overflow into the past.
+            long expireGameTime = runtime.type != null
+                    ? level.getGameTime()
+                      + MIN_LIFETIME_TICKS
+                      + level.random.nextInt(Math.max(1, MAX_LIFETIME_TICKS - MIN_LIFETIME_TICKS))
+                    : Long.MAX_VALUE;
+            return new ActiveField(field, spawnedType, expireGameTime);
         }
         return null;
     }
@@ -340,28 +414,35 @@ public final class AnomalyZoneSpawner {
     /**
      * Drops runtimes whose zone regions no longer exist (deleted or renamed),
      * so their spawned fields stop ticking and leave the client snapshot.
-     * Returns true when anything was dropped.
+     * The raid-boundary runtime is excluded: its zone (the raid region) is
+     * never in the anomaly-zone id list. Returns true when anything was dropped.
      */
     public static boolean pruneMissing(ServerLevel level, Set<String> existingZoneIds) {
         String dimensionId = level.dimension().location().toString();
         int before = RUNTIMES.size();
         RUNTIMES.values().removeIf(runtime ->
                 runtime.dimensionId.equals(dimensionId)
+                        && !"raid".equals(runtime.zone.type())
                         && !existingZoneIds.contains(runtime.zone.id()));
         return RUNTIMES.size() != before;
     }
 
     /**
-     * Blowout aftermath: tears up a share of the temporary fields in one
-     * dimension and lets replacements migrate in on the next zone ticks, so
-     * the Zone reads as rearranged after every emission.
+     * Blowout aftermath: tears up a share of the temporary fields of authored
+     * anomaly zones and lets replacements migrate in on the next zone ticks,
+     * so the Zone reads as rearranged after every emission. The raid boundary
+     * layout is excluded: its full re-rotation happens in {@link #regenerateRaid}.
      */
     public static void reshuffle(ServerLevel level, double expireFraction) {
         String dimensionId = level.dimension().location().toString();
         double fraction = Math.max(0.0D, Math.min(1.0D, expireFraction));
         boolean changed = false;
         for (ZoneRuntime runtime : RUNTIMES.values()) {
-            if (!runtime.dimensionId.equals(dimensionId) || runtime.fields.isEmpty()) {
+            if (!runtime.dimensionId.equals(dimensionId)
+                    // The raid boundary rotation is handled exclusively by
+                    // regenerateRaid: the whole layout is re-rolled there.
+                    || runtime.fields.isEmpty()
+                    || "raid".equals(runtime.zone.type())) {
                 continue;
             }
             int kill = (int) Math.round(runtime.fields.size() * fraction);

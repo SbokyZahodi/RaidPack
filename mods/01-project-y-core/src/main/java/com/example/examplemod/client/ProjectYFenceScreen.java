@@ -17,7 +17,6 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 /**
  * Fence (Скупщик) sell window.
@@ -139,24 +138,34 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
             drawBackpackPanel(graphics, modern, designMouseX, designMouseY);
             drawFooter(graphics, modern);
             renderFloatingStack(graphics, designMouseX, designMouseY);
+            ItemStack hovered = stackAt(designMouseX, designMouseY);
+            if (!hovered.isEmpty()) {
+                List<GlassHoverCard.Row> extra = new ArrayList<>();
+                int payout = ProjectYFenceCatalog.priceFor(hovered);
+                if (payout > 0) {
+                    extra.add(GlassHoverCard.row("ui.examplemod.hover.buyback",
+                            GlassHoverCard.roubles(payout), GlassTheme.GOLD));
+                }
+                GlassHoverCard.draw(graphics, modern, font,
+                        GlassHoverCard.ofItem(hovered).withLeadingRows(extra),
+                        designMouseX, designMouseY, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM,
+                        GlassHoverCard.AMBER, GlassHoverCard.AMBER_SOFT);
+            } else {
+                Item hoveredPrice = priceItemAt(designMouseX, designMouseY);
+                if (hoveredPrice != null) {
+                    ItemStack stack = new ItemStack(hoveredPrice);
+                    List<GlassHoverCard.Row> extra = List.of(GlassHoverCard.row(
+                            "ui.examplemod.hover.buyback",
+                            GlassHoverCard.roubles(ProjectYFenceCatalog.unitPrice(hoveredPrice)),
+                            GlassTheme.GOLD));
+                    GlassHoverCard.draw(graphics, modern, font,
+                            GlassHoverCard.ofItem(stack).withLeadingRows(extra),
+                            designMouseX, designMouseY, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM,
+                            GlassHoverCard.AMBER, GlassHoverCard.AMBER_SOFT);
+                }
+            }
         } finally {
             graphics.pose().popPose();
-        }
-
-        ItemStack hovered = stackAt(designMouseX, designMouseY);
-        if (!hovered.isEmpty()) {
-            List<Component> tooltip = new ArrayList<>();
-            tooltip.add(hovered.getHoverName());
-            if (hovered.getCount() > 1) {
-                tooltip.add(Component.literal("КОЛИЧЕСТВО  " + hovered.getCount()));
-            }
-            graphics.renderTooltip(font, tooltip, Optional.empty(), mouseX, mouseY);
-            return;
-        }
-        Item hoveredPrice = priceItemAt(designMouseX, designMouseY);
-        if (hoveredPrice != null) {
-            ItemStack stack = new ItemStack(hoveredPrice);
-            graphics.renderTooltip(font, stack, mouseX, mouseY);
         }
     }
 
@@ -176,15 +185,23 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
         if (inside(designX, designY, SELL_BUTTON_LEFT, SELL_BUTTON_TOP,
                 SELL_BUTTON_RIGHT, SELL_BUTTON_BOTTOM) && payout() > 0) {
+            ProjectYUiSounds.coin();
             ModNetworking.sendToServer(new SellFenceItemsPacket());
             return true;
         }
 
         int slot = slotAt(designX, designY);
         if (slot >= 0 && minecraft.gameMode != null && minecraft.player != null) {
+            ItemStack carriedBefore = menu.getCarried();
+            ItemStack slotBefore = menu.slots.get(slot).getItem();
             ClickType clickType = hasShiftDown() ? ClickType.QUICK_MOVE : ClickType.PICKUP;
             minecraft.gameMode.handleInventoryMouseClick(
                     menu.containerId, slot, button, clickType, minecraft.player);
+            if (clickType == ClickType.QUICK_MOVE || !carriedBefore.isEmpty()) {
+                ProjectYUiSounds.itemPlace();
+            } else if (!slotBefore.isEmpty()) {
+                ProjectYUiSounds.itemPickup();
+            }
         }
         return true;
     }
@@ -270,9 +287,8 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private void drawShell(GuiGraphics graphics, ExtendedGuiGraphics modern) {
         GlassTheme.drawShell(modern, graphics, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM);
 
-        graphics.fill(SHELL_LEFT + 18, HEADER_LINE, SHELL_RIGHT - 18, HEADER_LINE + 1, COLOR_ACCENT_SOFT);
+        graphics.fill(SHELL_LEFT + 18, HEADER_LINE, SHELL_RIGHT - 18, HEADER_LINE + 1, COLOR_LINE);
         graphics.fill(SHELL_LEFT + 18, FOOTER_LINE, SHELL_RIGHT - 18, FOOTER_LINE + 1, COLOR_LINE);
-        graphics.fill(SHELL_LEFT + 18, FOOTER_LINE, SHELL_LEFT + 66, FOOTER_LINE + 1, COLOR_ACCENT_GLOW);
     }
 
     private void drawHeader(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -311,7 +327,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                 drawFlatCell(modern, left, top, left + SELL_CELL, top + SELL_CELL,
                         hovered, !stack.isEmpty());
                 if (!stack.isEmpty()) {
-                    renderScaledIcon(graphics, stack,
+                    GlassItemIcons.renderScaled(graphics, font, stack,
                             left + SELL_CELL / 2, top + SELL_CELL / 2 + 1,
                             cellIconScale(SELL_CELL));
                 }
@@ -363,7 +379,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         drawFlatCell(modern, left, top, left + BACK_CELL, top + BACK_CELL,
                 hovered, !stack.isEmpty());
         if (!stack.isEmpty()) {
-            renderScaledIcon(graphics, stack,
+            GlassItemIcons.renderScaled(graphics, font, stack,
                     left + BACK_CELL / 2, top + BACK_CELL / 2 + 1,
                     cellIconScale(BACK_CELL));
         }
@@ -376,8 +392,6 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                 BACK_PANEL_LEFT + 26, PRICE_HEADER_TOP, COLOR_MUTED);
         graphics.fill(BACK_PANEL_LEFT + 16, PRICE_HEADER_TOP + 14, BACK_PANEL_RIGHT - 16,
                 PRICE_HEADER_TOP + 15, COLOR_LINE);
-        graphics.fill(BACK_PANEL_LEFT + 16, PRICE_HEADER_TOP + 14, BACK_PANEL_LEFT + 86,
-                PRICE_HEADER_TOP + 15, COLOR_ACCENT_SOFT);
 
         List<Item> items = ProjectYFenceCatalog.sellableItems();
         scrollPixels = clampScroll(scrollPixels);
@@ -407,15 +421,14 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         boolean hovered = inside(mouseX, mouseY, left, top, right, top + PRICE_ROW_HEIGHT);
         modern.setColor(hovered ? COLOR_CELL_HOVER : COLOR_CELL);
         modern.fillRoundRect(left, top, right, top + PRICE_ROW_HEIGHT, 4.0F);
-        graphics.fill(left, top + 6, left + 2, top + PRICE_ROW_HEIGHT - 6,
-                hovered ? COLOR_ACCENT : COLOR_ACCENT_SOFT);
 
         ItemStack stack = new ItemStack(item);
         int iconLeft = left + 8;
         int iconTop = top + (PRICE_ROW_HEIGHT - 16) / 2;
         modern.setColor(COLOR_CHIP);
         modern.fillRoundRect(iconLeft - 2, iconTop - 2, iconLeft + 18, iconTop + 18, 3.0F);
-        graphics.renderItem(stack, iconLeft, iconTop);
+        GlassItemIcons.withSmoothFiltering(graphics, stack,
+                () -> graphics.renderItem(stack, iconLeft, iconTop));
 
         drawText(graphics, stack.getHoverName(), left + 34, top + 11, COLOR_MUTED);
         drawTextRight(graphics, Component.literal(
@@ -475,26 +488,6 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         drawKeyChip(graphics, modern, "SHIFT+ЛКМ", "БЫСТРЫЙ ПЕРЕНОС", x, y);
     }
 
-    private void renderScaledIcon(GuiGraphics graphics, ItemStack stack,
-                                  int centerX, int centerY, float scale) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (scale <= 1.01F) {
-            graphics.renderItem(stack, centerX - 8, centerY - 8);
-            graphics.renderItemDecorations(font, stack, centerX - 8, centerY - 8);
-            return;
-        }
-        graphics.pose().pushPose();
-        graphics.pose().translate(centerX, centerY, 0.0F);
-        graphics.pose().scale(scale, scale, 1.0F);
-        graphics.renderItem(stack, -8, -8);
-        graphics.pose().popPose();
-        int decX = Math.round(centerX + 8.0F * scale - 16.0F);
-        int decY = Math.round(centerY + 8.0F * scale - 16.0F);
-        graphics.renderItemDecorations(font, stack, decX, decY);
-    }
-
     private float cellIconScale(int cellSize) {
         return Math.max(1.0F, (cellSize - 12) / 16.0F);
     }
@@ -510,11 +503,13 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         int half = Math.round(8.0F * scale);
         graphics.fill(x - 1, y + 1, x + 19, y + 20, COLOR_SHELL_SHADOW);
         graphics.fill(x - 2, y - 2, x + 18, y + 18, COLOR_ACCENT_GLOW);
-        graphics.pose().pushPose();
-        graphics.pose().translate(x + 8, y + 8, 0.0F);
-        graphics.pose().scale(scale, scale, 1.0F);
-        graphics.renderItem(carried, -8, -8);
-        graphics.pose().popPose();
+        GlassItemIcons.withSmoothFiltering(graphics, carried, () -> {
+            graphics.pose().pushPose();
+            graphics.pose().translate(x + 8, y + 8, 0.0F);
+            graphics.pose().scale(scale, scale, 1.0F);
+            graphics.renderItem(carried, -8, -8);
+            graphics.pose().popPose();
+        });
         graphics.renderItemDecorations(font, carried, x + half * 2 - 16, y + half * 2 - 16);
     }
 
@@ -536,10 +531,8 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     }
 
     private void drawPanelHeader(GuiGraphics graphics, int left, int right, int top, String title) {
-        graphics.fill(left + 16, top + 13, left + 18, top + 21, COLOR_ACCENT);
-        drawText(graphics, Component.literal(title), left + 26, top + 14, COLOR_TEXT);
+        drawText(graphics, Component.literal(title), left + 16, top + 14, COLOR_TEXT);
         graphics.fill(left + 16, top + 33, right - 16, top + 34, COLOR_LINE);
-        graphics.fill(left + 16, top + 33, left + 86, top + 34, COLOR_ACCENT_SOFT);
     }
 
     private int drawKeyChip(GuiGraphics graphics, ExtendedGuiGraphics modern,

@@ -1,6 +1,7 @@
 package com.example.examplemod.network;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.extraction.RaidFadeCompletePacket;
 import com.example.examplemod.extraction.StartRaidPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,7 +11,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "17";
+    private static final String PROTOCOL_VERSION = "19";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -109,6 +110,11 @@ public final class ModNetworking {
                 SyncBlowoutPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, StartRaidPacket.class,
                 StartRaidPacket::encode, StartRaidPacket::decode, StartRaidPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, RaidFadeCompletePacket.class,
+                RaidFadeCompletePacket::encode, RaidFadeCompletePacket::decode,
+                RaidFadeCompletePacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, CombatImpactPacket.class,
+                CombatImpactPacket::encode, CombatImpactPacket::decode, CombatImpactPacket::handle);
     }
 
     public static void sendToServer(Object packet) {

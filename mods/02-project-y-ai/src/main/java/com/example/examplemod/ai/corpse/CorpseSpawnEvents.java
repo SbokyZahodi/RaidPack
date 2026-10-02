@@ -196,10 +196,14 @@ public final class CorpseSpawnEvents {
             return;
         }
         for (ServerLevel level : server.getAllLevels()) {
+            List<CorpseEntity> corpses = new ArrayList<>();
             for (Entity entity : level.getAllEntities()) {
                 if (entity instanceof CorpseEntity corpse) {
-                    corpse.discard();
+                    corpses.add(corpse);
                 }
+            }
+            for (CorpseEntity corpse : corpses) {
+                corpse.discard();
             }
         }
     }

@@ -43,6 +43,7 @@ public final class MedicalPlayerAnimator {
 
     private static KeyframeAnimation medkitLoop;
     private static KeyframeAnimation bandageLoop;
+    private static KeyframeAnimation injectionLoop;
 
     private MedicalPlayerAnimator() {
     }
@@ -51,6 +52,7 @@ public final class MedicalPlayerAnimator {
     public static void register() {
         medkitLoop = buildMedkitLoop();
         bandageLoop = buildBandageLoop();
+        injectionLoop = buildInjectionLoop();
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(
                 LAYER_ID, LAYER_PRIORITY, player -> new ModifierLayer<IAnimation>());
         MinecraftForge.EVENT_BUS.register(MedicalPlayerAnimator.class);
@@ -75,7 +77,10 @@ public final class MedicalPlayerAnimator {
             return;
         }
         if (player.isUsingItem() && player.getUseItem().getItem() instanceof MedicalItem medical) {
-            play(player, "medkit".equals(medical.animationKey()) ? medkitLoop : bandageLoop);
+            String key = medical.animationKey();
+            KeyframeAnimation wanted = "bandage".equals(key) ? bandageLoop
+                    : "medcocktail".equals(key) ? injectionLoop : medkitLoop;
+            play(player, wanted);
         } else {
             stop(player);
         }
@@ -166,6 +171,26 @@ public final class MedicalPlayerAnimator {
         pose(builder.rightArm.roll,
                 0, 0.0F, 5, 0.22F, 10, 0.0F, 15, -0.22F,
                 20, 0.0F, 25, 0.22F, 30, 0.0F, 35, -0.22F, LOOP_TICKS, 0.0F);
+        return builder.build();
+    }
+
+    /**
+     * Left forearm held across the chest with the inner wrist facing up;
+     * the right ampoule hand reaches across and jabs that wrist twice per
+     * loop, matching the first-person injection scene.
+     */
+    private static KeyframeAnimation buildInjectionLoop() {
+        KeyframeAnimation.AnimationBuilder builder = baseBuilder();
+        pose(builder.body.pitch, 0, 0.12F, 20, 0.16F, LOOP_TICKS, 0.12F);
+        pose(builder.head.pitch, 0, 0.46F, 20, 0.54F, LOOP_TICKS, 0.46F);
+        pose(builder.leftArm.pitch, 0, -1.38F, 20, -1.46F, LOOP_TICKS, -1.38F);
+        pose(builder.leftArm.yaw, 0, 0.48F, LOOP_TICKS, 0.48F);
+        pose(builder.leftArm.roll, 0, 0.72F, LOOP_TICKS, 0.72F);
+        pose(builder.rightArm.pitch, 0, -1.18F, 6, -1.44F, 12, -1.16F,
+                18, -1.44F, 24, -1.16F, 32, -1.28F, LOOP_TICKS, -1.18F);
+        pose(builder.rightArm.yaw, 0, -0.58F, 6, -0.68F, 12, -0.52F,
+                18, -0.68F, 24, -0.52F, LOOP_TICKS, -0.58F);
+        pose(builder.rightArm.roll, 0, 0.32F, 20, 0.40F, LOOP_TICKS, 0.32F);
         return builder.build();
     }
 }

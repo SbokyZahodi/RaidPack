@@ -9,6 +9,8 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -40,10 +42,22 @@ public class MedicalItem extends Item {
     private final SoundEvent endSound;
     private final String statusKey;
     private final String animationKey;
+    /** Duration of the post-injection regeneration pulse, 0 = instant heal. */
+    private final int regenTicks;
+    /** Regeneration amplifier for the regeneration pulse. */
+    private final int regenAmplifier;
 
     public MedicalItem(float healAmount, int useTicks, int radiationCure,
                        SoundEvent startSound, SoundEvent useTickSound, SoundEvent endSound,
                        String statusKey, String animationKey, Rarity rarity) {
+        this(healAmount, useTicks, radiationCure, startSound, useTickSound, endSound,
+                statusKey, animationKey, rarity, 0, 0);
+    }
+
+    public MedicalItem(float healAmount, int useTicks, int radiationCure,
+                       SoundEvent startSound, SoundEvent useTickSound, SoundEvent endSound,
+                       String statusKey, String animationKey, Rarity rarity,
+                       int regenTicks, int regenAmplifier) {
         super(new Item.Properties().stacksTo(MedicalBalance.STACK_SIZE).rarity(rarity));
         this.healAmount = healAmount;
         this.useTicks = useTicks;
@@ -53,6 +67,8 @@ public class MedicalItem extends Item {
         this.endSound = endSound;
         this.statusKey = statusKey;
         this.animationKey = animationKey;
+        this.regenTicks = regenTicks;
+        this.regenAmplifier = regenAmplifier;
     }
 
     /** Translation key for the HUD progress label, e.g. {@code hud.examplemod.medical.medkit}. */
@@ -60,7 +76,7 @@ public class MedicalItem extends Item {
         return statusKey;
     }
 
-    /** Pose/animation selector shared by the first- and third-person animators: {@code medkit} or {@code bandage}. */
+    /** Pose/animation selector shared by the first- and third-person animators: {@code medkit}, {@code bandage} or {@code medcocktail}. */
     public String animationKey() {
         return animationKey;
     }
@@ -103,9 +119,19 @@ public class MedicalItem extends Item {
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!level.isClientSide && entity instanceof ServerPlayer serverPlayer) {
-            // Vanilla heal() clamps to max health; a full-health use still
-            // consumes the item so the cost stays predictable.
-            serverPlayer.heal(healAmount);
+            if (regenTicks > 0) {
+                // Stimulators do not patch wounds instantly: they kick off a
+                // short strong regeneration pulse instead. The heal ticks
+                // arrive over the following seconds, spread out one HP at a
+                // time. A full-health use still consumes the item so the
+                // cost stays predictable.
+                serverPlayer.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
+                        regenTicks, regenAmplifier, true, false));
+            } else {
+                // Vanilla heal() clamps to max health; a full-health use still
+                // consumes the item so the cost stays predictable.
+                serverPlayer.heal(healAmount);
+            }
             if (radiationCure > 0) {
                 PlayerInfections.reduce(serverPlayer, InfectionType.RADIATION, radiationCure);
                 // Raid ticks re-sync the HUD every second, but at base no
@@ -165,5 +191,20 @@ public class MedicalItem extends Item {
                 0,
                 SoundEvents.WOOL_PLACE, SoundEvents.WOOL_PLACE, SoundEvents.WOOL_PLACE,
                 "hud.examplemod.medical.bandage", "bandage", Rarity.COMMON);
+    }
+
+    /**
+     * Med cocktail: ampoule stimulator jabbed into the opposite wrist. The
+     * channel is very short (a quick plunger push), then the body starts
+     * patching itself over the next few seconds through a strong
+     * regeneration pulse instead of an instant heal.
+     */
+    public static MedicalItem medCocktail() {
+        return new MedicalItem(0.0F, MedicalBalance.MED_COCKTAIL_USE_TICKS,
+                0,
+                SoundEvents.HONEY_BLOCK_PLACE, null, null,
+                "hud.examplemod.medical.med_cocktail", "medcocktail", Rarity.UNCOMMON,
+                MedicalBalance.MED_COCKTAIL_REGEN_TICKS,
+                MedicalBalance.MED_COCKTAIL_REGEN_AMPLIFIER);
     }
 }

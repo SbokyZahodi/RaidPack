@@ -122,7 +122,7 @@ public final class ProjectYCharacterCreationScreen extends Screen {
             drawText(graphics, "СОЗДАНИЕ ПЕРСОНАЖА", left + 35, top + 30, TEXT, 18);
             drawText(graphics, "ОДНА ЗОНА  //  ОТДЕЛЬНОЕ СОХРАНЕНИЕ ПРОГРЕССА", left + 36,
                     top + 56, ACCENT, 8);
-            graphics.fill(left + 35, top + 73, left + PANEL_WIDTH - 35, top + 74, 0xFF9A6A35);
+            graphics.fill(left + 35, top + 73, left + PANEL_WIDTH - 35, top + 74, 0x333D4B45);
             drawText(graphics, "ПОЗЫВНОЙ", left + 36, top + 93, MUTED, 8);
             drawText(graphics, status, left + 36, top + 237, busy ? ACCENT : DIM, 8);
             drawText(graphics, "Снимок карты не включает игрока и его прогресс.", left + 36,

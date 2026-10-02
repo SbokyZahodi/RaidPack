@@ -9,6 +9,7 @@ public final class CorpseRigTest {
     private static final List<CorpseRig.Box> FLOOR = List.of(new CorpseRig.Box(-30, -2, -30, 30, 0, 30));
     public static void main(String[] args) {
         checkNpcRendering();
+        checkFleshHeadLock();
         simulate("npc", CorpseSkeleton.NPC, 1, FLOOR);
         for (String kind : List.of("boar", "cat", "chimera", "dog", "flesh", "krovosos",
                 "pseudodog", "pseudogigant", "snork", "tushkan")) {
@@ -36,7 +37,33 @@ public final class CorpseRigTest {
         require(CorpseRig.project(new CorpseRig.Box(0, -2, -2, .01F, 2, 2),
                 new Vector3f(-1, 0, 0), new Vector3f(1, 0, 0), correction) && correction.x < -1,
                 "Thin wall tunneling");
-        System.out.println("Articulated corpse checks passed: 11 rigs, stairs, tiled, topple, long fall, thin wall, pose round trip.");
+        System.out.println("Articulated corpse checks passed: 11 rigs, stairs, tiled, topple, long fall, thin wall, pose round trip, flesh head lock.");
+    }
+    private static void checkFleshHeadLock() {
+        CorpseSkeleton skeleton = CorpseSkeleton.mutant("flesh");
+        CorpseRig rig = new CorpseRig(skeleton, 1.5F / skeleton.height, .4F, new Vector3f(1.5F, .2F, .4F));
+        CorpsePose pose = new CorpsePose(skeleton.bones.length);
+        Quaternionf restHead = relative(skeleton, 0, 11);
+        Quaternionf restMuzzle = relative(skeleton, 11, 13);
+        Quaternionf restSnout = relative(skeleton, 13, 14);
+        Quaternionf actual = new Quaternionf();
+        for (int tick = 0; tick < 400; tick++) {
+            rig.tick(FLOOR);
+            rig.pose(pose.positions, pose.rotations);
+            require(aligned(restHead, actual.set(pose.rotations[0]).conjugate().mul(pose.rotations[11])),
+                    "flesh head folded at tick " + tick);
+            require(aligned(restMuzzle, actual.set(pose.rotations[11]).conjugate().mul(pose.rotations[13])),
+                    "flesh muzzle folded at tick " + tick);
+            require(aligned(restSnout, actual.set(pose.rotations[13]).conjugate().mul(pose.rotations[14])),
+                    "flesh snout folded at tick " + tick);
+        }
+        System.out.println("Flesh head lock: 400 frames, head/muzzle/snout stayed on the torso.");
+    }
+    private static Quaternionf relative(CorpseSkeleton skeleton, int parent, int child) {
+        return new Quaternionf(skeleton.restRotation[parent]).conjugate().mul(skeleton.restRotation[child]);
+    }
+    private static boolean aligned(Quaternionf rest, Quaternionf actual) {
+        return Math.abs(rest.dot(actual)) > .99F;
     }
     private static void checkNpcRendering() {
         CorpseRig rig = new CorpseRig(CorpseSkeleton.NPC, 1, .73F, new Vector3f());

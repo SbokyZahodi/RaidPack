@@ -1,35 +1,49 @@
 package com.example.examplemod.ai.mutant.client;
 
+import com.example.examplemod.ai.mutant.MutantMeshWeld;
+import com.mojang.blaze3d.shaders.Uniform;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.slf4j.Logger;
+
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
-/** Compact imported skeleton and clips; skinned once per vertex per rendered frame. */
+/** Compact imported skeleton and clips; skinned unique vertices, drawn from a GPU pose cache. */
 final class MutantModel {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final long MAX_GPU_BYTES = 48L * 1024 * 1024;
+    private static volatile boolean gpuDisabled;
+
     record Mesh(ResourceLocation texture, float[] vertices, int[] bones, float[] weights,
-                int[] indices, float[] posed) {}
+                int[] indices, float[] posed, byte[] used, boolean detail) {}
     record Clip(int frames, float rate, float[] transforms) {}
     final int[] parents;
     final Matrix4f[] inverse, world, skin;
-    /** World-space rotation of each bone from the last {@link #skinWithLocals} call. */
-    final Quaternionf[] worldRot;
-    /** Bind-space centroid of each bone's skinned vertices, used as a physics contact point. */
-    final Vector3f[] anchor;
     final Mesh[] meshes;
     final Map<String, Clip> clips = new HashMap<>();
     float minY = Float.POSITIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
@@ -39,15 +53,10 @@ final class MutantModel {
     private final Quaternionf a = new Quaternionf(), b = new Quaternionf();
     private final Vector3f[] scratchPos;
     private final Quaternionf[] scratchRot;
-    /** Looped states are skinned once per quantized phase and shared by every
-     * entity that shows the same state and phase. Time is quantized to the
-     * caller's rate (30 Hz near, coarser far) so consecutive frames and
-     * nearby entities reuse one skinning pass instead of re-skinning every
-     * vertex every frame. Snapshots are immutable: renderers must never
-     * write into them, they render directly from the returned reference. */
-    private final Map<Long, float[][]> loopCache = new LinkedHashMap<Long, float[][]>(32, .75F, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Long, float[][]> eldest) { return size() > 24; }
-    };
+    private final int loopCacheLimit;
+    private final Map<Long, float[][]> loopCache;
+    private final Gpu gpu;
+    private final float[][] workingView;
 
     private static final Map<String, MutantModel> CACHE = new HashMap<>();
 
@@ -60,7 +69,11 @@ final class MutantModel {
     }
 
     /** Drops every cached model; called on resource reload. */
-    static void invalidateAll() { CACHE.clear(); }
+    static void invalidateAll() {
+        for (MutantModel model : CACHE.values()) model.gpu.close();
+        CACHE.clear();
+        gpuDisabled = false;
+    }
 
     MutantModel(String id) throws IOException {
         var location = new ResourceLocation("projecty_mutants", "models/" + id + ".pymt");
@@ -70,18 +83,15 @@ final class MutantModel {
             int count = count(input, 256);
             parents = new int[count]; inverse = new Matrix4f[count];
             world = new Matrix4f[count]; skin = new Matrix4f[count];
-            worldRot = new Quaternionf[count]; anchor = new Vector3f[count];
-            double[] anchorX = new double[count], anchorY = new double[count], anchorZ = new double[count];
-            double[] anchorW = new double[count];
             for (int i = 0; i < count; i++) {
                 parents[i] = input.readInt();
                 if (parents[i] < -1 || parents[i] >= i) throw new IOException("Invalid bone parent");
                 inverse[i] = new Matrix4f().set(floats(input, 16));
-                world[i] = new Matrix4f(); skin[i] = new Matrix4f();
-                worldRot[i] = new Quaternionf(); anchor[i] = new Vector3f();
+                world[i] = new Matrix4f();
+                skin[i] = new Matrix4f();
             }
-            meshes = new Mesh[count(input, 64)];
-            for (int m = 0; m < meshes.length; m++) {
+            Mesh[] loaded = new Mesh[count(input, 64)];
+            for (int m = 0; m < loaded.length; m++) {
                 var texture = new ResourceLocation(input.readUTF());
                 int vertices = count(input, 200_000);
                 float[] data = new float[vertices * 8], weights = new float[vertices * 4];
@@ -101,26 +111,12 @@ final class MutantModel {
                     indices[i] = input.readInt();
                     if (indices[i] < 0 || indices[i] >= vertices) throw new IOException("Invalid vertex");
                 }
-                meshes[m] = new Mesh(texture, data, bones, weights, indices, new float[vertices * 6]);
-                // Weighted bind-space centroid per bone doubles as the physics contact point.
-                for (int i = 0; i < vertices; i++) {
-                    for (int j = 0; j < 4; j++) {
-                        int index = i * 4 + j;
-                        float weight = weights[index];
-                        if (weight == 0) continue;
-                        int bone = bones[index];
-                        anchorX[bone] += weight * data[i * 8];
-                        anchorY[bone] += weight * data[i * 8 + 1];
-                        anchorZ[bone] += weight * data[i * 8 + 2];
-                        anchorW[bone] += weight;
-                    }
-                }
+                MutantMeshWeld.Result packed = MutantMeshWeld.compact(data, bones, weights, indices);
+                boolean detail = texture.getPath().contains("_fur");
+                loaded[m] = new Mesh(texture, packed.vertices(), packed.bones(), packed.weights(),
+                        packed.indices(), new float[packed.vertices().length / 8 * 6], packed.used(), detail);
             }
-            for (int i = 0; i < count; i++) {
-                anchor[i].set(anchorW[i] > 0 ? (float) (anchorX[i] / anchorW[i]) : 0,
-                        anchorW[i] > 0 ? (float) (anchorY[i] / anchorW[i]) : (minY + maxY) * .5F,
-                        anchorW[i] > 0 ? (float) (anchorZ[i] / anchorW[i]) : 0);
-            }
+            meshes = mergeSameTexture(loaded);
             int clipCount = count(input, 32);
             for (int i = 0; i < clipCount; i++) {
                 String name = input.readUTF(); int frames = count(input, 2000); float rate = input.readFloat();
@@ -137,10 +133,21 @@ final class MutantModel {
             scratchPos[i] = new Vector3f();
             scratchRot[i] = new Quaternionf();
         }
-        // Bind vertices can float far above the origin (snork bind feet are
-        // +0.74 while the idle pose crouches to -0.10). Grounding by bind
-        // bounds buries the living mesh ~1.1 blocks under the terrain.
-        // Skin idle frame 0 once and ground by the posed feet instead.
+        int posedBytes = 0;
+        int gpuBytes = 0;
+        for (Mesh mesh : meshes) {
+            posedBytes += mesh.posed.length * 4;
+            gpuBytes += mesh.indices.length * 36;
+        }
+        loopCacheLimit = Math.max(24, Math.min(96, 8_000_000 / Math.max(1, posedBytes)));
+        loopCache = new LinkedHashMap<Long, float[][]>(32, .75F, true) {
+            @Override protected boolean removeEldestEntry(Map.Entry<Long, float[][]> eldest) {
+                return size() > loopCacheLimit;
+            }
+        };
+        gpu = new Gpu(Math.max(8, Math.min(64, (int) (MAX_GPU_BYTES / Math.max(1, gpuBytes)))));
+        workingView = new float[meshes.length][];
+        for (int m = 0; m < meshes.length; m++) workingView[m] = meshes[m].posed;
         skin("idle", 0, false);
         float posedMin = Float.POSITIVE_INFINITY, posedMax = Float.NEGATIVE_INFINITY;
         for (Mesh mesh : meshes) {
@@ -171,10 +178,44 @@ final class MutantModel {
         }
         return values;
     }
-    int bones() { return parents.length; }
-    int parent(int bone) { return parents[bone]; }
-    boolean hasClip(String name) { return clips.containsKey(name); }
-    float heightSpan() { return groundMaxY - groundMinY; }
+
+    private static Mesh[] mergeSameTexture(Mesh[] loaded) {
+        boolean needsMerge = false;
+        for (int i = 0; i < loaded.length && !needsMerge; i++) {
+            for (int j = i + 1; j < loaded.length; j++) {
+                if (loaded[i].texture.equals(loaded[j].texture) && loaded[i].detail == loaded[j].detail) {
+                    needsMerge = true;
+                    break;
+                }
+            }
+        }
+        if (!needsMerge) return loaded;
+        boolean[] consumed = new boolean[loaded.length];
+        List<Mesh> merged = new ArrayList<>(loaded.length);
+        for (int i = 0; i < loaded.length; i++) {
+            if (consumed[i]) continue;
+            MutantMeshWeld.Result acc = resultOf(loaded[i]);
+            consumed[i] = true;
+            for (int j = i + 1; j < loaded.length; j++) {
+                if (consumed[j] || !loaded[i].texture.equals(loaded[j].texture)
+                        || loaded[i].detail != loaded[j].detail) continue;
+                acc = MutantMeshWeld.merge(acc, resultOf(loaded[j]));
+                consumed[j] = true;
+            }
+            merged.add(new Mesh(loaded[i].texture, acc.vertices(), acc.bones(), acc.weights(),
+                    acc.indices(), new float[acc.vertices().length / 8 * 6], acc.used(), loaded[i].detail));
+        }
+        return merged.toArray(Mesh[]::new);
+    }
+
+    private static MutantMeshWeld.Result resultOf(Mesh mesh) {
+        return new MutantMeshWeld.Result(mesh.vertices, mesh.bones, mesh.weights, mesh.indices, mesh.used);
+    }
+
+    static long poseKey(String state, float seconds, float quantHz) {
+        long step = Math.round((double) seconds * quantHz);
+        return ((long) state.hashCode() << 32) ^ (step & 0xffffffffL);
+    }
     /**
      * Skinned vertices for a looped state at the given time, quantized to
      * {@code quantHz} steps. Hits return the shared snapshot with no copy
@@ -183,29 +224,32 @@ final class MutantModel {
      * {@link #renderSnapshot}.
      */
     float[][] loopPose(String state, float seconds, float quantHz) {
-        long step = Math.round((double) seconds * quantHz);
-        long key = ((long) state.hashCode() << 32) ^ (step & 0xffffffffL);
+        long key = poseKey(state, seconds, quantHz);
         float[][] cached = loopCache.get(key);
         if (cached != null) return cached;
-        skin(state, step / quantHz, true);
+        skin(state, Math.round((double) seconds * quantHz) / quantHz, true);
         float[][] snap = snapshot();
         loopCache.put(key, snap);
         return snap;
     }
-    /** Skins a one-shot (attack/death) pose into the working buffer; render with {@link #render}. */
+    /** Skins a one-shot (attack/death) pose into the working buffer. */
     void oneShot(String state, float seconds) {
         skin(state, seconds, false);
     }
+    /** Samples a nearby loop at the exact render time, without visible pose stepping. */
+    void pose(String state, float seconds, boolean loop) {
+        skin(state, seconds, loop);
+    }
     private void skin(String state, float seconds, boolean loop) {
         localsAt(state, seconds, loop, scratchPos, scratchRot);
-        skinWithLocals(scratchPos, scratchRot, null);
+        skinWithLocals(scratchPos, scratchRot);
     }
-    /** Interpolated local transforms of a clip frame; outPos/outRot must be {@link #bones()} long. */
-    void localsAt(String state, float seconds, boolean loop, Vector3f[] outPos, Quaternionf[] outRot) {
+    /** Interpolated local transforms of a clip frame; outPos/outRot must match the skeleton. */
+    private void localsAt(String state, float seconds, boolean loop, Vector3f[] outPos, Quaternionf[] outRot) {
         Clip clip = clips.getOrDefault(state, clips.get("idle"));
-        float frame = seconds / clip.rate;
-        frame = loop ? frame % clip.frames : Math.min(frame, clip.frames - 1);
-        int first = (int) frame, next = loop ? (first + 1) % clip.frames : Math.min(first + 1, clip.frames - 1);
+        float frame = MutantMeshWeld.loopedFrame(seconds, clip.rate, clip.frames, loop);
+        int first = (int) frame;
+        int next = loop ? (first + 1) % clip.frames : Math.min(first + 1, clip.frames - 1);
         float blend = frame - first;
         for (int i = 0; i < parents.length; i++) {
             int x = (first * parents.length + i) * 7, y = (next * parents.length + i) * 7;
@@ -218,23 +262,13 @@ final class MutantModel {
             outRot[i].set(a);
         }
     }
-    /** Skins every mesh from caller-owned local transforms; outAnchors receive posed bone points. */
-    void skinWithLocals(Vector3f[] localPos, Quaternionf[] localRot, Vector3f[] outAnchors) {
+    private void skinWithLocals(Vector3f[] localPos, Quaternionf[] localRot) {
         for (int i = 0; i < parents.length; i++) {
-            worldRot[i].set(localRot[i]);
             world[i].translationRotate(localPos[i], localRot[i]);
-            if (parents[i] >= 0) {
-                world[parents[i]].mul(world[i], world[i]);
-                worldRot[parents[i]].mul(worldRot[i], worldRot[i]);
-            }
+            if (parents[i] >= 0) world[parents[i]].mul(world[i], world[i]);
             world[i].mul(inverse[i], skin[i]);
         }
         skinVertices();
-        if (outAnchors != null) {
-            for (int i = 0; i < parents.length; i++) {
-                skin[i].transformPosition(anchor[i], outAnchors[i]);
-            }
-        }
     }
     private void skinVertices() {
         final Matrix4f[] skinMats = skin;
@@ -243,14 +277,25 @@ final class MutantModel {
             final float[] bind = mesh.vertices;
             final int[] boneIds = mesh.bones;
             final float[] boneWeights = mesh.weights;
+            final byte[] used = mesh.used;
             final float[] out = mesh.posed;
             final int verts = bind.length / 8;
             for (int i = 0; i < verts; i++) {
-                pp.zero(); nn.zero();
                 final int vOffset = i * 8, wOffset = i * 4, oOffset = i * 6;
-                for (int j = 0; j < 4; j++) {
+                final int influences = used[i];
+                if (influences == 1) {
+                    Matrix4f matrix = skinMats[boneIds[wOffset]];
+                    vv.set(bind[vOffset], bind[vOffset + 1], bind[vOffset + 2]);
+                    matrix.transformPosition(vv);
+                    out[oOffset] = vv.x; out[oOffset + 1] = vv.y; out[oOffset + 2] = vv.z;
+                    vv.set(bind[vOffset + 3], bind[vOffset + 4], bind[vOffset + 5]);
+                    matrix.transformDirection(vv);
+                    out[oOffset + 3] = vv.x; out[oOffset + 4] = vv.y; out[oOffset + 5] = vv.z;
+                    continue;
+                }
+                pp.zero(); nn.zero();
+                for (int j = 0; j < influences; j++) {
                     float weight = boneWeights[wOffset + j];
-                    if (weight == 0) continue;
                     Matrix4f matrix = skinMats[boneIds[wOffset + j]];
                     vv.set(bind[vOffset], bind[vOffset + 1], bind[vOffset + 2]);
                     matrix.transformPosition(vv); pp.fma(weight, vv);
@@ -278,35 +323,37 @@ final class MutantModel {
             copy[m] = java.util.Arrays.copyOf(meshes[m].posed, meshes[m].posed.length);
         return copy;
     }
-    /** Draws the working buffer skinned by {@link #oneShot}, {@link #skinCorpse} or {@link #skinWithLocals}. */
-    void render(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        Matrix4f poseMatrix = pose.last().pose();
-        org.joml.Matrix3f normalMatrix = pose.last().normal();
-        for (Mesh mesh : meshes) {
-            VertexConsumer consumer = buffers.getBuffer(type(mesh.texture()));
-            float[] bind = mesh.vertices;
-            float[] skin = mesh.posed;
-            int[] indices = mesh.indices;
-            for (int i = 0; i < indices.length; i++) {
-                vertex(consumer, poseMatrix, normalMatrix, bind, skin, indices[i], light, overlay);
-            }
-        }
+    float[][] workingPosed() { return workingView; }
+    /** Draws a looped clip through the GPU pose cache, or false when GL baking is unavailable. */
+    boolean drawLooped(PoseStack pose, int light, int overlay, String state, float seconds,
+                       float quantHz, boolean details) {
+        return gpu.draw(pose, light, overlay, poseKey(state, seconds, quantHz), details,
+                () -> loopPose(state, seconds, quantHz));
+    }
+    /** Draws a previously skinned snapshot through the GPU pose cache. */
+    boolean drawPosed(PoseStack pose, int light, int overlay, float[][] posed, long poseKey, boolean details) {
+        return gpu.draw(pose, light, overlay, poseKey, details, () -> posed);
     }
     /**
      * Draws previously skinned vertices (a {@link #loopPose} snapshot or a
      * caller-cached corpse snapshot) without touching the working buffer,
      * so one entity's render never clobbers another's reused pose.
      */
-    void renderSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay, float[][] posed) {
+    void renderSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                        float[][] posed, boolean details) {
+        renderPosed(pose, buffers, light, overlay, posed, details);
+    }
+    private void renderPosed(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                             float[][] posed, boolean details) {
         Matrix4f poseMatrix = pose.last().pose();
         org.joml.Matrix3f normalMatrix = pose.last().normal();
         for (int m = 0; m < meshes.length; m++) {
             Mesh mesh = meshes[m];
-            float[] skin = posed[m];
+            if (!details && mesh.detail) continue;
+            float[] skin = posed == null ? mesh.posed : posed[m];
             float[] bind = mesh.vertices;
             int[] indices = mesh.indices;
             VertexConsumer consumer = buffers.getBuffer(type(mesh.texture()));
-            // TRIANGLES mode takes the source triangles as-is, three corners each.
             for (int i = 0; i < indices.length; i++) {
                 vertex(consumer, poseMatrix, normalMatrix, bind, skin, indices[i], light, overlay);
             }
@@ -325,7 +372,7 @@ final class MutantModel {
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
                     .setLightmapState(LIGHTMAP).setOverlayState(OVERLAY).createCompositeState(false);
             return RenderType.create("projecty_mutant", DefaultVertexFormat.NEW_ENTITY,
-                    VertexFormat.Mode.TRIANGLES, 1 << 18, false, true, composite);
+                    VertexFormat.Mode.TRIANGLES, 1 << 18, false, false, composite);
         }
     }
     private static void vertex(VertexConsumer consumer, Matrix4f poseMatrix, org.joml.Matrix3f normalMatrix,
@@ -335,5 +382,202 @@ final class MutantModel {
                 .uv(bind[bindOffset + 6], bind[bindOffset + 7])
                 .overlayCoords(overlay).uv2(light)
                 .normal(normalMatrix, skin[posedOffset + 3], skin[posedOffset + 4], skin[posedOffset + 5]).endVertex();
+    }
+
+    static int quantizeLight(int packed) {
+        int low = packed & 0xFFFF;
+        int high = (packed >>> 16) & 0xFFFF;
+        return ((high >> 5) << 5) << 16 | ((low >> 5) << 5);
+    }
+
+    private final class Gpu {
+        private final int limit;
+        private final LinkedHashMap<GpuKey, VertexBuffer[]> poses = new LinkedHashMap<>(16, .75F, true);
+
+        private Gpu(int limit) { this.limit = limit; }
+
+        boolean draw(PoseStack pose, int light, int overlay, long poseKey, boolean details,
+                     java.util.function.Supplier<float[][]> posed) {
+            if (gpuDisabled || !RenderSystem.isOnRenderThread()) return false;
+            int quantized = quantizeLight(light);
+            GpuKey key = new GpuKey(poseKey, quantized, overlay);
+            VertexBuffer[] buffers = poses.get(key);
+                if (buffers == null) {
+                    try {
+                        buffers = bake(posed.get(), quantized, overlay);
+                    } catch (Throwable error) {
+                        disable(error);
+                        return false;
+                    }
+                    if (buffers == null) {
+                        gpuDisabled = true;
+                        return false;
+                    }
+                    poses.put(key, buffers);
+                while (poses.size() > limit) {
+                    Iterator<Map.Entry<GpuKey, VertexBuffer[]>> iterator = poses.entrySet().iterator();
+                    Map.Entry<GpuKey, VertexBuffer[]> eldest = iterator.next();
+                    closeAll(eldest.getValue());
+                    iterator.remove();
+                }
+            }
+            try {
+                submit(pose, buffers, details);
+                return true;
+            } catch (Throwable error) {
+                disable(error);
+                return false;
+            }
+        }
+
+        private VertexBuffer[] bake(float[][] posed, int light, int overlay) {
+            VertexBuffer[] out = new VertexBuffer[meshes.length];
+            try {
+                for (int m = 0; m < meshes.length; m++) {
+                    Mesh mesh = meshes[m];
+                    int[] indices = mesh.indices;
+                    if (indices.length == 0) continue;
+                    BufferBuilder builder = new BufferBuilder(Math.max(1 << 16, indices.length * 36 + 256));
+                    builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
+                    float[] skin = posed[m];
+                    float[] bind = mesh.vertices;
+                    int lightLow = light & 0xFFFF;
+                    int lightHigh = (light >>> 16) & 0xFFFF;
+                    for (int i = 0; i < indices.length; i++) {
+                        int index = indices[i];
+                        int posedOffset = index * 6, bindOffset = index * 8;
+                        builder.vertex(skin[posedOffset], skin[posedOffset + 1], skin[posedOffset + 2])
+                                .color(255, 255, 255, 255)
+                                .uv(bind[bindOffset + 6], bind[bindOffset + 7])
+                                .overlayCoords(overlay)
+                                .uv2(lightLow, lightHigh)
+                                .normal(skin[posedOffset + 3], skin[posedOffset + 4], skin[posedOffset + 5])
+                                .endVertex();
+                    }
+                    BufferBuilder.RenderedBuffer rendered = builder.end();
+                    VertexBuffer vbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                    vbo.bind();
+                    vbo.upload(rendered);
+                    VertexBuffer.unbind();
+                    out[m] = vbo;
+                }
+                return out;
+            } catch (Throwable error) {
+                closeAll(out);
+                LOGGER.error("Could not bake mutant GPU mesh", error);
+                return null;
+            }
+        }
+
+        private void submit(PoseStack pose, VertexBuffer[] buffers, boolean details) {
+            Matrix4f base = new Matrix4f(RenderSystem.getModelViewMatrix());
+            Matrix4f modelView = new Matrix4f(base).mul(pose.last().pose());
+            Matrix3f rotInverse = new Matrix3f(pose.last().normal()).transpose();
+            Matrix4f projection = RenderSystem.getProjectionMatrix();
+            RenderType active = null;
+            ShaderInstance shader = null;
+            Vector3f light0 = null, light1 = null;
+            try {
+                for (int m = 0; m < meshes.length; m++) {
+                    Mesh mesh = meshes[m];
+                    VertexBuffer vbo = buffers[m];
+                    if (vbo == null || (!details && mesh.detail)) continue;
+                    RenderType renderType = type(mesh.texture());
+                    if (renderType != active) {
+                        if (active != null) {
+                            restoreLights(shader, light0, light1);
+                            active.clearRenderState();
+                        }
+                        renderType.setupRenderState();
+                        active = renderType;
+                        shader = RenderSystem.getShader();
+                        if (shader == null) throw new IllegalStateException("Missing entity shader");
+                        if (light0 == null) {
+                            light0 = readUniform(shader.LIGHT0_DIRECTION);
+                            light1 = readUniform(shader.LIGHT1_DIRECTION);
+                        }
+                    }
+                    drawBaked(vbo, shader, modelView, rotInverse, projection, light0, light1);
+                }
+            } finally {
+                if (active != null) {
+                    restoreLights(shader, light0, light1);
+                    active.clearRenderState();
+                }
+            }
+        }
+
+        private void close() {
+            for (VertexBuffer[] buffers : poses.values()) closeAll(buffers);
+            poses.clear();
+        }
+    }
+
+    private record GpuKey(long pose, int light, int overlay) {}
+
+    private static void disable(Throwable error) {
+        gpuDisabled = true;
+        LOGGER.warn("Mutant GPU rendering disabled, using software path", error);
+    }
+
+    private static void closeAll(VertexBuffer[] buffers) {
+        if (buffers == null) return;
+        for (VertexBuffer vbo : buffers) closeQuietly(vbo);
+    }
+
+    private static void closeQuietly(VertexBuffer vbo) {
+        if (vbo == null) return;
+        try { vbo.close(); } catch (Throwable ignored) { }
+    }
+
+    private static void drawBaked(VertexBuffer vbo, ShaderInstance shader, Matrix4f modelView,
+                                  Matrix3f rotInverse, Matrix4f projection,
+                                  Vector3f light0, Vector3f light1) {
+        shader.setSampler("Sampler0", RenderSystem.getShaderTexture(0));
+        shader.setSampler("Sampler1", RenderSystem.getShaderTexture(1));
+        shader.setSampler("Sampler2", RenderSystem.getShaderTexture(2));
+        if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(modelView);
+        if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(projection);
+        if (shader.INVERSE_VIEW_ROTATION_MATRIX != null) {
+            shader.INVERSE_VIEW_ROTATION_MATRIX.set(RenderSystem.getInverseViewRotationMatrix());
+        }
+        if (shader.COLOR_MODULATOR != null) shader.COLOR_MODULATOR.set(RenderSystem.getShaderColor());
+        if (shader.GLINT_ALPHA != null) shader.GLINT_ALPHA.set(RenderSystem.getShaderGlintAlpha());
+        if (shader.FOG_START != null) shader.FOG_START.set(RenderSystem.getShaderFogStart());
+        if (shader.FOG_END != null) shader.FOG_END.set(RenderSystem.getShaderFogEnd());
+        if (shader.FOG_COLOR != null) shader.FOG_COLOR.set(RenderSystem.getShaderFogColor());
+        if (shader.FOG_SHAPE != null) shader.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
+        if (shader.TEXTURE_MATRIX != null) shader.TEXTURE_MATRIX.set(RenderSystem.getTextureMatrix());
+        if (shader.GAME_TIME != null) shader.GAME_TIME.set(RenderSystem.getShaderGameTime());
+        if (shader.LIGHT0_DIRECTION != null && light0 != null) {
+            shader.LIGHT0_DIRECTION.set(counterRotate(rotInverse, light0));
+        }
+        if (shader.LIGHT1_DIRECTION != null && light1 != null) {
+            shader.LIGHT1_DIRECTION.set(counterRotate(rotInverse, light1));
+        }
+        shader.apply();
+        vbo.bind();
+        vbo.draw();
+        VertexBuffer.unbind();
+    }
+
+    private static void restoreLights(ShaderInstance shader, Vector3f light0, Vector3f light1) {
+        if (shader == null) return;
+        if (shader.LIGHT0_DIRECTION != null && light0 != null) shader.LIGHT0_DIRECTION.set(light0);
+        if (shader.LIGHT1_DIRECTION != null && light1 != null) shader.LIGHT1_DIRECTION.set(light1);
+    }
+
+    private static Vector3f readUniform(Uniform uniform) {
+        if (uniform == null) return new Vector3f(0.0F, 1.0F, 0.0F);
+        FloatBuffer values = uniform.getFloatBuffer();
+        if (values == null || values.capacity() < 3) return new Vector3f(0.0F, 1.0F, 0.0F);
+        return new Vector3f(values.get(0), values.get(1), values.get(2));
+    }
+
+    private static Vector3f counterRotate(Matrix3f rotInverse, Vector3f light) {
+        Vector3f out = new Vector3f(light);
+        rotInverse.transform(out);
+        out.normalize();
+        return out;
     }
 }

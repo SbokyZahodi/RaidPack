@@ -1,16 +1,20 @@
 package com.example.examplemod.inventory;
 
+import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.item.IGun;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import com.tacz.guns.api.item.IGun;
 
 /**
  * Resolves the footprint used by the visual backpack grid.
  *
- * The vanilla inventory still owns the actual stack. The footprint is only
+ * <p>The vanilla inventory still owns the actual stack. The footprint is only
  * presentation metadata until the dedicated extraction inventory is added.
+ * TaCZ pistols stay 1×1; other guns use a 3×2 landscape footprint (three cells
+ * long, two tall) so the 3D model fits the card without spilling into
+ * neighbours.</p>
  */
 public record InventoryItemSize(int width, int height) {
     public InventoryItemSize {
@@ -33,14 +37,11 @@ public record InventoryItemSize(int width, int height) {
             }
         }
 
-        // Armor carried in the backpack and compact weapons get a larger
-        // footprint, while ordinary loot keeps the default 1x1 cell.
         if (stack.getItem() instanceof ArmorItem) {
             return new InventoryItemSize(2, 2);
         }
         if (stack.getItem() instanceof IGun) {
-            // Guns use a compact 2x2 footprint in the backpack.
-            return new InventoryItemSize(2, 2);
+            return isPistol(stack) ? new InventoryItemSize(1, 1) : new InventoryItemSize(3, 2);
         }
         if (stack.isDamageableItem()) {
             return new InventoryItemSize(2, 1);
@@ -49,6 +50,20 @@ public record InventoryItemSize(int width, int height) {
             return new InventoryItemSize(2, 2);
         }
         return new InventoryItemSize(1, 1);
+    }
+
+    public static boolean isPistol(ItemStack stack) {
+        IGun gun = IGun.getIGunOrNull(stack);
+        if (gun == null) {
+            return false;
+        }
+        try {
+            return TimelessAPI.getCommonGunIndex(gun.getGunId(stack))
+                    .map(index -> "pistol".equalsIgnoreCase(index.getType()))
+                    .orElse(false);
+        } catch (LinkageError | RuntimeException ignored) {
+            return false;
+        }
     }
 
     private static int clamp(int value) {

@@ -7,8 +7,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -17,12 +19,12 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.analysis.Analyzer;
 import org.objectweb.asm.tree.analysis.BasicInterpreter;
-import org.objectweb.asm.tree.analysis.BasicValue;
 
 import com.projecty.earlyagent.EarlyDisplayTransformer;
 
@@ -30,15 +32,16 @@ import com.projecty.earlyagent.EarlyDisplayTransformer;
  * Offline verification of the early-window patch against the real Forge
  * library bytes (no game launch needed).
  *
- * <p>Checks: the transform applies, the result verifies, the anvil factory
- * delegates to the brand helper, and every early-display member referenced by
- * the helper exists in the real jar with an exactly matching descriptor
- * (linkage audit).</p>
+ * <p>Checks: the transform applies, the result verifies, the anvil renderer
+ * is emptied, the brand lines are woven into {@code startupLogMessages},
+ * nothing references the (module-invisible) agent helper anymore, and every
+ * early-display member touched by the patched methods exists in the real jar
+ * with an exactly matching descriptor (linkage audit).</p>
  */
 public final class EarlyAgentSelfTest {
     private static final String RENDER_ELEMENT =
             "net/minecraftforge/fml/earlydisplay/RenderElement";
-    private static final String BRAND = "net/minecraftforge/fml/earlydisplay/ProjectYBrand";
+    private static final String EARLYDISPLAY = "net/minecraftforge/fml/earlydisplay/";
 
     private EarlyAgentSelfTest() {
     }
@@ -57,19 +60,125 @@ public final class EarlyAgentSelfTest {
         // so verify exactly the methods the patch touches. BasicInterpreter
         // checks frame/type correctness without loading any classes.
         ClassNode patchedNode = readNode(patched);
-        assertFactoryDelegates(patchedNode, "anvil", "empty");
-        assertFactoryDelegates(patchedNode, "logMessageOverlay", "logWithBrand");
-        assertWidened(patchedNode, "startupLogMessages");
-        assertAnalyzes(patchedNode, "anvil");
-        assertAnalyzes(patchedNode, "logMessageOverlay");
-        assertAnalyzes(patchedNode, "startupLogMessages");
+        MethodNode logMessages = findMethod(patchedNode, "startupLogMessages",
+                EarlyDisplayTransformer.STARTUP_LOG_MESSAGES_DESC);
+        assertTrue(logMessages != null, "method startupLogMessages exists");
+        assertBrandWoven(logMessages);
+        assertAnalyzes(patchedNode, logMessages);
 
-        byte[] brandBytes = readOwnClassBytes(BRAND + ".class");
-        assertTrue(brandBytes != null, "ProjectYBrand.class on test classpath");
-        auditHelperLinkage(classes, brandBytes);
+        MethodNode anvil = findMethod(patchedNode, "lambda$anvil$6",
+                EarlyDisplayTransformer.LAMBDA_ANVIL_DESC);
+        assertTrue(anvil != null, "method lambda$anvil$6 exists");
+        assertEmptied(anvil);
+        assertAnalyzes(patchedNode, anvil);
 
-        System.out.println("[early-agent-test] OK: anvil removed, brand inscription wired, "
+        assertNoHelperReference(patchedNode);
+        auditPatchedLinkage(classes, patchedNode, Set.of(logMessages, anvil));
+
+        System.out.println("[early-agent-test] OK: anvil removed, brand woven in, "
                 + "linkage sound");
+    }
+
+    private static void assertBrandWoven(MethodNode method) {
+        Set<String> strings = new HashSet<>();
+        int textCalls = 0;
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null;
+                insn = insn.getNext()) {
+            if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String text) {
+                strings.add(text);
+            } else if (insn instanceof MethodInsnNode call
+                    && call.name.equals("generateVerticesForTexts")) {
+                textCalls++;
+                assertTrue(call.owner.equals(EARLYDISPLAY + "SimpleFont")
+                        && call.desc.equals("(IILnet/minecraftforge/fml/earlydisplay/"
+                                + "SimpleBufferBuilder;[Lnet/minecraftforge/fml/earlydisplay/"
+                                + "SimpleFont$DisplayText;)Lnet/minecraftforge/fml/earlydisplay/"
+                                + "SimpleBufferBuilder;"),
+                        "brand text call keeps the vanilla signature");
+            }
+        }
+        assertTrue(strings.contains(EarlyDisplayTransformer.BRAND_TITLE),
+                "brand title woven into startupLogMessages");
+        assertTrue(strings.contains(EarlyDisplayTransformer.BRAND_SUB),
+                "brand subtitle woven into startupLogMessages");
+        assertTrue(textCalls >= 3,
+                "log lines plus two brand lines render (calls: " + textCalls + ")");
+    }
+
+    private static void assertEmptied(MethodNode method) {
+        List<AbstractInsnNode> code = new ArrayList<>();
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null;
+                insn = insn.getNext()) {
+            if (insn.getOpcode() >= 0) {
+                code.add(insn);
+            }
+        }
+        assertTrue(code.size() == 1 && code.get(0).getOpcode() == Opcodes.RETURN,
+                "lambda$anvil$6 renders nothing");
+    }
+
+    private static void assertNoHelperReference(ClassNode node) {
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null;
+                    insn = insn.getNext()) {
+                String owner = null;
+                if (insn instanceof MethodInsnNode call) {
+                    owner = call.owner;
+                } else if (insn instanceof FieldInsnNode field) {
+                    owner = field.owner;
+                } else if (insn instanceof TypeInsnNode type && type.desc.startsWith("L")) {
+                    owner = type.desc.substring(1, type.desc.length() - 1);
+                }
+                assertTrue(owner == null || !owner.equals(EARLYDISPLAY + "ProjectYBrand"),
+                        "no reference to the module-invisible helper in " + method.name);
+            }
+        }
+    }
+
+    /**
+     * Every early-display member touched by the patched methods must exist in
+     * the real jar with an exactly matching descriptor. Anything else (JDK,
+     * other Forge modules) keeps its vanilla linkage, which this Forge
+     * version already guarantees.
+     */
+    private static void auditPatchedLinkage(Map<String, byte[]> realClasses, ClassNode patched,
+            Set<MethodNode> patchedMethods) {
+        Map<String, ClassNode> nodes = new HashMap<>();
+        for (Map.Entry<String, byte[]> entry : realClasses.entrySet()) {
+            nodes.put(entry.getKey(), readNode(entry.getValue()));
+        }
+        List<String> problems = new ArrayList<>();
+        for (MethodNode method : patched.methods) {
+            if (!patchedMethods.contains(method)) {
+                continue;
+            }
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null;
+                    insn = insn.getNext()) {
+                if (insn instanceof MethodInsnNode call) {
+                    if (call.owner.startsWith(EARLYDISPLAY)) {
+                        if (!methodExists(nodes, call.owner + ".class", call.name, call.desc)) {
+                            problems.add("missing method " + call.owner + "." + call.name
+                                    + call.desc);
+                        }
+                    }
+                } else if (insn instanceof FieldInsnNode field) {
+                    if (field.owner.startsWith(EARLYDISPLAY)) {
+                        if (!fieldExists(nodes, field.owner + ".class", field.name, field.desc)) {
+                            problems.add("missing field " + field.owner + "." + field.name
+                                    + " " + field.desc);
+                        }
+                    }
+                } else if (insn instanceof TypeInsnNode type) {
+                    if (type.desc.startsWith("L" + EARLYDISPLAY)) {
+                        String key = type.desc.substring(1, type.desc.length() - 1) + ".class";
+                        if (!nodes.containsKey(key)) {
+                            problems.add("missing type " + type.desc);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(problems.isEmpty(), "helper linkage sound, problems: " + problems);
     }
 
     private static Path locateEarlyDisplayJar() throws Exception {
@@ -116,113 +225,28 @@ public final class EarlyAgentSelfTest {
         return result;
     }
 
-    private static byte[] readOwnClassBytes(String resource) throws Exception {
-        String path = "/" + resource;
-        try (InputStream in = EarlyAgentSelfTest.class.getResourceAsStream(path)) {
-            if (in == null) {
-                return null;
-            }
-            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-            in.transferTo(buffer);
-            return buffer.toByteArray();
-        }
-    }
-
     private static ClassNode readNode(byte[] bytes) {
         ClassNode node = new ClassNode();
         new ClassReader(bytes).accept(node, 0);
         return node;
     }
 
-    private static void assertFactoryDelegates(ClassNode node, String factory, String brandMethod) {
-        MethodNode method = findMethod(node, factory);
-        assertTrue(method != null, "method " + factory + " exists");
-        List<AbstractInsnNode> code = new ArrayList<>();
-        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null;
-                insn = insn.getNext()) {
-            if (insn.getOpcode() >= 0) {
-                code.add(insn);
-            }
-        }
-        assertTrue(code.size() == 3, factory + " body is a 3-instruction delegate");
-        assertTrue(code.get(0).getOpcode() == Opcodes.ALOAD, factory + " loads its argument");
-        assertTrue(code.get(1) instanceof MethodInsnNode call
-                && call.getOpcode() == Opcodes.INVOKESTATIC
-                && call.owner.equals(BRAND)
-                && call.name.equals(brandMethod)
-                && call.desc.equals(EarlyDisplayTransformer.FACTORY_DESC),
-                factory + " delegates to ProjectYBrand." + brandMethod);
-        assertTrue(code.get(2).getOpcode() == Opcodes.ARETURN, factory + " returns the element");
-    }
-
-    private static void assertWidened(ClassNode node, String method) {
-        MethodNode found = null;
-        for (MethodNode candidate : node.methods) {
-            if (candidate.name.equals(method)
-                    && candidate.desc.equals(EarlyDisplayTransformer.STARTUP_LOG_MESSAGES_DESC)) {
-                found = candidate;
-            }
-        }
-        assertTrue(found != null, "method " + method + " exists");
-        assertTrue((found.access & Opcodes.ACC_PUBLIC) != 0
-                && (found.access & Opcodes.ACC_PRIVATE) == 0,
-                method + " is widened to public");
-    }
-
-    private static void assertAnalyzes(ClassNode node, String methodName) {
-        MethodNode target = null;
-        for (MethodNode method : node.methods) {
-            if (method.name.equals(methodName)) {
-                target = method;
-            }
-        }
-        assertTrue(target != null, "method " + methodName + " exists");
+    private static void assertAnalyzes(ClassNode node, MethodNode target) {
         try {
             new Analyzer<>(new BasicInterpreter()).analyze(node.name, target);
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "SELF-TEST FAILED: " + methodName + " does not analyze: " + error.getMessage());
+                    "SELF-TEST FAILED: " + target.name + " does not analyze: " + error.getMessage());
         }
     }
 
-    private static void auditHelperLinkage(Map<String, byte[]> realClasses, byte[] brandBytes) {
-        Map<String, ClassNode> nodes = new HashMap<>();
-        for (Map.Entry<String, byte[]> entry : realClasses.entrySet()) {
-            nodes.put(entry.getKey(), readNode(entry.getValue()));
-        }
-        ClassNode brand = readNode(brandBytes);
-        List<String> problems = new ArrayList<>();
-        for (MethodNode method : brand.methods) {
-            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null;
-                    insn = insn.getNext()) {
-                if (insn instanceof MethodInsnNode call) {
-                    if (call.owner.startsWith("net/minecraftforge/fml/earlydisplay/")
-                            && !call.owner.equals(BRAND)) {
-                        if (!methodExists(nodes, call.owner + ".class", call.name, call.desc)) {
-                            problems.add("missing method " + call.owner + "." + call.name
-                                    + call.desc);
-                        }
-                    }
-                } else if (insn instanceof FieldInsnNode field) {
-                    if (field.owner.startsWith("net/minecraftforge/fml/earlydisplay/")
-                            && !field.owner.equals(BRAND)) {
-                        if (!fieldExists(nodes, field.owner + ".class", field.name, field.desc)) {
-                            problems.add("missing field " + field.owner + "." + field.name
-                                    + " " + field.desc);
-                        }
-                    }
-                } else if (insn instanceof TypeInsnNode type) {
-                    if (type.desc.startsWith("Lnet/minecraftforge/fml/earlydisplay/")
-                            && !type.desc.equals("L" + BRAND + ";")) {
-                        String key = type.desc.substring(1, type.desc.length() - 1) + ".class";
-                        if (!nodes.containsKey(key)) {
-                            problems.add("missing type " + type.desc);
-                        }
-                    }
-                }
+    private static MethodNode findMethod(ClassNode node, String name, String desc) {
+        for (MethodNode method : node.methods) {
+            if (method.name.equals(name) && method.desc.equals(desc)) {
+                return method;
             }
         }
-        assertTrue(problems.isEmpty(), "helper linkage sound, problems: " + problems);
+        return null;
     }
 
     private static boolean methodExists(Map<String, ClassNode> nodes, String key, String name,
@@ -251,16 +275,6 @@ public final class EarlyAgentSelfTest {
             }
         }
         return false;
-    }
-
-    private static MethodNode findMethod(ClassNode node, String name) {
-        for (MethodNode method : node.methods) {
-            if (method.name.equals(name)
-                    && method.desc.equals(EarlyDisplayTransformer.FACTORY_DESC)) {
-                return method;
-            }
-        }
-        return null;
     }
 
     private static void assertTrue(boolean condition, String message) {

@@ -45,7 +45,6 @@ public final class LegacyArmorFirstPersonRenderer {
                 event.getMultiBufferSource().getBuffer(RenderType.armorCutoutNoCull(texture)),
                 event.getPackedLight(),
                 event.getArm());
-
         // The armor mesh replaces the skin arm, preventing both surfaces from
         // occupying nearly the same depth in first person.
         event.setCanceled(true);

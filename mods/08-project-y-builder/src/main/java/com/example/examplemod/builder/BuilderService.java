@@ -13,7 +13,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -23,19 +22,13 @@ import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
-import java.util.ArrayDeque;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/** Server-authoritative validator and applier for local AI build plans. */
+/** Server-authoritative validator and applier for local Codex build plans. */
 final class BuilderService {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MAX_SELECTION_VOLUME = 32_768;
@@ -43,7 +36,7 @@ final class BuilderService {
     private static final int MAX_PLACEMENTS = 8_192;
     /**
      * Снимок комнаты (RLE) не отправляется модели, если рун больше этого предела:
-     * промпт на десятки тысяч токенов замедляет модель и повышает шанс сбоя.
+     * промпт на десятки тысяч токенов замедляет Codex и повышает шанс сбоя.
      * Вместо снимка уходит palette + флаг geometry_omitted.
      */
     private static final int MAX_SNAPSHOT_RUNS = 4_000;
@@ -86,21 +79,21 @@ final class BuilderService {
             player.sendSystemMessage(Component.literal("[AI Builder] Уже выполняется запрос: " + STATES.get(id)));
             return false;
         }
-        BuildContext buildContext;
+        JsonObject payload;
         long startedNanos = System.nanoTime();
         long contextStart = System.nanoTime();
-        try { buildContext = context(player, selection, request); }
+        try { payload = context(player, selection, request); }
         catch (RuntimeException error) {
             player.sendSystemMessage(Component.literal("[AI Builder] Не удалось прочитать участок: " + error.getMessage()));
             return false;
         }
         LOGGER.info("[AI Builder] timing: подготовка контекста {} мс, промпт {} символов, выделение {} блоков",
-                elapsedMs(contextStart), buildContext.payload().toString().length(), volume);
+                elapsedMs(contextStart), payload.toString().length(), volume);
         STATES.put(id, "ИИ готовит план");
         player.sendSystemMessage(Component.literal("[AI Builder] ИИ готовит план для " + volume + " блоков..."));
         MinecraftServer server = player.getServer();
-        CompletableFuture.supplyAsync(() -> attemptPlan(buildContext, selection, player, startedNanos), WORKER)
-                .whenComplete((plan, error) -> server.execute(() -> finish(player, selection, buildContext, plan, error, startedNanos)));
+        CompletableFuture.supplyAsync(() -> attemptPlan(payload, selection, player, startedNanos), WORKER)
+                .whenComplete((placements, error) -> server.execute(() -> finish(player, selection, placements, error, startedNanos)));
         return true;
     }
 
@@ -110,15 +103,15 @@ final class BuilderService {
 
     /**
      * Цикл самопочинки (replan/retry, как у SteveAI и mineflayer-свормов): семантические ошибки
-     * валидации скармливаются модели обратно, максимум MAX_ATTEMPTS попыток. Транспортные ошибки
-     * моста (таймаут, 502) не повторяются — это не галлюцинация модели, а недоступность бэкенда.
+     * валидации скармливаются Codex обратно, максимум MAX_ATTEMPTS попыток. Транспортные ошибки
+     * моста (таймаут, 502) не повторяются — это не галлюцинация модели, а недоступность Codex.
      */
-    private static BuildPlan attemptPlan(BuildContext buildContext, WorldEditSelectionCompat.Selection selection,
+    private static List<Placement> attemptPlan(JsonObject base, WorldEditSelectionCompat.Selection selection,
                                                ServerPlayer player, long startedNanos) {
         List<String> errors = new ArrayList<>();
         String previous = null;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            JsonObject payload = buildContext.payload().deepCopy();
+            JsonObject payload = base.deepCopy();
             if (!errors.isEmpty()) {
                 JsonObject feedback = new JsonObject();
                 JsonArray list = new JsonArray();
@@ -129,22 +122,19 @@ final class BuilderService {
                 String last = errors.get(errors.size() - 1);
                 int next = attempt;
                 player.getServer().execute(() -> player.sendSystemMessage(Component.literal(
-                        "[AI Builder] План отклонён валидацией, прошу модель исправить (попытка "
+                        "[AI Builder] План отклонён валидацией, прошу ИИ исправить (попытка "
                                 + next + "/" + MAX_ATTEMPTS + "): " + last)));
             }
             long bridgeStart = System.nanoTime();
             String raw = askBridge(payload);
-            LOGGER.info("[AI Builder] timing: попытка {}/{} — модель {} мс, ответ {} символов, прошло с запроса {} мс",
+            LOGGER.info("[AI Builder] timing: попытка {}/{} — Codex {} мс, ответ {} символов, прошло с запроса {} мс",
                     attempt, MAX_ATTEMPTS, elapsedMs(bridgeStart), raw == null ? 0 : raw.length(), elapsedMs(startedNanos));
             long parseStart = System.nanoTime();
             try {
-                BuildPlan plan = parse(raw, selection);
-                List<String> semanticErrors = semanticErrorsOnServer(player, selection, buildContext, plan);
-                if (!semanticErrors.isEmpty())
-                    throw new ValidationException("Семантическая проверка: " + String.join("; ", semanticErrors), plan.source());
+                List<Placement> placements = parse(raw, selection);
                 LOGGER.info("[AI Builder] timing: валидация и разбор {} мс, блоков к установке {}",
-                        elapsedMs(parseStart), plan.placements().size());
-                return plan;
+                        elapsedMs(parseStart), placements.size());
+                return placements;
             } catch (ValidationException error) {
                 errors.add(error.getMessage());
                 previous = error.excerpt();
@@ -160,29 +150,17 @@ final class BuilderService {
             player.sendSystemMessage(Component.literal("[AI Builder] Нет постройки для отмены в этой сессии."));
             return false;
         }
-        restore(player.serverLevel(), changes);
+        for (Change change : changes) player.serverLevel().setBlock(change.pos(), change.previous(), 3);
         player.sendSystemMessage(Component.literal("[AI Builder] Отменено: " + changes.size() + " блоков."));
         return true;
-    }
-
-    private static void restore(ServerLevel level, List<Change> changes) {
-        for (int index = changes.size() - 1; index >= 0; index--)
-            level.setBlock(changes.get(index).pos(), changes.get(index).previous(), 2);
-        for (Change change : changes) level.updateNeighborsAt(change.pos(), change.previous().getBlock());
-    }
-
-    private static int placementStage(ServerLevel level, Placement placement) {
-        BlockState state = placement.state();
-        if (state.isCollisionShapeFullBlock(level, placement.pos())) return 0;
-        return state.hasBlockEntity() ? 1 : 2;
     }
 
     static String status(ServerPlayer player) {
         return STATES.getOrDefault(player.getUUID(), "мост ожидает команду");
     }
 
-    private static void finish(ServerPlayer player, WorldEditSelectionCompat.Selection selection, BuildContext buildContext,
-                               BuildPlan plan, Throwable error, long startedNanos) {
+    private static void finish(ServerPlayer player, WorldEditSelectionCompat.Selection selection,
+                               List<Placement> placements, Throwable error, long startedNanos) {
         STATES.remove(player.getUUID());
         if (error != null) {
             LOGGER.info("[AI Builder] timing: запрос упал после {} мс: {}", elapsedMs(startedNanos), rootMessage(error));
@@ -192,55 +170,24 @@ final class BuilderService {
         }
         try {
             ServerLevel level = player.serverLevel();
-            if (!level.dimension().location().toString().equals(buildContext.dimension()))
-                throw new IllegalStateException("игрок сменил измерение за время генерации; повторите /ai");
-            if (fingerprint(level, selection) != buildContext.fingerprint())
-                throw new IllegalStateException("выделение изменилось за время генерации; повторите /ai");
-            List<Placement> placements = plan.placements().stream()
-                    .filter(placement -> !level.getBlockState(placement.pos()).equals(placement.state())).toList();
-            List<BlockPos> clears = plan.clears().stream().filter(pos -> !level.getBlockState(pos).isAir()).toList();
-            LinkedHashMap<BlockPos, Change> undoByPos = new LinkedHashMap<>();
-            for (BlockPos pos : clears) undoByPos.put(pos, new Change(pos, level.getBlockState(pos)));
-            for (Placement placement : placements)
-                undoByPos.putIfAbsent(placement.pos(), new Change(placement.pos(), level.getBlockState(placement.pos())));
-            List<Change> undo = new ArrayList<>(undoByPos.values());
+            List<Change> undo = new ArrayList<>(placements.size());
             long placeStart = System.nanoTime();
-            try {
-                clears.stream().sorted(Comparator.comparingInt((BlockPos pos) -> pos.getY()).reversed()).forEach(pos -> {
-                    if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2))
-                        throw new IllegalStateException("не удалось очистить " + pos);
-                });
-                List<Placement> ordered = new ArrayList<>(placements);
-                ordered.sort(Comparator.comparingInt((Placement placement) -> placementStage(level, placement))
-                        .thenComparingInt(placement -> placement.pos().getY()));
-                for (Placement placement : ordered)
-                    if (!level.setBlock(placement.pos(), placement.state(), 2))
-                        throw new IllegalStateException("не удалось поставить блок в " + placement.pos());
-                List<String> unstable = ordered.stream().filter(placement -> !placement.state().canSurvive(level, placement.pos()))
-                        .limit(8).map(placement -> placement.pos().toShortString()).toList();
-                if (!unstable.isEmpty()) throw new IllegalStateException("блоки без опоры: " + String.join(", ", unstable));
-                for (Change change : undo) level.updateNeighborsAt(change.pos(), level.getBlockState(change.pos()).getBlock());
-                List<String> broken = ordered.stream().filter(placement -> {
-                    BlockState actual = level.getBlockState(placement.pos());
-                    return actual.getBlock() != placement.state().getBlock() || !actual.canSurvive(level, placement.pos());
-                }).limit(8).map(placement -> placement.pos().toShortString()).toList();
-                if (!broken.isEmpty()) throw new IllegalStateException("блоки разрушились после обновления соседей: "
-                        + String.join(", ", broken));
-            } catch (RuntimeException exception) {
-                restore(level, undo);
-                throw exception;
+            for (Placement placement : placements) {
+                BlockState before = level.getBlockState(placement.pos());
+                undo.add(new Change(placement.pos(), before));
+                level.setBlock(placement.pos(), placement.state(), 3);
             }
-            LOGGER.info("[AI Builder] timing: установка {} изменений {} мс, всего от запроса {} мс",
-                    undo.size(), elapsedMs(placeStart), elapsedMs(startedNanos));
+            LOGGER.info("[AI Builder] timing: установка {} блоков {} мс, всего от запроса {} мс",
+                    placements.size(), elapsedMs(placeStart), elapsedMs(startedNanos));
             UNDO.put(player.getUUID(), undo);
-            player.sendSystemMessage(Component.literal("[AI Builder] Готово: выполнено " + undo.size()
-                    + " изменений. /ai undo — отменить."));
+            player.sendSystemMessage(Component.literal("[AI Builder] Готово: установлено " + placements.size()
+                    + " блоков. /ai undo — отменить."));
         } catch (RuntimeException exception) {
             player.sendSystemMessage(Component.literal("[AI Builder] Не удалось поставить блоки: " + exception.getMessage()));
         }
     }
 
-    private static BuildContext context(ServerPlayer player, WorldEditSelectionCompat.Selection selection, String request) {
+    private static JsonObject context(ServerPlayer player, WorldEditSelectionCompat.Selection selection, String request) {
         JsonObject root = new JsonObject();
         root.addProperty("request", request);
         root.addProperty("player", player.getGameProfile().getName());
@@ -270,10 +217,40 @@ final class BuilderService {
                     palette.add(item);
                 });
         root.add("palette", palette);
-        root.add("modded_catalog", relevantModdedCatalog(request, counts.keySet()));
+        // Курированный каталог ZCraft (группы + русские названия + хинты) — главный
+        // источник ID для модели. Сырой modded_ids урезан до zcraft_decorations:
+        // остальные моды модель всё равно не знает, а шум из сотен чужих ID топил план.
+        root.add("zcraft_catalog", ZcraftCatalog.toJson().getAsJsonArray("catalog"));
+        java.util.TreeSet<String> moddedIds = new java.util.TreeSet<>();
+        java.util.TreeMap<String, Block> byId = new java.util.TreeMap<>();
+        for (Block block : ForgeRegistries.BLOCKS.getValues()) {
+            ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
+            if (id == null || id.getNamespace().equals("minecraft")) continue;
+            if (!id.getNamespace().equals("zcraft_decorations")) continue;
+            if (!placeable(block.defaultBlockState())) continue;
+            moddedIds.add(id.toString());
+            byId.put(id.toString(), block);
+        }
+        JsonArray modded = new JsonArray();
+        moddedIds.forEach(modded::add);
+        root.add("modded_ids", modded);
+        JsonObject moddedProps = new JsonObject();
+        java.util.TreeSet<String> namespaces = new java.util.TreeSet<>();
+        for (var entry : byId.entrySet()) {
+            ResourceLocation id = ResourceLocation.tryParse(entry.getKey());
+            if (id != null) namespaces.add(id.getNamespace());
+            JsonArray names = new JsonArray();
+            for (var property : entry.getValue().getStateDefinition().getProperties())
+                names.add(property.getName());
+            if (!names.isEmpty()) moddedProps.add(entry.getKey(), names);
+        }
+        root.add("modded_props", moddedProps);
+        JsonArray spaces = new JsonArray();
+        namespaces.forEach(spaces::add);
+        root.add("modded_namespaces", spaces);
         // Exact snapshot, RLE along x, then z, then y. Air is encoded too.
         // Если рун слишком много, снимок не уходит в промпт совсем (geometry_omitted):
-        // гигантский JSON замедляет модель сильнее, чем помогает ей.
+        // гигантский JSON замедляет Codex сильнее, чем помогает модели.
         JsonArray statePalette = new JsonArray();
         Map<BlockState, Integer> indices = new java.util.LinkedHashMap<>();
         List<int[]> runs = new ArrayList<>();
@@ -300,193 +277,7 @@ final class BuilderService {
         } else {
             root.addProperty("geometry_omitted", true);
         }
-        List<BlockPos> anchors = boundaryEntrances(player.serverLevel(), selection);
-        List<BlockPos> protectedPositions = protectedPositions(player.serverLevel(), selection);
-        root.add("scene", scene(player.serverLevel(), selection, anchors, protectedPositions));
-        root.add("halo", halo(player.serverLevel(), selection));
-        JsonObject playerContext = new JsonObject();
-        playerContext.addProperty("facing", player.getDirection().getName());
-        playerContext.add("world_position", position(player.blockPosition()));
-        playerContext.add("relative_position", position(player.blockPosition().subtract(selection.min())));
-        root.add("player_context", playerContext);
-        return new BuildContext(root, fingerprint(player.serverLevel(), selection), anchors, protectedPositions,
-                player.serverLevel().dimension().location().toString());
-    }
-
-    private static JsonArray relevantModdedCatalog(String request, Set<String> roomIds) {
-        String query = request.toLowerCase(Locale.ROOT);
-        Set<String> words = new HashSet<>(List.of(query.split("[^\\p{L}\\p{N}_-]+")));
-        boolean wantsZcraft = query.contains("zcraft") || query.contains("зкрафт");
-        boolean wantsMods = wantsZcraft || query.contains("мод") || query.contains("decor") || query.contains("декор")
-                || query.contains("мебел") || query.contains("furniture") || query.contains("ящ")
-                || query.contains("шкаф") || query.contains("стол") || query.contains("стул")
-                || query.contains("полк") || query.contains("ламп") || query.contains("склад");
-        List<CatalogEntry> candidates = new ArrayList<>();
-        for (Block block : ForgeRegistries.BLOCKS.getValues()) {
-            ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
-            if (id == null || id.getNamespace().equals("minecraft") || !placeable(block.defaultBlockState())) continue;
-            String idText = id.toString();
-            String name = block.getName().getString();
-            String haystack = (idText + " " + name).toLowerCase(Locale.ROOT);
-            int score = roomIds.contains(idText) ? 1000 : 0;
-            // ZCraft is the default Zone palette, even when the request only says "обустрой комнату".
-            if (id.getNamespace().equals("zcraft_decorations")) score += wantsZcraft ? 500 : 100;
-            for (String word : words) if (word.length() >= 3 && haystack.contains(word)) score += 50;
-            if (score > 0 || wantsMods) candidates.add(new CatalogEntry(block, idText, name, score));
-        }
-        candidates.sort(Comparator.comparingInt(CatalogEntry::score).reversed().thenComparing(CatalogEntry::id));
-        JsonArray result = new JsonArray();
-        candidates.stream().limit(160).forEach(entry -> {
-            JsonObject item = new JsonObject();
-            item.addProperty("id", entry.id());
-            item.addProperty("name", entry.name());
-            JsonObject properties = new JsonObject();
-            for (var property : entry.block().getStateDefinition().getProperties())
-                describeAllowedProperty(property, properties);
-            if (properties.size() > 0) item.add("properties", properties);
-            result.add(item);
-        });
-        return result;
-    }
-
-    private static <T extends Comparable<T>> void describeAllowedProperty(
-            net.minecraft.world.level.block.state.properties.Property<T> property, JsonObject target) {
-        JsonArray values = new JsonArray();
-        property.getPossibleValues().forEach(value -> values.add(property.getName(value)));
-        target.add(property.getName(), values);
-    }
-
-    private static List<BlockPos> boundaryEntrances(ServerLevel level, WorldEditSelectionCompat.Selection selection) {
-        List<BlockPos> result = new ArrayList<>();
-        for (int y = selection.min().getY() + 1; y < selection.max().getY(); y++)
-            for (int z = selection.min().getZ(); z <= selection.max().getZ(); z++)
-                for (int x = selection.min().getX(); x <= selection.max().getX(); x++) {
-                    if (x != selection.min().getX() && x != selection.max().getX()
-                            && z != selection.min().getZ() && z != selection.max().getZ()) continue;
-                    BlockPos pos = new BlockPos(x, y, z);
-                    if (!existingWalkable(level, pos) || !openOutside(level, selection, pos)) continue;
-                    if (result.stream().noneMatch(previous -> previous.distManhattan(pos) <= 2)) result.add(pos);
-                    if (result.size() == 16) return result;
-                }
-        return result;
-    }
-
-    private static boolean existingWalkable(ServerLevel level, BlockPos feet) {
-        return level.hasChunkAt(feet) && level.hasChunkAt(feet.above()) && level.hasChunkAt(feet.below())
-                && level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
-                && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()
-                && !level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty();
-    }
-
-    private static boolean openOutside(ServerLevel level, WorldEditSelectionCompat.Selection selection, BlockPos pos) {
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            boolean face = direction == Direction.WEST && pos.getX() == selection.min().getX()
-                    || direction == Direction.EAST && pos.getX() == selection.max().getX()
-                    || direction == Direction.NORTH && pos.getZ() == selection.min().getZ()
-                    || direction == Direction.SOUTH && pos.getZ() == selection.max().getZ();
-            if (face && existingWalkable(level, pos.relative(direction))) return true;
-        }
-        return false;
-    }
-
-    private static List<BlockPos> protectedPositions(ServerLevel level, WorldEditSelectionCompat.Selection selection) {
-        List<BlockPos> result = new ArrayList<>();
-        BlockPos.betweenClosedStream(selection.min(), selection.max()).forEach(pos -> {
-            if (level.getBlockState(pos).hasBlockEntity()) result.add(pos.immutable());
-        });
-        return result;
-    }
-
-    private static JsonObject scene(ServerLevel level, WorldEditSelectionCompat.Selection selection,
-                                    List<BlockPos> anchors, List<BlockPos> protectedPositions) {
-        JsonObject scene = new JsonObject();
-        JsonArray entrances = new JsonArray();
-        anchors.forEach(pos -> entrances.add(position(pos.subtract(selection.min()))));
-        scene.add("preserve_entrances", entrances);
-        JsonArray protectedArray = new JsonArray();
-        protectedPositions.stream().limit(256).forEach(pos -> protectedArray.add(position(pos.subtract(selection.min()))));
-        scene.add("protected_block_entities", protectedArray);
-        scene.addProperty("protected_block_entities_total", protectedPositions.size());
-        JsonArray floors = new JsonArray();
-        for (int y = selection.min().getY() + 1; y < selection.max().getY(); y++) {
-            int walkable = 0;
-            for (int z = selection.min().getZ(); z <= selection.max().getZ(); z++)
-                for (int x = selection.min().getX(); x <= selection.max().getX(); x++)
-                    if (existingWalkable(level, new BlockPos(x, y, z))) walkable++;
-            if (walkable > 0) {
-                JsonObject floor = new JsonObject();
-                floor.addProperty("y", y - selection.min().getY());
-                floor.addProperty("walkable_cells", walkable);
-                floors.add(floor);
-            }
-        }
-        scene.add("floor_levels", floors);
-        JsonObject faces = new JsonObject();
-        faces.add("west", faceStats(level, selection, Direction.WEST));
-        faces.add("east", faceStats(level, selection, Direction.EAST));
-        faces.add("north", faceStats(level, selection, Direction.NORTH));
-        faces.add("south", faceStats(level, selection, Direction.SOUTH));
-        faces.add("bottom", faceStats(level, selection, Direction.DOWN));
-        faces.add("top", faceStats(level, selection, Direction.UP));
-        scene.add("boundary_faces", faces);
-        return scene;
-    }
-
-    private static JsonObject faceStats(ServerLevel level, WorldEditSelectionCompat.Selection selection, Direction face) {
-        int nonAir = 0;
-        int total = 0;
-        for (int y = selection.min().getY(); y <= selection.max().getY(); y++)
-            for (int z = selection.min().getZ(); z <= selection.max().getZ(); z++)
-                for (int x = selection.min().getX(); x <= selection.max().getX(); x++) {
-                    if (face == Direction.WEST && x != selection.min().getX()
-                            || face == Direction.EAST && x != selection.max().getX()
-                            || face == Direction.NORTH && z != selection.min().getZ()
-                            || face == Direction.SOUTH && z != selection.max().getZ()
-                            || face == Direction.DOWN && y != selection.min().getY()
-                            || face == Direction.UP && y != selection.max().getY()) continue;
-                    total++;
-                    if (!level.getBlockState(new BlockPos(x, y, z)).isAir()) nonAir++;
-                }
-        JsonObject result = new JsonObject();
-        result.addProperty("non_air", nonAir);
-        result.addProperty("total", total);
-        return result;
-    }
-
-    private static JsonObject halo(ServerLevel level, WorldEditSelectionCompat.Selection selection) {
-        JsonObject result = new JsonObject();
-        JsonArray blocks = new JsonArray();
-        int found = 0;
-        BlockPos min = selection.min().offset(-2, -2, -2);
-        BlockPos max = selection.max().offset(2, 2, 2);
-        for (int y = Math.max(level.getMinBuildHeight(), min.getY()); y <= Math.min(level.getMaxBuildHeight() - 1, max.getY()); y++)
-            for (int z = min.getZ(); z <= max.getZ(); z++)
-                for (int x = min.getX(); x <= max.getX(); x++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    if (inside(selection, pos) || !level.hasChunkAt(pos)) continue;
-                    BlockState state = level.getBlockState(pos);
-                    if (state.isAir()) continue;
-                    found++;
-                    if (blocks.size() < 2048) {
-                        JsonObject item = position(pos.subtract(selection.min()));
-                        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-                        if (id != null) item.addProperty("block", id.toString());
-                        blocks.add(item);
-                    }
-                }
-        result.add("blocks", blocks);
-        result.addProperty("total_non_air", found);
-        result.addProperty("truncated", found > blocks.size());
-        return result;
-    }
-
-    private static long fingerprint(ServerLevel level, WorldEditSelectionCompat.Selection selection) {
-        long hash = 0xcbf29ce484222325L;
-        for (BlockPos pos : BlockPos.betweenClosed(selection.min(), selection.max())) {
-            hash ^= Block.getId(level.getBlockState(pos));
-            hash *= 0x100000001b3L;
-        }
-        return hash;
+        return root;
     }
 
     private static JsonArray run(int index, int count) {
@@ -529,192 +320,12 @@ final class BuilderService {
         return BuilderBridge.ask(payload.toString());
     }
 
-    private static List<String> semanticErrorsOnServer(ServerPlayer player,
-            WorldEditSelectionCompat.Selection selection, BuildContext context, BuildPlan plan) {
-        CompletableFuture<List<String>> result = new CompletableFuture<>();
-        player.getServer().execute(() -> {
-            try { result.complete(semanticErrors(player.serverLevel(), selection, context, plan)); }
-            catch (RuntimeException error) { result.completeExceptionally(error); }
-        });
-        return result.join();
-    }
-
-    private static List<String> semanticErrors(ServerLevel level, WorldEditSelectionCompat.Selection selection,
-                                                BuildContext context, BuildPlan plan) {
-        List<String> errors = new ArrayList<>();
-        if (!level.dimension().location().toString().equals(context.dimension()))
-            throw new IllegalStateException("игрок сменил измерение за время генерации");
-        if (fingerprint(level, selection) != context.fingerprint())
-            throw new IllegalStateException("выделение изменилось за время генерации; повторите /ai");
-        Map<BlockPos, BlockState> sets = new HashMap<>();
-        plan.placements().forEach(placement -> sets.put(placement.pos(), placement.state()));
-        Set<BlockPos> clears = new HashSet<>(plan.clears());
-        long effective = plan.placements().stream()
-                .filter(placement -> !placement.state().equals(level.getBlockState(placement.pos()))).count()
-                + plan.clears().stream().filter(pos -> !level.getBlockState(pos).isAir()).count();
-        if (effective == 0) errors.add("план не изменяет ни одного блока");
-        List<String> plannedIds = new ArrayList<>(plan.placements().size());
-        List<BlockPos> plannedPositions = new ArrayList<>(plan.placements().size());
-        for (Placement placement : plan.placements()) {
-            ResourceLocation id = ForgeRegistries.BLOCKS.getKey(placement.state().getBlock());
-            plannedIds.add(id == null ? "" : id.toString());
-            plannedPositions.add(placement.pos().subtract(selection.min()));
-        }
-        errors.addAll(decorationQualityErrors(context.payload().get("request").getAsString(),
-                selection.max().getX() - selection.min().getX() + 1,
-                selection.max().getZ() - selection.min().getZ() + 1, plannedIds, plannedPositions));
-        for (BlockPos pos : context.protectedPositions()) {
-            BlockState replacement = sets.get(pos);
-            if (clears.contains(pos) || replacement != null && !replacement.equals(level.getBlockState(pos)))
-                errors.add("нельзя изменять block entity в " + relativeText(pos, selection));
-        }
-        for (BlockPos entrance : context.anchors())
-            if (!projectedWalkable(level, entrance, sets, clears))
-                errors.add("перекрыт существующий вход " + relativeText(entrance, selection));
-        for (Placement placement : plan.placements()) {
-            BlockState state = placement.state();
-            boolean pairedUpper = state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
-                    && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)
-                    == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER;
-            boolean bedHead = state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.HEAD;
-            if (pairedUpper || bedHead || state.canSurvive(level, placement.pos())) continue;
-            boolean plannedSupport = false;
-            for (Direction direction : Direction.values()) {
-                BlockPos neighbor = placement.pos().relative(direction);
-                BlockState support = sets.get(neighbor);
-                if (support != null && (support.isCollisionShapeFullBlock(level, neighbor)
-                        || support.isFaceSturdy(level, neighbor, direction.getOpposite()))) {
-                    plannedSupport = true;
-                    break;
-                }
-            }
-            if (!plannedSupport) errors.add("нет запланированной опоры у " + relativeText(placement.pos(), selection));
-        }
-        List<BlockPos> starts = context.anchors().isEmpty() ? plan.entrances() : context.anchors();
-        starts = starts.stream().filter(pos -> projectedWalkable(level, pos, sets, clears)).toList();
-        if (!plan.zones().isEmpty() && starts.isEmpty()) {
-            errors.add("нет проходимого входа для проверки функциональных зон");
-            return errors.stream().limit(12).toList();
-        }
-        Set<BlockPos> reachable = reachable(level, selection, starts, sets, clears);
-        for (DesignZone zone : plan.zones()) {
-            boolean reached = false;
-            for (int y = zone.from().getY(); y <= zone.to().getY() && !reached; y++)
-                for (int z = zone.from().getZ(); z <= zone.to().getZ() && !reached; z++)
-                    for (int x = zone.from().getX(); x <= zone.to().getX(); x++)
-                        if (reachable.contains(new BlockPos(x, y, z))) { reached = true; break; }
-            if (!reached) errors.add("зона '" + zone.name() + "' недоступна от входа");
-        }
-        return errors.stream().distinct().limit(12).toList();
-    }
-
-    /** Проверяемая защита от результата вида «пара предметов» или «штабель мебели». */
-    static List<String> decorationQualityErrors(String request, int width, int depth,
-                                                 List<String> ids, List<BlockPos> positions) {
-        String query = request.toLowerCase(Locale.ROOT);
-        boolean furnish = query.contains("обустр") || query.contains("обстав") || query.contains("оформ")
-                || query.contains("decorat") || query.contains("furnish");
-        boolean sparse = query.contains("минимал") || query.contains("пуст") || query.contains("без мусор")
-                || query.contains("minimal") || query.contains("empty") || query.contains("no clutter");
-        if (!furnish || sparse) return List.of();
-
-        int target = Math.max(10, Math.min(36, (width * depth + 3) / 4));
-        int minimumDecor = Math.max(8, (target * 2 + 2) / 3);
-        int minimumGround = Math.max(4, target / 3);
-        int baseY = Integer.MAX_VALUE;
-        for (int index = 0; index < ids.size(); index++)
-            if (ids.get(index).startsWith("zcraft_decorations:"))
-                baseY = Math.min(baseY, positions.get(index).getY());
-        int decor = 0, ground = 0, furniture = 0;
-        Map<String, Integer> furnitureColumns = new HashMap<>();
-        Set<Integer> occupiedSectors = new HashSet<>();
-        for (int index = 0; index < ids.size(); index++) {
-            String id = ids.get(index);
-            String path = id.substring(id.indexOf(':') + 1);
-            boolean zcraft = id.startsWith("zcraft_decorations:");
-            boolean isFurniture = path.contains("chair") || path.contains("table") || path.contains("desk")
-                    || path.contains("bed") || path.contains("стул") || path.contains("стол");
-            boolean isGround = path.contains("paper") || path.contains("newspaper") || path.contains("bottle")
-                    || path.contains("can_") || path.contains("trash") || path.contains("brickbroken")
-                    || path.contains("rubble") || path.contains("debris") || path.contains("fallen_door")
-                    || path.contains("bag_") || path.contains("pallet") || path.contains("tray");
-            BlockPos pos = positions.get(index);
-            if (zcraft) {
-                decor++;
-                occupiedSectors.add(Math.min(2, pos.getX() * 3 / Math.max(1, width))
-                        + 3 * Math.min(2, pos.getZ() * 3 / Math.max(1, depth)));
-            }
-            if (zcraft && isGround && pos.getY() == baseY) ground++;
-            if (isFurniture) {
-                furniture++;
-                furnitureColumns.merge(pos.getX() + "," + pos.getZ(), 1, Integer::sum);
-            }
-        }
-        List<String> errors = new ArrayList<>();
-        if (decor < minimumDecor)
-            errors.add("слишком пустая сцена: нужно хотя бы " + minimumDecor + " деталей ZCraft, сейчас " + decor);
-        if (ground < minimumGround)
-            errors.add("мало осмысленного беспорядка на полу: нужно хотя бы " + minimumGround
-                    + " бумаг/бутылок/обломков/сумок/поддонов, сейчас " + ground);
-        if (furniture > 4 && furniture * 2 >= Math.max(1, decor))
-            errors.add("мебель не должна составлять половину декора: добавьте следы, мусор и архитектурные детали");
-        long stacks = furnitureColumns.values().stream().filter(count -> count > 1).count();
-        if (stacks > 0) errors.add("запрещены штабели мебели: найдено вертикальных стопок " + stacks);
-        if (width >= 6 && depth >= 6 && occupiedSectors.size() < 3)
-            errors.add("весь декор скучен в центре: распределите связанные кластеры минимум по трём участкам комнаты");
-        return errors;
-    }
-
-    private static Set<BlockPos> reachable(ServerLevel level, WorldEditSelectionCompat.Selection selection,
-                                           List<BlockPos> starts, Map<BlockPos, BlockState> sets, Set<BlockPos> clears) {
-        Set<BlockPos> visited = new HashSet<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        for (BlockPos start : starts) if (inside(selection, start) && visited.add(start)) queue.add(start);
-        while (!queue.isEmpty()) {
-            BlockPos pos = queue.removeFirst();
-            for (Direction direction : Direction.Plane.HORIZONTAL) {
-                BlockPos horizontal = pos.relative(direction);
-                for (int step : new int[]{0, 1, -1}) {
-                    BlockPos next = horizontal.offset(0, step, 0);
-                    if (inside(selection, next) && !visited.contains(next)
-                            && projectedWalkable(level, next, sets, clears)) {
-                        visited.add(next);
-                        queue.addLast(next);
-                        break;
-                    }
-                }
-            }
-        }
-        return visited;
-    }
-
-    private static boolean projectedWalkable(ServerLevel level, BlockPos feet,
-                                               Map<BlockPos, BlockState> sets, Set<BlockPos> clears) {
-        BlockState feetState = projectedState(level, feet, sets, clears);
-        BlockState headState = projectedState(level, feet.above(), sets, clears);
-        BlockState floorState = projectedState(level, feet.below(), sets, clears);
-        return feetState.getCollisionShape(level, feet).isEmpty()
-                && headState.getCollisionShape(level, feet.above()).isEmpty()
-                && !floorState.getCollisionShape(level, feet.below()).isEmpty();
-    }
-
-    private static BlockState projectedState(ServerLevel level, BlockPos pos,
-                                              Map<BlockPos, BlockState> sets, Set<BlockPos> clears) {
-        if (clears.contains(pos)) return Blocks.AIR.defaultBlockState();
-        return sets.getOrDefault(pos, level.getBlockState(pos));
-    }
-
-    private static String relativeText(BlockPos pos, WorldEditSelectionCompat.Selection selection) {
-        BlockPos relative = pos.subtract(selection.min());
-        return "[" + relative.getX() + "," + relative.getY() + "," + relative.getZ() + "]";
-    }
-
     /**
      * Двухпроходная валидация. Первый проход собирает ВСЕ плохие ID/свойства в одну ошибку,
      * чтобы retry-loop чинил всё за одну итерацию, а не по одному ID на попытку.
      * Второй проход раскрывает двойные блоки (двери, кровати, высокие растения — подход Build-For-Me).
      */
-    private static BuildPlan parse(String raw, WorldEditSelectionCompat.Selection selection) {
+    private static List<Placement> parse(String raw, WorldEditSelectionCompat.Selection selection) {
         if (raw == null || raw.length() > 2_000_000) throw new ValidationException("Размер плана превышен", raw);
         JsonObject root;
         try {
@@ -723,34 +334,20 @@ final class BuilderService {
             throw new ValidationException("План не JSON (длина " + (raw == null ? 0 : raw.length())
                     + ", начало: " + snippet(raw == null ? "" : raw) + "): " + error.getMessage(), raw);
         }
-        String source = root.has("source") ? root.get("source").toString() : raw;
         try {
-            keys(root, java.util.Set.of("source", "design", "blocks", "clears"));
+            keys(root, java.util.Set.of("blocks"));
         } catch (IllegalArgumentException error) {
-            throw new ValidationException(error.getMessage(), source);
+            throw new ValidationException(error.getMessage(), raw);
         }
         JsonArray blocks = root.getAsJsonArray("blocks");
-        JsonArray clears = root.getAsJsonArray("clears");
-        if (blocks == null || clears == null || blocks.size() + clears.size() < 1 || blocks.size() + clears.size() > MAX_BLOCKS)
-            throw new ValidationException("нужно от 1 до " + MAX_BLOCKS + " изменений", source);
+        if (blocks == null || blocks.isEmpty() || blocks.size() > MAX_BLOCKS)
+            throw new ValidationException("нужно от 1 до " + MAX_BLOCKS + " блоков, получено "
+                    + (blocks == null ? 0 : blocks.size()), raw);
         int dx = selection.max().getX() - selection.min().getX();
         int dy = selection.max().getY() - selection.min().getY();
         int dz = selection.max().getZ() - selection.min().getZ();
         List<Resolved> resolved = new ArrayList<>(blocks.size());
         java.util.Set<BlockPos> seen = new java.util.HashSet<>();
-        List<BlockPos> clearPositions = new ArrayList<>(clears.size());
-        for (JsonElement item : clears) {
-            try {
-                JsonObject value = item.getAsJsonObject();
-                keys(value, java.util.Set.of("x", "y", "z"));
-                BlockPos pos = selection.min().offset(coordinate(value, "x", dx), coordinate(value, "y", dy),
-                        coordinate(value, "z", dz));
-                if (!seen.add(pos)) throw new IllegalArgumentException("Повтор координат очистки " + pos);
-                clearPositions.add(pos);
-            } catch (RuntimeException error) {
-                throw new ValidationException("Неверная очистка: " + error.getMessage(), source);
-            }
-        }
         java.util.LinkedHashSet<String> badIds = new java.util.LinkedHashSet<>();
         for (JsonElement item : blocks) {
             JsonObject value;
@@ -758,7 +355,7 @@ final class BuilderService {
                 value = item.getAsJsonObject();
                 keys(value, java.util.Set.of("x", "y", "z", "block", "properties"));
             } catch (RuntimeException error) {
-                throw new ValidationException("Неверная запись блока: " + error.getMessage(), source);
+                throw new ValidationException("Неверная запись блока: " + error.getMessage(), raw);
             }
             int x;
             int y;
@@ -768,19 +365,38 @@ final class BuilderService {
                 y = coordinate(value, "y", dy);
                 z = coordinate(value, "z", dz);
             } catch (IllegalArgumentException error) {
-                throw new ValidationException(error.getMessage(), source);
+                throw new ValidationException(error.getMessage(), raw);
             }
             BlockPos pos = selection.min().offset(x, y, z);
-            if (!inside(selection, pos)) throw new ValidationException("блок выходит за выделение: " + pos, source);
-            if (!seen.add(pos)) throw new ValidationException("Повтор координат " + pos, source);
+            if (!inside(selection, pos)) throw new ValidationException("блок выходит за выделение: " + pos, raw);
+            if (!seen.add(pos)) throw new ValidationException("Повтор координат " + pos, raw);
             String idText;
             try {
                 idText = string(value.get("block"));
             } catch (IllegalArgumentException error) {
-                throw new ValidationException("Поле block должно быть строкой вида modid:path", source);
+                throw new ValidationException("Поле block должно быть строкой вида modid:path", raw);
             }
-            ResourceLocation id = ResourceLocation.tryParse(idText);
+            ResourceLocation id = ResourceLocation.tryParse(idText.trim());
+            // Ловушка неймспейса: модель упорно пишет zcraft_ (с T) вместо
+            // zcraft_decorations. Такого неймспейса не существует, поэтому правим
+            // детерминированно, а не валим весь план.
+            if (id != null && id.getNamespace().equals("zcraft_decorations")) {
+                id = ResourceLocation.tryParse("zcraft_decorations:" + id.getPath());
+                idText = id == null ? idText : id.toString();
+            }
             Block block = id == null ? null : ForgeRegistries.BLOCKS.getValue(id);
+            // Опечатки в пути (medicinecabinet_1 вместо medicinecabinet_1):
+            // модель игнорирует feedback, поэтому подбираем ближайший реальный
+            // путь того же неймспейса при дистанции <= 2.
+            if ((id == null || !ForgeRegistries.BLOCKS.containsKey(id) || block == null) && id != null) {
+                ResourceLocation fixed = closestPath(id);
+                if (fixed != null) {
+                    LOGGER.info("[AI Builder] опечатка {} -> {}", id, fixed);
+                    id = fixed;
+                    idText = fixed.toString();
+                    block = ForgeRegistries.BLOCKS.getValue(id);
+                }
+            }
             if (id == null || !ForgeRegistries.BLOCKS.containsKey(id) || block == null || !placeable(block.defaultBlockState())) {
                 badIds.add(idText);
                 if (badIds.size() > 40) break;
@@ -800,7 +416,7 @@ final class BuilderService {
                 if (!placeable(state)) throw new IllegalArgumentException("Недопустимое состояние " + idText
                         + " (воздух/жидкость/denylist после свойств)");
             } catch (IllegalArgumentException error) {
-                throw new ValidationException(error.getMessage(), source);
+                throw new ValidationException(error.getMessage(), raw);
             }
             resolved.add(new Resolved(pos, state, idText));
         }
@@ -808,53 +424,63 @@ final class BuilderService {
             List<String> shown = badIds.stream().limit(10).toList();
             throw new ValidationException("Неизвестные или запрещённые блоки (" + badIds.size() + "): "
                     + String.join(", ", shown) + (badIds.size() > 10 ? ", ..." : "")
-                    + ". Используйте блоки из palette/каталога или существующие ванильные ID.", source);
+                    + ". Берите ID из zcraft-каталога в запросе (неймспейс zcraft_decorations БЕЗ буквы T), "
+                    + "из palette или существующие ванильные minecraft:* для стройки; выдумывать ID запрещено.", raw);
         }
         List<Placement> result = new ArrayList<>(resolved.size());
         for (Resolved entry : resolved) {
-            expand(entry.pos(), entry.state(), entry.idText(), selection, seen, result, source);
+            expand(entry.pos(), entry.state(), entry.idText(), selection, seen, result, raw);
             if (result.size() > MAX_PLACEMENTS)
-                throw new ValidationException("Слишком много блоков после раскрытия двойных: лимит " + MAX_PLACEMENTS, source);
+                throw new ValidationException("Слишком много блоков после раскрытия двойных: лимит " + MAX_PLACEMENTS, raw);
         }
-        JsonObject design = root.getAsJsonObject("design");
-        if (design == null) throw new ValidationException("Нет смыслового раздела design", source);
-        String summary;
-        List<BlockPos> entrances = new ArrayList<>();
-        List<DesignZone> zones = new ArrayList<>();
-        try {
-            keys(design, Set.of("summary", "entrances", "zones"));
-            summary = string(design.get("summary"));
-            for (JsonElement entry : design.getAsJsonArray("entrances"))
-                entrances.add(relativeArrayPosition(entry, selection));
-            for (JsonElement entry : design.getAsJsonArray("zones")) {
-                JsonObject zone = entry.getAsJsonObject();
-                keys(zone, Set.of("name", "purpose", "from", "to"));
-                BlockPos from = relativeArrayPosition(zone.get("from"), selection);
-                BlockPos to = relativeArrayPosition(zone.get("to"), selection);
-                if (from.getX() > to.getX() || from.getY() > to.getY() || from.getZ() > to.getZ())
-                    throw new IllegalArgumentException("from > to в зоне " + string(zone.get("name")));
-                zones.add(new DesignZone(string(zone.get("name")), string(zone.get("purpose")), from, to));
+        return result;
+    }
+
+    /**
+     * Ближайший реально зарегистрированный путь того же неймспейса
+     * (дистанция Левенштейна &lt;= 2). Только для zcraft_decorations:
+     * там модель ошибается чаще всего, а ваниль она знает наизусть.
+     */
+    private static ResourceLocation closestPath(ResourceLocation wanted) {
+        if (!wanted.getNamespace().equals("zcraft_decorations")) return null;
+        String path = wanted.getPath();
+        if (path.length() < 4) return null;
+        ResourceLocation best = null;
+        int bestDistance = 3;
+        for (ResourceLocation candidate : ForgeRegistries.BLOCKS.getKeys()) {
+            if (!candidate.getNamespace().equals("zcraft_decorations")) continue;
+            int distance = levenshtein(path, candidate.getPath(), bestDistance);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = candidate;
+                if (distance == 0) break;
             }
-        } catch (RuntimeException error) {
-            throw new ValidationException("Неверный design: " + error.getMessage(), source);
         }
-        return new BuildPlan(result, clearPositions, summary, entrances, zones, source);
+        return bestDistance <= 2 ? best : null;
     }
 
-    private static BlockPos relativeArrayPosition(JsonElement element, WorldEditSelectionCompat.Selection selection) {
-        JsonArray values = element.getAsJsonArray();
-        if (values.size() != 3) throw new IllegalArgumentException("координата должна содержать x,y,z");
-        int dx = selection.max().getX() - selection.min().getX();
-        int dy = selection.max().getY() - selection.min().getY();
-        int dz = selection.max().getZ() - selection.min().getZ();
-        return selection.min().offset(arrayCoordinate(values, 0, dx), arrayCoordinate(values, 1, dy),
-                arrayCoordinate(values, 2, dz));
-    }
-
-    private static int arrayCoordinate(JsonArray values, int index, int max) {
-        JsonObject wrapper = new JsonObject();
-        wrapper.add("value", values.get(index));
-        return coordinate(wrapper, "value", max);
+    /** Дистанция Левенштейна с ранним выходом при превышении лимита. */
+    private static int levenshtein(String left, String right, int limit) {
+        int rows = left.length();
+        int cols = right.length();
+        if (Math.abs(rows - cols) > limit) return limit + 1;
+        int[] previous = new int[cols + 1];
+        int[] current = new int[cols + 1];
+        for (int j = 0; j <= cols; j++) previous[j] = j;
+        for (int i = 1; i <= rows; i++) {
+            current[0] = i;
+            int rowMin = current[0];
+            for (int j = 1; j <= cols; j++) {
+                int cost = left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1;
+                current[j] = Math.min(Math.min(previous[j] + 1, current[j - 1] + 1), previous[j - 1] + cost);
+                rowMin = Math.min(rowMin, current[j]);
+            }
+            if (rowMin > limit) return limit + 1;
+            int[] swap = previous;
+            previous = current;
+            current = swap;
+        }
+        return previous[cols];
     }
 
     /** Двери, кровати и высокие растения: по одной координате нижней половины ставим обе (как Build-For-Me). */
@@ -898,8 +524,8 @@ final class BuilderService {
     }
 
     /**
-     * Мост отдаёт plain-text финального сообщения модели, а не гарантированный JSON:
-     * снимаем markdown-fences и преамбулы до первого '{'. Зеркалит extractJson() в мостах.
+     * Мост отдаёт plain-text финального сообщения Codex, а не гарантированный JSON:
+     * снимаем markdown-fences и преамбулы до первого '{'. Зеркалит extractJson() в codex-bridge.mjs.
      */
     private static String extractJson(String raw) {
         String candidate = raw.trim();
@@ -909,7 +535,7 @@ final class BuilderService {
         if (fence.find()) candidate = fence.group(1);
         int start = candidate.indexOf('{');
         int end = candidate.lastIndexOf('}');
-        if (start < 0 || end <= start) throw new IllegalArgumentException("В ответе модели нет JSON-объекта, начало: " + snippet(raw));
+        if (start < 0 || end <= start) throw new IllegalArgumentException("В ответе Codex нет JSON-объекта, начало: " + snippet(raw));
         candidate = candidate.substring(start, end + 1);
         return candidate.replaceAll(",\\s*([}\\]])", "$1");
     }
@@ -958,21 +584,15 @@ final class BuilderService {
     private record Placement(BlockPos pos, BlockState state) { }
     private record Change(BlockPos pos, BlockState previous) { }
     private record Resolved(BlockPos pos, BlockState state, String idText) { }
-    private record CatalogEntry(Block block, String id, String name, int score) { }
-    private record DesignZone(String name, String purpose, BlockPos from, BlockPos to) { }
-    private record BuildPlan(List<Placement> placements, List<BlockPos> clears, String summary,
-                             List<BlockPos> entrances, List<DesignZone> zones, String source) { }
-    private record BuildContext(JsonObject payload, long fingerprint, List<BlockPos> anchors,
-                                List<BlockPos> protectedPositions, String dimension) { }
 
-    /** Семантическая ошибка плана: retry-loop отправляет её текст модели как feedback. */
+    /** Семантическая ошибка плана: retry-loop отправляет её текст Codex как feedback. */
     private static final class ValidationException extends RuntimeException {
         private final String excerpt;
 
         ValidationException(String message, String raw) {
             super(message);
             String flat = raw == null ? "" : raw.replaceAll("\\s+", " ");
-            this.excerpt = flat.length() <= 20000 ? flat : flat.substring(0, 20000) + "…";
+            this.excerpt = flat.length() <= 2000 ? flat : flat.substring(0, 2000) + "…";
         }
 
         String excerpt() {

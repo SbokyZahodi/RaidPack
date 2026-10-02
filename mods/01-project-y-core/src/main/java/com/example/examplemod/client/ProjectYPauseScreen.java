@@ -129,9 +129,7 @@ public final class ProjectYPauseScreen extends Screen {
                 COLOR_MUTED, 8);
 
         int ruleY = PANEL_TOP + RULE_Y;
-        graphics.fill(PANEL_LEFT + PAD, ruleY, PANEL_LEFT + PAD + 248, ruleY + 1,
-                COLOR_ACCENT_SOFT);
-        graphics.fill(PANEL_LEFT + PAD + 252, ruleY, PANEL_RIGHT - PAD, ruleY + 1,
+        graphics.fill(PANEL_LEFT + PAD, ruleY, PANEL_RIGHT - PAD, ruleY + 1,
                 GlassTheme.LINE);
     }
 
@@ -214,6 +212,7 @@ public final class ProjectYPauseScreen extends Screen {
             return;
         }
         focusedButton = index;
+        ProjectYUiSounds.click();
         switch (BUTTONS[index].action()) {
             case RESUME -> minecraft.setScreen(null);
             case OPTIONS -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));

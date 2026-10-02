@@ -25,6 +25,16 @@ public final class MedicalBalance {
     public static final float BANDAGE_HEAL = 3.0F;
     public static final int BANDAGE_USE_TICKS = 50;
 
+    /**
+     * Med cocktail: fast stimulator injection (1.25 seconds channel). The
+     * heal itself is not instant — the item grants a short strong
+     * regeneration pulse that restores roughly one medkit worth of health
+     * over the next five seconds.
+     */
+    public static final int MED_COCKTAIL_USE_TICKS = 25;
+    public static final int MED_COCKTAIL_REGEN_TICKS = 100;
+    public static final int MED_COCKTAIL_REGEN_AMPLIFIER = 2;
+
     /** Shared stack size for medical consumables. */
     public static final int STACK_SIZE = 16;
 

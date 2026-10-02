@@ -62,6 +62,15 @@ if errorlevel 1 (
     echo Не удалось переключить раннее окно Forge на темную схему, игра запустится с обычной.
 )
 
+rem Project Y early-loading agent: fail-open branding (PROJECT Y inscription,
+rem amber rule, no anvil) for Forge's early window. Tolerates a running Prism
+rem Launcher: the game then simply starts with the stock Forge window.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\ensure-early-agent.ps1" -InstancePath "%PRISM_INSTANCE%" -AgentJar "%~dp0build\early-agent\project-y-early-agent.jar"
+if errorlevel 1 (
+    echo.
+    echo Ранний загрузчик Project Y не установлен ^(возможно, открыт Prism^), игра запустится со стандартным окном Forge.
+)
+
 echo.
 echo Мод собран и скопирован в Prism Launcher.
 echo Для запуска игры используйте ярлык «Project Y - TaCZ» в корне проекта.

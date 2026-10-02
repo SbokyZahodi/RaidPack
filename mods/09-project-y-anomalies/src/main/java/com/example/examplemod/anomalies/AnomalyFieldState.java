@@ -3,16 +3,13 @@ package com.example.examplemod.anomalies;
 /**
  * Server-side discharge state of a single anomaly field.
  *
- * <p>Traps ({@code IDLE -> WINDUP -> DISCHARGE -> COOLDOWN}) arm when a victim
- * enters the inner zone: WINDUP is the visible/audible warning the reference
- * client gives before the strike, so escape stays possible. Auras reuse the
+ * <p>Traps discharge as soon as a victim is detected, then cool down. Auras reuse the
  * same record with {@code IDLE} counting down to the next periodic discharge
  * while the field stays occupied.</p>
  */
 public final class AnomalyFieldState {
     public enum Phase {
         IDLE,
-        WINDUP,
         COOLDOWN
     }
 
@@ -25,11 +22,6 @@ public final class AnomalyFieldState {
 
     public int timerTicks() {
         return timerTicks;
-    }
-
-    public void arm(int windupTicks) {
-        this.phase = Phase.WINDUP;
-        this.timerTicks = Math.max(1, windupTicks);
     }
 
     public void coolDown(int cooldownTicks) {
