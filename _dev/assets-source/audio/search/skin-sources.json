@@ -1,0 +1,25 @@
+{
+  "archive": "Audio_Expansion.8.7z",
+  "pack": "Audio Expansion 1.1.6",
+  "usage": "Same private-project usage as existing Audio Expansion UI samples; not a separately redistributed asset pack.",
+  "event": "examplemod:loot_skin",
+  "runtime": "search/skin.ogg",
+  "playback": "One full recording at pitch 1.0 on the first search of a mutant corpse; no random variants or repeated cutting cues.",
+  "original": {
+    "file": "efp_meat_pickup_1.ogg",
+    "archive_path": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_meat_pickup_1.ogg",
+    "sha256": "0c0ad90838592a8f9cec2699a89bacf397a4b48551e6c099dee652a79daf81fe"
+  },
+  "processing": {
+    "script": "prepare_skin_audio.py",
+    "sample_rate": 44100,
+    "channels": 1,
+    "codec": "Vorbis",
+    "quality": 5,
+    "trim": "none",
+    "target_rms": 0.1,
+    "peak_limit": 0.68,
+    "fade_in_seconds": 0.003,
+    "fade_out_seconds": 0.035
+  }
+}

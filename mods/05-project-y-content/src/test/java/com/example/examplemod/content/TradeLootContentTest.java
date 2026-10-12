@@ -48,6 +48,19 @@ public final class TradeLootContentTest {
                         value.rarity() == Rarity.RARE || value.rarity() == Rarity.EPIC),
                 "rare pool must hold RARE/EPIC only");
         check(rare.stream().anyMatch(value -> value.id().equals("kristal")), "kristal must be in rare pool");
+        // Exhaust every safe-loot ticket: all rare items remain reachable and epic stays rare.
+        int total = rare.stream().mapToInt(value -> ArtefactCatalog.entry(value.id()).weight()).sum();
+        var counts = new java.util.HashMap<String, Integer>();
+        for (int ticket = 0; ticket < total; ticket++) {
+            var selected = ArtefactContent.rareDefinitionForTicket(ticket);
+            check(selected.rarity() == Rarity.RARE || selected.rarity() == Rarity.EPIC,
+                    "safe roll must stay in rare/epic pool");
+            counts.merge(selected.id(), 1, Integer::sum);
+        }
+        check(counts.size() == 8, "all rare/epic artefacts must remain reachable in safes");
+        check(counts.get("vivert") > counts.get("night_star"), "cheaper rare must appear more often");
+        check(counts.get("night_star") > counts.get("kristal"), "epic must be rarer than expensive rare");
+        check(counts.get("kristal") * 20 < total, "epic must occupy less than 5% of safe artefact rolls");
     }
 
     private static void checkGroupsContainOnly(java.util.Map<String, TradeLootContent.Definition> byId,

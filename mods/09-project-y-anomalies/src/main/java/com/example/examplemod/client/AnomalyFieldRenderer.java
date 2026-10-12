@@ -2,6 +2,7 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.anomalies.AnomalyInstance;
+import com.example.examplemod.anomalies.AnomalyGround;
 import com.example.examplemod.anomalies.AnomalyType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -15,61 +16,99 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraft.client.multiplayer.ClientLevel;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Comparator;
 
 /** World-space animated fields, without field-sized camera-facing texture sheets. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class AnomalyFieldRenderer {
-    private static final double RANGE = 96.0;
-    // Oculus replaces the world's shared source with a deferred source whose
-    // endBatch(RenderType) is a no-op. Late world effects must own their source
-    // so their vertices are submitted during this render stage.
+    private static final double RANGE = AnomalyRenderBudget.RANGE;
+    // Own the source: Oculus's shared deferred source ignores endBatch(RenderType).
     private static final MultiBufferSource.BufferSource FIELD_BUFFERS =
             MultiBufferSource.immediate(new BufferBuilder(65536));
+    private static AnomalyRenderView renderView;
+    private static ClientLevel viewLevel;
+    private static ClientLevel terrainLevel;
+    private static final java.util.Map<com.example.examplemod.region.ZoneRegion, AnomalyTerrainSurface> TERRAIN =
+            new java.util.HashMap<>();
 
     private AnomalyFieldRenderer() { }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        AnomalyRenderTypes.refreshShaderPackState();
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            // AFTER_LEVEL's stack already includes projection in Forge 1.20.1.
+            renderView = new AnomalyRenderView(event.getPoseStack().last().pose(), event.getProjectionMatrix());
+            viewLevel = mc.level;
+            return;
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        AnomalyRenderView view = renderView;
+        renderView = null;
+        if (mc.level == null || viewLevel != mc.level || view == null) return;
+        // After Oculus composition, custom shaders can write color again. LOW
+        // lets world geometry (including natural grass) populate depth first.
+        try (AnomalyRenderPass ignored = new AnomalyRenderPass(mc, view)) {
+            drawFields(event, mc, view);
+        }
+    }
+
+    private static void drawFields(RenderLevelStageEvent event, Minecraft mc, AnomalyRenderView view) {
+        PoseStack poses = view.poses();
         Vec3 camera = event.getCamera().getPosition();
-        PoseStack poses = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = FIELD_BUFFERS;
         long tick = mc.level.getGameTime();
         float partial = event.getPartialTick();
         double time = (tick % 24000L) + partial;
         AnomalyRenderTypes.setTime((float) (time / 20.0));
         String dimension = mc.level.dimension().location().toString();
+        if (terrainLevel != mc.level) { TERRAIN.clear(); terrainLevel = mc.level; }
+        java.util.Set<com.example.examplemod.region.ZoneRegion> active = new java.util.HashSet<>();
+        for (AnomalyInstance field : AnomalyClientStore.getInstances()) active.add(field.region());
+        TERRAIN.keySet().retainAll(active);
+        List<VisibleField> visible = visibleFields(dimension, camera, view);
+        ScreenEffect screen = screenEffect(mc, dimension, partial);
         boolean volume = AnomalyRenderTypes.volumeReady()
-                && hasNearbyVolume(dimension, camera)
+                && (screen != null || (!visible.isEmpty()
+                    && AnomalyRenderBudget.volumeFade(visible.get(0).distance) > 0))
                 && AnomalySceneCapture.capture();
         if (volume) {
-            drawVolumes(buffers, poses, camera, mc, dimension, tick);
+            drawVolumes(buffers, poses, camera, visible, screen, tick);
         }
-        for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
-            if (!field.dimensionId().equals(dimension)) continue;
-            Vec3 center = field.center();
-            double distance = center.distanceTo(camera);
-            float fade = (float) Mth.clamp((RANGE - distance) / 24.0, 0.0, 1.0);
-            if (fade <= 0) continue;
-            Vec3 origin = new Vec3(center.x, field.region().min().getY() + 0.08, center.z);
+        for (VisibleField item : visible) {
+            AnomalyInstance field = item.field;
+            double distance = item.distance;
+            float fade = item.fade;
+            Vec3 origin = item.origin;
             poses.pushPose();
             poses.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
-            float sx = field.region().sizeX() * 0.5F;
-            float sy = Math.min(field.region().sizeY(), 5.0F);
-            float sz = field.region().sizeZ() * 0.5F;
+            float sx = item.sx, sy = item.sy, sz = item.sz;
             poses.scale(sx, sy, sz);
             Vec3 localCamera = new Vec3((camera.x - origin.x) / sx,
                     (camera.y - origin.y) / sy, (camera.z - origin.z) / sz);
             long seed = field.region().id().hashCode();
             VertexConsumer mesh = buffers.getBuffer(AnomalyRenderTypes.field());
+            AnomalyTerrainSurface terrain = null;
+            if (field.type() == AnomalyType.KISSEL || field.type() == AnomalyType.STEAM) {
+                terrain = TERRAIN.computeIfAbsent(field.region(), ignored -> new AnomalyTerrainSurface());
+                terrain.update(mc.level, field);
+            }
+            AnomalyTerrainSurface ground = terrain;
+            java.util.function.DoubleBinaryOperator offset = ground == null ? (x, z) -> 0
+                    : (x, z) -> (ground.height(x, z) + 0.035 - origin.y) / sy;
             drawBody(buffers, mesh, poses, localCamera, field.type(), time + Math.floorMod(seed, 997),
-                    tick + Math.floorMod(seed, 97), seed, fade, distance > 40 ? 20 : 40, volume);
+                    tick + Math.floorMod(seed, 97), seed, fade, AnomalyRenderBudget.surfaceSteps(distance),
+                    volume && (screen != null || item.volumeDrawn), offset);
+            VertexConsumer detail = buffers.getBuffer(AnomalyRenderTypes.field());
+            if (ground != null) detail = new AnomalyTerrainMesh(detail, offset);
+            AnomalyDetailMesh.idle(detail, poses.last().pose(),
+                    localCamera, field.type(), time + Math.floorMod(seed, 997), seed, fade, distance > 40);
             poses.popPose();
         }
         for (AnomalyClientStore.Trigger trigger : AnomalyClientStore.getTriggers()) {
@@ -79,52 +118,115 @@ public final class AnomalyFieldRenderer {
             }
             Vec3 origin = new Vec3(trigger.x(), trigger.y(), trigger.z());
             if (origin.distanceToSqr(camera) > RANGE * RANGE) continue;
+            Vec3 relative = origin.subtract(camera);
+            if (!view.visible(relative.x - 4, relative.y - 2, relative.z - 4,
+                    relative.x + 4, relative.y + 5, relative.z + 4)) continue;
             float age = Mth.clamp(1 - (trigger.expireGameTime() - tick - partial)
                     / trigger.ttlTicks(), 0, 1);
             poses.pushPose();
             poses.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
             drawDischarge(buffers, poses, camera.subtract(origin), trigger, age, time);
+            if (!trigger.windup() && trigger.type() != AnomalyType.STEAM) {
+                AnomalyDetailMesh.burst(buffers.getBuffer(AnomalyRenderTypes.field()), poses.last().pose(),
+                        camera.subtract(origin), trigger.type(), age, trigger.expireGameTime(),
+                        origin.distanceToSqr(camera) > 40 * 40);
+            }
             poses.popPose();
         }
         buffers.endBatch();
     }
 
-    private static boolean hasNearbyVolume(String dimension, Vec3 camera) {
+    private static List<VisibleField> visibleFields(String dimension, Vec3 camera, AnomalyRenderView view) {
+        List<VisibleField> visible = new ArrayList<>();
         for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
-            if (field.dimensionId().equals(dimension)
-                    && field.center().distanceToSqr(camera) <= RANGE * RANGE) {
-                return true;
-            }
+            if (!field.dimensionId().equals(dimension)) continue;
+            VisibleField item = new VisibleField(field, camera);
+            if (item.fade <= 0) continue;
+            double x = item.origin.x - camera.x, y = item.origin.y - camera.y, z = item.origin.z - camera.z;
+            // Include the complete plume, soft edges and ellipsoid, not just the region box.
+            if (!view.visible(x - item.sx * 1.3, y - item.sy * 0.5 - AnomalyGround.SEARCH, z - item.sz * 1.3,
+                    x + item.sx * 1.3, y + item.sy * 2 + AnomalyGround.SEARCH, z + item.sz * 1.3)) continue;
+            visible.add(item);
         }
-        return false;
+        visible.sort(Comparator.comparingDouble(item -> item.distance));
+        return visible;
+    }
+
+    private static final class VisibleField {
+        final AnomalyInstance field;
+        final Vec3 origin;
+        final float sx, sy, sz, fade;
+        final double distance;
+        boolean volumeDrawn;
+
+        VisibleField(AnomalyInstance field, Vec3 camera) {
+            this.field = field;
+            Vec3 center = field.center();
+            ClientLevel level = Minecraft.getInstance().level;
+            double base = level == null ? field.region().min().getY()
+                    : AnomalyGround.surface(level, center.x, center.z, field.region().min().getY());
+            origin = new Vec3(center.x, base + 0.035, center.z);
+            sx = field.region().sizeX() * 0.5F;
+            sy = Math.min(field.region().sizeY(), field.type() == AnomalyType.STEAM ? 3.0F : 5.0F);
+            sz = field.region().sizeZ() * 0.5F;
+            // Large authored fields remain visible when their edge is close but the center is far away.
+            double dx = Math.max(0, Math.abs(camera.x - origin.x) - sx);
+            double dy = Math.max(0, Math.max(origin.y - camera.y, camera.y - (origin.y + sy * 2)));
+            double dz = Math.max(0, Math.abs(camera.z - origin.z) - sz);
+            distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            fade = (float) Mth.clamp((RANGE - distance) / 24.0, 0.0, 1.0);
+        }
+    }
+
+    private record ScreenEffect(AnomalyType type, float strength, float density) { }
+
+    private static ScreenEffect screenEffect(Minecraft mc, String dimension, float partial) {
+        AnomalyType inside = insideType(mc, dimension);
+        AnomalyType reaction = inside;
+        float hit = 0;
+        if (reaction == null) {
+            for (AnomalyType type : AnomalyType.values()) {
+                float value = AnomalyOverlayRenderer.impact(type, partial);
+                if (value > hit) { hit = value; reaction = type; }
+            }
+        } else {
+            hit = AnomalyOverlayRenderer.impact(reaction, partial);
+        }
+        float screenScale = mc.options.screenEffectScale().get().floatValue();
+        if (reaction != null && screenScale > 0 && (inside != null || hit > 0.04F)) {
+            float pressure = inside != null ? AnomalyOverlayRenderer.exposure(reaction, partial) : 0;
+            return new ScreenEffect(reaction,
+                    AnomalyVolumeParams.warp(reaction) * (pressure * 0.7F + hit * 0.65F) * screenScale,
+                    AnomalyVolumeParams.density(reaction) * Math.max(pressure, hit) * screenScale);
+        }
+        return null;
     }
 
     private static void drawVolumes(MultiBufferSource.BufferSource buffers, PoseStack poses, Vec3 camera,
-                                    Minecraft mc, String dimension, long tick) {
-        AnomalyType inside = insideType(mc, dimension);
-        if (inside != null) {
-            AnomalyRenderTypes.drawVolumeScreen(inside, AnomalyVolumeParams.warp(inside) * 1.15F,
-                    AnomalyVolumeParams.density(inside));
+                                    List<VisibleField> visible, ScreenEffect screen, long tick) {
+        if (screen != null) {
+            AnomalyRenderTypes.drawVolumeScreen(screen.type(), screen.strength(), screen.density());
             return;
         }
         PoseStack modelView = RenderSystem.getModelViewStack();
-        for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
-            if (!field.dimensionId().equals(dimension)) {
+        // Select nearest fields first, then composite their transparent volumes far to near.
+        List<VisibleField> volumes = new ArrayList<>();
+        for (VisibleField item : visible) {
+            if (volumes.size() >= AnomalyRenderBudget.MAX_VOLUMES
+                    || AnomalyRenderBudget.volumeFade(item.distance) <= 0) break;
+            if (item.field.type() == AnomalyType.LIGHTER && hasActiveZharkaTrigger(item.field.center(), tick)) {
                 continue;
             }
-            Vec3 center = field.center();
-            if (field.type() == AnomalyType.LIGHTER && hasActiveZharkaTrigger(center, tick)) {
-                continue;
-            }
-            double distance = center.distanceTo(camera);
-            float fade = (float) Mth.clamp((RANGE - distance) / 24.0, 0.0, 1.0);
-            if (fade <= 0.05F) {
-                continue;
-            }
-            Vec3 origin = new Vec3(center.x, field.region().min().getY() + 0.08, center.z);
-            float sx = field.region().sizeX() * 0.5F;
-            float sy = Math.min(field.region().sizeY(), 5.0F);
-            float sz = field.region().sizeZ() * 0.5F;
+            volumes.add(item);
+        }
+        for (int i = volumes.size() - 1; i >= 0; i--) {
+            VisibleField item = volumes.get(i);
+            AnomalyInstance field = item.field;
+            item.volumeDrawn = true;
+            double distance = item.distance;
+            float fade = item.fade * AnomalyRenderBudget.volumeFade(distance);
+            Vec3 origin = item.origin;
+            float sx = item.sx, sy = item.sy, sz = item.sz;
             Vec3 localCamera = new Vec3((camera.x - origin.x) / sx,
                     (camera.y - origin.y) / sy, (camera.z - origin.z) / sz);
             poses.pushPose();
@@ -170,7 +272,7 @@ public final class AnomalyFieldRenderer {
             if (!field.dimensionId().equals(dimension)) {
                 continue;
             }
-            if (!field.region().contains(dimension, mc.player.blockPosition())) {
+            if (!AnomalyGround.touches(field, mc.level, mc.player.getBoundingBox())) {
                 continue;
             }
             double distance = field.center().distanceToSqr(player);
@@ -184,7 +286,8 @@ public final class AnomalyFieldRenderer {
 
     private static void drawBody(MultiBufferSource.BufferSource buffers, VertexConsumer mesh, PoseStack poses, Vec3 camera,
                                  AnomalyType type, double time, long tick, long seed,
-                                 float fade, int steps, boolean volume) {
+                                 float fade, int steps, boolean volume,
+                                 java.util.function.DoubleBinaryOperator terrainOffset) {
         if (type == AnomalyType.LIGHTER) {
             AnomalyBoltMesh.drawZharkaGround(buffers.getBuffer(AnomalyRenderTypes.ember()),
                     poses.last().pose(), 0.57F, 0.22F, fade, seed);
@@ -218,14 +321,13 @@ public final class AnomalyFieldRenderer {
             return;
         }
         if (type == AnomalyType.STEAM) {
-            if (!volume) {
-                AnomalyBoltMesh.drawSteamIdle(mesh, poses.last().pose(), time, fade, seed);
-            }
+            AnomalySteamMesh.idle(buffers.getBuffer(AnomalyRenderTypes.steam()), poses.last().pose(),
+                    camera, time, seed, fade, terrainOffset);
             return;
         }
         if (type == AnomalyType.KISSEL) {
-            AnomalyBoltMesh.drawLiquid(mesh, poses.last().pose(), time, fade, steps);
-            AnomalyBoltMesh.drawKisselFumes(mesh, poses.last().pose(), camera,
+            AnomalyBoltMesh.drawLiquid(mesh, poses.last().pose(), time, fade, steps, terrainOffset);
+            AnomalyBoltMesh.drawKisselFumes(new AnomalyTerrainMesh(mesh, terrainOffset), poses.last().pose(), camera,
                     time, fade, seed, (int) (200 * fade));
             return;
         }
@@ -292,7 +394,6 @@ public final class AnomalyFieldRenderer {
      */
     private static void drawCarousel(VertexConsumer mesh, PoseStack poses, Vec3 camera,
                                      double time, float fade, int steps) {
-        boolean shaderPack = AnomalyRenderTypes.usesShaderPackFallback();
         int lanes = 20;
         int segments = steps >= 40 ? 10 : 7;
         for (int lane = 0; lane < lanes; lane++) {
@@ -311,14 +412,10 @@ public final class AnomalyFieldRenderer {
                 float taper = (float) Math.sin(Math.PI * (along - 0.5 / segments));
                 int dustAlpha = (int) (fade * taper * life * (lane % 3 == 0 ? 165 : 115));
                 float dustWidth = 0.052F + (lane % 4 == 0 ? 0.012F : 0.0F);
-                if (shaderPack) {
-                    dustWidth *= 1.6F;
-                    dustAlpha = (int) (fade * taper * life * 235);
-                }
                 trail(mesh, poses, camera, previous, next, dustWidth,
-                        shaderPack ? 0xCEC6B8 : 0x887A6B, dustAlpha);
+                        0x887A6B, dustAlpha);
                 trail(mesh, poses, camera, previous, next, dustWidth * 0.34F,
-                        shaderPack ? 0xFFF2D6 : 0xE0C18E, (int) (dustAlpha * 0.82F));
+                        0xE0C18E, (int) (dustAlpha * 0.82F));
                 previous = next;
             }
         }
@@ -333,6 +430,11 @@ public final class AnomalyFieldRenderer {
                                       AnomalyClientStore.Trigger trigger, float age, double time) {
         AnomalyType type = trigger.type();
         int color = color(type);
+        if (type == AnomalyType.STEAM) {
+            AnomalySteamMesh.burst(buffers.getBuffer(AnomalyRenderTypes.steam()), poses.last().pose(),
+                    camera, age, trigger.expireGameTime());
+            return;
+        }
         if (type == AnomalyType.LIGHTER) {
             if (trigger.windup()) {
                 // Build-up hiss: low flames and smoke, without a glowing disk.
@@ -442,8 +544,6 @@ public final class AnomalyFieldRenderer {
         }
         if (type == AnomalyType.TRAMPOLINE) {
             drawTrampolineBurst(mesh, poses, camera, trigger, age);
-        } else if (type == AnomalyType.STEAM) {
-            drawSteamBurst(mesh, poses, camera, trigger, age);
         } else if (type == AnomalyType.FUNNEL || type == AnomalyType.BLACKHOLE) {
             drawGravityBurst(mesh, poses, camera, trigger, age, color);
         }
@@ -478,23 +578,6 @@ public final class AnomalyFieldRenderer {
                     Math.sin(angle) * (0.2 + age * 0.7));
             trail(mesh, poses, camera, from, to, 0.038F, 0xA49B87,
                     (int) (fade * 100));
-        }
-    }
-
-    private static void drawSteamBurst(VertexConsumer mesh, PoseStack poses, Vec3 camera,
-                                       AnomalyClientStore.Trigger trigger, float age) {
-        RandomSource random = RandomSource.create(trigger.expireGameTime());
-        float fade = (1.0F - age) * (1.0F - age);
-        for (int lane = 0; lane < 20; lane++) {
-            double x = (random.nextDouble() - 0.5) * 1.2;
-            double z = (random.nextDouble() - 0.5) * 1.2;
-            double y = age * (0.4 + random.nextDouble() * 1.2);
-            Vec3 from = new Vec3(x, y, z);
-            Vec3 to = new Vec3(x + (random.nextDouble() - 0.5) * 0.4,
-                    y + 0.3 + random.nextDouble() * 0.6,
-                    z + (random.nextDouble() - 0.5) * 0.4);
-            trail(mesh, poses, camera, from, to, 0.10F, 0xAEB8B9,
-                    (int) (fade * (75 + random.nextInt(70))));
         }
     }
 

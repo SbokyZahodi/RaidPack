@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Client-side receiver of the zone-spawned anomaly snapshot. Rebuilds the
+ * Client-side receiver of the placed and zone-spawned anomaly snapshot. Rebuilds the
  * lightweight synthetic field instances consumed by the renderers; the server
  * sends a fresh snapshot whenever the active set changes.
  */

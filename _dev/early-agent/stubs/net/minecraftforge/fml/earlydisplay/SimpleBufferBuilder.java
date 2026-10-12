@@ -20,6 +20,10 @@ public class SimpleBufferBuilder {
         throw new UnsupportedOperationException("compile-only stub");
     }
 
+    public SimpleBufferBuilder tex(float u, float v) {
+        throw new UnsupportedOperationException("compile-only stub");
+    }
+
     public SimpleBufferBuilder colour(int colour) {
         throw new UnsupportedOperationException("compile-only stub");
     }

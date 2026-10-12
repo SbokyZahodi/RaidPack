@@ -1,0 +1,33 @@
+{
+  "journeymap.minimap.config": {
+    "shape": "Circle",
+    "sizePercent": "25",
+    "frameAlpha": "0",
+    "showCompass": "false",
+    "showReticle": "false",
+    "info1Label": "jm.theme.labelsource.blank",
+    "info2Label": "jm.theme.labelsource.blank",
+    "info3Label": "jm.theme.labelsource.blank",
+    "info4Label": "jm.theme.labelsource.blank",
+    "position": "Custom",
+    "positionX": "0.84",
+    "positionY": "0.06"
+  },
+  "journeymap.minimap2.config": {
+    "shape": "Circle",
+    "sizePercent": "25",
+    "frameAlpha": "0",
+    "showCompass": "false",
+    "showReticle": "false",
+    "info1Label": "jm.theme.labelsource.blank",
+    "info2Label": "jm.theme.labelsource.blank",
+    "info3Label": "jm.theme.labelsource.blank",
+    "info4Label": "jm.theme.labelsource.blank",
+    "position": "Custom",
+    "positionX": "0.84",
+    "positionY": "0.06"
+  },
+  "journeymap.core.config": {
+    "colorSelf": "#F1EEE5"
+  }
+}

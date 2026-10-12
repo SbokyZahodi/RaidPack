@@ -5,7 +5,7 @@ import java.util.function.Supplier;
 /**
  * Compile-only stub mirroring the real Forge 47.4.10 signatures.
  *
- * <p>Never bundled into the agent jar: it only lets {@code ProjectYBrand}
+ * <p>Never bundled into the agent jar: it only lets the screen bytecode template
  * compile against package-private Forge types. Every descriptor declared here
  * must match the real jar exactly; {@code EarlyAgentSelfTest} asserts that
  * against the real library bytes.</p>

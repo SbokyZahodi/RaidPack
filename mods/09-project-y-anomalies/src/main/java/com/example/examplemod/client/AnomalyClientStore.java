@@ -54,7 +54,7 @@ public final class AnomalyClientStore {
         updateMerged();
     }
 
-    /** Replaces the snapshot of server-spawned zone fields. */
+    /** Replaces the snapshot of point placements and server-spawned fields. */
     public static void setSpawnedInstances(List<AnomalyInstance> value) {
         spawned = List.copyOf(value);
         updateMerged();

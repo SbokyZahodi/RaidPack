@@ -1,6 +1,7 @@
 package com.example.examplemod.medical.compat;
 
 import com.example.examplemod.medical.MedicalItem;
+import com.example.examplemod.medical.MedkitUseSequence;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
 import dev.kosmx.playerAnim.api.layered.ModifierLayer;
@@ -13,9 +14,13 @@ import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Optional third-person treatment poses on top of playerAnimator.
@@ -27,8 +32,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
  * are enabled, so gun poses fall through untouched. The poses are built in
  * code to avoid shipping hand-authored keyframe JSON.</p>
  *
- * <p>The medkit pose raises both hands with the case in front of the torso
- * and performs slow press cycles; the bandage pose raises the injured
+ * <p>The medkit pose opens the case, extracts a dressing and compresses
+ * the opposite wrist; the bandage pose raises the injured
  * forearm and winds the working hand around it with a roll wave. Both keep
  * the hands away from the mouth, so treatment never reads as eating.</p>
  */
@@ -41,18 +46,21 @@ public final class MedicalPlayerAnimator {
     /** 40-tick loop = 2s, four application cycles per loop. */
     private static final int LOOP_TICKS = 40;
 
-    private static KeyframeAnimation medkitLoop;
+    private static final Map<Integer, KeyframeAnimation> MEDKIT_SEQUENCES = new HashMap<>();
     private static KeyframeAnimation bandageLoop;
     private static KeyframeAnimation injectionLoop;
+    private static KeyframeAnimation tabletsLoop;
+    private static KeyframeAnimation tabletsLeftLoop;
 
     private MedicalPlayerAnimator() {
     }
 
     /** Registers the animation layer and the client tick watcher. */
     public static void register() {
-        medkitLoop = buildMedkitLoop();
         bandageLoop = buildBandageLoop();
         injectionLoop = buildInjectionLoop();
+        tabletsLoop = buildTabletsLoop(false);
+        tabletsLeftLoop = buildTabletsLoop(true);
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(
                 LAYER_ID, LAYER_PRIORITY, player -> new ModifierLayer<IAnimation>());
         MinecraftForge.EVENT_BUS.register(MedicalPlayerAnimator.class);
@@ -78,8 +86,24 @@ public final class MedicalPlayerAnimator {
         }
         if (player.isUsingItem() && player.getUseItem().getItem() instanceof MedicalItem medical) {
             String key = medical.animationKey();
+            HumanoidArm usingArm = player.getUsedItemHand() == InteractionHand.MAIN_HAND
+                    ? player.getMainArm() : player.getMainArm().getOpposite();
+            if ("medkit".equals(key)) {
+                int duration = player.getUseItem().getUseDuration();
+                boolean leftHanded = usingArm == HumanoidArm.LEFT;
+                KeyframeAnimation sequence = MEDKIT_SEQUENCES.computeIfAbsent(duration * 2 + (leftHanded ? 1 : 0),
+                        ignored -> buildMedkitSequence(duration, leftHanded));
+                play(player, sequence, duration - player.getUseItemRemainingTicks());
+                return;
+            }
             KeyframeAnimation wanted = "bandage".equals(key) ? bandageLoop
-                    : "medcocktail".equals(key) ? injectionLoop : medkitLoop;
+                    : "medcocktail".equals(key) ? injectionLoop
+                    : "tablets".equals(key)
+                    ? (usingArm == HumanoidArm.RIGHT ? tabletsLoop : tabletsLeftLoop) : null;
+            if (wanted == null) {
+                stop(player);
+                return;
+            }
             play(player, wanted);
         } else {
             stop(player);
@@ -93,6 +117,10 @@ public final class MedicalPlayerAnimator {
     }
 
     private static void play(AbstractClientPlayer player, KeyframeAnimation wanted) {
+        play(player, wanted, 0);
+    }
+
+    private static void play(AbstractClientPlayer player, KeyframeAnimation wanted, int elapsed) {
         ModifierLayer<IAnimation> modifier = layer(player);
         if (modifier == null) {
             return;
@@ -100,12 +128,13 @@ public final class MedicalPlayerAnimator {
         IAnimation current = modifier.getAnimation();
         if (current instanceof KeyframeAnimationPlayer playerAnim
                 && playerAnim.getData() == wanted
+                && (wanted.isInfinite || playerAnim.getTick() <= elapsed + 2)
                 && current.isActive()) {
             return;
         }
         modifier.replaceAnimationWithFade(
                 AbstractFadeModifier.standardFadeIn(FADE_TICKS, Ease.INOUTSINE),
-                new KeyframeAnimationPlayer(wanted));
+                new KeyframeAnimationPlayer(wanted, elapsed));
     }
 
     private static void stop(AbstractClientPlayer player) {
@@ -138,21 +167,44 @@ public final class MedicalPlayerAnimator {
     }
 
     /**
-     * Both hands hold the medkit case against the torso; the torso leans in,
-     * the head watches the wound, and the arms perform two slow press
-     * cycles per loop. Rotations are radians.
+     * One complete treatment, stretched to each kit's actual use duration.
+     * Case and working arm swap for left-handed/off-hand use. Rotations are radians.
      */
-    private static KeyframeAnimation buildMedkitLoop() {
+    private static KeyframeAnimation buildMedkitSequence(int duration, boolean leftHanded) {
         KeyframeAnimation.AnimationBuilder builder = baseBuilder();
-        pose(builder.body.pitch, 0, 0.06F, 20, 0.10F, LOOP_TICKS, 0.06F);
-        pose(builder.head.pitch, 0, 0.32F, 20, 0.40F, LOOP_TICKS, 0.32F);
-        // Working arm: holds the case and presses it against the body.
-        pose(builder.rightArm.pitch, 0, -1.00F, 10, -1.14F, 20, -0.98F, 30, -1.14F, LOOP_TICKS, -1.00F);
-        pose(builder.rightArm.roll, 0, 0.05F, 20, 0.10F, LOOP_TICKS, 0.05F);
-        // Off arm steadies the case from the other side.
-        pose(builder.leftArm.pitch, 0, -0.84F, 10, -0.92F, 20, -0.82F, 30, -0.92F, LOOP_TICKS, -0.84F);
-        pose(builder.leftArm.roll, 0, -0.05F, 20, -0.10F, LOOP_TICKS, -0.05F);
+        builder.endTick = duration;
+        builder.stopTick = duration + 1;
+        builder.isLooped = false;
+        var caseArm = leftHanded ? builder.leftArm : builder.rightArm;
+        var workingArm = leftHanded ? builder.rightArm : builder.leftArm;
+        float side = leftHanded ? -1.0F : 1.0F;
+        for (int tick = 0; tick <= duration; tick++) {
+            float progress = tick / (float) duration;
+            MedkitUseSequence.Pose frame = MedkitUseSequence.at(progress);
+            float bring = Math.min(progress / .12F, 1.0F);
+            bring = bring * bring * (3.0F - 2.0F * bring);
+            float hold = bring * (1.0F - frame.lower());
+            float treat = frame.treat() * (1.0F - frame.close());
+            float opened = frame.open() + frame.close();
+            treatmentFrame(builder.body.pitch, tick, (.08F + treat * .06F) * hold);
+            treatmentFrame(builder.head.pitch, tick, (.32F + frame.extract() * .10F) * hold);
+            treatmentFrame(caseArm.pitch, tick, -.25F - hold * .87F + treat * .24F);
+            treatmentFrame(caseArm.yaw, tick, side * (-.35F - treat * .13F) * hold);
+            treatmentFrame(caseArm.roll, tick, side * (.15F + treat * .13F) * hold);
+            treatmentFrame(workingArm.pitch, tick, -.25F - bring * .65F - opened * .50F
+                    + frame.reach() * .10F - frame.extract() * .40F + frame.treat() * .34F
+                    - frame.press() * .12F - frame.close() * .04F + frame.lower() * 1.15F);
+            treatmentFrame(workingArm.yaw, tick, side * (.62F * opened - .37F * frame.extract()
+                    + .50F * frame.treat() - .13F * frame.close()) * (1.0F - frame.lower()));
+            treatmentFrame(workingArm.roll, tick, side * (-.28F * opened + .16F * frame.extract()
+                    - .33F * frame.treat() + .17F * frame.close()) * (1.0F - frame.lower()));
+        }
         return builder.build();
+    }
+
+    private static void treatmentFrame(KeyframeAnimation.StateCollection.State channel, int tick, float value) {
+        channel.setEnabled(true);
+        channel.addKeyFrame(tick, value, Ease.LINEAR);
     }
 
     /**
@@ -191,6 +243,26 @@ public final class MedicalPlayerAnimator {
         pose(builder.rightArm.yaw, 0, -0.58F, 6, -0.68F, 12, -0.52F,
                 18, -0.68F, 24, -0.52F, LOOP_TICKS, -0.58F);
         pose(builder.rightArm.roll, 0, 0.32F, 20, 0.40F, LOOP_TICKS, 0.32F);
+        return builder.build();
+    }
+
+    /** Pack hand presses over the other palm; only the receiving hand rises to the mouth. */
+    private static KeyframeAnimation buildTabletsLoop(boolean leftHanded) {
+        KeyframeAnimation.AnimationBuilder builder = baseBuilder();
+        var packArm = leftHanded ? builder.leftArm : builder.rightArm;
+        var palmArm = leftHanded ? builder.rightArm : builder.leftArm;
+        float side = leftHanded ? -1.0F : 1.0F;
+        pose(builder.head.pitch, 0, 0.05F, 12, 0.25F, 20, 0.05F, 28, -0.14F, 33, -0.14F, LOOP_TICKS, 0.05F);
+        pose(packArm.pitch, 0, -0.70F, 7, -1.45F, 12, -1.60F, 17, -1.45F,
+                24, -0.80F, LOOP_TICKS, -0.70F);
+        pose(packArm.yaw, 0, 0.0F, 7, -0.60F * side, 17, -0.60F * side, 24, 0.0F, LOOP_TICKS, 0.0F);
+        pose(packArm.roll, 0, 0.0F, 8, 0.25F * side, 17, 0.25F * side, 24, 0.0F, LOOP_TICKS, 0.0F);
+        pose(palmArm.pitch, 0, -0.70F, 7, -1.30F, 18, -1.30F, 28, -2.35F,
+                32, -2.60F, 34, -2.30F, LOOP_TICKS, -0.70F);
+        pose(palmArm.yaw, 0, 0.0F, 7, 0.50F * side, 18, 0.50F * side,
+                28, 0.30F * side, 34, 0.30F * side, LOOP_TICKS, 0.0F);
+        pose(palmArm.roll, 0, 0.0F, 7, -0.40F * side, 18, -0.40F * side, 28, -0.12F * side,
+                32, 0.10F * side, 34, -0.12F * side, LOOP_TICKS, 0.0F);
         return builder.build();
     }
 }

@@ -2,6 +2,10 @@ package com.example.examplemod.medical.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.medical.MedicalItem;
+import com.example.examplemod.medical.CaffeineUseSequence;
+import com.example.examplemod.medical.MedkitUseSequence;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.Util;
@@ -39,8 +43,8 @@ import net.minecraftforge.fml.common.Mod;
  * the roll orbits that forearm while feeding gauze - so the left hand
  * visibly participates even though vanilla never renders an arm under a
  * held item. The med cocktail draws both forearms: the left wrist is the
- * injection target and the right hand holds the syringe. The medkit keeps
- * its two-handed-look item motion without a rendered arm.</p>
+ * injection target and the right hand holds the syringe. The medkit draws
+ * both hands, a hinged case and a separate dressing packet.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class MedicalFirstPersonAnimator {
@@ -109,6 +113,16 @@ public final class MedicalFirstPersonAnimator {
     public static void onRenderHand(RenderHandEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
+            active = false;
+            releaseKey = null;
+            releaseHand = null;
+            return;
+        }
+        // Two-hand scenes temporarily reserve the other hand, including its item.
+        if (player.isUsingItem() && player.getUseItem().getItem() instanceof MedicalItem medical
+                && usesBothHands(medical.animationKey())
+                && player.getUsedItemHand() != event.getHand()) {
+            event.setCanceled(true);
             return;
         }
         if (player.isUsingItem()
@@ -134,6 +148,10 @@ public final class MedicalFirstPersonAnimator {
         // using the item only. The other hand keeps vanilla rendering so an
         // off-hand item is never dragged into the application pose.
         if (releaseHand != null && event.getHand() != releaseHand) {
+            if (usesBothHands(releaseKey)
+                    && (active || (Util.getMillis() - releasedAt) / 50.0F < BLEND_OUT_TICKS)) {
+                event.setCanceled(true);
+            }
             return;
         }
         if (active) {
@@ -168,6 +186,15 @@ public final class MedicalFirstPersonAnimator {
         HumanoidArm arm = event.getHand() == InteractionHand.MAIN_HAND
                 ? player.getMainArm() : player.getMainArm().getOpposite();
         float side = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
+
+        if ("tablets".equals(key)) {
+            renderTablets(event, player, e, progress, side);
+            return;
+        }
+        if ("medkit".equals(key)) {
+            renderMedkit(event, player, e, progress, side);
+            return;
+        }
 
         float dx;
         float dy;
@@ -204,14 +231,7 @@ public final class MedicalFirstPersonAnimator {
             dy = itemY - PIVOT_Y;
             dz = itemZ - PIVOT_Z;
         } else {
-            // Medkit pressed against the body: slow press cycles with a
-            // rubbing yaw, then the case tilts down and drops out of view.
-            float press = Mth.sin(progress * (float) (Math.PI * 2.0) * 3.5F);
-            float rub = Mth.sin(progress * (float) (Math.PI * 2.0) * 1.75F + 0.8F);
-            float finish = smoothstep((progress - 0.82F) / 0.18F);
-            dx = -0.44F - finish * 0.10F;
-            dy = 0.06F + press * 0.020F - finish * 0.18F;
-            dz = 0.10F + finish * 0.05F;
+            return;
         }
 
         PoseStack pose = event.getPoseStack();
@@ -234,15 +254,99 @@ public final class MedicalFirstPersonAnimator {
             pose.scale(scale, scale, scale);
             // Cancel the model's display tilt; keep the needle steady during contact.
             pose.mulPose(Axis.ZP.rotationDegrees(side * 82.0F * e));
-        } else {
-            float press = Mth.sin(progress * (float) (Math.PI * 2.0) * 3.5F);
-            float rub = Mth.sin(progress * (float) (Math.PI * 2.0) * 1.75F + 0.8F);
-            float finish = smoothstep((progress - 0.82F) / 0.18F);
-            pose.mulPose(Axis.YP.rotationDegrees((135.0F + rub * 4.0F) * e));
-            pose.mulPose(Axis.XP.rotationDegrees((12.0F - finish * 25.0F) * e));
-            pose.mulPose(Axis.ZP.rotationDegrees((-6.0F + press * 1.5F) * e));
         }
         pose.translate(-side * PIVOT_X, -PIVOT_Y, -PIVOT_Z);
+    }
+
+    private static boolean usesBothHands(String key) {
+        return "tablets".equals(key) || "medkit".equals(key);
+    }
+
+    private static void renderMedkit(RenderHandEvent event, LocalPlayer player,
+                                     float blend, float progress, float side) {
+        event.setCanceled(true);
+        MedkitUseSequence.Pose sequence = MedkitUseSequence.at(progress);
+        MedkitUseSequence.Point kit = MedkitUseSequence.mix(
+                new MedkitUseSequence.Point(PIVOT_X, PIVOT_Y, PIVOT_Z), sequence.kit(), blend);
+        float slide = (1.0F - blend) * ARM_RISE;
+        MedkitUseSequence.Point hand = sequence.workingHand().offset(0.0F, -slide, 0.0F);
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource buffer = event.getMultiBufferSource();
+        int light = event.getPackedLight();
+        if (!player.isInvisible() && Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player)
+                instanceof PlayerRenderer renderer) {
+            // The case hand also presents its wrist as the treatment target.
+            renderInjectionArm(pose, buffer, light, player, renderer, side > 0.0F,
+                    side * (kit.x() - 0.14F), kit.y() + 0.16F - slide, kit.z() + 0.10F,
+                    side * (35.0F + sequence.treat() * 15.0F), -14.0F);
+            renderInjectionArm(pose, buffer, light, player, renderer, side < 0.0F,
+                    side * (hand.x() - 0.04F), hand.y() + 0.04F, hand.z() + 0.015F,
+                    side * (-48.0F - sequence.treat() * 18.0F), -18.0F);
+        }
+
+        pose.pushPose();
+        pose.translate(side * kit.x(), kit.y(), kit.z());
+        pose.mulPose(Axis.YP.rotationDegrees(side * Mth.lerp(blend, 45.0F, -15.0F)));
+        pose.mulPose(Axis.XP.rotationDegrees((18.0F + sequence.treat() * 8.0F) * blend));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (-5.0F + sequence.press() * 2.0F) * blend));
+        float scale = Mth.lerp(blend, 0.45F, 0.55F);
+        pose.scale(scale, scale, scale);
+        MedkitVisual.renderCase(event.getItemStack(), pose, buffer, light, sequence.open() * blend);
+        pose.popPose();
+
+        if (sequence.dressingVisible()) {
+            pose.pushPose();
+            pose.translate(side * hand.x(), hand.y(), hand.z());
+            pose.mulPose(Axis.ZP.rotationDegrees(side * (sequence.extract() * 24.0F
+                    * (1.0F - sequence.treat()))));
+            pose.scale(0.45F, 0.45F * (1.0F - sequence.press() * 0.22F), 0.45F);
+            MedkitVisual.renderDressing(event.getItemStack(), pose, buffer, light);
+            pose.popPose();
+        }
+    }
+
+    private static void renderTablets(RenderHandEvent event, LocalPlayer player,
+                                      float blend, float progress, float side) {
+        event.setCanceled(true);
+        CaffeineUseSequence.Pose sequence = CaffeineUseSequence.at(progress);
+        CaffeineUseSequence.Point pack = CaffeineUseSequence.mix(
+                new CaffeineUseSequence.Point(PIVOT_X, PIVOT_Y, PIVOT_Z), sequence.pack(), blend);
+        CaffeineUseSequence.Point palm = sequence.palm();
+        float slide = (1.0F - blend) * ARM_RISE;
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource buffer = event.getMultiBufferSource();
+        int light = event.getPackedLight();
+
+        if (!player.isInvisible() && Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player)
+                instanceof PlayerRenderer renderer) {
+            // Pack hand remains above the receiving hand only during the press.
+            renderInjectionArm(pose, buffer, light, player, renderer, side > 0.0F,
+                    side * (pack.x() + 0.13F), pack.y() - 0.06F, pack.z() + 0.035F,
+                    side * (25.0F + sequence.press() * 12.0F), -12.0F);
+            // Opposite palm rises separately, then flicks the loose tablet toward the mouth.
+            renderInjectionArm(pose, buffer, light, player, renderer, side < 0.0F,
+                    side * palm.x(), palm.y() - slide, palm.z(),
+                    side * (-55.0F + sequence.lift() * 35.0F + sequence.toss() * 20.0F),
+                    -20.0F - sequence.toss() * 40.0F);
+            if (sequence.tabletVisible()) {
+                CaffeineUseSequence.Point tablet = sequence.tablet();
+                pose.pushPose();
+                pose.translate(side * tablet.x(), tablet.y() - slide, tablet.z());
+                pose.mulPose(Axis.ZP.rotationDegrees(side * sequence.toss() * 100.0F));
+                TabletVisual.render(pose, buffer, light);
+                pose.popPose();
+            }
+        }
+
+        pose.pushPose();
+        pose.translate(side * pack.x(), pack.y(), pack.z());
+        // Flip the blister so a tablet can be pressed down into the waiting palm.
+        pose.mulPose(Axis.XP.rotationDegrees(150.0F + sequence.press() * 16.0F));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (-15.0F + sequence.press() * 12.0F)));
+        pose.scale(0.60F, 0.60F, 0.60F);
+        Minecraft.getInstance().getItemRenderer().renderStatic(event.getItemStack(), ItemDisplayContext.NONE,
+                light, OverlayTexture.NO_OVERLAY, pose, buffer, player.level(), player.getId());
+        pose.popPose();
     }
 
     /**

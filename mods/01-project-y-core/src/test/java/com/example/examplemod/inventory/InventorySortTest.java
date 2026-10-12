@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * Framework-free regression check for the backpack sorting packer.
@@ -79,7 +80,163 @@ public final class InventorySortTest {
         assertNoOverlap(manyPacked, manySizes);
         assertInsideGrid(manyPacked, manySizes);
 
+        checkStablePlacement();
+        checkStackMerging();
+        checkLootPacking();
+
         System.out.println("Inventory sort packing: " + checks + " checks passed (no Minecraft started).");
+    }
+
+    private static void checkStablePlacement() {
+        Map<Integer, InventoryItemSize> sizes = Map.of(
+                0, new InventoryItemSize(3, 2),
+                9, new InventoryItemSize(2, 2),
+                35, new InventoryItemSize(1, 1));
+        Map<Integer, Placement> saved = Map.of(9, new Placement(0, 0), 35, new Placement(9, 4));
+        Map<Integer, Placement> added = ProjectYInventoryLayout.normalizeLayout(List.of(0, 9, 35), sizes, saved);
+        check(saved.get(9).equals(added.get(9)), "new earlier slot cannot displace existing armor");
+        check(saved.get(35).equals(added.get(35)), "manually placed last slot stays pinned");
+        check(new Placement(2, 0).equals(added.get(0)), "new gun uses free space after reserved armor");
+        assertNoOverlap(added, sizes);
+        check(added.equals(ProjectYInventoryLayout.normalizeLayout(List.of(35, 9, 0), sizes, added)),
+                "saved layout stays stable even with a different slot traversal order");
+        check(added.equals(ProjectYInventoryLayout.normalizeLayout(List.of(0, 9, 35), sizes, added)),
+                "repeated updates never repack existing icons");
+
+        Map<Integer, Placement> removed = ProjectYInventoryLayout.normalizeLayout(List.of(0, 35), sizes, added);
+        check(removed.get(0).equals(added.get(0)) && removed.get(35).equals(added.get(35)),
+                "removing an item leaves other icons in place and retains the gap");
+        Map<Integer, Placement> invalid = ProjectYInventoryLayout.normalizeLayout(List.of(0, 9, 35), sizes,
+                Map.of(0, new Placement(-1, 0), 9, new Placement(0, 0), 35, new Placement(10, 4)));
+        check(new Placement(0, 0).equals(invalid.get(9)), "invalid saved entries cannot steal valid positions");
+        assertNoOverlap(invalid, sizes);
+        assertInsideGrid(invalid, sizes);
+        check(ProjectYInventoryLayout.normalizeLayout(List.of(), Map.of(), added).isEmpty(),
+                "empty slots release saved positions");
+    }
+
+    private static final InventoryStackMerge.Access<TestStack> STACK_ACCESS = new InventoryStackMerge.Access<>() {
+        public int count(TestStack stack) { return stack.count; }
+        public int limit(TestStack stack) { return stack.limit; }
+        public boolean compatible(TestStack first, TestStack second) {
+            return first.item.equals(second.item) && first.tag.equals(second.tag);
+        }
+        public void setCount(TestStack stack, int count) { stack.count = count; }
+    };
+
+    private static void checkStackMerging() {
+        TestStack existing = new TestStack("medkit", "", 4, 16);
+        TestStack incoming = new TestStack("medkit", "", 7, 16);
+        List<TestStack> stacks = List.of(existing, incoming);
+        check(InventoryStackMerge.merge(stacks, STACK_ACCESS), "pickup merges into an existing medical stack");
+        check(existing.count == 11 && incoming.count == 0, "existing icon survives and the source empties");
+        check(!InventoryStackMerge.merge(stacks, STACK_ACCESS), "merge is idempotent instead of bouncing counts back");
+
+        TestStack first = new TestStack("bandage", "", 14, 16);
+        TestStack second = new TestStack("bandage", "", 10, 16);
+        TestStack third = new TestStack("bandage", "", 9, 16);
+        InventoryStackMerge.merge(List.of(first, second, third), STACK_ACCESS);
+        check(first.count == 16 && second.count == 16 && third.count == 1,
+                "overflow fills earlier stacks to the limit and preserves the remainder");
+
+        TestStack plain = new TestStack("medkit", "", 4, 16);
+        TestStack named = new TestStack("medkit", "custom-name", 4, 16);
+        TestStack bandage = new TestStack("bandage", "", 4, 16);
+        TestStack gun = new TestStack("gun", "", 1, 1);
+        TestStack anotherGun = new TestStack("gun", "", 1, 1);
+        check(!InventoryStackMerge.merge(List.of(plain, named, bandage, gun, anotherGun), STACK_ACCESS),
+                "different item data and nonstackable items remain separate");
+        TestStack full = new TestStack("medkit", "", 16, 16);
+        TestStack partial = new TestStack("medkit", "", 2, 16);
+        check(!InventoryStackMerge.merge(List.of(full, partial), STACK_ACCESS),
+                "a full destination must not be drained back into a later partial stack");
+
+        Random random = new Random(93271);
+        for (int trial = 0; trial < 100; trial++) {
+            List<TestStack> randomStacks = new ArrayList<>();
+            Map<String, Integer> before = new HashMap<>();
+            for (int slot = 0; slot < 36; slot++) {
+                TestStack stack = new TestStack("medical-" + random.nextInt(3), "tag-" + random.nextInt(2),
+                        random.nextInt(17), 16);
+                randomStacks.add(stack);
+                before.merge(stack.item + stack.tag, stack.count, Integer::sum);
+            }
+            InventoryStackMerge.merge(randomStacks, STACK_ACCESS);
+            Map<String, Integer> after = new HashMap<>();
+            for (TestStack stack : randomStacks) {
+                check(stack.count >= 0 && stack.count <= stack.limit, "merge respects stack limits");
+                after.merge(stack.item + stack.tag, stack.count, Integer::sum);
+            }
+            check(before.equals(after), "merge preserves counts for each item and tag combination");
+            check(!InventoryStackMerge.merge(randomStacks, STACK_ACCESS), "consolidated stacks stay stable");
+        }
+    }
+
+    private static void checkLootPacking() {
+        List<InventoryItemSize> mixed = new ArrayList<>();
+        mixed.add(null);
+        mixed.add(new InventoryItemSize(2, 2));
+        mixed.add(new InventoryItemSize(3, 2));
+        mixed.add(new InventoryItemSize(1, 1));
+        LootGridLayout layout = LootGridLayout.pack(6, mixed);
+        check(layout.slots().get(1).equals(new LootGridLayout.Cell(0, 0, 2, 2)),
+                "armor keeps its 2x2 footprint despite an earlier empty backing slot");
+        check(layout.slots().get(2).equals(new LootGridLayout.Cell(2, 0, 3, 2)),
+                "rifle occupies six cells next to armor");
+        assertLootLayout(layout, mixed);
+
+        List<InventoryItemSize> full = java.util.Collections.nCopies(54, new InventoryItemSize(4, 4));
+        LootGridLayout large = LootGridLayout.pack(6, full);
+        assertLootLayout(large, full);
+        check(large.rows() >= 216, "large loot grows vertically instead of dropping stacks");
+
+        Random random = new Random(54132);
+        for (int trial = 0; trial < 100; trial++) {
+            List<InventoryItemSize> sizes = new ArrayList<>();
+            for (int slot = 0; slot < 54; slot++) {
+                sizes.add(random.nextBoolean() ? null
+                        : new InventoryItemSize(1 + random.nextInt(4), 1 + random.nextInt(4)));
+            }
+            for (int columns = 4; columns <= 6; columns++) {
+                LootGridLayout packed = LootGridLayout.pack(columns, sizes);
+                assertLootLayout(packed, sizes);
+                check(packed.equals(LootGridLayout.pack(columns, sizes)), "loot packing is deterministic");
+            }
+        }
+        check(LootGridLayout.pack(3, List.of()).rows() == 1, "empty loot keeps one grid row");
+    }
+
+    private static void assertLootLayout(LootGridLayout layout, List<InventoryItemSize> sizes) {
+        check(layout.slots().size() == sizes.size(), "all backing slots remain addressable");
+        boolean[][] occupied = new boolean[layout.rows()][layout.columns()];
+        for (int slot = 0; slot < sizes.size(); slot++) {
+            InventoryItemSize size = sizes.get(slot);
+            LootGridLayout.Cell cell = layout.slots().get(slot);
+            check(cell.width() == (size == null ? 1 : size.width())
+                    && cell.height() == (size == null ? 1 : size.height()), "loot footprint preserved");
+            check(cell.x() >= 0 && cell.x() + cell.width() <= layout.columns()
+                    && cell.y() >= 0 && cell.y() + cell.height() <= layout.rows(), "loot fits grid");
+            for (int y = cell.y(); y < cell.y() + cell.height(); y++) {
+                for (int x = cell.x(); x < cell.x() + cell.width(); x++) {
+                    check(!occupied[y][x], "loot cards and empty backing slots never overlap");
+                    occupied[y][x] = true;
+                }
+            }
+        }
+    }
+
+    private static final class TestStack {
+        final String item;
+        final String tag;
+        final int limit;
+        int count;
+
+        TestStack(String item, String tag, int count, int limit) {
+            this.item = item;
+            this.tag = tag;
+            this.count = count;
+            this.limit = limit;
+        }
     }
 
     private static void assertNoOverlap(Map<Integer, Placement> layout,

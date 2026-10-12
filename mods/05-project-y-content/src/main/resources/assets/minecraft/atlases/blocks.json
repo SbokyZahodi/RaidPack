@@ -4,6 +4,11 @@
       "type": "minecraft:directory",
       "source": "models/artefacts",
       "prefix": "models/artefacts/"
+    },
+    {
+      "type": "minecraft:directory",
+      "source": "models/food",
+      "prefix": "models/food/"
     }
   ]
 }

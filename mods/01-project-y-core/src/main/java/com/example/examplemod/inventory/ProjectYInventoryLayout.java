@@ -30,6 +30,9 @@ public final class ProjectYInventoryLayout {
 
     public static Map<Integer, Placement> loadFor(Player player) {
         Map<Integer, Placement> stored = readStored(player);
+        if (!player.level().isClientSide) {
+            mergeStacks(player.getInventory(), activeInventorySlot(player), stored);
+        }
         Map<Integer, Placement> normalized = normalize(player, stored);
         if (!player.level().isClientSide && !normalized.equals(stored)) {
             save(player, normalized);
@@ -117,7 +120,7 @@ public final class ProjectYInventoryLayout {
     public static Map<Integer, Placement> sort(Player player) {
         Inventory inventory = player.getInventory();
         int activeSlot = activeInventorySlot(player);
-        mergeStacks(inventory, activeSlot);
+        mergeStacks(inventory, activeSlot, readStored(player));
         inventory.setChanged();
 
         List<Integer> occupiedSlots = new ArrayList<>();
@@ -217,37 +220,51 @@ public final class ProjectYInventoryLayout {
         return stack.getDescriptionId();
     }
 
-    private static void mergeStacks(Inventory inventory, int activeSlot) {
-        for (int target = 0; target < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; target++) {
-            if (target == activeSlot) {
-                continue;
+    private static void mergeStacks(Inventory inventory, int activeSlot, Map<Integer, Placement> stored) {
+        List<Integer> order = new ArrayList<>();
+        for (int slot = 0; slot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            // Older quick-slot items retained an empty tag after their active
+            // marker was removed. Restore compatibility with fresh pickups.
+            if (!stack.isEmpty() && stack.getTag() != null && stack.getTag().isEmpty()) {
+                stack.setTag(null);
+                inventory.setChanged();
             }
-            ItemStack targetStack = inventory.getItem(target);
-            if (targetStack.isEmpty() || targetStack.getMaxStackSize() <= 1) {
-                continue;
+            if (slot != activeSlot && !(inventory.player.isUsingItem() && slot == inventory.selected)
+                    && !stack.isEmpty()) {
+                order.add(slot);
             }
-            for (int source = 0; source < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; source++) {
-                if (source == target || source == activeSlot) {
-                    continue;
-                }
-                ItemStack sourceStack = inventory.getItem(source);
-                if (sourceStack.isEmpty()) {
-                    continue;
-                }
-                if (!ItemStack.isSameItemSameTags(targetStack, sourceStack)) {
-                    continue;
-                }
-                int freeSpace = targetStack.getMaxStackSize() - targetStack.getCount();
-                if (freeSpace <= 0) {
-                    break;
-                }
-                int transferred = Math.min(freeSpace, sourceStack.getCount());
-                targetStack.grow(transferred);
-                sourceStack.shrink(transferred);
-                if (sourceStack.isEmpty()) {
-                    inventory.setItem(source, ItemStack.EMPTY);
+        }
+        // Keep existing icons as merge destinations. New pickups fill those
+        // stacks first, even if vanilla put them in an earlier backing slot.
+        order.sort((first, second) -> {
+            Placement a = stored.get(first);
+            Placement b = stored.get(second);
+            if (a == null || b == null) {
+                return a == b ? Integer.compare(first, second) : a == null ? 1 : -1;
+            }
+            int row = Integer.compare(a.y(), b.y());
+            return row != 0 ? row : Integer.compare(a.x(), b.x());
+        });
+        List<ItemStack> stacks = new ArrayList<>();
+        for (int slot : order) {
+            stacks.add(inventory.getItem(slot));
+        }
+        boolean changed = InventoryStackMerge.merge(stacks, new InventoryStackMerge.Access<ItemStack>() {
+            public int count(ItemStack stack) { return stack.getCount(); }
+            public int limit(ItemStack stack) { return stack.getMaxStackSize(); }
+            public boolean compatible(ItemStack first, ItemStack second) {
+                return ItemStack.isSameItemSameTags(first, second);
+            }
+            public void setCount(ItemStack stack, int count) { stack.setCount(count); }
+        });
+        if (changed) {
+            for (int slot : order) {
+                if (inventory.getItem(slot).isEmpty()) {
+                    inventory.setItem(slot, ItemStack.EMPTY);
                 }
             }
+            inventory.setChanged();
         }
     }
 
@@ -290,8 +307,8 @@ public final class ProjectYInventoryLayout {
 
     private static Map<Integer, Placement> normalize(Player player, Map<Integer, Placement> stored) {
         Inventory inventory = player.getInventory();
-        boolean[][] occupied = new boolean[ROWS][COLUMNS];
-        Map<Integer, Placement> normalized = new HashMap<>();
+        List<Integer> order = new ArrayList<>();
+        Map<Integer, InventoryItemSize> sizes = new HashMap<>();
         int activeSlot = activeInventorySlot(player);
 
         for (int menuSlot = 0; menuSlot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; menuSlot++) {
@@ -303,18 +320,49 @@ public final class ProjectYInventoryLayout {
                 continue;
             }
 
-            InventoryItemSize size = InventoryItemSize.resolve(stack);
-            Placement preferred = stored.get(menuSlot);
-            Placement placement = preferred != null && fits(preferred, size)
-                    && isFree(occupied, preferred, size) ? preferred : findFree(occupied, size);
-            if (placement == null) {
+            order.add(menuSlot);
+            sizes.put(menuSlot, InventoryItemSize.resolve(stack));
+        }
+        return normalizeLayout(order, sizes, stored);
+    }
+
+    /** Reserve ALL saved footprints before placing new or displaced items. */
+    public static Map<Integer, Placement> normalizeLayout(List<Integer> order,
+                                                         Map<Integer, InventoryItemSize> sizes,
+                                                         Map<Integer, Placement> stored) {
+        boolean[][] occupied = new boolean[ROWS][COLUMNS];
+        Map<Integer, Placement> normalized = new HashMap<>();
+        for (int slot : order) {
+            InventoryItemSize size = sizes.get(slot);
+            Placement saved = stored.get(slot);
+            if (size != null && saved != null && isFree(occupied, saved, size)) {
+                mark(occupied, saved, size, true);
+                normalized.put(slot, saved);
+            }
+        }
+        for (int slot : order) {
+            InventoryItemSize size = sizes.get(slot);
+            if (size == null || normalized.containsKey(slot)) {
                 continue;
             }
-
-            mark(occupied, placement, size, true);
-            normalized.put(menuSlot, placement);
+            Placement placement = findFree(occupied, size);
+            if (placement != null) {
+                mark(occupied, placement, size, true);
+                normalized.put(slot, placement);
+            }
         }
         return normalized;
+    }
+
+    /** Carry the visual position along when a guard relocates a backing slot. */
+    public static void relocate(Player player, int sourceSlot, int targetSlot) {
+        Map<Integer, Placement> stored = readStored(player);
+        Placement placement = stored.remove(sourceSlot);
+        stored.remove(targetSlot);
+        if (placement != null) {
+            stored.put(targetSlot, placement);
+        }
+        save(player, stored);
     }
 
     private static Placement findFree(boolean[][] occupied, InventoryItemSize size) {

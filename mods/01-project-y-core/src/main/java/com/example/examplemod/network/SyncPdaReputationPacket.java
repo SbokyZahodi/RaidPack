@@ -14,7 +14,8 @@ import java.util.function.Supplier;
 /** Server snapshot for PDA trader reputations, offers and active quests. */
 public record SyncPdaReputationPacket(int[] reputation, List<String> completedTasks,
                                       List<TaskSnapshot> activeTasks, List<OfferSnapshot> offers,
-                                      long nextRotationAt) {
+                                      long nextRotationAt, long boardRevision,
+                                      int refreshPrice, int roubles, boolean refreshAllowed) {
     private static final int MAX_COMPLETED_TASKS = 64;
     private static final int MAX_ACTIVE_TASKS = 64;
     private static final int MAX_OFFERS = 32;
@@ -43,7 +44,7 @@ public record SyncPdaReputationPacket(int[] reputation, List<String> completedTa
 
     public SyncPdaReputationPacket(int[] reputation, List<String> completedTasks,
                                    List<TaskSnapshot> activeTasks) {
-        this(reputation, completedTasks, activeTasks, List.of(), 0L);
+        this(reputation, completedTasks, activeTasks, List.of(), 0L, 0L, 10_000, 0, false);
     }
 
     public static void encode(SyncPdaReputationPacket packet, FriendlyByteBuf buffer) {
@@ -97,6 +98,10 @@ public record SyncPdaReputationPacket(int[] reputation, List<String> completedTa
             writeItems(buffer, offer.items());
         }
         buffer.writeLong(packet.nextRotationAt());
+        buffer.writeLong(packet.boardRevision());
+        buffer.writeVarInt(packet.refreshPrice());
+        buffer.writeVarInt(packet.roubles());
+        buffer.writeBoolean(packet.refreshAllowed());
     }
 
     private static void writeItems(FriendlyByteBuf buffer, List<ItemView> items) {
@@ -171,11 +176,10 @@ public record SyncPdaReputationPacket(int[] reputation, List<String> completedTa
                     buffer.readVarInt(), Math.max(0, buffer.readVarInt()),
                     Math.max(0, buffer.readVarInt()), readItems(buffer)));
         }
-        long nextRotationAt = 0L;
-        if (buffer.isReadable(8)) {
-            nextRotationAt = buffer.readLong();
-        }
-        return new SyncPdaReputationPacket(reputation, completedTasks, activeTasks, offers, nextRotationAt);
+        long nextRotationAt = buffer.readLong();
+        return new SyncPdaReputationPacket(reputation, completedTasks, activeTasks, offers,
+                nextRotationAt, buffer.readLong(), buffer.readVarInt(),
+                Math.max(0, buffer.readVarInt()), buffer.readBoolean());
     }
 
     public static void handle(SyncPdaReputationPacket packet,
@@ -183,7 +187,9 @@ public record SyncPdaReputationPacket(int[] reputation, List<String> completedTa
         NetworkEvent.Context context = contextSupplier.get();
         context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
                 Dist.CLIENT, () -> () -> PdaClient.acceptSync(packet.reputation(), packet.completedTasks(),
-                        packet.activeTasks(), packet.offers(), packet.nextRotationAt())));
+                        packet.activeTasks(), packet.offers(), packet.nextRotationAt(),
+                        packet.boardRevision(), packet.refreshPrice(), packet.roubles(),
+                        packet.refreshAllowed())));
         context.setPacketHandled(true);
     }
 

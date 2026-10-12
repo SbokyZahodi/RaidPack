@@ -14,7 +14,7 @@ import java.util.Set;
  * unit-testable without bootstrapping the game. {@link RaidCrateLoot}
  * resolves a block path to one of these and rolls matching contents:
  * medicine only in medical boxes, ammo/guns/attachments in weapon boxes,
- * technical junk in toolboxes, cash in safes and so on.</p>
+ * technical junk in toolboxes, valuables in safes and so on.</p>
  */
 public enum CrateCategory {
     MEDICAL,
@@ -54,7 +54,7 @@ public enum CrateCategory {
                 "sfz_duidiepeijianxiang", "sfz_peijianxiang"}) {
             map.put(path, TOOL);
         }
-        // Safes, cabinets and the document box: cash, PDA, valuables, rare artefacts.
+        // Safes, cabinets and the document box: PDA, valuables, rare artefacts.
         for (String path : new String[]{
                 "sfz_baoxiangui", "sfz_baoxianxiang",
                 "sfz_zmguizi", "sfz_zmdaguizi",
@@ -70,7 +70,7 @@ public enum CrateCategory {
                 "wu_liao_he_1", "wu_liao_he_2"}) {
             map.put(path, SUPPLY);
         }
-        // Backpacks and suitcases: personal mix (small cash, food, common junk, rare PDA).
+        // Backpacks and suitcases: personal mix (food, common junk, rare PDA).
         for (String path : new String[]{
                 "sfz_dengshanbao", "sfz_dengshanbao_2",
                 "sfz_heisebeibao", "sfz_heisebeibao_2", "sfz_lvsebeibao",

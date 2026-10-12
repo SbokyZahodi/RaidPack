@@ -1,12 +1,19 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.armor.ArmorStats;
+import com.example.examplemod.content.discovery.RaidIntelData;
+import com.example.examplemod.discovery.RaidIntelRules;
+import com.example.examplemod.medical.CaffeineTabletsItem;
+import com.example.examplemod.medical.MedicalBalance;
+import com.example.examplemod.medical.MedicalItem;
 import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.IGun;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -27,25 +34,33 @@ public final class GlassHoverCard {
     public static final int TEAL = GlassTheme.TEAL;
     public static final int TEAL_SOFT = GlassTheme.TEAL_SOFT;
 
-    private static final int COLOR_BODY = 0xF2141A22;
-    private static final int COLOR_BORDER = 0x8A3B514C;
-    private static final int COLOR_DIVIDER = 0x573B514C;
+    private static final int COLOR_BODY = 0xF0141B1E;
+    private static final int COLOR_BORDER = 0x9A485659;
     private static final int COLOR_TEXT = GlassTheme.TEXT;
     private static final int COLOR_MUTED = GlassTheme.MUTED;
-    private static final int COLOR_DIM = GlassTheme.DIM;
-    private static final int MIN_WIDTH = 156;
-    private static final int MAX_WIDTH = 220;
+    private static final int CARD_WIDTH = 264;
     private static final int PAD_X = 12;
-    private static final int PAD_Y = 9;
+    private static final int PAD_Y = 12;
+    private static final int ICON_SIZE = 44;
+    private static final int TITLE_SIZE = 11;
+    private static final int TEXT_SIZE = 8;
+    private static final int LINE_HEIGHT = 11;
 
     public record Row(String label, String value, int valueColor) {
     }
 
-    public record Content(String title, List<Row> rows, String footer, int footerColor) {
+    public record Content(ItemStack icon, String title, String category, String description,
+                          List<Row> rows, String footer, int footerColor,
+                          String actionKey, String actionLabel) {
         public Content {
+            icon = icon == null || icon.isEmpty() ? ItemStack.EMPTY : icon.copyWithCount(1);
             title = title == null ? "" : title;
+            category = category == null ? "" : category;
+            description = description == null ? "" : description;
             rows = rows == null ? List.of() : List.copyOf(rows);
             footer = footer == null ? "" : footer;
+            actionKey = actionKey == null ? "" : actionKey;
+            actionLabel = actionLabel == null ? "" : actionLabel;
         }
 
         public Content withLeadingRows(List<Row> extra) {
@@ -55,11 +70,18 @@ public final class GlassHoverCard {
             List<Row> next = new ArrayList<>(extra.size() + rows.size());
             next.addAll(extra);
             next.addAll(rows);
-            return new Content(title, next, footer, footerColor);
+            return new Content(icon, title, category, description, next, footer, footerColor,
+                    actionKey, actionLabel);
         }
 
         public Content withFooter(String nextFooter, int color) {
-            return new Content(title, rows, nextFooter, color);
+            return new Content(icon, title, category, description, rows, nextFooter, color,
+                    actionKey, actionLabel);
+        }
+
+        public Content withActionHint(String key, String label) {
+            return new Content(icon, title, category, description, rows, footer, footerColor,
+                    Component.translatable(key).getString(), Component.translatable(label).getString());
         }
     }
 
@@ -68,11 +90,15 @@ public final class GlassHoverCard {
 
     public static Content ofItem(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
-            return new Content("", List.of(), "", 0);
+            return new Content(ItemStack.EMPTY, "", "", "", List.of(), "", 0, "", "");
         }
         List<Row> rows = new ArrayList<>();
         addItemStats(stack, rows);
-        return new Content(titleOf(stack), rows, "", 0);
+        String category = categoryOf(stack);
+        return new Content(stack, titleOf(stack),
+                category.equals("other") ? ""
+                        : Component.translatable("ui.examplemod.hover.category." + category).getString(),
+                descriptionOf(stack, category), rows, "", 0, "", "");
     }
 
     public static String titleOf(ItemStack stack) {
@@ -87,11 +113,76 @@ public final class GlassHoverCard {
         if (stack == null || stack.isEmpty() || rows == null) {
             return;
         }
-        if (stack.getCount() > 1) {
-            rows.add(row("ui.examplemod.hover.count", String.valueOf(stack.getCount()), COLOR_TEXT));
+        String caliber = AmmoLabels.of(stack);
+        if (!caliber.isBlank()) {
+            rows.add(row("ui.examplemod.hover.caliber", caliber, COLOR_TEXT));
         }
+        rows.add(row("ui.examplemod.hover.count",
+                Component.translatable("ui.examplemod.hover.pieces", stack.getCount()).getString(),
+                COLOR_TEXT));
         addArmorRows(stack, rows);
         addGunRows(stack, rows);
+        if (RaidIntelData.hasIntel(stack)) {
+            RaidIntelRules.Status status = RaidIntelRules.status(RaidIntelData.session(stack),
+                    RaidIntelClient.snapshot().session(), RaidIntelData.isRead(stack),
+                    RaidIntelClient.snapshot().found());
+            rows.add(row("ui.examplemod.intel.data",
+                    Component.translatable("ui.examplemod.intel.stash").getString(), COLOR_TEXT));
+            rows.add(row("ui.examplemod.intel.status",
+                    Component.translatable("ui.examplemod.intel.status."
+                            + status.name().toLowerCase(Locale.ROOT)).getString(), COLOR_MUTED));
+            rows.add(row("ui.examplemod.intel.action",
+                    Component.translatable("ui.examplemod.intel.read_hint").getString(), COLOR_MUTED));
+        }
+        if (stack.getItem() instanceof CaffeineTabletsItem) {
+            rows.add(row("ui.examplemod.hover.movement_speed", "+20%", COLOR_TEXT));
+            rows.add(row("ui.examplemod.hover.effect_duration",
+                    Component.translatable("ui.examplemod.hover.seconds",
+                            MedicalBalance.CAFFEINE_SPEED_TICKS / 20).getString(), COLOR_TEXT));
+            rows.add(row("ui.examplemod.hover.use_duration",
+                    Component.translatable("ui.examplemod.hover.seconds",
+                            MedicalBalance.CAFFEINE_USE_TICKS / 20).getString(), COLOR_MUTED));
+        } else if (stack.getItem() instanceof MedicalItem medical) {
+            rows.add(row("ui.examplemod.hover.use_duration",
+                    Component.translatable("ui.examplemod.hover.seconds",
+                            trimNumber(medical.getUseDuration(stack) / 20.0F)).getString(), COLOR_TEXT));
+        }
+    }
+
+    private static String categoryOf(ItemStack stack) {
+        if (IAmmo.getIAmmoOrNull(stack) != null) {
+            return "ammo";
+        }
+        if (IGun.getIGunOrNull(stack) != null) {
+            return "weapon";
+        }
+        if (ArmorStats.get(ArmorStats.suitIdOf(stack)) != null) {
+            return "armor";
+        }
+        if (stack.getItem() instanceof MedicalItem) {
+            return "medical";
+        }
+        if (RaidIntelData.hasIntel(stack)) {
+            return "intel";
+        }
+        return stack.isEdible() ? "food" : "other";
+    }
+
+    private static String descriptionOf(ItemStack stack, String category) {
+        String itemKey = stack.getDescriptionId() + ".description";
+        if (I18n.exists(itemKey)) {
+            return Component.translatable(itemKey).getString();
+        }
+        // Fallbacks may explain an effect or intel; ammo, armor and medical
+        // boilerplate only repeated the category or the caliber row.
+        if (!category.equals("food") && !category.equals("intel")) {
+            return "";
+        }
+        String categoryKey = "ui.examplemod.hover.description." + category;
+        if (!I18n.exists(categoryKey)) {
+            return "";
+        }
+        return Component.translatable(categoryKey, AmmoLabels.of(stack)).getString();
     }
 
     public static Row row(String labelKey, String value, int valueColor) {
@@ -110,69 +201,130 @@ public final class GlassHoverCard {
                 && content.footer().isEmpty())) {
             return;
         }
-        int innerMax = MAX_WIDTH - PAD_X * 2;
-        List<String> titleLines = wrapText(font, content.title(), innerMax, 9);
-        int contentWidth = 0;
-        for (String line : titleLines) {
-            contentWidth = Math.max(contentWidth, textWidth(font, line, 9));
+        int availableWidth = clampRight - clampLeft - 16;
+        int availableHeight = clampBottom - clampTop - 16;
+        if (availableWidth < 120 || availableHeight <= 0) {
+            return;
         }
+        int width = Math.min(CARD_WIDTH, availableWidth);
+        int textLeft = PAD_X;
+        int textRight = width - PAD_X;
+        int headerLeft = content.icon().isEmpty() ? textLeft : textLeft + ICON_SIZE + 10;
+        int headerWidth = textRight - headerLeft;
+        List<String> titleLines = wrapText(font, content.title(), headerWidth, TITLE_SIZE);
+        List<String> categoryLines = wrapText(font, content.category().toUpperCase(Locale.ROOT),
+                headerWidth, 7);
+        List<String> descriptionLines = wrapText(font, content.description(), headerWidth, TEXT_SIZE);
+        int headerHeight = Math.max(content.icon().isEmpty() ? 0 : ICON_SIZE,
+                titleLines.size() * 13 + categoryLines.size() * 11
+                        + (descriptionLines.isEmpty() ? 0 : 6 + descriptionLines.size() * LINE_HEIGHT));
+        int innerWidth = textRight - textLeft;
+        int labelWidth = 64;
         for (Row row : content.rows()) {
-            contentWidth = Math.max(contentWidth,
-                    textWidth(font, row.label(), 6) + 16 + textWidth(font, row.value(), 8));
+            labelWidth = Math.max(labelWidth, textWidth(font, row.label(), TEXT_SIZE));
         }
-        if (!content.footer().isEmpty()) {
-            contentWidth = Math.max(contentWidth, textWidth(font, content.footer(), 6));
+        labelWidth = Math.min(labelWidth, innerWidth / 2);
+        int valueMax = innerWidth - labelWidth - 14;
+        List<WrappedRow> rows = new ArrayList<>();
+        for (Row row : content.rows()) {
+            List<String> labels = wrapText(font, row.label(), labelWidth, TEXT_SIZE);
+            List<String> values = wrapText(font, row.value(), valueMax, TEXT_SIZE);
+            rows.add(new WrappedRow(row, labels, values,
+                    Math.max(1, Math.max(labels.size(), values.size())) * LINE_HEIGHT + 6));
         }
-        int width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, contentWidth + PAD_X * 2));
+        List<String> footerLines = wrapText(font, content.footer(), innerWidth, 7);
+        boolean hasAction = !content.actionKey().isBlank() && !content.actionLabel().isBlank();
+        int keyWidth = hasAction ? textWidth(font, content.actionKey(), 7) + 10 : 0;
+        List<String> actionLines = hasAction
+                ? wrapText(font, content.actionLabel(), innerWidth - keyWidth - 7, 7) : List.of();
         boolean hasRows = !content.rows().isEmpty();
-        boolean hasFooter = !content.footer().isEmpty();
-        int height = PAD_Y + titleLines.size() * 11
-                + (hasRows || hasFooter ? 8 : 0)
-                + content.rows().size() * 13
-                + (hasFooter ? 14 : 0) + PAD_Y;
+        boolean hasFooter = !footerLines.isEmpty() || hasAction;
+        int height = PAD_Y * 2 + headerHeight + (hasRows ? 13 : 0)
+                + rows.stream().mapToInt(WrappedRow::height).sum()
+                + (hasFooter ? 12 + footerLines.size() * LINE_HEIGHT : 0)
+                + (hasAction ? Math.max(15, actionLines.size() * LINE_HEIGHT)
+                        + (footerLines.isEmpty() ? 0 : 6) : 0);
+        float cardScale = Math.min(1.0F, availableHeight / (float) height);
+        int placedWidth = (int) Math.ceil(width * cardScale);
+        int placedHeight = (int) Math.ceil(height * cardScale);
         int left = (int) Math.round(mouseX) + 14;
         int top = (int) Math.round(mouseY) + 12;
-        if (left + width > clampRight - 8) {
-            left = (int) Math.round(mouseX) - width - 10;
+        if (left + placedWidth > clampRight - 8) {
+            left = (int) Math.round(mouseX) - placedWidth - 10;
         }
-        if (top + height > clampBottom - 8) {
-            top = (int) Math.round(mouseY) - height - 8;
+        if (top + placedHeight > clampBottom - 8) {
+            top = (int) Math.round(mouseY) - placedHeight - 8;
         }
-        left = Math.max(clampLeft + 8, Math.min(clampRight - width - 8, left));
-        top = Math.max(clampTop + 8, Math.min(clampBottom - height - 8, top));
+        left = Math.max(clampLeft + 8, Math.min(clampRight - placedWidth - 8, left));
+        top = Math.max(clampTop + 8, Math.min(clampBottom - placedHeight - 8, top));
 
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 400.0F);
+        graphics.pose().translate(left, top, 400.0F);
+        graphics.pose().scale(cardScale, cardScale, 1.0F);
         try {
-            GlassTheme.drawGlassBody(modern, graphics, left, top, left + width, top + height,
-                    6.0F, COLOR_BODY, COLOR_BORDER);
-            int textLeft = left + PAD_X;
-            int textRight = left + width - PAD_X;
-            int y = top + PAD_Y;
-            for (String line : titleLines) {
-                drawText(graphics, font, line, textLeft, y, COLOR_TEXT, 9);
-                y += 11;
+            GlassTheme.fillRoundRect(modern, -3, 3, width + 3, height + 5, 0x30000000, 9.0F);
+            GlassTheme.fillRoundRect(modern, -1, -1, width + 1, height + 1, COLOR_BORDER, 7.0F);
+            GlassTheme.fillRoundRect(modern, 0, 0, width, height, COLOR_BODY, 6.0F);
+            if (!content.icon().isEmpty()) {
+                GlassTheme.fillRoundRect(modern, textLeft, PAD_Y, textLeft + ICON_SIZE,
+                        PAD_Y + ICON_SIZE, 0x75445154, 4.0F);
+                GlassTheme.fillRoundRect(modern, textLeft + 1, PAD_Y + 1, textLeft + ICON_SIZE - 1,
+                        PAD_Y + ICON_SIZE - 1, 0xD21B2528, 3.0F);
+                GlassItemIcons.renderModel(graphics, font, content.icon(),
+                        textLeft + ICON_SIZE / 2, PAD_Y + ICON_SIZE / 2, ICON_SIZE - 6, ICON_SIZE - 6);
             }
-            if (hasRows || hasFooter) {
-                y += 3;
-                graphics.fill(textLeft, y, textRight, y + 1, COLOR_DIVIDER);
-                y += 6;
+            int y = drawLines(graphics, font, titleLines, headerLeft, PAD_Y,
+                    COLOR_TEXT, TITLE_SIZE, 13);
+            y = drawLines(graphics, font, categoryLines, headerLeft, y, accent, 7, 11);
+            if (!descriptionLines.isEmpty()) {
+                drawLines(graphics, font, descriptionLines, headerLeft, y + 6,
+                        COLOR_MUTED, TEXT_SIZE, LINE_HEIGHT);
             }
-            for (Row row : content.rows()) {
-                drawText(graphics, font, row.label(), textLeft, y + 1, COLOR_DIM, 6);
-                int valueWidth = textWidth(font, row.value(), 8);
-                drawText(graphics, font, row.value(), textRight - valueWidth, y, row.valueColor(), 8);
+            y = PAD_Y + headerHeight;
+            if (hasRows) {
                 y += 13;
             }
+            for (WrappedRow row : rows) {
+                drawLines(graphics, font, row.labels(), textLeft, y,
+                        COLOR_MUTED, TEXT_SIZE, LINE_HEIGHT);
+                int valueY = y;
+                for (String line : row.values()) {
+                    drawText(graphics, font, line, textRight - textWidth(font, line, TEXT_SIZE),
+                            valueY, row.row().valueColor(), TEXT_SIZE);
+                    valueY += LINE_HEIGHT;
+                }
+                y += row.height();
+            }
             if (hasFooter) {
-                y += 1;
-                graphics.fill(textLeft, y, textRight, y + 1, COLOR_DIVIDER);
-                y += 5;
-                drawText(graphics, font, content.footer(), textLeft, y, content.footerColor(), 6);
+                y += 12;
+                y = drawLines(graphics, font, footerLines, textLeft, y,
+                        content.footerColor(), 7, LINE_HEIGHT);
+                if (hasAction) {
+                    y += footerLines.isEmpty() ? 0 : 6;
+                    GlassTheme.fillRoundRect(modern, textLeft, y, textLeft + keyWidth, y + 15,
+                            accentSoft, 3.0F);
+                    GlassTheme.fillRoundRect(modern, textLeft + 1, y + 1,
+                            textLeft + keyWidth - 1, y + 14, 0xE2232928, 2.0F);
+                    drawText(graphics, font, content.actionKey(), textLeft + 5, y + 4, accent, 7);
+                    drawLines(graphics, font, actionLines, textLeft + keyWidth + 7, y + 4,
+                            COLOR_MUTED, 7, LINE_HEIGHT);
+                }
             }
         } finally {
             graphics.pose().popPose();
         }
+    }
+
+    private record WrappedRow(Row row, List<String> labels, List<String> values, int height) {
+    }
+
+    private static int drawLines(GuiGraphics graphics, Font font, List<String> lines,
+                                 int x, int y, int color, int size, int lineHeight) {
+        for (String line : lines) {
+            drawText(graphics, font, line, x, y, color, size);
+            y += lineHeight;
+        }
+        return y;
     }
 
     private static void addArmorRows(ItemStack stack, List<Row> rows) {
@@ -224,27 +376,49 @@ public final class GlassHoverCard {
     }
 
     private static List<String> wrapText(Font font, String text, int maxWidth, int size) {
-        if (text.isBlank() || textWidth(font, text, size) <= maxWidth) {
-            return text.isBlank() ? List.of() : List.of(text);
+        if (text.isBlank()) {
+            return List.of();
         }
-        String[] words = text.split(" ");
         List<String> lines = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        for (String word : words) {
-            String candidate = current.isEmpty() ? word : current + " " + word;
-            if (current.isEmpty() || textWidth(font, candidate, size) <= maxWidth) {
-                current.setLength(0);
-                current.append(candidate);
-            } else {
-                lines.add(current.toString());
-                current.setLength(0);
-                current.append(word);
+        for (String paragraph : text.split("\\R", -1)) {
+            String current = "";
+            for (String word : paragraph.strip().split("\\s+")) {
+                if (word.isEmpty()) {
+                    continue;
+                }
+                String candidate = current.isEmpty() ? word : current + " " + word;
+                if (textWidth(font, candidate, size) <= maxWidth) {
+                    current = candidate;
+                    continue;
+                }
+                if (!current.isEmpty()) {
+                    lines.add(current);
+                }
+                if (textWidth(font, word, size) <= maxWidth) {
+                    current = word;
+                    continue;
+                }
+                current = "";
+                // A custom name, translated caliber or identifier may have no spaces.
+                // Split on code points so even those values stay inside their column.
+                for (int offset = 0; offset < word.length();) {
+                    int nextOffset = offset + Character.charCount(word.codePointAt(offset));
+                    String next = word.substring(offset, nextOffset);
+                    if (!current.isEmpty() && textWidth(font, current + next, size) > maxWidth) {
+                        lines.add(current);
+                        current = "";
+                    }
+                    current += next;
+                    offset = nextOffset;
+                }
+            }
+            if (!current.isEmpty()) {
+                lines.add(current);
+            } else if (paragraph.isBlank()) {
+                lines.add("");
             }
         }
-        if (!current.isEmpty()) {
-            lines.add(current.toString());
-        }
-        return lines.isEmpty() ? List.of(text) : lines;
+        return lines;
     }
 
     private static int textWidth(Font font, String text, int size) {

@@ -1,0 +1,54 @@
+package com.example.examplemod.ai.mutant;
+
+/** Offline steering checks; no world and no claim about in-game motion. */
+public final class MutantLocomotionTest {
+    public static void main(String[] args) {
+        var giant = MutantLocomotion.gait("pseudogigant");
+        var boar = MutantLocomotion.gait("boar");
+        var dog = MutantLocomotion.gait("dog");
+        var cat = MutantLocomotion.gait("cat");
+        require(giant.turnDegrees() < boar.turnDegrees() && boar.turnDegrees() < dog.turnDegrees()
+                && dog.turnDegrees() < cat.turnDegrees(), "heavier mutants turn more slowly");
+        require(giant.accelerate() < boar.accelerate() && boar.accelerate() < dog.accelerate()
+                && dog.accelerate() < cat.accelerate(), "heavier mutants take longer to reach speed");
+        require(giant.brake() > giant.accelerate() && cat.brake() > cat.accelerate(),
+                "stopping is firmer than the launch but still gradual");
+
+        require(near(MutantLocomotion.steerYaw(0, 90, 8, 1), 8), "a turn never exceeds the cap");
+        require(near(MutantLocomotion.steerYaw(0, 90, 10, .5F), 10), "easing is still capped");
+        require(near(MutantLocomotion.steerYaw(0, 100, 80, .25F), 25), "small heading errors ease instead of snapping");
+        require(near(MutantLocomotion.steerYaw(350, 40, 15, 1), 365), "heading wraps across north without spinning the long way");
+        require(near(MutantLocomotion.steerYaw(40, 40, 20, .3F), 40), "an aligned heading stays put");
+
+        float yaw = 0;
+        for (int tick = 0; tick < 4; tick++) yaw = MutantLocomotion.steerYaw(yaw, 90, giant.turnDegrees(), giant.ease());
+        require(yaw > 20 && yaw < 70, "a heavy mutant is still inside a right-angle turn after a fifth of a second");
+
+        double[] out = new double[2];
+        MutantLocomotion.steerPlanar(0, 0, 1, 0, .10F, .16F, out);
+        require(out[0] > .05 && out[0] < .2, "the first step only takes a fraction of full speed");
+        MutantLocomotion.steerPlanar(.8, 0, 0, .8, .24F, .34F, out);
+        require(out[0] > .4 && out[1] > .05 && out[1] < .5, "a sharp corner keeps forward momentum");
+
+        double speed = 1;
+        int steps = 0;
+        while (speed > .15 && steps < 30) {
+            MutantLocomotion.steerPlanar(speed, 0, 0, 0, giant.accelerate(), giant.brake(), out);
+            speed = out[0];
+            steps++;
+        }
+        require(steps >= 8, "a heavy mutant needs several ticks to shed its speed");
+        MutantLocomotion.steerPlanar(.4, -.2, .4, -.2, .2F, .3F, out);
+        require(near(out[0], .4) && near(out[1], -.2), "matching the desired velocity does not add a shove");
+
+        System.out.println("Mutant locomotion passed: heavier turns, capped yaw, launch inertia and corner drift.");
+    }
+
+    private static boolean near(double value, double expected) {
+        return Math.abs(value - expected) < 1.0E-3;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}

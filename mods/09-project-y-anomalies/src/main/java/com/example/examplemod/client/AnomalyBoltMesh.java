@@ -340,34 +340,25 @@ public final class AnomalyBoltMesh {
      * mass instead of a flat puddle.
      */
     public static void drawLiquid(VertexConsumer consumer, Matrix4f pose,
-                                  double time, float fade, int steps) {
-        double t = time * Math.PI / 120;
-        for (int band = 0; band < 12; band++) {
-            for (int step = 0; step < steps; step++) {
+                                  double time, float fade, int steps,
+                                  java.util.function.DoubleBinaryOperator terrainOffset) {
+        LIQUID_SURFACE.update(time, fade, steps);
+        LIQUID_SURFACE.drape(terrainOffset);
+        for (int band = 0; band < LIQUID_SURFACE.bands(); band++) {
+            for (int step = 0; step < LIQUID_SURFACE.steps(); step++) {
                 for (int corner = 0; corner < 4; corner++) {
-                    double a = (step + (corner >= 2 ? 1 : 0)) * Math.PI * 2 / steps;
-                    double r = (band + (corner == 1 || corner == 2 ? 1 : 0)) / 12.0;
-                    double edge = 0.87 + 0.04 * Math.sin(a * 5 + t) + 0.025 * Math.cos(a * 9 - t);
-                    // Domed boiling surface: center rises, plus fast bubble bumps.
-                    double dome = (1 - r * r) * 0.055;
-                    double bubbles = 0.010 * Math.sin(a * 7 + r * 16 - t * 3.1)
-                            * Math.sin(a * 3 - r * 9 + t * 2.2);
-                    double y = 0.012 + dome + bubbles
-                            + 0.008 * Math.sin(a * 3 + r * 12 - t * 2);
-                    double veins = 0.5 + 0.5 * Math.sin(a * 5 + Math.sin(r * 13 - t) * 2 + t);
-                    double cores = 0.5 + 0.5 * Math.sin(a * 3 - r * 10 + t * 1.4)
-                            * Math.sin(a * 8 + r * 6 - t * 0.9);
-                    int alpha = (int) (fade * Math.min(1.0, (1.0 - r) * 5.0) * 235);
-                    // Acid palette: lime body, yellow-hot veins, dark venom cores.
-                    int red = (int) (110 + 110 * veins - 55 * cores);
-                    int green = (int) (200 + 55 * veins - 40 * cores);
-                    int blue = (int) (22 + 30 * veins - 12 * cores);
-                    vertex(consumer, pose, new Vec3(Math.cos(a) * r * edge, y, Math.sin(a) * r * edge),
-                            clamp8(red), clamp8(green), clamp8(blue), alpha);
+                    int index = LIQUID_SURFACE.index(band + (corner == 1 || corner == 2 ? 1 : 0),
+                            step + (corner >= 2 ? 1 : 0));
+                    int rgba = LIQUID_SURFACE.color(index);
+                    float x = LIQUID_SURFACE.x(index), y = LIQUID_SURFACE.y(index), z = LIQUID_SURFACE.z(index);
+                    vertex(consumer, pose, x, y, z, rgba >>> 24, rgba >>> 16 & 255,
+                            rgba >>> 8 & 255, rgba & 255, x * 3 + y, z * 3 + y * 2);
                 }
             }
         }
     }
+
+    private static final AnomalyLiquidSurface LIQUID_SURFACE = new AnomalyLiquidSurface();
 
     private static int clamp8(int value) {
         return value < 0 ? 0 : Math.min(255, value);
@@ -585,16 +576,11 @@ public final class AnomalyBoltMesh {
                 (float) (pos.x * 3 + pos.y), (float) (pos.z * 3 + pos.y * 2));
     }
 
-    private static void vertex(VertexConsumer consumer, Matrix4f pose,
+    static void vertex(VertexConsumer consumer, Matrix4f pose,
                                float x, float y, float z,
                                int red, int green, int blue, int alpha,
                                float u, float v) {
-        VertexConsumer writer = consumer.vertex(pose, x, y, z)
-                .color(red, green, blue, alpha);
-        if (!AnomalyRenderTypes.usesShaderPackFallback()) {
-            writer.uv(u, v);
-        }
-        writer.endVertex();
+        consumer.vertex(pose, x, y, z).color(red, green, blue, alpha).uv(u, v).endVertex();
     }
 
     /** Yaw-only billboard rotation reused by procedural sheets. */
@@ -625,47 +611,6 @@ public final class AnomalyBoltMesh {
                 volumeVertex(consumer, ellipsoidPoint(shape, t1, p0), red, green, blue, alpha);
                 volumeVertex(consumer, ellipsoidPoint(shape, t1, p1), red, green, blue, alpha);
                 volumeVertex(consumer, ellipsoidPoint(shape, t0, p1), red, green, blue, alpha);
-            }
-        }
-    }
-
-    static void drawSteamIdle(VertexConsumer consumer, Matrix4f pose, double time, float fade, long seed) {
-        if (fade <= 0.0F) {
-            return;
-        }
-        double t = time * Math.PI / 120;
-        double phase = (double) (seed & 1023L) / 1023.0 * Math.PI * 2.0;
-        int alpha = (int) (fade * 70);
-        for (int i = 0; i < 5; i++) {
-            double angle = phase + i * 1.256637;
-            double radius = 0.08 + (i % 3) * 0.07;
-            steamSheet(consumer, pose, Math.cos(angle) * radius, Math.sin(angle) * radius,
-                    angle + Math.PI * 0.5, 0.85 + 0.12 * Math.sin(t + angle),
-                    0.16 + (i % 2) * 0.04, t, angle * 1.4, 8, alpha);
-        }
-    }
-
-    private static void steamSheet(VertexConsumer consumer, Matrix4f pose,
-                                   double cx, double cz, double yaw,
-                                   double height, double halfW,
-                                   double t, double phase, int steps, int alpha) {
-        double dx = Math.cos(yaw), dz = Math.sin(yaw);
-        for (int step = 0; step < steps; step++) {
-            float v0 = step / (float) steps;
-            float v1 = (step + 1) / (float) steps;
-            for (int corner = 0; corner < 4; corner++) {
-                float v = corner < 2 ? v0 : v1;
-                float u = (corner == 0 || corner == 3) ? 0.0F : 1.0F;
-                double widen = 0.75 + v * 0.55;
-                double swayX = Math.sin(t * 1.6 + phase + v * 3.4) * v * 0.14;
-                double swayZ = Math.cos(t * 1.3 + phase * 1.2 + v * 2.8) * v * 0.12;
-                double across = (u * 2.0 - 1.0) * halfW * widen;
-                int vertexAlpha = (int) (alpha * Math.sin(Math.PI * v));
-                vertex(consumer, pose,
-                        (float) (cx + swayX + dx * across),
-                        (float) (0.04 + v * height),
-                        (float) (cz + swayZ + dz * across),
-                        186, 198, 206, vertexAlpha, u, v);
             }
         }
     }

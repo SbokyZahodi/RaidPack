@@ -80,6 +80,11 @@ public class Config
             .comment("Maximum calm time between blowouts, in seconds.")
             .defineInRange("blowoutIntervalMaxSec", 1800, 60, 86400);
 
+    private static final ForgeConfigSpec.IntValue BLOWOUT_PRESSURE_SEC = BUILDER
+            .comment("Quiet precursor window before the siren warning: pressure hum, fleeing birds.",
+                    "0 disables the precursor and keeps the old warning-only flow.")
+            .defineInRange("blowoutPressureSec", 150, 0, 600);
+
     private static final ForgeConfigSpec.IntValue BLOWOUT_WARNING_SEC = BUILDER
             .comment("Siren warning before the strike, in seconds. No damage yet.")
             .defineInRange("blowoutWarningSec", 90, 10, 600);
@@ -95,6 +100,11 @@ public class Config
     private static final ForgeConfigSpec.IntValue BLOWOUT_FERTILE_SEC = BUILDER
             .comment("Fertile window after the strike when anomalies can surface artefacts, in seconds.")
             .defineInRange("blowoutFertileSec", 600, 60, 3600);
+
+    private static final ForgeConfigSpec.BooleanValue ZONE_WEATHER_ENABLED = BUILDER
+            .comment("Zone atmosphere director: slow cycles of overcast, mist, drizzle and rain.",
+                    "Commands /projecty weather always work.")
+            .define("zoneWeatherEnabled", true);
 
     private static final ForgeConfigSpec.DoubleValue ARTEFACT_INITIAL_CHANCE = BUILDER
             .comment("Starter roll per anomaly field right after the strike (0-1).")
@@ -139,10 +149,13 @@ public class Config
     public static boolean blowoutEnabled;
     public static int blowoutIntervalMinSec;
     public static int blowoutIntervalMaxSec;
+    public static int blowoutPressureSec;
     public static int blowoutWarningSec;
     public static int blowoutStrikeSec;
     public static int blowoutFadingSec;
     public static int blowoutFertileSec;
+    /** Zone atmosphere weather director switch (commands always work). */
+    public static boolean zoneWeatherEnabled;
     public static double artefactInitialChance;
     public static int artefactRetickSec;
     public static double artefactRetickBaseChance;
@@ -190,10 +203,12 @@ public class Config
         blowoutEnabled = BLOWOUT_ENABLED.get();
         blowoutIntervalMinSec = Math.max(1, BLOWOUT_INTERVAL_MIN_SEC.get());
         blowoutIntervalMaxSec = Math.max(blowoutIntervalMinSec, BLOWOUT_INTERVAL_MAX_SEC.get());
+        blowoutPressureSec = Math.max(0, BLOWOUT_PRESSURE_SEC.get());
         blowoutWarningSec = Math.max(1, BLOWOUT_WARNING_SEC.get());
         blowoutStrikeSec = Math.max(1, BLOWOUT_STRIKE_SEC.get());
         blowoutFadingSec = Math.max(1, BLOWOUT_FADING_SEC.get());
         blowoutFertileSec = Math.max(1, BLOWOUT_FERTILE_SEC.get());
+        zoneWeatherEnabled = ZONE_WEATHER_ENABLED.get();
         artefactInitialChance = Math.min(1.0D, Math.max(0.0D, ARTEFACT_INITIAL_CHANCE.get()));
         artefactRetickSec = Math.max(1, ARTEFACT_RETICK_SEC.get());
         artefactRetickBaseChance = Math.min(1.0D, Math.max(0.0D, ARTEFACT_RETICK_BASE_CHANCE.get()));

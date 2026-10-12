@@ -2,6 +2,7 @@ package com.example.examplemod.blowout;
 
 import com.example.examplemod.Config;
 import com.example.examplemod.anomalies.AnomalyInstance;
+import com.example.examplemod.anomalies.AnomalyPlacementStore;
 import com.example.examplemod.anomalies.AnomalyType;
 import com.example.examplemod.anomalies.AnomalyZoneSpawner;
 import com.example.examplemod.content.ArtefactContent;
@@ -115,11 +116,16 @@ public final class BlowoutAftermath {
         return fields;
     }
 
-    /** Authored regions plus live spawner fields, deduplicated by region id. */
+    /** Point placements, authored regions and live spawner fields, deduplicated by id. */
     static List<AnomalyInstance> collectFields(ServerLevel overworld) {
         String dimensionId = overworld.dimension().location().toString();
         List<AnomalyInstance> fields = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        for (AnomalyInstance placed : AnomalyPlacementStore.get(overworld).inDimension(dimensionId)) {
+            if (seen.add(placed.region().id())) {
+                fields.add(placed);
+            }
+        }
         for (ZoneRegion region : ZoneRegionStore.get(overworld).all()) {
             if (!region.dimensionId().equals(dimensionId)) {
                 continue;

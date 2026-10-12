@@ -22,6 +22,9 @@ import net.minecraftforge.fml.common.Mod;
  * and modded overlays, including chat — and, when a screen is open (screens
  * render above the GUI), again on {@link ScreenEvent.Render.Post}. Either way
  * the deploy fade reads as a full blackout with no HUD shining through.</p>
+ *
+ * <p>Event order alone does not order buffered draw calls. Flush the HUD
+ * before drawing the veil, and keep the veil above text/item depth layers.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class RaidTransitionOverlay {
@@ -58,13 +61,26 @@ public final class RaidTransitionOverlay {
             return;
         }
 
-        if (black > 0.001F) {
-            int alpha = Math.round(black * 255.0F);
-            graphics.fill(0, 0, width, height, alpha << 24);
-        }
+        // Modern UI text and HUD geometry can still be queued in separate
+        // render-type buffers. Submit them before the fullscreen cover so
+        // the final batch cannot draw minimap labels over the black screen.
+        graphics.flush();
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().translate(0.0F, 0.0F, 1000.0F);
+            if (black > 0.001F) {
+                int alpha = Math.round(black * 255.0F);
+                graphics.fill(0, 0, width, height, alpha << 24);
+                // The title is the only content that belongs above the veil.
+                graphics.flush();
+            }
 
-        if (titleAlpha > 0.001F && RaidTransitionClient.hasTitle()) {
-            drawTitleCard(graphics, Minecraft.getInstance().font, width, height, titleAlpha);
+            if (titleAlpha > 0.001F && RaidTransitionClient.hasTitle()) {
+                drawTitleCard(graphics, Minecraft.getInstance().font, width, height, titleAlpha);
+            }
+            graphics.flush();
+        } finally {
+            graphics.pose().popPose();
         }
     }
 
@@ -93,11 +109,6 @@ public final class RaidTransitionOverlay {
                     (textAlpha << 24) | SUBTITLE_COLOR, true);
         }
 
-        int lineY = subtitleY + 15;
-        int halfLine = Math.min(120, width / 4);
-        int lineAlpha = Math.round(alpha * 140.0F);
-        graphics.fill(width / 2 - halfLine, lineY, width / 2 + halfLine, lineY + 1,
-                (lineAlpha << 24) | SUBTITLE_COLOR);
     }
 
     private static float clamp(float value) {

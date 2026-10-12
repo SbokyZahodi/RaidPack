@@ -1,9 +1,186 @@
 {
   "project_y_raid": {
     "aligned": [
-      "project_y_raid"
+      "project_y_bandit"
     ],
     "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Рейдовый стрелок"
+    ],
+    "chestplate": "examplemod:legacy_armor_seva",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_novice": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Зелёный новичок",
+      "Рейдовый новичок"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:glock_17",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_skilled": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Рейдовый боец"
+    ],
+    "chestplate": "examplemod:legacy_armor_bronj",
+    "primary": "%tacz:hk_mp5a5",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_veteran": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Ветеран рейда"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_master": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Мастер рейда",
+      "Легенда Зоны"
+    ],
+    "chestplate": "examplemod:legacy_armor_bulat",
+    "primary": "%tacz:hk416d",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_novice_armored": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Зелёный новичок",
+      "Рейдовый новичок"
+    ],
+    "chestplate": "examplemod:legacy_armor_bronj",
+    "primary": "%tacz:glock_17",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_skilled_light": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Рейдовый боец"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:hk_mp5a5",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_veteran_light": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Ветеран рейда"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_raid__stalker": {
+    "aligned": [
+      "project_y_stalker",
+      "players"
+    ],
+    "opposed": [
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Рейдовый стрелок"
+    ],
+    "chestplate": "examplemod:legacy_armor_seva",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/stalker-hd.png"
+    }
+  },
+  "project_y_raid__bandit": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants",
       "players"
     ],
     "names": [
@@ -12,14 +189,56 @@
     "chestplate": "examplemod:legacy_armor_seva",
     "primary": "%tacz:ak47",
     "skin": {
-      "id": "examplemod:entity/stalker_raid.png"
+      "id": "examplemod:entity/npc/bandit-hd.png"
     }
   },
-  "project_y_novice": {
+  "project_y_raid__military": {
     "aligned": [
-      "project_y_raid"
+      "project_y_military"
     ],
     "opposed": [
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Рейдовый стрелок"
+    ],
+    "chestplate": "examplemod:legacy_armor_seva",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/military-hd.png"
+    }
+  },
+  "project_y_novice__stalker": {
+    "aligned": [
+      "project_y_stalker",
+      "players"
+    ],
+    "opposed": [
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Зелёный новичок",
+      "Рейдовый новичок"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:glock_17",
+    "skin": {
+      "id": "examplemod:entity/npc/stalker-hd.png"
+    }
+  },
+  "project_y_novice__bandit": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants",
       "players"
     ],
     "names": [
@@ -29,14 +248,56 @@
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:glock_17",
     "skin": {
-      "id": "examplemod:entity/stalker_raid.png"
+      "id": "examplemod:entity/npc/bandit-hd.png"
     }
   },
-  "project_y_skilled": {
+  "project_y_novice__military": {
     "aligned": [
-      "project_y_raid"
+      "project_y_military"
     ],
     "opposed": [
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Зелёный новичок",
+      "Рейдовый новичок"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:glock_17",
+    "skin": {
+      "id": "examplemod:entity/npc/military-hd.png"
+    }
+  },
+  "project_y_skilled__stalker": {
+    "aligned": [
+      "project_y_stalker",
+      "players"
+    ],
+    "opposed": [
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Рейдовый боец"
+    ],
+    "chestplate": "examplemod:legacy_armor_bronj",
+    "primary": "%tacz:hk_mp5a5",
+    "skin": {
+      "id": "examplemod:entity/npc/stalker-hd.png"
+    }
+  },
+  "project_y_skilled__bandit": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants",
       "players"
     ],
     "names": [
@@ -45,14 +306,55 @@
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:hk_mp5a5",
     "skin": {
-      "id": "examplemod:entity/stalker_raid.png"
+      "id": "examplemod:entity/npc/bandit-hd.png"
     }
   },
-  "project_y_veteran": {
+  "project_y_skilled__military": {
     "aligned": [
-      "project_y_raid"
+      "project_y_military"
     ],
     "opposed": [
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Рейдовый боец"
+    ],
+    "chestplate": "examplemod:legacy_armor_bronj",
+    "primary": "%tacz:hk_mp5a5",
+    "skin": {
+      "id": "examplemod:entity/npc/military-hd.png"
+    }
+  },
+  "project_y_veteran__stalker": {
+    "aligned": [
+      "project_y_stalker",
+      "players"
+    ],
+    "opposed": [
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Ветеран рейда"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/stalker-hd.png"
+    }
+  },
+  "project_y_veteran__bandit": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants",
       "players"
     ],
     "names": [
@@ -61,14 +363,56 @@
     "chestplate": "examplemod:legacy_armor_berill",
     "primary": "%tacz:ak47",
     "skin": {
-      "id": "examplemod:entity/stalker_raid.png"
+      "id": "examplemod:entity/npc/bandit-hd.png"
     }
   },
-  "project_y_master": {
+  "project_y_veteran__military": {
     "aligned": [
-      "project_y_raid"
+      "project_y_military"
     ],
     "opposed": [
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Ветеран рейда"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/military-hd.png"
+    }
+  },
+  "project_y_master__stalker": {
+    "aligned": [
+      "project_y_stalker",
+      "players"
+    ],
+    "opposed": [
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Мастер рейда",
+      "Легенда Зоны"
+    ],
+    "chestplate": "examplemod:legacy_armor_bulat",
+    "primary": "%tacz:hk416d",
+    "skin": {
+      "id": "examplemod:entity/npc/stalker-hd.png"
+    }
+  },
+  "project_y_master__bandit": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants",
       "players"
     ],
     "names": [
@@ -78,7 +422,201 @@
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:hk416d",
     "skin": {
-      "id": "examplemod:entity/stalker_raid.png"
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_master__military": {
+    "aligned": [
+      "project_y_military"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Мастер рейда",
+      "Легенда Зоны"
+    ],
+    "chestplate": "examplemod:legacy_armor_bulat",
+    "primary": "%tacz:hk416d",
+    "skin": {
+      "id": "examplemod:entity/npc/military-hd.png"
+    }
+  },
+  "project_y_novice_armored__stalker": {
+    "aligned": [
+      "project_y_stalker",
+      "players"
+    ],
+    "opposed": [
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Зелёный новичок",
+      "Рейдовый новичок"
+    ],
+    "chestplate": "examplemod:legacy_armor_bronj",
+    "primary": "%tacz:glock_17",
+    "skin": {
+      "id": "examplemod:entity/npc/stalker-hd.png"
+    }
+  },
+  "project_y_novice_armored__bandit": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Зелёный новичок",
+      "Рейдовый новичок"
+    ],
+    "chestplate": "examplemod:legacy_armor_bronj",
+    "primary": "%tacz:glock_17",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_novice_armored__military": {
+    "aligned": [
+      "project_y_military"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Зелёный новичок",
+      "Рейдовый новичок"
+    ],
+    "chestplate": "examplemod:legacy_armor_bronj",
+    "primary": "%tacz:glock_17",
+    "skin": {
+      "id": "examplemod:entity/npc/military-hd.png"
+    }
+  },
+  "project_y_skilled_light__stalker": {
+    "aligned": [
+      "project_y_stalker",
+      "players"
+    ],
+    "opposed": [
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Рейдовый боец"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:hk_mp5a5",
+    "skin": {
+      "id": "examplemod:entity/npc/stalker-hd.png"
+    }
+  },
+  "project_y_skilled_light__bandit": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Рейдовый боец"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:hk_mp5a5",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_skilled_light__military": {
+    "aligned": [
+      "project_y_military"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Рейдовый боец"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:hk_mp5a5",
+    "skin": {
+      "id": "examplemod:entity/npc/military-hd.png"
+    }
+  },
+  "project_y_veteran_light__stalker": {
+    "aligned": [
+      "project_y_stalker",
+      "players"
+    ],
+    "opposed": [
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants"
+    ],
+    "names": [
+      "Ветеран рейда"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/stalker-hd.png"
+    }
+  },
+  "project_y_veteran_light__bandit": {
+    "aligned": [
+      "project_y_bandit"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_military",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Ветеран рейда"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_veteran_light__military": {
+    "aligned": [
+      "project_y_military"
+    ],
+    "opposed": [
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_mutants",
+      "players"
+    ],
+    "names": [
+      "Ветеран рейда"
+    ],
+    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/military-hd.png"
     }
   }
 }

@@ -34,13 +34,8 @@ final class BuilderService {
     private static final int MAX_SELECTION_VOLUME = 32_768;
     private static final int MAX_BLOCKS = 8_192;
     private static final int MAX_PLACEMENTS = 8_192;
-    /**
-     * Снимок комнаты (RLE) не отправляется модели, если рун больше этого предела:
-     * промпт на десятки тысяч токенов замедляет Codex и повышает шанс сбоя.
-     * Вместо снимка уходит palette + флаг geometry_omitted.
-     */
-    private static final int MAX_SNAPSHOT_RUNS = 4_000;
-    private static final int MAX_ATTEMPTS = 3;
+    private static final int MAX_ATTEMPTS = 2;
+    private static final long PLAN_BUDGET_MS = 300_000;
     /** Долгие запросы к мосту (до десятков минут) не должны занимать общий ForkJoin-пул. */
     private static final java.util.concurrent.ExecutorService WORKER =
             java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
@@ -61,135 +56,279 @@ final class BuilderService {
             "end_portal", "nether_portal", "end_gateway",
             "moving_piston", "piston_head",
             "fire", "soul_fire");
-    private static final Map<UUID, List<Change>> UNDO = new HashMap<>();
-    private static final Map<UUID, String> STATES = new HashMap<>();
+    private static final BuilderQueue<Job> JOBS = new BuilderQueue<>();
 
-    private BuilderService() {
+    private static final class Job {
+        final ServerLevel level;
+        final WorldEditSelectionCompat.Selection selection;
+        final String request;
+        final JsonObject previous;
+        BuilderSnapshot snapshot;
+        PendingPlan plan;
+        Undo undo;
+        volatile Thread worker;
+        Job(ServerPlayer player, WorldEditSelectionCompat.Selection selection, String request, JsonObject previous) {
+            this.level = player.serverLevel(); this.selection = selection; this.request = request;
+            this.previous = previous == null ? null : previous.deepCopy();
+        }
     }
 
+    private BuilderService() { }
+
     static boolean request(ServerPlayer player, WorldEditSelectionCompat.Selection selection, String request) {
+        return request(player, selection, request, true, null);
+    }
+
+    static boolean request(ServerPlayer player, WorldEditSelectionCompat.Selection selection, String request, boolean preview, JsonObject previousPlan) {
         long volume = volume(selection);
-        if (volume > MAX_SELECTION_VOLUME) {
-            player.sendSystemMessage(Component.literal("[AI Builder] Выделение слишком большое: " + volume
-                    + " блоков, максимум " + MAX_SELECTION_VOLUME + "."));
-            return false;
-        }
-        UUID id = player.getUUID();
-        if (STATES.containsKey(id)) {
-            player.sendSystemMessage(Component.literal("[AI Builder] Уже выполняется запрос: " + STATES.get(id)));
-            return false;
-        }
-        JsonObject payload;
-        long startedNanos = System.nanoTime();
-        long contextStart = System.nanoTime();
-        try { payload = context(player, selection, request); }
-        catch (RuntimeException error) {
-            player.sendSystemMessage(Component.literal("[AI Builder] Не удалось прочитать участок: " + error.getMessage()));
-            return false;
-        }
-        LOGGER.info("[AI Builder] timing: подготовка контекста {} мс, промпт {} символов, выделение {} блоков",
-                elapsedMs(contextStart), payload.toString().length(), volume);
-        STATES.put(id, "ИИ готовит план");
-        player.sendSystemMessage(Component.literal("[AI Builder] ИИ готовит план для " + volume + " блоков..."));
-        MinecraftServer server = player.getServer();
-        CompletableFuture.supplyAsync(() -> attemptPlan(payload, selection, player, startedNanos), WORKER)
-                .whenComplete((placements, error) -> server.execute(() -> finish(player, selection, placements, error, startedNanos)));
+        if (volume > MAX_SELECTION_VOLUME) throw new IllegalArgumentException("Выделение слишком большое: " + volume + ", максимум " + MAX_SELECTION_VOLUME);
+        if (request.isBlank() || request.length() > 4000) throw new IllegalArgumentException("Описание должно содержать от 1 до 4000 символов");
+        var entry = JOBS.offer(player.getUUID(), new Job(player, selection, request, previousPlan));
+        player.sendSystemMessage(Component.literal("[AI Builder] Работа #" + entry.id + " добавлена в очередь. Планы ждут одобрения в менеджере [B]."));
+        sync(player);
+        startNext(player.getServer());
         return true;
     }
 
-    private static long elapsedMs(long fromNanos) {
-        return (System.nanoTime() - fromNanos) / 1_000_000;
+    private static void startNext(MinecraftServer server) {
+        var entry = JOBS.startNext();
+        if (entry == null || !server.isRunning()) return;
+        ServerPlayer player = server.getPlayerList().getPlayer(entry.owner);
+        Job job = entry.value;
+        if (player == null || player.serverLevel() != job.level || !player.hasPermissions(2)) {
+            JOBS.complete(entry, BuilderQueue.State.FAILED, "Вернитесь в измерение постройки с правами оператора");
+            startNext(server);
+            return;
+        }
+        long started = System.nanoTime();
+        JsonObject payload;
+        try {
+            job.snapshot = new BuilderSnapshot(job.level, job.selection);
+            payload = context(player, job.selection, job.request);
+            payload.add("scene", job.snapshot.capture());
+            payload.add("zcraft_geometry", job.snapshot.catalogGeometry());
+            payload.add("framed_catalog", com.example.examplemod.builder.compat.FramedBlocksCompat.catalog());
+            if (job.previous != null) payload.add("previous_plan", job.previous.deepCopy());
+            entry.detail = "ИИ составляет план; затем проверка геометрии";
+            LOGGER.info("[AI Builder] #{} context {} ms, {} chars", entry.id, elapsedMs(started), payload.toString().length());
+        } catch (RuntimeException error) {
+            job.snapshot = null;
+            JOBS.complete(entry, BuilderQueue.State.FAILED, rootMessage(error));
+            sync(player);
+            startNext(server);
+            return;
+        }
+        sync(player);
+        CompletableFuture.supplyAsync(() -> {
+            job.worker = Thread.currentThread();
+            try {
+                if (entry.state == BuilderQueue.State.CANCELLED) throw new IllegalStateException("Работа отменена");
+                return attemptPlan(payload, job.selection, entry, server, started);
+            } finally { job.worker = null; Thread.interrupted(); }
+        }, WORKER).whenComplete((plan, error) -> server.execute(() -> {
+            if (!server.isRunning()) return;
+            boolean cancelled = entry.state == BuilderQueue.State.CANCELLED;
+            if (!JOBS.complete(entry, error == null ? BuilderQueue.State.READY : BuilderQueue.State.FAILED,
+                    error == null ? "План готов; одобрите установку" : rootMessage(error))) return;
+            if (!cancelled && error == null) job.plan = plan;
+            else { job.snapshot = null; job.plan = null; }
+            ServerPlayer owner = server.getPlayerList().getPlayer(entry.owner);
+            if (owner != null) {
+                owner.sendSystemMessage(Component.literal("[AI Builder] #" + entry.id + ": " + entry.detail));
+                sync(owner);
+            }
+            startNext(server);
+        }));
     }
 
-    /**
-     * Цикл самопочинки (replan/retry, как у SteveAI и mineflayer-свормов): семантические ошибки
-     * валидации скармливаются Codex обратно, максимум MAX_ATTEMPTS попыток. Транспортные ошибки
-     * моста (таймаут, 502) не повторяются — это не галлюцинация модели, а недоступность Codex.
-     */
-    private static List<Placement> attemptPlan(JsonObject base, WorldEditSelectionCompat.Selection selection,
-                                               ServerPlayer player, long startedNanos) {
+    private static long elapsedMs(long fromNanos) { return (System.nanoTime() - fromNanos) / 1_000_000; }
+
+    private static PendingPlan attemptPlan(JsonObject base, WorldEditSelectionCompat.Selection selection,
+                                          BuilderQueue.Entry<Job> entry, MinecraftServer server, long startedNanos) {
         List<String> errors = new ArrayList<>();
         String previous = null;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            if (entry.state == BuilderQueue.State.CANCELLED || Thread.currentThread().isInterrupted() || !server.isRunning())
+                throw new IllegalStateException("Работа отменена");
             JsonObject payload = base.deepCopy();
             if (!errors.isEmpty()) {
-                JsonObject feedback = new JsonObject();
-                JsonArray list = new JsonArray();
-                errors.forEach(list::add);
+                JsonObject feedback = new JsonObject(); JsonArray list = new JsonArray(); errors.forEach(list::add);
                 feedback.add("errors", list);
                 if (previous != null) feedback.addProperty("previous", previous);
                 payload.add("feedback", feedback);
-                String last = errors.get(errors.size() - 1);
-                int next = attempt;
-                player.getServer().execute(() -> player.sendSystemMessage(Component.literal(
-                        "[AI Builder] План отклонён валидацией, прошу ИИ исправить (попытка "
-                                + next + "/" + MAX_ATTEMPTS + "): " + last)));
             }
-            long bridgeStart = System.nanoTime();
-            String raw = askBridge(payload);
-            LOGGER.info("[AI Builder] timing: попытка {}/{} — Codex {} мс, ответ {} символов, прошло с запроса {} мс",
-                    attempt, MAX_ATTEMPTS, elapsedMs(bridgeStart), raw == null ? 0 : raw.length(), elapsedMs(startedNanos));
-            long parseStart = System.nanoTime();
+            long remaining = PLAN_BUDGET_MS - elapsedMs(startedNanos);
+            if (remaining <= 0) throw new IllegalStateException("Лимит времени AI Builder исчерпан (5 минут); уменьшите задачу или выделение");
+            payload.addProperty("budget_ms", remaining);
+            String raw = BuilderBridge.ask(payload.toString(), remaining);
+            LOGGER.info("[AI Builder] #{} attempt {}/{} elapsed {} ms", entry.id, attempt, MAX_ATTEMPTS, elapsedMs(startedNanos));
             try {
                 List<Placement> placements = parse(raw, selection);
-                LOGGER.info("[AI Builder] timing: валидация и разбор {} мс, блоков к установке {}",
-                        elapsedMs(parseStart), placements.size());
-                return placements;
+                JsonObject response = JsonParser.parseString(extractJson(raw)).getAsJsonObject();
+                return new PendingPlan(placements, response.has("source_plan") ? response.getAsJsonObject("source_plan") : response,
+                        response.has("review") ? response.getAsJsonObject("review") : new JsonObject());
             } catch (ValidationException error) {
-                errors.add(error.getMessage());
-                previous = error.excerpt();
+                errors.add(error.getMessage()); previous = error.excerpt();
                 if (attempt == MAX_ATTEMPTS) throw error;
             }
         }
         throw new IllegalStateException("unreachable");
     }
 
-    static boolean undo(ServerPlayer player) {
-        List<Change> changes = UNDO.remove(player.getUUID());
-        if (changes == null || changes.isEmpty()) {
-            player.sendSystemMessage(Component.literal("[AI Builder] Нет постройки для отмены в этой сессии."));
-            return false;
+    private static BuilderQueue.Entry<Job> latest(ServerPlayer player, BuilderQueue.State state) {
+        var rows = JOBS.owned(player.getUUID());
+        for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).state == state) return rows.get(i);
+        throw new IllegalArgumentException("Нет работы в нужном состоянии; откройте менеджер [B]");
+    }
+
+    static boolean apply(ServerPlayer player) { return apply(player, latest(player, BuilderQueue.State.READY).id); }
+    static boolean apply(ServerPlayer player, int id) {
+        var entry = JOBS.get(player.getUUID(), id); Job job = entry.value;
+        if (entry.state != BuilderQueue.State.READY) throw new IllegalArgumentException("План ещё не готов к одобрению");
+        if (job.level != player.serverLevel()) throw new IllegalArgumentException("Вернитесь в измерение плана");
+        try {
+            job.undo = place(player, job.snapshot, job.plan);
+            JOBS.change(entry, BuilderQueue.State.APPLIED, "Установлено " + job.plan.placements().size() + " изменений");
+            job.snapshot = null;
+        } catch (RuntimeException error) { entry.detail = rootMessage(error); sync(player); throw error; }
+        sync(player); return true;
+    }
+
+    static boolean undo(ServerPlayer player) { return undo(player, latest(player, BuilderQueue.State.APPLIED).id); }
+    static boolean undo(ServerPlayer player, int id) {
+        var entry = JOBS.get(player.getUUID(), id); Job job = entry.value;
+        if (entry.state != BuilderQueue.State.APPLIED || job.undo == null) throw new IllegalArgumentException("Эту работу нельзя отменить");
+        if (job.level != player.serverLevel()) throw new IllegalArgumentException("Вернитесь в измерение постройки");
+        job.undo.after().verifyFresh();
+        restore(job.undo.before()); job.undo = null; job.plan = null;
+        JOBS.change(entry, BuilderQueue.State.UNDONE, "Изменения восстановлены");
+        sync(player); return true;
+    }
+
+    static boolean revise(ServerPlayer player, String changes) {
+        var rows = JOBS.owned(player.getUUID());
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            var entry = rows.get(i);
+            if (entry.state == BuilderQueue.State.READY || entry.state == BuilderQueue.State.APPLIED) return revise(player, entry.id, changes);
         }
-        for (Change change : changes) player.serverLevel().setBlock(change.pos(), change.previous(), 3);
-        player.sendSystemMessage(Component.literal("[AI Builder] Отменено: " + changes.size() + " блоков."));
-        return true;
+        throw new IllegalArgumentException("Сначала добавьте постройку в очередь");
+    }
+    static boolean revise(ServerPlayer player, int id, String changes) {
+        var entry = JOBS.get(player.getUUID(), id); Job job = entry.value;
+        if (entry.state != BuilderQueue.State.READY && entry.state != BuilderQueue.State.APPLIED) throw new IllegalArgumentException("Нужен готовый или установленный план");
+        if (job.level != player.serverLevel()) throw new IllegalArgumentException("Вернитесь в измерение плана");
+        boolean applied = entry.state == BuilderQueue.State.APPLIED;
+        String request = job.request + "\nREVISION: " + changes + (applied ? "\nPrevious build is already in the world. Return incremental edits; omit unchanged blocks." : "");
+        boolean result = request(player, job.selection, request, true, applied ? null : job.plan.source());
+        if (!applied) cancel(player, id);
+        return result;
+    }
+
+    static boolean discard(ServerPlayer player) { return cancel(player, latest(player, BuilderQueue.State.READY).id); }
+    static boolean cancel(ServerPlayer player, int id) {
+        var entry = JOBS.get(player.getUUID(), id);
+        if (!entry.unfinished()) throw new IllegalArgumentException("Работа уже завершена");
+        JOBS.change(entry, BuilderQueue.State.CANCELLED, "Работа отменена");
+        Thread worker = entry.value.worker;
+        if (worker != null) worker.interrupt();
+        entry.value.plan = null; entry.value.snapshot = null;
+        sync(player); return true;
     }
 
     static String status(ServerPlayer player) {
-        return STATES.getOrDefault(player.getUUID(), "мост ожидает команду");
+        var rows = JOBS.owned(player.getUUID());
+        return rows.isEmpty() ? "Нет работ. /ai <описание>; менеджер [B]" : rows.stream()
+                .map(e -> "#" + e.id + " " + e.state + ": " + e.detail).collect(java.util.stream.Collectors.joining("; "));
+    }
+    static void sync(ServerPlayer player) {
+        List<BuilderNetwork.Row> rows = JOBS.owned(player.getUUID()).stream().map(e -> {
+            Job job = e.value;
+            String location = job.level.dimension().location() + " " + job.selection.min().toShortString() + " → " + job.selection.max().toShortString();
+            String detail = e.detail;
+            if (job.plan != null && job.plan.review().has("preview_path")) detail += " | Превью: " + job.plan.review().get("preview_path").getAsString();
+            return new BuilderNetwork.Row(e.id, job.request, e.state.name(), detail, location,
+                    job.plan == null ? 0 : job.plan.placements().size(), e.createdAt, e.finishedAt);
+        }).toList();
+        BuilderNetwork.send(player, rows);
+    }
+    static void clearSession() { JOBS.clear(); BuilderSnapshot.clearCaches(); }
+
+    private static Undo place(ServerPlayer player, BuilderSnapshot snapshot, PendingPlan plan) {
+        snapshot.verifyFresh();
+        ServerLevel level = snapshot.level;
+        for (Placement placement : plan.placements()) {
+            if (snapshot.entities.containsKey(placement.pos()) && !com.example.examplemod.builder.compat.FramedBlocksCompat.editableExisting(level, placement.pos()))
+                throw new IllegalArgumentException("Существующий контейнер/блок с данными защищён: " + placement.pos());
+            BlockState original = snapshot.states.get(placement.pos());
+            ResourceLocation originalId = original == null ? null : ForgeRegistries.BLOCKS.getKey(original.getBlock());
+            if (originalId != null && (denied(originalId) || !original.getFluidState().isEmpty()))
+                throw new IllegalArgumentException("Нельзя заменять технический блок или жидкость у " + placement.pos());
+        }
+        java.util.Set<BlockPos> changedPositions = plan.placements().stream().map(Placement::pos).collect(java.util.stream.Collectors.toSet());
+        try {
+            // Stage all geometry before survival/neighbor updates, so fill order cannot destroy props.
+            for (Placement placement : plan.placements()) {
+                BlockState before = level.getBlockState(placement.pos());
+                if (!before.equals(placement.state()) && !level.setBlock(placement.pos(), placement.state(), 18))
+                    throw new IllegalArgumentException("Не удалось поставить блок у " + placement.pos());
+            }
+            Map<BlockPos, BlockState> expected = new HashMap<>();
+            for (Placement placement : plan.placements()) {
+                if (placement.camo() != null) {
+                    com.example.examplemod.builder.compat.FramedBlocksCompat.apply(level, placement.pos(), placement.camo());
+                    if (!com.example.examplemod.builder.compat.FramedBlocksCompat.matchesGeometry(placement.state(), level.getBlockState(placement.pos())))
+                        throw new IllegalArgumentException("Материал изменил форму FramedBlocks у " + placement.pos());
+                }
+                expected.put(placement.pos(), level.getBlockState(placement.pos()));
+            }
+            for (Placement placement : plan.placements()) {
+                if (!placement.state().isAir() && !placement.state().canSurvive(level, placement.pos()))
+                    throw new IllegalArgumentException("Нет опоры/условий для блока у " + placement.pos());
+            }
+            for (Placement placement : plan.placements()) level.blockUpdated(placement.pos(), placement.state().getBlock());
+            for (Placement placement : plan.placements()) {
+                if (!level.getBlockState(placement.pos()).equals(expected.get(placement.pos())))
+                    throw new IllegalArgumentException("Соседние обновления изменили результат у " + placement.pos());
+            }
+            for (Placement placement : plan.placements()) if (placement.camo() != null
+                    && !placement.camo().equals(com.example.examplemod.builder.compat.FramedBlocksCompat.materialAt(level, placement.pos())))
+                throw new IllegalArgumentException("Материал FramedBlocks изменился у " + placement.pos());
+            // Existing data blocks must survive neighbor updates as well.
+            for (var entry : snapshot.entities.entrySet()) {
+                // Explicit FramedBlocks geometry/material edits have no inventory; all other data remains protected.
+                if (changedPositions.contains(entry.getKey())) continue;
+                var entity = level.getBlockEntity(entry.getKey());
+                if (entity == null || !entry.getValue().equals(entity.saveWithFullMetadata()))
+                    throw new IllegalArgumentException("Обновления затронули защищённый блок у " + entry.getKey());
+            }
+            BuilderSnapshot after = new BuilderSnapshot(level, snapshot.selection);
+            after.capture();
+            player.sendSystemMessage(Component.literal("[AI Builder] Установлено " + plan.placements().size()
+                    + " изменений. /ai undo — отменить. Проверка проекта не заменяет осмотр в игре."));
+            return new Undo(level, snapshot, after);
+        } catch (RuntimeException failure) { restore(snapshot); throw failure; }
     }
 
-    private static void finish(ServerPlayer player, WorldEditSelectionCompat.Selection selection,
-                               List<Placement> placements, Throwable error, long startedNanos) {
-        STATES.remove(player.getUUID());
-        if (error != null) {
-            LOGGER.info("[AI Builder] timing: запрос упал после {} мс: {}", elapsedMs(startedNanos), rootMessage(error));
-            player.sendSystemMessage(Component.literal("[AI Builder] Не удалось построить: " + rootMessage(error)
-                    + " (сырой ответ: config/project-y-builder/last-plan-raw.txt)"));
-            return;
+    private static void restore(BuilderSnapshot snapshot) {
+        for (var entry : snapshot.states.entrySet()) {
+            if (!snapshot.level.hasChunkAt(entry.getKey())) throw new IllegalArgumentException("Чанк выгружен; невозможно восстановить участок");
+            if (!snapshot.level.getBlockState(entry.getKey()).equals(entry.getValue())) snapshot.level.setBlock(entry.getKey(), entry.getValue(), 18);
         }
-        try {
-            ServerLevel level = player.serverLevel();
-            List<Change> undo = new ArrayList<>(placements.size());
-            long placeStart = System.nanoTime();
-            for (Placement placement : placements) {
-                BlockState before = level.getBlockState(placement.pos());
-                undo.add(new Change(placement.pos(), before));
-                level.setBlock(placement.pos(), placement.state(), 3);
+        for (var entry : snapshot.entities.entrySet()) {
+            var entity = snapshot.level.getBlockEntity(entry.getKey());
+            if (entity != null) {
+                entity.load(entry.getValue().copy()); entity.setChanged();
+                BlockState state = snapshot.level.getBlockState(entry.getKey());
+                snapshot.level.sendBlockUpdated(entry.getKey(), state, state, 2);
             }
-            LOGGER.info("[AI Builder] timing: установка {} блоков {} мс, всего от запроса {} мс",
-                    placements.size(), elapsedMs(placeStart), elapsedMs(startedNanos));
-            UNDO.put(player.getUUID(), undo);
-            player.sendSystemMessage(Component.literal("[AI Builder] Готово: установлено " + placements.size()
-                    + " блоков. /ai undo — отменить."));
-        } catch (RuntimeException exception) {
-            player.sendSystemMessage(Component.literal("[AI Builder] Не удалось поставить блоки: " + exception.getMessage()));
         }
     }
 
     private static JsonObject context(ServerPlayer player, WorldEditSelectionCompat.Selection selection, String request) {
         JsonObject root = new JsonObject();
         root.addProperty("request", request);
+        root.addProperty("review_mode", "thorough".equalsIgnoreCase(System.getenv("PROJECT_Y_BUILDER_REVIEW")) ? "thorough" : "fast");
+        root.addProperty("placement_mode", "strict".equalsIgnoreCase(System.getenv("PROJECT_Y_BUILDER_PLACEMENT")) ? "strict" : "fit");
         root.addProperty("player", player.getGameProfile().getName());
         root.addProperty("dimension", player.serverLevel().dimension().location().toString());
         root.add("min", position(selection.min()));
@@ -221,12 +360,24 @@ final class BuilderService {
         // источник ID для модели. Сырой modded_ids урезан до zcraft_decorations:
         // остальные моды модель всё равно не знает, а шум из сотен чужих ID топил план.
         root.add("zcraft_catalog", ZcraftCatalog.toJson().getAsJsonArray("catalog"));
+        java.util.Set<String> curated = new java.util.HashSet<>();
+        for (var group : root.getAsJsonArray("zcraft_catalog")) {
+            var entries = group.getAsJsonObject().getAsJsonArray("blocks");
+            for (int index = entries.size() - 1; index >= 0; index--) {
+                String text = entries.get(index).getAsJsonObject().get("id").getAsString();
+                ResourceLocation key = ResourceLocation.tryParse(text);
+                if (key == null || !ForgeRegistries.BLOCKS.containsKey(key)) entries.remove(index);
+                else curated.add(text);
+            }
+        }
+        curated.addAll(counts.keySet());
         java.util.TreeSet<String> moddedIds = new java.util.TreeSet<>();
         java.util.TreeMap<String, Block> byId = new java.util.TreeMap<>();
         for (Block block : ForgeRegistries.BLOCKS.getValues()) {
             ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
             if (id == null || id.getNamespace().equals("minecraft")) continue;
             if (!id.getNamespace().equals("zcraft_decorations")) continue;
+            if (!curated.contains(id.toString())) continue;
             if (!placeable(block.defaultBlockState())) continue;
             moddedIds.add(id.toString());
             byId.put(id.toString(), block);
@@ -248,56 +399,7 @@ final class BuilderService {
         JsonArray spaces = new JsonArray();
         namespaces.forEach(spaces::add);
         root.add("modded_namespaces", spaces);
-        // Exact snapshot, RLE along x, then z, then y. Air is encoded too.
-        // Если рун слишком много, снимок не уходит в промпт совсем (geometry_omitted):
-        // гигантский JSON замедляет Codex сильнее, чем помогает модели.
-        JsonArray statePalette = new JsonArray();
-        Map<BlockState, Integer> indices = new java.util.LinkedHashMap<>();
-        List<int[]> runs = new ArrayList<>();
-        int last = -1, count = 0;
-        for (int y = selection.min().getY(); y <= selection.max().getY(); y++)
-            for (int z = selection.min().getZ(); z <= selection.max().getZ(); z++)
-                for (int x = selection.min().getX(); x <= selection.max().getX(); x++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    if (!player.serverLevel().hasChunkAt(pos)) throw new IllegalArgumentException("Участок содержит незагруженные чанки");
-                    BlockState state = player.serverLevel().getBlockState(pos);
-                    int index = indices.computeIfAbsent(state, key -> {
-                        statePalette.add(describeState(key)); return indices.size();
-                    });
-                    if (index != last && count > 0) { runs.add(new int[]{last, count}); count = 0; }
-                    last = index; count++;
-                }
-        if (count > 0) runs.add(new int[]{last, count});
-        if (runs.size() <= MAX_SNAPSHOT_RUNS) {
-            JsonArray stateRuns = new JsonArray();
-            for (int[] entry : runs) stateRuns.add(run(entry[0], entry[1]));
-            root.add("state_palette", statePalette);
-            root.add("geometry_runs", stateRuns);
-            root.addProperty("geometry_order", "x fastest, then z, then y; runs are [state_palette_index,count]; includes air");
-        } else {
-            root.addProperty("geometry_omitted", true);
-        }
         return root;
-    }
-
-    private static JsonArray run(int index, int count) {
-        JsonArray run = new JsonArray(); run.add(index); run.add(count); return run;
-    }
-
-    private static JsonObject describeState(BlockState state) {
-        JsonObject result = new JsonObject();
-        result.addProperty("block", ForgeRegistries.BLOCKS.getKey(state.getBlock()).toString());
-        if (!state.getProperties().isEmpty()) {
-            JsonObject properties = new JsonObject();
-            for (var property : state.getProperties()) describeProperty(state, property, properties);
-            result.add("properties", properties);
-        }
-        return result;
-    }
-
-    private static <T extends Comparable<T>> void describeProperty(BlockState state,
-            net.minecraft.world.level.block.state.properties.Property<T> property, JsonObject target) {
-        target.addProperty(property.getName(), property.getName(state.getValue(property)));
     }
 
     private static boolean denied(ResourceLocation id) {
@@ -316,26 +418,22 @@ final class BuilderService {
         return result;
     }
 
-    private static String askBridge(JsonObject payload) {
-        return BuilderBridge.ask(payload.toString());
-    }
-
     /**
      * Двухпроходная валидация. Первый проход собирает ВСЕ плохие ID/свойства в одну ошибку,
      * чтобы retry-loop чинил всё за одну итерацию, а не по одному ID на попытку.
      * Второй проход раскрывает двойные блоки (двери, кровати, высокие растения — подход Build-For-Me).
      */
     private static List<Placement> parse(String raw, WorldEditSelectionCompat.Selection selection) {
-        if (raw == null || raw.length() > 2_000_000) throw new ValidationException("Размер плана превышен", raw);
+        if (raw == null || raw.length() > 4_000_000) throw new ValidationException("Размер плана превышен", raw);
         JsonObject root;
         try {
             root = JsonParser.parseString(extractJson(raw)).getAsJsonObject();
-        } catch (com.google.gson.JsonParseException | IllegalStateException error) {
+        } catch (RuntimeException error) {
             throw new ValidationException("План не JSON (длина " + (raw == null ? 0 : raw.length())
                     + ", начало: " + snippet(raw == null ? "" : raw) + "): " + error.getMessage(), raw);
         }
         try {
-            keys(root, java.util.Set.of("blocks"));
+            keys(root, java.util.Set.of("blocks", "source_plan", "review"));
         } catch (IllegalArgumentException error) {
             throw new ValidationException(error.getMessage(), raw);
         }
@@ -353,7 +451,7 @@ final class BuilderService {
             JsonObject value;
             try {
                 value = item.getAsJsonObject();
-                keys(value, java.util.Set.of("x", "y", "z", "block", "properties"));
+                keys(value, java.util.Set.of("x", "y", "z", "block", "properties", "camo"));
             } catch (RuntimeException error) {
                 throw new ValidationException("Неверная запись блока: " + error.getMessage(), raw);
             }
@@ -377,27 +475,9 @@ final class BuilderService {
                 throw new ValidationException("Поле block должно быть строкой вида modid:path", raw);
             }
             ResourceLocation id = ResourceLocation.tryParse(idText.trim());
-            // Ловушка неймспейса: модель упорно пишет zcraft_ (с T) вместо
-            // zcraft_decorations. Такого неймспейса не существует, поэтому правим
-            // детерминированно, а не валим весь план.
-            if (id != null && id.getNamespace().equals("zcraft_decorations")) {
-                id = ResourceLocation.tryParse("zcraft_decorations:" + id.getPath());
-                idText = id == null ? idText : id.toString();
-            }
             Block block = id == null ? null : ForgeRegistries.BLOCKS.getValue(id);
-            // Опечатки в пути (medicinecabinet_1 вместо medicinecabinet_1):
-            // модель игнорирует feedback, поэтому подбираем ближайший реальный
-            // путь того же неймспейса при дистанции <= 2.
-            if ((id == null || !ForgeRegistries.BLOCKS.containsKey(id) || block == null) && id != null) {
-                ResourceLocation fixed = closestPath(id);
-                if (fixed != null) {
-                    LOGGER.info("[AI Builder] опечатка {} -> {}", id, fixed);
-                    id = fixed;
-                    idText = fixed.toString();
-                    block = ForgeRegistries.BLOCKS.getValue(id);
-                }
-            }
-            if (id == null || !ForgeRegistries.BLOCKS.containsKey(id) || block == null || !placeable(block.defaultBlockState())) {
+            if (id == null || !ForgeRegistries.BLOCKS.containsKey(id) || block == null
+                    || (!placeable(block.defaultBlockState()) && !idText.equals("minecraft:air"))) {
                 badIds.add(idText);
                 if (badIds.size() > 40) break;
                 continue;
@@ -413,74 +493,33 @@ final class BuilderService {
                         state = setProperty(state, property, string(entry.getValue()));
                     }
                 }
-                if (!placeable(state)) throw new IllegalArgumentException("Недопустимое состояние " + idText
+                if (!placeable(state) && !idText.equals("minecraft:air")) throw new IllegalArgumentException("Недопустимое состояние " + idText
                         + " (воздух/жидкость/denylist после свойств)");
-            } catch (IllegalArgumentException error) {
+            } catch (RuntimeException error) {
                 throw new ValidationException(error.getMessage(), raw);
             }
-            resolved.add(new Resolved(pos, state, idText));
+            String camo = value.has("camo") ? string(value.get("camo")) : null;
+            try {
+                if (camo != null) com.example.examplemod.builder.compat.FramedBlocksCompat.validate(idText, camo);
+                else if (idText.startsWith("framedblocks:")) throw new IllegalArgumentException("FramedBlocks требует материал camo из каталога");
+            } catch (RuntimeException error) { throw new ValidationException(error.getMessage(), raw); }
+            resolved.add(new Resolved(pos, state, idText, camo));
         }
         if (!badIds.isEmpty()) {
             List<String> shown = badIds.stream().limit(10).toList();
             throw new ValidationException("Неизвестные или запрещённые блоки (" + badIds.size() + "): "
                     + String.join(", ", shown) + (badIds.size() > 10 ? ", ..." : "")
-                    + ". Берите ID из zcraft-каталога в запросе (неймспейс zcraft_decorations БЕЗ буквы T), "
+                    + ". Берите ID из zcraft-каталога в запросе (неймспейс zcraft_decorations), "
                     + "из palette или существующие ванильные minecraft:* для стройки; выдумывать ID запрещено.", raw);
         }
         List<Placement> result = new ArrayList<>(resolved.size());
         for (Resolved entry : resolved) {
-            expand(entry.pos(), entry.state(), entry.idText(), selection, seen, result, raw);
+            if (entry.camo() != null) result.add(new Placement(entry.pos(), entry.state(), entry.camo()));
+            else expand(entry.pos(), entry.state(), entry.idText(), selection, seen, result, raw);
             if (result.size() > MAX_PLACEMENTS)
                 throw new ValidationException("Слишком много блоков после раскрытия двойных: лимит " + MAX_PLACEMENTS, raw);
         }
         return result;
-    }
-
-    /**
-     * Ближайший реально зарегистрированный путь того же неймспейса
-     * (дистанция Левенштейна &lt;= 2). Только для zcraft_decorations:
-     * там модель ошибается чаще всего, а ваниль она знает наизусть.
-     */
-    private static ResourceLocation closestPath(ResourceLocation wanted) {
-        if (!wanted.getNamespace().equals("zcraft_decorations")) return null;
-        String path = wanted.getPath();
-        if (path.length() < 4) return null;
-        ResourceLocation best = null;
-        int bestDistance = 3;
-        for (ResourceLocation candidate : ForgeRegistries.BLOCKS.getKeys()) {
-            if (!candidate.getNamespace().equals("zcraft_decorations")) continue;
-            int distance = levenshtein(path, candidate.getPath(), bestDistance);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = candidate;
-                if (distance == 0) break;
-            }
-        }
-        return bestDistance <= 2 ? best : null;
-    }
-
-    /** Дистанция Левенштейна с ранним выходом при превышении лимита. */
-    private static int levenshtein(String left, String right, int limit) {
-        int rows = left.length();
-        int cols = right.length();
-        if (Math.abs(rows - cols) > limit) return limit + 1;
-        int[] previous = new int[cols + 1];
-        int[] current = new int[cols + 1];
-        for (int j = 0; j <= cols; j++) previous[j] = j;
-        for (int i = 1; i <= rows; i++) {
-            current[0] = i;
-            int rowMin = current[0];
-            for (int j = 1; j <= cols; j++) {
-                int cost = left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1;
-                current[j] = Math.min(Math.min(previous[j] + 1, current[j - 1] + 1), previous[j - 1] + cost);
-                rowMin = Math.min(rowMin, current[j]);
-            }
-            if (rowMin > limit) return limit + 1;
-            int[] swap = previous;
-            previous = current;
-            current = swap;
-        }
-        return previous[cols];
     }
 
     /** Двери, кровати и высокие растения: по одной координате нижней половины ставим обе (как Build-For-Me). */
@@ -488,6 +527,8 @@ final class BuilderService {
                                WorldEditSelectionCompat.Selection selection, java.util.Set<BlockPos> seen,
                                List<Placement> result, String raw) {
         if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            if (state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) != net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)
+                throw new ValidationException("Укажите только нижнюю половину " + idText, raw);
             BlockPos above = pos.above();
             if (!inside(selection, above))
                 throw new ValidationException("Нет места для верхней половины " + idText + " над " + pos, raw);
@@ -500,6 +541,7 @@ final class BuilderService {
             return;
         }
         if (state.getBlock() instanceof BedBlock) {
+            if (state.getValue(BedBlock.PART) != BedPart.FOOT) throw new ValidationException("Укажите только ножную часть кровати " + idText, raw);
             Direction dir = state.getValue(BedBlock.FACING);
             BlockPos head = pos.relative(dir);
             if (!inside(selection, head))
@@ -581,9 +623,13 @@ final class BuilderService {
         return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
     }
 
-    private record Placement(BlockPos pos, BlockState state) { }
-    private record Change(BlockPos pos, BlockState previous) { }
-    private record Resolved(BlockPos pos, BlockState state, String idText) { }
+    private record Placement(BlockPos pos, BlockState state, String camo) {
+        Placement(BlockPos pos, BlockState state) { this(pos, state, null); }
+    }
+    private record Undo(ServerLevel level, BuilderSnapshot before, BuilderSnapshot after) { }
+    private record Pending(BuilderSnapshot snapshot, PendingPlan plan) { }
+    private record PendingPlan(List<Placement> placements, JsonObject source, JsonObject review) { }
+    private record Resolved(BlockPos pos, BlockState state, String idText, String camo) { }
 
     /** Семантическая ошибка плана: retry-loop отправляет её текст Codex как feedback. */
     private static final class ValidationException extends RuntimeException {
@@ -591,8 +637,10 @@ final class BuilderService {
 
         ValidationException(String message, String raw) {
             super(message);
-            String flat = raw == null ? "" : raw.replaceAll("\\s+", " ");
-            this.excerpt = flat.length() <= 2000 ? flat : flat.substring(0, 2000) + "…";
+            String compact = raw == null ? "" : raw;
+            try { var json = JsonParser.parseString(compact).getAsJsonObject(); if (json.has("source_plan")) compact = json.get("source_plan").toString(); } catch (RuntimeException ignored) { }
+            String flat = compact.replaceAll("\\s+", " ");
+            this.excerpt = flat.length() <= 200_000 ? flat : flat.substring(0, 200_000) + "…";
         }
 
         String excerpt() {

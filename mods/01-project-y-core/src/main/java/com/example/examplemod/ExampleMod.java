@@ -37,6 +37,7 @@ import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.content.LegacyArmorContent;
 import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.content.ArtefactContent;
+import com.example.examplemod.content.food.FoodSounds;
 import com.example.examplemod.medical.MedicalContent;
 
 import java.util.List;
@@ -120,11 +121,13 @@ public class ExampleMod
             SOUND_EVENTS.register("loot_found", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "loot_found")));
 
-    /** Short two-pulse radio chirp used when a field notification arrives. */
+    /** Short sampled PDA cue used when a field notification arrives. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> NOTIFICATION_PING =
             SOUND_EVENTS.register("notification_ping", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "notification_ping")));
 
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> NOTIFICATION_COMPLETE = uiSound("notification_complete");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> NOTIFICATION_ITEM = uiSound("notification_item");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_BACKPACK_OPEN = uiSound("ui_backpack_open");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_BACKPACK_CLOSE = uiSound("ui_backpack_close");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_ITEM_PICKUP = uiSound("ui_item_pickup");
@@ -142,20 +145,30 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_CONFIRM = uiSound("ui_confirm");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_COIN = uiSound("ui_coin");
 
-    /**
-     * Blowout deep rumble bed. Sourced from the Stalcraft_pre reference
-     * ({@code matmos_hl/cave/rumble1.ogg}, 5.5 s) for distant warning rumble
-     * and the strike bass layer.
-     */
+    /** Phase audio from Audio Expansion; source paths and processing live in audio/blowout. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_CROWS = uiSound("blowout_crows");
+
+    /** Rare sound-of-the-world layer: distant mutant roars (Audio Expansion). */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> ZONE_DISTANT_ROAR = uiSound("zone_distant_roar");
+
+    /** Tension bed mixed under the ambient tracks while real danger is nearby. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> ZONE_COMBAT_TENSION = uiSound("zone_combat_tension");
+
+    /** Failing-vitals heartbeat at critical health, played on the belt channel. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> ZONE_HEARTBEAT = uiSound("zone_heartbeat");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_BEGIN = uiSound("blowout_begin");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_WIND = uiSound("blowout_wind");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_IMPACT = uiSound("blowout_impact");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_OUTRO = uiSound("blowout_outro");
+    /** Full emission roar, reserved for the damaging phase and its release. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_STORM = uiSound("blowout_storm");
+
+    /** Continuous pressure underneath the strike. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_RUMBLE =
             SOUND_EVENTS.register("blowout_rumble", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "blowout_rumble")));
 
-    /**
-     * Blowout strike crash. Sourced from the Stalcraft_pre reference
-     * ({@code matmos_hl/weather/thunder2.ogg}, 10.5 s rolling thunder),
-     * played on fake-lightning flashes during STRIKE.
-     */
+    /** Spaced emission booms, without a second vanilla thunder layer. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_STRIKE =
             SOUND_EVENTS.register("blowout_strike", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "blowout_strike")));
@@ -264,6 +277,7 @@ public class ExampleMod
                 output.accept(MedicalContent.SCI_MEDKIT.get());
                 output.accept(MedicalContent.BANDAGE.get());
                 output.accept(MedicalContent.MED_COCKTAIL.get());
+                output.accept(MedicalContent.CAFFEINE_TABLETS.get());
                 output.accept(LOOT_PDA.get());
                 output.accept(CASH_ROUBLES.get());
                 TradeLootContent.entries().forEach(entry -> output.accept(entry.item().get()));
@@ -285,6 +299,8 @@ public class ExampleMod
         ArtefactContent.registerTab();
         // Register field medicine items on the same shared item register.
         MedicalContent.register();
+        FoodSounds.register();
+        com.example.examplemod.content.WeaponFlashlightContent.register();
         com.example.examplemod.ai.mutant.MutantContent.register(modEventBus);
         // Human NPC ragdolls come from Ragdollified; Project Y registers only
         // the custom lootable mutant corpse type here.
@@ -321,6 +337,8 @@ public class ExampleMod
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        context.registerConfig(ModConfig.Type.CLIENT, com.example.examplemod.content.GrassConfig.SPEC, "projecty-grass-client.toml");
+        context.registerConfig(ModConfig.Type.CLIENT, com.example.examplemod.client.hudshader.HudShaderConfig.SPEC, "projecty-hud-shaders-client.toml");
     }
 
     private void commonSetup(final FMLCommonSetupEvent event)

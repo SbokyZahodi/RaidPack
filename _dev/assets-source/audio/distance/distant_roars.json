@@ -1,0 +1,13 @@
+{
+  "archive": "Audio_Expansion.8.7z",
+  "usage": "Same private modpack use as existing Audio Expansion assets; not a standalone redistributable sound pack.",
+  "roots": "Selections/Mutants/gamedata/sounds/ambient/soundscape/mutants/<type>/distant_*.ogg",
+  "pick": [
+    { "type": "boar", "files": ["distant_1", "distant_2", "distant_3", "distant_4", "distant_5"] },
+    { "type": "bloodsucker", "files": ["distant_1", "distant_2"] },
+    { "type": "chimera", "files": ["distant_1"] },
+    { "type": "giant", "files": ["distant_1", "distant_2"] },
+    { "type": "psuedodog", "files": ["distant_1", "distant_2"] }
+  ],
+  "note": "The zone distant-roar event mixes predator families, so a single никогда nie repeats the same beast twice in a row."
+}

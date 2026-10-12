@@ -1,5 +1,6 @@
 package com.example.examplemod.ai;
 
+import com.example.examplemod.ai.tactics.NpcAim;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
@@ -22,6 +23,10 @@ public final class SquadRankTest {
     }
 
     public static void main(String[] args) {
+        check(SquadRank.forTemplate("project_y_novice_armored") == SquadRank.NOVICE, "armored pistol carrier keeps novice rank");
+        check(SquadRank.forTemplate("project_y_skilled_light") == SquadRank.SKILLED, "light SMG carrier keeps skilled rank");
+        check(SquadRank.forTemplate("project_y_veteran_light") == SquadRank.VETERAN, "light rifle carrier keeps veteran rank");
+        checkMarksmanship();
         // Weighted distribution: shares track the declared weights, Master stays rare.
         Map<SquadRank, Integer> shares = distribution(BOUNDED_RANDOM, null);
         expectNear(shares, SquadRank.NOVICE, 0.45, 0.02);
@@ -71,6 +76,44 @@ public final class SquadRankTest {
         check(SquadRank.parse(null) == null, "null rank name parses to null");
 
         System.out.println("Squad rank protocol: " + checks + " checks passed (no Minecraft started).");
+    }
+
+    /** Mathematical shots at a fixed silhouette; this does not run an in-game scenario. */
+    private static void checkMarksmanship() {
+        for (double[] motion : new double[][]{{0, 0, 8}, {3, 4, 5}, {0, 8, 0}, {0, -8, 0}}) {
+            double[] scattered = NpcAim.scatter(motion[0], motion[1], motion[2], 4.5, 1.2, -0.7);
+            double speedSquared = motion[0] * motion[0] + motion[1] * motion[1] + motion[2] * motion[2];
+            check(Math.abs(scattered[0] * scattered[0] + scattered[1] * scattered[1]
+                    + scattered[2] * scattered[2] - speedSquared) < 1.0e-9,
+                    "aim error preserves bullet speed, including vertical shots");
+        }
+        double[] zero = NpcAim.scatter(0, 0, 0, 4.5, 1, 1);
+        check(zero[0] == 0 && zero[1] == 0 && zero[2] == 0, "stationary bullet stays finite");
+        double[] centered = NpcAim.scatter(0, 0, 8, 4.5, 0, 0);
+        check(centered[0] == 0 && centered[1] == 0 && centered[2] == 8,
+                "zero aim error keeps the gun's existing trajectory");
+        double previous = -1;
+        for (SquadRank rank : SquadRank.values()) {
+            Random random = new Random(20_261_006);
+            int hits = 0;
+            int closeHits = 0;
+            int shots = 50_000;
+            for (int i = 0; i < shots; i++) {
+                double[] shot = NpcAim.scatter(0, 0, 8, rank.aimDeviationDegrees(),
+                        random.nextGaussian(), random.nextGaussian());
+                double horizontal = Math.abs(shot[0] / shot[2]);
+                double vertical = Math.abs(shot[1] / shot[2]);
+                if (horizontal * 20 <= 0.3 && vertical * 20 <= 0.9) hits++;
+                if (horizontal * 10 <= 0.3 && vertical * 10 <= 0.9) closeHits++;
+            }
+            double share = hits / (double) shots;
+            check(share > previous, "higher ranks hit the same silhouette more often: " + rank);
+            check(closeHits > hits, "distance lowers accuracy: " + rank);
+            if (rank == SquadRank.NOVICE) check(share < 0.20, "novice cannot be a reliable 20m marksman");
+            if (rank == SquadRank.MASTER) check(share > 0.65, "master retains useful accuracy");
+            previous = share;
+            System.out.printf("%s mathematical silhouette hits at 20m: %.1f%%%n", rank, share * 100);
+        }
     }
 
     private static Map<SquadRank, Integer> distribution(IntUnaryOperator nextInt, SquadRank minimum) {

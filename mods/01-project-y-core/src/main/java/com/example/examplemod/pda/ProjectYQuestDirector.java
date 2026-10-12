@@ -86,10 +86,10 @@ public final class ProjectYQuestDirector {
     private static final String STATE_ITEMS_KEY = "project_y_quest_offer_items";
     private static final String STATE_REWARD_ID_KEY = "reward_id";
     private static final String STATE_REWARD_COUNT_KEY = "reward_count";
-    private static final long TERRITORY_CHECK_TICKS = 10L * 20L;
+    private static final long TERRITORY_CHECK_TICKS = TerritoryCheckRules.HOLD_TICKS;
     /** Number of field points a single territory-check quest asks to verify. */
-    private static final int TERRITORY_POINT_COUNT = 3;
-    private static final int TERRITORY_TARGET_RADIUS = 6;
+    private static final int TERRITORY_POINT_COUNT = TerritoryCheckRules.POINT_COUNT;
+    private static final int TERRITORY_TARGET_RADIUS = TerritoryCheckRules.TARGET_RADIUS;
     /** Horizontal distance at which the mutant pack is materialized in live chunks. */
     private static final int PACK_MATERIALIZE_RADIUS = 64;
     private static final String TERRITORY_POINTS_KEY = "project_y_quest_points";
@@ -167,14 +167,6 @@ public final class ProjectYQuestDirector {
         putTaskState(player, offer.id(), data);
         ProjectYOfferBoard.consume(player, offer.id());
 
-        String traderId = ProjectYPdaCatalog.TRADERS.get(offer.traderIndex()).id();
-        int previewMoney = OfferEconomy.moneyFor(offer.baseMoney(),
-                ProjectYReputation.get(player, offer.traderIndex()));
-        ProjectYNotifications.notify(player, "Задание принято от " + traderId
-                + " (тир " + offer.tier() + "). Награда: +" + offer.repReward()
-                + " реп, ~" + previewMoney + " ₽"
-                + (offer.items().isEmpty() ? "" : ", +" + offer.items().size() + " предм.")
-                + ". Точка выполнения будет выдана при выходе в рейд.");
         ProjectYReputation.sync(player);
         return TaskResult.success();
     }
@@ -206,33 +198,12 @@ public final class ProjectYQuestDirector {
             }
             switch (meta.type()) {
                 case TERRITORY_CHECK -> {
-                    // Each raid issues a fresh validated objective point, so
-                    // the map marker always matches the field objective.
-                    List<BlockPos> targets = new ArrayList<>(TERRITORY_POINT_COUNT);
-                    for (int index = 0; index < TERRITORY_POINT_COUNT; index++) {
-                        BlockPos target = randomPositionInRaid(level);
-                        if (target == null) {
-                            failToStart(player, activeId, "Не удалось выбрать зону проверки.");
-                            targets.clear();
-                            break;
-                        }
-                        // One raid must never issue two identical check points.
-                        while (targets.contains(target)) {
-                            target = randomPositionInRaid(level);
-                            if (target == null) {
-                                break;
-                            }
-                        }
-                        if (target == null) {
-                            failToStart(player, activeId, "Не удалось выбрать зону проверки.");
-                            targets.clear();
-                            break;
-                        }
-                        targets.add(target);
-                    }
+                    List<BlockPos> targets = randomTerritoryPoints(level);
                     if (targets.isEmpty()) {
+                        failToStart(player, activeId, "Не удалось выбрать район проверки.");
                         continue;
                     }
+                    data.putInt(REQUIRED_KEY, targets.size());
                     ListTag points = new ListTag();
                     for (BlockPos target : targets) {
                         CompoundTag entry = new CompoundTag();
@@ -405,9 +376,9 @@ public final class ProjectYQuestDirector {
      * Commits objectives completed during the raid after a successful extraction.
      * The player is already back at the safe zone when this method is called.
      */
-    public static void onRaidCompleted(ServerPlayer player) {
+    public static List<RaidSummary.Task> onRaidCompleted(ServerPlayer player) {
         if (player == null || tasksDisabled(player)) {
-            return;
+            return List.of();
         }
         migrateLegacySupplyRun(player);
 
@@ -427,14 +398,23 @@ public final class ProjectYQuestDirector {
             }
         }
 
+        List<RaidSummary.Task> results = new ArrayList<>();
         for (String taskId : completed) {
-            finish(player, taskId);
+            RaidSummary.Task result = finish(player, taskId);
+            if (result != null) {
+                results.add(result);
+            }
         }
         ProjectYReputation.sync(player);
+        return List.copyOf(results);
     }
 
     /** Failed raids reset all active quests and remove their world objectives. */
     public static void onRaidFailed(ServerPlayer player) {
+        onRaidFailed(player, true);
+    }
+
+    public static void onRaidFailed(ServerPlayer player, boolean notify) {
         migrateLegacySupplyRun(player);
         List<String> taskIds = activeTaskIds(player);
         if (taskIds.isEmpty()) {
@@ -446,9 +426,11 @@ public final class ProjectYQuestDirector {
         cleanupEntities(player, player.getPersistentData());
         clearLegacyActive(player.getPersistentData());
         clearAllTaskStates(player);
-        ProjectYNotifications.notify(player, "Активные задания провалены ("
-                + taskIds.size() + "): " + String.join(", ", taskIds)
-                + ". Рейд не завершён эвакуацией.");
+        if (notify) {
+            ProjectYNotifications.notify(player, "Активные задания провалены ("
+                    + taskIds.size() + "): " + String.join(", ", taskIds)
+                    + ". Рейд не завершён эвакуацией.");
+        }
         ProjectYReputation.sync(player);
     }
 
@@ -528,6 +510,11 @@ public final class ProjectYQuestDirector {
         ItemStack pdaRemainder = ProjectYPickupRelay.addBackpackFirst(player.getInventory(), pda);
         if (!pdaRemainder.isEmpty()) {
             player.drop(pdaRemainder, false);
+            ProjectYNotifications.notify(player,
+                    Component.translatable("pda.examplemod.notification.pda_dropped_no_space").getString());
+        } else {
+            ProjectYNotifications.itemReceived(player, pda,
+                    Component.translatable("pda.examplemod.notification.extract_item"));
         }
         // The informant stays in the world until the raid ends: raid-end
         // cleanup (onRaidCompleted/onRaidFailed) owns its lifetime, so the
@@ -535,7 +522,6 @@ public final class ProjectYQuestDirector {
         CompoundTag data = taskState(player, taskId);
         data.putInt(PROGRESS_KEY, 1);
         putTaskState(player, taskId, data);
-        ProjectYNotifications.notify(player, "Информатор передал ПДА. Вынесите его в убежище.");
         ProjectYReputation.sync(player);
     }
 
@@ -661,49 +647,40 @@ public final class ProjectYQuestDirector {
                     points.add(entry);
                     data.put(TERRITORY_POINTS_KEY, points);
                 }
-                int checked = 0;
-                boolean nearWithoutHeight = false;
+                List<TerritoryCheckRules.Point> previous = new ArrayList<>(points.size());
                 for (int index = 0; index < points.size(); index++) {
                     CompoundTag point = points.getCompound(index);
-                    if (point.getBoolean(TERRITORY_CHECKED_KEY)) {
-                        checked++;
-                        continue;
-                    }
-                    boolean horizontal = isNearPointHorizontal(player, point, TERRITORY_TARGET_RADIUS);
-                    boolean inside = horizontal
-                            && isNearPointVertical(player, point, TERRITORY_TARGET_RADIUS);
-                    int current = Math.min((int) TERRITORY_CHECK_TICKS,
-                            Math.max(0, point.getInt(TERRITORY_TICKS_KEY)));
-                    if (inside) {
-                        int next = current >= TERRITORY_CHECK_TICKS ? current : current + 1;
-                        point.putInt(TERRITORY_TICKS_KEY, next);
-                        data.putInt(TERRITORY_POINT_TICKS_KEY, next);
-                        if (next >= TERRITORY_CHECK_TICKS) {
-                            point.putBoolean(TERRITORY_CHECKED_KEY, true);
-                            checked++;
-                            changed = true;
-                            int remaining = TERRITORY_POINT_COUNT - checked;
-                            ProjectYNotifications.notify(player,
-                                    "Точка " + checked + "/" + TERRITORY_POINT_COUNT + " проверена."
-                                            + (remaining > 0
-                                            ? " Осталось: " + remaining + "."
-                                            : " Возвращайтесь на эвакуацию."));
-                        }
-                    } else {
-                        if (current > 0) {
-                            point.putInt(TERRITORY_TICKS_KEY, 0);
-                            data.putInt(TERRITORY_POINT_TICKS_KEY, 0);
-                        }
-                        if (horizontal) {
-                            nearWithoutHeight = true;
-                        }
-                    }
+                    previous.add(new TerritoryCheckRules.Point(point.getInt("x"), point.getInt("y"),
+                            point.getInt("z"), point.getBoolean(TERRITORY_CHECKED_KEY),
+                            point.getInt(TERRITORY_TICKS_KEY)));
                 }
-                data.putInt(PROGRESS_KEY, checked);
+                BlockPos position = player.blockPosition();
+                TerritoryCheckRules.Progress progress = TerritoryCheckRules.tick(previous,
+                        position.getX(), position.getY(), position.getZ());
+                for (int index = 0; index < points.size(); index++) {
+                    CompoundTag point = points.getCompound(index);
+                    TerritoryCheckRules.Point updated = progress.points().get(index);
+                    point.putBoolean(TERRITORY_CHECKED_KEY, updated.checked());
+                    point.putInt(TERRITORY_TICKS_KEY, updated.ticks());
+                    changed |= updated.checked() != previous.get(index).checked();
+                }
+                // Reset and completion must reach the client immediately; ordinary
+                // hold updates use the existing once-per-second synchronization.
+                changed |= progress.pointTicks() == 0 && data.getInt(TERRITORY_POINT_TICKS_KEY) != 0;
+                if (progress.checked() > previous.stream().filter(TerritoryCheckRules.Point::checked).count()) {
+                    int remaining = points.size() - progress.checked();
+                    ProjectYNotifications.notify(player,
+                            "Точка " + progress.checked() + "/" + points.size() + " проверена."
+                                    + (remaining > 0 ? " Осталось: " + remaining + "."
+                                    : " Возвращайтесь на эвакуацию."));
+                }
+                data.putInt(REQUIRED_KEY, points.size());
+                data.putInt(PROGRESS_KEY, progress.checked());
+                data.putInt(TERRITORY_POINT_TICKS_KEY, progress.pointTicks());
                 data.put(TERRITORY_POINTS_KEY, points);
                 // Check progress is reported by the field HUD progress panel
                 // (StalkerHud), not by per-second chat notifications.
-                if (nearWithoutHeight
+                if (progress.wrongHeight()
                         && player.serverLevel().getGameTime() % 100L == 0L) {
                     // The point may sit on a roof or a mound: without this hint
                     // standing "in the marker" silently does nothing.
@@ -816,7 +793,7 @@ public final class ProjectYQuestDirector {
         };
     }
 
-    private static void finish(ServerPlayer player, String taskId) {
+    private static RaidSummary.Task finish(ServerPlayer player, String taskId) {
         CompoundTag data = taskState(player, taskId);
         cleanupEntities(player, data);
         ActiveMeta meta = metaOf(player, taskId);
@@ -833,8 +810,17 @@ public final class ProjectYQuestDirector {
         // Complete before dropping the state: the reward snapshot (items,
         // money, reputation) lives in the task state and is read by
         // ProjectYPdaTasks.complete through metaOf.
-        ProjectYPdaTasks.complete(player, taskId);
+        int reputationBefore = meta == null ? 0 : ProjectYReputation.get(player, meta.traderIndex());
+        int moneyBefore = com.example.examplemod.inventory.ProjectYCurrency.getRoubles(player);
+        ProjectYPdaTasks.CompletionResult result = ProjectYPdaTasks.complete(player, taskId, false);
         removeTaskState(player, taskId);
+        if (!result.ok() || meta == null) {
+            return null;
+        }
+        return new RaidSummary.Task(ProjectYPdaCatalog.titleKey(type), result.traderId(),
+                result.resultingReputation() - reputationBefore, result.resultingMoney() - moneyBefore,
+                meta.items().stream().map(item -> new RaidSummary.Item(
+                        item.catalogId(), Math.max(1, item.count()))).toList());
     }
 
     private static void failToStart(ServerPlayer player, String taskId, String reason) {
@@ -942,6 +928,51 @@ public final class ProjectYQuestDirector {
             }
         }
         return null;
+    }
+
+    /** Selects a complete cluster; retries another district instead of spreading points across the map. */
+    private static List<BlockPos> randomTerritoryPoints(ServerLevel level) {
+        ZoneRegionStore regions = ZoneRegionStore.get(level);
+        ZoneRegion boundary = regions.find(AgropromRaid.RAID_BOUNDARY_ID).orElse(null);
+        if (boundary == null) {
+            return List.of();
+        }
+        ZoneRegion safeZone = regions.find(AgropromRaid.SAFE_ZONE_ID).orElse(null);
+        String dimension = dimensionId(level);
+        int radius = TerritoryCheckRules.AREA_RADIUS;
+        for (int district = 0; district < 16; district++) {
+            BlockPos center = randomPositionInRaid(level);
+            if (center == null) {
+                return List.of();
+            }
+            List<BlockPos> targets = new ArrayList<>(TERRITORY_POINT_COUNT);
+            List<TerritoryCheckRules.Point> selected = new ArrayList<>(TERRITORY_POINT_COUNT);
+            targets.add(center);
+            selected.add(new TerritoryCheckRules.Point(center.getX(), center.getY(), center.getZ(), false, 0));
+            for (int attempt = 0; attempt < RANDOM_POSITION_ATTEMPTS; attempt++) {
+                int x = center.getX() + level.random.nextInt(radius * 2 + 1) - radius;
+                int z = center.getZ() + level.random.nextInt(radius * 2 + 1) - radius;
+                if (!TerritoryCheckRules.fitsArea(x, z, center.getX(), center.getZ(), selected)) {
+                    continue;
+                }
+                BlockPos column = new BlockPos(x, boundary.min().getY(), z);
+                if (!boundary.containsHorizontal(dimension, column)
+                        || (safeZone != null && safeZone.containsHorizontal(dimension, column))) {
+                    continue;
+                }
+                BlockPos point = new BlockPos(x,
+                        level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+                if (!level.getWorldBorder().isWithinBounds(point) || !isStandableSpawn(level, point)) {
+                    continue;
+                }
+                targets.add(point);
+                selected.add(new TerritoryCheckRules.Point(x, point.getY(), z, false, 0));
+                if (targets.size() == TERRITORY_POINT_COUNT) {
+                    return List.copyOf(targets);
+                }
+            }
+        }
+        return List.of();
     }
 
     /**
@@ -1345,17 +1376,6 @@ public final class ProjectYQuestDirector {
         return true;
     }
 
-    private static boolean isNearPointHorizontal(ServerPlayer player, CompoundTag point, int radius) {
-        long dx = (long) player.blockPosition().getX() - point.getInt("x");
-        long dz = (long) player.blockPosition().getZ() - point.getInt("z");
-        return dx * dx + dz * dz <= (long) radius * radius;
-    }
-
-    private static boolean isNearPointVertical(ServerPlayer player, CompoundTag point, int radius) {
-        return Math.abs((long) player.blockPosition().getY() - point.getInt("y"))
-                <= Math.max(3, radius);
-    }
-
     private static int targetRadius(ProjectYPdaCatalog.Type type) {
         return switch (type) {
             case TERRITORY_CHECK -> TERRITORY_TARGET_RADIUS;
@@ -1693,6 +1713,9 @@ public final class ProjectYQuestDirector {
         List<TaskPoint> result = new ArrayList<>(points.size());
         for (int index = 0; index < points.size(); index++) {
             CompoundTag point = points.getCompound(index);
+            if (point.getBoolean(TERRITORY_CHECKED_KEY)) {
+                continue;
+            }
             result.add(new TaskPoint(point.getInt("x"), point.getInt("y"), point.getInt("z")));
         }
         return List.copyOf(result);

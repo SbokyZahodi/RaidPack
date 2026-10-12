@@ -55,7 +55,15 @@ public final class ProjectYHotbarGuard {
             }
             inventory.setItem(backpackSlot, stack);
             inventory.setItem(slot, ItemStack.EMPTY);
+            ProjectYInventoryLayout.relocate(player, slot, backpackSlot);
             inventory.setChanged();
+        }
+
+        // Keep acquired stacks consolidated and their positions persistent
+        // even while the backpack is closed. An open menu does this before
+        // broadcasting its slot contents and placement map together.
+        if (!(player.containerMenu instanceof ProjectYInventoryMenu)) {
+            ProjectYInventoryLayout.loadFor(player);
         }
 
         int selected = inventory.selected;

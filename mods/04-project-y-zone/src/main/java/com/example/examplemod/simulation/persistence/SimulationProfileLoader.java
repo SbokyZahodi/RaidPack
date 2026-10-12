@@ -5,6 +5,9 @@ import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
 import com.example.examplemod.simulation.model.SimulationProfile;
 import com.example.examplemod.simulation.model.SimulationProfile.GroupSpec;
+import com.example.examplemod.simulation.model.PopulationSettings;
+import com.example.examplemod.simulation.api.Faction;
+import com.example.examplemod.simulation.model.PopulationSettings.LoadoutPools;
 import com.example.examplemod.simulation.runtime.BehaviorRegistry;
 import com.google.gson.*;
 import net.minecraft.core.BlockPos;
@@ -27,7 +30,12 @@ import static com.example.examplemod.simulation.api.SimulationTypes.*;
  * or imports/reformats map geometry.
  */
 public final class SimulationProfileLoader {
-    public record Loaded(SimulationProfile profile, String hash, String message) {}
+    public record Loaded(SimulationProfile profile, String hash, String message,
+                         LoadoutPools loadouts, String questLoadoutPool) {
+        public Loaded(SimulationProfile profile, String hash, String message) {
+            this(profile, hash, message, new LoadoutPools(null), "");
+        }
+    }
     private static final double SPAWN_SPACING = 48;
     private static final int SPAWN_CELL = 128;
     private static final int CELL_ATTEMPTS = 12;
@@ -43,14 +51,20 @@ public final class SimulationProfileLoader {
         if (!Files.exists(file)) return new Loaded(new SimulationProfile(2, 16, 2, 192, 288, 128, List.of()), "none",
                 "Фоновое население не настроено: отсутствует project_y_raid_life.json в папке мира.");
         if (Files.size(file) > 262144) throw new IllegalArgumentException("Simulation profile exceeds 256 KiB");
-        String source = Files.readString(file, StandardCharsets.UTF_8);
+        var selected = SimulationProfileSource.select(Files.readString(file, StandardCharsets.UTF_8));
+        String source = selected.json();
         JsonObject root = JsonParser.parseString(source).getAsJsonObject();
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)));
         String dimension = level.dimension().location().toString();
         if (!root.get("dimension").getAsString().equals(dimension)) throw new IllegalArgumentException("Profile dimension mismatch");
         var boundary = ZoneRegionStore.get(level).find("raid_boundary")
                 .orElseThrow(() -> new IllegalArgumentException("Missing raid_boundary"));
-        List<Position> pois = resolvePois(level, root.getAsJsonArray("pois"), boundary, dimension).pois();        double spawnMinDistance = root.has("spawnMinDistance") ? root.get("spawnMinDistance").getAsDouble() : 128;
+        ResolvedPois resolved = resolvePois(level, root.getAsJsonArray("pois"), boundary, dimension);
+        List<Position> pois = resolved.pois();
+        double spawnMinDistance = root.has("spawnMinDistance") ? root.get("spawnMinDistance").getAsDouble() : 128;
+        LoadoutPools loadouts = new LoadoutPools(root.getAsJsonObject("loadoutPools"));
+        String questLoadoutPool = root.has("questLoadoutPool") ? root.get("questLoadoutPool").getAsString() : "";
+        if (!questLoadoutPool.isEmpty()) loadouts.require(questLoadoutPool);
         long defaultHold = holdTicks(root.has("poiHoldSeconds") ? root.get("poiHoldSeconds").getAsDouble() : 120);
         List<ZoneRegion> noGo = spawnExclusions(level, dimension);
         BehaviorRegistry behaviors = new BehaviorRegistry();
@@ -60,14 +74,34 @@ public final class SimulationProfileLoader {
         List<String> skippedRaid = new ArrayList<>();
         for (JsonElement element : root.getAsJsonArray("groups")) {
             JsonObject group = element.getAsJsonObject();
+            ResolvedPois local = group.has("pois")
+                    ? resolvePois(level, group.getAsJsonArray("pois"), boundary, dimension) : resolved;
+            if (group.has("pois") && !local.skipped().isEmpty()) {
+                throw new IllegalArgumentException("Local POIs on protected ground: "
+                        + group.get("id").getAsString() + " / " + String.join(", ", local.skipped()));
+            }
+            List<Position> groupPois = local.pois();
+            double localRadius = PopulationSettings.spawnRadius(group);
+            String template = group.get("template").getAsString();
+            Faction faction = group.has("faction") ? Faction.parse(group.get("faction").getAsString()) : Faction.legacy(template);
+            String pool = group.has("loadoutPool") ? group.get("loadoutPool").getAsString() : "";
+            if (!pool.isEmpty()) {
+                loadouts.require(pool);
+                if (template.startsWith("mutant_")) throw new IllegalArgumentException("Mutants cannot use loadout pools");
+            }
             if (failedChanceRoll(group, random)) { skippedRaid.add(group.get("id").getAsString()); continue; }
             String behavior = group.get("behavior").getAsString(); behaviors.require(behavior);
             long holdTicks = group.has("holdSeconds") ? holdTicks(group.get("holdSeconds").getAsDouble()) : defaultHold;
-            Position spawn = randomSpawn(level, boundary, noGo, entry, spawnMinDistance, spawns, random);
+            Position spawn = localRadius > 0
+                    ? localSpawn(level, boundary, noGo, entry, spawnMinDistance, spawns, random, groupPois, localRadius,
+                            group.get("id").getAsString())
+                    : randomSpawn(level, boundary, noGo, entry, spawnMinDistance, spawns, random);
             spawns.add(spawn);
-            groups.add(new GroupSpec(group.get("id").getAsString(), group.get("template").getAsString(), behavior,
+            int size = groupSize(group, random);
+            List<String> memberTemplates = pool.isEmpty() ? Collections.nCopies(size, template) : loadouts.draw(pool, size, random);
+            groups.add(new GroupSpec(group.get("id").getAsString(), template, behavior,
                     group.get("blocksPerTick").getAsDouble(), holdTicks, spawn,
-                    formation(groupSize(group, random)), pois));
+                    formation(size), groupPois, memberTemplates, faction));
         }
         SimulationProfile profile = new SimulationProfile(root.get("schemaVersion").getAsInt(),
                 root.get("maxActive").getAsInt(), root.get("maxGroupsPerTick").getAsInt(),
@@ -76,13 +110,18 @@ public final class SimulationProfileLoader {
         String spawnList = groups.stream()
                 .map(spec -> spec.name() + " (" + (int) spec.spawn().x() + ", " + (int) spec.spawn().z() + ")")
                 .collect(java.util.stream.Collectors.joining(", "));
-        ResolvedPois resolved = resolvePois(level, root.getAsJsonArray("pois"), boundary, dimension);
         String skippedNote = resolved.skipped().isEmpty() ? ""
                 : " Точки в защищённых зонах пропущены: " + String.join(", ", resolved.skipped());
         String raidNote = skippedRaid.isEmpty() ? ""
                 : " Группы не выброшены шансом этого рейда: " + String.join(", ", skippedRaid);
+        String sourceNote = selected.bundledDefault()
+                ? " Использован актуальный стандартный профиль из мода вместо прежнего стандартного профиля мира."
+                : " Источник: профиль мира.";
         return new Loaded(profile, hash, "Профиль: " + groups.size() + " групп, "
-                + resolved.pois().size() + " точек интереса. Спавны отрядов: " + spawnList + "." + skippedNote + raidNote);
+                + resolved.pois().size() + " общих точек интереса, "
+                + groups.stream().mapToInt(spec -> spec.slots().size()).sum()
+                + " особей. Спавны отрядов: " + spawnList + "." + skippedNote + raidNote + sourceNote,
+                loadouts, questLoadoutPool);
     }
     private record ResolvedPois(List<Position> pois, List<String> skipped) {}
     /**
@@ -100,31 +139,49 @@ public final class SimulationProfileLoader {
         return random.nextDouble() * 100 >= chance;
     }
     private static ResolvedPois resolvePois(ServerLevel level, JsonArray ids, ZoneRegion boundary, String dimension) {
-        if (ids == null || ids.isEmpty()) throw new IllegalArgumentException("Profile needs at least one point of interest");
-        Set<String> unique = new LinkedHashSet<>();
         List<Position> pois = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
-        for (JsonElement element : ids) {
-            String id = element.getAsString();
-            if (!unique.add(id)) throw new IllegalArgumentException("Duplicate point of interest: " + id);
+        for (var reference : PopulationSettings.poiReferences(ids)) {
+            String id = reference.id();
             var point = ZoneAnnotationStore.get(level).findPoint(id)
                     .orElseThrow(() -> new IllegalArgumentException("Missing point of interest: " + id));
             if (!point.dimensionId().equals(dimension)) throw new IllegalArgumentException("Point in another dimension: " + id);
-            if (!boundary.containsHorizontal(dimension, point.position())) {
+            Position local = reference.at(new Position(point.position().getX() + 0.5,
+                    point.position().getY(), point.position().getZ() + 0.5));
+            BlockPos localBlock = BlockPos.containing(local.x(), local.y(), local.z());
+            if (!boundary.containsHorizontal(dimension, localBlock)) {
                 throw new IllegalArgumentException("Point of interest outside raid_boundary: " + id);
             }
             if (spawnExclusions(level, dimension).stream()
-                    .anyMatch(region -> region.containsHorizontal(dimension, point.position()))) {
+                    .anyMatch(region -> region.containsHorizontal(dimension, localBlock))) {
                 // Protected ground (safe/extraction): skip the point instead of failing the whole profile.
                 skipped.add(id);
                 continue;
             }
-            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, point.position().getX(), point.position().getZ());
-            pois.add(new Position(point.position().getX() + 0.5, y, point.position().getZ() + 0.5));
+            int y = surfaceY(level, localBlock.getX(), localBlock.getZ());
+            pois.add(new Position(local.x(), y, local.z()));
         }
         if (pois.isEmpty()) throw new IllegalArgumentException(
                 "Все точки интереса лежат в сейв/экстракционных зонах");
         return new ResolvedPois(List.copyOf(pois), List.copyOf(skipped));
+    }
+    private static Position localSpawn(ServerLevel level, ZoneRegion boundary, List<ZoneRegion> noGo,
+                                       BlockPos entry, double minDistance, List<Position> chosen, Random random,
+                                       List<Position> pois, double radius, String groupId) {
+        SpawnDiagnostics stats = new SpawnDiagnostics();
+        for (int attempt = 0; attempt < 600; attempt++) {
+            Position candidate = PopulationSettings.localCandidate(pois, radius, random);
+            int x = (int) Math.floor(candidate.x()), z = (int) Math.floor(candidate.z());
+            Position found = trySpawn(level, level.dimension().location().toString(), boundary, noGo,
+                    entry, minDistance, chosen, random, x, x, z, z, stats);
+            // Stay on the local ground level instead of accepting a roof above the authored approach.
+            if (found != null) {
+                if (Math.abs(found.y() - candidate.y()) <= 4) return found;
+                stats.heightMismatch++;
+            }
+        }
+        throw new IllegalArgumentException("Не удалось разместить местную группу " + groupId + " в радиусе "
+                + radius + " от её точек интереса (" + stats.summary() + ")");
     }
     private static Position randomSpawn(ServerLevel level, ZoneRegion boundary, List<ZoneRegion> noGo,
                                         net.minecraft.core.BlockPos entry, double minDistance,
@@ -171,7 +228,7 @@ public final class SimulationProfileLoader {
         for (Position other : chosen) if (Math.hypot(other.x() - x, other.z() - z) < SPAWN_SPACING) { crowded = true; break; }
         if (crowded) { stats.crowded++; return null; }
         if (noGo.stream().anyMatch(region -> region.containsHorizontal(dimension, block))) { stats.protectedZone++; return null; }
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        int y = surfaceY(level, x, z);
         BlockPos feet = new BlockPos(x, y, z);
         if (!level.getWorldBorder().isWithinBounds(feet)) { stats.badGround++; return null; }
         if (!level.getFluidState(feet).isEmpty()) { stats.badGround++; return null; }
@@ -184,13 +241,20 @@ public final class SimulationProfileLoader {
         return new Position(x + 0.5, y, z + 0.5);
     }
 
+    /** Preparation runs before raid chunks are loaded; Level.getHeight otherwise returns min build height. */
+    private static int surfaceY(ServerLevel level, int x, int z) {
+        return level.getChunk(x >> 4, z >> 4)
+                .getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+    }
+
     /** Rejection counters explaining where spawn candidates were refused; surfaced on total failure. */
     private static final class SpawnDiagnostics {
-        long total, outside, nearEntry, crowded, protectedZone, badGround;
+        long total, outside, nearEntry, crowded, protectedZone, badGround, heightMismatch;
         String summary() {
             return "проверено " + total + " кандидатов: вне границы=" + outside
                     + ", близко к заброске=" + nearEntry + ", рядом с другим отрядом=" + crowded
-                    + ", в защищённой зоне=" + protectedZone + ", неподходящая поверхность=" + badGround;
+                    + ", в защищённой зоне=" + protectedZone + ", неподходящая поверхность=" + badGround
+                    + ", другой уровень высоты=" + heightMismatch;
         }
     }
     private static List<ZoneRegion> spawnExclusions(ServerLevel level, String dimension) {

@@ -1,27 +1,52 @@
+import { prompt, validatePlan } from './builder-plan.mjs';
+import { runCycle } from './builder-cycle.mjs';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const children = new Set();
+function terminateTree(child) {
+  if (!child.pid) return;
+  if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], {windowsHide:true}, ()=>{});
+  else child.kill();
+}
 
 function execWithInput(command, args, input, options = {}) {
+  options.signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     let stage = 'запуск OpenCode';
     let eventError = '';
+    let timedOut = false;
     const started = Date.now();
     const onEvent = options.onEvent;
-    const child = execFile(command, args, { timeout: 600000, maxBuffer: 8 * 1024 * 1024, windowsHide: true, ...options }, (error, stdout, stderr) => {
+    // Own cancellation kills the tree while its root PID is still alive.
+    // Native execFile signal/timeout would kill only the root before taskkill /T.
+    const child = execFile(command, args, { maxBuffer: 8 * 1024 * 1024, windowsHide: true, ...options, timeout:0, signal:undefined }, (error, stdout, stderr) => {
+      clearTimeout(timer);
       children.delete(child);
-      if (error) {
-        const detail = eventError || stderr.trim().split(/\r?\n/).filter(Boolean).at(-1) || error.code || 'unknown error';
-        reject(new Error(error.killed ? `OpenCode: таймаут после ${Math.round((Date.now()-started)/1000)} с; этап: ${stage}.` : `OpenCode: ${String(detail).slice(0, 300)}`));
+      options.signal?.removeEventListener('abort', cancel);
+      // OpenCode may exit successfully after exhausting its output budget, or
+      // emit an API error as JSONL. Neither is a complete planning response.
+      const responseError = outputError(stdout);
+      if (options.signal?.aborted) { reject(options.signal.reason); }
+      else if (timedOut || error || responseError) {
+        const detail = responseError || eventError || stderr.trim().split(/\r?\n/).filter(Boolean).at(-1) || error?.code || 'unknown error';
+        const failure = new Error(timedOut || error?.killed ? `OpenCode: таймаут после ${Math.round((Date.now()-started)/1000)} с; этап: ${stage}.` : `OpenCode: ${String(detail).slice(0, 300)}`);
+        failure.retryable = timedOut || retryableOutput(stdout) || /ECONNRESET|ETIMEDOUT|EAI_AGAIN|ECONNREFUSED|fetch failed/i.test(String(error?.code || detail));
+        reject(failure);
       } else resolve(stdout);
     });
+    const cancel = () => terminateTree(child);
+    const timer = setTimeout(()=>{timedOut=true;cancel();}, options.timeout ?? 180000);
+    options.signal?.addEventListener('abort', cancel, {once:true});
     let pending = '';
+    child.stdout.setEncoding('utf8');
     child.stdout.on('data', chunk => {
       pending += chunk;
       let newline;
@@ -29,14 +54,15 @@ function execWithInput(command, args, input, options = {}) {
         const line = pending.slice(0, newline); pending = pending.slice(newline + 1);
         try {
           const event = JSON.parse(line);
-          if (event.type === 'step_start') stage = 'сессия запущена';
+          if (event.type === 'step_start') stage = 'модель обрабатывает запрос (рассуждение передаётся после завершения)';
+          if (event.type === 'reasoning') stage = 'модель обдумывает план';
           if (event.type === 'text') stage = 'генерация ответа';
           if (event.type === 'tool') stage = 'обработка инструмента';
           if (event.type === 'step_finish') stage = 'завершение процесса';
           if (event.type === 'error') {
             eventError = event.error?.data?.message || event.error?.message || event.message || JSON.stringify(event.error || event).slice(0, 500);
           }
-          if (onEvent) onEvent(event.type, Date.now() - started, event.part?.type);
+          if (onEvent) onEvent(event.type, Date.now() - started, event.part?.type, event);
         } catch { /* Non-JSON child output is allowed in self-tests. */ }
       }
       if (pending.length > 1_000_000) pending = '';
@@ -48,117 +74,6 @@ function execWithInput(command, args, input, options = {}) {
 }
 const maxBody = 8 * 1024 * 1024;
 
-function prompt(context) {
-  const size = context.size || { x: 1, y: 1, z: 1 };
-  const palette = (context.palette || []).map(e => typeof e === 'string' ? e : `${e.block}×${e.count}`).join(', ');
-  const lines = [];
-  lines.push('You are a STALKER Zone set-dresser for modded Minecraft 1.20.1 (Forge). Return ONLY a JSON object {"blocks":[...],"fills":[...]}. "blocks" are single detailed placements: {"x":0,"y":0,"z":0,"block":"minecraft:stone","properties":{}}. "fills" are whole rectangular boxes filled with one block, inclusive bounds: {"from":[0,0,0],"to":[4,0,4],"block":"minecraft:stone","properties":{}}. Always include both keys, use [] when empty. No markdown, no fences, no commentary.');
-  lines.push(`FORMAT: use a fill for EVERY uniform rectangular area (floors, walls, ceilings) — one fill replaces hundreds of entries; "blocks" only for individual placements. Up to 8192 placements after expansion. Integer coordinates relative to selection min, 0-based inside size x:${size.x} y:${size.y} z:${size.z} (max index = size-1), from <= to on every axis. Place ONLY new or changed blocks; do not re-list blocks already present. NEVER place air, water, lava, bedrock, barrier, command blocks, structure blocks, jigsaw, spawners, portals, piston heads or fire. Doors, beds and tall plants: output ONLY the lower-half coordinate; the game places the second half automatically. Omit properties for defaults; properties look like {"facing":"north"} with facing=north|south|east|west. Never write an empty properties array.`);
-  lines.push('SCENARIO (read TASK, default = abandoned): ABANDONED (заброшка/покинут/сталкер/больница/школа/склад/морг): 60% broken/decay/trash, 30% intact storage, 10% human traces; dim broken light. LIVING (база/жилой/торговец/рабочий медпункт/мастерская): clean clusters, working lamps, stocked shelves, almost no trash/blood. EXTERIOR (улица/двор/блокпост/периметр): barriers/containers/pallets/tyres/barrels, vehicles ONLY outside with gaps; NEVER put vehicles, gabions or craters inside rooms.');
-  lines.push('COMPOSITION (mandatory, this fixes sterility): 1) split the area into 2-4 functional zones (sleep / work / eat / medical / checkpoint / storage) — each zone gets its own cluster. 2) NOTHING stands alone: every prop belongs to a cluster of 3+ related blocks within 2 cells (bed + backpack + open medkit; table + 2 chairs FACING it + cup + papers; shelf back-to-wall + 2 crates beside it). Single scattered items are FORBIDDEN. 3) Anchor tall furniture backs to walls/corners; chairs face tables; shelves face the room. 4) Keep the door path and room center mostly empty — piles hug walls/corners. A half-empty room with 2 strong stories beats a full room of random junk.');
-  lines.push('DECAY LAYERS (abandoned): bottom = floor litter in piles of 2-5 along walls (trash, broken brick, glass shards, scattered papers/boards); middle = max 1-2 broken/overturned pieces per room (broken chair/table, overturned stool/cabinet, fallen door leaned at the doorway — never in the center); top = 2-4 tabletop traces per cluster (cup, papers, shells, radio). Blood 0-5 cells, corpses 0-2 per room, ALWAYS paired with a story (body + shells, body + open medkit, blood trail toward the door). NEVER symmetric grids, NEVER rows of identical crates, NEVER blood/corpses without context, NEVER one-of-each souvenir shelf.');
-  lines.push(`PALETTE (blocks already in this room, guaranteed to exist — reuse for construction): ${palette || '(empty room, build from catalog below)'}. Use ONLY IDs from palette, zcraft catalog, existence-check list, or well-known minecraft:* — invented IDs fail validation.`);
-  const catalog = Array.isArray(context.zcraft_catalog) ? context.zcraft_catalog : [];
-  if (catalog.length > 0) {
-    const text = catalog.map(group => `${group.group} [${group.placing}] = ${(group.blocks || []).map(b => `${b.id} (${b.ru}, ${b.at})`).join(', ')}`).join('\n');
-    lines.push(`ZCRAFT CATALOG (copy id EXACTLY as written; "at" tells where it belongs: floor/tabletop/wall/corner/scatter; mood both/abandoned/living/exterior):\n${text}`);
-    lines.push('ZCRAFT RULE: furniture, storage, shelves, lamps, beds, decor, props and litter MUST be zcraft_decorations from the catalog. Vanilla minecraft:* ONLY for construction (floors, walls, ceilings, stairs, glass) and rubble. No other mods. Properties must be an object like {"facing":"north"}; omit entirely when defaults are fine.');
-  }
-  const moddedIds = context.modded_ids || [];
-  if (moddedIds.length > 0) {
-    lines.push(`EXISTENCE CHECK (every listed zcraft ID exists — prefer the grouped catalog above, this list only proves spelling): ${moddedIds.join(', ')}. Property names per ID (omit for defaults): ${JSON.stringify(context.modded_props || {})}`);
-  }
-  if (context.geometry_omitted) {
-    lines.push('ROOM: snapshot omitted (room too complex to encode); work around existing blocks using the palette.');
-  } else {
-    lines.push(`ROOM: decode geometry_runs using state_palette and geometry_order ("${context.geometry_order || ''}"). state_palette=${JSON.stringify(context.state_palette || [])} runs=${JSON.stringify(context.geometry_runs || [])}`);
-  }
-  if (context.feedback && Array.isArray(context.feedback.errors) && context.feedback.errors.length > 0) {
-    lines.push(`PREVIOUS PLAN REJECTED with these validation errors: ${context.feedback.errors.join(' | ')}. Fix ONLY these problems, keep everything else from the previous plan. Previous plan excerpt: ${(context.feedback.previous || '').slice(0, 2000)}`);
-  }
-  lines.push('EXAMPLE (abandoned medpost 7x4x7 — two zones, clusters, decay along walls, ONE story: last stand at the door): {"blocks":[{"x":0,"y":1,"z":0,"block":"zcraft_decorations:medicalbed_1","properties":{"facing":"east"}},{"x":0,"y":1,"z":1,"block":"zcraft_decorations:sfz_diaozhen"},{"x":1,"y":1,"z":0,"block":"zcraft_decorations:sfz_dakaideyiliaoxiang"},{"x":1,"y":1,"z":1,"block":"zcraft_decorations:sfz_sanluoyaopin"},{"x":5,"y":1,"z":5,"block":"zcraft_decorations:broken_chair_1","properties":{"facing":"north"}},{"x":5,"y":1,"z":0,"block":"zcraft_decorations:sfz_laji"},{"x":6,"y":1,"z":0,"block":"zcraft_decorations:sfz_laji_4"},{"x":6,"y":1,"z":1,"block":"zcraft_decorations:sfz_sanluodebaozhi"},{"x":3,"y":1,"z":6,"block":"zcraft_decorations:blood_1"},{"x":4,"y":1,"z":6,"block":"zcraft_decorations:bulletshell_1"},{"x":0,"y":1,"z":6,"block":"zcraft_decorations:fallen_door_1","properties":{"facing":"east"}}],"fills":[{"from":[0,0,0],"to":[6,0,6],"block":"minecraft:cobblestone"}]}');
-  lines.push('EXAMPLE (living stash corner 5x3x5 — shelf back-to-wall, crates beside, table cluster with lamp): {"blocks":[{"x":0,"y":1,"z":0,"block":"zcraft_decorations:sfz_huojia","properties":{"facing":"east"}},{"x":1,"y":1,"z":0,"block":"zcraft_decorations:sfz_wuqimuxiang"},{"x":2,"y":1,"z":0,"block":"zcraft_decorations:sfz_csdanyaoxiang"},{"x":3,"y":1,"z":2,"block":"zcraft_decorations:sfz_zhuozi"},{"x":3,"y":1,"z":1,"block":"zcraft_decorations:sfz_dengzi","properties":{"facing":"south"}},{"x":3,"y":2,"z":2,"block":"zcraft_decorations:sfz_taidengai"},{"x":3,"y":2,"z":3,"block":"zcraft_decorations:coffeecup_1"}],"fills":[]}');
-  lines.push(`TASK: ${context.request || ''}`);
-  lines.push('NAMESPACE CHECK before answering (critical): the decor mod id is exactly "zcraft_decorations" — letters Z-C-R-A-F-T, NO letter T after CRAF. Every decor ID MUST start with "zcraft_decorations:". Writing "zcraft_decorations:" (with T) fails validation for EVERY block. Copy IDs byte-identical from the catalog above.');
-  return lines.join('\n');
-}
-
-const ID_PATTERN = /^[a-z0-9_.-]+:[a-z0-9_/.-]+$/;
-const MAX_BLOCKS = 8192;        // total placements after fill expansion
-const MAX_BLOCK_ENTRIES = 8192; // raw "blocks" entries in the model answer
-const MAX_FILL_ENTRIES = 512;   // raw "fills" entries in the model answer
-
-function validateBlockId(block) {
-  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-  // Существование ID проверяет сервер по реестру Forge (там же denylist); мост ловит только мусорный формат.
-  if (typeof block.block !== 'string' || !ID_PATTERN.test(block.block)) throw new Error(`Мусорный ID блока: ${String(block.block).slice(0, 80)}`);
-  if (block.properties !== undefined) {
-    if (!object(block.properties)) throw new Error('Неверные свойства');
-    for (const [name, value] of Object.entries(block.properties)) {
-      if (typeof value !== 'string' || !/^[a-z0-9_]+$/.test(name)) throw new Error(`Недопустимое свойство блока: ${name}`);
-    }
-  }
-  return { block: block.block, properties: block.properties };
-}
-
-function coordinateInBounds(value, axis, limit) {
-  if (!Number.isInteger(value) || value < 0 || value >= limit) throw new Error(`Неверная координата ${axis}=${value} при размере ${limit}`);
-  return value;
-}
-
-function placement(x, y, z, validated) {
-  return { x, y, z, block: validated.block, ...(validated.properties && Object.keys(validated.properties).length > 0 ? { properties: validated.properties } : {}) };
-}
-
-/**
- * Валидирует план и раскрывает fills в плоский список blocks.
- * Порядок перекрытия: более поздние записи выигрывают; отдельные blocks
- * перекрывают fills. Это позволяет модели править свою же заливку, не
- * отбрасывая весь план из-за одного пересечения координат.
- */
-function validatePlan(plan, context) {
-  const size = context.size || { x: 1, y: 1, z: 1 };
-  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-  if (!object(plan) || Object.keys(plan).some(k => k !== 'blocks' && k !== 'fills')) throw new Error('Неверная структура плана');
-  const blocks = plan.blocks ?? [];
-  const fills = plan.fills ?? [];
-  if (!Array.isArray(blocks) || !Array.isArray(fills) || blocks.length > MAX_BLOCK_ENTRIES
-      || fills.length > MAX_FILL_ENTRIES || (blocks.length === 0 && fills.length === 0))
-    throw new Error(`Нужен хотя бы один блок (blocks до ${MAX_BLOCK_ENTRIES}, fills до ${MAX_FILL_ENTRIES})`);
-  const placed = new Map();
-  for (const fill of fills) {
-    if (!object(fill) || Object.keys(fill).some(k => !['from','to','block','properties'].includes(k))
-        || !Array.isArray(fill.from) || !Array.isArray(fill.to) || fill.from.length !== 3 || fill.to.length !== 3)
-      throw new Error('Неверная заливка fill');
-    const from = [];
-    const to = [];
-    for (let i = 0; i < 3; i++) {
-      const axis = ['x','y','z'][i];
-      const limit = axis === 'x' ? size.x : axis === 'y' ? size.y : size.z;
-      from.push(coordinateInBounds(fill.from[i], axis, limit));
-      to.push(coordinateInBounds(fill.to[i], axis, limit));
-      if (from[i] > to[i]) throw new Error(`from > to по оси ${axis} в заливке`);
-    }
-    const validated = validateBlockId(fill);
-    for (let x = from[0]; x <= to[0]; x++)
-      for (let y = from[1]; y <= to[1]; y++)
-        for (let z = from[2]; z <= to[2]; z++)
-          placed.set(`${x},${y},${z}`, placement(x, y, z, validated));
-  }
-  for (const block of blocks) {
-    if (!object(block) || Object.keys(block).some(k => !['x','y','z','block','properties'].includes(k))) throw new Error('Неверная запись блока');
-    for (const axis of ['x','y','z']) {
-      const limit = axis === 'x' ? size.x : axis === 'y' ? size.y : size.z;
-      coordinateInBounds(block[axis], axis, limit);
-    }
-    const key = `${block.x},${block.y},${block.z}`;
-    if (!placed.has(key) && placed.size >= MAX_BLOCKS) throw new Error(`Слишком много блоков после раскрытия заливок: лимит ${MAX_BLOCKS}`);
-    placed.set(key, placement(block.x, block.y, block.z, validateBlockId(block)));
-  }
-  if (placed.size > MAX_BLOCKS) throw new Error(`Слишком много блоков после раскрытия заливок: лимит ${MAX_BLOCKS}`);
-  return { blocks: [...placed.values()] };
-}
-
 function opencodeCommand() {
   if (process.env.OPENCODE_CLI_PATH && existsSync(process.env.OPENCODE_CLI_PATH)) return process.env.OPENCODE_CLI_PATH;
   return process.platform === 'win32' ? 'opencode.exe' : 'opencode';
@@ -169,59 +84,140 @@ function logTiming(payload) {
   try { console.error('[project-y-builder] TIMING ' + JSON.stringify(payload)); } catch { /* лог не должен ронять запрос */ }
 }
 
-async function plan(context) {
+async function generate(context, images = [], execute = execWithInput, signal) {
+  return withRecovery(context,signal,c=>generateOnce(c,images,execute,signal));
+}
+
+/** Retries share the job deadline and never switch models or bypass validation. */
+async function withRecovery(context, signal, operation, wait = ms=>delay(ms,undefined,{signal})) {
+  const budget = context.remaining_budget_ms ?? context.call_timeout_ms ?? 180000;
+  const deadline = Date.now()+budget;
+  for (let attempt=1;attempt<=2;attempt++) {
+    signal?.throwIfAborted();
+    const remaining = deadline-Date.now();
+    if (remaining<=0) throw new Error('Лимит времени AI Builder исчерпан');
+    try {
+      return await operation({...context,call_timeout_ms:Math.min(context.call_timeout_ms ?? 180000,remaining),backend_attempt:attempt});
+    } catch(error) {
+      signal?.throwIfAborted();
+      if (attempt===2 || !error.retryable || deadline-Date.now()<=1000) throw error;
+      logTiming({outcome:'retry',backend:'opencode',attempt,error:String(error.message).slice(0,200),remaining_ms:deadline-Date.now()});
+      await wait(250);
+    }
+  }
+}
+
+async function generateOnce(context, images = [], execute = execWithInput, signal) {
   const started = Date.now();
   const promptText = prompt(context);
-  const model = process.env.PROJECT_Y_BUILDER_MODEL || 'opencode-go/glm-5.3-flash';
+  const scopedConfig = await loadScopedConfig();
+  const model = selectModel(process.env.PROJECT_Y_BUILDER_MODEL, scopedConfig.config.model);
   // Метки стадий OpenCode (мс от старта exec): step_start = процесс и сессия,
   // text = генерация ответа, step_finish = весь ответ готов.
   const marks = {};
   const itemCounts = {};
-  const onEvent = (type, elapsed, itemType) => {
+  let finish, tokens;
+  const onEvent = (type, elapsed, itemType, event) => {
     if (marks[type] === undefined) marks[type] = elapsed;
     if (type === 'text' && itemType) itemCounts[itemType] = (itemCounts[itemType] || 0) + 1;
+    if (type === 'step_finish') { finish = event?.part?.reason; tokens = event?.part?.tokens; }
   };
   const baseTiming = () => ({
     outcome: 'ok', backend: 'opencode', model, prompt_chars: promptText.length,
-    marks, itemCounts, opencode_ms: Date.now() - started,
+    marks, itemCounts, finish, tokens, opencode_ms: Date.now() - started,
   });
-  const dir = await mkdtemp(join(tmpdir(), 'project-y-opencode-'));
-  const brief = join(dir, 'brief.txt');
   try {
-    // Полный бриф не влезает в командную строку Windows, поэтому уходит вложением --file.
-    await writeFile(brief, promptText, 'utf8');
     const opencode = opencodeCommand();
-    const args = ['run', '--format', 'json', '--model', model];
+    const args = ['run', '--format', 'json', '--thinking', '--model', model];
     if (process.env.PROJECT_Y_BUILDER_VARIANT) args.push('--variant', process.env.PROJECT_Y_BUILDER_VARIANT);
-    // --file принимает массив и иначе поглощает позиционное сообщение; '--' закрывает список вложений.
-    args.push('--file', brief, '--', 'Read the attached brief file and answer with ONLY the JSON plan object it requests. Do not use any tools.');
+    // Текстовые вложения OpenCode проходят через Read и обрезаются по строкам.
+    // stdin передаёт весь бриф напрямую как текст сообщения, без лимита командной строки.
+    // --file оставляем только для PNG; '--' закрывает массив вложений.
+    if (images.length) args.push('--file', ...images, '--');
     // Явно подключаем bridge-scoped конфиг: запрет инструментов не должен зависеть
     // от того, найдёт ли opencode config в родительском worktree.
-    const scopedConfig = join(process.cwd(), 'opencode.json');
-    const env = existsSync(scopedConfig) ? { ...process.env, OPENCODE_CONFIG: scopedConfig } : process.env;
-    const stdout = await execWithInput(opencode, args, '', { onEvent, env });
+    const env = executionEnv(model, scopedConfig.path);
+    const stdout = await execute(opencode, args, promptText, { onEvent, env, signal, timeout:context.call_timeout_ms ?? 180000 });
+    const failure = outputError(stdout);
+    if (failure) throw Object.assign(new Error('OpenCode: ' + failure),{retryable:retryableOutput(stdout)});
     const candidates = collectText(stdout).filter(raw => raw && raw.trim()).reverse();
-    if (candidates.length === 0) throw new Error('OpenCode вернул пустой ответ (нет text-частей в stdout JSONL)');
+    if (candidates.length === 0) throw Object.assign(new Error('OpenCode вернул пустой ответ (нет text-частей в stdout JSONL)'),{retryable:true});
     let lastError = null;
     for (const raw of candidates) {
       try {
         const { plan: parsed } = parsePlanJson(raw);
         // Возвращаем раскрытый план (fills -> blocks), а не сырой текст модели:
         // Java-сторона работает только с плоским списком blocks.
-        const validated = JSON.stringify(validatePlan(parsed, context));
+        const count = Array.isArray(parsed.blocks) ? parsed.blocks.length : 0;
         logTiming({ ...baseTiming(), output_chars: raw.length,
-          blocks: JSON.parse(validated).blocks.length });
-        return validated;
+          block_entries: count });
+        return parsed;
       } catch (error) { lastError = error; }
     }
-    await saveRaw(candidates[0] || stdout);
-    throw lastError;
+    // A malformed model response gets one fresh attempt, never a partial JSON repair.
+    throw Object.assign(lastError,{retryable:true});
   } catch (error) {
     logTiming({ ...baseTiming(), outcome: 'error', error: String(error?.message || error).slice(0, 200) });
     throw error;
-  } finally {
-    await rm(dir, { recursive: true, force: true });
   }
+}
+
+/** DeepSeek's reasoning and JSON share one output budget; the CLI defaults to 32k. */
+function executionEnv(model, configPath, inherited = process.env) {
+  const env = { ...inherited };
+  if (configPath) env.OPENCODE_CONFIG = configPath;
+  if (model === 'opencode-go/deepseek-v4.1-flash' && !env.OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX?.trim())
+    env.OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX = '65536';
+  return env;
+}
+
+function jsonEvents(stdout) {
+  return String(stdout ?? '').split(/\r?\n/).flatMap(line => {
+    try { return [JSON.parse(line)]; } catch { return []; }
+  });
+}
+
+/** Never parse a truncated response as a plan, even if it contains a complete JSON prefix. */
+function outputError(stdout) {
+  for (const event of jsonEvents(stdout)) {
+    if (event?.type === 'error')
+      return String(event.error?.data?.message || event.error?.message || event.message || event.error?.name || 'ошибка сервиса');
+    if (event?.type === 'step_finish' && event.part?.reason === 'length') {
+      const tokens = event.part.tokens || {};
+      return `Исчерпан лимит ответа модели (finish=length; рассуждение: ${tokens.reasoning ?? '?'} токенов, текст: ${tokens.output ?? '?'}). JSON-план не завершён. Уменьшите выделение или увеличьте OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX.`;
+    }
+  }
+  return '';
+}
+
+function retryableOutput(stdout) {
+  for (const event of jsonEvents(stdout)) {
+    if (event?.type === 'error') {
+      const data = event.error?.data || {};
+      const message = String(data.message || event.error?.message || event.message || '');
+      if (data.statusCode === 401 || data.statusCode === 403 || /quota|credit|balance|billing|authentication|unauthori[sz]ed|api.?key/i.test(message)) return false;
+      return data.isRetryable === true || data.statusCode === 429 || data.statusCode >= 500
+        || /ECONNRESET|ETIMEDOUT|EAI_AGAIN|fetch failed|temporarily unavailable/i.test(message);
+    }
+    if (event?.type === 'step_finish' && event.part?.reason === 'length') return true;
+  }
+  return false;
+}
+
+function selectModel(override, configured) {
+  return override?.trim() || configured?.trim() || 'opencode-go/deepseek-v4.1-flash';
+}
+
+async function loadScopedConfig() {
+  // Runtime uses opencode.json; direct CLI checks use the bundled configuration.
+  const path = [join(process.cwd(), 'opencode.json'), fileURLToPath(new URL('./builder-opencode.json', import.meta.url))]
+    .find(candidate => existsSync(candidate));
+  if (!path) return { config: {} };
+  return { path, config: JSON.parse(await readFile(path, 'utf8')) };
+}
+
+async function plan(context, signal) {
+  return runCycle(context, (c,images,s)=>generate(c,images,execWithInput,s), process.env.PROJECT_Y_BUILDER_IMAGES === '1', undefined, signal);
 }
 
 /** Вырезает JSON плана из plain-text ответа: снимает markdown-fences, преамбулы и висячие запятые. */
@@ -280,26 +276,101 @@ function collectText(stdout) {
   return order.map(id => parts.get(id));
 }
 
-/** Сохраняет сырой ответ для разбора руками; путь пишется в лог сервера при ошибке валидации. */
-async function saveRaw(text) {
-  try {
-    const path = join(process.cwd(), 'last-plan-raw.txt');
-    await writeFile(path, String(text ?? '').slice(0, 200_000), 'utf8');
-  } catch { /* диагностика не должна ронять запрос */ }
-}
-
 if (process.argv.includes('--smoke-test')) {
-  const context = {request:'Place four stone blocks in distinct positions. Return only the plan, do not use tools.',size:{x:11,y:4,z:27},palette:[{block:'minecraft:stone',count:1180}],state_palette:[{block:'minecraft:air',properties:{}}],geometry_runs:[[0,1188]],geometry_order:'x fastest, then z, then y',catalog:{'minecraft:stone':{properties:{}}}};
+  const inputPath = process.argv[process.argv.indexOf('--smoke-test')+1];
+  const context = inputPath ? JSON.parse(await readFile(inputPath,'utf8')) : {request:'Place four stone blocks in distinct positions. Return only the plan, do not use tools.',size:{x:11,y:4,z:27},palette:[{block:'minecraft:stone',count:1180}],state_palette:[{block:'minecraft:air',properties:{}}],geometry_runs:[[0,1188]],geometry_order:'x fastest, then z, then y',catalog:{'minecraft:stone':{properties:{}}}};
   const started = Date.now();
-  validatePlan(JSON.parse(await plan(context)), context);
-  console.log(`Real OpenCode plan validated in ${Math.round((Date.now()-started)/1000)} seconds`);
+  const directory=await mkdtemp(join(tmpdir(),'project-y-smoke-'));
+  try {
+    const result=JSON.parse(await runCycle(context,(c,images,s)=>generate(c,images,execWithInput,s),false,directory));
+    assert.equal(result.review.errors.length,0);
+    console.log(JSON.stringify({smoke:'complete planning/audit/export cycle passed',seconds:Math.round((Date.now()-started)/1000),blocks:result.blocks.length,review_calls:result.review.review_calls,repairs:result.review.local_repairs?.length}));
+  } finally {await rm(directory,{recursive:true,force:true});}
 } else if (process.argv.includes('--self-test')) {
+  assert.equal(selectModel(' custom/model ', 'configured/model'), 'custom/model');
+  assert.equal(selectModel('  ', 'configured/model'), 'configured/model');
+  assert.equal(selectModel(undefined, undefined), 'opencode-go/deepseek-v4.1-flash');
+  assert.equal(executionEnv('opencode-go/deepseek-v4.1-flash', '/bridge/config.json', {}).OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX, '65536');
+  assert.equal(executionEnv('opencode-go/deepseek-v4.1-flash', undefined, {OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX:'96000'}).OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX, '96000');
+  assert.equal(executionEnv('custom/model', undefined, {}).OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX, undefined);
+  assert.equal(executionEnv('custom/model', '/bridge/config.json', {}).OPENCODE_CONFIG, '/bridge/config.json');
+  const exhausted = JSON.stringify({type:'step_finish',part:{reason:'length',tokens:{input:228124,output:0,reasoning:32000}}});
+  const apiError = JSON.stringify({type:'error',error:{name:'APIError',data:{message:'Provider unavailable'}}});
+  assert.match(outputError(exhausted), /finish=length.*32000.*текст: 0/);
+  assert.equal(outputError(apiError), 'Provider unavailable');
+  assert.equal(outputError(JSON.stringify({type:'step_finish',part:{reason:'stop'}})), '');
+  const transient=JSON.stringify({type:'error',error:{name:'APIError',data:{message:'Service busy',statusCode:503,isRetryable:true}}});
+  const permanent=JSON.stringify({type:'error',error:{name:'APIError',data:{message:'Invalid API key',statusCode:401}}});
+  const quota=JSON.stringify({type:'error',error:{name:'APIError',data:{message:'Insufficient credits',statusCode:429,isRetryable:true}}});
+  assert.equal(retryableOutput(transient),true);assert.equal(retryableOutput(permanent),false);assert.equal(retryableOutput(quota),false);
+  let recoveryCalls=0, firstTimeout;
+  assert.equal(await withRecovery({remaining_budget_ms:2000,call_timeout_ms:1500},undefined,async c=>{
+    recoveryCalls++;if(recoveryCalls===1){firstTimeout=c.call_timeout_ms;throw Object.assign(new Error('timeout'),{retryable:true});}
+    assert.ok(c.call_timeout_ms<=firstTimeout);return 'recovered';
+  },async()=>{}),'recovered');
+  assert.equal(recoveryCalls,2);
+  let boundedCalls=0;
+  await assert.rejects(withRecovery({remaining_budget_ms:2000},undefined,async()=>{boundedCalls++;throw Object.assign(new Error('temporary'),{retryable:true});},async()=>{}),/temporary/);
+  assert.equal(boundedCalls,2);
+  let permanentCalls=0;
+  await assert.rejects(withRecovery({},undefined,async()=>{permanentCalls++;throw new Error('auth');},async()=>{}),/auth/);
+  assert.equal(permanentCalls,1);
+  const retryCancel=new AbortController();let cancelCalls=0;
+  await assert.rejects(withRecovery({},retryCancel.signal,async()=>{cancelCalls++;throw Object.assign(new Error('temporary'),{retryable:true});},async()=>retryCancel.abort(new Error('cancelled during backoff'))),/cancelled during backoff/);
+  assert.equal(cancelCalls,1);
+  let tinyCalls=0;
+  await assert.rejects(withRecovery({remaining_budget_ms:50},undefined,async()=>{tinyCalls++;throw Object.assign(new Error('timeout'),{retryable:true});},async()=>{}),/timeout/);
+  assert.equal(tinyCalls,1,'Exhausted budgets cannot trigger another model call');
+  // Both failures must survive a zero exit code and a final line without LF.
+  for (const [event,pattern] of [[exhausted,/finish=length.*32000/],[apiError,/Provider unavailable/]])
+    await assert.rejects(execWithInput(process.execPath, ['-e', 'process.stdout.write(process.argv[1])', event], '', {timeout:3000}), pattern);
+  const bundled = JSON.parse(await readFile(new URL('./builder-opencode.json', import.meta.url), 'utf8'));
+  assert.equal(bundled.provider['opencode-go'].models['deepseek-v4.1-flash'].options.reasoningEffort, 'medium');
+  assert.equal(bundled.provider['opencode-go'].models['glm-5.3-flash'].options.reasoningEffort, 'medium');
   const input = 'Запрос с "кавычками" и новой строкой\nтест';
   const result = await execWithInput(process.execPath, ['-e', 'process.stdin.setEncoding("utf8"); let text=""; process.stdin.on("data", c => text+=c); process.stdin.on("end", () => process.stdout.write(text));'], input, { timeout: 3000 });
   if (result !== input) throw new Error('stdin transfer failed');
+  // Long single-line scene/model JSON and complete replacement plans must reach
+  // OpenCode via stdin, including their tails. Text --file silently truncates them.
+  const largeContext = {request:'Обустрой исследовательский комплекс',size:{x:18,y:9,z:12},palette:[],
+    scene_brief:{sections:Array.from({length:4000},(_,n)=>({y:1,row:n,data:'точная геометрия '.repeat(5)})),last_section:'scene_tail'},
+    zcraft_geometry:Object.fromEntries(Array.from({length:2000},(_,n)=>[`zcraft_decorations:test_${n}`,{default:{model:{known:true,bounds:[-.5,0,-.5,1.5,2,1.5],boxes:Array.from({length:6},()=>[0,0,0,1,1,1])}}}])),
+    previous_plan:{blocks:Array.from({length:3000},(_,n)=>({x:n%18,y:1,z:n%12,block:'zcraft_decorations:test_'+n})),fills:[]},
+    review_brief:{errors:['Модель выходит за выделение: geometry_tail'],warnings:[]}};
+  const largePrompt=prompt(largeContext);
+  assert.ok(largePrompt.length>600000);
+  const largeResult = await execWithInput(process.execPath, ['-e', 'process.stdin.setEncoding("utf8"); let text=""; process.stdin.on("data", c => text+=c); process.stdin.on("end", () => process.stdout.write(text));'], largePrompt, { timeout: 3000 });
+  assert.equal(largeResult,largePrompt,'UTF-8 pipe must preserve the whole large prompt');
+  for (const images of [[],['geometry sheet.png']]) {
+    await generate(largeContext,images,async(command,args,stdin)=>{
+      assert.equal(stdin,largePrompt,'Generation must send the whole prompt through stdin');
+      assert.equal(args.includes('--file'),images.length>0,'Only images may be attached as files');
+      if(images.length)assert.deepEqual(args.slice(args.indexOf('--file')+1),[...images,'--']);
+      return JSON.stringify({type:'text',part:{type:'text',text:JSON.stringify({blocks:[{x:1,y:1,z:1,block:'minecraft:stone'}],fills:[]})}});
+    });
+  }
   await assert.rejects(execWithInput(process.execPath, ['-e', 'console.log(JSON.stringify({type:"step_start"}));console.log(JSON.stringify({type:"text",part:{type:"text",text:"x"}}));setTimeout(()=>{},10000)'], '', {timeout:300}), /таймаут.*генерация ответа/);
+  await assert.rejects(execWithInput(process.execPath, ['-e', 'console.log(JSON.stringify({type:"step_start"}));console.log(JSON.stringify({type:"reasoning",part:{type:"reasoning",text:"thinking"}}));setTimeout(()=>{},10000)'], '', {timeout:300}), /таймаут.*обдумывает план/);
+  const cancellation = new AbortController();
+  const cancelledProcess = execWithInput(process.execPath, ['-e', 'setTimeout(()=>{},10000)'], '', {signal:cancellation.signal});
+  setTimeout(()=>cancellation.abort(),100);
+  await assert.rejects(cancelledProcess,/ABORT_ERR|abort|отмен/i);
+  assert.equal(children.size,0,'Cancelled CLI must leave no tracked process');
   const context = {request:'decorate',size:{x:3,y:3,z:3},palette:[{block:'minecraft:test',count:5}]};
   const good = {blocks:[{x:0,y:1,z:2,block:'minecraft:test',properties:{facing:'south'}}]};
+  const completeText = JSON.stringify({type:'text',part:{type:'text',text:JSON.stringify(good)}});
+  let apiRecoveryCalls=0;
+  assert.deepEqual(await generate(context,[],async()=>++apiRecoveryCalls===1?transient:completeText),good);
+  assert.equal(apiRecoveryCalls,2,'A transient JSONL API error must actually recover through generation');
+  let authCalls=0;
+  await assert.rejects(generate(context,[],async()=>{authCalls++;return permanent;}),/Invalid API key/);
+  assert.equal(authCalls,1);
+  let emptyCalls=0;
+  assert.deepEqual(await generate(context,[],async()=>++emptyCalls===1?'':completeText),good);
+  assert.equal(emptyCalls,2);
+  await assert.rejects(generate(context,[],async()=>completeText+'\n'+exhausted), /finish=length/);
+  await assert.rejects(generate(context,[],async()=>apiError), /Provider unavailable/);
+  assert.deepEqual(await generate(context,[],async()=>completeText+'\n'+JSON.stringify({type:'step_finish',part:{reason:'stop'}})),good);
   validatePlan(good,context);
   for (const bad of [null, [], {}, {blocks:[]}, {blocks:[{...good.blocks[0],x:0.5}]}, {blocks:[{...good.blocks[0],x:'0'}]}, {blocks:[{...good.blocks[0],x:3}]}, {blocks:[{...good.blocks[0],properties:{facing:3}}]}, {blocks:[{...good.blocks[0],block:'no-namespace'}]}, {blocks:[{...good.blocks[0],block:42}]}]) assert.throws(()=>validatePlan(bad,context));
   // Повтор координат больше не ошибка: поздняя запись перекрывает раннюю.
@@ -359,8 +430,10 @@ if (process.argv.includes('--smoke-test')) {
     for await (const chunk of request) { length += chunk.length; if (length > maxBody) { response.writeHead(413).end(); return; } chunks.push(chunk); }
     const context = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if (!context.size || !Array.isArray(context.palette) || typeof context.request !== 'string') throw new Error('Неверный контекст');
-    const result = await plan(context);
-    validatePlan(JSON.parse(result), context);
+    const controller = new AbortController();
+    response.on('close',()=>{if(!response.writableFinished)controller.abort();});
+    const result = await plan(context, controller.signal);
+    if (!Array.isArray(JSON.parse(result).blocks)) throw new Error("Неверный результат цикла");
     response.writeHead(200, { 'Content-Type': 'application/json' }).end(result);
   } catch (error) {
     response.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }).end(error.message || String(error));
@@ -368,5 +441,5 @@ if (process.argv.includes('--smoke-test')) {
 }).listen(0, '127.0.0.1', function () {
   console.log(`READY ${this.address().port}`);
   process.stdin.resume();
-  process.stdin.on('end', () => { for (const child of children) child.kill(); this.close(); process.exit(0); });
+  process.stdin.on('end', () => { for (const child of children) terminateTree(child); this.close(); process.exit(0); });
 });

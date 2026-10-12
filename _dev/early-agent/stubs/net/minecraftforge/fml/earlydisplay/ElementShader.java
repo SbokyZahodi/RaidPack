@@ -12,6 +12,10 @@ public class ElementShader {
         throw new UnsupportedOperationException("compile-only stub");
     }
 
+    public void updateScreenSizeUniform(int width, int height) {
+        throw new UnsupportedOperationException("compile-only stub");
+    }
+
     public void updateRenderTypeUniform(RenderType type) {
         throw new UnsupportedOperationException("compile-only stub");
     }

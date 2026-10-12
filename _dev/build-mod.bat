@@ -24,17 +24,25 @@ if errorlevel 1 (
     exit /b 1
 )
 
-call "%~dp0gradlew.bat" build --no-daemon
-if errorlevel 1 (
-    echo.
-    echo Сборка мода завершилась с ошибкой.
+for /f "usebackq delims=" %%I in (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\read-instance-path.ps1"`) do set "PRISM_INSTANCE=%%I"
+if not defined PRISM_INSTANCE (
+    echo Не удалось определить путь к Prism instance из .project\project.json.
     pause
     exit /b 1
 )
 
-for /f "usebackq delims=" %%I in (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\read-instance-path.ps1"`) do set "PRISM_INSTANCE=%%I"
-if not defined PRISM_INSTANCE (
-    echo Не удалось определить путь к Prism instance из .project\project.json.
+rem Install pinned light dependencies and migrate the flashlight key before checks.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\install-weapon-lighting.ps1" -InstancePath "%PRISM_INSTANCE%"
+if errorlevel 1 (
+    echo Не удалось подготовить оружейное освещение Open Lights.
+    pause
+    exit /b 1
+)
+
+call "%~dp0gradlew.bat" build --no-daemon
+if errorlevel 1 (
+    echo.
+    echo Сборка мода завершилась с ошибкой.
     pause
     exit /b 1
 )
@@ -48,11 +56,35 @@ if not exist "%PRISM_RESOURCEPACKS%" mkdir "%PRISM_RESOURCEPACKS%"
 set "PRISM_TACZ=%PRISM_INSTANCE%\minecraft\tacz"
 if not exist "%PRISM_TACZ%" mkdir "%PRISM_TACZ%"
 
+rem Sync the portable atmosphere preset without changing shader selection or volume sliders.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\configure-atmosphere.ps1" -InstancePath "%PRISM_INSTANCE%" -SyncOnly
+if errorlevel 1 (
+    echo Не удалось скопировать настройки атмосферы.
+    pause
+    exit /b 1
+)
+
+rem Rebuild and copy the local lightweight shader without changing shader selection.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\install-zone-lite.ps1" -InstancePath "%PRISM_INSTANCE%"
+if errorlevel 1 (
+    echo Не удалось собрать или скопировать Project Y Zone Lite.
+    pause
+    exit /b 1
+)
+
 for %%F in ("%~dp0build\libs\*.jar") do copy /Y "%%~fF" "%PRISM_MODS%\" >nul
 for %%F in ("%~dp0modpack\overrides\config\*.json") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
 for %%F in ("%~dp0modpack\overrides\config\*.toml") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
 for %%F in ("%~dp0modpack\overrides\resourcepacks\*.zip") do copy /Y "%%~fF" "%PRISM_RESOURCEPACKS%\" >nul
 for %%F in ("%~dp0modpack\overrides\tacz\*.zip") do copy /Y "%%~fF" "%PRISM_TACZ%\" >nul
+
+rem Modern UI supplies the navigation frame; JourneyMap continues to supply live terrain.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\configure-field-hud.ps1" -InstancePath "%PRISM_INSTANCE%"
+if errorlevel 1 (
+    echo Не удалось применить оформление миникарты Project Y.
+    pause
+    exit /b 1
+)
 
 rem Forge early window renders before mod coremods load, so it cannot be
 rem retextured from the mod: force its built-in dark scheme instead.
@@ -62,8 +94,8 @@ if errorlevel 1 (
     echo Не удалось переключить раннее окно Forge на темную схему, игра запустится с обычной.
 )
 
-rem Project Y early-loading agent: fail-open branding (PROJECT Y inscription,
-rem amber rule, no anvil) for Forge's early window. Tolerates a running Prism
+rem Project Y early-loading agent: cinematic backdrop and smooth live text,
+rem amber progress and actual Forge stage labels. Tolerates a running Prism
 rem Launcher: the game then simply starts with the stock Forge window.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\ensure-early-agent.ps1" -InstancePath "%PRISM_INSTANCE%" -AgentJar "%~dp0build\early-agent\project-y-early-agent.jar"
 if errorlevel 1 (

@@ -2,6 +2,7 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.anomalies.AnomalyInstance;
+import com.example.examplemod.anomalies.AnomalyGround;
 import com.example.examplemod.anomalies.AnomalyParticles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -60,7 +61,7 @@ public final class AnomalyAmbientClient {
         double radius = Math.sqrt(minecraft.level.random.nextDouble()) * 0.85;
         double x = center.x + Math.cos(angle) * radius * instance.region().sizeX() * 0.5;
         double z = center.z + Math.sin(angle) * radius * instance.region().sizeZ() * 0.5;
-        double y = instance.region().min().getY() + 0.12;
+        double y = AnomalyGround.surface(minecraft.level, x, z, instance.region().min().getY()) + 0.12;
         return switch (instance.type()) {
             case ELECTRA -> {
                 // Geometry-only anomaly: idle leaders carry it, no sprite motes.
@@ -85,7 +86,7 @@ public final class AnomalyAmbientClient {
                     double rr = 0.7D + minecraft.level.random.nextDouble() * 0.3D;
                     double px = center.x + Math.cos(a) * rr * instance.region().sizeX() * 0.5;
                     double pz = center.z + Math.sin(a) * rr * instance.region().sizeZ() * 0.5;
-                    double py = instance.region().min().getY() + 0.08D
+                    double py = AnomalyGround.surface(minecraft.level, px, pz, instance.region().min().getY()) + 0.08D
                             + minecraft.level.random.nextDouble()
                             * minecraft.level.random.nextDouble() * 1.1D;
                     double ix = center.x - px;
@@ -103,9 +104,8 @@ public final class AnomalyAmbientClient {
                 yield 1;
             }
             case STEAM -> {
-                mote(minecraft, AnomalyParticles.STEAM, x, y, z,
-                        Math.sin(angle) * 0.012, 0.055, Math.cos(angle) * 0.012);
-                yield 1;
+                // Continuous procedural condensation is drawn in the world pass.
+                yield 0;
             }
             case FUNNEL -> {
                 double vx = (center.x - x) * 0.025D - Math.sin(angle) * 0.07;

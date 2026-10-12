@@ -1,9 +1,11 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.pda.RaidSummary;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
@@ -25,8 +27,8 @@ import java.util.List;
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class TaskNotificationClient {
-    public static final int DISPLAY_TICKS = 110;
-    public static final int FADE_TICKS = 12;
+    public static final int DISPLAY_TICKS = 140;
+    public static final int FADE_TICKS = 10;
 
     private static final int MAX_NOTIFICATIONS = 4;
     /** Newest entries sit at the end of the log; the cap trims the oldest. */
@@ -34,6 +36,8 @@ public final class TaskNotificationClient {
     private static final List<ActiveNotification> NOTIFICATIONS = new ArrayList<>();
     private static final List<HistoryEntry> HISTORY = new ArrayList<>();
     private static int unreadCount;
+    private static long nextSoundAtMillis;
+    private static RaidSummary pendingSummary;
 
     private TaskNotificationClient() {
     }
@@ -45,28 +49,36 @@ public final class TaskNotificationClient {
             return;
         }
 
-        net.minecraft.network.chat.MutableComponent reward = Component.translatable(
-                "pda.examplemod.notification.task_reward", reputationDelta, moneyDelta);
+        Component reputation = Component.translatable("pda.examplemod.notification.reputation_token",
+                NotificationPresentation.signedNumber(reputationDelta));
+        Component money = Component.translatable("pda.examplemod.notification.money_token",
+                NotificationPresentation.signedNumber(moneyDelta));
+        net.minecraft.network.chat.MutableComponent itemNames = Component.empty();
         if (items != null && !items.isEmpty()) {
-            reward.append(Component.literal(" // "));
             boolean first = true;
             for (com.example.examplemod.network.SyncPdaReputationPacket.ItemView item : items) {
                 if (!first) {
-                    reward.append(Component.literal(", "));
+                    itemNames.append(Component.literal(" • "));
                 }
                 first = false;
-                reward.append(com.example.examplemod.pda.QuestRewardTable.displayName(
+                itemNames.append(com.example.examplemod.pda.QuestRewardTable.displayName(
                         item.catalogId()));
                 if (item.count() > 1) {
-                    reward.append(Component.literal(" ×" + item.count()));
+                    itemNames.append(Component.literal(" ×" + item.count()));
                 }
             }
+        }
+        // Keep the full reward summary in the PDA journal, and structured rows on the HUD.
+        net.minecraft.network.chat.MutableComponent reward = reputation.copy()
+                .append(" // ").append(money);
+        if (!itemNames.getString().isBlank()) {
+            reward.append(" // ").append(itemNames);
         }
         enqueue(new Notification(
                 Kind.TASK,
                 Component.translatable("pda.examplemod.notification.task_completed"),
                 Component.translatable(titleKey),
-                reward));
+                reward, new TaskRewards(reputation, money, itemNames)));
     }
 
     /** Called by the client packet handler after a successful task completion. */
@@ -87,6 +99,57 @@ public final class TaskNotificationClient {
                 Component.empty()));
     }
 
+    /** Amount is supplied by the server after cash has actually been credited. */
+    public static void showCashConverted(int amount) {
+        if (amount <= 0) {
+            return;
+        }
+        enqueue(new Notification(Kind.CASH,
+                Component.translatable("pda.examplemod.notification.cash_converted"),
+                Component.translatable("pda.examplemod.notification.money_token",
+                        NotificationPresentation.signedNumber(amount)), Component.empty()));
+    }
+
+    public static void showReceivedItem(ItemStack stack, Component detail) {
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
+        ItemStack snapshot = stack.copy();
+        Component quantity = Component.literal("+" + snapshot.getCount());
+        Component context = detail == null ? Component.empty() : detail.copy();
+        Component journal = context.getString().isBlank() ? quantity
+                : quantity.copy().append(" • ").append(context);
+        enqueue(new Notification(Kind.ITEM,
+                Component.translatable("pda.examplemod.notification.item_received"),
+                snapshot.getHoverName().copy(), journal, null, null,
+                new ReceivedItem(snapshot, context)));
+    }
+
+    public static void showSaleCompleted(int amount) {
+        if (amount <= 0) {
+            return;
+        }
+        String formatted = String.format(java.util.Locale.ROOT, "%,d", amount).replace(',', ' ');
+        enqueue(new Notification(Kind.SALE,
+                Component.translatable("pda.examplemod.notification.sale_completed"),
+                Component.translatable("pda.examplemod.notification.sale_amount", formatted),
+                Component.empty()));
+    }
+
+    /** Records one report and opens it after loading/death/deploy screens have finished. */
+    public static void showRaidSummary(RaidSummary summary) {
+        clear();
+        Notification notification = new Notification(Kind.RAID,
+                Component.translatable("raid.examplemod.summary.title"),
+                Component.translatable("raid.examplemod.summary.outcome." + summary.outcome().name().toLowerCase(java.util.Locale.ROOT)),
+                Component.translatable("raid.examplemod.summary.journal", summary.tasks().size(),
+                        NotificationPresentation.signedNumber(summary.totalMoney()),
+                        NotificationPresentation.signedNumber(summary.totalReputation())), null, summary);
+        recordHistory(notification);
+        playNotificationSound(notification);
+        pendingSummary = summary;
+    }
+
     private static void enqueue(Notification notification) {
         if (NOTIFICATIONS.size() >= MAX_NOTIFICATIONS) {
             // Keep the newest feedback visible when a burst is larger than the
@@ -94,20 +157,32 @@ public final class TaskNotificationClient {
             NOTIFICATIONS.remove(0);
         }
         NOTIFICATIONS.add(new ActiveNotification(notification, DISPLAY_TICKS));
+        recordHistory(notification);
+        playNotificationSound(notification);
+    }
+
+    private static void recordHistory(Notification notification) {
         HISTORY.add(new HistoryEntry(notification, System.currentTimeMillis()));
         if (HISTORY.size() > MAX_HISTORY) {
             HISTORY.remove(0);
         }
         unreadCount++;
-        playNotificationSound(notification);
     }
 
     /** A quiet UI cue keeps the notification noticeable without competing with the field audio. */
     private static void playNotificationSound(Notification notification) {
+        long now = net.minecraft.Util.getMillis();
+        if (now < nextSoundAtMillis) {
+            return;
+        }
+        nextSoundAtMillis = now + 500L;
         Minecraft minecraft = Minecraft.getInstance();
-        float pitch = notification.kind() == Kind.TASK ? 0.98F : 1.08F;
+        var sound = notification.kind() == Kind.ITEM ? ExampleMod.NOTIFICATION_ITEM
+                : notification.kind() == Kind.TASK || (notification.raidSummary() != null
+                && notification.raidSummary().outcome() == RaidSummary.Outcome.EXTRACTED)
+                ? ExampleMod.NOTIFICATION_COMPLETE : ExampleMod.NOTIFICATION_PING;
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
-                ExampleMod.NOTIFICATION_PING.get(), pitch, 0.42F));
+                sound.get(), 1.0F, notification.kind() == Kind.ITEM ? 0.28F : 0.34F));
     }
 
     /** Returns the current stack from oldest (top) to newest (bottom). */
@@ -146,12 +221,25 @@ public final class TaskNotificationClient {
 
     public static void clear() {
         NOTIFICATIONS.clear();
+        nextSoundAtMillis = 0L;
+        pendingSummary = null;
     }
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || NOTIFICATIONS.isEmpty()) {
+        if (event.phase != TickEvent.Phase.END) {
             return;
+        }
+        if (pendingSummary != null) {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.level != null && minecraft.player != null && minecraft.player.isAlive()
+                    && !RaidTransitionClient.isTransitionActive()
+                    && (minecraft.screen == null || minecraft.screen instanceof ProjectYPdaScreen
+                    || minecraft.screen instanceof RaidSummaryScreen)) {
+                RaidSummary summary = pendingSummary;
+                pendingSummary = null;
+                minecraft.setScreen(new RaidSummaryScreen(summary, null));
+            }
         }
 
         Iterator<ActiveNotification> iterator = NOTIFICATIONS.iterator();
@@ -178,14 +266,38 @@ public final class TaskNotificationClient {
     /** Category of a notification; drives the accent color on HUD and PDA. */
     public enum Kind {
         TASK,
-        MESSAGE
+        MESSAGE,
+        CASH,
+        SALE,
+        ITEM,
+        RAID
     }
 
     public record Notification(Kind kind, Component completedLabel, Component title,
-                               Component rewardLabel) {
+                               Component rewardLabel, TaskRewards taskRewards, RaidSummary raidSummary,
+                               ReceivedItem receivedItem) {
+        public Notification(Kind kind, Component completedLabel, Component title,
+                             Component rewardLabel, TaskRewards taskRewards, RaidSummary raidSummary) {
+            this(kind, completedLabel, title, rewardLabel, taskRewards, raidSummary, null);
+        }
+        public Notification(Kind kind, Component completedLabel, Component title,
+                             Component rewardLabel, TaskRewards taskRewards) {
+            this(kind, completedLabel, title, rewardLabel, taskRewards, null);
+        }
+
+        public Notification(Kind kind, Component completedLabel, Component title, Component rewardLabel) {
+            this(kind, completedLabel, title, rewardLabel, null, null);
+        }
+
         public boolean hasReward() {
             return rewardLabel != null && !rewardLabel.getString().isBlank();
         }
+    }
+
+    public record TaskRewards(Component reputation, Component money, Component items) {
+    }
+
+    public record ReceivedItem(ItemStack stack, Component detail) {
     }
 
     public record DisplayedNotification(Notification notification, int remainingTicks) {

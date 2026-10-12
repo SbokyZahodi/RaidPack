@@ -1,5 +1,11 @@
 # Tools
 
+- `install-weapon-lighting.ps1` устанавливает закреплённые Open Lights / TACZ
+  Open Lights, сверяет SHA-512, применяет конфиг обвеса и переносит клавишу N;
+  не запускает игру, требует закрытого Minecraft.
+- `test-weapon-lighting.ps1` проверяет установщик на временных экземплярах,
+  включая сохранение пользовательского переназначения и отказ при неверном jar.
+
 - `setup-project.ps1` создаёт локальный ярлык `Project Y - TaCZ.lnk` после
   установки Prism Launcher и создания instance.
 - `verify-project.ps1` проверяет, что проектный ярлык указывает на Prism

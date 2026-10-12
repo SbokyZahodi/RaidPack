@@ -14,6 +14,8 @@ package com.example.examplemod.pda;
 public final class OfferEconomy {
     /** Real-time board rotation interval shared by every player. */
     public static final long ROTATION_MILLIS = 30L * 60L * 1000L;
+    public static final int REFRESH_PRICE_STEP = 10_000;
+    public static final int MAX_REFRESH_PRICE = 30_000;
     public static final int MAX_OFFERS_PER_TRADER = 2;
     public static final int MAX_REWARD_ITEMS = 5;
     public static final int MIN_REP_REWARD = 20;
@@ -30,6 +32,12 @@ public final class OfferEconomy {
     public static final int HUNTER_HUNT_WEIGHT = 2;
 
     private OfferEconomy() {
+    }
+
+    /** Paid rerolls get more expensive until the next raid ends, capped at 30k. */
+    public static int refreshPriceFor(int paidRefreshes) {
+        int maxSteps = MAX_REFRESH_PRICE / REFRESH_PRICE_STEP - 1;
+        return REFRESH_PRICE_STEP * (1 + Math.max(0, Math.min(maxSteps, paidRefreshes)));
     }
 
     /**

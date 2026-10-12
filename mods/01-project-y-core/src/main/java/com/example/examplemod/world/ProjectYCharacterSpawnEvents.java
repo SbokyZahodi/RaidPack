@@ -42,6 +42,7 @@ public final class ProjectYCharacterSpawnEvents {
         Path characterMarker = root.resolve(ProjectYCharacterSpawn.CHARACTER_WORLD_MARKER_FILE);
         boolean legacyCharacterSave = !Files.isRegularFile(characterMarker)
                 && !ProjectYCharacterSpawn.BASE_WORLD_ID.equals(root.getFileName().toString())
+                && !"STALCRAFT Zone".equals(root.getFileName().toString())
                 && Files.isRegularFile(root.resolve("project_y_zones.json"));
         if (!Files.isRegularFile(marker) && !legacyCharacterSave) {
             return;

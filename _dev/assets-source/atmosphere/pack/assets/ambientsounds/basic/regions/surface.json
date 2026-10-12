@@ -1,0 +1,37 @@
+{
+  "name": "surface",
+  "relative-height": {
+    "min": -10,
+    "max": 20,
+    "fade": 10
+  },
+  "sounds": [
+    {
+      "name": "project-y-surface-wind",
+      "category": "wind",
+      "files": [
+        "ambientsounds:wind.light-wind",
+        "ambientsounds:wind.light-wind2"
+      ],
+      "bad-regions": ["sky", "highland", "cold", "cold.artic", "mesa", "ocean", "desert"],
+      "air": {"min": 0.35, "fade": 0.25},
+      "sky": {"min": 0.1, "fade": 0.4},
+      "volume": 0.35,
+      "length": {"min": 240, "max": 600},
+      "pause": {"min": 160, "max": 400},
+      "transition": 100
+    },
+    {
+      "name": "project-y-foliage-rustle",
+      "category": "wind",
+      "files": ["ambientsounds:wind.wind-in-leaves"],
+      "features": ["tree"],
+      "bad-regions": ["highland"],
+      "air": {"min": 0.2, "fade": 0.25},
+      "volume": 0.15,
+      "length": {"min": 160, "max": 320},
+      "pause": {"min": 160, "max": 360},
+      "transition": 80
+    }
+  ]
+}

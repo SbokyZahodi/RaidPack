@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "pack": "Audio Expansion (Audio_Expansion.8.7z), Selections/Movement/Movement Regular",
+    "sources": "assets-source/audio/footsteps/movement",
+    "note": "take indexes count into the sorted walk_<type>_*.ogg file list; regeneration is deterministic."
+  },
+  "surfaces": [
+    {
+      "block": "gravel, dirt earth paths",
+      "moveType": "walk_dirt",
+      "targetRms": -36.0,
+      "peakCeiling": -10.0,
+      "take": [1, 5, 9, 13, 16, 19],
+      "slots": ["dirt1", "dirt2", "dirt3", "dirt4", "dirt5", "dirt6"]
+    },
+    {
+      "block": "stone, city asphalt and concrete",
+      "moveType": "walk_asphalt",
+      "targetRms": -36.5,
+      "peakCeiling": -10.0,
+      "take": [1, 4, 7, 10, 14, 18],
+      "slots": ["asphalt1", "asphalt2", "asphalt3", "asphalt4", "asphalt5", "asphalt6"]
+    },
+    {
+      "block": "wood floors and boardwalks",
+      "moveType": "walk_wood",
+      "targetRms": -37.5,
+      "peakCeiling": -10.0,
+      "take": [1, 4, 7, 10, 14, 18],
+      "slots": ["wood1", "wood2", "wood3", "wood4", "wood5", "wood6"]
+    },
+    {
+      "block": "metal gratings and containers",
+      "moveType": "walk_metal",
+      "targetRms": -36.5,
+      "peakCeiling": -10.0,
+      "take": [1, 4, 7, 10, 14, 18],
+      "slots": ["metal1", "metal2", "metal3", "metal4", "metal5", "metal6"]
+    }
+  ]
+}

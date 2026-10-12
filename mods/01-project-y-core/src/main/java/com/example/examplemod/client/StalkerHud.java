@@ -3,12 +3,15 @@ package com.example.examplemod.client;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.infection.InfectionLevels;
 import com.example.examplemod.inventory.ProjectYWeaponLoadout;
+import com.example.examplemod.compat.tacz.TaczFieldHudCompat;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
+import icyllis.modernui.mc.text.TextLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import com.example.examplemod.network.SyncPdaReputationPacket;
+import com.example.examplemod.pda.TerritoryCheckRules;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -20,21 +23,15 @@ import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-import java.util.List;
-
 /**
- * The Project Y field HUD. All panels are drawn through Modern UI's rounded
- * geometry (ExtendedGuiGraphics) so the in-game interface matches the Modern
- * UI-styled inventory screen. The vanilla bottom HUD (hotbar, hearts, food,
+ * The Project Y field HUD. Modern UI draws the open instrument rules,
+ * vector vitals and continuous slot ribbon. The vanilla bottom HUD (hotbar, hearts, food,
  * armor, air, experience bar and selected-item name) is suppressed; the
  * vitals panel and the active-slot bar replace it.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class StalkerHud {
-    /** The in-game GUI scale can be large; keep this overlay deliberately compact. */
-    private static final float HUD_SCALE = 0.55F;
-    /** Hold duration per territory-check point; mirrors the server constant. */
-    private static final long TERRITORY_HOLD_TICKS = 10L * 20L;
+    private static final long TERRITORY_HOLD_TICKS = TerritoryCheckRules.HOLD_TICKS;
 
     /** Vanilla overlays that the Project Y HUD replaces. */
     private static final ResourceLocation[] HIDDEN_VANILLA_OVERLAYS = {
@@ -45,46 +42,30 @@ public final class StalkerHud {
             VanillaGuiOverlay.ARMOR_LEVEL.id(),
             VanillaGuiOverlay.AIR_LEVEL.id(),
             VanillaGuiOverlay.ITEM_NAME.id(),
+            VanillaGuiOverlay.POTION_ICONS.id(),
     };
 
-    // Palette mirrors the Modern UI inventory screen so HUD and menus read
-    // as one interface. GLASS: dark stalker glass via GlassTheme, amber kept.
-    private static final int ACCENT = GlassTheme.ACCENT_HUD;
-    private static final int TEXT = GlassTheme.TEXT_HUD;
-    private static final int MUTED = GlassTheme.MUTED_HUD;
-    private static final int DIM = GlassTheme.DIM_HUD;
-    private static final int PANEL = GlassTheme.HUD_PANEL;
-    private static final int CELL = GlassTheme.HUD_CELL;
-    private static final int CELL_ACTIVE = GlassTheme.HUD_CELL_ACTIVE;
-    private static final int BAR_BACKGROUND = GlassTheme.HUD_BAR_BACKGROUND;
-    private static final int HEALTH = 0xFFB96852;
-    private static final int HUNGER = 0xFFB8954E;
-    private static final int ARMOR = 0xFF728C92;
+    private static final int ACCENT = FieldHudArt.AMBER;
+    private static final int TEXT = FieldHudArt.TEXT;
+    private static final int MUTED = FieldHudArt.MUTED;
+    private static final int DIM = FieldHudArt.DIM;
+    private static final int PANEL = FieldHudArt.GLASS;
+    private static final int BAR_BACKGROUND = FieldHudArt.TRACK;
+    private static final int HEALTH = FieldHudArt.TEXT;
+    private static final int HUNGER = FieldHudArt.AMBER;
+    private static final int ARMOR = FieldHudArt.ARMOR;
     private static final int AIR = 0xFF5A8DB8;
-    private static final int NOTIFICATION = 0xFFFFB347;
-    private static final int NOTIFY_MESSAGE = 0xFF7FD0BE;
-    private static final int NOTIFY_TASK_RAIL = 0x66B87928;
-    private static final int NOTIFY_MESSAGE_RAIL = 0x663E6A5E;
-    private static final int NOTIFICATION_HEIGHT = 34;
-    private static final int NOTIFICATION_GAP = 7;
-    /** Leaves room for the card shadow above the persistent vitals panel. */
-    private static final int NOTIFICATION_BOTTOM_GAP = 16;
     private static final int RAID_ACTIVE = 0xFFFFB347;
     private static final int RAID_SAFE = 0xFF65C178;
     private static final int RAID_CHANNEL = 0xFF69D6A1;
     private static final int BIO = 0xFF65C178;
-    private static final int THERMAL = 0xFFFF7A45;
+    private static final int THERMAL = FieldHudArt.AMBER;
     private static final int RADIATION = 0xFFD89F3F;
     private static final int PSI = 0xFFB388FF;
-    private static final int INFECTION_CHIP_WIDTH = 151;
-    private static final int INFECTION_CHIP_HEIGHT = 30;
-    private static final int INFECTION_CHIP_GAP = 6;
-    private static final int INFECTION_BLOCK_GAP = 7;
-    /** JourneyMap's lower edge is above this compact state badge in the top-right HUD. */
-    private static final int SHELTER_MAP_TOP = 710;
-    private static final int SHELTER_MAP_RIGHT_MARGIN = 292;
-    private static final int SHELTER_BADGE_SIZE = 42;
-    private static final int SHELTER_ICON_SIZE = 34;
+    private static final int INFECTION_CHIP_WIDTH = FieldHudLayout.VITALS_WIDTH;
+    private static final int INFECTION_CHIP_HEIGHT = 23;
+    private static final int INFECTION_CHIP_GAP = 5;
+    private static final int INFECTION_BLOCK_GAP = 8;
     /** Values at or above this level pulse to signal critical contamination. */
     private static final int INFECTION_CRITICAL = InfectionLevels.MAX_VALUE * 3 / 4;
     private static final int INFECTION_CRITICAL_COLOR = 0xFFFF5030;
@@ -116,21 +97,22 @@ public final class StalkerHud {
         }
 
         Font font = minecraft.font;
+        float hudScale = FieldHudLayout.scale(width, height);
         graphics.pose().pushPose();
-        graphics.pose().scale(HUD_SCALE, HUD_SCALE, 1.0F);
+        graphics.pose().scale(hudScale, hudScale, 1.0F);
         try {
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-            int scaledWidth = Math.round(width / HUD_SCALE);
-            int scaledHeight = Math.round(height / HUD_SCALE);
+            int scaledWidth = Math.round(width / hudScale);
+            int scaledHeight = Math.round(height / hudScale);
+            NpcFactionClient.draw(modern, scaledWidth, scaledHeight, partialTick);
             drawRaidTimerText(graphics, font, scaledWidth);
             int vitalsTop = getVitalsTop(player, scaledHeight);
             int stackAnchorTop = drawInfectionChips(graphics, modern, font,
-                    RaidHudClient.snapshot(), 8, vitalsTop);
-            drawTaskNotifications(graphics, modern, font, scaledWidth, stackAnchorTop);
-            int vitalsRight = drawVitalsPanel(graphics, modern, font, player, scaledHeight);
-            drawWeaponPanel(graphics, modern, font, player, vitalsRight, scaledHeight);
+                    RaidHudClient.snapshot(), FieldHudLayout.MARGIN, vitalsTop);
+            NotificationHud.draw(graphics, modern, font, scaledWidth, stackAnchorTop, partialTick);
+            drawVitalsPanel(graphics, modern, font, player, scaledHeight);
+            drawWeaponPanel(graphics, modern, font, player, scaledWidth, scaledHeight);
             drawQuestCheckPanel(graphics, modern, font, player, scaledWidth, scaledHeight);
-            drawShelterMapIndicator(graphics, modern, scaledWidth);
         } finally {
             graphics.pose().popPose();
         }
@@ -216,21 +198,20 @@ public final class StalkerHud {
     }
 
     /**
-     * A single contamination plaque in the Zone detector manner: glass body
-     * with the channel color as the top rail, a flat monochrome icon, the
-     * channel name, a right-aligned unit count and a thin segmented bar.
+     * An open detector strip with monochrome icon, right-aligned units and
+     * a calibrated severity rule. The glass wash only supports readability.
      * Critical levels blink like a Geiger alarm.
      */
     private static void drawInfectionChip(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
                                           String label, int value, int color, ResourceLocation icon,
                                           boolean critical, boolean pulse, int left, int top, int right) {
-        int bottom = top + INFECTION_CHIP_HEIGHT;
         int alarmColor = critical && pulse ? 0xFFFF3B30 : color;
-        drawPanel(modern, left, top, right, bottom, PANEL);
+        modern.setColor(0x550E1112);
+        modern.fillRoundRect(left - 4, top - 3, right + 4, top + INFECTION_CHIP_HEIGHT, 1);
 
         int iconSize = 14;
-        int iconLeft = left + 8;
-        int iconTop = top + 7;
+        int iconLeft = left + 2;
+        int iconTop = top + 2;
         int alarmAlpha = critical && pulse ? 0xFFFF3B30 : color;
 
         // The source textures are 32x32; reading the full canvas into a small
@@ -245,61 +226,100 @@ public final class StalkerHud {
         graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
 
         int textLeft = iconLeft + iconSize + 6;
-        String valueText = value + "/" + InfectionLevels.MAX_VALUE;
-        int valueX = right - 8 - font.width(valueText);
-        drawText(graphics, font, label, textLeft, top + 5, critical ? alarmColor : MUTED);
-        drawText(graphics, font, valueText, valueX, top + 5, critical ? alarmColor : TEXT);
+        String valueText = value + " / " + InfectionLevels.MAX_VALUE;
+        int valueX = right - font.width(valueText);
+        boolean radFlash = "RAD".equals(label) && GeigerSoundClient.clickAge() < 350L;
+        drawText(graphics, font, label, textLeft, top + 1, critical ? alarmColor : MUTED);
+        drawText(graphics, font, valueText, valueX, top + 1,
+                radFlash ? 0xFFFFC566 : (critical ? alarmColor : TEXT));
 
         int barLeft = textLeft;
-        int barRight = right - 8;
-        int barTop = top + 18;
-        int barBottom = barTop + 4;
-        graphics.fill(barLeft, barTop, barRight, barBottom, BAR_BACKGROUND);
-        int filledRight = barLeft + Math.round((barRight - barLeft)
-                * clamp(value / (float) InfectionLevels.MAX_VALUE));
-        if (filledRight > barLeft) {
-            graphics.fill(barLeft, barTop, filledRight, barBottom, alarmColor);
-            graphics.fill(barLeft, barTop, filledRight, barTop + 1, 0x59FFFFFF);
+        int barRight = right;
+        int barTop = top + 14;
+        FieldHudArt.meter(modern, barLeft, barTop, barRight - barLeft, 2,
+                value / (float) InfectionLevels.MAX_VALUE, alarmColor);
+        for (int tick = 0; tick <= 20; tick++) {
+            float tickX = barLeft + (barRight - barLeft) * tick / 20.0F;
+            FieldHudArt.line(modern, tickX, barTop - 1, tickX,
+                    barTop + (tick % 5 == 0 ? 4 : 2), 0.45F, FieldHudArt.RULE);
         }
-        // Segment ticks every quarter, like the detector's analog scale.
-        for (int tick = 1; tick < 4; tick++) {
-            int tickX = barLeft + Math.round((barRight - barLeft) * tick / 4.0F);
-            graphics.fill(tickX, barTop, tickX + 1, barBottom, 0x66000000);
+        FieldHudArt.line(modern, left - 2, barTop - 1, left - 2, barTop + 4, 0.6F, alarmColor);
+        FieldHudArt.line(modern, right + 5, barTop - 1, right + 5, barTop + 4, 0.6F, alarmColor);
+        if ("RAD".equals(label)) {
+            drawDetectorNeedle(modern, barLeft, barRight, barTop, value);
         }
     }
 
-    /** Returns the panel's right edge so the weapon panel can sit beside it. */
-    private static int drawVitalsPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
+    /**
+     * Mini-detector needle on the radiation chip: the dosimeter's readout
+     * swings on every audible click and settles back, tying the visual to
+     * the same click stream the belt device produces.
+     */
+    private static void drawDetectorNeedle(ExtendedGuiGraphics modern, int barLeft, int barRight,
+                                           int barTop, int value) {
+        long age = GeigerSoundClient.clickAge();
+        if (age == Long.MAX_VALUE || value <= 0) {
+            return;
+        }
+        float fill = barLeft + (barRight - barLeft) * Math.min(value, InfectionLevels.MAX_VALUE)
+                / (float) InfectionLevels.MAX_VALUE;
+        float decay = (float) Math.exp(-age / 260.0D);
+        float needleX = fill + GeigerSoundClient.needleJitter() * decay;
+        FieldHudArt.line(modern, needleX, barTop - 2, needleX, barTop + 5, 0.35F + 0.55F * decay, 0xFFFFC566);
+    }
+
+    /** Health is the primary readout; food (the sprint resource) and armor share the lower row. */
+    private static void drawVitalsPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
                                        Player player, int screenHeight) {
-        int left = 8;
-        int bottom = screenHeight - 10;
-        int right = left + 151;
+        int left = FieldHudLayout.MARGIN;
+        int right = left + FieldHudLayout.VITALS_WIDTH;
         boolean showAir = player.getAirSupply() < player.getMaxAirSupply();
         int top = getVitalsTop(player, screenHeight);
-
-        drawPanel(modern, left, top, right, bottom);
 
         int health = percent(player.getHealth(), player.getMaxHealth());
         int hunger = player.getFoodData().getFoodLevel() * 5;
         int armor = Math.min(100, Math.round(player.getArmorValue() * 5.0f));
-        drawBar(graphics, font, health, health / 100.0f, HEALTH, 16, 0, left + 8, top + 9, right - 8);
-        drawBar(graphics, font, hunger, hunger / 100.0f, HUNGER, 16, 27, left + 8, top + 23, right - 8);
-        drawBar(graphics, font, armor, armor / 100.0f, ARMOR, 34, 9, left + 8, top + 37, right - 8);
+        int healthColor = health <= 25 ? 0xFFE1806E : HEALTH;
+        // Open readout: no rectangular backing behind the vitals. Center the cross
+        // on the numeral ink, rather than on the entire number-plus-meter row.
+        FieldHudArt.medicalCross(modern, left + 2, top + 5, healthColor);
+        String healthText = String.valueOf(health);
+        float healthScale = 2.5F;
+        float healthX = left + 27;
+        float healthY = top + 2;
+        drawNotificationText(graphics, font, healthText, healthX, healthY, healthColor, healthScale);
+        // Modern UI places glyphs relative to its configurable baseline. Two font
+        // sizes share that baseline only when the smaller text's origin is shifted.
+        float percentX = healthX + font.width(healthText) * healthScale + 3;
+        float percentY = healthY + TextLayout.sBaselineOffset * (healthScale - 1);
+        drawNotificationText(graphics, font, "%", percentX, percentY, healthColor, 1);
+        FieldHudArt.meter(modern, left + 2, top + 32, right - left - 2, 2.5F,
+                player.getMaxHealth() > 0 ? player.getHealth() / player.getMaxHealth() : 0, healthColor);
+        FieldHudArt.line(modern, left - 4, top + 32, left - 4, top + 35, 0.6F, ACCENT);
+        FieldHudArt.line(modern, right + 6, top + 32, right + 6, top + 35, 0.6F, ACCENT);
+        if (player.getAbsorptionAmount() > 0) {
+            String absorption = "+" + Math.round(player.getAbsorptionAmount() * 5) + "%";
+            drawTextRight(graphics, font, absorption, right, top + 19, ACCENT);
+        }
+        int lowerTop = top + 45;
+        FieldHudArt.runner(modern, left + 1, lowerTop, TEXT);
+        drawText(graphics, font, hunger + "%", left + 20, lowerTop, TEXT);
+        FieldHudArt.meter(modern, left + 20, lowerTop + 12, 60, 2.5F, hunger / 100.0F, HUNGER);
+        FieldHudArt.vest(modern, left + 99, lowerTop + 1, TEXT);
+        drawText(graphics, font, armor + "%", left + 117, lowerTop, TEXT);
+        FieldHudArt.meter(modern, left + 117, lowerTop + 12, 49, 2.5F, armor / 100.0F, ARMOR);
         if (showAir) {
             float airRatio = player.getAirSupply() / (float) player.getMaxAirSupply();
             drawBar(graphics, font, Math.round(airRatio * 100.0f), airRatio, AIR, 16, 18,
-                    left + 8, top + 51, right - 8);
+                    left + 2, top + 66, right);
         }
-        return right;
     }
 
     private static int getVitalsTop(Player player, int screenHeight) {
         // A fourth row appears only while the player is losing air, since the
         // vanilla bubbles are suppressed with the rest of the bottom HUD.
         boolean showAir = player.getAirSupply() < player.getMaxAirSupply();
-        int bottom = screenHeight - 10;
-        int metricsHeight = showAir ? 69 : 55;
-        return bottom - metricsHeight;
+        return FieldHudLayout.vitalsTop(screenHeight, showAir);
     }
 
     private static boolean showShelterIndicator() {
@@ -311,18 +331,18 @@ public final class StalkerHud {
      * panel stays clean. The badge exists only for an active blowout: green is
      * safe under a roof, red means the player is exposed.
      */
-    private static void drawShelterMapIndicator(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                                int screenWidth) {
+    public static void drawShelterMapIndicator(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                               int badgeRight, int badgeTop) {
         if (!showShelterIndicator()) {
             return;
         }
 
         BlowoutClient.Snapshot blowout = BlowoutClient.snapshot();
         boolean sheltered = blowout.sheltered();
-        int badgeRight = screenWidth - SHELTER_MAP_RIGHT_MARGIN;
-        int badgeLeft = badgeRight - SHELTER_BADGE_SIZE;
-        int badgeTop = SHELTER_MAP_TOP;
-        int badgeBottom = badgeTop + SHELTER_BADGE_SIZE;
+        int badgeSize = 24;
+        int iconSize = 20;
+        int badgeLeft = badgeRight - badgeSize;
+        int badgeBottom = badgeTop + badgeSize;
         int badgeColor = sheltered ? 0xD914241B : 0xD929191A;
         int accentColor = sheltered ? 0x9965C178 : 0x99E05A55;
 
@@ -332,120 +352,21 @@ public final class StalkerHud {
                 badgeRight - 3, badgeTop + 6, 2.0F);
 
         ResourceLocation icon = sheltered ? SHELTER_GREEN_ICON : SHELTER_RED_ICON;
-        int iconLeft = badgeLeft + (SHELTER_BADGE_SIZE - SHELTER_ICON_SIZE) / 2;
-        int iconTop = badgeTop + (SHELTER_BADGE_SIZE - SHELTER_ICON_SIZE) / 2 + 2;
+        int iconLeft = badgeLeft + (badgeSize - iconSize) / 2;
+        int iconTop = badgeTop + (badgeSize - iconSize) / 2 + 2;
         graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        graphics.blit(icon, iconLeft, iconTop, SHELTER_ICON_SIZE, SHELTER_ICON_SIZE,
+        graphics.blit(icon, iconLeft, iconTop, iconSize, iconSize,
                 0.0F, 0.0F, 1254, 1254, 1254, 1254);
         graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    /**
-     * Stalker-style task feedback, anchored immediately above the health panel.
-     * New cards stay at the bottom of the stack, pushing older cards upwards.
-     * Each card: drop shadow, shared glass body, kind-tinted icon and the
-     * event title with an optional right-aligned reward. The card fades out
-     * on its own without a progress bar or extra caption.
-     * Fresh cards slide in from the left edge.
-     */
-    private static void drawTaskNotifications(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                               Font font, int screenWidth, int vitalsTop) {
-        List<TaskNotificationClient.DisplayedNotification> notifications =
-                TaskNotificationClient.notifications();
-        int stackBottom = vitalsTop - NOTIFICATION_BOTTOM_GAP;
-        for (int index = 0; index < notifications.size(); index++) {
-            TaskNotificationClient.DisplayedNotification displayed = notifications.get(index);
-            TaskNotificationClient.Notification notification = displayed.notification();
-            int stackPosition = notifications.size() - index - 1;
-            int bottom = stackBottom - stackPosition * (NOTIFICATION_HEIGHT + NOTIFICATION_GAP);
-            drawTaskNotification(graphics, modern, font, screenWidth, notification, displayed.remainingTicks(), bottom);
-        }
-    }
-
-    private static void drawTaskNotification(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                              Font font, int screenWidth,
-                                              TaskNotificationClient.Notification notification,
-                                              int remainingTicks, int bottom) {
-        float alpha = notificationAlpha(remainingTicks);
-        if (alpha <= 0.0F) {
-            return;
-        }
-        boolean isTask = notification.kind() == TaskNotificationClient.Kind.TASK;
-        int kindColor = isTask ? NOTIFICATION : NOTIFY_MESSAGE;
-        int railColor = isTask ? NOTIFY_TASK_RAIL : NOTIFY_MESSAGE_RAIL;
-
-        // Slide-in: fresh cards ease in from the left, then sit still.
-        int age = TaskNotificationClient.DISPLAY_TICKS - remainingTicks;
-        float slide = age < TaskNotificationClient.FADE_TICKS
-                ? 1.0F - age / (float) TaskNotificationClient.FADE_TICKS : 0.0F;
-        int slideX = Math.round(22 * slide * slide);
-
-        Component title = notification.title();
-        boolean hasReward = notification.hasReward();
-        Component reward = notification.rewardLabel();
-        int contentWidth = font.width(title) + (hasReward ? font.width(reward) + 12 : 0) + 62;
-        int bannerWidth = Math.max(250, contentWidth);
-        bannerWidth = Math.min(bannerWidth, Math.min(330, screenWidth - 16));
-        if (bannerWidth <= 0) {
-            return;
-        }
-
-        int left = 8 + slideX;
-        int right = left + bannerWidth;
-        int top = bottom - NOTIFICATION_HEIGHT;
-
-        // Use the shared HUD glass material. The card intentionally has no
-        // second offset shadow: it should read as one dark frame, not two.
-        GlassTheme.drawHudPanel(modern, graphics, left, top, right, bottom,
-                withAlpha(GlassTheme.HUD_PANEL, alpha));
-
-        int iconLeft = left + 16;
-        int iconTop = top + 4;
-        drawNotificationIcon(graphics, modern, iconLeft, iconTop, kindColor, railColor, isTask, alpha);
-
-        int textLeft = iconLeft + 34;
-        int textRight = right - 10;
-
-        int rewardWidth = hasReward ? font.width(reward) : 0;
-        int maxTitleWidth = textRight - textLeft - (hasReward ? rewardWidth + 12 : 0);
-        String titleText = title.getString();
-        if (font.width(titleText) > maxTitleWidth) {
-            titleText = font.plainSubstrByWidth(titleText, Math.max(0, maxTitleWidth - font.width("..."))) + "...";
-        }
-        int titleY = top + 11;
-        drawText(graphics, font, titleText, textLeft, titleY, withAlpha(TEXT, alpha));
-        if (hasReward) {
-            drawTextRight(graphics, font, reward, textRight, titleY, withAlpha(NOTIFICATION, alpha));
-        }
-    }
-
-    /** Small resolution-independent radio/check glyph inside the notification card. */
-    private static void drawNotificationIcon(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                             int left, int top, int color, int railColor,
-                                             boolean task, float alpha) {
-        int right = left + 26;
-        int bottom = top + 26;
-        modern.setColor(withAlpha(railColor, alpha));
-        modern.fillRoundRect(left, top, right, bottom, 5.0F);
-        modern.setColor(withAlpha(0x24FFFFFF, alpha));
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 4, 2.0F);
-
-        int iconColor = withAlpha(color, alpha);
-        if (task) {
-            // Stepped check mark stays crisp at the HUD's deliberately small scale.
-            graphics.fill(left + 7, top + 12, left + 10, top + 15, iconColor);
-            graphics.fill(left + 9, top + 14, left + 12, top + 17, iconColor);
-            graphics.fill(left + 11, top + 12, left + 14, top + 15, iconColor);
-            graphics.fill(left + 13, top + 9, left + 16, top + 13, iconColor);
-        } else {
-            // A tiny radio pulse marks operator messages without adding another texture.
-            graphics.fill(left + 11, top + 11, left + 15, top + 15, iconColor);
-            graphics.fill(left + 12, top + 7, left + 14, top + 11, iconColor);
-            graphics.fill(left + 8, top + 8, left + 10, top + 10, iconColor);
-            graphics.fill(left + 16, top + 8, left + 18, top + 10, iconColor);
-            graphics.fill(left + 6, top + 6, left + 8, top + 8, iconColor);
-            graphics.fill(left + 18, top + 6, left + 20, top + 8, iconColor);
-        }
+    private static void drawNotificationText(GuiGraphics graphics, Font font, String text,
+                                             float x, float y, int color, float scale) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.drawString(font, text, 0, 0, color, false);
+        graphics.pose().popPose();
     }
 
     /**
@@ -453,46 +374,35 @@ public final class StalkerHud {
      * It replaces the hidden vanilla hotbar and follows the same draw keys.
      */
     private static void drawWeaponPanel(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
-                                        Player player, int vitalsRight, int screenHeight) {
-        int cell = 24;
-        int gap = 4;
-        int padding = 8;
+                                        Player player, int screenWidth, int screenHeight) {
+        int cell = FieldHudLayout.SLOT_WIDTH;
         int slotCount = ProjectYWeaponLoadout.SLOT_COUNT;
-        int left = vitalsRight + 8;
-        int bottom = screenHeight - 10;
-        int top = bottom - (cell + padding * 2);
-        int right = left + padding * 2 + slotCount * cell + (slotCount - 1) * gap;
+        int left = FieldHudLayout.hotbarLeft(screenWidth, slotCount);
+        int bottom = screenHeight - FieldHudLayout.MARGIN;
+        int top = bottom - FieldHudLayout.HOTBAR_HEIGHT;
+        int right = left + slotCount * cell;
 
         drawPanel(modern, left, top, right, bottom);
 
         for (int slot = 0; slot < slotCount; slot++) {
-            int cellLeft = left + padding + slot * (cell + gap);
-            int cellTop = top + padding;
+            int cellLeft = left + slot * cell;
             boolean active = WeaponHudClient.isActive(slot);
 
-            // The accent halo behind the cell doubles as the active border.
             if (active) {
-                modern.setColor(ACCENT);
-                modern.fillRoundRect(cellLeft - 1, cellTop - 1, cellLeft + cell + 1, cellTop + cell + 1, 5.0F);
+                modern.setColor(0x332C2418);
+                modern.fillRoundRect(cellLeft + 1, top + 1, cellLeft + cell - 1, bottom - 1, 1.0F);
+                FieldHudArt.line(modern, cellLeft + 4, bottom - 3, cellLeft + cell - 4,
+                        bottom - 3, 1.2F, ACCENT);
             }
-            modern.setColor(active ? CELL_ACTIVE : CELL);
-            modern.fillRoundRect(cellLeft, cellTop, cellLeft + cell, cellTop + cell, 4.0F);
-            drawText(graphics, font, String.valueOf(slot + 1), cellLeft + 2, cellTop + 2,
-                    active ? ACCENT : DIM);
+            drawNotificationText(graphics, font, String.valueOf(slot + 1), cellLeft + 5, top + 4,
+                    active ? TEXT : DIM, 0.8F);
 
             ItemStack weapon = WeaponHudClient.displayedItem(slot, player);
             if (weapon.isEmpty()) {
-                // Only the dedicated weapon cards get the dash placeholder;
-                // empty quick slots stay quiet so the bar reads as a hotbar.
-                if (ProjectYWeaponLoadout.isWeaponSlot(slot)) {
-                    int centerX = cellLeft + cell / 2;
-                    int centerY = cellTop + cell / 2;
-                    graphics.fill(centerX - 5, centerY, centerX + 5, centerY + 1, DIM);
-                }
                 continue;
             }
             int iconX = cellLeft + (cell - 16) / 2;
-            int iconY = cellTop + (cell - 16) / 2 + 2;
+            int iconY = top + 12;
             graphics.renderItem(weapon, iconX, iconY);
             graphics.renderItemDecorations(font, weapon, iconX, iconY);
         }
@@ -513,7 +423,6 @@ public final class StalkerHud {
                     || task.points().isEmpty()) {
                 continue;
             }
-            check = task;
             // Pick the nearest check point: the panel shows the point the
             // player is standing in, not an arbitrary stored one.
             int radius = Math.max(1, task.targetRadius());
@@ -526,9 +435,9 @@ public final class StalkerHud {
                 if (inside && (point == null || corners(player, candidate)
                         < corners(player, point))) {
                     point = candidate;
+                    check = task;
                 }
             }
-            break;
         }
         if (check == null || point == null) {
             return;
@@ -540,7 +449,7 @@ public final class StalkerHud {
         int panelHeight = 40;
         int left = screenWidth / 2 - panelWidth / 2;
         // Mirrors the medical-apply panel anchor: just above the slot bar.
-        int bottom = screenHeight - 62;
+        int bottom = screenHeight - FieldHudLayout.PROGRESS_BOTTOM;
         int top = bottom - panelHeight;
         int right = left + panelWidth;
 
@@ -556,7 +465,6 @@ public final class StalkerHud {
         int filledRight = barLeft + Math.round((barRight - barLeft) * clamp(progress / (float) TERRITORY_HOLD_TICKS));
         if (filledRight > barLeft) {
             graphics.fill(barLeft, barTop, filledRight, barTop + 6, BIO);
-            graphics.fill(barLeft, barTop, filledRight, barTop + 1, 0x59FFFFFF);
         }
     }
 
@@ -615,23 +523,6 @@ public final class StalkerHud {
         drawText(graphics, font, text, right - font.width(text), y, color);
     }
 
-    private static float notificationAlpha(int remainingTicks) {
-        if (remainingTicks >= TaskNotificationClient.DISPLAY_TICKS - TaskNotificationClient.FADE_TICKS) {
-            return clamp((TaskNotificationClient.DISPLAY_TICKS - remainingTicks)
-                    / (float) TaskNotificationClient.FADE_TICKS);
-        }
-        if (remainingTicks <= TaskNotificationClient.FADE_TICKS) {
-            return clamp(remainingTicks / (float) TaskNotificationClient.FADE_TICKS);
-        }
-        return 1.0F;
-    }
-
-    private static int withAlpha(int color, float alpha) {
-        int colorAlpha = (color >>> 24) & 0xFF;
-        int blendedAlpha = Math.round(colorAlpha * clamp(alpha));
-        return (blendedAlpha << 24) | (color & 0x00FFFFFF);
-    }
-
     private static String formatRaidTime(int totalSeconds) {
         int minutes = Math.max(0, totalSeconds) / 60;
         int seconds = Math.max(0, totalSeconds) % 60;
@@ -661,12 +552,41 @@ public final class StalkerHud {
 
         @SubscribeEvent
         public static void onRenderOverlayPre(RenderGuiOverlayEvent.Pre event) {
+            if (VanillaGuiOverlay.CROSSHAIR.id().equals(event.getOverlay().id())) {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null && mc.screen == null && !mc.options.hideGui
+                        && mc.options.getCameraType().isFirstPerson() && !mc.player.isSpectator()
+                        && !mc.options.renderDebug && !mc.player.isScoping()
+                        && !TaczFieldHudCompat.ownsCrosshair(mc.player)) {
+                    event.setCanceled(true);
+                    drawFieldCrosshair(event.getGuiGraphics(), mc);
+                }
+                return;
+            }
             for (ResourceLocation overlay : HIDDEN_VANILLA_OVERLAYS) {
                 if (overlay.equals(event.getOverlay().id())) {
                     event.setCanceled(true);
                     return;
                 }
             }
+        }
+    }
+
+    private static void drawFieldCrosshair(GuiGraphics graphics, Minecraft mc) {
+        int width = mc.getWindow().getGuiScaledWidth();
+        int height = mc.getWindow().getGuiScaledHeight();
+        float scale = FieldHudLayout.scale(width, height);
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().translate(width / 2.0F, height / 2.0F, 0);
+            graphics.pose().scale(scale, scale, 1);
+            ExtendedGuiGraphics ui = new ExtendedGuiGraphics(graphics);
+            FieldHudArt.line(ui, -7, 0, -3, 0, 0.7F, TEXT);
+            FieldHudArt.line(ui, 3, 0, 7, 0, 0.7F, TEXT);
+            FieldHudArt.line(ui, 0, -7, 0, -3, 0.7F, TEXT);
+            FieldHudArt.line(ui, 0, 3, 0, 7, 0.7F, TEXT);
+        } finally {
+            graphics.pose().popPose();
         }
     }
 }

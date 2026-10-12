@@ -2,6 +2,7 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.PdaOfferBoardPacket;
 import com.example.examplemod.network.StartPdaTaskPacket;
 import com.example.examplemod.network.SyncPdaReputationPacket;
 import com.example.examplemod.pda.ProjectYPdaCatalog;
@@ -32,6 +33,11 @@ public final class PdaClient {
     private static List<SyncPdaReputationPacket.TaskSnapshot> activeTasks = List.of();
     private static List<SyncPdaReputationPacket.OfferSnapshot> offers = List.of();
     private static long nextRotationAt;
+    private static long boardRevision;
+    private static int refreshPrice = 10_000;
+    private static int roubles;
+    private static boolean refreshAllowed;
+    private static boolean refreshPending;
     private static final CopyOnWriteArrayList<Runnable> TASK_MAP_LISTENERS =
             new CopyOnWriteArrayList<>();
 
@@ -101,6 +107,33 @@ public final class PdaClient {
         return nextRotationAt;
     }
 
+    public static int refreshPrice() {
+        return refreshPrice;
+    }
+
+    public static int roubles() {
+        return roubles;
+    }
+
+    public static boolean refreshAllowed() {
+        return refreshAllowed && !RaidHudClient.snapshot().active();
+    }
+
+    public static boolean canRefreshOffers() {
+        return refreshAllowed() && !refreshPending && roubles >= refreshPrice;
+    }
+
+    public static void requestBoardSync() {
+        ModNetworking.sendToServer(new PdaOfferBoardPacket(false, 0L, 0));
+    }
+
+    public static void requestRefreshOffers() {
+        if (canRefreshOffers()) {
+            refreshPending = true;
+            ModNetworking.sendToServer(new PdaOfferBoardPacket(true, boardRevision, refreshPrice));
+        }
+    }
+
     /** Reputation-scaled money preview for one offer at the current reputation. */
     public static int predictedMoney(SyncPdaReputationPacket.OfferSnapshot offer) {
         if (offer == null) {
@@ -131,7 +164,8 @@ public final class PdaClient {
     public static void acceptSync(int[] values, List<String> completed,
                                   List<SyncPdaReputationPacket.TaskSnapshot> nextActiveTasks,
                                   List<SyncPdaReputationPacket.OfferSnapshot> nextOffers,
-                                  long nextRotation) {
+                                  long nextRotation, long nextBoardRevision,
+                                  int nextRefreshPrice, int nextRoubles, boolean nextRefreshAllowed) {
         List<SyncPdaReputationPacket.TaskSnapshot> nextTaskStates = nextActiveTasks == null
                 ? List.of() : List.copyOf(nextActiveTasks);
         boolean taskMapChanged = !sameTaskMap(nextTaskStates, activeTasks);
@@ -142,6 +176,11 @@ public final class PdaClient {
         activeTasks = nextTaskStates;
         offers = nextOffers == null ? List.of() : List.copyOf(nextOffers);
         nextRotationAt = nextRotation;
+        boardRevision = nextBoardRevision;
+        refreshPrice = nextRefreshPrice;
+        roubles = nextRoubles;
+        refreshAllowed = nextRefreshAllowed;
+        refreshPending = false;
         if (taskMapChanged) {
             for (Runnable listener : TASK_MAP_LISTENERS) {
                 listener.run();
@@ -173,7 +212,8 @@ public final class PdaClient {
                     || left.targetX() != right.targetX()
                     || left.targetY() != right.targetY()
                     || left.targetZ() != right.targetZ()
-                    || left.targetRadius() != right.targetRadius()) {
+                    || left.targetRadius() != right.targetRadius()
+                    || !left.points().equals(right.points())) {
                 return false;
             }
         }

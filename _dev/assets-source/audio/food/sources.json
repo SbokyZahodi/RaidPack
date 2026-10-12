@@ -1,0 +1,33 @@
+{
+  "archive": "Audio_Expansion.8.7z",
+  "pack": "Audio Expansion",
+  "path": "Audio Expansion/Selections/Miscellaneous/ItemUsage/gamedata/sounds/interface/item_usage/",
+  "usage": "Same private-project usage as existing Audio Expansion samples; not a separately redistributed asset pack.",
+  "processing": "prepare_food_audio.py: mono 44.1 kHz Vorbis, short fade in, stew and energy faded to the in-game use length.",
+  "originals": [
+    {
+      "file": "mfs_use_bread.ogg",
+      "sha256": "d89bbe5e1e0687899e6f98cee2a18589f1f0b4e8d7c981ac3b3fb1a8fc78b368",
+      "runtime": "food/bread.ogg",
+      "item": "minecraft:bread"
+    },
+    {
+      "file": "mfs_use_kolbasa.ogg",
+      "sha256": "bffc3452b3bb35f8fa52e66f63a6d5b02ac37bbdabc614fc3011e0a1b65609d4",
+      "runtime": "food/sausage.ogg",
+      "item": "minecraft:golden_carrot"
+    },
+    {
+      "file": "conserva_use.ogg",
+      "sha256": "7154c4f84a3d7a812553ee5d67ba720c24b1f58117a84d978c263214695ce53a",
+      "runtime": "food/stew.ogg",
+      "item": "minecraft:cooked_beef"
+    },
+    {
+      "file": "energy_drink.ogg",
+      "sha256": "7f14be5ccdac49f16c3eaa46c128891ffb97241bf22dbf72ade0d1097b152a6e",
+      "runtime": "food/energy.ogg",
+      "item": "minecraft:milk_bucket"
+    }
+  ]
+}

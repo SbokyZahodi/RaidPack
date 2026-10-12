@@ -15,11 +15,12 @@ import java.util.function.Supplier;
  * while the event runs, plus immediately on every phase change. The phase
  * travels as a string id so Core never imports the zone director.</p>
  */
-public record SyncBlowoutPacket(String phaseId, int secondsLeft, float intensity, boolean sheltered) {
+public record SyncBlowoutPacket(String phaseId, int secondsLeft, float intensity, float progress, boolean sheltered) {
     public static void encode(SyncBlowoutPacket packet, FriendlyByteBuf buffer) {
         buffer.writeUtf(packet.phaseId(), 16);
         buffer.writeVarInt(Math.max(0, packet.secondsLeft()));
         buffer.writeFloat(Math.max(0.0F, Math.min(1.0F, packet.intensity())));
+        buffer.writeFloat(Math.max(0.0F, Math.min(1.0F, packet.progress())));
         buffer.writeBoolean(packet.sheltered());
     }
 
@@ -27,8 +28,9 @@ public record SyncBlowoutPacket(String phaseId, int secondsLeft, float intensity
         String phaseId = buffer.readUtf(16);
         int secondsLeft = Math.max(0, buffer.readVarInt());
         float intensity = Math.max(0.0F, Math.min(1.0F, buffer.readFloat()));
+        float progress = Math.max(0.0F, Math.min(1.0F, buffer.readFloat()));
         boolean sheltered = buffer.readBoolean();
-        return new SyncBlowoutPacket(phaseId, secondsLeft, intensity, sheltered);
+        return new SyncBlowoutPacket(phaseId, secondsLeft, intensity, progress, sheltered);
     }
 
     public static void handle(SyncBlowoutPacket packet,

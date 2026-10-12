@@ -1,4 +1,13 @@
 {
+  "medical_tablets_handle": {
+    "sounds": ["examplemod:medical/tablets_handle"]
+  },
+  "medical_tablets_pop": {
+    "sounds": ["examplemod:medical/tablets_pop"]
+  },
+  "medical_tablets_swallow": {
+    "sounds": ["examplemod:medical/tablets_swallow"]
+  },
   "geiger_click": {
     "sounds": [
       "examplemod:geiger/click_1",
@@ -8,10 +17,10 @@
   },
   "loot_search": {
     "sounds": [
-      "examplemod:search/cloth_1",
-      "examplemod:search/cloth_2",
-      "examplemod:search/cloth_3",
-      "examplemod:search/cloth_4"
+      "examplemod:search/rummage_1",
+      "examplemod:search/rummage_2",
+      "examplemod:search/rummage_3",
+      "examplemod:search/rummage_4"
     ]
   },
   "loot_found": {
@@ -22,67 +31,123 @@
   },
   "loot_skin": {
     "sounds": [
-      "examplemod:search/skin_1",
-      "examplemod:search/skin_2",
-      "examplemod:search/skin_3"
+      "examplemod:search/skin"
     ]
   },
   "notification_ping": {
     "sounds": [
-      "examplemod:notification/radio_ping_1",
-      "examplemod:notification/radio_ping_2"
+      "examplemod:notification/terminal_note"
+    ]
+  },
+  "notification_complete": {
+    "sounds": [
+      "examplemod:notification/task_resolved"
+    ]
+  },
+  "notification_item": {
+    "sounds": [
+      "examplemod:notification/item_received"
     ]
   },
   "anomaly_electra": {
-    "sounds": ["examplemod:anomalies/electra"]
+    "sounds": ["examplemod:anomalies/field/electra"]
   },
   "anomaly_electra_hit": {
-    "sounds": ["examplemod:anomalies/electra_hit"]
+    "sounds": [{"name": "examplemod:anomalies/impacts/electra_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/electra_2", "attenuation_distance": 28}]
   },
   "anomaly_kissel": {
-    "sounds": ["examplemod:anomalies/kissel"]
+    "sounds": ["examplemod:anomalies/field/kissel"]
   },
   "anomaly_kissel_hit": {
-    "sounds": ["examplemod:anomalies/kissel_hit"]
+    "sounds": [{"name": "examplemod:anomalies/impacts/kissel_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/kissel_2", "attenuation_distance": 28}]
+  },
+  "anomaly_carousel_hit": {
+    "sounds": [{"name": "examplemod:anomalies/impacts/carousel_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/carousel_2", "attenuation_distance": 28}]
   },
   "anomaly_carousel": {
-    "sounds": ["examplemod:anomalies/carousel"]
+    "sounds": ["examplemod:anomalies/field/carousel"]
   },
   "anomaly_carousel_bolt": {
     "sounds": ["examplemod:anomalies/carousel_bolt"]
   },
   "anomaly_trampoline": {
-    "sounds": ["examplemod:anomalies/trampoline"]
+    "sounds": ["examplemod:anomalies/field/trampoline"]
   },
   "anomaly_trampoline_hit": {
-    "sounds": ["examplemod:anomalies/trampoline_hit"]
+    "sounds": [{"name": "examplemod:anomalies/impacts/trampoline_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/trampoline_2", "attenuation_distance": 28}]
   },
   "anomaly_steam": {
-    "sounds": ["examplemod:anomalies/steam"]
+    "sounds": ["examplemod:anomalies/field/steam"]
   },
   "anomaly_steam_hit": {
-    "sounds": ["examplemod:anomalies/steam_hit"]
+    "sounds": [{"name": "examplemod:anomalies/impacts/steam_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/steam_2", "attenuation_distance": 28}]
+  },
+  "anomaly_funnel_hit": {
+    "sounds": [{"name": "examplemod:anomalies/impacts/funnel_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/funnel_2", "attenuation_distance": 28}]
   },
   "anomaly_funnel": {
-    "sounds": ["examplemod:anomalies/funnel_bolt"]
+    "sounds": ["examplemod:anomalies/field/funnel"]
   },
   "anomaly_blackhole": {
-    "sounds": ["examplemod:anomalies/blackhole"]
+    "sounds": ["examplemod:anomalies/field/blackhole"]
   },
   "anomaly_blackhole_active": {
-    "sounds": ["examplemod:anomalies/blackhole_active"]
+    "sounds": [{"name": "examplemod:anomalies/impacts/blackhole_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/blackhole_2", "attenuation_distance": 28}]
+  },
+  "anomaly_lighter_hit": {
+    "sounds": [{"name": "examplemod:anomalies/impacts/lighter_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/lighter_2", "attenuation_distance": 28}]
   },
   "anomaly_lighter": {
-    "sounds": ["examplemod:anomalies/lighter"]
+    "sounds": ["examplemod:anomalies/field/lighter"]
+  },
+  "zone_distant_roar": {
+    "sounds": [
+      "examplemod:zone/roar_1",
+      "examplemod:zone/roar_2",
+      "examplemod:zone/roar_3",
+      "examplemod:zone/roar_4",
+      "examplemod:zone/roar_5",
+      "examplemod:zone/roar_6",
+      "examplemod:zone/roar_7",
+      "examplemod:zone/roar_8",
+      "examplemod:zone/roar_9",
+      "examplemod:zone/roar_10",
+      "examplemod:zone/roar_11",
+      "examplemod:zone/roar_12"
+    ]
+  },
+  "zone_heartbeat": {
+    "sounds": ["examplemod:zone/heartbeat_1"]
   },
   "blowout_rumble": {
-    "sounds": ["examplemod:blowout/rumble"]
+    "sounds": [{"name": "examplemod:blowout/rumble", "stream": true}]
   },
   "blowout_strike": {
-    "sounds": ["examplemod:blowout/strike"]
+    "sounds": ["examplemod:blowout/strike_1", "examplemod:blowout/strike_2", "examplemod:blowout/strike_3", "examplemod:blowout/wave_1", "examplemod:blowout/wave_2"]
+  },
+  "blowout_storm": {
+    "sounds": [{"name": "examplemod:blowout/storm", "stream": true}]
+  },
+  "blowout_crows": {
+    "sounds": ["examplemod:blowout/crow_1", "examplemod:blowout/crow_2", "examplemod:blowout/crow_3"]
+  },
+  "blowout_begin": {
+    "sounds": [{"name": "examplemod:blowout/begin", "stream": true}]
+  },
+  "blowout_wind": {
+    "sounds": [{"name": "examplemod:blowout/wind", "stream": true}]
+  },
+  "blowout_impact": {
+    "sounds": ["examplemod:blowout/impact"]
+  },
+  "blowout_outro": {
+    "sounds": [{"name": "examplemod:blowout/outro", "stream": true}]
   },
   "blowout_psy": {
     "sounds": ["examplemod:blowout/psy"]
+  },
+  "zone_combat_tension": {
+    "sounds": ["examplemod:zone/tension_1", "examplemod:zone/tension_2"]
   },
   "ui_backpack_open": {
     "sounds": ["examplemod:ui/backpack_open"]
@@ -147,14 +212,31 @@
     "sounds": ["examplemod:ui/coin"]
   },
   "combat_flesh_hit": {
-    "sounds": ["examplemod:combat/flesh_hit"]
+    "sounds": [
+      "examplemod:combat/body_1",
+      "examplemod:combat/body_2",
+      "examplemod:combat/body_3",
+      "examplemod:combat/body_4"
+    ]
   },
   "combat_mutant_hit": {
     "sounds": [
-      "examplemod:search/skin_1",
-      "examplemod:search/skin_2",
-      "examplemod:search/skin_3"
+      "examplemod:combat/mutant_1",
+      "examplemod:combat/mutant_2",
+      "examplemod:combat/mutant_3"
     ]
+  },
+  "food_bread": {
+    "sounds": ["examplemod:food/bread"]
+  },
+  "food_sausage": {
+    "sounds": ["examplemod:food/sausage"]
+  },
+  "food_stew": {
+    "sounds": ["examplemod:food/stew"]
+  },
+  "food_energy": {
+    "sounds": ["examplemod:food/energy"]
   },
   "combat_armor_hit": {
     "sounds": [

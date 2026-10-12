@@ -1,0 +1,77 @@
+{
+  "profile": "project-y-immersion-v1",
+  "minecraft": "1.20.1",
+  "loader": "forge",
+  "configuration": "defaults",
+  "files": [
+    {
+      "name": "Camera Overhaul",
+      "modId": "cameraoverhaul",
+      "version": "2.1.2-forge+mc.1.20-1.20.5",
+      "releaseType": "release",
+      "versionId": "Apl3bbtA",
+      "projectUrl": "https://modrinth.com/mod/cameraoverhaul/version/Apl3bbtA",
+      "path": "mods/CameraOverhaul-v2.1.2-forge-1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/m0oRwcZx/versions/Apl3bbtA/CameraOverhaul-v2.1.2-forge%2Bmc%5B1.20-1.20.5%5D.jar",
+      "sha512": "a4cfa6b09269fb2937498d46d4af1ed7f04e02be68250e37ffc5cf8c8635d34657922bae8e9a57409365b23e0dbb95e714071a4ccdd49010dbc39b1381a4f45b",
+      "note": "jar переименован при установке (оригинал содержит [1.20-1.20.5] в имени); требует Cloth Config API"
+    },
+    {
+      "name": "Cloth Config API",
+      "modId": "cloth-config",
+      "version": "11.1.136+forge",
+      "releaseType": "release",
+      "versionId": "t8TXrZvZ",
+      "projectUrl": "https://modrinth.com/mod/cloth-config/version/t8TXrZvZ",
+      "path": "mods/cloth-config-11.1.136-forge.jar",
+      "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/t8TXrZvZ/cloth-config-11.1.136-forge.jar",
+      "sha512": "137c4af99c53d77317cbfb1cc8c49fc2761708b49d1992f51fd846960df41dde3a83519c987e081508d4ed90c603566f3d5a6cb620ad9d85b8f4de59aa9115ef"
+    },
+    {
+      "name": "TCT Flashlight",
+      "modId": "flashlight",
+      "version": "5.0",
+      "releaseType": "release",
+      "versionId": "FkxtA6bu",
+      "projectUrl": "https://modrinth.com/mod/tctflashlight/version/FkxtA6bu",
+      "path": "mods/flashlight-5.0-forge-1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/E2PCVLL5/versions/FkxtA6bu/flashlight-5.0-forge-1.20.1.jar",
+      "sha512": "528443dfb242a625f8e2b6da3b8195ab47edc52606153e78d4de9842790168e4a24fc0830d45c759be0b2a6b13aaea6d81d02a754acc8d0ccb7be48002de5e45",
+      "note": "фонарь, налобный фонарь, динамический свет; требует TCT Core"
+    },
+    {
+      "name": "TCT Core",
+      "modId": "tctcore",
+      "version": "2.2",
+      "releaseType": "release",
+      "versionId": "rCkABXJz",
+      "projectUrl": "https://modrinth.com/mod/tct-core/version/rCkABXJz",
+      "path": "mods/tctcore-2.3-forge-1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/MlsBPB9a/versions/rCkABXJz/tctcore-2.3-forge-1.20.1.jar",
+      "sha512": "8ea392618ef54221d9273ee62d521d750f635cff7a1ed337f9dfa327099bf692fe368a795c9e2285faba325b0431ca0a5cde2afee7cd30f083f0dbe5f061c570",
+      "note": "номер версии Modrinth 2.2, файл jar помечен автором как 2.3"
+    },
+    {
+      "name": "Falling Leaves",
+      "modId": "fallingleaves",
+      "version": "1.20.1-2.1.2",
+      "releaseType": "release",
+      "versionId": "j5eND1ZA",
+      "projectUrl": "https://modrinth.com/mod/fallingleavesforge/version/j5eND1ZA",
+      "path": "mods/fallingleaves-1.20.1-2.1.2.jar",
+      "url": "https://cdn.modrinth.com/data/2JAUNCL4/versions/j5eND1ZA/fallingleaves-1.20.1-2.1.2.jar",
+      "sha512": "462eda39b0ae6ec6c40f8c538e30a0acf343ccb0d45eb188c77ad1410cab09b607eb9e0f7b791411aca1e6224415485ee635d5b0f83647aecbf1642bdb7b29cd"
+    },
+    {
+      "name": "Particle Rain",
+      "modId": "particlerain",
+      "version": "v4.0.1+1.20.1-forge",
+      "releaseType": "release",
+      "versionId": "tZ7ivj6D",
+      "projectUrl": "https://modrinth.com/mod/particlerain/version/tZ7ivj6D",
+      "path": "mods/particlerain-4.0.1+1.20.1-forge.jar",
+      "url": "https://cdn.modrinth.com/data/nrikgvxm/versions/tZ7ivj6D/particlerain-4.0.1%2B1.20.1-forge.jar",
+      "sha512": "3b1b7bf224873eac11fa3a5b3b45d948bd255eb6603ed18fe57d058d35c05c640ce85cffe36ac7123d755f5f3044fe0773bae60f12f0a897fcec155a6cbc5f235"
+    }
+  ]
+}

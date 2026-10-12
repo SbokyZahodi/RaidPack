@@ -1,0 +1,11 @@
+{
+  "vertex": "examplemod:hud_fullscreen",
+  "fragment": "examplemod:hud_contamination",
+  "attributes": ["Position"],
+  "samplers": [{"name": "Sampler0"}],
+  "uniforms": [
+    {"name": "OutSize", "type": "float", "count": 2, "values": [1.0, 1.0]},
+    {"name": "EffectTime", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "Contamination", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0]}
+  ]
+}

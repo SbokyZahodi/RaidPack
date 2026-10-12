@@ -1,5 +1,6 @@
 package com.example.examplemod.blowout;
 
+import com.example.examplemod.content.ArtefactCatalog;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -59,6 +60,37 @@ public final class ArtefactDropTableTest {
             }
         }
         check(commons > rares * 10, "electra commons dominate the rare splash");
+
+        // Price order must hold in every source, including the former jackpot-only pools.
+        for (String type : new String[]{"electra", "kissel", "carousel", "trampoline",
+                "steam", "funnel", "lighter", "blackhole", "unknown"}) {
+            var pool = ArtefactDropTable.poolFor(type);
+            for (var cheaper : pool) {
+                check(cheaper.weight() > 0, "every artefact remains obtainable");
+                for (var dearer : pool) {
+                    if (ArtefactCatalog.entry(cheaper.artefactId()).price()
+                            < ArtefactCatalog.entry(dearer.artefactId()).price()) {
+                        check(cheaper.weight() > dearer.weight(), type + ": cheaper artefact has more tickets");
+                    }
+                }
+            }
+            random = new Random(91L);
+            int cheapRolls = 0;
+            int expensiveRolls = 0;
+            var allowedIds = new HashSet<String>();
+            pool.forEach(drop -> allowedIds.add(drop.artefactId()));
+            for (int index = 0; index < 20_000; index++) {
+                String id = ArtefactDropTable.rollArtefactId(random, type);
+                check(allowedIds.contains(id), type + ": roll stays in thematic pool");
+                var tier = ArtefactCatalog.entry(id).tier();
+                if (tier == ArtefactCatalog.Tier.RARE || tier == ArtefactCatalog.Tier.EPIC) {
+                    expensiveRolls++;
+                } else {
+                    cheapRolls++;
+                }
+            }
+            check(cheapRolls > expensiveRolls * 10, type + ": cheap finds dominate expensive jackpots");
+        }
 
         // Agreed schedule: 10% start, 2.5% base decaying linearly to zero.
         check(Math.abs(ArtefactDropTable.DEFAULT_INITIAL_CHANCE - 0.10D) < 1e-9, "P0 is 10%");

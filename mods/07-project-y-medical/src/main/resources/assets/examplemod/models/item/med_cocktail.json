@@ -3,19 +3,19 @@
   "display": {
     "gui": {
       "rotation": [
-        0,
-        0,
-        25
+        12,
+        -10,
+        40
       ],
       "translation": [
-        -1,
+        0,
         0,
         0
       ],
       "scale": [
-        0.9,
-        0.9,
-        0.9
+        0.95,
+        0.95,
+        0.95
       ]
     },
     "ground": {
@@ -112,94 +112,771 @@
     }
   },
   "textures": {
-    "particle": "examplemod:item/med_cocktail_metal",
-    "metal": "examplemod:item/med_cocktail_metal",
-    "glass": "examplemod:item/med_cocktail_glass",
-    "liquid": "examplemod:item/med_cocktail_liquid"
+    "shell": "examplemod:item/med_cocktail_shell",
+    "grip": "examplemod:item/med_cocktail_grip",
+    "needle": "examplemod:item/med_cocktail_needle",
+    "chamber": "examplemod:item/med_cocktail_chamber",
+    "label": "examplemod:item/med_cocktail_label",
+    "particle": "examplemod:item/med_cocktail_shell"
   },
   "elements": [
     {
-      "from": [0, 7.75, 7.75],
-      "to": [5.2, 8.25, 8.25],
+      "name": "needle",
+      "from": [
+        0.1,
+        7.86,
+        7.86
+      ],
+      "to": [
+        3.65,
+        8.14,
+        8.14
+      ],
       "faces": {
-        "down": { "texture": "#metal" },
-        "up": { "texture": "#metal" },
-        "north": { "texture": "#metal" },
-        "south": { "texture": "#metal" },
-        "west": { "texture": "#metal" },
-        "east": { "texture": "#metal" }
+        "down": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
       }
     },
     {
-      "from": [5.0, 7.2, 7.2],
-      "to": [6.5, 8.8, 8.8],
+      "name": "needle_hub",
+      "from": [
+        3.65,
+        7.4,
+        7.4
+      ],
+      "to": [
+        4.85,
+        8.6,
+        8.6
+      ],
       "faces": {
-        "down": { "texture": "#metal" },
-        "up": { "texture": "#metal" },
-        "north": { "texture": "#metal" },
-        "south": { "texture": "#metal" },
-        "west": { "texture": "#metal" },
-        "east": { "texture": "#metal" }
+        "down": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
       }
     },
     {
-      "from": [7.0, 6.9, 6.9],
-      "to": [13.6, 9.1, 9.1],
+      "name": "front_collar",
+      "from": [
+        4.85,
+        6.6,
+        6.6
+      ],
+      "to": [
+        5.45,
+        9.4,
+        9.4
+      ],
       "faces": {
-        "down": { "texture": "#liquid" },
-        "up": { "texture": "#liquid" },
-        "north": { "texture": "#liquid" },
-        "south": { "texture": "#liquid" },
-        "west": { "texture": "#glass" },
-        "east": { "texture": "#glass" }
+        "down": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
       }
     },
     {
-      "from": [6.8, 7.2, 7.2],
-      "to": [7.2, 8.8, 8.8],
+      "name": "barrel",
+      "from": [
+        5.45,
+        6.4,
+        6.6
+      ],
+      "to": [
+        12.05,
+        9.6,
+        9.4
+      ],
       "faces": {
-        "down": { "texture": "#glass" },
-        "up": { "texture": "#glass" },
-        "north": { "texture": "#glass" },
-        "south": { "texture": "#glass" },
-        "west": { "texture": "#glass" },
-        "east": { "texture": "#glass" }
+        "down": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
       }
     },
     {
-      "from": [13.6, 7.2, 7.2],
-      "to": [14.0, 8.8, 8.8],
+      "name": "front_window",
+      "from": [
+        5.7,
+        6.82,
+        6.57
+      ],
+      "to": [
+        9.8,
+        9.18,
+        6.6
+      ],
       "faces": {
-        "down": { "texture": "#metal" },
-        "up": { "texture": "#metal" },
-        "north": { "texture": "#metal" },
-        "south": { "texture": "#metal" },
-        "west": { "texture": "#metal" },
-        "east": { "texture": "#metal" }
+        "down": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
       }
     },
     {
-      "from": [15.2, 7.6, 7.6],
-      "to": [16.0, 8.4, 8.4],
+      "name": "rear_window",
+      "from": [
+        5.7,
+        6.82,
+        9.4
+      ],
+      "to": [
+        9.8,
+        9.18,
+        9.43
+      ],
       "faces": {
-        "down": { "texture": "#metal" },
-        "up": { "texture": "#metal" },
-        "north": { "texture": "#metal" },
-        "south": { "texture": "#metal" },
-        "west": { "texture": "#metal" },
-        "east": { "texture": "#metal" }
+        "down": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#chamber",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
       }
     },
     {
-      "from": [14.0, 6.9, 6.9],
-      "to": [15.2, 9.1, 9.1],
+      "name": "medical_label",
+      "from": [
+        10,
+        6.4,
+        6.55
+      ],
+      "to": [
+        12.05,
+        9.6,
+        9.45
+      ],
       "faces": {
-        "down": { "texture": "#metal" },
-        "up": { "texture": "#metal" },
-        "north": { "texture": "#metal" },
-        "south": { "texture": "#metal" },
-        "west": { "texture": "#metal" },
-        "east": { "texture": "#metal" }
+        "down": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#label",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#label",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "finger_flange",
+      "from": [
+        12.05,
+        5.8,
+        6.3
+      ],
+      "to": [
+        12.6,
+        10.2,
+        9.7
+      ],
+      "faces": {
+        "down": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "plunger",
+      "from": [
+        12.6,
+        7.6,
+        7.6
+      ],
+      "to": [
+        15.1,
+        8.4,
+        8.4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#needle",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "thumb_pad",
+      "from": [
+        15.1,
+        6.65,
+        6.65
+      ],
+      "to": [
+        15.7,
+        9.35,
+        9.35
+      ],
+      "faces": {
+        "down": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#shell",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "thumb_grip",
+      "from": [
+        15.7,
+        6.85,
+        6.85
+      ],
+      "to": [
+        16,
+        9.15,
+        9.15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#grip",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
       }
     }
   ]

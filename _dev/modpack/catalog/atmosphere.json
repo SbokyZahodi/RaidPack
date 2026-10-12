@@ -1,0 +1,36 @@
+{
+  "profile": "project-y-bleak-realistic-v1",
+  "minecraft": "1.20.1",
+  "loader": "forge",
+  "files": [
+    {
+      "name": "AmbientSounds",
+      "version": "6.3.8",
+      "path": "mods/AmbientSounds_FORGE_v6.3.8_mc1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/fM515JnW/versions/AuLdtrBY/AmbientSounds_FORGE_v6.3.8_mc1.20.1.jar",
+      "sha512": "150acb106bcb5cb7c74ede40f92cd7f597cc5f735104633b9a068179b05f5488d844af00fde98195a9cb8091f8055011a65126a67d96a8a2af95515a4ae42e55"
+    },
+    {
+      "name": "CreativeCore",
+      "version": "2.12.40",
+      "path": "mods/CreativeCore_FORGE_v2.12.40_mc1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/OsZiaDHq/versions/ChKayKur/CreativeCore_FORGE_v2.12.40_mc1.20.1.jar",
+      "sha512": "c883749ebe3825694c9d7aad6f406ca6c30de70ca7621cbafb7ebbfaa54766db065b5abd66f42827abca19b25983b2884c425934f6d04d629dc9fa731fe9aa0c"
+    },
+    {
+      "name": "Sound Physics Remastered",
+      "version": "forge-1.20.1-1.5.1",
+      "releaseType": "alpha",
+      "path": "mods/sound-physics-remastered-forge-1.20.1-1.5.1.jar",
+      "url": "https://cdn.modrinth.com/data/qyVF9oeo/versions/x0sJ9PeR/sound-physics-remastered-forge-1.20.1-1.5.1.jar",
+      "sha512": "5509a7b51ec1d57aae2af0a0200bda474539fcfe28303f3ff0158ba95b8e7a88ae023d8a9bd97d4626a6a8ce809506e19cdcb05b76e8be5bf8a0450c5d6a46b1"
+    },
+    {
+      "name": "Hysteria Shaders",
+      "version": "1.2.1",
+      "path": "shaderpacks/Hysteria-Shaders-Universal-v1.2.1.zip",
+      "url": "https://cdn.modrinth.com/data/iHC8BZn4/versions/u7oNAXa5/Hysteria-Shaders-Universal-v1.2.1.zip",
+      "sha512": "5781ce1d502f1d34325160e8fae511ec64322b6fcdb209c16a2e29a7f76fc38a21c276aeaedb85e593b331f7588847148a118f803c5343eca06863ce8de27a4d"
+    }
+  ]
+}

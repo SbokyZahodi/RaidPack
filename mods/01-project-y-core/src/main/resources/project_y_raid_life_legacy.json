@@ -1,0 +1,1245 @@
+[
+  {
+    "schemaVersion": 2,
+    "dimension": "minecraft:overworld",
+    "maxActive": 16,
+    "maxGroupsPerTick": 2,
+    "activationRadius": 112,
+    "releaseRadius": 288,
+    "spawnMinDistance": 128,
+    "poiHoldSeconds": 120,
+    "pois": [
+      "poi_01",
+      "poi_02",
+      "poi_03",
+      "poi_04",
+      "poi_05",
+      "poi_06",
+      "poi_07",
+      "poi_08",
+      "poi_09",
+      "poi_10",
+      "poi_11",
+      "poi_12",
+      "poi_13",
+      "poi_14"
+    ],
+    "groups": [
+      {
+        "id": "squad_alpha",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3
+      },
+      {
+        "id": "squad_bravo",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3
+      },
+      {
+        "id": "squad_charlie",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2
+      },
+      {
+        "id": "pack_dogs",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 3
+      },
+      {
+        "id": "pack_flesh",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2
+      }
+    ]
+  },
+  {
+    "schemaVersion": 2,
+    "dimension": "minecraft:overworld",
+    "maxActive": 64,
+    "maxGroupsPerTick": 2,
+    "activationRadius": 112,
+    "releaseRadius": 288,
+    "spawnMinDistance": 128,
+    "poiHoldSeconds": 120,
+    "pois": [
+      "poi_01",
+      "poi_02",
+      "poi_03",
+      "poi_04",
+      "poi_05",
+      "poi_06",
+      "poi_07",
+      "poi_08",
+      "poi_09",
+      "poi_10",
+      "poi_11",
+      "poi_12",
+      "poi_13",
+      "poi_14"
+    ],
+    "groups": [
+      {
+        "id": "squad_alpha",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3
+      },
+      {
+        "id": "squad_bravo",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3
+      },
+      {
+        "id": "squad_charlie",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2
+      },
+      {
+        "id": "pack_dogs",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "pack_flesh",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "pack_cats",
+        "template": "mutant_cat",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.13,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "pack_pseudodogs",
+        "template": "mutant_pseudodog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.14,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "pack_tushkans",
+        "template": "mutant_tushkan",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.16,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "lone_pseudogigant",
+        "template": "mutant_pseudogigant",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.05,
+        "size": 1
+      },
+      {
+        "id": "lone_chimera",
+        "template": "mutant_chimera",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.07,
+        "size": 1
+      }
+    ]
+  },
+  {
+    "schemaVersion": 2,
+    "dimension": "minecraft:overworld",
+    "maxActive": 64,
+    "maxGroupsPerTick": 2,
+    "activationRadius": 112,
+    "releaseRadius": 288,
+    "spawnMinDistance": 128,
+    "poiHoldSeconds": 120,
+    "pois": [
+      "poi_01",
+      "poi_02",
+      "poi_03",
+      "poi_04",
+      "poi_05",
+      "poi_06",
+      "poi_07",
+      "poi_08",
+      "poi_09",
+      "poi_10",
+      "poi_11",
+      "poi_12",
+      "poi_13",
+      "poi_14"
+    ],
+    "groups": [
+      {
+        "id": "squad_alpha",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3
+      },
+      {
+        "id": "squad_bravo",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3
+      },
+      {
+        "id": "squad_charlie",
+        "template": "project_y_raid",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2
+      },
+      {
+        "id": "pack_dogs",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "pack_flesh",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "pack_cats",
+        "template": "mutant_cat",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.13,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "pack_pseudodogs",
+        "template": "mutant_pseudodog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.14,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "pack_tushkans",
+        "template": "mutant_tushkan",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.16,
+        "sizeMin": 3,
+        "sizeMax": 8
+      },
+      {
+        "id": "lone_pseudogigant",
+        "template": "mutant_pseudogigant",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.05,
+        "spawnChance": 5,
+        "size": 1
+      },
+      {
+        "id": "lone_chimera",
+        "template": "mutant_chimera",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.07,
+        "spawnChance": 5,
+        "size": 1
+      }
+    ]
+  },
+  {
+    "schemaVersion": 2,
+    "dimension": "minecraft:overworld",
+    "maxActive": 64,
+    "maxGroupsPerTick": 4,
+    "activationRadius": 192,
+    "releaseRadius": 288,
+    "spawnMinDistance": 128,
+    "poiHoldSeconds": 120,
+    "pois": [
+      "poi_01",
+      "poi_02",
+      "poi_03",
+      "poi_04",
+      "poi_05",
+      "poi_06",
+      "poi_07",
+      "poi_08",
+      "poi_09",
+      "poi_10",
+      "poi_11",
+      "poi_12",
+      "poi_13",
+      "poi_14"
+    ],
+    "questLoadoutPool": "agroprom_quest",
+    "loadoutPools": {
+      "agroprom_t1": [
+        {
+          "template": "project_y_novice",
+          "weight": 57
+        },
+        {
+          "template": "project_y_novice_armored",
+          "weight": 10
+        },
+        {
+          "template": "project_y_skilled_light",
+          "weight": 25
+        },
+        {
+          "template": "project_y_skilled",
+          "weight": 5
+        },
+        {
+          "template": "project_y_veteran_light",
+          "weight": 2,
+          "quota": "agroprom_rifles",
+          "maxPerRaid": 2
+        },
+        {
+          "template": "project_y_veteran",
+          "weight": 1,
+          "quota": "agroprom_rifles",
+          "maxPerRaid": 2
+        }
+      ],
+      "agroprom_nii": [
+        {
+          "template": "project_y_novice",
+          "weight": 50
+        },
+        {
+          "template": "project_y_novice_armored",
+          "weight": 10
+        },
+        {
+          "template": "project_y_skilled_light",
+          "weight": 25
+        },
+        {
+          "template": "project_y_skilled",
+          "weight": 5
+        },
+        {
+          "template": "project_y_veteran_light",
+          "weight": 7,
+          "quota": "agroprom_rifles",
+          "maxPerRaid": 2
+        },
+        {
+          "template": "project_y_veteran",
+          "weight": 3,
+          "quota": "agroprom_rifles",
+          "maxPerRaid": 2
+        }
+      ],
+      "agroprom_quest": [
+        {
+          "template": "project_y_novice",
+          "weight": 55
+        },
+        {
+          "template": "project_y_novice_armored",
+          "weight": 10
+        },
+        {
+          "template": "project_y_skilled_light",
+          "weight": 25
+        },
+        {
+          "template": "project_y_skilled",
+          "weight": 10
+        }
+      ]
+    },
+    "groups": [
+      {
+        "id": "squad_alpha",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_04",
+            "offsetX": 20,
+            "offsetZ": 0
+          },
+          {
+            "id": "poi_04",
+            "offsetX": 35,
+            "offsetZ": -10
+          }
+        ],
+        "spawnRadius": 22,
+        "holdSeconds": 240,
+        "loadoutPool": "agroprom_nii"
+      },
+      {
+        "id": "squad_bravo",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_05",
+            "offsetX": 22,
+            "offsetZ": 27
+          },
+          {
+            "id": "poi_05",
+            "offsetX": 29,
+            "offsetZ": 2
+          }
+        ],
+        "spawnRadius": 24,
+        "holdSeconds": 240,
+        "loadoutPool": "agroprom_nii"
+      },
+      {
+        "id": "squad_charlie",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": 26,
+            "offsetZ": 2
+          },
+          {
+            "id": "poi_01",
+            "offsetX": 26,
+            "offsetZ": 27
+          }
+        ],
+        "spawnRadius": 22,
+        "holdSeconds": 240,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "squad_delta",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          "poi_07",
+          {
+            "id": "poi_07",
+            "offsetX": 22,
+            "offsetZ": -12
+          }
+        ],
+        "spawnRadius": 28,
+        "holdSeconds": 180,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "patrol_farm",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2,
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": -7,
+            "offsetZ": 44
+          },
+          {
+            "id": "poi_01",
+            "offsetX": -7,
+            "offsetZ": 75
+          }
+        ],
+        "spawnRadius": 32,
+        "holdSeconds": 45,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "patrol_nii",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2,
+        "pois": [
+          {
+            "id": "poi_04",
+            "offsetX": 25,
+            "offsetZ": 60
+          },
+          {
+            "id": "poi_05",
+            "offsetX": -15,
+            "offsetZ": 50
+          }
+        ],
+        "spawnRadius": 28,
+        "holdSeconds": 45,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "patrol_road",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2,
+        "pois": [
+          {
+            "id": "poi_07",
+            "offsetX": 10,
+            "offsetZ": 55
+          },
+          {
+            "id": "poi_12",
+            "offsetX": -80,
+            "offsetZ": -20
+          }
+        ],
+        "spawnRadius": 48,
+        "holdSeconds": 45,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "patrol_south",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2,
+        "pois": [
+          "poi_13",
+          "poi_14"
+        ],
+        "spawnRadius": 48,
+        "holdSeconds": 60,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "lone_scrap",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 1,
+        "pois": [
+          {
+            "id": "poi_12",
+            "offsetX": -15,
+            "offsetZ": -10
+          }
+        ],
+        "spawnRadius": 40,
+        "holdSeconds": 150,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "lone_west",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 1,
+        "pois": [
+          "poi_09",
+          {
+            "id": "poi_09",
+            "offsetX": -20,
+            "offsetZ": -25
+          }
+        ],
+        "spawnRadius": 32,
+        "holdSeconds": 150,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "pack_dogs",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 4,
+        "pois": [
+          "poi_12",
+          {
+            "id": "poi_12",
+            "offsetX": 30,
+            "offsetZ": 20
+          }
+        ],
+        "spawnRadius": 64,
+        "holdSeconds": 90
+      },
+      {
+        "id": "pack_dogs_farm",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 4,
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": 40,
+            "offsetZ": 110
+          },
+          {
+            "id": "poi_01",
+            "offsetX": 70,
+            "offsetZ": 120
+          }
+        ],
+        "spawnRadius": 48,
+        "holdSeconds": 90
+      },
+      {
+        "id": "pack_dogs_east",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 4,
+        "pois": [
+          "poi_11",
+          {
+            "id": "poi_11",
+            "offsetX": -35,
+            "offsetZ": -15
+          }
+        ],
+        "spawnRadius": 64,
+        "holdSeconds": 90
+      },
+      {
+        "id": "pack_tushkans",
+        "template": "mutant_tushkan",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.16,
+        "size": 5,
+        "pois": [
+          {
+            "id": "poi_12",
+            "offsetX": 50,
+            "offsetZ": 0
+          },
+          {
+            "id": "poi_12",
+            "offsetX": 55,
+            "offsetZ": -30
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120
+      },
+      {
+        "id": "pack_tushkans_farm",
+        "template": "mutant_tushkan",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.16,
+        "size": 5,
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": -7,
+            "offsetZ": 55
+          },
+          {
+            "id": "poi_01",
+            "offsetX": 26,
+            "offsetZ": 50
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120
+      },
+      {
+        "id": "pack_flesh",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          "poi_06",
+          {
+            "id": "poi_06",
+            "offsetX": 40,
+            "offsetZ": 30
+          }
+        ],
+        "spawnRadius": 64,
+        "holdSeconds": 180
+      },
+      {
+        "id": "pack_flesh_south",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_13",
+            "offsetX": 45,
+            "offsetZ": 0
+          },
+          {
+            "id": "poi_14",
+            "offsetX": 45,
+            "offsetZ": 0
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 180
+      },
+      {
+        "id": "pack_cats",
+        "template": "mutant_cat",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.13,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_10",
+            "offsetX": 0,
+            "offsetZ": -20
+          },
+          {
+            "id": "poi_09",
+            "offsetX": -35,
+            "offsetZ": -10
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120
+      },
+      {
+        "id": "pack_cats_north",
+        "template": "mutant_cat",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.13,
+        "size": 3,
+        "pois": [
+          "poi_02",
+          {
+            "id": "poi_02",
+            "offsetX": 60,
+            "offsetZ": 0
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120
+      }
+    ]
+  },
+  {
+    "schemaVersion": 2,
+    "dimension": "minecraft:overworld",
+    "maxActive": 64,
+    "maxGroupsPerTick": 4,
+    "activationRadius": 192,
+    "releaseRadius": 288,
+    "spawnMinDistance": 128,
+    "poiHoldSeconds": 120,
+    "pois": [
+      "poi_01",
+      "poi_02",
+      "poi_03",
+      "poi_04",
+      "poi_05",
+      "poi_06",
+      "poi_07",
+      "poi_08",
+      "poi_09",
+      "poi_10",
+      "poi_11",
+      "poi_12",
+      "poi_13",
+      "poi_14"
+    ],
+    "questLoadoutPool": "agroprom_quest",
+    "loadoutPools": {
+      "agroprom_t1": [
+        {
+          "template": "project_y_novice",
+          "weight": 57
+        },
+        {
+          "template": "project_y_novice_armored",
+          "weight": 10
+        },
+        {
+          "template": "project_y_skilled_light",
+          "weight": 25
+        },
+        {
+          "template": "project_y_skilled",
+          "weight": 5
+        },
+        {
+          "template": "project_y_veteran_light",
+          "weight": 2,
+          "quota": "agroprom_rifles",
+          "maxPerRaid": 2
+        },
+        {
+          "template": "project_y_veteran",
+          "weight": 1,
+          "quota": "agroprom_rifles",
+          "maxPerRaid": 2
+        }
+      ],
+      "agroprom_nii": [
+        {
+          "template": "project_y_novice",
+          "weight": 50
+        },
+        {
+          "template": "project_y_novice_armored",
+          "weight": 10
+        },
+        {
+          "template": "project_y_skilled_light",
+          "weight": 25
+        },
+        {
+          "template": "project_y_skilled",
+          "weight": 5
+        },
+        {
+          "template": "project_y_veteran_light",
+          "weight": 7,
+          "quota": "agroprom_rifles",
+          "maxPerRaid": 2
+        },
+        {
+          "template": "project_y_veteran",
+          "weight": 3,
+          "quota": "agroprom_rifles",
+          "maxPerRaid": 2
+        }
+      ],
+      "agroprom_quest": [
+        {
+          "template": "project_y_novice",
+          "weight": 55
+        },
+        {
+          "template": "project_y_novice_armored",
+          "weight": 10
+        },
+        {
+          "template": "project_y_skilled_light",
+          "weight": 25
+        },
+        {
+          "template": "project_y_skilled",
+          "weight": 10
+        }
+      ]
+    },
+    "groups": [
+      {
+        "id": "squad_alpha",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_04",
+            "offsetX": 20,
+            "offsetZ": 0
+          },
+          {
+            "id": "poi_04",
+            "offsetX": 35,
+            "offsetZ": -10
+          }
+        ],
+        "spawnRadius": 22,
+        "holdSeconds": 240,
+        "loadoutPool": "agroprom_nii"
+      },
+      {
+        "id": "squad_bravo",
+        "faction": "bandit",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_05",
+            "offsetX": 22,
+            "offsetZ": 27
+          },
+          {
+            "id": "poi_05",
+            "offsetX": 29,
+            "offsetZ": 2
+          }
+        ],
+        "spawnRadius": 24,
+        "holdSeconds": 240,
+        "loadoutPool": "agroprom_nii"
+      },
+      {
+        "id": "squad_charlie",
+        "faction": "military",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": 26,
+            "offsetZ": 2
+          },
+          {
+            "id": "poi_01",
+            "offsetX": 26,
+            "offsetZ": 27
+          }
+        ],
+        "spawnRadius": 22,
+        "holdSeconds": 240,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "squad_delta",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          "poi_07",
+          {
+            "id": "poi_07",
+            "offsetX": 22,
+            "offsetZ": -12
+          }
+        ],
+        "spawnRadius": 28,
+        "holdSeconds": 180,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "patrol_farm",
+        "faction": "bandit",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2,
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": -7,
+            "offsetZ": 44
+          },
+          {
+            "id": "poi_01",
+            "offsetX": -7,
+            "offsetZ": 75
+          }
+        ],
+        "spawnRadius": 32,
+        "holdSeconds": 45,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "patrol_nii",
+        "faction": "military",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2,
+        "pois": [
+          {
+            "id": "poi_04",
+            "offsetX": 25,
+            "offsetZ": 60
+          },
+          {
+            "id": "poi_05",
+            "offsetX": -15,
+            "offsetZ": 50
+          }
+        ],
+        "spawnRadius": 28,
+        "holdSeconds": 45,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "patrol_road",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2,
+        "pois": [
+          {
+            "id": "poi_07",
+            "offsetX": 10,
+            "offsetZ": 55
+          },
+          {
+            "id": "poi_12",
+            "offsetX": -80,
+            "offsetZ": -20
+          }
+        ],
+        "spawnRadius": 48,
+        "holdSeconds": 45,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "patrol_south",
+        "faction": "bandit",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 2,
+        "pois": [
+          "poi_13",
+          "poi_14"
+        ],
+        "spawnRadius": 48,
+        "holdSeconds": 60,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "lone_scrap",
+        "faction": "military",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 1,
+        "pois": [
+          {
+            "id": "poi_12",
+            "offsetX": -15,
+            "offsetZ": -10
+          }
+        ],
+        "spawnRadius": 40,
+        "holdSeconds": 150,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "lone_west",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 1,
+        "pois": [
+          "poi_09",
+          {
+            "id": "poi_09",
+            "offsetX": -20,
+            "offsetZ": -25
+          }
+        ],
+        "spawnRadius": 32,
+        "holdSeconds": 150,
+        "loadoutPool": "agroprom_t1"
+      },
+      {
+        "id": "pack_dogs",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 4,
+        "pois": [
+          "poi_12",
+          {
+            "id": "poi_12",
+            "offsetX": 30,
+            "offsetZ": 20
+          }
+        ],
+        "spawnRadius": 64,
+        "holdSeconds": 90
+      },
+      {
+        "id": "pack_dogs_farm",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 4,
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": 40,
+            "offsetZ": 110
+          },
+          {
+            "id": "poi_01",
+            "offsetX": 70,
+            "offsetZ": 120
+          }
+        ],
+        "spawnRadius": 48,
+        "holdSeconds": 90
+      },
+      {
+        "id": "pack_dogs_east",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 4,
+        "pois": [
+          "poi_11",
+          {
+            "id": "poi_11",
+            "offsetX": -35,
+            "offsetZ": -15
+          }
+        ],
+        "spawnRadius": 64,
+        "holdSeconds": 90
+      },
+      {
+        "id": "pack_tushkans",
+        "template": "mutant_tushkan",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.16,
+        "size": 5,
+        "pois": [
+          {
+            "id": "poi_12",
+            "offsetX": 50,
+            "offsetZ": 0
+          },
+          {
+            "id": "poi_12",
+            "offsetX": 55,
+            "offsetZ": -30
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120
+      },
+      {
+        "id": "pack_tushkans_farm",
+        "template": "mutant_tushkan",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.16,
+        "size": 5,
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": -7,
+            "offsetZ": 55
+          },
+          {
+            "id": "poi_01",
+            "offsetX": 26,
+            "offsetZ": 50
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120
+      },
+      {
+        "id": "pack_flesh",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          "poi_06",
+          {
+            "id": "poi_06",
+            "offsetX": 40,
+            "offsetZ": 30
+          }
+        ],
+        "spawnRadius": 64,
+        "holdSeconds": 180
+      },
+      {
+        "id": "pack_flesh_south",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_13",
+            "offsetX": 45,
+            "offsetZ": 0
+          },
+          {
+            "id": "poi_14",
+            "offsetX": 45,
+            "offsetZ": 0
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 180
+      },
+      {
+        "id": "pack_cats",
+        "template": "mutant_cat",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.13,
+        "size": 3,
+        "pois": [
+          {
+            "id": "poi_10",
+            "offsetX": 0,
+            "offsetZ": -20
+          },
+          {
+            "id": "poi_09",
+            "offsetX": -35,
+            "offsetZ": -10
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120
+      },
+      {
+        "id": "pack_cats_north",
+        "template": "mutant_cat",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.13,
+        "size": 3,
+        "pois": [
+          "poi_02",
+          {
+            "id": "poi_02",
+            "offsetX": 60,
+            "offsetZ": 0
+          }
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120
+      }
+    ]
+  }
+]

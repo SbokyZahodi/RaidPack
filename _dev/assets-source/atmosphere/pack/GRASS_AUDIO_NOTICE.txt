@@ -1,0 +1,14 @@
+Project Y grass footfalls
+
+Source: Hiking Boot Footsteps on Grass by Fission9
+https://freesound.org/people/Fission9/sounds/521587/
+License: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Six individual footfalls are cut from the public HQ MP3 preview supplied by
+Freesound, converted to mono Vorbis, lightly filtered and level-matched.
+Source SHA-256, cut positions and recording provenance are retained in:
+_dev/assets-source/audio/footsteps/grass-sources.json
+Rebuild: _dev/tools/prepare-grass-footsteps.py (Python 3 + ffmpeg)
+
+AmbientSounds LGPL/GPL notices apply to the wind derivatives separately.

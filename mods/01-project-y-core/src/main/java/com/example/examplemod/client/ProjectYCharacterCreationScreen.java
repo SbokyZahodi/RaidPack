@@ -32,7 +32,7 @@ public final class ProjectYCharacterCreationScreen extends Screen {
     private final Screen parent;
     private EditBox nameEdit;
     private GlassButton createButton;
-    private String status = "КАРТА БУДЕТ СКОПИРОВАНА ИЗ STALCRAFT ZONE";
+    private String status = "";
     private boolean busy;
     private float layoutScale = 1.0F;
     private float originX;
@@ -75,7 +75,7 @@ public final class ProjectYCharacterCreationScreen extends Screen {
             return;
         }
         busy = true;
-        status = "КОПИРОВАНИЕ КАРТЫ... ЭТО МОЖЕТ ЗАНЯТЬ ВРЕМЯ";
+        status = "СОЗДАНИЕ ПЕРСОНАЖА...";
         updateCreateButton();
         ProjectYMapSnapshot.prepareAsync(minecraft, nameEdit.getValue()).whenComplete((prepared, error) ->
                 minecraft.execute(() -> {
@@ -120,13 +120,10 @@ public final class ProjectYCharacterCreationScreen extends Screen {
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
             GlassTheme.drawMenuPanel(modern, graphics, left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT);
             drawText(graphics, "СОЗДАНИЕ ПЕРСОНАЖА", left + 35, top + 30, TEXT, 18);
-            drawText(graphics, "ОДНА ЗОНА  //  ОТДЕЛЬНОЕ СОХРАНЕНИЕ ПРОГРЕССА", left + 36,
-                    top + 56, ACCENT, 8);
-            graphics.fill(left + 35, top + 73, left + PANEL_WIDTH - 35, top + 74, 0x333D4B45);
+            drawText(graphics, "Прогресс каждого персонажа сохраняется отдельно.", left + 36,
+                    top + 56, MUTED, 8);
             drawText(graphics, "ПОЗЫВНОЙ", left + 36, top + 93, MUTED, 8);
             drawText(graphics, status, left + 36, top + 237, busy ? ACCENT : DIM, 8);
-            drawText(graphics, "Снимок карты не включает игрока и его прогресс.", left + 36,
-                    top + 258, DIM, 8);
             super.render(graphics, (int) Math.round(designMouseX), (int) Math.round(designMouseY),
                     partialTick);
         } finally {

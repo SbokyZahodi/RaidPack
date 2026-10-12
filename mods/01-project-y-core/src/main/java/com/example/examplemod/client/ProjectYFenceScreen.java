@@ -79,7 +79,6 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private static final int COLOR_SHELL_BORDER = GlassTheme.SHELL_BORDER;
     private static final int COLOR_SHELL_SHADOW = GlassTheme.SHELL_SHADOW;
     private static final int COLOR_PANEL = GlassTheme.PANEL;
-    private static final int COLOR_LINE = GlassTheme.LINE;
     private static final int COLOR_CELL = GlassTheme.CELL;
     private static final int COLOR_CELL_BORDER = GlassTheme.CELL_BORDER;
     private static final int COLOR_CELL_HOVER = GlassTheme.CELL_HOVER;
@@ -148,7 +147,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                 }
                 GlassHoverCard.draw(graphics, modern, font,
                         GlassHoverCard.ofItem(hovered).withLeadingRows(extra),
-                        designMouseX, designMouseY, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM,
+                        designMouseX, designMouseY, SHELL_LEFT, PANEL_TOP, SHELL_RIGHT, FOOTER_LINE,
                         GlassHoverCard.AMBER, GlassHoverCard.AMBER_SOFT);
             } else {
                 Item hoveredPrice = priceItemAt(designMouseX, designMouseY);
@@ -160,7 +159,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                             GlassTheme.GOLD));
                     GlassHoverCard.draw(graphics, modern, font,
                             GlassHoverCard.ofItem(stack).withLeadingRows(extra),
-                            designMouseX, designMouseY, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM,
+                            designMouseX, designMouseY, SHELL_LEFT, PANEL_TOP, SHELL_RIGHT, FOOTER_LINE,
                             GlassHoverCard.AMBER, GlassHoverCard.AMBER_SOFT);
                 }
             }
@@ -287,16 +286,12 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private void drawShell(GuiGraphics graphics, ExtendedGuiGraphics modern) {
         GlassTheme.drawShell(modern, graphics, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM);
 
-        graphics.fill(SHELL_LEFT + 18, HEADER_LINE, SHELL_RIGHT - 18, HEADER_LINE + 1, COLOR_LINE);
-        graphics.fill(SHELL_LEFT + 18, FOOTER_LINE, SHELL_RIGHT - 18, FOOTER_LINE + 1, COLOR_LINE);
     }
 
     private void drawHeader(GuiGraphics graphics, ExtendedGuiGraphics modern,
                             double mouseX, double mouseY) {
         drawText(graphics, Component.translatable("fence.examplemod.title"),
-                SHELL_LEFT + 22, HEADER_TITLE_Y, COLOR_TEXT);
-        drawText(graphics, Component.translatable("fence.examplemod.subtitle"),
-                SHELL_LEFT + 22, HEADER_TITLE_Y + 16, COLOR_DIM);
+                SHELL_LEFT + 22, HEADER_TITLE_Y + 7, COLOR_TEXT);
 
         String money = formatRoubles(menu.getRoubles()) + " ₽";
         int moneyRight = closeButtonRect()[0] - 28;
@@ -390,8 +385,6 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                                double mouseX, double mouseY) {
         drawText(graphics, Component.translatable("fence.examplemod.price_list"),
                 BACK_PANEL_LEFT + 26, PRICE_HEADER_TOP, COLOR_MUTED);
-        graphics.fill(BACK_PANEL_LEFT + 16, PRICE_HEADER_TOP + 14, BACK_PANEL_RIGHT - 16,
-                PRICE_HEADER_TOP + 15, COLOR_LINE);
 
         List<Item> items = ProjectYFenceCatalog.sellableItems();
         scrollPixels = clampScroll(scrollPixels);
@@ -532,7 +525,6 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
     private void drawPanelHeader(GuiGraphics graphics, int left, int right, int top, String title) {
         drawText(graphics, Component.literal(title), left + 16, top + 14, COLOR_TEXT);
-        graphics.fill(left + 16, top + 33, right - 16, top + 34, COLOR_LINE);
     }
 
     private int drawKeyChip(GuiGraphics graphics, ExtendedGuiGraphics modern,

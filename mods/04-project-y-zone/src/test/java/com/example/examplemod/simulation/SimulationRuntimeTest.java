@@ -235,6 +235,10 @@ public final class SimulationRuntimeTest {
         mutants.finish();
         check(pack.entities.isEmpty(), "raid finish removes mutants");
         rejects(() -> new SimulationProfile(1, 4, 2, 192, 288, 0, List.of()), "old profile version rejected");
+        check(new SimulationProfile(2, 96, 4, 192, 288, 128, List.of()).maxActive() == 96,
+                "expanded raid budget is accepted");
+        rejects(() -> new SimulationProfile(2, 129, 4, 192, 288, 128, List.of()),
+                "expanded budget retains a finite upper bound");
         rejects(() -> new SimulationProfile(2, 1, 2, 192, 288, 0, List.of(spec("project_y:roam", 40, POIS, ORIGIN))),
                 "population budget validated");
         rejects(() -> new Position(Double.NaN, 0, 0), "nonfinite coordinate rejected");
@@ -257,6 +261,32 @@ public final class SimulationRuntimeTest {
                 List.of(new Position(0, 0, 0)), List.of()), "points of interest required");
         rejects(() -> new GroupSpec("bad", "x", "project_y:roam", 0.1, -1, ORIGIN,
                 List.of(new Position(0, 0, 0)), POIS), "negative hold rejected");
+
+        // Equipment is resolved before activation, so retries and virtualization never reroll rare gear.
+        Fake equipped = new Fake(); equipped.failAt = 2; equipped.virtualization = true;
+        GroupSpec mixed = new GroupSpec("mixed", "project_y_novice", "project_y:roam", .1, 12000,
+                ORIGIN, List.of(new Position(0,0,0),new Position(2,0,2)), List.of(ORIGIN),
+                List.of("project_y_novice","project_y_veteran_light"));
+        SimulationRuntime stable = new SimulationRuntime(new SimulationProfile(2,4,2,192,288,0,List.of(mixed)),equipped,new BehaviorRegistry());
+        stable.prepare(ORIGIN); stable.tick(ORIGIN);
+        equipped.failAt = -1;
+        for(int i=0;i<101;i++)stable.tick(ORIGIN);
+        check(equipped.templates.equals(List.of("project_y_novice","project_y_novice","project_y_veteran_light")),
+                "failed materialization retries the same prepared member loadouts");
+        for(int i=0;i<702;i++)stable.tick(FAR);
+        check(stable.views().get(0).presence()==Presence.VIRTUAL,"equipped group virtualized at local anchor");
+        for(int i=0;i<101;i++)stable.tick(ORIGIN);
+        check(equipped.templates.subList(equipped.templates.size()-2,equipped.templates.size())
+                .equals(mixed.memberTemplates()),"equipment survives representation changes");
+        Fake invalidLoadout = new Fake(); invalidLoadout.unsupported.add("project_y_veteran_light");
+        rejects(() -> new SimulationRuntime(new SimulationProfile(2,4,2,192,288,0,List.of(mixed)),invalidLoadout,new BehaviorRegistry()),
+                "every prepared member template is validated before the raid");
+        rejects(() -> new GroupSpec("bad", "x", "project_y:roam", .1,40,ORIGIN,
+                List.of(new Position(0,0,0)),POIS,List.of("mutant_dog")), "mixed body types refused");
+        Fake blockedApproach = new Fake(); blockedApproach.segmentOk = target -> false;
+        SimulationRuntime present = runtime(blockedApproach,"project_y:roam");
+        present.prepare(ORIGIN); present.tick(ORIGIN);
+        check(blockedApproach.entities.size()==2,"blocked routes do not hide safe residents when approached");
         System.out.println("Simulation protocol: " + checks + " checks passed (no Minecraft started).");
     }
 }

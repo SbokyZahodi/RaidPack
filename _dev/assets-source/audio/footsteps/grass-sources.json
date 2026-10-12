@@ -1,0 +1,46 @@
+{
+  "source": {
+    "title": "Hiking Boot Footsteps on Grass",
+    "author": "Fission9",
+    "page": "https://freesound.org/people/Fission9/sounds/521587/",
+    "download": "https://cdn.freesound.org/previews/521/521587_9395330-hq.mp3",
+    "format_note": "Public HQ MP3 preview supplied by Freesound; original WAV requires login.",
+    "file": "fission9-hiking-boots-grass.mp3",
+    "sha256": "13657d6ebcce7616163ff2aae46c8f55bf337ea92e7ce8f1d710a5b2c4a96f36",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "retrieved": "2026-10-03"
+  },
+  "clips": [
+    {
+      "start": 0.093,
+      "duration": 0.36,
+      "rms_db": -39.0
+    },
+    {
+      "start": 0.793,
+      "duration": 0.3,
+      "rms_db": -38.7
+    },
+    {
+      "start": 1.485,
+      "duration": 0.32,
+      "rms_db": -39.3
+    },
+    {
+      "start": 2.271,
+      "duration": 0.34,
+      "rms_db": -38.8
+    },
+    {
+      "start": 3.046,
+      "duration": 0.32,
+      "rms_db": -39.1
+    },
+    {
+      "start": 3.787,
+      "duration": 0.28,
+      "rms_db": -38.9
+    }
+  ]
+}

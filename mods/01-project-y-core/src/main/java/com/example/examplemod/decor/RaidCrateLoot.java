@@ -2,9 +2,9 @@ package com.example.examplemod.decor;
 
 import com.example.examplemod.Config;
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.discovery.api.RaidIntelEvent;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.content.TradeLootContent;
-import com.example.examplemod.item.CashRoublesItem;
 import com.example.examplemod.medical.MedicalContent;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
@@ -45,7 +45,7 @@ import java.util.Optional;
  *   <li>contents depend on the logical crate type ({@link CrateCategory}):
  *   medical boxes hold medicine, weapon boxes hold ammo with very rare guns
  *   and real TaCZ attachments, ammo boxes hold big ammo stacks, toolboxes hold
- *   technical junk, safes hold cash/valuables with a rare-artefact bonus,
+ *   technical junk, safes hold valuables with a rare-artefact bonus,
  *   supply boxes hold food, backpacks hold a personal mix.</li>
  * </ul>
  */
@@ -56,11 +56,6 @@ public final class RaidCrateLoot {
     public static final String RAID_BOUNDARY_ID = "raid_boundary";
     /** Keep in sync with AgropromRaid.SAFE_ZONE_ID. */
     public static final String SAFE_ZONE_ID = "safe_zone";
-
-    /** Generic cash roll, 500-3000 roubles face value. */
-    private static final double CASH_CHANCE = 0.25D;
-    private static final int CASH_MIN = 500;
-    private static final int CASH_MAX = 3_000;
 
     /** Medicine chance for generic crates: bandage 60%, medkit 25%, army 12%, sci 3%. */
     private static final double MEDS_CHANCE = 0.15D;
@@ -80,13 +75,10 @@ public final class RaidCrateLoot {
     /** Generic food bonus chance. */
     private static final double GENERIC_FOOD_CHANCE = 0.15D;
 
-    /** Medical crates: 1-2 medicine guaranteed, junk/food/cash as small bonuses. */
+    /** Medical crates: 1-2 medicine guaranteed, junk/food as small bonuses. */
     private static final double MEDICAL_SECOND_CHANCE = 0.60D;
     private static final double MEDICAL_JUNK_CHANCE = 0.15D;
     private static final double MEDICAL_FOOD_CHANCE = 0.10D;
-    private static final double MEDICAL_CASH_CHANCE = 0.10D;
-    private static final int MEDICAL_CASH_MIN = 200;
-    private static final int MEDICAL_CASH_MAX = 800;
 
     /** Weapon crates: 1-2 ammo guaranteed, guns and attachments very rare. */
     private static final double WEAPON_SECOND_AMMO_CHANCE = 0.50D;
@@ -101,33 +93,21 @@ public final class RaidCrateLoot {
     private static final double AMMO_CRATE_THIRD_CHANCE = 0.50D;
     private static final double AMMO_CRATE_GUN_CHANCE = 0.03D;
 
-    /** Tool crates: technical junk only plus a small cash bonus. */
+    /** Tool crates: technical junk only. */
     private static final double TOOL_SECOND_CHANCE = 0.70D;
     private static final double TOOL_THIRD_CHANCE = 0.25D;
-    private static final double TOOL_CASH_CHANCE = 0.20D;
-    private static final int TOOL_CASH_MIN = 200;
-    private static final int TOOL_CASH_MAX = 1_200;
 
-    /** Safes: cash, valuables, PDA and a rare-artefact bonus. No ammo or meds. */
-    private static final double SAFE_CASH_CHANCE = 0.70D;
-    private static final int SAFE_CASH_MIN = 2_000;
-    private static final int SAFE_CASH_MAX = 8_000;
+    /** Safes: valuables, PDA and a rare-artefact bonus. No ammo, meds or cash. */
     private static final double SAFE_VALUABLE_CHANCE = 0.80D;
     private static final double SAFE_PDA_CHANCE = 0.15D;
     private static final double SAFE_ARTEFACT_CHANCE = 0.04D;
 
-    /** Supply crates: food guaranteed plus common junk and small cash. */
+    /** Supply crates: food guaranteed plus common junk. */
     private static final double SUPPLY_SECOND_FOOD_CHANCE = 0.60D;
     private static final double SUPPLY_JUNK_CHANCE = 0.40D;
-    private static final double SUPPLY_CASH_CHANCE = 0.30D;
-    private static final int SUPPLY_CASH_MIN = 200;
-    private static final int SUPPLY_CASH_MAX = 1_200;
     private static final double SUPPLY_PDA_CHANCE = 0.02D;
 
-    /** Backpacks and suitcases: personal mix, small cash/food/junk, rare PDA. */
-    private static final double PERSONAL_CASH_CHANCE = 0.40D;
-    private static final int PERSONAL_CASH_MIN = 200;
-    private static final int PERSONAL_CASH_MAX = 1_500;
+    /** Backpacks and suitcases: personal mix of food/junk, rare PDA. */
     private static final double PERSONAL_FOOD_CHANCE = 0.45D;
     private static final double PERSONAL_JUNK_CHANCE = 0.50D;
     private static final double PERSONAL_PDA_CHANCE = 0.04D;
@@ -261,6 +241,7 @@ public final class RaidCrateLoot {
                             clearHandler(handler);
                             storage.clearSearchHistory(pos);
                             fill(handler, level.random, state.getBlock());
+                            RaidIntelEvent.annotateContents(level, handler);
                             filled++;
                         }
                     }
@@ -295,6 +276,7 @@ public final class RaidCrateLoot {
         }
         ItemStackHandler handler = storage.getOrCreate(pos);
         fill(handler, level.random, block);
+        RaidIntelEvent.annotateContents(level, handler);
         return true;
     }
 
@@ -364,9 +346,6 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < MEDICAL_FOOD_CHANCE) {
             placeScatter(handler, rollFood(random), random);
         }
-        if (random.nextDouble() < MEDICAL_CASH_CHANCE) {
-            placeScatter(handler, rollCash(random, MEDICAL_CASH_MIN, MEDICAL_CASH_MAX), random);
-        }
         if (isEmpty(handler)) {
             placeScatter(handler, rollMeds(random), random);
         }
@@ -416,9 +395,6 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < TOOL_THIRD_CHANCE) {
             placeScatter(handler, TradeLootContent.randomTechLoot(random), random);
         }
-        if (random.nextDouble() < TOOL_CASH_CHANCE) {
-            placeScatter(handler, rollCash(random, TOOL_CASH_MIN, TOOL_CASH_MAX), random);
-        }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomTechLoot(random), random);
         }
@@ -428,9 +404,6 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < SAFE_VALUABLE_CHANCE) {
             placeScatter(handler, TradeLootContent.randomValuableLoot(random), random);
         }
-        if (random.nextDouble() < SAFE_CASH_CHANCE) {
-            placeScatter(handler, rollCash(random, SAFE_CASH_MIN, SAFE_CASH_MAX), random);
-        }
         if (random.nextDouble() < SAFE_PDA_CHANCE) {
             placeScatter(handler, new ItemStack(ExampleMod.LOOT_PDA.get()), random);
         }
@@ -438,7 +411,7 @@ public final class RaidCrateLoot {
             placeScatter(handler, ArtefactContent.randomRareLoot(random), random);
         }
         if (isEmpty(handler)) {
-            placeScatter(handler, rollCash(random, SAFE_CASH_MIN, SAFE_CASH_MAX), random);
+            placeScatter(handler, TradeLootContent.randomValuableLoot(random), random);
         }
     }
 
@@ -449,9 +422,6 @@ public final class RaidCrateLoot {
         }
         if (random.nextDouble() < SUPPLY_JUNK_CHANCE) {
             placeScatter(handler, TradeLootContent.randomCommonLoot(random), random);
-        }
-        if (random.nextDouble() < SUPPLY_CASH_CHANCE) {
-            placeScatter(handler, rollCash(random, SUPPLY_CASH_MIN, SUPPLY_CASH_MAX), random);
         }
         if (random.nextDouble() < SUPPLY_PDA_CHANCE) {
             placeScatter(handler, new ItemStack(ExampleMod.LOOT_PDA.get()), random);
@@ -468,9 +438,6 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < PERSONAL_FOOD_CHANCE) {
             placeScatter(handler, rollFood(random), random);
         }
-        if (random.nextDouble() < PERSONAL_CASH_CHANCE) {
-            placeScatter(handler, rollCash(random, PERSONAL_CASH_MIN, PERSONAL_CASH_MAX), random);
-        }
         if (random.nextDouble() < PERSONAL_MEDS_CHANCE) {
             placeScatter(handler, new ItemStack(MedicalContent.BANDAGE.get()), random);
         }
@@ -484,9 +451,6 @@ public final class RaidCrateLoot {
 
     private static void fillGeneric(ItemStackHandler handler, RandomSource random) {
         placeScatter(handler, TradeLootContent.randomCommonLoot(random), random);
-        if (random.nextDouble() < CASH_CHANCE) {
-            placeScatter(handler, rollCash(random, CASH_MIN, CASH_MAX), random);
-        }
         if (random.nextDouble() < MEDS_CHANCE) {
             placeScatter(handler, rollMeds(random), random);
         }
@@ -519,15 +483,6 @@ public final class RaidCrateLoot {
             return new ItemStack(MedicalContent.ARMY_MEDKIT.get());
         }
         return new ItemStack(MedicalContent.SCI_MEDKIT.get());
-    }
-
-    private static ItemStack rollCash(RandomSource random, int min, int max) {
-        int value = min + random.nextInt(max - min + 1);
-        try {
-            return CashRoublesItem.create(value);
-        } catch (Exception e) {
-            return ItemStack.EMPTY;
-        }
     }
 
     private static ItemStack rollFood(RandomSource random) {
@@ -645,7 +600,7 @@ public final class RaidCrateLoot {
             "zcraft_decorations:sfz_heisebeibao_2",
             "zcraft_decorations:sfz_lvsebeibao");
 
-    static boolean isLootCrate(Block block) {
+    public static boolean isLootCrate(Block block) {
         ResourceLocation name = ForgeRegistries.BLOCKS.getKey(block);
         if (name == null) {
             return false;

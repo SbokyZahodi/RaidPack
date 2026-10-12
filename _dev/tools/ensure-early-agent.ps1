@@ -21,6 +21,11 @@ if (-not (Test-Path -LiteralPath $AgentJar -PathType Leaf)) {
     throw "Agent jar not found: $AgentJar"
 }
 
+$launcher = Get-Process -Name 'prismlauncher' -ErrorAction SilentlyContinue
+if ($null -ne $launcher) {
+    throw 'Prism Launcher is running. Close Minecraft and Prism before installing the early agent.'
+}
+
 $agentDir = Join-Path $InstancePath 'minecraft\project-y-agent'
 if (-not (Test-Path -LiteralPath $agentDir -PathType Container)) {
     New-Item -ItemType Directory -Path $agentDir | Out-Null
@@ -28,11 +33,6 @@ if (-not (Test-Path -LiteralPath $agentDir -PathType Container)) {
 $agentDest = Join-Path $agentDir 'project-y-early-agent.jar'
 Copy-Item -LiteralPath $AgentJar -Destination $agentDest -Force
 Write-Output "Agent copied to $agentDest"
-
-$launcher = Get-Process -Name 'prismlauncher' -ErrorAction SilentlyContinue
-if ($null -ne $launcher) {
-    throw 'Prism Launcher is running. Close it before installing the early agent.'
-}
 
 $cfgPath = Join-Path $InstancePath 'instance.cfg'
 if (-not (Test-Path -LiteralPath $cfgPath -PathType Leaf)) {

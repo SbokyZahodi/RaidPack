@@ -14,6 +14,8 @@ import net.minecraft.world.level.saveddata.SavedData;
  * fertile for a while and surface artefacts on a starter roll plus decaying
  * reticks. The per-field claim set itself stays in memory (a restart simply
  * stops further rolls for that cycle instead of double-farming).</p>
+ * <p>Schema v3 persists the aftermath rain deadline, including worlds with
+ * the vanilla weather cycle disabled.</p>
  */
 public final class BlowoutSavedData extends SavedData {
     public static final String STORAGE_NAME = "project_y_blowout";
@@ -21,11 +23,14 @@ public final class BlowoutSavedData extends SavedData {
     private BlowoutPhase phase = BlowoutPhase.IDLE;
     private long phaseEndGameTime;
     private long nextBlowoutGameTime;
+    /** Length of the rolled calm period before this emission, for precursor windows. */
+    private long calmTicks;
     private long warningTicks;
     private long strikeTicks;
     private long fertileUntilGameTime;
     private long lastRetickGameTime;
     private int artefactsSpawned;
+    private long aftermathRainUntil;
 
     private BlowoutSavedData() {
     }
@@ -49,11 +54,13 @@ public final class BlowoutSavedData extends SavedData {
         }
         data.phaseEndGameTime = tag.getLong("phaseEnd");
         data.nextBlowoutGameTime = tag.getLong("nextBlowout");
+        data.calmTicks = Math.max(0L, tag.getLong("calmTicks"));
         data.warningTicks = Math.max(20L, tag.getLong("warningTicks"));
         data.strikeTicks = Math.max(20L, tag.getLong("strikeTicks"));
         data.fertileUntilGameTime = Math.max(0L, tag.getLong("fertileUntil"));
         data.lastRetickGameTime = Math.max(0L, tag.getLong("lastRetick"));
         data.artefactsSpawned = Math.max(0, tag.getInt("artefactsSpawned"));
+        data.aftermathRainUntil = Math.max(0L, tag.getLong("aftermathRainUntil"));
         return data;
     }
 
@@ -63,11 +70,13 @@ public final class BlowoutSavedData extends SavedData {
         tag.putString("phase", phase.id());
         tag.putLong("phaseEnd", phaseEndGameTime);
         tag.putLong("nextBlowout", nextBlowoutGameTime);
+        tag.putLong("calmTicks", calmTicks);
         tag.putLong("warningTicks", warningTicks);
         tag.putLong("strikeTicks", strikeTicks);
         tag.putLong("fertileUntil", fertileUntilGameTime);
         tag.putLong("lastRetick", lastRetickGameTime);
         tag.putInt("artefactsSpawned", artefactsSpawned);
+        tag.putLong("aftermathRainUntil", aftermathRainUntil);
         return tag;
     }
 
@@ -81,6 +90,10 @@ public final class BlowoutSavedData extends SavedData {
 
     public long nextBlowoutGameTime() {
         return nextBlowoutGameTime;
+    }
+
+    public long calmTicks() {
+        return calmTicks;
     }
 
     public long warningTicks() {
@@ -103,6 +116,15 @@ public final class BlowoutSavedData extends SavedData {
         return artefactsSpawned;
     }
 
+    public long aftermathRainUntil() {
+        return aftermathRainUntil;
+    }
+
+    public void setAftermathRainUntil(long deadline) {
+        aftermathRainUntil = Math.max(0L, deadline);
+        setDirty();
+    }
+
     public void enter(BlowoutPhase next, long phaseEndGameTime, long warningTicks, long strikeTicks) {
         this.phase = next;
         this.phaseEndGameTime = phaseEndGameTime;
@@ -115,8 +137,9 @@ public final class BlowoutSavedData extends SavedData {
         setDirty();
     }
 
-    public void scheduleNext(long nextBlowoutGameTime) {
+    public void scheduleNext(long nextBlowoutGameTime, long calmTicks) {
         this.nextBlowoutGameTime = nextBlowoutGameTime;
+        this.calmTicks = Math.max(0L, calmTicks);
         setDirty();
     }
 

@@ -1,0 +1,23 @@
+{
+  "license": "CC0-1.0",
+  "sources": [
+    {
+      "file": "blister-430299.mp3",
+      "title": "Pill capsule opening pill dropping onto glass.wav",
+      "author": "JanIsAGuy",
+      "url": "https://freesound.org/people/JanIsAGuy/sounds/430299/",
+      "download": "https://cdn.freesound.org/previews/430/430299_8388871-hq.mp3",
+      "usage": "Handling: 0.22-0.79 s; foil pop: 0.94-1.17 s. Excludes the later glass impact."
+    },
+    {
+      "file": "swallow-368711.mp3",
+      "title": "heavy_swallow.wav",
+      "author": "Mikes-MultiMedia",
+      "url": "https://freesound.org/people/Mikes-MultiMedia/sounds/368711/",
+      "download": "https://cdn.freesound.org/previews/368/368711_5632532-hq.mp3",
+      "usage": "Swallow: 0.23-0.70 s, reduced to a short quiet cue."
+    }
+  ],
+  "processing": "import-caffeine-audio.ps1: mono 44.1 kHz Vorbis; high-pass, low-pass, quiet loudness normalization and short edge fades.",
+  "timing": "Handling on use start; foil pop at tick 12; swallow at tick 31 of the 40-tick application."
+}

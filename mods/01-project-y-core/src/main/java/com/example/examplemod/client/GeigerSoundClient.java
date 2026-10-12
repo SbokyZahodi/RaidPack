@@ -31,9 +31,21 @@ public final class GeigerSoundClient {
     private static final float VOLUME = 0.65F;
 
     private static long nextClickMillis;
+    private static long lastClickMillis;
+    private static float needleJitter;
     private static final RandomSource RANDOM = RandomSource.create();
 
     private GeigerSoundClient() {
+    }
+
+    /** Milliseconds since the last detector click; used by the HUD needle. */
+    public static long clickAge() {
+        return lastClickMillis == 0L ? Long.MAX_VALUE : System.currentTimeMillis() - lastClickMillis;
+    }
+
+    /** Per-click needle swing in GUI pixels, refreshed on every click. */
+    public static float needleJitter() {
+        return needleJitter;
     }
 
     @SubscribeEvent
@@ -52,12 +64,16 @@ public final class GeigerSoundClient {
             // A clean dosimeter stays silent; re-arm the clock for the next
             // contamination so the first click comes immediately.
             nextClickMillis = 0L;
+            lastClickMillis = 0L;
+            needleJitter = 0.0F;
             return;
         }
         long now = System.currentTimeMillis();
         if (now < nextClickMillis) {
             return;
         }
+        lastClickMillis = now;
+        needleJitter = RANDOM.nextFloat() * 4.0F - 2.0F;
         player.playNotifySound(ExampleMod.GEIGER_CLICK.get(), SoundSource.AMBIENT, VOLUME,
                 0.9F + RANDOM.nextFloat() * 0.2F);
         nextClickMillis = now + nextInterval(radiation);

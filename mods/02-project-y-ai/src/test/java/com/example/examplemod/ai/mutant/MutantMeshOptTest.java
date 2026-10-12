@@ -9,7 +9,8 @@ public final class MutantMeshOptTest {
         alreadyUniqueStays();
         mergeMeshes();
         loopedFrames();
-        System.out.println("Mutant mesh compact checks passed: influences, weld, empty weights, unique identity, merge, loop wrap.");
+        cachedPoses();
+        System.out.println("Mutant mesh checks passed: influences, weld, merge, loop wrap, bounded pose cache and smooth interpolation.");
     }
 
     private static void compactInfluences() {
@@ -93,6 +94,49 @@ public final class MutantMeshOptTest {
         require(MutantMeshWeld.loopedFrame(-1.0F, rate, 40, false) == 0, "one-shot clamps below zero");
         require(MutantMeshWeld.loopedFrame(100.0F, rate, 40, false) == 39, "one-shot clamps past the last frame");
         require(MutantMeshWeld.loopedFrame(Float.NaN, rate, 40, true) == 0, "non-finite time is frame 0");
+    }
+
+    private static void cachedPoses() {
+        MutantPoseCache cache = new MutantPoseCache(8);
+        int[] baked = {0};
+        java.util.function.IntFunction<float[][]> baker = frame -> {
+            baked[0]++;
+            return new float[][] {{frame * 2F, 0, 0, frame == 0 ? 1 : 0, frame == 0 ? 0 : 1, 0}};
+        };
+        float[][] output = {new float[6]};
+        // Two hundred renders/passes and a hundred full loops must reuse the same two native frames.
+        for (int i = 0; i < 200; i++) {
+            cache.sample("walk", .25F + (i / 2) * 2F, .5F, 4, true, baker, output);
+            require(Math.abs(output[0][0] - 1) < .0001F, "fractional position is smooth");
+            require(Math.abs(output[0][3] - .70710677F) < .0001F, "interpolated normal normalized");
+        }
+        require(baked[0] == 2, "repeat renders and loop cycles do not reskin: " + baked[0]);
+        output[0][0] = -99;
+        cache.sample("walk", 0, .5F, 4, true, baker, output);
+        require(output[0][0] == 0, "mutable working output cannot corrupt cached frames");
+        cache.sample("walk", 1.75F, .5F, 4, true, baker, output);
+        require(output[0][0] == 3, "loop seam interpolates the last frame toward frame zero");
+        cache.sample("walk", -.25F, .5F, 4, true, baker, output);
+        require(output[0][0] == 3, "negative time uses the same loop seam");
+        cache.sample("attack", 100, .5F, 4, false, baker, output);
+        require(output[0][0] == 6, "one-shot holds the last frame");
+        require(baked[0] == 4, "clip names separate otherwise identical frame indices");
+
+        MutantPoseCache small = new MutantPoseCache(2);
+        baked[0] = 0;
+        for (int frame : new int[] {0, 1, 0, 2, 0, 1})
+            small.sample("idle", frame * .5F, .5F, 4, false, baker, output);
+        require(baked[0] == 4, "LRU evicts old frames and retains recently used frames");
+        small.sample("single", 10, .5F, 1, true, baker, output);
+        require(output[0][0] == 0, "single-frame clip is stable");
+
+        var near = MutantPoseCache.loopSample(.5F, .5F, 4, 15);
+        var repeated = MutantPoseCache.loopSample(100.5F, .5F, 4, 15);
+        require(near.equals(repeated), "GPU sample keys repeat with clip phase");
+        var far = MutantPoseCache.loopSample(.5F, .5F, 4, 10);
+        require(near.steps() != far.steps(), "different LOD rates cannot alias GPU sample keys");
+        var seam = MutantPoseCache.loopSample(1.999F, .5F, 4, 15);
+        require(seam.step() == 0 && seam.seconds() == 0, "rounded GPU loop seam wraps to zero");
     }
 
     private static float[] vertex(float x, float y, float z, float nx, float ny, float nz, float u, float v) {

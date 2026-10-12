@@ -15,12 +15,15 @@ public final class MedicalContent {
             ExampleMod.ITEMS.register("bandage", MedicalItem::bandage);
     public static final RegistryObject<MedicalItem> MED_COCKTAIL =
             ExampleMod.ITEMS.register("med_cocktail", MedicalItem::medCocktail);
+    public static final RegistryObject<MedicalItem> CAFFEINE_TABLETS =
+            ExampleMod.ITEMS.register("caffeine_tablets", CaffeineTabletsItem::new);
 
     private MedicalContent() {
     }
 
     /** Called from {@link ExampleMod} before the shared item register is attached to the mod bus. */
     public static void register() {
+        MedicalSounds.register();
         // Registers happen as a side effect of the static initializers above.
     }
 }

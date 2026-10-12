@@ -2,12 +2,14 @@ package com.example.examplemod.anomalies;
 
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
+import com.example.examplemod.region.ZoneRegionSync;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Single-anomaly placement policy for the in-world authoring wand.
@@ -35,30 +37,29 @@ public final class AnomalySingles {
         return ground.offset(HALF_FOOTPRINT, HEIGHT_ABOVE_GROUND, HALF_FOOTPRINT);
     }
 
-    /** Stable unique region id for a freshly placed single. */
+    /** Stable unique id for a freshly placed single. */
     public static String makeId(AnomalyType type) {
         return "anomaly_" + type.id() + "_" + UUID.randomUUID().toString().substring(0, 8);
     }
 
     /**
-     * Places one single anomaly centred on {@code ground} and stores it.
-     * The caller is responsible for broadcasting the sync.
+     * Persists a single anomaly outside the region editor and syncs the fields.
      */
     public static ZoneRegion placeSingle(ServerLevel level, BlockPos ground, AnomalyType type) {
         String dimensionId = level.dimension().location().toString();
-        ZoneRegion region = new ZoneRegion(makeId(type), "anomaly_" + type.id(),
-                dimensionId, minFor(ground), maxFor(ground));
-        ZoneRegionStore.get(level).put(region);
-        return region;
+        AnomalyInstance instance = AnomalyPlacementStore.get(level).place(dimensionId, ground, type);
+        AnomalyZoneSpawner.broadcast(level.getServer());
+        return instance.region();
     }
 
     /** Finds the nearest anomaly field to {@code anchor} within {@code radiusBlocks}. */
     public static AnomalyInstance findNearest(ServerLevel level, Vec3 anchor, double radiusBlocks) {
         String dimensionId = level.dimension().location().toString();
         double radiusSqr = radiusBlocks * radiusBlocks;
-        return ZoneRegionStore.get(level).all().stream()
+        Stream<AnomalyInstance> legacyRegions = ZoneRegionStore.get(level).all().stream()
                 .map(region -> new AnomalyInstance(region,
-                        AnomalyType.resolve(region.type(), region.id())))
+                        AnomalyType.resolve(region.type(), region.id())));
+        return Stream.concat(AnomalyPlacementStore.get(level).all().stream(), legacyRegions)
                 .filter(instance -> instance.type() != null
                         && instance.region().dimensionId().equals(dimensionId)
                         && instance.center().distanceToSqr(anchor) <= radiusSqr)
@@ -70,13 +71,22 @@ public final class AnomalySingles {
     /**
      * Removes the nearest anomaly field to {@code anchor} within
      * {@code radiusBlocks}. Returns the removed instance, or null.
-     * The caller is responsible for broadcasting the sync.
      */
     public static AnomalyInstance removeNearest(ServerLevel level, Vec3 anchor, double radiusBlocks) {
         AnomalyInstance nearest = findNearest(level, anchor, radiusBlocks);
-        if (nearest != null) {
-            ZoneRegionStore.get(level).remove(nearest.region().id());
+        return nearest != null && remove(level, nearest) ? nearest : null;
+    }
+
+    /** Removes a persistent point placement or a legacy editor field from its own store. */
+    private static boolean remove(ServerLevel level, AnomalyInstance instance) {
+        if (AnomalyPlacementStore.get(level).remove(instance.region().id())) {
+            AnomalyZoneSpawner.broadcast(level.getServer());
+            return true;
         }
-        return nearest;
+        if (ZoneRegionStore.get(level).remove(instance.region().id())) {
+            ZoneRegionSync.broadcast(level.getServer());
+            return true;
+        }
+        return false;
     }
 }

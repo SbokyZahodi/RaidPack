@@ -53,8 +53,15 @@ float ellipsoid(vec3 p) {
 }
 
 float densityAt(vec3 p, int kind) {
-    float n = fbm(p.xz * 3.4 + vec2(FlowTime * 0.31, FlowTime * 0.17));
-    float n2 = fbm(p.xy * 2.8 - vec2(FlowTime * 0.22, 0.0));
+    // Do not evaluate both noise stacks for every type at every ray step.
+    float n = 0.0;
+    float n2 = 0.0;
+    if (kind == 0 || kind == 1 || kind == 3 || kind == 7) {
+        n = fbm(p.xz * 3.4 + vec2(FlowTime * 0.31, FlowTime * 0.17));
+    }
+    if (kind == 1 || kind == 3 || kind == 4 || kind == 6) {
+        n2 = fbm(p.xy * 2.8 - vec2(FlowTime * 0.22, 0.0));
+    }
     float radial = 1.0 - clamp(length(vec2(p.x, p.z)), 0.0, 1.0);
     if (kind == 0) {
         return pow(max(0.0, n - 0.42), 1.4) * (0.35 + radial);
@@ -64,7 +71,9 @@ float densityAt(vec3 p, int kind) {
         return (0.28 + n * 0.55) * height + n2 * 0.12;
     }
     if (kind == 2) {
-        return (0.18 + n * 0.50) * (0.4 + radial);
+        vec2 spiral = rotate(p.xz, p.y * 5.0 + FlowTime * 0.8);
+        float dust = fbm(spiral * 6.0 + vec2(p.y * 3.0, -FlowTime * 0.3));
+        return smoothstep(0.25, 0.78, dust) * (0.25 + radial) * 0.75;
     }
     if (kind == 3) {
         float wobble = (n - 0.5) * 0.18;
@@ -78,7 +87,9 @@ float densityAt(vec3 p, int kind) {
         return (0.20 + n2 * 0.55) * column;
     }
     if (kind == 5) {
-        return (0.16 + n * 0.45) * (0.2 + radial * 1.1);
+        vec2 spiral = rotate(p.xz, -p.y * 7.0 - FlowTime * 1.1);
+        float wisps = fbm(spiral * 7.0 + vec2(p.y * 4.0, FlowTime * 0.25));
+        return smoothstep(0.22, 0.8, wisps) * (0.18 + radial * 0.9);
     }
     if (kind == 6) {
         float wobble = (n2 - 0.5) * (0.10 + p.y * 0.17);
@@ -140,23 +151,40 @@ void main() {
     vec4 tint = vertexColor * ColorModulator;
     if (VolumeMode > 0.5) {
         vec2 center = vec2(0.5, 0.48);
-        vec2 warped = warpUV(uv, center, vec3(localPos.xy, FlowTime * 0.1), kind, VolumeStrength);
-        vec3 scene = sampleScene(warped, center, VolumeChromatic);
-        float veil = VolumeDensity * 0.18;
-        fragColor = vec4(mix(scene, scene * tint.rgb, veil), 1.0);
+        vec2 aspect = vec2(OutSize.x / max(OutSize.y, 1.0), 1.0);
+        float peripheral = smoothstep(0.10, 0.46, length((uv - center) * aspect));
+        vec2 warped = warpUV(uv, center, vec3(localPos.xy, FlowTime * 0.1), kind,
+                             VolumeStrength * peripheral);
+        vec3 scene = sampleScene(warped, center, VolumeChromatic * VolumeStrength * peripheral);
+        float cloud = fbm(uv * 9.0 + vec2(FlowTime * 0.07, -FlowTime * 0.13));
+        vec3 pressureTint = vec3(0.86, 0.92, 1.0);
+        if (kind == 1) pressureTint = vec3(0.74, 0.91, 0.48);
+        else if (kind == 2) pressureTint = vec3(0.84, 0.78, 0.66);
+        else if (kind == 4) pressureTint = vec3(1.08, 1.12, 1.14);
+        else if (kind == 6) pressureTint = vec3(1.15, 0.83, 0.61);
+        else if (kind == 7) pressureTint = vec3(0.65, 0.57, 0.77);
+        float veil = VolumeDensity * peripheral * (0.10 + cloud * 0.20);
+        if (kind == 4) {
+            // Condensation washes visibility with pale vapor, not Minecraft's black blindness fog.
+            float mist = VolumeDensity * (0.25 + peripheral * 0.55) * (0.45 + cloud * 0.30);
+            fragColor = vec4(mix(scene, vec3(0.74, 0.80, 0.81), mist), 1.0);
+            return;
+        }
+        fragColor = vec4(mix(scene, scene * pressureTint, veil), 1.0);
         return;
     }
     vec3 ray = normalize(localPos - CameraPos);
     float acc = 0.0;
     vec3 p = localPos;
-    for (int i = 0; i < 10; i++) {
-        p += ray * 0.085;
+    for (int i = 0; i < 6; i++) {
+        // Cover the same 0.85-unit path with fewer density evaluations.
+        p += ray * (0.85 / 6.0);
         if (ellipsoid(p) > 0.06) {
             break;
         }
         acc += densityAt(p, kind);
     }
-    acc = clamp(acc * 0.22 * VolumeDensity, 0.0, 1.0);
+    acc = clamp(acc * (0.22 * 10.0 / 6.0) * VolumeDensity, 0.0, 1.0);
     if (acc < 0.012) {
         discard;
     }
@@ -168,6 +196,10 @@ void main() {
         float groundGlow = (1.0 - smoothstep(0.02, 0.32, localPos.y)) * acc;
         fragColor = vec4(scene + vec3(0.22, 0.065, 0.01) * groundGlow,
                          acc * tint.a);
+        return;
+    }
+    if (kind == 4) {
+        fragColor = vec4(mix(scene, vec3(0.74, 0.80, 0.81), acc * 0.30), acc * tint.a);
         return;
     }
     vec3 colored = mix(scene, scene * mix(vec3(1.0), tint.rgb, 0.65) + tint.rgb * 0.12, acc * 0.55);

@@ -1,0 +1,11 @@
+profile.LITE=Лёгкий
+profile.BALANCED=Чёткость
+profile.BLEAK=Мрачный
+profile.comment=Лёгкий: одна выборка в финальном проходе. Чёткость: пять выборок. Мрачный: более плотная дымка и меньше цвета.
+option.ZONE_SATURATION=Насыщенность
+option.ZONE_EXPOSURE=Яркость
+option.ZONE_FOG=Атмосферная дымка
+option.ZONE_SHARPNESS=Чёткость
+option.WAVING_FOLIAGE=Ветер в листве
+option.ZONE_FOG.comment=Дымка усиливается в дождь и ослабевает в помещениях. Ноль отключает дополнительную дымку.
+option.ZONE_SHARPNESS.comment=Ноль: одна выборка цвета. Остальные значения: пять выборок, ограниченное усиление краёв.

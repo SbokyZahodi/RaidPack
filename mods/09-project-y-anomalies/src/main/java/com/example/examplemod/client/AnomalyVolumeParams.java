@@ -15,7 +15,7 @@ final class AnomalyVolumeParams {
             case KISSEL -> new Shape(0.96F, 0.28F, 0.96F, 0.0F, false);
             case CAROUSEL -> new Shape(0.88F, 0.62F, 0.88F, 0.02F, false);
             case TRAMPOLINE -> new Shape(0.66F, 0.42F, 0.66F, 0.42F, true);
-            case STEAM -> new Shape(0.52F, 0.78F, 0.52F, 0.78F, true);
+            case STEAM -> new Shape(0.70F, 0.36F, 0.70F, 0.36F, true);
             case FUNNEL -> new Shape(0.90F, 0.70F, 0.90F, 0.08F, false);
             case LIGHTER -> new Shape(0.34F, 0.58F, 0.34F, 0.58F, true);
             case BLACKHOLE -> new Shape(0.62F, 0.62F, 0.62F, 0.48F, true);
@@ -28,7 +28,7 @@ final class AnomalyVolumeParams {
             case KISSEL -> 0.48F;
             case CAROUSEL -> 0.92F;
             case TRAMPOLINE -> 0.70F;
-            case STEAM -> 0.58F;
+            case STEAM -> 0.30F;
             case FUNNEL -> 1.05F;
             case LIGHTER -> 1.20F;
             case BLACKHOLE -> 1.35F;

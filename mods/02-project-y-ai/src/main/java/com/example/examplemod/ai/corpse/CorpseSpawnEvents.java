@@ -39,6 +39,21 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = com.example.examplemod.ExampleMod.MODID,
         bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CorpseSpawnEvents {
+    /** Rolled once on the server when an NPC becomes a lootable body. */
+    private static final List<String> NPC_NICKNAMES = List.of(
+            "Шрам", "Хмурый", "Кедр", "Седой", "Ворон", "Бродяга", "Леший", "Барс",
+            "Клык", "Туман", "Сыч", "Гриф", "Филин", "Крот", "Лис", "Волк",
+            "Дым", "Пепел", "Уголь", "Кремень", "Камень", "Гранит", "Скала", "Шершень",
+            "Овод", "Шмель", "Жук", "Ёж", "Уж", "Бобр", "Рысь", "Медведь",
+            "Тихий", "Молчун", "Угрюмый", "Шустрый", "Лютый", "Рваный", "Косой", "Рыжий",
+            "Борода", "Усатый", "Лысый", "Долговязый", "Хромой", "Щербатый", "Чумазый", "Пыльный",
+            "Сухарь", "Хруст", "Скрип", "Шорох", "Шёпот", "Эхо", "Гром", "Буран",
+            "Иней", "Мороз", "Ветер", "Север", "Закат", "Сумрак", "Мрак", "Призрак",
+            "Следопыт", "Скиталец", "Кочевник", "Проводник", "Охотник", "Егерь", "Рыбак", "Лесник",
+            "Кузнец", "Механик", "Технарь", "Сапёр", "Радист", "Штурман", "Док", "Фельдшер",
+            "Болт", "Гвоздь", "Шуруп", "Патрон", "Гильза", "Фитиль", "Кастет", "Крюк",
+            "Ржавый", "Свист", "Сокол", "Ястреб", "Коршун", "Стриж", "Дятел", "Кабан");
+
     /** Victims already replaced by a corpse; their drops must be suppressed. */
     private static final Set<UUID> REPLACED = new HashSet<>();
 
@@ -133,11 +148,9 @@ public final class CorpseSpawnEvents {
         // look as if corpses were flying instead of settling on the ground.
         corpse.setup(operator, Vec3.ZERO, level.random.nextInt());
         corpse.launch(Vec3.ZERO);
-        String role = operator.getPersistentData().getString("project_y_squad_role");
-        corpse.setCustomName(Component.literal(role.isBlank()
-                ? "Тело // ОПЕРАТОР"
-                : "Тело // " + role.toUpperCase(java.util.Locale.ROOT)));
-        NpcLootTable.fill(corpse, operator, level);
+        String nickname = NPC_NICKNAMES.get(level.random.nextInt(NPC_NICKNAMES.size()));
+        corpse.setCustomName(Component.literal("Тело // " + nickname));
+        com.example.examplemod.ai.NpcSupplies.dropInto(operator, corpse, level);
         if (level.addFreshEntity(corpse)) {
             enforceCap(level);
             return true;
@@ -174,7 +187,7 @@ public final class CorpseSpawnEvents {
     }
 
     /** Keeps the corpse population bounded; the oldest bodies give way first. */
-    private static void enforceCap(ServerLevel level) {
+    public static void enforceCap(ServerLevel level) {
         List<CorpseEntity> corpses = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
             if (entity instanceof CorpseEntity corpse && corpse.isAlive()) {
@@ -184,7 +197,7 @@ public final class CorpseSpawnEvents {
         if (corpses.size() <= CorpseBalance.MAX_CORPSES) {
             return;
         }
-        corpses.sort((a, b) -> Integer.compare(b.tickCount, a.tickCount));
+        corpses.sort((a, b) -> Integer.compare(a.tickCount, b.tickCount));
         for (int i = CorpseBalance.MAX_CORPSES; i < corpses.size(); i++) {
             corpses.get(i).discard();
         }

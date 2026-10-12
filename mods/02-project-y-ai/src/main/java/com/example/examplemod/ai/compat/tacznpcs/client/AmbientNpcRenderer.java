@@ -1,0 +1,110 @@
+package com.example.examplemod.ai.compat.tacznpcs.client;
+
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.ambient.NpcActivity;
+import com.example.examplemod.compat.tacz.OculusGunBuffers;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import com.tacz.guns.api.item.GunTabType;
+import com.tacz.guns.api.item.IGun;
+import mod.cdv.tnpc.client.render.AutoGunOperatorRenderer;
+import mod.cdv.tnpc.entity.AutoGunOperator;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Delegates combat to TaCZ unchanged, and renders server-approved peaceful postures ourselves. */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperator, PlayerModel<AutoGunOperator>> {
+    private final PlayerModel<AutoGunOperator> wide, slim;
+    private final AutoGunOperatorRenderer combat;
+
+    public AmbientNpcRenderer(EntityRendererProvider.Context context) {
+        super(context, new AmbientNpcModel(context.bakeLayer(ModelLayers.PLAYER), false), .5F);
+        wide = model;
+        slim = new AmbientNpcModel(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+        combat = new AutoGunOperatorRenderer(context);
+        addLayer(new HumanoidArmorLayer<>(this,
+                new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
+                new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), context.getModelManager()));
+        addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()) {
+            @Override public void render(PoseStack pose, MultiBufferSource buffers, int light,
+                                         AutoGunOperator npc, float stride, float movement, float partial,
+                                         float age, float yaw, float pitch) {
+                if (NpcActivityClient.activity(npc) == NpcActivity.LOW_READY)
+                    super.render(pose, buffers, light, npc, stride, movement, partial, age, yaw, pitch);
+            }
+        });
+        addLayer(new StowedWeaponLayer(this));
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void register(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(AutoGunOperator.NPC_TYPE, AmbientNpcRenderer::new);
+    }
+
+    @Override public ResourceLocation getTextureLocation(AutoGunOperator npc) { return npc.getPlayerSkin(); }
+
+    @Override public void render(AutoGunOperator npc, float yaw, float partial, PoseStack pose,
+                                 MultiBufferSource buffers, int light) {
+        // TaCZ ignores the layer's supplied source and flushes the global Oculus
+        // source for each gun/attachment. Keep those draws out of the world batch
+        // in both the main and shadow pass, for combat and stowed weapons alike.
+        try (var scope = OculusGunBuffers.beginNpcRender()) {
+            renderNpc(npc, yaw, partial, pose, buffers, light);
+        }
+    }
+
+    private void renderNpc(AutoGunOperator npc, float yaw, float partial, PoseStack pose,
+                           MultiBufferSource buffers, int light) {
+        if (NpcActivityClient.activity(npc) == NpcActivity.READY || !npc.isAlive()
+                || npc.isPassenger() || npc.isInWaterOrBubble() || npc.isFallFlying()) {
+            combat.render(npc, yaw, partial, pose, buffers, light);
+            return;
+        }
+        model = npc.isSlim() ? slim : wide;
+        super.render(npc, yaw, partial, pose, buffers, light);
+    }
+
+    private static final class StowedWeaponLayer extends RenderLayer<AutoGunOperator, PlayerModel<AutoGunOperator>> {
+        StowedWeaponLayer(AmbientNpcRenderer parent) { super(parent); }
+
+        @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, AutoGunOperator npc,
+                                     float stride, float movement, float partial, float age, float yaw, float pitch) {
+            if (!NpcActivityClient.activity(npc).stowed() || npc.isInvisible()) return;
+            var weapon = npc.getMainHandItem();
+            if (IGun.getIGunOrNull(weapon) == null) return;
+            pose.pushPose();
+            getParentModel().body.translateAndRotate(pose);
+            if (npc.heldGunType() == GunTabType.PISTOL) {
+                pose.translate(-.29, .62, .04);
+                pose.mulPose(Axis.ZP.rotationDegrees(180));
+                pose.scale(.65F, .65F, .65F);
+            } else {
+                pose.translate(.03, .3, .22);
+                pose.mulPose(Axis.ZP.rotationDegrees(145));
+                pose.mulPose(Axis.YP.rotationDegrees(180));
+                pose.scale(.8F, .8F, .8F);
+            }
+            // GROUND avoids TaCZ's hand-specific transforms/third-person animator for a slung gun.
+            Minecraft.getInstance().getItemRenderer().renderStatic(npc, weapon, ItemDisplayContext.GROUND, false,
+                    pose, buffers, npc.level(), light, OverlayTexture.NO_OVERLAY, npc.getId());
+            pose.popPose();
+        }
+    }
+}

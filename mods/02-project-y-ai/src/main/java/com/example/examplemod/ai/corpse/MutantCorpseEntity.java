@@ -4,6 +4,7 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.inventory.ProjectYPickupRelay;
 import com.example.examplemod.network.ProjectYNotifications;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
@@ -60,12 +61,21 @@ public final class MutantCorpseEntity extends CorpseEntity {
             }
             ItemStack remainder = ProjectYPickupRelay.addBackpackFirst(
                     player.getInventory(), part.copy());
+            int receivedCount = part.getCount() - remainder.getCount();
+            if (receivedCount > 0) {
+                ItemStack received = part.copy();
+                received.setCount(receivedCount);
+                ProjectYNotifications.itemReceived(player, received,
+                        Component.translatable("pda.examplemod.notification.from_mutant"));
+            }
             if (!remainder.isEmpty()) {
                 player.drop(remainder, false);
+                ProjectYNotifications.notify(player,
+                        Component.translatable("pda.examplemod.notification.dropped_no_space",
+                                remainder.getHoverName(), remainder.getCount()).getString());
             }
             removeItemNoUpdate(slot);
             cut = true;
-            ProjectYNotifications.notify(player, "Срезано: " + part.getHoverName().getString());
         }
         if (cut) {
             player.serverLevel().playSound(null, blockPosition(), ExampleMod.LOOT_SKIN.get(),

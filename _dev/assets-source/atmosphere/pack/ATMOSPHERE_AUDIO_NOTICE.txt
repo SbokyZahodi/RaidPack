@@ -1,0 +1,16 @@
+Project Y atmosphere audio derivatives, 2026-10-02.
+
+Source: AmbientSounds 6.3.8 by CreativeMD, LGPL-3.0-only.
+https://github.com/CreativeMD/AmbientSounds/tree/1.20
+https://modrinth.com/mod/ambientsounds/version/AuLdtrBY
+
+Modified recordings: light-wind, light-wind2, wind-in-leaves.
+Changes: mono downmix, high-pass at 65 Hz, two low-pass stages at 1500 Hz
+(wind) or 2800 Hz (leaves), reduced gain and short fades at file boundaries.
+These recordings remain under LGPL-3.0-only. The original unmodified recordings
+are distributed in the AmbientSounds JAR installed alongside this resource pack.
+
+Exact source JAR, download URL and SHA-512: _dev/modpack/catalog/atmosphere.json.
+Reproducible conversion source: _dev/tools/prepare-atmosphere-audio.py.
+JSON source: _dev/assets-source/atmosphere/pack/.
+The LGPL-3.0 and GPL-3.0 texts accompany this notice.

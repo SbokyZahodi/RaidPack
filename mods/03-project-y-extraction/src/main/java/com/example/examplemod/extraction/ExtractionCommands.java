@@ -2,6 +2,7 @@ package com.example.examplemod.extraction;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.decor.RaidCrateLoot;
+import com.example.examplemod.inventory.ProjectYPickupRelay;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
@@ -30,7 +31,33 @@ public final class ExtractionCommands {
                         .then(Commands.literal("abort").executes(ExtractionCommands::abort))
                         .then(Commands.literal("extract").executes(ExtractionCommands::extract))
                         .then(Commands.literal("loot").executes(ExtractionCommands::loot))
+                        .then(Commands.literal("intel")
+                                .executes(ExtractionCommands::intelStatus)
+                                .then(Commands.literal("give").executes(ExtractionCommands::intelGive)))
                         .then(Commands.literal("validate").executes(ExtractionCommands::validate))));
+    }
+
+    private static int intelStatus(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] " + RaidDiscovery.diagnostic(player)), false);
+        return 1;
+    }
+
+    private static int intelGive(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        var pda = RaidDiscovery.diagnosticPda(player);
+        if (pda.isEmpty()) {
+            context.getSource().sendFailure(Component.literal("[Project Y] " + RaidDiscovery.diagnostic(player)));
+            return 0;
+        }
+        var remainder = ProjectYPickupRelay.addBackpackFirst(player.getInventory(), pda);
+        if (!remainder.isEmpty()) player.drop(remainder, false);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Выдан ПДА с наводкой на существующий тайник текущего рейда."), false);
+        return 1;
     }
 
     private static int start(CommandContext<CommandSourceStack> context)

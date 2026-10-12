@@ -3,7 +3,6 @@ package com.example.examplemod.pda;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.content.TradeLootContent;
-import com.example.examplemod.item.CashRoublesItem;
 import com.example.examplemod.medical.MedicalContent;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
@@ -65,14 +64,11 @@ public final class QuestStashLoot {
     public static final double AMMO_CHANCE = 0.35D;
     public static final double MEDS_CHANCE = 0.35D;
     public static final double FOOD_CHANCE = 0.30D;
-    public static final double CASH_CHANCE = 0.25D;
     public static final double JUNK_CHANCE = 0.45D;
     public static final double PDA_CHANCE = 0.03D;
 
     private static final int AMMO_MIN = 12;
     private static final int AMMO_MAX = 30;
-    private static final int CASH_MIN = 200;
-    private static final int CASH_MAX = 1_200;
 
     private QuestStashLoot() {
     }
@@ -97,9 +93,6 @@ public final class QuestStashLoot {
         }
         if (random.nextDouble() < AMMO_CHANCE) {
             placeFromOne(container, rollAmmo(random));
-        }
-        if (random.nextDouble() < CASH_CHANCE) {
-            placeFromOne(container, rollCash(random));
         }
         if (random.nextDouble() < PDA_CHANCE) {
             placeFromOne(container, new ItemStack(ExampleMod.LOOT_PDA.get()));
@@ -200,15 +193,6 @@ public final class QuestStashLoot {
             return new ItemStack(MedicalContent.ARMY_MEDKIT.get());
         }
         return new ItemStack(MedicalContent.SCI_MEDKIT.get());
-    }
-
-    private static ItemStack rollCash(RandomSource random) {
-        int value = CASH_MIN + random.nextInt(CASH_MAX - CASH_MIN + 1);
-        try {
-            return CashRoublesItem.create(value);
-        } catch (Exception e) {
-            return ItemStack.EMPTY;
-        }
     }
 
     private static ItemStack rollFood(RandomSource random) {

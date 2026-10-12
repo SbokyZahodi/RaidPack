@@ -1,7 +1,6 @@
 package com.example.examplemod.blowout;
 
-import java.util.ArrayList;
-import java.util.Collections;
+import com.example.examplemod.content.ArtefactCatalog;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,70 +36,76 @@ public final class ArtefactDropTable {
     static {
         // Electra core (common) + one rare jackpot.
         POOLS.put("electra", List.of(
-                new WeightedDrop("batareyka", 10),
-                new WeightedDrop("bengal", 10),
-                new WeightedDrop("moonlight", 10),
-                new WeightedDrop("snejinka", 10),
-                new WeightedDrop("vspyshka_electra", 10),
-                new WeightedDrop("night_star", 1)));
+                weighted("batareyka"),
+                weighted("bengal"),
+                weighted("moonlight"),
+                weighted("snejinka"),
+                weighted("vspyshka_electra"),
+                weighted("night_star")));
         // Lighter/Burner core (common) + amber splash.
         POOLS.put("lighter", List.of(
-                new WeightedDrop("kaplya", 10),
-                new WeightedDrop("mamybusi", 10),
-                new WeightedDrop("ogneny_shar", 10),
-                new WeightedDrop("plamya", 10),
-                new WeightedDrop("solnce", 10),
-                new WeightedDrop("vslezy", 10),
-                new WeightedDrop("yantar", 1)));
+                weighted("kaplya"),
+                weighted("mamybusi"),
+                weighted("ogneny_shar"),
+                weighted("plamya"),
+                weighted("solnce"),
+                weighted("vslezy"),
+                weighted("yantar")));
         // Carousel core (uncommon) + gravity splash.
         POOLS.put("carousel", List.of(
-                new WeightedDrop("dusha", 4),
-                new WeightedDrop("gnilec", 4),
-                new WeightedDrop("jelch_kamnya", 4),
-                new WeightedDrop("krov_kamnya", 4),
-                new WeightedDrop("lomot_masa", 4),
-                new WeightedDrop("prujina", 4),
-                new WeightedDrop("goldfish", 1)));
+                weighted("dusha"),
+                weighted("gnilec"),
+                weighted("jelch_kamnya"),
+                weighted("krov_kamnya"),
+                weighted("lomot_masa"),
+                weighted("prujina"),
+                weighted("goldfish")));
         // Kissel core (uncommon) + funnel splash.
         POOLS.put("kissel", List.of(
-                new WeightedDrop("plenka", 4),
-                new WeightedDrop("puzir", 4),
-                new WeightedDrop("sliz", 4),
-                new WeightedDrop("sliznyak", 4),
-                new WeightedDrop("slyda", 4),
-                new WeightedDrop("studen", 4),
-                new WeightedDrop("svetlyak", 4),
-                new WeightedDrop("ulitka", 4),
-                new WeightedDrop("vivert", 1)));
+                weighted("plenka"),
+                weighted("puzir"),
+                weighted("sliz"),
+                weighted("sliznyak"),
+                weighted("slyda"),
+                weighted("studen"),
+                weighted("svetlyak"),
+                weighted("ulitka"),
+                weighted("vivert")));
         // Trampoline has no native group: mixed jump/gravity pool.
         POOLS.put("trampoline", List.of(
-                new WeightedDrop("koluchka", 10),
-                new WeightedDrop("prujina", 4),
-                new WeightedDrop("lomot_masa", 4),
-                new WeightedDrop("meduza", 1),
-                new WeightedDrop("kametsvet", 1),
-                new WeightedDrop("night_star", 1)));
+                weighted("koluchka"),
+                weighted("prujina"),
+                weighted("lomot_masa"),
+                weighted("meduza"),
+                weighted("kametsvet"),
+                weighted("night_star")));
         // Steam/thermal mix.
         POOLS.put("steam", List.of(
-                new WeightedDrop("kaplya", 10),
-                new WeightedDrop("ogneny_shar", 10),
-                new WeightedDrop("plamya", 10),
-                new WeightedDrop("solnce", 10),
-                new WeightedDrop("plenka", 4),
-                new WeightedDrop("ulitka", 4)));
-        // Funnel/Voronka: lucrative rare pool + epic jackpot.
+                weighted("kaplya"),
+                weighted("ogneny_shar"),
+                weighted("plamya"),
+                weighted("solnce"),
+                weighted("plenka"),
+                weighted("ulitka")));
+        // Funnel/Voronka: cheap gravity finds dominate rare and epic jackpots.
         POOLS.put("funnel", List.of(
-                new WeightedDrop("goldfish", 3),
-                new WeightedDrop("gravi", 3),
-                new WeightedDrop("vivert", 3),
-                new WeightedDrop("yantar", 3),
-                new WeightedDrop("kristal", 1)));
-        // Blackhole: pure jackpot pool.
+                weighted("koluchka"),
+                weighted("lomot_masa"),
+                weighted("prujina"),
+                weighted("goldfish"),
+                weighted("gravi"),
+                weighted("vivert"),
+                weighted("yantar"),
+                weighted("kristal")));
+        // Blackhole: cheap gravity finds dominate rare and epic jackpots.
         POOLS.put("blackhole", List.of(
-                new WeightedDrop("night_star", 2),
-                new WeightedDrop("gravi", 2),
-                new WeightedDrop("meduza", 2),
-                new WeightedDrop("kristal", 1)));
+                weighted("koluchka"),
+                weighted("lomot_masa"),
+                weighted("prujina"),
+                weighted("night_star"),
+                weighted("gravi"),
+                weighted("meduza"),
+                weighted("kristal")));
     }
 
     private ArtefactDropTable() {
@@ -117,28 +122,15 @@ public final class ArtefactDropTable {
         return globalPool();
     }
 
-    /** Global fallback: every artefact weighted by rarity tier. */
+    /** Global fallback: every artefact weighted by its sale price. */
     public static List<WeightedDrop> globalPool() {
-        List<WeightedDrop> pool = new ArrayList<>();
-        // 12 common x10.
-        for (String id : new String[]{"batareyka", "bengal", "moonlight", "snejinka",
-                "vspyshka_electra", "kaplya", "mamybusi", "ogneny_shar",
-                "plamya", "solnce", "vslezy", "koluchka"}) {
-            pool.add(new WeightedDrop(id, 10));
-        }
-        // 14 uncommon x4.
-        for (String id : new String[]{"dusha", "gnilec", "jelch_kamnya", "krov_kamnya",
-                "lomot_masa", "prujina", "plenka", "puzir", "sliz", "sliznyak",
-                "slyda", "studen", "svetlyak", "ulitka"}) {
-            pool.add(new WeightedDrop(id, 4));
-        }
-        // 7 rare x2, 1 epic x1.
-        for (String id : new String[]{"kametsvet", "meduza", "night_star",
-                "goldfish", "gravi", "vivert", "yantar"}) {
-            pool.add(new WeightedDrop(id, 2));
-        }
-        pool.add(new WeightedDrop("kristal", 1));
-        return Collections.unmodifiableList(pool);
+        return ArtefactCatalog.entries().stream()
+                .map(entry -> new WeightedDrop(entry.id(), entry.weight()))
+                .toList();
+    }
+
+    private static WeightedDrop weighted(String id) {
+        return new WeightedDrop(id, ArtefactCatalog.entry(id).weight());
     }
 
     public static int totalWeight(List<WeightedDrop> pool) {

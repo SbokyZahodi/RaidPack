@@ -8,9 +8,8 @@ import net.minecraft.client.gui.GuiGraphics;
  *
  * <p>Minecraft has no real backdrop blur for GuiGraphics, so glass is faked
  * with the classic recipe: translucent dark body, translucent light border
- * and faint side glints.
  * All screens and HUD panels draw through here so the interface reads as
- * one material. Amber is the default menu/HUD accent; PDA, trader and fence
+ * one material. Amber is the default menu/HUD and trader accent; PDA and fence
  * keep their teal/gold identity via the TEAL_* and GOLD_* constants and the
  * accent-parametric drawGlassBody/drawMenuButton overloads.</p>
  */
@@ -27,12 +26,10 @@ public final class GlassTheme {
     public static final int SHELL = 0xB30C1114;
     public static final int SHELL_BORDER = 0x73565E60;
     public static final int SHELL_SHADOW = 0x55000000;
-    public static final int SHELL_GLOSS = 0x3DFFFFFF;
 
     // Inner panels, cells, cards.
     public static final int PANEL = 0x8F151C22;
     public static final int PANEL_BORDER = 0x66484F55;
-    public static final int PANEL_GLOSS = 0x2EFFFFFF;
     public static final int LINE = 0x593A4042;
     public static final int CELL = 0x991D2426;
     public static final int CELL_BORDER = 0x66181E20;
@@ -46,7 +43,6 @@ public final class GlassTheme {
     public static final int HUD_CELL = 0x8C212A2D;
     public static final int HUD_CELL_ACTIVE = 0xA634403F;
     public static final int HUD_BAR_BACKGROUND = 0x6C0D1214;
-    public static final int HUD_GLOSS = 0x38FFFFFF;
 
     // Text and accents stay fully opaque for readability.
     public static final int TEXT = 0xFFF0EEE6;
@@ -72,10 +68,8 @@ public final class GlassTheme {
     public static final int MENU_BUTTON_BORDER_HOVER = 0xA6FFB347;
     public static final int MENU_BUTTON_DISABLED = 0x55141D1E;
     public static final int MENU_BORDER_DISABLED = 0x3A46524E;
-    public static final int MENU_GLOSS = 0x38FFFFFF;
-    public static final int MENU_GLOSS_DIM = 0x285A7068;
 
-    // PDA / trader / fence identity accents (bodies stay dark glass).
+    // PDA / fence identity accents (bodies stay dark glass).
     public static final int TEAL = 0xFF73E2C2;
     public static final int TEAL_BRIGHT = 0xFFA1F2DA;
     public static final int TEAL_SOFT = 0xFF385B56;
@@ -99,7 +93,7 @@ public final class GlassTheme {
         graphics.fill(0, Math.round(height * 0.82F), width, height, BACKDROP_BOTTOM_SHADE);
     }
 
-    /** Large window shell: shadow, translucent border, glass body, top gloss. */
+    /** Large window shell: shadow, translucent border and glass body. */
     public static void drawShell(ExtendedGuiGraphics modern, GuiGraphics graphics,
                                  int left, int top, int right, int bottom) {
         modern.setColor(SHELL_SHADOW);
@@ -108,15 +102,9 @@ public final class GlassTheme {
         modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, 11.0F);
         modern.setColor(SHELL);
         modern.fillRoundRect(left, top, right, bottom, 10.0F);
-        // Glass gloss: thin white gradient at the very top of the shell.
-        modern.setColor(SHELL_GLOSS);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 6, 3.0F);
-        // Faint side glints so the edge reads as glass, not flat grey.
-        graphics.fill(left + 3, top + 8, left + 4, bottom - 8, 0x1AFFFFFF);
-        graphics.fill(right - 4, top + 8, right - 3, bottom - 8, 0x14FFFFFF);
     }
 
-    /** Inner inventory panel with glass border and top gloss. */
+    /** Inner inventory panel with a glass border. */
     public static void drawPanel(ExtendedGuiGraphics modern, GuiGraphics graphics,
                                  int left, int top, int right, int bottom) {
         drawPanel(modern, graphics, left, top, right, bottom, 7.0F);
@@ -128,8 +116,6 @@ public final class GlassTheme {
         modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, radius + 1.0F);
         modern.setColor(PANEL);
         modern.fillRoundRect(left, top, right, bottom, radius);
-        modern.setColor(PANEL_GLOSS);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 5, 2.5F);
     }
 
     /** Small HUD panel: quiet glass body without a decorative top strip. */
@@ -191,7 +177,7 @@ public final class GlassTheme {
 
     /**
      * Generic glass body with caller-supplied translucent colors: border,
-     * body, top gloss and faint side glints. Used by screens that keep
+     * body. Used by screens that keep
      * their own accent identity (teal PDA/trader/fence, editor).
      */
     public static void drawGlassBody(ExtendedGuiGraphics modern, GuiGraphics graphics,
@@ -201,26 +187,16 @@ public final class GlassTheme {
         modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, radius + 1.0F);
         modern.setColor(bodyColor);
         modern.fillRoundRect(left, top, right, bottom, radius);
-        modern.setColor(PANEL_GLOSS);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 5, 2.5F);
-        if (graphics != null) {
-            graphics.fill(left + 3, top + 8, left + 4, bottom - 8, 0x14FFFFFF);
-            graphics.fill(right - 4, top + 8, right - 3, bottom - 8, 0x10FFFFFF);
-        }
     }
 
-    /** Menu window (title / pause / world list): glass body + gloss + glints. */
+    /** Menu window (title / pause / world list): glass body and border. */
     public static void drawMenuPanel(ExtendedGuiGraphics modern, GuiGraphics graphics,
                                      int left, int top, int right, int bottom) {
         drawGlassBody(modern, graphics, left, top, right, bottom, 9.0F,
                 MENU_PANEL, MENU_PANEL_BORDER);
-        if (graphics != null) {
-            graphics.fill(left + 17, top + 6, left + 19, bottom - 7, 0x263E504A);
-            graphics.fill(right - 19, top + 7, right - 17, bottom - 8, 0x182C3B37);
-        }
     }
 
-    /** Menu button with glass hover/disabled states and accent side rail. */
+    /** Menu button with glass hover/disabled states. */
     public static void drawMenuButton(ExtendedGuiGraphics modern, GuiGraphics graphics,
                                       int left, int top, int right, int bottom,
                                       boolean active, boolean enabled,
@@ -233,8 +209,6 @@ public final class GlassTheme {
         modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, 6.0F);
         modern.setColor(inner);
         modern.fillRoundRect(left, top, right, bottom, 5.0F);
-        modern.setColor(!enabled ? 0x251E2B2A : active ? 0xA9FFF0C4 : MENU_GLOSS_DIM);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 4, 2.0F);
     }
 
     /** Multiplies the alpha channel of an ARGB color by a 0..1 factor. */
@@ -247,7 +221,6 @@ public final class GlassTheme {
     /**
      * Minimal menu window: the same dark glass material (MENU_PANEL over
      * MENU_PANEL_BORDER) but without side rails, glints and gloss stripes.
-     * Only a quiet 1px top edge is kept so the panel still reads as glass.
      */
     public static void drawMinimalPanel(ExtendedGuiGraphics modern,
                                         int left, int top, int right, int bottom) {
@@ -255,8 +228,6 @@ public final class GlassTheme {
         modern.fillRoundRect(left - 1, top - 1, right + 1, bottom + 1, 10.0F);
         modern.setColor(MENU_PANEL);
         modern.fillRoundRect(left, top, right, bottom, 9.0F);
-        modern.setColor(PANEL_GLOSS);
-        modern.fillRoundRect(left + 2, top + 2, right - 2, top + 4, 2.0F);
     }
 
     /**

@@ -1,6 +1,8 @@
 package com.example.examplemod.network;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Server-side entry point for the core field-notification stack.
@@ -38,6 +40,21 @@ public final class ProjectYNotifications {
         }
         for (ServerPlayer player : players) {
             notify(player, text);
+        }
+    }
+
+    /** Typed event keeps the cash card independent of server message wording. */
+    public static void cashConverted(ServerPlayer player, int amount) {
+        if (player != null && amount > 0) {
+            ModNetworking.sendToPlayer(player, new ShowCashConvertedPacket(amount));
+        }
+    }
+
+    /** Call only for the portion actually inserted into the player's inventory. */
+    public static void itemReceived(ServerPlayer player, ItemStack received, Component detail) {
+        if (player != null && received != null && !received.isEmpty()) {
+            ModNetworking.sendToPlayer(player, new ShowReceivedItemPacket(received.copy(),
+                    detail == null ? Component.empty() : detail.copy()));
         }
     }
 }

@@ -1,0 +1,18 @@
+Use case: ui-mockup.
+Primary request: generate a polished high-fidelity design for the ITEM DESCRIPTION HOVER WINDOW for the Russian survival game Project Y, using the supplied inventory screenshot as the visual reference and surrounding context.
+Input image 1: visual reference for the existing inventory, item sprites, colors and typography. Deliver a single landscape 16:9 inventory screen mockup. Closely preserve the inventory layout, existing weapon and ammunition sprites, item grid, top tabs and bottom key hints from the reference. The main new design is the expanded hover description card for the selected 9×19 ammunition stack, replacing the tiny existing tooltip. Do not redesign the entire inventory.
+New card composition: approximately 440px wide and 360px tall on the reference 1920×1080 coordinate system, situated just to the right/below the highlighted ammo slot, over otherwise empty grid cells. Professional compact GlassHoverCard with a smoked charcoal glass surface, subtle transparency and background blur, thin cool-gray outline, 12px rounded corners, very soft shadow, fine short amber top accent. No bright glow. Modern UI visual style. Readable small clean sans serif Russian typography, off-white headings and values, muted gray labels; amber for category and restrained emphasis.
+Card content with precise Russian copy:
+Header: small matching voxel ammunition box icon on a restrained dark tile, title "Патроны 9×19 мм"; subtle category label "БОЕПРИПАСЫ".
+One short description on two lines: "Пистолетные патроны для оружия" / "под калибр 9×19 мм."
+Thin divider.
+Four beautifully aligned label/value rows with generous enough vertical spacing:
+"Калибр" on left, "9×19 мм" on right.
+"Количество" on left, "60 шт." on right.
+"Масса патрона" on left, "0,012 кг" on right.
+"Масса стопки" on left, "0,72 кг" on right.
+Thin divider.
+Muted small section label "СОВМЕСТИМОСТЬ"; subtle simple chips "Пистолеты" and "Пистолеты-пулемёты".
+Muted footer shortcut with tiny amber-outlined keycap "ПКМ" and text "Действия с предметом".
+The selected ammo slot keeps the thin amber border. The card is anchored to the selected slot, entirely within the inventory and doesn't cover top navigation or bottom shortcuts.
+Constraints: no vanilla Minecraft black rectangular tooltip, no pixel typography for interface text, no green/red/gold rarity styling, no decorative sci-fi panels, no huge modal, no invented outer presentation board, no additional windows, no watermark. Original dark gray and amber inventory style. Card should be the clear focal point and feel ready for implementation. All numeric item values are illustrative mockup data.

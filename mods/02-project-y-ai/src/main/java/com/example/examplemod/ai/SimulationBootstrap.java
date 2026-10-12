@@ -38,6 +38,8 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
     private static SimulationBootstrap instance;
     private SimulationRuntime runtime;
     private TaczSimulationAdapter adapter;
+    private SimulationProfileLoader.Loaded population;
+    private final java.util.Random equipmentRandom = new java.util.Random();
     private ServerLevel level;
     private UUID owner;
     private String hash = "", message = "Рейд ещё не запускался.";
@@ -72,6 +74,7 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
                         return false;
                     });
             runtime = new SimulationRuntime(loaded.profile(), adapter, new BehaviorRegistry());
+            population = loaded;
             CombatAwareness.bind(level, adapter::isRestricted);
             Position spawn = new Position(entry.getX() + 0.5, entry.getY() + 1, entry.getZ() + 0.5);
             if (!runtime.prepare(spawn)) {
@@ -103,6 +106,14 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
     }
     private void checkpoint() {
         if (level != null && runtime != null) RaidSimulationSavedData.get(level).checkpoint(runtime, hash);
+    }
+    /** Quest targets use this raid's configured equipment pool; legacy profiles keep their rank rolls. */
+    public static java.util.Optional<String> questLoadout(ServerLevel requestedLevel) {
+        if (instance == null || instance.level != requestedLevel || instance.runtime == null
+                || instance.runtime.finished() || instance.population == null
+                || instance.population.questLoadoutPool().isEmpty()) return java.util.Optional.empty();
+        return java.util.Optional.of(instance.population.loadouts().draw(
+                instance.population.questLoadoutPool(), instance.equipmentRandom));
     }
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || instance == null || instance.runtime == null || instance.runtime.finished()) return;
@@ -201,6 +212,7 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
                 + " active=" + views.stream().filter(g -> g.presence() == Presence.ACTIVE).count()
                 + " virtual=" + views.stream().filter(g -> g.presence() == Presence.VIRTUAL).count()
                 + " NPC=" + instance.runtime.bindings().size() + " rollbacks=" + instance.runtime.failures()
+                + " fights=" + instance.runtime.encounters().size() + " virtualBodies=" + instance.runtime.bodies().size()
                 + " tickMs=" + instance.lastCostNanos / 1_000_000.0 + " maxMs=" + instance.maxCostNanos / 1_000_000.0
                 + " error=" + instance.runtime.lastError() + " TACZ: обратная виртуализация включена.";
     }

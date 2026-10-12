@@ -4,6 +4,7 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.extraction.AgropromRaid;
 import com.example.examplemod.infection.InfectionType;
 import com.example.examplemod.infection.PlayerInfections;
+import com.example.examplemod.item.CooldownConsumable;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -20,7 +21,7 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 
 /**
- * Shared base for consumable healing items.
+ * Shared base for consumable medical items.
  *
  * <p>Hold right-click to channel ({@link Player#startUsingItem}), release or
  * switch items to cancel softly (vanilla behaviour: movement and damage do
@@ -33,7 +34,7 @@ import net.minecraft.world.level.Level;
  * {@code MedicalPlayerAnimator} (third person), keyed by
  * {@link #animationKey}.</p>
  */
-public class MedicalItem extends Item {
+public class MedicalItem extends Item implements CooldownConsumable {
     private final float healAmount;
     private final int useTicks;
     private final int radiationCure;
@@ -76,7 +77,7 @@ public class MedicalItem extends Item {
         return statusKey;
     }
 
-    /** Pose/animation selector shared by the first- and third-person animators: {@code medkit}, {@code bandage} or {@code medcocktail}. */
+    /** Pose selector: {@code medkit}, {@code bandage}, {@code medcocktail} or {@code tablets}. */
     public String animationKey() {
         return animationKey;
     }
@@ -107,6 +108,18 @@ public class MedicalItem extends Item {
 
     @Override
     public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int count) {
+        if ("medkit".equals(animationKey)) {
+            if (!level.isClientSide) {
+                int elapsed = useTicks - count;
+                if (elapsed == Math.round(useTicks * 0.14F) || elapsed == Math.round(useTicks * 0.86F)) {
+                    entity.playSound(SoundEvents.ARMOR_EQUIP_LEATHER, 0.55F, 1.15F);
+                } else if (useTickSound != null && (elapsed == Math.round(useTicks * 0.36F)
+                        || elapsed == Math.round(useTicks * 0.60F) || elapsed == Math.round(useTicks * 0.72F))) {
+                    entity.playSound(useTickSound, 0.55F, elapsed < useTicks * 0.5F ? 1.2F : 0.9F);
+                }
+            }
+            return;
+        }
         // Periodic cloth/medical cue while channeling; server side only so
         // the sound is broadcast once instead of doubling on the client.
         if (!level.isClientSide && useTickSound != null
@@ -150,9 +163,8 @@ public class MedicalItem extends Item {
     }
 
     /**
-     * Field medkit: the case is brought to the chest, opened with leather
-     * rustles, the wound is packed with slow press cycles, then the case is
-     * pulled away and closed.
+     * Field medkit: open the case, extract a dressing, compress the wrist
+     * twice, then close and lower the case. Foley follows those phases.
      */
     public static MedicalItem medkit() {
         return new MedicalItem(MedicalBalance.MEDKIT_HEAL, MedicalBalance.MEDKIT_USE_TICKS,

@@ -4,6 +4,7 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.client.MapDevOverlayClient;
 import com.example.examplemod.client.PdaClient;
 import com.example.examplemod.client.RaidHudClient;
+import com.example.examplemod.client.RaidIntelClient;
 import com.example.examplemod.client.SimulationSquadClient;
 import com.example.examplemod.client.ZoneEditorClient;
 import com.example.examplemod.client.ZoneRegionClientCache;
@@ -33,6 +34,7 @@ import journeymap.api.v2.common.event.FullscreenEventRegistry;
 import journeymap.api.v2.common.JourneyMapPlugin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
@@ -53,6 +55,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String OVERLAY_GROUP = "Project Y zones";
     private static final String QUEST_OVERLAY_GROUP = "Project Y quests";
+    private static final String INTEL_OVERLAY_GROUP = "Project Y discoveries";
     private static final String EXTRACT_OVERLAY_GROUP = "Project Y exits";
     private static final String SQUAD_OVERLAY_GROUP = "Project Y squads";
     private static final ResourceLocation MAP_ICON = new ResourceLocation("minecraft", "textures/item/map.png");
@@ -71,9 +74,11 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
     @Override
     public void initialize(IClientAPI api) {
         journeyMap = api;
+        JourneyMapFieldHud.initialize(api);
         ZoneRegionClientCache.addListener(this::refreshOverlays);
         PdaClient.addTaskMapListener(this::refreshOverlays);
         RaidHudClient.addListener(this::refreshOverlays);
+        RaidIntelClient.addListener(this::refreshOverlays);
         SimulationSquadClient.addListener(this::refreshOverlays);
         MapDevOverlayClient.addListener(this::refreshOverlays);
         ClientEventRegistry.MAPPING_EVENT.subscribe(ExampleMod.MODID, this::onMapping);
@@ -206,6 +211,42 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                         LOGGER.warn("Unable to show Project Y quest marker in JourneyMap", exception);
                     }
                 }
+            }
+        }
+
+        var intel = RaidIntelClient.snapshot();
+        if (intel.radius() > 0 && intel.dimension().equals(dimensionId)) {
+            try {
+                String label = Component.translatable("ui.examplemod.intel.map_label").getString();
+                int color = 0xD9A657;
+                if (polygonsAccepted) {
+                    MapPolygonWithHoles polygon = new MapPolygonWithHoles(
+                            new MapPolygon(createCircle(intel.x(), mapY, intel.z(), intel.radius())), List.of());
+                    ShapeProperties shape = new ShapeProperties()
+                            .setStrokeWidth(1.5f).setStrokeColor(color).setStrokeOpacity(0.9f)
+                            .setFillColor(color).setFillOpacity(0.12f);
+                    PolygonOverlay area = new PolygonOverlay(ExampleMod.MODID, dimension, shape, polygon);
+                    area.setOverlayGroupName(INTEL_OVERLAY_GROUP);
+                    area.setTitle(label);
+                    if (!markersAccepted) area.setLabel(label);
+                    area.setDisplayOrder(225);
+                    journeyMap.show(area);
+                }
+                if (markersAccepted) {
+                    MapImage icon = new MapImage(QUEST_ICON, 16, 16)
+                            .setDisplayWidth(ICON_DISPLAY_SIZE).setDisplayHeight(ICON_DISPLAY_SIZE)
+                            .setColor(color).centerAnchors();
+                    MarkerOverlay pin = new MarkerOverlay(ExampleMod.MODID,
+                            new BlockPos(intel.x(), mapY, intel.z()), icon);
+                    pin.setDimension(dimension);
+                    pin.setOverlayGroupName(INTEL_OVERLAY_GROUP);
+                    pin.setTitle(label);
+                    pin.setLabel(label);
+                    pin.setDisplayOrder(226);
+                    journeyMap.show(pin);
+                }
+            } catch (Exception exception) {
+                LOGGER.warn("Unable to show Project Y discovery area in JourneyMap", exception);
             }
         }
 

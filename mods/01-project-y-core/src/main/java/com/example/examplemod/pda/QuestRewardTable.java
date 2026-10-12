@@ -8,7 +8,7 @@ import java.util.Random;
 
 /**
  * Item rewards for board offers, resolved from the trader catalog (guns,
- * ammo, armor, consumables — everything the trader sells except furniture).
+ * ammo, armor, consumables — everything the trader sells).
  * Higher tiers unlock deadlier hardware: tier 1 pays field supplies and
  * sidearms, tier 3 can roll rifles, precision guns and heavy suits, always
  * at low weights.

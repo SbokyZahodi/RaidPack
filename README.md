@@ -77,18 +77,11 @@ tag и восстановления находятся в
 
 ## Что собирается
 
-Сейчас ForgeGradle собирает единый jar `examplemod` из следующих доменов:
-
-- `01-project-y-core` — общая регистрация, HUD, экраны, инвентарь, сетевой слой
-  и серверные зоны;
-- `02-project-y-ai` — рейдовый отряд TACZ NPC, физические трупы и лут NPC;
-- `03-project-y-extraction` — рейдовый цикл и точки эвакуации;
-- `05-project-y-content` — 28 комплектов брони OFT Legacy;
-- `06-project-y-movement` — повышенный шаг и визуальный наклон камеры.
-
-`04-project-y-zone` пока содержит архитектурную заготовку будущих аномалий и
-состояния Зоны. Подробная карта находится в
-[`_dev/docs/architecture/module-map.md`](_dev/docs/architecture/module-map.md).
+ForgeGradle собирает единый jar `examplemod` из всех девяти каталогов модов
+`01`–`09`. Назначение каждого модуля описано в
+[`mods/README.md`](mods/README.md), а подключённые исходники и ресурсы — в
+[`_dev/build.gradle`](_dev/build.gradle). Границы игровых доменов описаны в
+[`карте доменов`](_dev/docs/architecture/module-map.md).
 
 ## Запуск и ручная проверка
 
@@ -110,3 +103,15 @@ tag и восстановления находятся в
 - `maps/` — версии карт, исходники зон и правила снимков мира;
 - `PROJECT_DESCRIPTION.md` — описание направления проекта;
 - `PROJECT_RULES.md` — обязательные правила разработки и проверки.
+
+Внутри каждого мода код находится в `src/main/java/`, runtime-ресурсы —
+в `src/main/resources/`, неигровые проверки — в `src/test/`.
+Исходные ассеты и рецепты подготовки хранятся в `_dev/assets-source/`,
+утилиты — в `_dev/tools/`, машинные настройки — в `_dev/.project/`.
+`_dev/build/`, `_dev/.gradle/` и dev-runtime генерируются и не входят в Git.
+Prism instance с сохранениями и пользовательскими настройками находится
+вне репозитория; путь задаёт `_dev/.project/project.json` или
+`PROJECT_Y_PRISM_INSTANCE`.
+
+Полный указатель инструкций и архитектуры:
+[`_dev/docs/README.md`](_dev/docs/README.md).

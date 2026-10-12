@@ -2,8 +2,6 @@ package com.example.examplemod.anomalies;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.network.ProjectYNotifications;
-import com.example.examplemod.region.ZoneRegion;
-import com.example.examplemod.region.ZoneRegionSync;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -67,8 +65,7 @@ public final class AnomalyWandEvents {
         }
         AnomalyType type = stack.getItem() instanceof AnomalyWandItem
                 ? AnomalyWandItem.getType(stack) : AnomalyType.ELECTRA;
-        ZoneRegion region = AnomalySingles.placeSingle(level, ground, type);
-        ZoneRegionSync.broadcast(player.getServer());
+        AnomalySingles.placeSingle(level, ground, type);
         ProjectYNotifications.notify(player, "Аномалия " + type.title() + ": "
                 + ground.getX() + " " + ground.getY() + " " + ground.getZ());
     }
@@ -80,7 +77,6 @@ public final class AnomalyWandEvents {
             ProjectYNotifications.notify(player, "Поблизости нет аномалии для удаления.");
             return;
         }
-        ZoneRegionSync.broadcast(player.getServer());
         ProjectYNotifications.notify(player, "Аномалия " + nearest.type().title()
                 + " удалена: " + nearest.region().id());
     }

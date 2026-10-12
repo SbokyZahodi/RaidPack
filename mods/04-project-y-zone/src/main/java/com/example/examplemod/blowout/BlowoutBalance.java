@@ -14,9 +14,14 @@ public final class BlowoutBalance {
     public static final long STATUS_INTERVAL_TICKS = 20L;
     /** Fake-lightning cadence during the strike. */
     public static final long LIGHTNING_INTERVAL_TICKS = 80L;
+    /** Rain begins only after the damaging phase, then persists into calm for three minutes. */
+    public static final int AFTERMATH_RAIN_TICKS = 180 * 20;
+
+    /** Re-check step used while rain holds back a pending emission, ticks. */
+    public static final long WEATHER_HOLD_POLL_TICKS = 100L;
 
     /** Schema version of {@code BlowoutSavedData}. */
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
 
     private BlowoutBalance() {
     }
@@ -30,6 +35,15 @@ public final class BlowoutBalance {
         int high = Math.max(1, Math.max(minSec, maxSec));
         int span = high - low + 1;
         return (long) (low + random.nextInt(span)) * 20L;
+    }
+
+    /**
+     * Next-emission deadline while rain delays a pending blowout. The full
+     * precursor lead-in is preserved and the re-check is delayed by one poll
+     * step, so a long downpour does not reschedule the event every tick.
+     */
+    public static long holdForRain(long nowTicks, long pressureTicks) {
+        return nowTicks + Math.max(0L, pressureTicks) + WEATHER_HOLD_POLL_TICKS;
     }
 
     /**
@@ -53,22 +67,8 @@ public final class BlowoutBalance {
      * jump. The client uses the same value for the sky tint and fog.
      */
     public static float intensity(BlowoutPhase phase, long remainingTicks, long totalTicks) {
-        if (phase == null || totalTicks <= 0L) {
-            return 0.0F;
-        }
-        return switch (phase) {
-            case WARNING -> {
-                float progress = 1.0F - Math.max(0L, remainingTicks) / (float) totalTicks;
-                progress = Math.min(1.0F, Math.max(0.0F, progress));
-                // Smoothstep keeps the first seconds restrained and eases the
-                // final approach to the strike intensity.
-                float eased = progress * progress * (3.0F - 2.0F * progress);
-                yield 0.02F + 0.88F * eased;
-            }
-            case STRIKE -> 1.0F;
-            case FADING -> 0.4F * (Math.max(0L, remainingTicks) / (float) totalTicks);
-            default -> 0.0F;
-        };
+        return totalTicks <= 0L ? 0.0F
+                : BlowoutPresentation.intensity(phase, BlowoutPresentation.progress(remainingTicks, totalTicks));
     }
 
     public static long secondsLeft(long nowTicks, long phaseEndTicks) {

@@ -13,6 +13,8 @@ import java.util.Locale;
  */
 public enum BlowoutPhase {
     IDLE,
+    /** Subliminal precursor window: audio only, no HUD and no sky grade. */
+    PRESSURE,
     WARNING,
     STRIKE,
     FADING;

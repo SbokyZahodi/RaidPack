@@ -15,6 +15,7 @@
 - Рабочая версия Minecraft — только `1.20.1`.
 - Рабочий Prism Launcher instance — только `Project Y - TaCZ`.
 - Основной рабочий мир — только `STALCRAFT Zone`: `%APPDATA%/PrismLauncher/instances/Project Y - TaCZ/minecraft/saves/STALCRAFT Zone`.
+- Первоисточник карты при создании нового персонажа — защищённый снимок `smooth` в `minecraft/projecty/smooth` внутри рабочего instance. Источники из `saves` не используются. Снимок готовится при закрытой игре через `_dev/tools/prepare-character-template.ps1`, проверяется по SHA-256 и не перезаписывается автоматически. Персонаж получает отдельное сохранение без файлов игрока из источника; подробности — `_dev/docs/workflow/character-creation.md`.
 - Zone Studio открывается с путём к миру `STALCRAFT Zone`; правки зон, копирование JSON в корень мира и команда `/projecty zones sync` выполняются против него.
 - Канонический исходник зон до публикации нового снимка — `maps/stalwar-1.20.1/zones/project_y_zones.json` (геометрия сверена с `STALCRAFT Zone`); новый снимок этого мира публикуется только с новым `map-id`, тег `map-stalwar-1.20.1-v*` к нему не применяется.
 - Игровой запуск — только через `Project Y - TaCZ.lnk` в корне `F:\project-y`.
@@ -35,7 +36,8 @@
 - Runtime-ресурсы лежат в его `mods/<номер-мода>/src/main/resources/`.
 - Исходные и ещё не конвертированные ассеты лежат в `_dev/assets-source/`.
 - Для построения UI-интерфейса всегда используй Modern UI.
-- Описания предметов в экранах Project Y — только стеклянная карточка `GlassHoverCard` (мелкий шрифт, строки «подпись / значение»). Запрещены `GuiGraphics.renderTooltip` и `renderComponentTooltip`, ванильная чёрная плашка и Minecraft-цвета `ChatFormatting` (золотой/зелёный/красный). Торговец использует бирюзовый акцент, инвентарь и скупщик — янтарный.
+- При создании и переработке интерфейсов соблюдай [гайдлайн UI](_dev/docs/architecture/ui-guidelines.md): графитовое стекло, янтарная палитра, единые состояния, типографика и отступы.
+- Описания предметов в экранах Project Y — только стеклянная карточка `GlassHoverCard` (мелкий шрифт, строки «подпись / значение»). Запрещены `GuiGraphics.renderTooltip` и `renderComponentTooltip`, ванильная чёрная плашка и Minecraft-цвета `ChatFormatting` (золотой/зелёный/красный). Торговец, инвентарь и скупщик используют янтарный акцент. Репутация в экране торговца не показывается.
 - `_dev/build/`, `_dev/.gradle/`, `_dev/run/` и логи не редактируются вручную.
 - Серверная логика является источником истины; клиент получает состояние через сетевой слой.
 - Интеграции сторонних модов изолируются в `compat/`.
@@ -45,6 +47,7 @@
 - Общее описание проекта — `PROJECT_DESCRIPTION.md`.
 - Эти правила — `PROJECT_RULES.md`.
 - Архитектура — `_dev/docs/architecture/`.
+- Гайдлайн разработки интерфейсов — [`_dev/docs/architecture/ui-guidelines.md`](_dev/docs/architecture/ui-guidelines.md).
 - Рабочий процесс Prism Launcher — `_dev/docs/workflow/prism-launcher.md`.
 - Каталог сторонних модов — `_dev/modpack/catalog/mods.md`.
 - Перед добавлением крупной механики сначала укажи, в какой мод и домен она относится.

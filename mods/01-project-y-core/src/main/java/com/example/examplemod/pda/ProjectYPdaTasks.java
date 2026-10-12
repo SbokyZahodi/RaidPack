@@ -29,6 +29,11 @@ public final class ProjectYPdaTasks {
      * drops at the player's feet — completion always happens at the base.
      */
     public static CompletionResult complete(ServerPlayer player, String activeId) {
+        return complete(player, activeId, true);
+    }
+
+    /** Raid settlement collects the result instead of emitting a HUD card per task. */
+    public static CompletionResult complete(ServerPlayer player, String activeId, boolean notify) {
         if (ProjectYQuestDirector.tasksDisabled(player)) {
             return CompletionResult.failure("Задания отключены командой сброса.");
         }
@@ -43,9 +48,11 @@ public final class ProjectYPdaTasks {
         grantItems(player, meta.items());
         ProjectYReputation.sync(player);
         String traderId = ProjectYPdaCatalog.TRADERS.get(meta.traderIndex()).id();
-        ModNetworking.sendToPlayer(player,
-                new SyncTaskNotificationPacket(ProjectYPdaCatalog.titleKey(meta.type()),
-                        meta.repReward(), scaledMoney, packetItems(meta.items())));
+        if (notify) {
+            ModNetworking.sendToPlayer(player,
+                    new SyncTaskNotificationPacket(ProjectYPdaCatalog.titleKey(meta.type()),
+                            meta.repReward(), scaledMoney, packetItems(meta.items())));
+        }
         return CompletionResult.success(activeId, traderId, meta.repReward(),
                 scaledMoney, reputation, money);
     }

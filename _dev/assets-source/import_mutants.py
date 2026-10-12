@@ -1,9 +1,11 @@
 """Import STALCRAFT legacy mutants. Python 3.13, sc-file==6.1.0, Pillow.
 
 Usage: python import_mutants.py <stalcraft/modassets/assets/stalkermobs>
+       [--kind boar] [--locomotion-only | --animations-only]
 Runtime format: gzip, big-endian PYMT v1, skeleton, meshes, animation clips.
 sc-file (MIT): https://github.com/onejeuu/sc-file
 """
+import argparse
 import gzip
 import io
 import json
@@ -16,6 +18,7 @@ import numpy as np
 from PIL import Image
 from scfile import Options, formats
 from scfile.content.models import transforms as T
+from snork_gait import bake as bake_snork_gait
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'mods/05-project-y-content/src/main/resources/assets/projecty_mutants'
@@ -24,13 +27,97 @@ MODELS = {'boar': 'boar', 'flesh': 'flesh', 'dog': 'dog',
           'chimera': 'chimera', 'pseudogigant': 'pseudogigant', 'tushkan': 'tushkan', 'cat': 'cat'}
 
 
-def import_model(source, kind, filename):
+def select_clips(scene, kind):
+    clips = {clip.name: clip for clip in scene.animation.clips}
+    selected = {}
+    for state, candidates in {
+        'idle': ['idle_stand', 'idle', 'stand_idle'],
+        'walk': ['walk', 'walk_fwd', 'run'],
+        'run': ['run', 'run_fwd'],
+        'attack': ['attack_stand', 'attack_run', 'attack'],
+        'attack_move': ['attack_run'],
+        'death': ['die_stand', 'death_init', 'death'],
+    }.items():
+        clip = next((clips[n] for n in candidates if n in clips), None)
+        if clip is None:
+            if state in ('death', 'attack_move'): continue
+            raise ValueError(f'{kind}: missing {state}; available: {list(clips)}')
+        selected[state] = clip
+    return selected
+
+
+def write_clip(output, state, clip, bones, kind, snork_rest=None):
+    raw = state.encode('utf-8')
+    output.write(struct.pack('>H', len(raw)) + raw)
+    output.write(struct.pack('>if', clip.frames, clip.rate))
+    translations, rotations = clip.translations, clip.rotations
+    if kind == 'snork' and state in ('idle', 'walk', 'run'):
+        translations, rotations = bake_snork_gait(clip, bones, running=state == 'run',
+                                                 idle=state == 'idle', rest=snork_rest)
+    if kind == 'boar':
+        # Legacy boar keys use passive rotations. JOML composes active local
+        # rotations: invert each quaternion, not just the pelvis orientation.
+        # Without this, planted front hooves move sideways/up through the body.
+        rotations = rotations.copy()
+        rotations[..., :3] *= -1
+    for frame in range(clip.frames):
+        for bone in bones:
+            values = np.concatenate((translations[frame, bone.id], rotations[frame, bone.id]))
+            assert np.isfinite(values).all()
+            output.write(np.asarray(values, dtype='>f4').tobytes())
+
+
+def update_locomotion(kind, scene, all_clips=False):
+    """Update clips without rewriting existing meshes or textures; rebuild the corpse rig after all_clips."""
+    path = OUT / 'models' / (kind + '.pymt')
+    raw = gzip.decompress(path.read_bytes())
+    data = io.BytesIO(raw)
+    def integer(): return struct.unpack('>i', data.read(4))[0]
+    def string(): return data.read(struct.unpack('>H', data.read(2))[0]).decode('utf-8')
+    assert data.read(4) == b'PYMT' and integer() == 1
+    count = integer()
+    assert count == len(scene.skeleton.bones), f'{kind}: skeleton count changed'
+    inverse = T.inverse_bind_matrices(scene.skeleton, transpose=True)
+    for bone, matrix in zip(scene.skeleton.bones, inverse):
+        assert integer() == bone.parent_id, f'{kind}: skeleton parent changed'
+        original = np.frombuffer(data.read(64), dtype='>f4').reshape(np.asarray(matrix).shape)
+        assert np.allclose(original, matrix, atol=1e-5), f'{kind}: bind pose changed'
+    for _ in range(integer()):
+        string()
+        data.seek(integer() * 64, 1)
+        data.seek(integer() * 4, 1)
+    prefix = raw[:data.tell()]
+    existing = {}
+    for _ in range(integer()):
+        start = data.tell()
+        state = string()
+        frames = integer()
+        data.read(4)
+        data.seek(frames * count * 28, 1)
+        existing[state] = raw[start:data.tell()]
+    assert data.tell() == len(raw)
+    selected = select_clips(scene, kind)
+    added = {state: clip for state, clip in selected.items()
+             if all_clips or state in ('run', 'attack_move')}
+    for state, clip in added.items():
+        output = io.BytesIO()
+        write_clip(output, state, clip, scene.skeleton.bones, kind, snork_rest=selected['idle'])
+        existing[state] = output.getvalue()
+    path.write_bytes(gzip.compress(prefix + struct.pack('>i', len(existing))
+                                   + b''.join(existing.values()), mtime=0))
+    print(kind, 'updated clips:', {s: c.name for s, c in added.items()})
+
+
+def import_model(source, kind, filename, locomotion_only=False, animations_only=False):
     folder = source / 'models' / kind
     with formats.mcsa.McsaDecoder(folder / (filename + '.mcsa'),
                                   options=Options(skeleton=True, animation=True)) as decoder:
         # These v7 clips store absolute LOCAL translations (the calf's translation
         # equals its bind offset), unlike newer MCSA clips marked DELTA by sc-file.
         scene = T.skeleton_to_local(decoder.decode().scene)
+    if locomotion_only or animations_only:
+        update_locomotion(kind, scene, all_clips=animations_only)
+        return
     bones = scene.skeleton.bones
     assert bones and all(b.parent_id < b.id for b in bones)
     materials = {}
@@ -76,26 +163,10 @@ def import_model(source, kind, filename):
                 pack('i', int(bone_id)); pack('f', float(weight))
         indices = mesh.polygons.flatten()
         pack('i', len(indices)); output.write(indices.astype('>i4').tobytes())
-    clips = {clip.name: clip for clip in scene.animation.clips}
-    selected = {}
-    for state, candidates in {
-        'idle': ['idle_stand', 'idle', 'stand_idle'],
-        'walk': ['walk', 'run', 'walk_fwd'],
-        'attack': ['attack_stand', 'attack_run', 'attack'],
-        'death': ['die_stand', 'death_init', 'death'],
-    }.items():
-        selected[state] = next((clips[n] for n in candidates if n in clips), None)
-        if selected[state] is None and state == 'death':
-            del selected[state]
-            continue
-        if selected[state] is None:
-            raise ValueError(f'{kind}: missing {state}; available: {list(clips)}')
+    selected = select_clips(scene, kind)
     pack('i', len(selected))
     for state, clip in selected.items():
-        string(state); pack('i', clip.frames); pack('f', clip.rate)
-        for frame in range(clip.frames):
-            for bone in bones:
-                floats(clip.translations[frame, bone.id]); floats(clip.rotations[frame, bone.id])
+        write_clip(output, state, clip, bones, kind, snork_rest=selected['idle'])
     path = OUT / 'models' / (kind + '.pymt')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(gzip.compress(output.getvalue(), mtime=0))
@@ -104,12 +175,27 @@ def import_model(source, kind, filename):
 
 
 if __name__ == '__main__':
-    source = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('--kind', choices=MODELS)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--locomotion-only', action='store_true')
+    mode.add_argument('--animations-only', action='store_true')
+    args = parser.parse_args()
+    if args.kind and not (args.locomotion_only or args.animations_only):
+        parser.error('--kind requires --locomotion-only or --animations-only')
+    source = args.source.resolve()
+    models = {args.kind: MODELS[args.kind]} if args.kind else MODELS
+    if args.locomotion_only or args.animations_only:
+        for kind, filename in models.items():
+            import_model(source, kind, filename, locomotion_only=args.locomotion_only,
+                         animations_only=args.animations_only)
+        sys.exit(0)
     names = ['Кабан', 'Плоть', 'Слепой пёс', 'Псевдособака', 'Снорк', 'Кровосос',
              'Химера', 'Псевдогигант', 'Тушкан', 'Кот']
     russian, english = {}, {}
     sounds = {}
-    for kind, filename in MODELS.items():
+    for kind, filename in models.items():
         import_model(source, kind, filename)
     for kind, name in zip(MODELS, names):
         for state in ['idle', 'pain', 'death', 'attack']:

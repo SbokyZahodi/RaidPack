@@ -37,6 +37,9 @@ public final class ProjectYPremain {
     public static void premain(String agentArgs, Instrumentation inst) {
         try {
             isolatedLoader = isolatedLoaderForOwnJar();
+            System.setProperty("projecty.early.agent.path",
+                    new File(ProjectYPremain.class.getProtectionDomain().getCodeSource().getLocation().toURI())
+                            .getAbsolutePath());
             Class<?> transformerClass = Class.forName(TRANSFORMER, true, isolatedLoader);
             Object transformer = transformerClass.getDeclaredConstructor().newInstance();
             inst.addTransformer((ClassFileTransformer) transformer, false);

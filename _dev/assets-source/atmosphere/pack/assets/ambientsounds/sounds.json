@@ -1,0 +1,14 @@
+{
+  "wind.light-wind": {
+    "replace": true,
+    "sounds": [{"name": "ambientsounds:project_y_wind/light-wind", "stream": true}]
+  },
+  "wind.light-wind2": {
+    "replace": true,
+    "sounds": [{"name": "ambientsounds:project_y_wind/light-wind2", "stream": true}]
+  },
+  "wind.wind-in-leaves": {
+    "replace": true,
+    "sounds": [{"name": "ambientsounds:project_y_wind/wind-in-leaves", "stream": true}]
+  }
+}

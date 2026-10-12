@@ -3,7 +3,6 @@ package com.example.examplemod.anomalies;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
-import com.example.examplemod.region.ZoneRegionSync;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -25,10 +24,8 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 
 /**
  * Commands for inspecting anomaly fields and quickly spawning one near the player.
@@ -178,14 +175,9 @@ public final class AnomalyCommands {
         }
 
         BlockPos center = player.blockPosition().relative(player.getDirection(), 3);
-        String id = "anomaly_" + type.id() + "_" + UUID.randomUUID().toString().substring(0, 8);
-        String dimensionId = player.serverLevel().dimension().location().toString();
-        ZoneRegion region = new ZoneRegion(id, "anomaly_" + type.id(), dimensionId,
-                center.offset(-1, 0, -1), center.offset(1, 1, 1));
-        ZoneRegionStore.get(player.serverLevel()).put(region);
-        ZoneRegionSync.broadcast(player.getServer());
+        ZoneRegion region = AnomalySingles.placeSingle(player.serverLevel(), center, type);
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Аномалия " + type.title() + " создана рядом с вами: " + id)
+                "[Project Y] Аномалия " + type.title() + " создана рядом с вами: " + region.id())
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
@@ -193,19 +185,14 @@ public final class AnomalyCommands {
     private static int remove(CommandContext<CommandSourceStack> context)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
-        AnomalyInstance nearest = collect(context.getSource()).stream()
-                .filter(instance -> instance.center().distanceToSqr(player.position()) <= 64.0D)
-                .min(Comparator.comparingDouble(instance ->
-                        instance.center().distanceToSqr(player.position())))
-                .orElse(null);
+        AnomalyInstance nearest = AnomalySingles.removeNearest(
+                player.serverLevel(), player.position(), 8.0D);
         if (nearest == null) {
             context.getSource().sendFailure(Component.literal(
                     "Поблизости нет аномалии для удаления."));
             return 0;
         }
 
-        ZoneRegionStore.get(player.serverLevel()).remove(nearest.region().id());
-        ZoneRegionSync.broadcast(player.getServer());
         context.getSource().sendSuccess(() -> Component.literal(
                 "[Project Y] Аномалия " + nearest.type().title()
                         + " удалена: " + nearest.region().id())
@@ -218,8 +205,8 @@ public final class AnomalyCommands {
         CommandSourceStack source = context.getSource();
         if (instances.isEmpty()) {
             source.sendSuccess(() -> Component.literal(
-                    "[Project Y] Аномальных полей нет. Создайте регион типа anomaly_<тип>: "
-                            + idList()), false);
+                    "[Project Y] Аномальных полей нет. Поставьте аномалию пробником "
+                            + "или командой /projecty anomaly spawn <тип>: " + String.join(", ", TYPE_IDS)), false);
             return 0;
         }
         source.sendSuccess(() -> Component.literal(
@@ -277,8 +264,9 @@ public final class AnomalyCommands {
     }
 
     private static List<AnomalyInstance> collect(CommandSourceStack source) {
-        List<AnomalyInstance> instances = new ArrayList<>();
         String dimensionId = source.getLevel().dimension().location().toString();
+        List<AnomalyInstance> instances = new ArrayList<>(
+                AnomalyPlacementStore.get(source.getLevel()).inDimension(dimensionId));
         for (ZoneRegion region : ZoneRegionStore.get(source.getLevel()).all()) {
             AnomalyType type = AnomalyType.resolve(region.type(), region.id());
             if (type != null && region.dimensionId().equals(dimensionId)) {
@@ -287,10 +275,6 @@ public final class AnomalyCommands {
         }
         instances.addAll(AnomalyZoneSpawner.activeInstances(dimensionId));
         return instances;
-    }
-
-    private static String idList() {
-        return TYPE_IDS.stream().map(id -> "anomaly_" + id).collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static String trim(float value) {

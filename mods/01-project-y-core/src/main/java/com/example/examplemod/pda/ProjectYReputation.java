@@ -76,9 +76,15 @@ public final class ProjectYReputation {
      * reputation scale still allows {@code MIN_REPUTATION}.
      */
     public static void applyFailedRaid(ServerPlayer player) {
+        applyFailedRaid(player, true);
+    }
+
+    public static void applyFailedRaid(ServerPlayer player, boolean notify) {
         List<Integer> traders = ProjectYQuestDirector.activeTraderIndexes(player);
         if (traders.isEmpty()) {
-            ProjectYNotifications.notify(player, "Рейд провален: активных заданий не было.");
+            if (notify) {
+                ProjectYNotifications.notify(player, "Рейд провален: активных заданий не было.");
+            }
             sync(player);
             return;
         }
@@ -89,9 +95,11 @@ public final class ProjectYReputation {
         }
         List<String> names = traders.stream()
                 .map(index -> ProjectYPdaCatalog.TRADERS.get(index).id()).toList();
-        ProjectYNotifications.notify(player, "Рейд провален: −"
-                + ProjectYPdaCatalog.FAILED_RAID_PENALTY + " репутации у заказчиков ("
-                + String.join(", ", names) + ", не ниже 0).");
+        if (notify) {
+            ProjectYNotifications.notify(player, "Рейд провален: −"
+                    + ProjectYPdaCatalog.FAILED_RAID_PENALTY + " репутации у заказчиков ("
+                    + String.join(", ", names) + ", не ниже 0).");
+        }
         sync(player);
     }
 
@@ -128,7 +136,10 @@ public final class ProjectYReputation {
         ModNetworking.sendToPlayer(player, new SyncPdaReputationPacket(
                 snapshot(player), ProjectYQuestDirector.tasksDisabled(player)
                         ? List.of() : ProjectYPdaTasks.completedTaskIds(player),
-                activeTasks, offers, ProjectYOfferBoard.nextRotationAt(player)));
+                activeTasks, offers, ProjectYOfferBoard.nextRotationAt(player),
+                ProjectYOfferBoard.revision(player), ProjectYOfferBoard.refreshPrice(player),
+                com.example.examplemod.inventory.ProjectYCurrency.getRoubles(player),
+                ProjectYOfferBoard.canRefresh(player)));
     }
 
     private static List<SyncPdaReputationPacket.ItemView> itemViews(

@@ -21,6 +21,12 @@ _dev/mcmodsrepo/
 _dev/assets-source/exports/
 _dev/modpack/instance-dumps/
 _dev/reports/
+_dev/backups/
+# These packs are rebuilt from _dev/assets-source by the install scripts.
+_dev/modpack/overrides/resourcepacks/Project_Y_Atmosphere.zip
+_dev/modpack/overrides/shaderpacks/Project_Y_Zone_Lite.zip
+# Download archive duplicates the extracted, versioned audio sources.
+_dev/assets-source/audio/ambient-music/paranoid_truth_mp3.7z
 
 # Map snapshots are release artifacts, never Git history
 maps/_releases/
@@ -44,6 +50,7 @@ forge*changelog.txt
 
 # Agent tool state and temp dirs
 .zcode/
+.omo/
 _dev/.mutant-temp/
 
 # Build artifacts and local logs

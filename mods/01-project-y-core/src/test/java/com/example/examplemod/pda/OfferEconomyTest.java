@@ -10,6 +10,14 @@ public final class OfferEconomyTest {
     }
 
     public static void main(String[] args) {
+        expect(10_000, OfferEconomy.refreshPriceFor(0), "firstRefresh");
+        expect(20_000, OfferEconomy.refreshPriceFor(1), "secondRefresh");
+        expect(30_000, OfferEconomy.refreshPriceFor(2), "thirdRefresh");
+        expect(30_000, OfferEconomy.refreshPriceFor(3), "refreshCap");
+        expect(30_000, OfferEconomy.refreshPriceFor(Integer.MAX_VALUE), "refreshCapNoOverflow");
+        expect(10_000, OfferEconomy.refreshPriceFor(-1), "refreshNegativeCount");
+        expect(10_000, OfferEconomy.refreshPriceFor(Integer.MIN_VALUE), "refreshMinCount");
+
         // Reputation scaling: x1.0 at 0, x1.4 at 500, x1.8 at 1000.
         expect(6_000, OfferEconomy.moneyFor(6_000, 0), "rep0");
         expect(8_400, OfferEconomy.moneyFor(6_000, 500), "rep500");

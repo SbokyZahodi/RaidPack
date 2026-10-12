@@ -12,8 +12,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
@@ -33,7 +31,7 @@ import java.util.UUID;
  * Server-authoritative global blowout (emission) director.
  *
  * <p>Runs on the overworld game clock only: one state machine per server,
- * synced to every player. The warning siren gives time to hide; the strike
+ * synced to every player. The warning sounds give time to hide; the strike
  * is unsurvivable on open ground (see {@link BlowoutBalance}); the aftermath
  * reshuffles anomaly fields and seeds fresh artefacts. The client only
  * renders what this director broadcasts.</p>
@@ -41,7 +39,6 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class BlowoutDirector {
     private static final Map<UUID, Boolean> SHELTER_CACHE = new HashMap<>();
-    private static long strikeStartGameTime;
 
     private BlowoutDirector() {
     }
@@ -106,8 +103,19 @@ public final class BlowoutDirector {
     private static void tick(ServerLevel overworld) {
         BlowoutSavedData data = BlowoutSavedData.get(overworld);
         long now = overworld.getGameTime();
+        if (data.aftermathRainUntil() > 0L && now >= data.aftermathRainUntil()) {
+            overworld.setWeatherParameters(12000, 0, false, false);
+            data.setAftermathRainUntil(0L);
+        }
+        if (data.phase() == BlowoutPhase.WARNING || data.phase() == BlowoutPhase.STRIKE) {
+            // Also clears weather from an older saved cycle or an external weather command.
+            if (raining(overworld)) {
+                clearEmissionWeather(overworld, data.phaseEndGameTime() - now + data.strikeTicks());
+            }
+        }
         switch (data.phase()) {
             case IDLE -> tickIdle(overworld, data, now);
+            case PRESSURE -> tickPressure(overworld, data, now);
             case WARNING -> tickWarning(overworld, data, now);
             case STRIKE -> tickStrike(overworld, data, now);
             case FADING -> tickFading(overworld, data, now);
@@ -139,15 +147,27 @@ public final class BlowoutDirector {
 
     private static void tickIdle(ServerLevel overworld, BlowoutSavedData data, long now) {
         if (data.nextBlowoutGameTime() <= 0L) {
-            data.scheduleNext(now + BlowoutBalance.rollCalmTicks(new Random(),
-                    Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
+            scheduleCalm(overworld, data, now,
+                    BlowoutBalance.rollCalmTicks(new Random(),
+                            Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
             return;
         }
         if (!Config.blowoutEnabled) {
             // Parked while disabled; manual commands still work.
             if (data.nextBlowoutGameTime() < now) {
-                data.scheduleNext(now + 36000L);
+                scheduleCalm(overworld, data, now, 36000L);
             }
+            return;
+        }
+        if (now >= data.nextBlowoutGameTime() - pressureTicks(data)) {
+            if (raining(overworld)) {
+                // The emission never opens over rain: hold the pending event so
+                // the precursor keeps its full lead-in once the sky clears.
+                long lead = pressureTicks(data);
+                data.scheduleNext(BlowoutBalance.holdForRain(now, lead), data.calmTicks());
+                return;
+            }
+            enterPressure(overworld, data, now);
             return;
         }
         if (now >= data.nextBlowoutGameTime()) {
@@ -156,14 +176,47 @@ public final class BlowoutDirector {
         }
     }
 
+    /** Schedules the next emission and remembers the rolled calm length. */
+    private static void scheduleCalm(ServerLevel overworld, BlowoutSavedData data, long now, long calmTicks) {
+        data.scheduleNext(now + calmTicks, calmTicks);
+    }
+
+    private static long pressureTicks(BlowoutSavedData data) {
+        long configured = (long) Config.blowoutPressureSec * 20L;
+        // The precursor never swallows the whole calm period: at least half
+        // of it must remain as a real, silent interlude before the hum begins.
+        long calmCap = data.calmTicks() / 2L;
+        return Math.max(0L, Math.min(configured, calmCap));
+    }
+
+    /** Subliminal precursor phase: audio bed and rumours instead of any HUD. */
+    private static void enterPressure(ServerLevel overworld, BlowoutSavedData data, long now) {
+        long end = Math.max(now + 20L, data.nextBlowoutGameTime());
+        data.enter(BlowoutPhase.PRESSURE, end, 0L, 0L);
+        // The emission owns the sky from the precursor on: no rain may begin.
+        clearEmissionWeather(overworld, end - now);
+        ProjectYNotifications.notifyAll(overworld.players(),
+                "Зона затихает. Птицы уходят — растёт давление.");
+        broadcast(overworld, data, now);
+    }
+
+    private static void tickPressure(ServerLevel overworld, BlowoutSavedData data, long now) {
+        long remaining = data.phaseEndGameTime() - now;
+        if (remaining <= 0L) {
+            enterWarning(overworld, data, now,
+                    (long) Config.blowoutWarningSec * 20L, (long) Config.blowoutStrikeSec * 20L);
+            return;
+        }
+        if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
+            broadcast(overworld, data, now);
+        }
+    }
+
     private static void tickWarning(ServerLevel overworld, BlowoutSavedData data, long now) {
         long remaining = data.phaseEndGameTime() - now;
         if (remaining <= 0L) {
             enterStrike(overworld, data, now);
             return;
-        }
-        if (now % 400L == 0L) {
-            distantRumble(overworld);
         }
         if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
             refreshShelterCache(overworld);
@@ -177,12 +230,9 @@ public final class BlowoutDirector {
             enterFading(overworld, data, now);
             return;
         }
-        long elapsed = now - strikeStartGameTime;
+        long elapsed = data.strikeTicks() - remaining;
         if (now % BlowoutBalance.LIGHTNING_INTERVAL_TICKS == 0L) {
             fakeLightning(overworld);
-        }
-        if (now % 200L == 0L) {
-            psyWail(overworld);
         }
         if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
             refreshShelterCache(overworld);
@@ -195,13 +245,15 @@ public final class BlowoutDirector {
     }
 
     private static void tickFading(ServerLevel overworld, BlowoutSavedData data, long now) {
+        if (now % 40L == 0L) {
+            settlingDust(overworld);
+        }
         if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
             broadcast(overworld, data, now);
         }
         if (data.phaseEndGameTime() - now <= 0L) {
-            overworld.setWeatherParameters(12000, 0, false, false);
             data.enter(BlowoutPhase.IDLE, 0L, 0L, 0L);
-            data.scheduleNext(now + BlowoutBalance.rollCalmTicks(new Random(),
+            scheduleCalm(overworld, data, now, BlowoutBalance.rollCalmTicks(new Random(),
                     Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
             // Without this the client never learns the blowout ended: it keeps
             // the last FADING snapshot, so the red sky tint never clears.
@@ -218,6 +270,8 @@ public final class BlowoutDirector {
         data.clearFertile();
         data.enter(BlowoutPhase.WARNING, now + Math.max(20L, warningTicks),
                 Math.max(20L, warningTicks), Math.max(20L, strikeTicks));
+        data.setAftermathRainUntil(0L);
+        clearEmissionWeather(overworld, data.warningTicks() + data.strikeTicks());
         AnomalyManager.setBlowoutSurge(true);
         CombatAwareness.setBlowoutHold(true);
         refreshShelterCache(overworld);
@@ -225,20 +279,19 @@ public final class BlowoutDirector {
     }
 
     private static void enterStrike(ServerLevel overworld, BlowoutSavedData data, long now) {
-        strikeStartGameTime = now;
         data.enter(BlowoutPhase.STRIKE, now + data.strikeTicks(), 0L, 0L);
-        // Dark overcast sky for free: rain without thunder (no real lightning
-        // entities, so no grief fires). Flashes and rumble are faked below.
-        overworld.setWeatherParameters(0,
-                (int) Math.min(Integer.MAX_VALUE, data.strikeTicks() + 400L), true, false);
+        clearEmissionWeather(overworld, data.strikeTicks());
         refreshShelterCache(overworld);
-        playRumble(overworld);
         broadcast(overworld, data, now);
     }
 
     private static void enterFading(ServerLevel overworld, BlowoutSavedData data, long now) {
         data.enter(BlowoutPhase.FADING, now + (long) Config.blowoutFadingSec * 20L, 0L, 0L);
+        overworld.setWeatherParameters(0, BlowoutBalance.AFTERMATH_RAIN_TICKS, true, false);
+        data.setAftermathRainUntil(now + BlowoutBalance.AFTERMATH_RAIN_TICKS);
         AnomalyManager.setBlowoutSurge(false);
+        // A short post-emission window: fields keep a faint glow while ash settles.
+        AnomalyManager.setBlowoutResidue();
         CombatAwareness.setBlowoutHold(false);
         BlowoutAftermath.onStrikeEnd(overworld);
         ProjectYNotifications.notifyAll(overworld.players(),
@@ -247,6 +300,18 @@ public final class BlowoutDirector {
     }
 
     // -- per-player pressure ------------------------------------------------
+
+    /** Slow ash settling through the whole fading phase, player-local. */
+    private static void settlingDust(ServerLevel overworld) {
+        for (ServerPlayer player : overworld.players()) {
+            if (!player.isAlive()) {
+                continue;
+            }
+            overworld.sendParticles(ParticleTypes.ASH,
+                    player.getX(), player.getY() + 3.0D, player.getZ(),
+                    4, 3.0D, 2.0D, 3.0D, 0.01D);
+        }
+    }
 
     private static void refreshShelterCache(ServerLevel overworld) {
         for (ServerPlayer player : overworld.players()) {
@@ -304,21 +369,22 @@ public final class BlowoutDirector {
         }
     }
 
-    // -- sound & sky fakery --------------------------------------------------
-    // The warning has no repetitive bell pulse. The distant rumble, strike
-    // flashes and quiet psy bed remain as the event's sound layers.
+    // -- weather & sky -------------------------------------------------------
 
-    private static void distantRumble(ServerLevel overworld) {
-        playRumble(overworld);
+    /**
+     * Any precipitation, whether from the Zone weather director (which drives
+     * the rain level directly) or from the vanilla weather cycle.
+     */
+    private static boolean raining(ServerLevel overworld) {
+        return overworld.isRaining() || overworld.isThundering()
+                || overworld.getRainLevel(1.0F) > 0.0F;
     }
 
-    private static void playRumble(ServerLevel overworld) {
-        for (ServerPlayer player : overworld.players()) {
-            overworld.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 0.6F, 0.7F);
-            overworld.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    ExampleMod.BLOWOUT_RUMBLE.get(), SoundSource.WEATHER, 1.0F, 1.0F);
-        }
+    private static void clearEmissionWeather(ServerLevel overworld, long duration) {
+        overworld.setWeatherParameters((int) Math.min(Integer.MAX_VALUE, Math.max(20L, duration + 20L)),
+                0, false, false);
+        overworld.setRainLevel(0.0F);
+        overworld.setThunderLevel(0.0F);
     }
 
     private static void fakeLightning(ServerLevel overworld) {
@@ -330,23 +396,9 @@ public final class BlowoutDirector {
         double x = target.getX() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
         double y = target.getY() + 8.0D;
         double z = target.getZ() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
-        overworld.playSound(null, x, y, z,
-                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER,
-                1.0F, 0.9F + overworld.random.nextFloat() * 0.2F);
-        // Stalcraft_pre rolling thunder layered under the vanilla crack.
-        overworld.playSound(null, x, y, z,
-                ExampleMod.BLOWOUT_STRIKE.get(), SoundSource.WEATHER,
-                0.9F, 0.9F + overworld.random.nextFloat() * 0.2F);
+        // Audio is mixed once per client from the synced phase, independent of player count.
         overworld.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z,
                 12, 0.5D, 3.0D, 0.5D, 0.1D);
-    }
-
-    private static void psyWail(ServerLevel overworld) {
-        for (ServerPlayer player : overworld.players()) {
-            // Quiet Stalcraft_pre psy whisper bed over the strike.
-            overworld.playSound(null, player.getX(), player.getY() + 1.0D, player.getZ(),
-                    ExampleMod.BLOWOUT_PSY.get(), SoundSource.WEATHER, 0.45F, 1.0F);
-        }
     }
 
     // -- sync -----------------------------------------------------------------
@@ -370,6 +422,7 @@ public final class BlowoutDirector {
         BlowoutPhase phase = data.phase();
         long now = overworld.getGameTime();
         long total = switch (phase) {
+            case PRESSURE -> pressureTicks(data);
             case WARNING -> data.warningTicks();
             case STRIKE -> data.strikeTicks();
             case FADING -> (long) Config.blowoutFadingSec * 20L;
@@ -379,6 +432,7 @@ public final class BlowoutDirector {
         return new SyncBlowoutPacket(phase.id(),
                 (int) BlowoutBalance.secondsLeft(now, data.phaseEndGameTime()),
                 BlowoutBalance.intensity(phase, remaining, total),
+                BlowoutPresentation.progress(remaining, total),
                 sheltered);
     }
 
@@ -405,16 +459,17 @@ public final class BlowoutDirector {
             return "Нет доступа к верхнему миру.";
         }
         BlowoutSavedData data = BlowoutSavedData.get(overworld);
-        if (!data.phase().active()) {
+        if (data.phase() == BlowoutPhase.IDLE) {
             return "Сейчас нет выброса.";
         }
         AnomalyManager.setBlowoutSurge(false);
         CombatAwareness.setBlowoutHold(false);
         overworld.setWeatherParameters(12000, 0, false, false);
+        data.setAftermathRainUntil(0L);
         long now = overworld.getGameTime();
         data.enter(BlowoutPhase.IDLE, 0L, 0L, 0L);
         data.clearFertile();
-        data.scheduleNext(now + BlowoutBalance.rollCalmTicks(new Random(),
+        scheduleCalm(overworld, data, now, BlowoutBalance.rollCalmTicks(new Random(),
                 Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
         broadcast(overworld, data, now);
         return "";

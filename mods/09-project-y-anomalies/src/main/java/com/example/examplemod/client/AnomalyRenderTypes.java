@@ -26,8 +26,8 @@ import java.util.Map;
  * light (dark background, bright core): drawn with plain alpha blending it
  * shows the infamous black boxes, so every glow layer goes through
  * {@link #additive(ResourceLocation)} while true-translucency art (pools,
- * steam) keeps {@code entityTranslucent}. Line geometry (bolts and streaks) uses
- * vanilla {@link RenderType#lightning()}.
+ * steam) keeps alpha blending. Procedural geometry uses custom core shaders
+ * in the final world pass, after external shader-pack composition.
  *
  * <p>Extends {@link RenderStateShard} for protected access to the vanilla
  * composite-state shards — the standard Forge way to declare custom types.</p>
@@ -35,21 +35,21 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class AnomalyRenderTypes extends RenderStateShard {
     private static ShaderInstance flowShader;
+    private static ShaderInstance steamShader;
     private static ShaderInstance fireShader;
     private static ShaderInstance heatShader;
     private static ShaderInstance emberShader;
     private static ShaderInstance volumeShader;
     private static ShaderInstance volumeScreenShader;
-    private static volatile boolean shaderPackFallback;
-    private static volatile boolean irisApiResolved;
-    private static java.lang.reflect.Method shaderPackInUseMethod;
-    private static Object irisApi;
 
     @SubscribeEvent
     public static void registerShaders(RegisterShadersEvent event) throws IOException {
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
                 new ResourceLocation(ExampleMod.MODID, "anomaly_flow"), DefaultVertexFormat.POSITION_COLOR_TEX),
                 shader -> flowShader = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                new ResourceLocation(ExampleMod.MODID, "anomaly_steam"), DefaultVertexFormat.POSITION_COLOR_TEX),
+                shader -> steamShader = shader);
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
                 new ResourceLocation(ExampleMod.MODID, "anomaly_fire"), DefaultVertexFormat.POSITION_COLOR_TEX),
                 shader -> fireShader = shader);
@@ -68,6 +68,9 @@ public final class AnomalyRenderTypes extends RenderStateShard {
     }
 
     public static void setTime(float seconds) {
+        if (steamShader != null && steamShader.getUniform("FlowTime") != null) {
+            steamShader.getUniform("FlowTime").set(seconds);
+        }
         if (fireShader != null && fireShader.getUniform("FlowTime") != null) {
             fireShader.getUniform("FlowTime").set(seconds);
         }
@@ -89,68 +92,8 @@ public final class AnomalyRenderTypes extends RenderStateShard {
     }
 
     static boolean volumeReady() {
-        return !shaderPackFallback && volumeShader != null;
+        return volumeShader != null;
     }
-
-    /**
-     * Iris replaces mod-provided core shaders while a shader pack is active.
-     * Refresh this once per world-render pass so the geometry can use a
-     * vanilla shader-compatible material instead of disappearing entirely.
-     */
-    public static void refreshShaderPackState() {
-        shaderPackFallback = isShaderPackInUse();
-    }
-
-    /** Whether mesh writers must emit the POSITION_COLOR fallback format. */
-    public static boolean usesShaderPackFallback() {
-        return shaderPackFallback;
-    }
-
-    private static boolean isShaderPackInUse() {
-        resolveIrisApi();
-        if (irisApi == null || shaderPackInUseMethod == null) {
-            return false;
-        }
-        try {
-            return Boolean.TRUE.equals(shaderPackInUseMethod.invoke(irisApi));
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            return false;
-        }
-    }
-
-    /** Resolve Iris reflectively; Oculus/Iris stays an optional dependency. */
-    private static void resolveIrisApi() {
-        if (irisApiResolved) {
-            return;
-        }
-        synchronized (AnomalyRenderTypes.class) {
-            if (irisApiResolved) {
-                return;
-            }
-            try {
-                Class<?> apiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-                irisApi = apiClass.getMethod("getInstance").invoke(null);
-                shaderPackInUseMethod = apiClass.getMethod("isShaderPackInUse");
-            } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
-                irisApi = null;
-                shaderPackInUseMethod = null;
-            } finally {
-                irisApiResolved = true;
-            }
-        }
-    }
-
-    /** Vanilla shader with the two-sided, non-depth-writing state our sheets require. */
-    private static final RenderType SHADER_PACK_FALLBACK = RenderType.create("projecty_anomaly_compat",
-            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 65536, false, true,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
-                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                    .setCullState(NO_CULL)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .setDepthTestState(LEQUAL_DEPTH_TEST)
-                    .setOutputState(WEATHER_TARGET)
-                    .createCompositeState(false));
 
     private static final RenderType FIELD = RenderType.create("projecty_anomaly_field",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 65536, false, true,
@@ -160,11 +103,22 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     .setCullState(NO_CULL)
                     .setWriteMaskState(COLOR_WRITE)
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
-                    .setOutputState(PARTICLES_TARGET)
+                    .setOutputState(MAIN_TARGET)
                     .createCompositeState(false));
 
-    /** Field material, or the vanilla shader-pack-safe material when needed. */
-    public static RenderType field() { return shaderPackFallback ? SHADER_PACK_FALLBACK : FIELD; }
+    /** Procedural material drawn after the external shader pipeline finishes. */
+    public static RenderType field() { return FIELD; }
+
+    private static final RenderType STEAM = RenderType.create("projecty_anomaly_steam",
+            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 32768, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> steamShader))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL).setWriteMaskState(COLOR_WRITE)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST).setOutputState(MAIN_TARGET)
+                    .createCompositeState(false));
+
+    static RenderType steam() { return STEAM; }
 
     private static final RenderType FIRE = RenderType.create("projecty_anomaly_fire",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 32768, false, true,
@@ -172,10 +126,10 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     .setShaderState(new ShaderStateShard(() -> fireShader))
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setCullState(NO_CULL).setWriteMaskState(COLOR_WRITE)
-                    .setDepthTestState(LEQUAL_DEPTH_TEST).setOutputState(PARTICLES_TARGET)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST).setOutputState(MAIN_TARGET)
                     .createCompositeState(false));
 
-    public static RenderType fire() { return shaderPackFallback ? SHADER_PACK_FALLBACK : FIRE; }
+    public static RenderType fire() { return FIRE; }
 
     private static final RenderType HEAT = RenderType.create("projecty_anomaly_heat",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 16384, false, true,
@@ -183,11 +137,11 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     .setShaderState(new ShaderStateShard(() -> heatShader))
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setCullState(NO_CULL).setWriteMaskState(COLOR_WRITE)
-                    .setDepthTestState(LEQUAL_DEPTH_TEST).setOutputState(PARTICLES_TARGET)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST).setOutputState(MAIN_TARGET)
                     .createCompositeState(false));
 
     /** Near-transparent hot-air shimmer for the lighter idle state. */
-    public static RenderType heat() { return shaderPackFallback ? SHADER_PACK_FALLBACK : HEAT; }
+    public static RenderType heat() { return HEAT; }
 
     private static final RenderType EMBER = RenderType.create("projecty_anomaly_ember",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 16384, false, true,
@@ -195,10 +149,10 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     .setShaderState(new ShaderStateShard(() -> emberShader))
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setCullState(NO_CULL).setWriteMaskState(COLOR_WRITE)
-                    .setDepthTestState(LEQUAL_DEPTH_TEST).setOutputState(PARTICLES_TARGET)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST).setOutputState(MAIN_TARGET)
                     .createCompositeState(false));
 
-    public static RenderType ember() { return shaderPackFallback ? SHADER_PACK_FALLBACK : EMBER; }
+    public static RenderType ember() { return EMBER; }
 
     private static final RenderType VOLUME = RenderType.create("projecty_anomaly_volume",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 32768, false, true,

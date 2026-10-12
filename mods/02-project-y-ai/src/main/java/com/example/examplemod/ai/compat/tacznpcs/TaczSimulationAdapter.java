@@ -1,6 +1,15 @@
 package com.example.examplemod.ai.compat.tacznpcs;
 
 import com.example.examplemod.ai.SquadRank;
+import com.example.examplemod.ai.NpcSupplies;
+import com.example.examplemod.ai.NpcScavengeGoal;
+import com.example.examplemod.ai.corpse.*;
+import com.example.examplemod.simulation.api.Faction;
+import com.example.examplemod.simulation.api.FactionMembership;
+import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.OfflineGunfirePacket;
+import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.item.IGun;
 import com.example.examplemod.ai.awareness.AwarenessTiming;
 import com.example.examplemod.ai.awareness.CombatAwareness;
 import com.example.examplemod.ai.mutant.MutantContent;
@@ -16,6 +25,10 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -146,10 +159,11 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     }
     @Override public UUID stage(Identity identity, String template, MemberView member, Position slot) {
         if (template.startsWith("mutant_")) return stageMutant(identity, template, member, slot);
-        // The generic ranked template rolls an individual rank per member;
-        // the rank template owns the loadout (weapon + armor).
-        String loadout = SquadRank.resolveTemplate(template, level.random);
-        AutoGunOperator npc = AutoGunOperator.create(level, loadout);
+        // The identity was prepared before any encounter. Never reroll its loadout here.
+        CompoundTag state = NpcSupplies.decode(member.payload());
+        String loadout = state.getString("Template");
+        Faction faction = Faction.parse(state.getString("Faction"));
+        AutoGunOperator npc = AutoGunOperator.create(level, NpcFactions.template(loadout, faction));
         if (npc.getTemplate() == null) throw new IllegalArgumentException("Unknown TACZ template: " + loadout);
         Position spawn = resolved.getOrDefault(identity.group(), List.of()).stream()
                 .min(Comparator.comparingDouble(position -> position.distance(slot)))
@@ -158,6 +172,9 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         npc.moveTo(spawn.x(), spawn.y(), spawn.z(), 0, 0);
         applyRaidHealth(npc);
         restoreHealth(npc, identity, member);
+        NpcSupplies.restoreEquipment(state, npc);
+        npc.getPersistentData().put(NpcSupplies.KEY, state);
+        FactionMembership.assign(npc, faction);
         npc.setPersistenceRequired();
         npc.setCanPickUpLoot(false);
         for (EquipmentSlot equipmentSlot : EquipmentSlot.values()) {
@@ -189,7 +206,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         restoreHealth(mutant, identity, member);
         mutant.setPersistenceRequired();
         mutant.setCanPickUpLoot(false);
-        // Mutants carry no equipment and no loot table: death yields nothing yet.
+        mutant.getPersistentData().put(NpcSupplies.KEY, NpcSupplies.decode(member.payload()));
         mutant.addTag(TAG);
         CompoundTag data = mutant.getPersistentData();
         data.putUUID("sim_session", identity.session()); data.putUUID("sim_group", identity.group());
@@ -213,12 +230,11 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         mob.setHealth(mob.getMaxHealth());
     }
     /**
-     * A re-materialized member keeps the health captured at dematerialization;
-     * the first staging (generation 1) always spawns fresh — the runtime seeds
-     * new members with a generic 20 points that is not a real wound state.
+     * Prepared identities keep real species health, including wounds before their first appearance.
+     * The empty-payload branch retains compatibility with older adapter callers.
      */
     private static void restoreHealth(Mob mob, Identity identity, MemberView member) {
-        if (identity.generation() > 1) mob.setHealth(Math.max(1.0F, member.health()));
+        if (!member.payload().isEmpty() || identity.generation() > 1) mob.setHealth(member.health());
     }
     /** Shared with the awareness module so investigations respect protected zones. */
     public boolean isRestricted(BlockPos position) { return restricted.test(position); }
@@ -235,13 +251,17 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     }
     @Override public Optional<Snapshot> snapshot(UUID entity) {
         if (entity == null || !(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()) return Optional.empty();
-        return Optional.of(new Snapshot(entity, new Position(mob.getX(), mob.getY(), mob.getZ()), mob.getHealth(), ""));
+        CompoundTag state = mob.getPersistentData().getCompound(NpcSupplies.KEY);
+        if (!(mob instanceof MutantEntity)) NpcSupplies.captureEquipment(state, mob);
+        return Optional.of(new Snapshot(entity, new Position(mob.getX(), mob.getY(), mob.getZ()), mob.getHealth(), state.toString()));
     }
     /** Squads may return to the virtual population once they are out of every player's sight. */
     @Override public boolean supportsVirtualization() { return true; }
     @Override public boolean canVirtualize(UUID entity) {
         if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()) return false;
         if (mob.getTarget() != null) return false; // Combat owns the body until the fight ends.
+        if (NpcScavengeGoal.busy(mob)) return false;
+        if (com.example.examplemod.ai.ambient.NpcAmbientGoal.busy(mob)) return false;
         if (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200) return false;
         if (CombatAwareness.isInvestigating(mob) || CombatAwareness.isAlert(mob)) return false;
         for (var player : level.players()) if (player.distanceToSqr(mob) < 64 * 64) return false;
@@ -268,6 +288,9 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         if (!(level.getEntity(entity) instanceof Mob mob) || mob.getTarget() != null
                 || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
         if (CombatAwareness.isInvestigating(mob)) return;
+        if (NpcScavengeGoal.busy(mob)) return;
+        com.example.examplemod.ai.ambient.NpcAmbientGoal.routeChanged(mob, vec(target));
+        if (com.example.examplemod.ai.ambient.NpcAmbientGoal.busy(mob)) return;
         long now = level.getGameTime();        if (now < nextMove.getOrDefault(entity, 0L)) return;
         nextMove.put(entity, now + 20);
         Vec3 dest = vec(target);
@@ -288,16 +311,22 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         }
         double side = (Math.floorMod(hash, 7L) - 3) * 0.7;
         double[] xz = AwarenessTiming.hop(mob.getX(), mob.getZ(), dest.x, dest.z, MOVE_HOP, side);
-        walkTo(mob, xz[0], xz[1], dest, 0.8);
+        double pace = mob instanceof AutoGunOperator ? 0.7 + Math.floorMod(hash, 5L) * 0.035 : 0.8;
+        walkTo(mob, xz[0], xz[1], dest, pace);
     }
     public static void configureMovement(Mob mob) {
+        NpcSlopeMovement.install(mob);
         mob.goalSelector.getAvailableGoals().stream()
                 .filter(goal -> goal.getGoal() instanceof net.minecraft.world.entity.ai.goal.RandomStrollGoal)
                 .map(net.minecraft.world.entity.ai.goal.WrappedGoal::getGoal).toList()
                 .forEach(mob.goalSelector::removeGoal);
-        if (!(mob instanceof AutoGunOperator)) {
+        if (!(mob instanceof AutoGunOperator operator)) {
             return;
         }
+        NpcCombatGoals.install(operator);
+        com.example.examplemod.ai.ambient.NpcAmbient.install(mob);
+        if (mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof NpcScavengeGoal))
+            mob.goalSelector.addGoal(3, new NpcScavengeGoal(mob));
         boolean hasCover = mob.goalSelector.getAvailableGoals().stream()
                 .anyMatch(goal -> goal.getGoal() instanceof CoverMoveGoal);
         if (!hasCover) {
@@ -305,6 +334,8 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         }
     }
     private void idleAt(Mob mob, Vec3 anchor, long now) {
+        com.example.examplemod.ai.ambient.NpcAmbientGoal.offerRest(mob, anchor,
+                position -> inside.test(position) && !restricted.test(position));
         long hash = mob.getUUID().getLeastSignificantBits();
         int role = Math.floorMod((int) (now / 100) + Long.hashCode(hash), 3);
         if (role == 1) {
@@ -321,7 +352,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         lookAround(mob, anchor, now, hash);
     }
     private void lookAround(Mob mob, Vec3 focus, long now, long hash) {
-        double angle = now / 12.0 + hash * 0.01;
+        double angle = Math.floorDiv(now, 70L) * 1.15 + Math.floorMod(hash, 100L) * 0.1;
         mob.getLookControl().setLookAt(
                 mob.getX() + Math.cos(angle) * 6,
                 mob.getY() + 1.5,
@@ -353,4 +384,94 @@ public final class TaczSimulationAdapter implements NpcAdapter {
                 data.getUUID("sim_member"), data.getInt("sim_generation")));
     }
     private static Vec3 vec(Position pos) { return new Vec3(pos.x(), pos.y(), pos.z()); }
+    @Override public MemberSeed seed(String template, Faction faction) {
+        MutantContent.Kind kind = MutantContent.find(template);
+        if (kind != null) {
+            CompoundTag state = new CompoundTag(); state.putInt("Version", 1); state.putString("Template", template);
+            state.putString("Faction", Faction.NONE.id());
+            var inventory = new net.minecraft.world.SimpleContainer(NpcSupplies.SLOTS);
+            inventory.setItem(0, new ItemStack(MutantContent.part(kind.type().get())));
+            NpcSupplies.writeLoot(state, inventory);
+            return new MemberSeed((float) kind.health(), (float) kind.damage(), state.toString());
+        }
+        String loadout = SquadRank.resolveTemplate(template, level.random);
+        AutoGunOperator npc = AutoGunOperator.create(level, NpcFactions.template(loadout, faction));
+        if (npc.getTemplate() == null) throw new IllegalArgumentException("Missing faction loadout: " + loadout + " / " + faction.id());
+        applyRaidHealth(npc);
+        CompoundTag state = NpcSupplies.prepare(npc, loadout, faction, level);
+        IGun gun = IGun.getIGunOrNull(npc.getMainHandItem());
+        float power = gun == null ? 2 : TimelessAPI.getCommonGunIndex(gun.getGunId(npc.getMainHandItem()))
+                .map(index -> Math.max(1, index.getBulletData().getDamageAmount()) * .3F).orElse(2F);
+        power *= switch (SquadRank.forTemplate(loadout)) {
+            case NOVICE -> .8F;
+            case SKILLED -> 1F;
+            case VETERAN -> 1.2F;
+            case MASTER -> 1.4F;
+        };
+        return new MemberSeed(npc.getMaxHealth(), power, 1 + npc.getArmorValue() * .06F, state.toString());
+    }
+    @Override public LootTransfer loot(String recipient, String body) { return NpcSupplies.transfer(recipient, body); }
+    @Override public boolean combatPaused() { return CombatAwareness.holding(); }
+    @Override public boolean encounterPossible(Position first, Position second) {
+        if (CombatAwareness.holding() || Math.abs(first.y() - second.y()) > 6 || !segmentPassable(first, second)) return false;
+        Vec3 from = vec(first).add(0, 1, 0), to = vec(second).add(0, 1, 0);
+        int samples = Math.max(1, (int) Math.ceil(from.distanceTo(to) / 4));
+        boolean loaded = true;
+        for (int i = 0; i <= samples; i++) {
+            Vec3 at = from.lerp(to, i / (double) samples);
+            if (restricted.test(BlockPos.containing(at))) return false;
+            if (!loadedBox(BlockPos.containing(at))) loaded = false;
+        }
+        return !loaded || level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null)).getType() == HitResult.Type.MISS;
+    }
+    @Override public void engage(UUID first, UUID second) {
+        if (CombatAwareness.holding()) return;
+        if (!(level.getEntity(first) instanceof Mob npc) || !(level.getEntity(second) instanceof LivingEntity target)) return;
+        if (npc.getTarget() != null || !NpcFactions.attacks(npc, target) || !npc.getSensing().hasLineOfSight(target)) return;
+        npc.setTarget(target);
+    }
+    @Override public void combatNoise(String template, String payload, Position position) {
+        if (CombatAwareness.holding()) return;
+        CompoundTag state = NpcSupplies.decode(payload);
+        ItemStack weapon = ItemStack.of(state.getCompound("Equipment").getCompound(EquipmentSlot.MAINHAND.getName()));
+        IGun gun = IGun.getIGunOrNull(weapon);
+        if (gun == null) return;
+        for (var player : level.players()) if (player.position().distanceToSqr(vec(position)) <= 384 * 384)
+            ModNetworking.sendToPlayer(player, new OfflineGunfirePacket(level.dimension().location().toString(),
+                    gun.getGunId(weapon).toString(), position.x(), position.y() + 1, position.z(), level.random.nextLong()));
+    }
+    @Override public boolean materializeBody(BodyView body, Position observer) {
+        if (level.getEntity(body.id()) instanceof CorpseEntity) return true;
+        Position at = ground(body.position()).orElse(body.position());
+        BlockPos block = BlockPos.containing(at.x(), at.y(), at.z());
+        // Bodies are static consequences of distant deaths, streamed with the terrain.
+        // Live-NPC visibility restrictions would hide an open-field battlefield forever.
+        if (!loadedBox(block) || !inside.test(block) || restricted.test(block)) return false;
+        CompoundTag state = NpcSupplies.decode(body.payload());
+        CorpseEntity corpse;
+        MutantContent.Kind kind = MutantContent.find(body.template());
+        if (kind != null) {
+            var mutant = CorpseContent.MUTANT_CORPSE.get().create(level);
+            if (mutant == null) return false;
+            mutant.setup(kind.id(), 0, Vec3.ZERO, body.id().hashCode()); corpse = mutant;
+        } else {
+            AutoGunOperator presentation = AutoGunOperator.create(level,
+                    NpcFactions.template(state.getString("Template"), body.faction()));
+            NpcSupplies.restoreEquipment(state, presentation);
+            var human = CorpseContent.NPC_CORPSE.get().create(level);
+            if (human == null) return false;
+            human.setup(presentation, Vec3.ZERO, body.id().hashCode()); corpse = human;
+        }
+        corpse.setUUID(body.id()); corpse.moveTo(at.x(), at.y(), at.z(), 0, 0); corpse.launch(Vec3.ZERO);
+        corpse.setCustomName(Component.literal(kind == null ? "Тело // " + body.faction().title() : "Тело // " + kind.id()));
+        var inventory = NpcSupplies.readLoot(state);
+        for (int i = 0; i < NpcSupplies.SLOTS; i++) {
+            ItemStack stack = inventory.getItem(i).copy();
+            com.example.examplemod.discovery.api.RaidIntelEvent.annotate(level, stack);
+            corpse.setItem(i, stack);
+        }
+        if (!level.addFreshEntity(corpse)) { corpse.discard(); return false; }
+        CorpseSpawnEvents.enforceCap(level);
+        return true;
+    }
 }

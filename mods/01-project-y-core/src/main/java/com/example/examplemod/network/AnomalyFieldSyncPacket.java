@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Mirrors the server's active zone-spawned anomaly fields to clients so they
+ * Mirrors the server's point placements and active spawned fields to clients so they
  * can render and audition fields that are not part of the persisted region
  * store. The payload is a full snapshot; the server sends it whenever the
  * active set changes and on player login.
  */
 public record AnomalyFieldSyncPacket(List<FieldData> fields) {
-    private static final int MAX_FIELDS = 256;
+    private static final int MAX_FIELDS = 4096;
     private static final int MAX_TYPE_ID_LENGTH = 32;
     private static final int MAX_DIMENSION_LENGTH = 128;
 

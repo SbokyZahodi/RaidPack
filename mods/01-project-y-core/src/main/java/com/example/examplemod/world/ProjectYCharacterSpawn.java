@@ -9,7 +9,8 @@ import java.nio.file.Path;
 
 /** Spawn configuration shared by character-save creation and world loading. */
 public final class ProjectYCharacterSpawn {
-    public static final String BASE_WORLD_ID = "STALCRAFT Zone";
+    /** Fixed source map for all newly created character saves. */
+    public static final String BASE_WORLD_ID = ProjectYCharacterTemplate.WORLD_ID;
     public static final int X = -5353;
     public static final int Y = 71;
     public static final int Z = 2725;

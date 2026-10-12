@@ -1,0 +1,49 @@
+{
+  "archive": "Audio_Expansion.8.7z",
+  "version": "1.1.6",
+  "author": "Ani HVX - GSC (fomod/info.xml); Audio Expansion contributors as listed in the pack",
+  "usage": "Same private modpack use as existing Audio Expansion assets; not a standalone redistributable sound pack.",
+  "source_roots": {
+    "blowout": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/",
+    "crows": "Audio Expansion/Selections/Ambient Sounds/gamedata/sounds/ambient/trx/nature/crow/"
+  },
+  "processing": "Mono 44100 Hz Vorbis q5, highpass 35 Hz (25 Hz for storm/waves), lowpass per clip, RMS normalization with per-clip linear peak caps (0.65 default, 0.558-0.675 for STRIKE); loop seams crossfade one second; one-shots fade at both ends.",
+  "strike_originals": [
+    {
+      "file": "blowout_rumble.ogg",
+      "archive_path": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/blowout_rumble.ogg",
+      "sha256": "504f38537b8a4e32f875dabe0bc4ae1644d5f4facf31cc0a75f1d4b969e5c942"
+    },
+    {
+      "file": "blowout_wave_02_short.ogg",
+      "archive_path": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/blowout_wave_02_short.ogg",
+      "sha256": "d2f6d7a3ac7a516a9b1003ff62104989f8acc245df9d3a578e0caaa4ed2402d1"
+    },
+    {
+      "file": "blowout_wave_03_short.ogg",
+      "archive_path": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/blowout_wave_03_short.ogg",
+      "sha256": "467330014b69023292f5bad3b591611666d326a960cb696e1f574ea61ada9a77"
+    },
+    {
+      "file": "blowout_boom_03.ogg",
+      "archive_path": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/blowout_boom_03.ogg",
+      "sha256": "92bc7d77cb8c487cc0e024d620cd9fb376322a6331008b378e4b5a24eb47f4c5"
+    }
+  ],
+  "clips": [
+    {"name": "crow_1", "source": "sound_01.ogg", "root": "crows", "start": 0, "duration": 5.4, "lowpass": 9500, "rms": 0.09, "fade_in": 0.02, "fade_out": 0.12},
+    {"name": "crow_2", "source": "sound_04.ogg", "root": "crows", "start": 0, "duration": 5.62, "lowpass": 9500, "rms": 0.09, "fade_in": 0.02, "fade_out": 0.12},
+    {"name": "crow_3", "source": "sound_16.ogg", "root": "crows", "start": 0, "duration": 0.98, "lowpass": 9500, "rms": 0.09, "fade_in": 0.02, "fade_out": 0.10},
+    {"name": "begin", "source": "blowout_begin.ogg", "root": "blowout", "start": 0, "duration": 14, "lowpass": 7000, "rms": 0.10, "fade_out": 1.5},
+    {"name": "wind", "source": "blowout_wind_01.ogg", "root": "blowout", "start": 14, "duration": 20, "lowpass": 6000, "rms": 0.08, "loop": true},
+    {"name": "rumble", "source": "blowout_bkgrnd.ogg", "root": "blowout", "start": 4, "duration": 18, "lowpass": 4800, "rms": 0.10, "loop": true},
+    {"name": "impact", "source": "blowout_impact.ogg", "root": "blowout", "start": 0, "duration": 8, "lowpass": 8500, "rms": 0.180, "peak": 0.612, "fade_in": 0.02, "fade_out": 1.2},
+    {"name": "strike_1", "source": "blowout_boom_01.ogg", "root": "blowout", "start": 0, "duration": 4.527891, "lowpass": 9000, "rms": 0.180, "peak": 0.612, "fade_in": 0.008},
+    {"name": "strike_2", "source": "blowout_boom_02.ogg", "root": "blowout", "start": 0, "duration": 4.830227, "lowpass": 9000, "rms": 0.180, "peak": 0.612, "fade_in": 0.008},
+    {"name": "strike_3", "source": "blowout_boom_03.ogg", "root": "blowout", "start": 0, "duration": 7.48, "lowpass": 9000, "rms": 0.180, "peak": 0.612, "fade_in": 0.008, "fade_out": 0.7},
+    {"name": "wave_1", "source": "blowout_wave_02_short.ogg", "root": "blowout", "start": 2, "duration": 6, "highpass": 25, "lowpass": 8500, "rms": 0.216, "peak": 0.675, "fade_in": 0.06, "fade_out": 1.4},
+    {"name": "wave_2", "source": "blowout_wave_03_short.ogg", "root": "blowout", "start": 2, "duration": 6, "highpass": 25, "lowpass": 8500, "rms": 0.189, "peak": 0.675, "fade_in": 0.06, "fade_out": 1.4},
+    {"name": "storm", "source": "blowout_rumble.ogg", "root": "blowout", "start": 12, "duration": 32, "highpass": 25, "lowpass": 9000, "rms": 0.198, "peak": 0.558, "loop": true},
+    {"name": "outro", "source": "blowout_outro.ogg", "root": "blowout", "start": 0, "duration": 12, "lowpass": 6000, "rms": 0.08, "fade_out": 3.0}
+  ]
+}

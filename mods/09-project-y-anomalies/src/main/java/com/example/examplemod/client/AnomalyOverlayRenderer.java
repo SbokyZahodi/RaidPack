@@ -2,47 +2,55 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.anomalies.AnomalyInstance;
+import com.example.examplemod.anomalies.AnomalyGround;
 import com.example.examplemod.anomalies.AnomalyType;
+import com.example.examplemod.client.hudshader.HudContaminationExposure;
+import com.example.examplemod.client.hudshader.HudShaderSystem;
+import com.example.examplemod.infection.InfectionType;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
 
-/** One pressure pass before the HUD, with a clear central view and no texture tiling. */
+/** One animated peripheral veil below the HUD; the aiming area stays clear. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class AnomalyOverlayRenderer {
-    private static final float[] strength = new float[AnomalyType.values().length];
-    private static final float[] previous = new float[strength.length];
-    private static float flashStrength;
-    private static float previousFlash;
-    private static int flashRgb = 0xD6ECFF;
-
+    private static final AnomalyType[] TYPES = AnomalyType.values();
+    private static final float[] strength = new float[TYPES.length];
+    private static final float[] previous = new float[TYPES.length];
+    private static final float[] impact = new float[TYPES.length];
+    private static final float[] previousImpact = new float[TYPES.length];
+    private static float flashStrength, previousFlash;
+    private static int flashRgb;
+    private static AnomalyType flashType;
     private AnomalyOverlayRenderer() { }
 
-    /** Fullscreen hit flash fired by discharge triggers near the player. */
-    public static void flashHit(AnomalyType type) {
-        if (type == AnomalyType.ELECTRA) {
-            flashRgb = 0xD6ECFF;
-            flashStrength = 1.0F;
-        } else if (type == AnomalyType.KISSEL) {
-            flashRgb = 0x8CFF2E;
-            flashStrength = 0.75F;
-        } else if (type == AnomalyType.LIGHTER) {
-            flashRgb = 0xFF7A1A;
-            flashStrength = 0.8F;
-        } else if (type == AnomalyType.CAROUSEL) {
-            flashRgb = 0xB8AC93;
-            flashStrength = 0.7F;
-        } else {
-            flashRgb = 0xFFFFFF;
-            flashStrength = Math.max(flashStrength, 0.6F);
+    public static void flashHit(AnomalyType type, float amount) {
+        if (amount <= 0) return;
+        int i = type.ordinal();
+        // Multiple victims can emit packets in the same tick: take the maximum.
+        impact[i] = Math.max(impact[i], amount);
+        previousImpact[i] = Math.max(previousImpact[i], amount);
+        float flash = AnomalyPresentation.profile(type).flash() * amount;
+        if (flash >= flashStrength) {
+            flashRgb = AnomalyPresentation.profile(type).flashColor();
+            flashType = type;
+            flashStrength = previousFlash = flash;
         }
     }
-
+    static float impact(AnomalyType type, float partial) {
+        return Mth.lerp(partial, previousImpact[type.ordinal()], impact[type.ordinal()]);
+    }
+    static float exposure(AnomalyType type, float partial) {
+        return Mth.lerp(partial, previous[type.ordinal()], strength[type.ordinal()]);
+    }
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
@@ -50,66 +58,88 @@ public final class AnomalyOverlayRenderer {
         if (mc.level == null || mc.player == null) {
             java.util.Arrays.fill(strength, 0);
             java.util.Arrays.fill(previous, 0);
-            flashStrength = 0.0F;
-            previousFlash = 0.0F;
+            java.util.Arrays.fill(impact, 0);
+            java.util.Arrays.fill(previousImpact, 0);
+            flashStrength = previousFlash = 0;
+            flashType = null;
+            HudContaminationExposure.publish(null, false, false, false);
             return;
         }
         if (mc.isPaused()) return;
-        boolean[] inside = new boolean[strength.length];
+        boolean[] inside = new boolean[TYPES.length];
         String dimension = mc.level.dimension().location().toString();
         for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
-            if (field.region().contains(dimension, mc.player.blockPosition())) inside[field.type().ordinal()] = true;
+            if (AnomalyGround.touches(field, mc.level, mc.player.getBoundingBox())) inside[field.type().ordinal()] = true;
         }
         for (AnomalyInstance zone : AnomalyClientStore.getExposureZones()) {
-            if (zone.region().containsHorizontal(dimension, mc.player.blockPosition())) {
-                inside[zone.type().ordinal()] = true;
+            if (zone.region().containsHorizontal(dimension, mc.player.blockPosition())) inside[zone.type().ordinal()] = true;
+        }
+        boolean bioContact = false, thermalContact = false, radiationContact = false;
+        for (AnomalyType type : TYPES) {
+            int i = type.ordinal();
+            if (inside[i]) {
+                InfectionType channel = type.infectionType();
+                bioContact |= channel == InfectionType.BIO;
+                thermalContact |= channel == InfectionType.THERMAL;
+                radiationContact |= channel == InfectionType.RADIATION;
             }
-        }
-        for (int i = 0; i < strength.length; i++) {
             previous[i] = strength[i];
-            strength[i] = Mth.clamp(strength[i] + (inside[i] ? 0.08F : -0.06F), 0, 1);
+            strength[i] = Mth.clamp(strength[i] + (inside[i] ? 0.10F : -0.045F), 0, 1);
+            previousImpact[i] = impact[i];
+            impact[i] = Math.max(0, impact[i] - AnomalyPresentation.profile(type).decay());
         }
+        HudContaminationExposure.publish(mc.level, bioContact, thermalContact, radiationContact);
         previousFlash = flashStrength;
-        flashStrength = Math.max(0.0F, flashStrength - 0.18F);
+        flashStrength = Math.max(0, flashStrength - 0.27F);
     }
-
     @SubscribeEvent
     public static void render(RenderGuiEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.options.hideGui) return;
-        float amount = 0;
+        float partial = event.getPartialTick(), amount = 0;
         AnomalyType dominant = null;
-        for (AnomalyType type : AnomalyType.values()) {
-            float value = Mth.lerp(event.getPartialTick(), previous[type.ordinal()], strength[type.ordinal()]);
-        if (value > amount) { amount = value; dominant = type; }
+        for (AnomalyType type : TYPES) {
+            // The shader owns these channels so the previous colored veil cannot double them.
+            if (HudShaderSystem.handlesContamination(type.infectionType())) continue;
+            float value = Math.max(exposure(type, partial), impact(type, partial));
+            if (value > amount) { amount = value; dominant = type; }
         }
         GuiGraphics g = event.getGuiGraphics();
-        int w = mc.getWindow().getGuiScaledWidth();
-        int h = mc.getWindow().getGuiScaledHeight();
-        float flash = Mth.lerp(event.getPartialTick(), previousFlash, flashStrength);
-        if (flash > 0.01F) {
-            int flashAlpha = (int) (100 * flash * flash);
-            g.fill(0, 0, w, h, flashAlpha << 24 | flashRgb);
+        int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+        float effects = mc.options.screenEffectScale().get().floatValue();
+        float flash = Mth.lerp(partial, previousFlash, flashStrength) * effects;
+        if (flash > 0.01F && (flashType == null
+                || !HudShaderSystem.handlesContamination(flashType.infectionType()))) {
+            g.fill(0, 0, w, h, (int) (85 * flash * flash) << 24 | flashRgb);
         }
-        if (dominant == null) return;
-        int rgb = switch (dominant) {
-            case ELECTRA -> 0x709CD9;
-            case KISSEL -> 0x7FE81A;
-            case LIGHTER -> 0xD96020;
-            case STEAM -> 0xB3BBC0;
-            case CAROUSEL, TRAMPOLINE, FUNNEL -> 0x8F9DA5;
-            case BLACKHOLE -> 0x79618E;
-        };
-        int edgeX = Math.max(1, w / 9), edgeY = Math.max(1, h / 8);
-        float pulse = 0.88F + 0.12F * Mth.sin((mc.level.getGameTime() % 24000 + event.getPartialTick()) * 0.08F);
-        int alpha = (int) (42 * amount * pulse);
-        g.fillGradient(0, 0, w, edgeY, alpha << 24 | rgb, rgb);
-        g.fillGradient(0, h - edgeY, w, h, rgb, alpha << 24 | rgb);
-        // Side strips stop before the top/bottom gradients so corner opacity does not stack.
-        for (int x = 0; x < edgeX; x++) {
-            int a = (int) (alpha * Math.pow(1 - x / (float) edgeX, 2));
-            g.fill(x, edgeY, x + 1, h - edgeY, a << 24 | rgb);
-            g.fill(w - x - 1, edgeY, w - x, h - edgeY, a << 24 | rgb);
+        if (dominant == null || effects <= 0) return;
+        double time = (mc.level.getGameTime() % 24000 + partial) / 20.0;
+        float hit = impact(dominant, partial);
+        float pulse = (float) (0.90 + 0.10 * Math.sin(time * 3.2));
+        int alpha = (int) ((64 * amount * pulse + 48 * hit) * effects);
+        vignette(g, w, h, AnomalyPresentation.profile(dominant).color(), alpha, time, dominant);
+    }
+    /** Radial quads give continuous rounded falloff without stacking corner strips. */
+    private static void vignette(GuiGraphics g, int w, int h, int rgb, int alpha,
+                                 double time, AnomalyType type) {
+        g.flush();
+        VertexConsumer mesh = g.bufferSource().getBuffer(RenderType.gui());
+        Matrix4f pose = g.pose().last().pose();
+        for (int lane = 0; lane < 96; lane++) {
+            for (int corner = 0; corner < 4; corner++) {
+                double a = (lane + (corner == 1 || corner == 2 ? 1 : 0)) * Math.PI * 2 / 96;
+                double dx = Math.cos(a), dy = Math.sin(a);
+                double outer = Math.min(w * 0.5 / Math.max(0.0001, Math.abs(dx)),
+                        h * 0.5 / Math.max(0.0001, Math.abs(dy)));
+                boolean inner = corner >= 2;
+                double wave = Math.sin(a * 7 + time * 1.8) * Math.sin(a * 3 - time * 1.2);
+                double inset = type == AnomalyType.STEAM || type == AnomalyType.KISSEL ? 0.57 : 0.66;
+                double radius = inner ? outer * (inset + wave * 0.055) : outer;
+                int opacity = inner ? 0 : (int) (alpha * (0.85 + wave * 0.15));
+                mesh.vertex(pose, (float) (w * 0.5 + dx * radius), (float) (h * 0.5 + dy * radius), 0)
+                        .color(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, opacity).endVertex();
+            }
         }
+        g.flush();
     }
 }

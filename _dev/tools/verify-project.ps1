@@ -94,7 +94,8 @@ $dependencySpecs = @(
     @{ Name = 'TaCZ'; Property = 'tacz_jar'; FileName = 'tacz-1.20.1-1.1.8-hotfix.jar' },
     @{ Name = 'TACZ: NPCs'; Property = 'tacz_npcs_jar'; FileName = 'tacznpcs-2.1.0-1.20.1.jar' },
     @{ Name = 'Modern UI'; Property = 'modern_ui_jar'; FileName = 'ModernUI-Forge-1.20.1-3.12.0.1-universal.jar' },
-    @{ Name = 'JourneyMap'; Property = 'journeymap_jar'; FileName = 'journeymap-forge-1.20.1-6.0.4.jar' }
+    @{ Name = 'JourneyMap'; Property = 'journeymap_jar'; FileName = 'journeymap-forge-1.20.1-6.0.4.jar' },
+    @{ Name = 'First-person Model'; Property = 'firstperson_jar'; FileName = 'firstperson-forge-2.7.2-mc1.20.1.jar' }
 )
 foreach ($dependency in $dependencySpecs) {
     $dependencyPath = Resolve-InstanceModPath $dependency.Property $dependency.FileName

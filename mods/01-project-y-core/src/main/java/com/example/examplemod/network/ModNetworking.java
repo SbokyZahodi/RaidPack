@@ -6,12 +6,14 @@ import com.example.examplemod.extraction.StartRaidPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
+import java.util.Optional;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "19";
+    private static final String PROTOCOL_VERSION = "29";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -24,6 +26,17 @@ public final class ModNetworking {
     }
 
     public static void register() {
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.ai.ambient.NpcActivityPacket.class,
+                com.example.examplemod.ai.ambient.NpcActivityPacket::encode,
+                com.example.examplemod.ai.ambient.NpcActivityPacket::decode,
+                com.example.examplemod.ai.ambient.NpcActivityPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, OfflineGunfirePacket.class,
+                OfflineGunfirePacket::encode, OfflineGunfirePacket::decode, OfflineGunfirePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, NpcFactionPacket.class,
+                NpcFactionPacket::encode, NpcFactionPacket::decode, NpcFactionPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, OpenZoneEditorPacket.class,
                 OpenZoneEditorPacket::encode, OpenZoneEditorPacket::decode, OpenZoneEditorPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, OpenInventoryPacket.class,
@@ -115,6 +128,30 @@ public final class ModNetworking {
                 RaidFadeCompletePacket::handle);
         CHANNEL.registerMessage(nextPacketId++, CombatImpactPacket.class,
                 CombatImpactPacket::encode, CombatImpactPacket::decode, CombatImpactPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, ReadRaidIntelPacket.class,
+                ReadRaidIntelPacket::encode, ReadRaidIntelPacket::decode, ReadRaidIntelPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, SyncRaidIntelPacket.class,
+                SyncRaidIntelPacket::encode, SyncRaidIntelPacket::decode, SyncRaidIntelPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, ShowCashConvertedPacket.class,
+                ShowCashConvertedPacket::encode, ShowCashConvertedPacket::decode,
+                ShowCashConvertedPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, ShowRaidSummaryPacket.class,
+                ShowRaidSummaryPacket::encode, ShowRaidSummaryPacket::decode,
+                ShowRaidSummaryPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, PdaOfferBoardPacket.class,
+                PdaOfferBoardPacket::encode, PdaOfferBoardPacket::decode,
+                PdaOfferBoardPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, SyncZoneWeatherPacket.class,
+                SyncZoneWeatherPacket::encode, SyncZoneWeatherPacket::decode,
+                SyncZoneWeatherPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, ShowReceivedItemPacket.class,
+                ShowReceivedItemPacket::encode, ShowReceivedItemPacket::decode,
+                ShowReceivedItemPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, ShowSaleCompletedPacket.class,
+                ShowSaleCompletedPacket::encode, ShowSaleCompletedPacket::decode,
+                ShowSaleCompletedPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object packet) {

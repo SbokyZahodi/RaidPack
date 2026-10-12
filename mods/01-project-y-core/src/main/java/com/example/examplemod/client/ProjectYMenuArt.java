@@ -13,6 +13,9 @@ final class ProjectYMenuArt {
     static final int AMBER = 0xFFE7B675;
     private static final ResourceLocation BACKGROUND = new ResourceLocation(
             ExampleMod.MODID, "textures/gui/project_y_title_background.png");
+    // Native dimensions of the panorama; UVs must sample the entire asset.
+    private static final int IMAGE_WIDTH = 1672;
+    private static final int IMAGE_HEIGHT = 941;
 
     private ProjectYMenuArt() {}
 
@@ -20,152 +23,89 @@ final class ProjectYMenuArt {
         backgroundStill(graphics, width, height);
     }
 
-    /**
-     * Animated cinematic variant for the title screen: slow Ken Burns drift,
-     * mouse parallax, drifting fog bands, rising embers, scanlines and a
-     * vignette. Pure code, no new assets: everything derives from the shared
-     * panorama texture and procedural overlays.
-     *
-     * @param timeSec seconds since the screen opened, drives every motion
-     * @param parallaxX mouse parallax offset in pixels, roughly -12..12
-     * @param parallaxY mouse parallax offset in pixels, roughly -8..8
-     */
+    /** Full panorama with restrained motion. Mouse offsets are normalized to -0.5..0.5. */
     static void backgroundAnimated(GuiGraphics graphics, int width, int height,
                                    float timeSec, float parallaxX, float parallaxY) {
+        float zoom = 1.012F + 0.003F * (float) Math.sin(timeSec * 0.08F);
+        float scale = Math.max(width / (float) IMAGE_WIDTH, height / (float) IMAGE_HEIGHT) * zoom;
+        // Bound movement by the cover margin on each axis, including narrow and ultrawide windows.
+        float marginX = Math.max(0, (IMAGE_WIDTH * scale - width) * 0.5F);
+        float marginY = Math.max(0, (IMAGE_HEIGHT * scale - height) * 0.5F);
+        float budgetX = Math.min(marginX, width * 0.012F);
+        float budgetY = Math.min(marginY, height * 0.010F);
+        float driftX = budgetX * (0.45F * (float) Math.sin(timeSec * 0.07F)
+                + 0.7F * Math.max(-0.5F, Math.min(0.5F, parallaxX)));
+        float driftY = budgetY * (0.45F * (float) Math.cos(timeSec * 0.06F)
+                + 0.7F * Math.max(-0.5F, Math.min(0.5F, parallaxY)));
+        drawPanorama(graphics, width, height, scale, driftX, driftY);
+        vignette(graphics, width, height, 0x2A080D10, 0x66060B0D, 0x88060B0D);
+    }
+
+    private static void drawPanorama(GuiGraphics graphics, int width, int height,
+                                     float scale, float driftX, float driftY) {
         graphics.fill(0, 0, width, height, 0xFF080D0E);
-
-        // Slow Ken Burns breathing plus a gentle lateral drift.
-        float zoom = 1.05F + 0.025F * (float) Math.sin(timeSec * 0.11F);
-        float driftX = 16.0F * (float) Math.sin(timeSec * 0.07F)
-                + 8.0F * (float) Math.sin(timeSec * 0.023F + 1.7F);
-        float driftY = 9.0F * (float) Math.cos(timeSec * 0.09F + 0.6F);
-        float scale = Math.max(width / 1536.0F, height / 1024.0F) * zoom;
-        float imageWidth = 1536.0F * scale;
-        float imageHeight = 1024.0F * scale;
-        float centerX = width * 0.5F + driftX + parallaxX;
-        float centerY = height * 0.5F + driftY + parallaxY;
-        int left = Math.round(centerX - imageWidth * 0.5F);
-        int top = Math.round(centerY - imageHeight * 0.5F);
-        graphics.blit(BACKGROUND, left, top, 0, 0, 0,
-                Math.round(imageWidth), Math.round(imageHeight), 1536, 1024);
-
-        // Cold wash so the amber horizon keeps glowing through the night.
-        graphics.fill(0, 0, width, height, 0x22070D10);
-
-        drawFogBands(graphics, width, height, timeSec);
-        drawEmbers(graphics, width, height, timeSec);
-
-        // Stepped legibility shade on the left: a cheap horizontal falloff
-        // that keeps navigation readable without per-column fills.
-        float shade = Math.min(width, 640.0F);
-        int strips = 8;
-        for (int index = 0; index < strips; index++) {
-            float t = 1.0F - index / (float) strips;
-            int alpha = Math.round(200.0F * t * t);
-            int stripLeft = Math.round(shade * index / strips);
-            int stripRight = Math.round(shade * (index + 1) / strips);
-            graphics.fill(stripLeft, 0, stripRight, height, (alpha << 24) | 0x070D10);
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().translate((width - IMAGE_WIDTH * scale) * 0.5F + driftX,
+                    (height - IMAGE_HEIGHT * scale) * 0.5F + driftY, 0);
+            graphics.pose().scale(scale, scale, 1);
+            // Scale geometry, not the sampled UV rectangle: the latter caused the extreme crop.
+            graphics.blit(BACKGROUND, 0, 0, 0, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT, IMAGE_WIDTH, IMAGE_HEIGHT);
+        } finally {
+            graphics.pose().popPose();
         }
-        graphics.fillGradient(0, 0, width, height / 4, 0x55070D10, 0x00070D10);
-        graphics.fillGradient(0, height / 2, width, height, 0x00070D10, 0xC0070D10);
-
-        // CRT scanlines and a soft vignette for the stalker's-monitor feel.
-        for (int y = 0; y < height; y += 4) {
-            graphics.fill(0, y, width, y + 1, 0x0A000000);
-        }
-        int edge = Math.min(width, height) / 7;
-        graphics.fillGradient(0, 0, width, edge, 0x66000000, 0x00000000);
-        graphics.fillGradient(0, height - edge, width, height, 0x00000000, 0x66000000);
-        graphics.fillGradient(0, 0, edge, height, 0x55000000, 0x00000000);
-        graphics.fillGradient(width - edge, 0, width, height, 0x00000000, 0x55000000);
-    }
-
-    /** Two slow translucent fog bands sliding across the panorama. */
-    private static void drawFogBands(GuiGraphics graphics, int width, int height, float timeSec) {
-        int bandHeight = Math.max(60, height / 8);
-        int firstTop = Math.round(height * 0.42F
-                + 14.0F * (float) Math.sin(timeSec * 0.13F + 0.4F));
-        graphics.fillGradient(0, firstTop, width, firstTop + bandHeight,
-                0x0013181C, 0x2B1A2429);
-        graphics.fillGradient(0, firstTop + bandHeight / 2, width, firstTop + bandHeight * 2,
-                0x1A1A2429, 0x0013181C);
-        int secondTop = Math.round(height * 0.66F
-                + 18.0F * (float) Math.sin(timeSec * 0.09F + 2.1F));
-        graphics.fillGradient(0, secondTop, width, secondTop + bandHeight,
-                0x00101518, 0x241A2429);
-    }
-
-    /**
-     * Rising Zone embers: fully deterministic from the particle index, so no
-     * per-frame allocation and no visible popping when the screen reopens.
-     */
-    private static void drawEmbers(GuiGraphics graphics, int width, int height, float timeSec) {
-        int count = Math.max(40, Math.min(80, width / 16));
-        float rise = Math.max(height, 480.0F);
-        for (int index = 0; index < count; index++) {
-            float seed = hash01(index * 4 + 1);
-            float seed2 = hash01(index * 4 + 2);
-            float seed3 = hash01(index * 4 + 3);
-            float seed4 = hash01(index * 4 + 4);
-            float speed = 10.0F + 26.0F * seed2;
-            float y = height - ((seed * rise + timeSec * speed) % (rise + 40.0F)) + 20.0F;
-            if (y < -4.0F || y > height + 4.0F) {
-                continue;
-            }
-            float x = seed3 * width + 14.0F * (float) Math.sin(timeSec * (0.5F + seed4) + seed * 40.0F);
-            float flicker = 0.5F + 0.5F * (float) Math.sin(timeSec * (2.0F + 3.0F * seed4) + seed2 * 20.0F);
-            float edgeFade = Math.min(1.0F, Math.min(y + 4.0F, height + 4.0F - y) / 60.0F);
-            int alpha = Math.round((34.0F + 150.0F * flicker) * Math.max(0.0F, edgeFade));
-            if (alpha < 6) {
-                continue;
-            }
-            int color = seed2 > 0.72F ? 0xF4F0E7 : 0xE7B675;
-            int size = seed4 > 0.85F ? 2 : 1;
-            int px = Math.round(x);
-            int py = Math.round(y);
-            graphics.fill(px, py, px + size, py + size, (alpha << 24) | (color & 0xFFFFFF));
-        }
-    }
-
-    private static float hash01(int n) {
-        int h = n * 0x9E3779B1;
-        h ^= h >>> 13;
-        h *= 0x85EBCA6B;
-        h ^= h >>> 16;
-        return (h & 0xFFFFFF) / (float) 0x1000000;
     }
 
     private static void backgroundStill(GuiGraphics graphics, int width, int height) {
-        graphics.fill(0, 0, width, height, 0xFF080D0E);
-        float scale = Math.max(width / 1536.0F, height / 1024.0F);
-        graphics.pose().pushPose();
-        graphics.pose().translate(width * 0.5F, height * 0.5F, 0);
-        graphics.pose().scale(scale, scale, 1);
-        graphics.blit(BACKGROUND, -768, -512, 0, 0, 0, 1536, 1024, 1536, 1024);
-        graphics.pose().popPose();
-        graphics.fill(0, 0, width, height, 0x30070D10);
-        // Smooth falloff keeps navigation legible and the amber horizon open.
-        for (int x = 0; x < width; x++) {
-            float t = x / (float) Math.max(1, width - 1);
-            int alpha = Math.round(220 * (float) Math.pow(1 - t, 2.2));
-            graphics.fill(x, 0, x + 1, height, (alpha << 24) | 0x070D10);
-        }
-        graphics.fillGradient(0, 0, width, height / 4, 0x55070D10, 0x00070D10);
-        graphics.fillGradient(0, height / 2, width, height, 0x00070D10, 0xC0070D10);
+        float scale = Math.max(width / (float) IMAGE_WIDTH, height / (float) IMAGE_HEIGHT);
+        drawPanorama(graphics, width, height, scale, 0, 0);
+        vignette(graphics, width, height, 0x4A080D10, 0x88060B0D, 0xB0060B0D);
     }
 
-    static void button(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
-                       boolean primary, boolean active, boolean enabled) {
-        // Give every control a visible silhouette over both trees and the sky.
-        modern.setColor(!enabled ? 0x80506368 : primary || active ? AMBER : 0xBF718480);
-        modern.fillRoundRect(left, top, right, bottom, 3);
-        modern.setColor(!enabled ? 0xE61A2428 : primary
-                ? active ? 0xFFF0C48B : AMBER
-                : active ? 0xF0324448 : 0xEB1A272B);
-        modern.fillRoundRect(left + 1, top + 1, right - 1, bottom - 1, 2);
-        if (active && enabled && !primary) {
-            modern.setColor(AMBER);
-            modern.fillRoundRect(left, top + 12, left + 3, bottom - 12, 1);
+    private static void vignette(GuiGraphics graphics, int width, int height,
+                                 int wash, int topShade, int bottomShade) {
+        graphics.fill(0, 0, width, height, wash);
+        graphics.fillGradient(0, 0, width, height / 5, topShade, 0x00060B0D);
+        graphics.fillGradient(0, height * 3 / 5, width, height, 0x00060B0D, bottomShade);
+    }
+
+    static void menuCard(ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
+        modern.setColor(0x66000000);
+        modern.fillRoundRect(left + 4, top + 6, right + 4, bottom + 8, 8);
+        modern.setColor(0xFF7A6544);
+        modern.fillRoundRect(left, top, right, bottom, 7);
+        modern.setColor(0xF20E1514);
+        modern.fillRoundRect(left + 1, top + 1, right - 1, bottom - 1, 6);
+    }
+
+    static void primaryButton(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
+                              boolean active, boolean enabled) {
+        if (!enabled) {
+            darkButton(modern, left, top, right, bottom, false, false);
+            return;
         }
+        modern.setColor(active ? 0xFFF3D7A8 : 0xFFE4C48E);
+        modern.fillRoundRect(left, top, right, bottom, 4);
+    }
+
+    static void darkButton(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
+                           boolean active, boolean enabled) {
+        int border = !enabled ? 0xFF2A3330 : active ? AMBER : 0xFF4A5C56;
+        int fill = !enabled ? 0xFF121918 : active ? 0xFF2A3834 : 0xFF1A2422;
+        modern.setColor(border);
+        modern.fillRoundRect(left, top, right, bottom, 4);
+        modern.setColor(fill);
+        modern.fillRoundRect(left + 1, top + 1, right - 1, bottom - 1, 3);
+    }
+
+    static void characterCard(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
+                              boolean selected, boolean hovered) {
+        int border = selected ? AMBER : hovered ? 0xFF8D7350 : 0xFF31403C;
+        int fill = selected ? 0xF2182220 : hovered ? 0xF0161E1C : 0xE0121918;
+        int inset = selected ? 2 : 1;
+        modern.setColor(border);
+        modern.fillRoundRect(left, top, right, bottom, 5);
+        modern.setColor(fill);
+        modern.fillRoundRect(left + inset, top + inset, right - inset, bottom - inset, 4);
     }
 }

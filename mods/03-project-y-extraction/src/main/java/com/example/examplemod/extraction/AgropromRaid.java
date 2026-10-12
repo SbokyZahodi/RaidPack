@@ -19,6 +19,9 @@ import com.example.examplemod.network.RaidTransitionPacket;
 import com.example.examplemod.network.SyncRaidHudPacket;
 import com.example.examplemod.pda.ProjectYReputation;
 import com.example.examplemod.pda.ProjectYQuestDirector;
+import com.example.examplemod.pda.ProjectYPdaCatalog;
+import com.example.examplemod.pda.RaidSummary;
+import com.example.examplemod.network.ShowRaidSummaryPacket;
 import com.example.examplemod.region.ZoneAnnotationStore;
 import com.example.examplemod.region.ZoneMarker;
 import com.example.examplemod.region.ZonePoint;
@@ -26,6 +29,7 @@ import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -49,6 +53,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.NetworkHooks;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,12 +91,18 @@ public final class AgropromRaid {
     private static final String KEY_BASE_DIMENSION = "project_y_raid_base_dimension";
     private static final String KEY_PENDING_RETURN = "project_y_raid_pending_return";
     private static final String KEY_RESULT = "project_y_raid_result";
+    private static final String KEY_SUMMARY_REPUTATION = "project_y_raid_summary_reputation";
+    private static final String KEY_SUMMARY_FAILED_TASKS = "project_y_raid_summary_failed_tasks";
     private static final String KEY_LAST_STATUS_TICK = "project_y_raid_last_status_tick";
     private static final String KEY_LAST_BOUNDARY_WARNING = "project_y_raid_last_boundary_warning";
     private static final String KEY_LOOT_CACHE = "project_y_loot_cache";
 
     private static final long RAID_DURATION_TICKS = 15L * 60L * 20L;
     private static final long EXTRACTION_CHANNEL_TICKS = 8L * 20L;
+    private static final DustParticleOptions EXIT_SMOKE =
+            new DustParticleOptions(new Vector3f(0.72F, 0.12F, 0.08F), 2.4F);
+    private static final DustParticleOptions EXIT_OUTLINE =
+            new DustParticleOptions(new Vector3f(0.95F, 0.59F, 0.20F), 0.8F);
     /**
      * Safety timeout for the client blackout confirmation: if the ack never
      * arrives (lag, reordered packets), the deploy proceeds anyway so the
@@ -197,6 +208,7 @@ public final class AgropromRaid {
         data.remove(KEY_RESULT);
         data.putLong(KEY_LAST_STATUS_TICK, -1L);
         data.putLong(KEY_LAST_BOUNDARY_WARNING, -1L);
+        RaidDiscovery.begin(player, entry.position());
 
         // Cinematic entry: fade the client to full black first, teleport onto
         // the dark screen only once the client confirms full black, hold black
@@ -374,11 +386,16 @@ public final class AgropromRaid {
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+            com.example.examplemod.pda.ProjectYOfferBoard.resetRefreshPrice(player);
+            RaidDiscovery.finish(player);
             RaidSimulationLifecycle.finish(player);
             // Apply the penalty before PlayerEvent.Clone so the new player
             // entity receives the already-updated persistent reputation.
-            ProjectYReputation.applyFailedRaid(player);
-            ProjectYQuestDirector.onRaidFailed(player);
+            player.getPersistentData().putIntArray(KEY_SUMMARY_REPUTATION, ProjectYReputation.snapshot(player));
+            player.getPersistentData().putInt(KEY_SUMMARY_FAILED_TASKS,
+                    ProjectYQuestDirector.snapshots(player).size());
+            ProjectYReputation.applyFailedRaid(player, false);
+            ProjectYQuestDirector.onRaidFailed(player, false);
             player.getPersistentData().putBoolean(KEY_PENDING_RETURN, true);
             player.getPersistentData().putString(KEY_RESULT,
                     "Вы погибли. Снаряжение рейда потеряно.");
@@ -407,7 +424,7 @@ public final class AgropromRaid {
         }
         CompoundTag data = player.getPersistentData();
         if (data.getBoolean(KEY_PENDING_RETURN)) {
-            ProjectYQuestDirector.onRaidFailed(player);
+            ProjectYQuestDirector.onRaidFailed(player, false);
             returnToBase(player, "Вы погибли. Снаряжение рейда потеряно.", ChatFormatting.RED);
         }
     }
@@ -416,6 +433,7 @@ public final class AgropromRaid {
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
             PENDING_DEPLOYS.remove(player.getUUID());
+            RaidDiscovery.finish(player);
             RaidSimulationLifecycle.finish(player);
             player.getPersistentData().putBoolean(KEY_PENDING_RETURN, true);
             player.getPersistentData().putString(KEY_RESULT,
@@ -437,6 +455,7 @@ public final class AgropromRaid {
         if (data.getBoolean(KEY_PENDING_RETURN)) {
             returnToBase(player, "Рейд прерван после выхода из игры.", ChatFormatting.YELLOW, true);
         } else {
+            RaidDiscovery.finish(player);
             syncHud(player);
         }
     }
@@ -451,7 +470,10 @@ public final class AgropromRaid {
 
         CompoundTag data = player.getPersistentData();
         long now = player.serverLevel().getGameTime();
-        if (now % 6L == 0L) {
+        if (now % 20L == 0L) {
+            RaidDiscovery.tick(player);
+        }
+        if (now % 10L == 0L) {
             spawnExitFlares(player, activeExits(player.getPersistentData()));
         }
         if (now >= data.getLong(KEY_DEADLINE)) {
@@ -518,29 +540,70 @@ public final class AgropromRaid {
         return null;
     }
 
-    /** Draws a non-block, non-persistent flare at the centre marker of every active exit. */
+    /** Personal raid signals: a low flare, red smoke and the authoritative box perimeter. */
     private static void spawnExitFlares(ServerPlayer player, List<Exit> exits) {
         ServerLevel level = player.serverLevel();
+        ZoneRegionStore regions = ZoneRegionStore.get(level);
         for (Exit exit : exits) {
             BlockPos marker = markerForExit(level, exit);
-            if (marker == null) {
+            ZoneRegion region = regions.find(exit.regionId()).orElse(null);
+            if (marker == null || region == null
+                    || !region.dimensionId().equals(dimensionId(level))
+                    || !level.hasChunkAt(marker)) {
                 continue;
             }
 
-            int surfaceY = surfaceY(level, marker);
             double x = marker.getX() + 0.5D;
             double z = marker.getZ() + 0.5D;
-            double baseY = surfaceY + 0.25D;
-
-            level.sendParticles(ParticleTypes.FLAME, x, baseY + 0.4D, z,
-                    8, 0.22D, 0.35D, 0.22D, 0.01D);
-            level.sendParticles(ParticleTypes.END_ROD, x, baseY + 1.7D, z,
-                    2, 0.16D, 1.1D, 0.16D, 0.01D);
-            level.sendParticles(ParticleTypes.FLAME, x, baseY + 3.1D, z,
-                    4, 0.35D, 0.18D, 0.35D, 0.005D);
-            level.sendParticles(ParticleTypes.SMOKE, x, baseY + 3.8D, z,
-                  2, 0.22D, 0.05D, 0.22D, 0.01D);
+            double dx = player.getX() - x;
+            double dz = player.getZ() - z;
+            double distanceSquared = dx * dx + dz * dz;
+            if (distanceSquared > 48.0D * 48.0D) {
+                continue;
+            }
+            double baseY = surfaceY(level, marker) + 0.12D;
+            level.sendParticles(player, ParticleTypes.FLAME, true, x, baseY, z,
+                    3, 0.08D, 0.06D, 0.08D, 0.002D);
+            level.sendParticles(player, ParticleTypes.SMOKE, true, x, baseY + 0.3D, z,
+                    2, 0.08D, 0.12D, 0.08D, 0.015D);
+            for (int layer = 0; layer < 4; layer++) {
+                double spread = 0.12D + layer * 0.07D;
+                level.sendParticles(player, EXIT_SMOKE, true,
+                        x, baseY + 0.5D + layer * 0.55D, z,
+                        3, spread, 0.18D, spread, 0.012D);
+            }
+            if (distanceSquared <= 24.0D * 24.0D && region.shape() == ZoneRegion.Shape.BOX) {
+                spawnExitOutline(player, region);
+            }
         }
+    }
+
+    private static void spawnExitOutline(ServerPlayer player, ZoneRegion region) {
+        // Block containment is inclusive: the far edge is max + 1, not max.
+        double left = region.min().getX();
+        double right = region.max().getX() + 1.0D;
+        double north = region.min().getZ();
+        double south = region.max().getZ() + 1.0D;
+        for (int index = 0; index < 6; index++) {
+            double fraction = index / 6.0D;
+            spawnExitOutlinePoint(player, left + (right - left) * fraction, north);
+            spawnExitOutlinePoint(player, right, north + (south - north) * fraction);
+            spawnExitOutlinePoint(player, right - (right - left) * fraction, south);
+            spawnExitOutlinePoint(player, left, south - (south - north) * fraction);
+        }
+    }
+
+    private static void spawnExitOutlinePoint(ServerPlayer player, double x, double z) {
+        ServerLevel level = player.serverLevel();
+        BlockPos column = BlockPos.containing(x, 0.0D, z);
+        if (!level.hasChunkAt(column)) {
+            return;
+        }
+        // Follow the ground at each point instead of drawing through hills.
+        double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                column.getX(), column.getZ()) + 0.12D;
+        level.sendParticles(player, EXIT_OUTLINE, true, x, y, z,
+                1, 0.015D, 0.01D, 0.015D, 0.0D);
     }
 
     private static boolean isLootCache(BlockEntity blockEntity) {
@@ -671,8 +734,18 @@ public final class AgropromRaid {
         }
 
         // A deploy interrupted before arrival never teleported: just lift the black veil.
-        boolean wasDeploying = PENDING_DEPLOYS.remove(player.getUUID()) != null;
+        PendingDeploy interruptedDeploy = PENDING_DEPLOYS.remove(player.getUUID());
+        boolean wasDeploying = interruptedDeploy != null;
+        if (!wasDeploying || interruptedDeploy.teleported) {
+            com.example.examplemod.pda.ProjectYOfferBoard.resetRefreshPrice(player);
+        }
+        boolean died = data.contains(KEY_SUMMARY_REPUTATION);
+        int[] reputationBefore = died ? data.getIntArray(KEY_SUMMARY_REPUTATION)
+                : ProjectYReputation.snapshot(player);
+        int affectedTasks = died ? data.getInt(KEY_SUMMARY_FAILED_TASKS)
+                : ProjectYQuestDirector.snapshots(player).size();
 
+        RaidDiscovery.finish(player);
         RaidSimulationLifecycle.finish(player);
         // NPC loot backpacks must not survive the raid: they despawn with it,
         // while quest backpacks keep the lifecycle owned by the quest director.
@@ -680,8 +753,8 @@ public final class AgropromRaid {
         com.example.examplemod.ai.corpse.CorpseSpawnEvents.cleanupCorpses(player.getServer());
 
         if (failed) {
-            ProjectYReputation.applyFailedRaid(player);
-            ProjectYQuestDirector.onRaidFailed(player);
+            ProjectYReputation.applyFailedRaid(player, false);
+            ProjectYQuestDirector.onRaidFailed(player, false);
         }
 
         double x = data.getDouble(KEY_BASE_X);
@@ -700,16 +773,38 @@ public final class AgropromRaid {
         }
         player.setDeltaMovement(0.0, 0.0, 0.0);
         player.fallDistance = 0.0F;
+        List<RaidSummary.Task> completedTasks = List.of();
+        int questMoney = 0;
+        int cashMoney = 0;
         if (successfulExtraction) {
-            ProjectYQuestDirector.onRaidCompleted(player);
-            convertCash(player);
+            int moneyBefore = ProjectYCurrency.getRoubles(player);
+            completedTasks = ProjectYQuestDirector.onRaidCompleted(player);
+            questMoney = ProjectYCurrency.getRoubles(player) - moneyBefore;
+            cashMoney = convertCash(player);
         }
+        List<RaidSummary.Reputation> reputationChanges = new ArrayList<>();
+        int[] reputationAfter = ProjectYReputation.snapshot(player);
+        for (int index = 0; index < Math.min(reputationBefore.length, reputationAfter.length); index++) {
+            int delta = reputationAfter[index] - reputationBefore[index];
+            if (delta != 0) {
+                reputationChanges.add(new RaidSummary.Reputation(ProjectYPdaCatalog.TRADERS.get(index).id(), delta));
+            }
+        }
+        RaidSummary.Outcome outcome = successfulExtraction ? RaidSummary.Outcome.EXTRACTED
+                : failed || died ? RaidSummary.Outcome.FAILED : RaidSummary.Outcome.ABORTED;
+        int remainingTasks = outcome == RaidSummary.Outcome.FAILED ? affectedTasks
+                : ProjectYQuestDirector.snapshots(player).size();
+        RaidSummary summary = new RaidSummary(outcome, message, questMoney, cashMoney,
+                remainingTasks, completedTasks, reputationChanges);
         data.putString(KEY_RESULT, message);
         clearRaidData(data);
         syncHud(player);
-        ProjectYNotifications.notify(player, message);
+        ProjectYReputation.sync(player);
         if (wasDeploying) {
             ModNetworking.sendToPlayer(player, RaidTransitionPacket.cancel());
+            ProjectYNotifications.notify(player, message);
+        } else {
+            ModNetworking.sendToPlayer(player, new ShowRaidSummaryPacket(summary));
         }
     }
 
@@ -726,7 +821,7 @@ public final class AgropromRaid {
      * внутри рейда это предмет, который нужно вынести. Гибель или провал
      * рейда теряет наличные вместе со снаряжением.
      */
-    private static void convertCash(ServerPlayer player) {
+    private static int convertCash(ServerPlayer player) {
         net.minecraft.world.item.Item cash = ExampleMod.CASH_ROUBLES.get();
         net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
         long total = 0L;
@@ -740,10 +835,10 @@ public final class AgropromRaid {
         }
         int converted = (int) Math.min(Integer.MAX_VALUE, total);
         if (converted > 0) {
-            ProjectYCurrency.addRoubles(player, converted);
-            ProjectYNotifications.notify(player,
-                    "Наличные конвертированы: +" + converted + " ₽.");
+            int before = ProjectYCurrency.getRoubles(player);
+            return ProjectYCurrency.addRoubles(player, converted) - before;
         }
+        return 0;
     }
 
     private static void teleportToEntry(ServerPlayer player, ZonePoint entry) {
@@ -808,6 +903,8 @@ public final class AgropromRaid {
             KEY_BASE_DIMENSION,
             KEY_PENDING_RETURN,
             KEY_RESULT,
+            KEY_SUMMARY_REPUTATION,
+            KEY_SUMMARY_FAILED_TASKS,
             KEY_LAST_STATUS_TICK,
             KEY_LAST_BOUNDARY_WARNING);
 

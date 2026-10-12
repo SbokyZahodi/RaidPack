@@ -1,0 +1,10 @@
+#ifndef PROJECT_Y_SETTINGS
+#define PROJECT_Y_SETTINGS
+#define ZONE_SATURATION 0.72 // [0.55 0.65 0.72 0.80 0.90 1.00]
+#define ZONE_EXPOSURE 1.02 // [0.90 0.96 1.00 1.02 1.08 1.15]
+#define ZONE_FOG 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5]
+#define ZONE_SHARPNESS 0 // [0 10 15 20]
+#define ZONE_AURORA 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5]
+#define ZONE_WET 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5]
+#define WAVING_FOLIAGE
+#endif

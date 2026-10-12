@@ -31,6 +31,8 @@ public final class RaidSimulationSavedData extends SavedData {
         contents.putString("profileHash", profileHash);
         contents.putString("groups", JSON.toJson(runtime.views()));
         contents.putString("bindings", JSON.toJson(runtime.bindings()));
+        contents.putString("encounters", JSON.toJson(runtime.encounters()));
+        contents.putString("bodies", JSON.toJson(runtime.bodies()));
         setDirty();
     }
     public void terminateInterrupted() {

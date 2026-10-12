@@ -1,0 +1,219 @@
+package com.example.examplemod.simulation;
+
+import com.example.examplemod.simulation.model.PopulationSettings;
+import com.example.examplemod.simulation.model.PopulationSettings.LoadoutPools;
+import com.example.examplemod.simulation.persistence.SimulationProfileSource;
+import com.google.gson.*;
+import java.nio.file.*;
+import java.util.*;
+import static com.example.examplemod.simulation.api.SimulationTypes.*;
+
+/** Authoring, finite equipment and local spawn checks; no Minecraft classes or game are loaded. */
+public final class PopulationProfileTest {
+    private static int checks;
+    private static void check(boolean value, String message) {
+        checks++;
+        if (!value) throw new AssertionError(message);
+    }
+    private static void rejects(Runnable action, String message) {
+        boolean rejected = false;
+        try { action.run(); } catch (RuntimeException expected) { rejected = true; }
+        check(rejected, message);
+    }
+    private static JsonObject object(String json) { return JsonParser.parseString(json).getAsJsonObject(); }
+    private static JsonArray array(String json) { return JsonParser.parseString(json).getAsJsonArray(); }
+
+    public static void main(String[] args) throws Exception {
+        var refs = PopulationSettings.poiReferences(array("[\"poi_01\",{\"id\":\"poi_01\",\"offsetX\":26,\"offsetZ\":2}]"));
+        check(refs.get(1).at(new Position(-5473, 70, 2178)).equals(new Position(-5447, 70, 2180)),
+                "local offset remains attached to its original map anchor");
+        rejects(() -> PopulationSettings.poiReferences(array("[]")), "empty destinations rejected");
+        rejects(() -> PopulationSettings.poiReferences(array("[\"poi_01\",\"poi_01\"]")), "duplicate destinations rejected");
+        rejects(() -> PopulationSettings.poiReferences(array("[{\"id\":\"poi_01\",\"offsetX\":257}]")), "excessive offset rejected");
+        rejects(() -> PopulationSettings.spawnRadius(object("{\"spawnRadius\":32}")), "local radius needs local destinations");
+        rejects(() -> PopulationSettings.spawnRadius(object("{\"spawnRadius\":0,\"pois\":[\"p\"]}")), "zero radius rejected");
+        check(PopulationSettings.spawnRadius(object("{}")) == 0, "legacy profile keeps whole-map spawns");
+        List<Position> anchors = List.of(new Position(-5000,70,2300), new Position(-5100,70,2400));
+        Random random = new Random(20261006);
+        for (int i = 0; i < 1000; i++) {
+            Position candidate = PopulationSettings.localCandidate(anchors, 32, random);
+            check(anchors.stream().anyMatch(p -> p.distance(candidate) <= 32), "local spawns stay in authored circles");
+        }
+
+        JsonObject shared = object("""
+                {"a":[{"template":"pistol","weight":1},
+                       {"template":"rifle_a","weight":10000,"quota":"rifles","maxPerRaid":2}],
+                 "b":[{"template":"smg","weight":1},
+                       {"template":"rifle_b","weight":10000,"quota":"rifles","maxPerRaid":2}]}
+                """);
+        LoadoutPools capped = new LoadoutPools(shared);
+        Random forceRare = new Random() { @Override public int nextInt(int bound) { return bound - 1; } };
+        check(capped.draw("a", forceRare).equals("rifle_a"), "first rare slot accepted");
+        check(capped.draw("b", forceRare).equals("rifle_b"), "second pool shares rare quota");
+        check(capped.draw("a", forceRare).equals("pistol"), "exhausted quota falls back in first pool");
+        check(capped.draw("b", forceRare).equals("smg"), "exhausted quota falls back in second pool");
+        check(new LoadoutPools(shared).draw("b", forceRare).equals("rifle_b"), "new raid resets quota");
+        rejects(() -> capped.draw("missing", random), "unknown pool rejected");
+        rejects(() -> new LoadoutPools(object("{\"a\":[{\"template\":\"x\",\"weight\":0}]}")), "zero weight rejected");
+        rejects(() -> new LoadoutPools(object("{\"a\":[{\"template\":\"x\",\"weight\":1.5}]}")), "fractional weight rejected");
+        rejects(() -> new LoadoutPools(object("{\"a\":[{\"template\":\"x\",\"weight\":1,\"maxPerRaid\":2}]}")), "anonymous quota rejected");
+        rejects(() -> new LoadoutPools(object("{\"a\":[{\"template\":\"x\",\"weight\":1,\"quota\":\"q\",\"maxPerRaid\":2}]}")), "pool must have fallback");
+        JsonObject conflicting = shared.deepCopy();
+        conflicting.getAsJsonArray("b").get(1).getAsJsonObject().addProperty("maxPerRaid",3);
+        rejects(() -> new LoadoutPools(conflicting), "conflicting shared limits rejected");
+
+        JsonObject profile = JsonParser.parseString(Files.readString(Path.of(args[0]))).getAsJsonObject();
+        JsonObject zones = JsonParser.parseString(Files.readString(Path.of(args[1]))).getAsJsonObject();
+        JsonObject loadouts = JsonParser.parseString(Files.readString(Path.of(args[3]))).getAsJsonObject();
+        check(Files.readString(Path.of(args[0])).equals(Files.readString(Path.of(args[2]))), "bundled default matches canonical profile");
+        JsonArray legacy = array(SimulationProfileSource.resource("/project_y_raid_life_legacy.json"));
+        check(legacy.size() == 5, "previous shipped population profiles are recognized, including the faction profile");
+        for (JsonElement stock : legacy) {
+            String original = new GsonBuilder().setPrettyPrinting().create().toJson(stock);
+            var selected = SimulationProfileSource.select(original);
+            check(selected.bundledDefault(), "unchanged old save selects current default");
+            check(object(selected.json()).equals(profile), "old save receives the expanded canonical population");
+            check(object(original).equals(stock), "selection never rewrites old save contents");
+            JsonObject edited = stock.deepCopy().getAsJsonObject();
+            edited.addProperty("activationRadius", 160);
+            String authored = edited.toString();
+            check(!SimulationProfileSource.select(authored).bundledDefault(), "customized old balance is preserved");
+            check(SimulationProfileSource.select(authored).json().equals(authored), "authored text is returned unchanged");
+            edited = stock.deepCopy().getAsJsonObject();
+            edited.getAsJsonArray("groups").remove(0);
+            check(!SimulationProfileSource.select(edited.toString()).bundledDefault(), "custom group count is preserved");
+            edited = stock.deepCopy().getAsJsonObject();
+            edited.getAsJsonArray("groups").get(0).getAsJsonObject().addProperty("size", 8);
+            check(!SimulationProfileSource.select(edited.toString()).bundledDefault(), "custom squad size is preserved");
+        }
+        check(!SimulationProfileSource.select(profile.toString()).bundledDefault(), "current authoring profile remains world-local");
+        Map<String, Position> points = new HashMap<>();
+        List<JsonObject> protectedRegions = new ArrayList<>();
+        JsonObject boundary = null;
+        for (JsonElement value : zones.getAsJsonArray("objects")) {
+            JsonObject zone = value.getAsJsonObject();
+            if (zone.get("id").getAsString().equals("raid_boundary")) boundary = zone;
+            if (zone.get("kind").getAsString().equals("point")) {
+                JsonObject pos = zone.getAsJsonObject("position");
+                points.put(zone.get("id").getAsString(),new Position(pos.get("x").getAsDouble(),pos.get("y").getAsDouble(),pos.get("z").getAsDouble()));
+            }
+            if (zone.get("kind").getAsString().equals("region")
+                    && Set.of("safe","extraction").contains(zone.get("type").getAsString())) protectedRegions.add(zone);
+        }
+        check(boundary != null, "raid has a boundary");
+        JsonObject pools = profile.getAsJsonObject("loadoutPools");
+        for (var pool : pools.entrySet()) for (JsonElement value : pool.getValue().getAsJsonArray()) {
+            String template = value.getAsJsonObject().get("template").getAsString();
+            check(loadouts.has(template), "equipment template exists: " + template);
+            check(!template.contains("master"), "T1 pool excludes masters");
+        }
+        int people = 0, mutants = 0;
+        Map<String, Integer> factions = new HashMap<>();
+        Set<String> groupIds = new HashSet<>();
+        for (JsonElement value : profile.getAsJsonArray("groups")) {
+            JsonObject group = value.getAsJsonObject();
+            check(groupIds.add(group.get("id").getAsString()), "unique group id");
+            int size = group.get("size").getAsInt();
+            String template = group.get("template").getAsString();
+            if (template.startsWith("mutant_")) {
+                mutants += size;
+                check(Set.of("mutant_dog","mutant_tushkan","mutant_flesh","mutant_cat").contains(template), "T1 has only weak mutant species");
+            } else {
+                people += size;
+                String faction = group.get("faction").getAsString();
+                com.example.examplemod.simulation.api.Faction.parse(faction);
+                factions.merge(faction, size, Integer::sum);
+                for (String base : loadouts.keySet()) if (!base.contains("__")) {
+                    String variant = base + "__" + faction;
+                    check(loadouts.has(variant), "faction retains every equipment variant: " + variant);
+                    JsonObject definition = loadouts.getAsJsonObject(variant);
+                    check(definition.getAsJsonArray("aligned").contains(new JsonPrimitive("project_y_" + faction)), "NPC joins its own faction");
+                    for (String other : List.of("stalker", "bandit", "military")) {
+                        check(definition.getAsJsonArray("opposed").contains(new JsonPrimitive("project_y_" + other)) == !other.equals(faction), "TACZ hostility matches simulation");
+                    }
+                    check(definition.getAsJsonArray("opposed").contains(new JsonPrimitive("players")) == !faction.equals("stalker"), "TACZ player allegiance matches simulation");
+                }
+            }
+            check(PopulationSettings.spawnRadius(group) > 0, "every Agroprom group has a local spawn area");
+            List<Position> destinations = new ArrayList<>();
+            for (var ref : PopulationSettings.poiReferences(group.getAsJsonArray("pois"))) {
+                check(points.containsKey(ref.id()), "local anchor exists: " + ref.id());
+                Position target = ref.at(points.get(ref.id()));
+                destinations.add(target);
+                check(inside(boundary,target), "local destination stays inside raid: " + group.get("id"));
+                check(protectedRegions.stream().noneMatch(region -> inside(region,target)), "destination avoids safe/extraction ground: " + group.get("id"));
+            }
+            if (group.get("id").getAsString().startsWith("patrol_")) {
+                check(destinations.stream().anyMatch(a -> destinations.stream().anyMatch(b -> a.distance(b) >= 80)),
+                        "patrol crosses a meaningful stretch of the map: " + group.get("id"));
+                check(group.get("holdSeconds").getAsInt() <= 30, "mobile patrol does not spend minutes at a stop");
+            }
+        }
+        // Check space for the whole population, including exclusions and 48-block group spacing.
+        // This is authoring geometry only: ground, visibility and pathfinding still need game verification.
+        Position entry = points.get("raid_spawn_north");
+        for (int seed = 0; seed < 100; seed++) {
+            Random placement = new Random(seed);
+            List<Position> placed = new ArrayList<>();
+            for (JsonElement value : profile.getAsJsonArray("groups")) {
+                JsonObject group = value.getAsJsonObject();
+                List<Position> destinations = PopulationSettings.poiReferences(group.getAsJsonArray("pois"))
+                        .stream().map(ref -> ref.at(points.get(ref.id()))).toList();
+                Position selected = null;
+                for (int attempt = 0; attempt < 600; attempt++) {
+                    Position candidate = PopulationSettings.localCandidate(destinations, PopulationSettings.spawnRadius(group), placement);
+                    if (inside(boundary, candidate) && candidate.distance(entry) >= profile.get("spawnMinDistance").getAsDouble()
+                            && protectedRegions.stream().noneMatch(region -> inside(region, candidate))
+                            && placed.stream().noneMatch(other -> other.distance(candidate) < 48)) {
+                        selected = candidate; break;
+                    }
+                }
+                check(selected != null, "authored spawn areas fit together, seed " + seed + ": " + group.get("id"));
+                placed.add(selected);
+            }
+        }
+        check(people == 48 && mutants == 34 && groupIds.size() == 22, "authored population is 48 NPCs + 34 mutants in 22 groups");
+        check(factions.equals(Map.of("stalker", 17, "bandit", 16, "military", 15)), "expanded population balances the three factions");
+        check(factions.keySet().equals(Set.of("stalker", "bandit", "military")), "all three human factions exist in population");
+        check(people + mutants <= profile.get("maxActive").getAsInt(), "population fits the active budget");
+        int pistols=0, smgs=0, rifles=0;
+        for (int raid = 0; raid < 2000; raid++) {
+            LoadoutPools rolls = new LoadoutPools(pools);
+            List<String> roster = new ArrayList<>();
+            for (JsonElement value : profile.getAsJsonArray("groups")) {
+                JsonObject group = value.getAsJsonObject();
+                if (group.has("loadoutPool")) roster.addAll(rolls.draw(group.get("loadoutPool").getAsString(),group.get("size").getAsInt(),random));
+            }
+            check(roster.stream().filter(t -> t.contains("veteran")).count() <= 2, "at most two rifles per raid across both pools");
+            for (String t : roster) {
+                if(t.contains("novice"))pistols++;
+                else if(t.contains("skilled"))smgs++;
+                else if(t.contains("veteran"))rifles++;
+            }
+            String questPool = profile.get("questLoadoutPool").getAsString();
+            for (String t : rolls.draw(questPool,3,random)) check(!t.contains("veteran") && !t.contains("master"), "quest targets stay T1 and cannot exceed rare quota");
+        }
+        int total=pistols+smgs+rifles;
+        check(Math.abs(pistols/(double)total-.65) < .03, "pistols remain the majority near 65%");
+        check(Math.abs(smgs/(double)total-.30) < .03, "SMGs remain near 30%");
+        check(rifles/(double)total < .055, "rifles stay rare after quota");
+        System.out.println("Population profile: " + checks + " checks passed; local ground references, finite gear and 2000 raids (no game started).");
+    }
+
+    private static boolean inside(JsonObject zone, Position point) {
+        if (zone.get("shape").getAsString().equals("box")) {
+            JsonObject lo=zone.getAsJsonObject("min"),hi=zone.getAsJsonObject("max");
+            return point.x()>=lo.get("x").getAsDouble() && point.x()<=hi.get("x").getAsDouble()
+                    && point.z()>=lo.get("z").getAsDouble() && point.z()<=hi.get("z").getAsDouble();
+        }
+        JsonArray polygon=zone.getAsJsonArray("points");
+        boolean odd=false;
+        for(int i=0,j=polygon.size()-1;i<polygon.size();j=i++) {
+            JsonObject a=polygon.get(i).getAsJsonObject(),b=polygon.get(j).getAsJsonObject();
+            double ax=a.get("x").getAsDouble(),az=a.get("z").getAsDouble();
+            double bx=b.get("x").getAsDouble(),bz=b.get("z").getAsDouble();
+            if((az>point.z())!=(bz>point.z()) && point.x()<(bx-ax)*(point.z()-az)/(bz-az)+ax)odd=!odd;
+        }
+        return odd;
+    }
+}

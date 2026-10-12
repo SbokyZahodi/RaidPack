@@ -3,6 +3,7 @@ package com.example.examplemod.simulation.runtime;
 import com.example.examplemod.simulation.api.NpcAdapter;
 import com.example.examplemod.simulation.model.SimulationProfile;
 import com.example.examplemod.simulation.model.SimulationProfile.GroupSpec;
+import com.example.examplemod.simulation.api.EncounterRules;
 import java.util.*;
 import static com.example.examplemod.simulation.api.SimulationTypes.*;
 
@@ -13,10 +14,13 @@ public final class SimulationRuntime {
         final UUID id = UUID.randomUUID();
         boolean alive = true;
         float health = 20;
+        float maxHealth, power, protection;
         Position position;
         String payload = "";
         UUID entity;
-        Member(Position position) { this.position = position; }
+        Member(Position position, MemberSeed seed) {
+            this.position = position; health = maxHealth = seed.health(); power = seed.power(); protection = seed.protection(); payload = seed.payload();
+        }
         MemberView view() { return new MemberView(id, alive, health, position, payload); }
     }
     private static final class Group {
@@ -33,14 +37,44 @@ public final class SimulationRuntime {
         boolean routeBlocked;
         long routeCheckedAt;
         long lastTick, nextAttempt, quietSince = -1;
-        Group(GroupSpec spec) {
+        long lootUntil;
+        final List<UUID> lootBodies = new ArrayList<>();
+        Group(GroupSpec spec, NpcAdapter adapter) {
             this.spec = spec; position = spec.spawn();
-            spec.slots().forEach(slot -> members.add(new Member(shift(spec.spawn(), slot))));
+            for (int i = 0; i < spec.slots().size(); i++) members.add(new Member(shift(spec.spawn(), spec.slots().get(i)),
+                    adapter.seed(spec.memberTemplates().get(i), spec.faction())));
         }
         GroupView view() {
             List<Position> slots = spec.slots().stream().map(slot -> shift(position, slot)).toList();
             return new GroupView(id, spec.name(), spec.template(), presence, generation, spec.behavior(),
-                    waypoint, position, members.stream().map(Member::view).toList(), slots, denial, lastTick);
+                    waypoint, position, members.stream().map(Member::view).toList(), slots, denial, lastTick, spec.faction());
+        }
+    }
+    private static final class Body {
+        final UUID id;
+        final String template;
+        final com.example.examplemod.simulation.api.Faction faction;
+        final Position position;
+        final long deathTick;
+        long nextAttempt;
+        String payload;
+        Body(Member member, Group group, int index, long tick) {
+            id = member.id; template = group.spec.memberTemplates().get(index); faction = group.spec.faction();
+            position = shift(group.position, group.spec.slots().get(index)); payload = member.payload; deathTick = tick;
+        }
+        BodyView view() { return new BodyView(id, template, faction, position, payload, deathTick); }
+    }
+    private static final class Encounter {
+        final Group first, second;
+        final long started;
+        long nextRound;
+        final List<UUID> bodies = new ArrayList<>();
+        Encounter(Group first, Group second, long tick) {
+            this.first = first; this.second = second; started = tick; nextRound = tick + 200;
+            Set<UUID> previousBodies = new LinkedHashSet<>(first.lootBodies);
+            previousBodies.addAll(second.lootBodies); bodies.addAll(previousBodies);
+            first.lootBodies.clear(); second.lootBodies.clear();
+            first.lootUntil = second.lootUntil = 0;
         }
     }
     private static Position shift(Position base, Position offset) {
@@ -56,14 +90,22 @@ public final class SimulationRuntime {
     private boolean finished;
     private long failures;
     private String lastError = "";
+    private final List<Encounter> encounters = new ArrayList<>();
+    private final Map<UUID, Body> bodies = new LinkedHashMap<>();
+    private final Random combatRandom;
 
     public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors) {
+        this(profile, adapter, behaviors, new Random());
+    }
+    public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors, Random random) {
+        combatRandom = Objects.requireNonNull(random);
         this.profile = Objects.requireNonNull(profile); this.adapter = Objects.requireNonNull(adapter);
         this.behaviors = Objects.requireNonNull(behaviors);
         for (GroupSpec spec : profile.groups()) {
             behaviors.require(spec.behavior());
             adapter.requireTemplate(spec.template());
-            groups.add(new Group(spec));
+            spec.memberTemplates().forEach(adapter::requireTemplate);
+            groups.add(new Group(spec, adapter));
         }
     }
     public UUID session() { return session; }
@@ -72,6 +114,11 @@ public final class SimulationRuntime {
     public long failures() { return failures; }
     public String lastError() { return lastError; }
     public List<GroupView> views() { return groups.stream().map(Group::view).toList(); }
+    public List<BodyView> bodies() { return bodies.values().stream().map(Body::view).toList(); }
+    public List<EncounterView> encounters() {
+        return encounters.stream().map(e -> new EncounterView(e.first.id, e.second.id, e.started,
+                tick < e.nextRound && tick < e.started + 200 ? "CONTACT" : "FIGHTING")).toList();
+    }
     public List<Binding> bindings() {
         List<Binding> result = new ArrayList<>();
         for (Group group : groups) for (Member member : group.members) if (member.entity != null) {
@@ -91,10 +138,23 @@ public final class SimulationRuntime {
     public void tick(Position observer) {
         if (finished) return;
         tick++;
+        advanceEncounters(observer);
+        if (tick % 20 == 0) findEncounters(observer);
         for (int count = 0; count < Math.min(profile.maxGroupsPerTick(), groups.size()); count++) {
             Group group = groups.get(cursor++ % groups.size());
             if (cursor == Integer.MAX_VALUE) cursor = 0;
             update(group, observer);
+        }
+        int bodyBudget = 2;
+        Iterator<Body> iterator = bodies.values().iterator();
+        while (iterator.hasNext()) {
+            Body body = iterator.next();
+            if (tick - body.deathTick >= 36000) { iterator.remove(); continue; }
+            if (bodyBudget > 0 && tick >= body.nextAttempt && body.position.distance(observer) <= profile.activationRadius()) {
+                bodyBudget--;
+                body.nextAttempt = tick + 100;
+                if (adapter.materializeBody(body.view(), observer)) iterator.remove();
+            }
         }
     }
     private void update(Group group, Position observer) {
@@ -126,6 +186,16 @@ public final class SimulationRuntime {
             return;
         }
         if (group.presence != Presence.VIRTUAL) return;
+        if (inEncounter(group)) return;
+        if (!group.lootBodies.isEmpty() && scavenge(group, observer, elapsed)) return;
+        // A blocked destination must not hide an otherwise safely placed group on approach.
+        if (group.position.distance(observer) <= profile.activationRadius()) {
+            if (tick >= group.nextAttempt) {
+                group.position = grounded(group.position);
+                materialize(group, observer);
+            }
+            return;
+        }
         var intent = route(group);
         if (intent == null) { group.denial = Denial.ROUTE_BLOCKED; return; }
         group.denial = Denial.NONE;
@@ -148,6 +218,147 @@ public final class SimulationRuntime {
         }
         group.waypoint = intent.waypoint();
         group.position = proposed;
+    }
+    private boolean inEncounter(Group group) {
+        return encounters.stream().anyMatch(e -> e.first == group || e.second == group);
+    }
+    private double healthFraction(Group group) {
+        return group.members.stream().filter(m -> m.alive).mapToDouble(m -> m.health / m.maxHealth).average().orElse(0);
+    }
+    private boolean attacks(Group first, Group second) {
+        return EncounterRules.attacks(first.spec.template(), first.spec.faction(), second.spec.template(),
+                second.spec.faction(), healthFraction(second));
+    }
+    private void findEncounters(Position observer) {
+        for (int i = 0; i < groups.size(); i++) {
+            Group first = groups.get(i);
+            if (first.presence == Presence.FINISHED || inEncounter(first)) continue;
+            for (int j = i + 1; j < groups.size(); j++) {
+                Group second = groups.get(j);
+                if (second.presence == Presence.FINISHED || inEncounter(second)
+                        || first.view().living() == 0 || second.view().living() == 0) continue;
+                double range = EncounterRules.mutant(first.spec.template()) || EncounterRules.mutant(second.spec.template()) ? 24 : 48;
+                if (first.position.distance(second.position) > range || !(attacks(first, second) || attacks(second, first))
+                        || !adapter.encounterPossible(first.position, second.position)) continue;
+                if (first.presence == Presence.ACTIVE || second.presence == Presence.ACTIVE) {
+                    if (first.presence == Presence.VIRTUAL && tick >= first.nextAttempt) materialize(first, observer);
+                    if (second.presence == Presence.VIRTUAL && tick >= second.nextAttempt) materialize(second, observer);
+                    if (first.presence == Presence.ACTIVE && second.presence == Presence.ACTIVE) engage(first, second);
+                    continue;
+                }
+                if (first.presence == Presence.VIRTUAL && second.presence == Presence.VIRTUAL) {
+                    encounters.add(new Encounter(first, second, tick));
+                    break;
+                }
+            }
+        }
+    }
+    private void engage(Group first, Group second) {
+        for (Member a : first.members) if (a.alive && a.entity != null) {
+            Member target = second.members.stream().filter(b -> b.alive && b.entity != null)
+                    .min(Comparator.comparingDouble(b -> b.position.distance(a.position))).orElse(null);
+            if (target != null) adapter.engage(a.entity, target.entity);
+        }
+        for (Member b : second.members) if (b.alive && b.entity != null) {
+            Member target = first.members.stream().filter(a -> a.alive && a.entity != null)
+                    .min(Comparator.comparingDouble(a -> a.position.distance(b.position))).orElse(null);
+            if (target != null) adapter.engage(b.entity, target.entity);
+        }
+    }
+    private void advanceEncounters(Position observer) {
+        Iterator<Encounter> iterator = encounters.iterator();
+        while (iterator.hasNext()) {
+            Encounter e = iterator.next();
+            if (finished) return;
+            if (adapter.combatPaused()) { e.nextRound++; continue; }
+            if (e.first.position.distance(observer) <= profile.activationRadius() + 48
+                    || e.second.position.distance(observer) <= profile.activationRadius() + 48) {
+                // Both groups transfer in one server tick. A denied second group rolls the first back.
+                if (tick >= e.first.nextAttempt && tick >= e.second.nextAttempt && materialize(e.first, observer)) {
+                    if (materialize(e.second, observer)) {
+                        engage(e.first, e.second); iterator.remove();
+                    } else if (!finished) rollbackPresence(e.first);
+                }
+                if (finished) return;
+                continue; // Never apply invisible damage in the observation area.
+            }
+            if (tick % 40 == 0) {
+                emitNoise(e.first); emitNoise(e.second);
+            }
+            if (tick < e.nextRound) continue;
+            e.nextRound = tick + 40;
+            Map<Member, Float> damage = new LinkedHashMap<>();
+            rollDamage(e.first, e.second, damage); rollDamage(e.second, e.first, damage);
+            damage.forEach((member, amount) -> member.health = Math.max(0, member.health - amount));
+            markDead(e.first, e); markDead(e.second, e);
+            boolean firstAlive = e.first.view().living() > 0, secondAlive = e.second.view().living() > 0;
+            if (!firstAlive || !secondAlive) {
+                if (firstAlive) queueLoot(e.first, e.bodies);
+                if (secondAlive) queueLoot(e.second, e.bodies);
+                iterator.remove();
+            }
+        }
+    }
+    private void rollbackPresence(Group group) {
+        capture(group);
+        for (Member member : group.members) if (member.entity != null) { adapter.remove(member.entity); member.entity = null; }
+        group.presence = Presence.VIRTUAL;
+    }
+    private void emitNoise(Group group) {
+        if (EncounterRules.mutant(group.spec.template())) return;
+        for (int i = 0; i < group.members.size(); i++) if (group.members.get(i).alive) {
+            adapter.combatNoise(group.spec.memberTemplates().get(i), group.members.get(i).payload, group.position);
+            return;
+        }
+    }
+    private void rollDamage(Group attackers, Group targets, Map<Member, Float> damage) {
+        List<Member> living = targets.members.stream().filter(m -> m.alive).toList();
+        if (living.isEmpty()) return;
+        for (Member attacker : attackers.members) if (attacker.alive) {
+            Member target = living.get(combatRandom.nextInt(living.size()));
+            float hit = attacker.power * (.6F + combatRandom.nextFloat() * .8F) / target.protection;
+            damage.merge(target, hit, Float::sum);
+        }
+    }
+    private void markDead(Group group, Encounter encounter) {
+        for (int i = 0; i < group.members.size(); i++) {
+            Member member = group.members.get(i);
+            if (member.alive && member.health <= 0) {
+                member.alive = false;
+                Body body = new Body(member, group, i, tick);
+                bodies.put(body.id, body); encounter.bodies.add(body.id); member.payload = "";
+            }
+        }
+        if (group.view().living() == 0) group.presence = Presence.FINISHED;
+    }
+    private void queueLoot(Group group, List<UUID> ids) {
+        if (EncounterRules.mutant(group.spec.template())) return;
+        group.lootBodies.addAll(ids); group.lootUntil = 0;
+    }
+    private boolean scavenge(Group group, Position observer, long elapsed) {
+        group.lootBodies.removeIf(id -> !bodies.containsKey(id));
+        if (group.lootBodies.isEmpty()) return false;
+        Body body = bodies.get(group.lootBodies.get(0));
+        double step = group.spec.blocksPerTick() * elapsed;
+        if (group.position.distance(observer) <= profile.activationRadius() + step) {
+            if (tick >= group.nextAttempt && materialize(group, observer)) group.lootBodies.clear();
+            return true; // Physical scavenging continues from the same inventory.
+        }
+        if (group.position.distance(body.position) > 3) {
+            if (!adapter.segmentPassable(group.position, body.position)) { group.lootBodies.remove(0); return true; }
+            Position proposed = grounded(group.position.toward(body.position, step));
+            if (adapter.restricted(proposed)) { group.lootBodies.remove(0); return true; }
+            group.position = proposed; group.lootUntil = 0;
+            return true;
+        }
+        if (group.lootUntil == 0) group.lootUntil = tick + 80;
+        if (tick < group.lootUntil) return true;
+        for (Member member : group.members) if (member.alive) {
+            LootTransfer result = adapter.loot(member.payload, body.payload);
+            member.payload = result.recipient(); body.payload = result.remainder();
+        }
+        group.lootBodies.remove(0); group.lootUntil = 0;
+        return true;
     }
     /**
      * Behavior intent with a coarse straight-route check. An impassable route
@@ -204,7 +415,7 @@ public final class SimulationRuntime {
                 Member member = group.members.get(i);
                 if (!member.alive) continue;
                 UUID entity = Objects.requireNonNull(adapter.stage(
-                        new Identity(session, group.id, member.id, group.generation), group.spec.template(),
+                        new Identity(session, group.id, member.id, group.generation), group.spec.memberTemplates().get(i),
                         member.view(), view.slots().get(i)), "Adapter returned no entity");
                 if (bindings().stream().anyMatch(binding -> binding.entity().equals(entity))) {
                     throw new IllegalStateException("Adapter returned a duplicate entity UUID");
@@ -253,7 +464,7 @@ public final class SimulationRuntime {
         if (finished || !session.equals(identity.session())) return false;
         for (Group group : groups) if (group.id.equals(identity.group()) && group.generation == identity.generation()) {
             for (Member member : group.members) if (member.id.equals(identity.member()) && member.alive && entity.equals(member.entity)) {
-                member.alive = false; member.health = 0; member.entity = null;
+                member.alive = false; member.health = 0; member.entity = null; member.payload = "";
                 return true;
             }
         }
@@ -265,6 +476,7 @@ public final class SimulationRuntime {
     public void finish() {
         if (finished) return;
         finished = true;
+        encounters.clear(); bodies.clear();
         for (Group group : groups) {
             group.presence = Presence.FINISHED;
             for (Member member : group.members) if (member.entity != null) { adapter.remove(member.entity); member.entity = null; }

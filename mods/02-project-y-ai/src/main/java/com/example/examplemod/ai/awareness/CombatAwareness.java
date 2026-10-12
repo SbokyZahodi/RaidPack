@@ -71,6 +71,10 @@ public final class CombatAwareness {
         }
     }
 
+    public static boolean holding() {
+        return blowoutHold;
+    }
+
     public static void bind(ServerLevel raidLevel, Predicate<BlockPos> restrictedGround) {
         level = raidLevel;
         restricted = restrictedGround;
@@ -163,7 +167,7 @@ public final class CombatAwareness {
         for (Mob npc : listeners) {
             if (npc == threat || !npc.isAlive()) continue;
             if (npc.getTarget() != null) continue;
-            if (npc instanceof AutoGunOperator operator && !operator.isOpposedTo(threat)) continue;
+            if (!com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) continue;
             Investigation running = investigating.get(npc.getUUID());
             if (running != null) {
                 // Automatic fire must keep the search alive without cancelling
@@ -254,7 +258,7 @@ public final class CombatAwareness {
         LivingEntity threat = threatOf(current, alert.threatId());
         if (threat == null || npc.getTarget() != null) return;
         if (npc.getLastHurtByMob() != null && npc.tickCount - npc.getLastHurtByMobTimestamp() < 200) return;
-        if (npc instanceof AutoGunOperator operator && !operator.isOpposedTo(threat)) return;
+        if (!com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) return;
         double followRange = npc.getAttributeValue(Attributes.FOLLOW_RANGE);
         if (npc.distanceTo(threat) <= followRange && npc.getSensing().hasLineOfSight(threat)) {
             npc.setTarget(threat);

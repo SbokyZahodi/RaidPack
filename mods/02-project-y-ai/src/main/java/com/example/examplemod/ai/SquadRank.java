@@ -14,10 +14,10 @@ import net.minecraft.util.RandomSource;
  * template right before the NPC entity is created.</p>
  */
 public enum SquadRank {
-    NOVICE("Новичок", "project_y_novice", 45),
-    SKILLED("Опытный", "project_y_skilled", 35),
-    VETERAN("Ветеран", "project_y_veteran", 17),
-    MASTER("Мастер", "project_y_master", 3);
+    NOVICE("Новичок", "project_y_novice", 45, 4.5),
+    SKILLED("Опытный", "project_y_skilled", 35, 2.5),
+    VETERAN("Ветеран", "project_y_veteran", 17, 1.3),
+    MASTER("Мастер", "project_y_master", 3, 0.65);
 
     /**
      * Generic loadout: every spawn request with this template rolls an
@@ -30,11 +30,13 @@ public enum SquadRank {
     private final String title;
     private final String templateId;
     private final int weight;
+    private final double aimDeviationDegrees;
 
-    SquadRank(String title, String templateId, int weight) {
+    SquadRank(String title, String templateId, int weight, double aimDeviationDegrees) {
         this.title = title;
         this.templateId = templateId;
         this.weight = weight;
+        this.aimDeviationDegrees = aimDeviationDegrees;
     }
 
     /** Russian display name of the rank. */
@@ -45,6 +47,11 @@ public enum SquadRank {
     /** TACZ loadout template carrying this rank's weapon and armor. */
     public String templateId() {
         return templateId;
+    }
+
+    /** Horizontal one-sigma aim error, added to the gun's own spread even while aiming. */
+    public double aimDeviationDegrees() {
+        return aimDeviationDegrees;
     }
 
     /** Weighted roll against the level random, never below {@code minimum}. */
@@ -90,6 +97,16 @@ public enum SquadRank {
         return RANKED_TEMPLATE.equals(template)
                 ? roll(random, null).templateId
                 : template;
+    }
+
+    /** Equipment variants retain their rank name, independently of their gun/armor combination. */
+    public static SquadRank forTemplate(String template) {
+        for (SquadRank rank : values()) {
+            if (rank.templateId.equals(template) || template != null && template.startsWith(rank.templateId + "_")) {
+                return rank;
+            }
+        }
+        return NOVICE;
     }
 
     /** Rank by NBT name, or {@code null} when unknown or blank. */

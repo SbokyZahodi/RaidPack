@@ -1,0 +1,39 @@
+newmtl casing
+Kd 1 1 1
+map_Kd examplemod:models/food/casing
+
+newmtl crumb
+Kd 1 1 1
+map_Kd examplemod:models/food/crumb
+
+newmtl crust
+Kd 1 1 1
+map_Kd examplemod:models/food/crust
+
+newmtl dark
+Kd 1 1 1
+map_Kd examplemod:models/food/dark
+
+newmtl energy_label
+Kd 1 1 1
+map_Kd examplemod:models/food/energy_label
+
+newmtl meat
+Kd 1 1 1
+map_Kd examplemod:models/food/meat
+
+newmtl metal
+Kd 1 1 1
+map_Kd examplemod:models/food/metal
+
+newmtl salami
+Kd 1 1 1
+map_Kd examplemod:models/food/salami
+
+newmtl score
+Kd 1 1 1
+map_Kd examplemod:models/food/score
+
+newmtl stew_label
+Kd 1 1 1
+map_Kd examplemod:models/food/stew_label

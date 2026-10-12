@@ -171,7 +171,6 @@ public final class ZoneEditorScreen extends Screen {
         graphics.fill(0, TOP_BAR, LEFT_WIDTH, mapBottom, COLOR_PANEL);
         graphics.fill(inspectorLeft, TOP_BAR, DESIGN_WIDTH, mapBottom, COLOR_PANEL);
         graphics.fill(mapLeft, mapTop, mapRight, mapBottom, COLOR_MAP);
-        graphics.fill(0, TOP_BAR - 1, DESIGN_WIDTH, TOP_BAR, COLOR_ACCENT_DARK);
 
         drawPanel(modern, 8, 6, LEFT_WIDTH - 6, mapBottom - 6, COLOR_PANEL, 8.0F);
         drawPanel(modern, mapLeft + 6, mapTop + 6, mapRight - 6, mapBottom - 6, COLOR_MAP, 8.0F);
@@ -190,11 +189,6 @@ public final class ZoneEditorScreen extends Screen {
     private void drawPanel(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
                            int color, float radius) {
         roundRect(modern, left, top, right, bottom, color, radius);
-        modern.setColor(0x664C5B62);
-        modern.fillRoundRect(left + 1, top + 1, right - 1, top + 3, 2.0F);
-        // Glass gloss under the edge highlight.
-        modern.setColor(GlassTheme.PANEL_GLOSS);
-        modern.fillRoundRect(left + 2, top + 4, right - 2, top + 6, 1.5F);
     }
 
     private void drawControls(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -249,7 +243,7 @@ public final class ZoneEditorScreen extends Screen {
     }
 
     private void drawHeader(GuiGraphics graphics) {
-        drawText(graphics, "PROJECT Y  /  РЕДАКТОР ЗОНЫ", 16, 12, COLOR_TEXT);
+        drawText(graphics, "РЕДАКТОР ЗОНЫ", 16, 12, COLOR_TEXT);
         drawText(graphics, currentDimensionLabel(), 16, 31, COLOR_MUTED);
         drawText(graphics, "1–4 инструменты", 598, 26, COLOR_DIM);
     }

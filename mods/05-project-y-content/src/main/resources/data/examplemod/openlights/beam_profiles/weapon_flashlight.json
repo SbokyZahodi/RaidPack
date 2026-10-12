@@ -1,0 +1,26 @@
+{
+  "inner": {
+    "color": "#FFF2DB",
+    "intensity": 1.2,
+    "angleDegrees": 24.0,
+    "range": 18.0,
+    "edgeSoftness": 0.35,
+    "falloff": 2.0
+  },
+  "outer": {
+    "color": "#FFF2DB",
+    "intensity": 0.3,
+    "angleDegrees": 50.0,
+    "range": 18.0,
+    "edgeSoftness": 0.6,
+    "falloff": 2.5
+  },
+  "fogDensity": 0.12,
+  "shadows": true,
+  "dust": {
+    "rate": 2.0,
+    "size": 0.015,
+    "lifetimeTicks": 20,
+    "speed": 0.015
+  }
+}

@@ -5,9 +5,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A gameplay anomaly bound to a Project Y region. Geometry and persistence
- * stay in the Core region store; this record only binds a resolved anomaly
- * type to the region bounds.
+ * A gameplay anomaly with reusable region geometry. Its bounds can come from
+ * the F8 editor, the separate point-placement store or a temporary spawner.
+ * This record binds a resolved anomaly type to those bounds.
  */
 public record AnomalyInstance(ZoneRegion region, AnomalyType type) {
 

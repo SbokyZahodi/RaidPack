@@ -6,6 +6,8 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import org.slf4j.Logger;
 
 /**
@@ -24,6 +26,16 @@ public final class MedicalClientSetup {
             "com.example.examplemod.medical.compat.MedicalPlayerAnimator";
 
     private MedicalClientSetup() {
+    }
+
+    @SubscribeEvent
+    public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+        for (String skin : event.getSkins()) {
+            PlayerRenderer renderer = event.getSkin(skin);
+            if (renderer != null) {
+                renderer.addLayer(new TabletPlayerLayer(renderer));
+            }
+        }
     }
 
     @SubscribeEvent

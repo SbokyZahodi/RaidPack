@@ -1,0 +1,141 @@
+{
+  "textures": {
+    "case": "examplemod:item/medkit_case",
+    "lid": "examplemod:item/medkit_lid",
+    "particle": "examplemod:item/medkit",
+    "metal": "examplemod:item/medkit_metal",
+    "strap": "examplemod:item/medkit_strap",
+    "front": "examplemod:item/medkit"
+  },
+  "gui_light": "side",
+  "elements": [
+    {
+      "to": [
+        15,
+        15,
+        13
+      ],
+      "from": [
+        1,
+        12,
+        3
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lid"
+        },
+        "west": {
+          "texture": "#lid"
+        },
+        "up": {
+          "texture": "#lid"
+        },
+        "down": {
+          "texture": "#lid"
+        },
+        "east": {
+          "texture": "#lid"
+        },
+        "south": {
+          "texture": "#lid"
+        }
+      }
+    },
+    {
+      "to": [
+        4.5,
+        17.5,
+        9
+      ],
+      "from": [
+        2.5,
+        15,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#strap"
+        },
+        "west": {
+          "texture": "#strap"
+        },
+        "up": {
+          "texture": "#strap"
+        },
+        "down": {
+          "texture": "#strap"
+        },
+        "east": {
+          "texture": "#strap"
+        },
+        "south": {
+          "texture": "#strap"
+        }
+      }
+    },
+    {
+      "to": [
+        13.5,
+        17.5,
+        9
+      ],
+      "from": [
+        11.5,
+        15,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#strap"
+        },
+        "west": {
+          "texture": "#strap"
+        },
+        "up": {
+          "texture": "#strap"
+        },
+        "down": {
+          "texture": "#strap"
+        },
+        "east": {
+          "texture": "#strap"
+        },
+        "south": {
+          "texture": "#strap"
+        }
+      }
+    },
+    {
+      "to": [
+        11.5,
+        17.5,
+        8.75
+      ],
+      "from": [
+        4.5,
+        16.5,
+        7.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#strap"
+        },
+        "west": {
+          "texture": "#strap"
+        },
+        "up": {
+          "texture": "#strap"
+        },
+        "down": {
+          "texture": "#strap"
+        },
+        "east": {
+          "texture": "#strap"
+        },
+        "south": {
+          "texture": "#strap"
+        }
+      }
+    }
+  ]
+}

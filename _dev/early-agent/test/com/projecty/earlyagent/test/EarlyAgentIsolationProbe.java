@@ -31,6 +31,10 @@ public final class EarlyAgentIsolationProbe {
             throw new IllegalStateException(
                     "SELF-TEST FAILED: org.objectweb.asm leaked into the application class loader");
         }
+        if (appLoader.getDefinedPackage("net.minecraftforge.fml.earlydisplay") != null
+                || appLoader.getDefinedPackage("net.minecraftforge.fml.loading.progress") != null) {
+            throw new IllegalStateException("SELF-TEST FAILED: Forge stubs leaked into the application loader");
+        }
         System.out.println(
                 "[early-agent-test] OK: agent isolated, ASM stays out of the app loader");
     }

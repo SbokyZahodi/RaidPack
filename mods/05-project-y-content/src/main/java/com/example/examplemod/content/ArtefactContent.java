@@ -40,48 +40,9 @@ public final class ArtefactContent {
     public record Entry(Definition definition, RegistryObject<Item> item) {
     }
 
-    private static final List<Definition> DEFINITIONS = List.of(
-            // Electra group (icons 11000-11004)
-            new Definition("batareyka", Rarity.COMMON, 2_500),
-            new Definition("bengal", Rarity.COMMON, 2_000),
-            new Definition("moonlight", Rarity.COMMON, 3_000),
-            new Definition("snejinka", Rarity.COMMON, 2_800),
-            new Definition("vspyshka_electra", Rarity.COMMON, 3_200),
-            // Jarka group (icons 11050-11055)
-            new Definition("kaplya", Rarity.COMMON, 2_200),
-            new Definition("mamybusi", Rarity.COMMON, 3_500),
-            new Definition("ogneny_shar", Rarity.COMMON, 3_000),
-            new Definition("plamya", Rarity.COMMON, 2_600),
-            new Definition("solnce", Rarity.COMMON, 3_400),
-            new Definition("vslezy", Rarity.COMMON, 2_400),
-            // Carousel group (icons 11100-11105)
-            new Definition("dusha", Rarity.UNCOMMON, 6_500),
-            new Definition("gnilec", Rarity.UNCOMMON, 5_500),
-            new Definition("jelch_kamnya", Rarity.UNCOMMON, 6_000),
-            new Definition("krov_kamnya", Rarity.UNCOMMON, 7_000),
-            new Definition("lomot_masa", Rarity.UNCOMMON, 5_200),
-            new Definition("prujina", Rarity.UNCOMMON, 7_500),
-            // Kissel group (icons 11150-11157)
-            new Definition("plenka", Rarity.UNCOMMON, 5_000),
-            new Definition("puzir", Rarity.UNCOMMON, 5_800),
-            new Definition("sliz", Rarity.UNCOMMON, 5_400),
-            new Definition("sliznyak", Rarity.UNCOMMON, 6_200),
-            new Definition("slyda", Rarity.UNCOMMON, 5_600),
-            new Definition("studen", Rarity.UNCOMMON, 6_800),
-            new Definition("svetlyak", Rarity.UNCOMMON, 7_200),
-            new Definition("ulitka", Rarity.UNCOMMON, 6_000),
-            // Puh group (icon 11200)
-            new Definition("koluchka", Rarity.COMMON, 1_800),
-            // Trump group (icons 11250-11252)
-            new Definition("kametsvet", Rarity.RARE, 15_000),
-            new Definition("meduza", Rarity.RARE, 14_000),
-            new Definition("night_star", Rarity.RARE, 20_000),
-            // Voronka group (icons 11300-11303) + crystal (11304)
-            new Definition("goldfish", Rarity.RARE, 18_000),
-            new Definition("gravi", Rarity.RARE, 16_000),
-            new Definition("vivert", Rarity.RARE, 13_000),
-            new Definition("yantar", Rarity.RARE, 17_000),
-            new Definition("kristal", Rarity.EPIC, 30_000));
+    private static final List<Definition> DEFINITIONS = ArtefactCatalog.entries().stream()
+            .map(entry -> new Definition(entry.id(), Rarity.valueOf(entry.tier().name()), entry.price()))
+            .toList();
 
     private static RegistryObject<CreativeModeTab> artefactTab;
 
@@ -152,7 +113,7 @@ public final class ArtefactContent {
     }
 
     /**
-     * Uniform roll of one rare/epic artefact, or {@link ItemStack#EMPTY} when
+     * Price-weighted roll of one rare/epic artefact, or {@link ItemStack#EMPTY} when
      * the registry entries are absent (unit tests) or the roll misses.
      */
     public static ItemStack randomRareLoot(net.minecraft.util.RandomSource random) {
@@ -160,7 +121,8 @@ public final class ArtefactContent {
         if (rare.isEmpty() || entries.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        Definition selected = rare.get(random.nextInt(rare.size()));
+        int totalWeight = rare.stream().mapToInt(value -> ArtefactCatalog.entry(value.id()).weight()).sum();
+        Definition selected = rareDefinitionForTicket(random.nextInt(totalWeight));
         for (Entry entry : entries) {
             if (entry.definition() == selected) {
                 return new ItemStack(entry.item().get());
@@ -171,5 +133,15 @@ public final class ArtefactContent {
 
     static List<Definition> definitions() {
         return DEFINITIONS;
+    }
+
+    static Definition rareDefinitionForTicket(int ticket) {
+        for (Definition definition : rareDefinitions()) {
+            ticket -= ArtefactCatalog.entry(definition.id()).weight();
+            if (ticket < 0) {
+                return definition;
+            }
+        }
+        throw new IllegalArgumentException("Rare artefact ticket outside pool");
     }
 }

@@ -1,0 +1,55 @@
+{
+  "profile": "project-y-engine-performance-v1",
+  "minecraft": "1.20.1",
+  "loader": "forge",
+  "configuration": "defaults",
+  "files": [
+    {
+      "name": "ModernFix",
+      "modId": "modernfix",
+      "version": "5.27.85+mc1.20.1",
+      "releaseType": "release",
+      "versionId": "hHwYTQwa",
+      "projectUrl": "https://modrinth.com/mod/modernfix/version/hHwYTQwa",
+      "path": "mods/modernfix-forge-5.27.85+mc1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/nmDcB62a/versions/hHwYTQwa/modernfix-forge-5.27.85%2Bmc1.20.1.jar",
+      "sha512": "b4e1ff4cb01c38f6f4a0093fabe56b36d9fcdebccda708379deca0dea33af3e250dc8fddbb98bb6fb0b30ee6fec40ae1679ab91e2bdfcf6971fe16504ce03ad2"
+    },
+    {
+      "name": "FerriteCore",
+      "modId": "ferritecore",
+      "version": "6.0.1",
+      "releaseType": "release",
+      "versionId": "DG5Fn9Sz",
+      "projectUrl": "https://modrinth.com/mod/ferrite-core/version/DG5Fn9Sz",
+      "path": "mods/ferritecore-6.0.1-forge.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/DG5Fn9Sz/ferritecore-6.0.1-forge.jar",
+      "sha512": "a1960a7c03dc32d4ccaccaf28afdd9b078758bbd62d15a91d4039a83fa9397a098e89b69591f6bd5190254d9ee97e502504154b9aec764adb8c65f000b75ba2c"
+    },
+    {
+      "name": "ImmediatelyFast",
+      "modId": "immediatelyfast",
+      "version": "1.2.4+1.20.1",
+      "releaseType": "release",
+      "versionId": "NJ17fqEK",
+      "projectUrl": "https://modrinth.com/mod/immediatelyfast/version/NJ17fqEK",
+      "path": "mods/ImmediatelyFast-1.2.4+1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/NJ17fqEK/ImmediatelyFast-1.2.4%2B1.20.1.jar",
+      "sha512": "07c8b0bfe2c032985a664109abe5d55e6eae2faed8b72b38e19af824a38cf08086c31e198fa1890e9871baacdc2421a8bb0fa0c67a08057235b64f3d946319b5",
+      "disabled": true,
+      "note": "jar переименован в ImmediatelyFast-1.2.4+1.20.1.jar.disabled: запуск 2026-10-09 падал — ImmediatelyFast 1.2.4 принудительно инициализирует Iris-совместимость против Oculus 1.8.0 и не находит класс net.coderbot.iris.vertices.ImmediateState (ClassNotFoundException в IrisCompat.init); toggle совместимости в конфиге нет"
+    },
+    {
+      "name": "Spark",
+      "modId": "spark",
+      "version": "1.10.53-forge",
+      "releaseType": "release",
+      "versionId": "4FXHDE9F",
+      "projectUrl": "https://modrinth.com/mod/spark/version/4FXHDE9F",
+      "path": "mods/spark-1.10.53-forge.jar",
+      "url": "https://cdn.modrinth.com/data/l6YH9Als/versions/4FXHDE9F/spark-1.10.53-forge.jar",
+      "sha512": "15c6a3753dcba380624643a1e19c856240e8f6bed280f908e1be12c6154a86284ac86405c806273842975e0b7270af93ea9b1db5cf575a3853e54e1088cf7343",
+      "note": "профайлер для диагностики FPS и тиков сервера, на производительность сам не влияет"
+    }
+  ]
+}

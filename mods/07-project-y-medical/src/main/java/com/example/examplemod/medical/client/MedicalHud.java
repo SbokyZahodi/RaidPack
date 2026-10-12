@@ -2,6 +2,7 @@ package com.example.examplemod.medical.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.client.GlassTheme;
+import com.example.examplemod.client.FieldHudLayout;
 import com.example.examplemod.medical.MedicalItem;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.Minecraft;
@@ -27,8 +28,6 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class MedicalHud {
-    private static final float HUD_SCALE = 0.55F;
-
     private static final int PANEL = GlassTheme.HUD_PANEL;
     private static final int ACCENT = GlassTheme.ACCENT_HUD;
     private static final int ACCENT_GLOW = GlassTheme.ACCENT_GLOW_HUD;
@@ -63,19 +62,19 @@ public final class MedicalHud {
         float progress = clamp(1.0F - player.getUseItemRemainingTicks() / (float) duration);
 
         Font font = minecraft.font;
+        float hudScale = FieldHudLayout.scale(width, height);
         graphics.pose().pushPose();
-        graphics.pose().scale(HUD_SCALE, HUD_SCALE, 1.0F);
+        graphics.pose().scale(hudScale, hudScale, 1.0F);
         try {
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-            int scaledWidth = Math.round(width / HUD_SCALE);
-            int scaledHeight = Math.round(height / HUD_SCALE);
+            int scaledWidth = Math.round(width / hudScale);
+            int scaledHeight = Math.round(height / hudScale);
 
             int panelWidth = 280;
             int panelHeight = 40;
             int left = scaledWidth / 2 - panelWidth / 2;
-            // Sit above the StalkerHud slot bar, whose top edge is
-            // screenHeight - 50 in the same 0.55-scaled coordinates.
-            int bottom = scaledHeight - 62;
+            // Same design coordinates and anchor as the field HUD's progress panel.
+            int bottom = scaledHeight - FieldHudLayout.PROGRESS_BOTTOM;
             int top = bottom - panelHeight;
             int right = left + panelWidth;
 

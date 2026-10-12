@@ -29,9 +29,20 @@ public final class SimulationTypes {
         ROUTE_BLOCKED }
     public record Identity(UUID session, UUID group, UUID member, int generation) {}
     public record MemberView(UUID id, boolean alive, float health, Position position, String payload) {}
+    public record MemberSeed(float health, float power, float protection, String payload) {
+        public MemberSeed(float health, float power, String payload) { this(health, power, 1, payload); }
+        public MemberSeed {
+            if (!Float.isFinite(health) || health <= 0 || !Float.isFinite(power) || power <= 0
+                    || !Float.isFinite(protection) || protection < 1 || payload == null)
+                throw new IllegalArgumentException("Invalid member seed");
+        }
+    }
+    public record BodyView(UUID id, String template, Faction faction, Position position, String payload, long deathTick) {}
+    public record LootTransfer(String recipient, String remainder) {}
+    public record EncounterView(UUID first, UUID second, long startedTick, String phase) {}
     public record GroupView(UUID id, String name, String template, Presence presence, int generation,
                             String behavior, int waypoint, Position position, List<MemberView> members,
-                            List<Position> slots, Denial denial, long tick) {
+                            List<Position> slots, Denial denial, long tick, Faction faction) {
         public GroupView { members = List.copyOf(members); slots = List.copyOf(slots); }
         public long living() { return members.stream().filter(MemberView::alive).count(); }
     }

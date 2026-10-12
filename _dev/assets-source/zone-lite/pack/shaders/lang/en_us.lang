@@ -1,0 +1,15 @@
+profile.LITE=Lite
+profile.BALANCED=Clarity
+profile.BLEAK=Bleak
+profile.comment=Lite: one final color fetch. Clarity: five fetches. Bleak: denser haze and lower saturation.
+option.ZONE_SATURATION=Saturation
+option.ZONE_EXPOSURE=Brightness
+option.ZONE_FOG=Atmospheric haze
+option.ZONE_SHARPNESS=Sharpness
+option.ZONE_AURORA=Night glow
+option.ZONE_WET=Wet ground
+option.WAVING_FOLIAGE=Foliage wind
+option.ZONE_FOG.comment=Stronger in rain, reduced indoors. Zero disables additional haze.
+option.ZONE_SHARPNESS.comment=Zero uses one color fetch. Other values use five fetches with limited edge enhancement.
+option.ZONE_AURORA.comment=Faint variable glow on the night sky near the horizon. Weakens with rain.
+option.ZONE_WET.comment=Damp sheen and sun highlights on upfacing hard ground while it rains. No real puddles.

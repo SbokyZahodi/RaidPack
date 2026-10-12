@@ -1,0 +1,33 @@
+{
+  "archive": "Audio_Expansion.8.7z",
+  "pack": "Audio Expansion 1.1.6",
+  "author_from_fomod": "Ani HVX - GSC",
+  "usage": "Same private-project usage as existing Audio Expansion assets; no standalone redistribution.",
+  "processing": "Mono 44100 Hz Vorbis q5; highpass 80 Hz, lowpass 6500 Hz, RMS matching, peak <= 0.65, 3 ms attack / 25 ms release. No synthesized layers.",
+  "clips": [
+    {
+      "output": "terminal_note.ogg",
+      "source": "sources/pda_btn_press.ogg",
+      "archive_path": "Audio Expansion/Selections/Miscellaneous/UI and PDA/gamedata/sounds/device/PDA/pda_btn_press.ogg",
+      "source_sha256": "23700c82b22ca7518d441600d24257662f7dbdc2e0bf3b693fac5feb06d37549",
+      "duration": 0.155,
+      "target_rms": 0.11
+    },
+    {
+      "output": "task_resolved.ogg",
+      "source": "sources/pda_objective.ogg",
+      "archive_path": "Audio Expansion/Selections/Miscellaneous/UI and PDA/gamedata/sounds/device/PDA/pda_objective.ogg",
+      "source_sha256": "126d8f78c7ec24002579e082bb45c778743771e07cfff448792385bed02e30fd",
+      "duration": 0.68,
+      "target_rms": 0.11
+    },
+    {
+      "output": "item_received.ogg",
+      "source": "sources/inv_item_take.ogg",
+      "archive_path": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/inv_item_take.ogg",
+      "source_sha256": "de626777eb6783e3938e4915dbfbd3d6cecfa0988ebb0cb400f3ab74519af2d7",
+      "duration": 0.68,
+      "target_rms": 0.1
+    }
+  ]
+}

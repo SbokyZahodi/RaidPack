@@ -466,9 +466,16 @@ public final class AnomalyZoneSpawner {
                 new AnomalyInstance(removed.region, removed.type));
     }
 
-    /** Current field payloads for the client sync packet. */
-    private static List<AnomalyFieldSyncPacket.FieldData> fieldData() {
+    /** Point placements and temporary fields share one authoritative client snapshot. */
+    private static List<AnomalyFieldSyncPacket.FieldData> fieldData(MinecraftServer server) {
         List<AnomalyFieldSyncPacket.FieldData> data = new ArrayList<>();
+        for (AnomalyInstance instance : AnomalyPlacementStore.get(server.overworld()).all()) {
+            ZoneRegion bounds = instance.region();
+            data.add(new AnomalyFieldSyncPacket.FieldData(
+                    instance.type().id(), bounds.dimensionId(),
+                    bounds.min().getX(), bounds.min().getY(), bounds.min().getZ(),
+                    bounds.max().getX(), bounds.max().getY(), bounds.max().getZ()));
+        }
         for (ZoneRuntime runtime : RUNTIMES.values()) {
             for (ActiveField field : runtime.fields) {
                 data.add(new AnomalyFieldSyncPacket.FieldData(
@@ -480,19 +487,19 @@ public final class AnomalyZoneSpawner {
         return data;
     }
 
-    /** Pushes the active spawned-field snapshot to every online player. */
+    /** Pushes point placements and active spawned fields to every online player. */
     public static void broadcast(MinecraftServer server) {
         if (server == null) {
             return;
         }
-        AnomalyFieldSyncPacket packet = new AnomalyFieldSyncPacket(fieldData());
+        AnomalyFieldSyncPacket packet = new AnomalyFieldSyncPacket(fieldData(server));
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ModNetworking.sendToPlayer(player, packet);
         }
     }
 
     private static void sendTo(ServerPlayer player) {
-        ModNetworking.sendToPlayer(player, new AnomalyFieldSyncPacket(fieldData()));
+        ModNetworking.sendToPlayer(player, new AnomalyFieldSyncPacket(fieldData(player.getServer())));
     }
 
     @SubscribeEvent

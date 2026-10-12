@@ -1,0 +1,113 @@
+﻿{
+  "block.grass.step": {
+    "replace": true,
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "project_y/step/grass1",
+      "project_y/step/grass2",
+      "project_y/step/grass3",
+      "project_y/step/grass4",
+      "project_y/step/grass5",
+      "project_y/step/grass6"
+    ]
+  },
+  "block.grass.fall": {
+    "replace": true,
+    "sounds": [
+      "project_y/step/grass1",
+      "project_y/step/grass2",
+      "project_y/step/grass3",
+      "project_y/step/grass4",
+      "project_y/step/grass5",
+      "project_y/step/grass6"
+    ]
+  },
+  "block.gravel.step": {
+    "replace": true,
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "project_y/step/dirt1",
+      "project_y/step/dirt2",
+      "project_y/step/dirt3",
+      "project_y/step/dirt4"
+    ]
+  },
+  "block.gravel.fall": {
+    "replace": true,
+    "sounds": [
+      "project_y/step/dirt1",
+      "project_y/step/dirt2",
+      "project_y/step/dirt3",
+      "project_y/step/dirt4"
+    ]
+  },
+  "block.stone.step": {
+    "replace": true,
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "project_y/step/asphalt1",
+      "project_y/step/asphalt2",
+      "project_y/step/asphalt3",
+      "project_y/step/asphalt4",
+      "project_y/step/asphalt5",
+      "project_y/step/asphalt6"
+    ]
+  },
+  "block.stone.fall": {
+    "replace": true,
+    "sounds": [
+      "project_y/step/asphalt1",
+      "project_y/step/asphalt2",
+      "project_y/step/asphalt3",
+      "project_y/step/asphalt4",
+      "project_y/step/asphalt5",
+      "project_y/step/asphalt6"
+    ]
+  },
+  "block.wood.step": {
+    "replace": true,
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "project_y/step/wood1",
+      "project_y/step/wood2",
+      "project_y/step/wood3",
+      "project_y/step/wood4",
+      "project_y/step/wood5",
+      "project_y/step/wood6"
+    ]
+  },
+  "block.wood.fall": {
+    "replace": true,
+    "sounds": [
+      "project_y/step/wood1",
+      "project_y/step/wood2",
+      "project_y/step/wood3",
+      "project_y/step/wood4",
+      "project_y/step/wood5",
+      "project_y/step/wood6"
+    ]
+  },
+  "block.metal.step": {
+    "replace": true,
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "project_y/step/metal1",
+      "project_y/step/metal2",
+      "project_y/step/metal3",
+      "project_y/step/metal4",
+      "project_y/step/metal5",
+      "project_y/step/metal6"
+    ]
+  },
+  "block.metal.fall": {
+    "replace": true,
+    "sounds": [
+      "project_y/step/metal1",
+      "project_y/step/metal2",
+      "project_y/step/metal3",
+      "project_y/step/metal4",
+      "project_y/step/metal5",
+      "project_y/step/metal6"
+    ]
+  }
+}

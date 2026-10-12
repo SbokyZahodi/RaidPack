@@ -6,6 +6,16 @@ import static com.example.examplemod.simulation.api.SimulationTypes.*;
 
 /** Server-thread port. Staged NPCs must be inert until activate; remove must never produce loot. */
 public interface NpcAdapter {
+    default MemberSeed seed(String template, Faction faction) { return new MemberSeed(20, 2, ""); }
+    /** Conservative checks in loaded terrain; must not force chunk loading. */
+    default boolean encounterPossible(Position first, Position second) { return segmentPassable(first, second); }
+    default void combatNoise(String template, String payload, Position position) {}
+    default boolean combatPaused() { return false; }
+    /** Transfer without generating loot; the two returned payloads must conserve items. */
+    default LootTransfer loot(String recipient, String body) { return new LootTransfer(recipient, body); }
+    /** True only after the body and its existing loot have been inserted successfully. */
+    default boolean materializeBody(BodyView body, Position observer) { return false; }
+    default void engage(UUID first, UUID second) {}
     Denial check(GroupView group, Position observer);
     UUID stage(Identity identity, String template, MemberView member, Position slot);
     /** Fail fast on a template the adapter cannot create; runs before the raid starts. */

@@ -473,6 +473,7 @@ public final class ProjectYWeaponLoadout implements Container {
             return false;
         }
         inventory.setItem(emptySlot, stack);
+        ProjectYInventoryLayout.relocate(player, inventory.selected, emptySlot);
         return true;
     }
 
@@ -617,6 +618,9 @@ public final class ProjectYWeaponLoadout implements Container {
     private static void clearActiveMarker(ItemStack stack) {
         if (!stack.isEmpty() && stack.hasTag()) {
             stack.getTag().remove(ACTIVE_STACK_TOKEN_KEY);
+            if (stack.getTag().isEmpty()) {
+                stack.setTag(null);
+            }
         }
     }
 

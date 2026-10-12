@@ -3,6 +3,7 @@ package com.example.examplemod.blowout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import net.minecraft.nbt.CompoundTag;
 
 /** Standalone blowout checks. Deliberately does not start Minecraft. */
 public final class BlowoutLogicTest {
@@ -25,6 +26,9 @@ public final class BlowoutLogicTest {
         check(BlowoutPhase.fromId("nope") == BlowoutPhase.IDLE, "unknown phase degrades to IDLE");
         check(BlowoutPhase.fromId(null) == BlowoutPhase.IDLE, "null phase degrades to IDLE");
         check(BlowoutPhase.STRIKE.active() && !BlowoutPhase.IDLE.active(), "active flags");
+        check(!BlowoutPhase.PRESSURE.active(), "pressure precursor stays off the HUD");
+        check(BlowoutBalance.intensity(BlowoutPhase.PRESSURE, 600L, 3000L) == 0.0F,
+                "pressure keeps the sky clear");
 
         // Calm interval: inside bounds, tolerant to swapped config.
         Random random = new Random(1234L);
@@ -34,6 +38,16 @@ public final class BlowoutLogicTest {
         }
         long swapped = BlowoutBalance.rollCalmTicks(random, 1800, 1080);
         check(swapped >= 1080L * 20L && swapped <= 1800L * 20L, "swapped bounds still valid");
+
+        // Rain: a pending emission waits for a dry sky, keeping its full precursor.
+        check(BlowoutBalance.holdForRain(1000L, 3000L)
+                        == 1000L + 3000L + BlowoutBalance.WEATHER_HOLD_POLL_TICKS,
+                "rain holds the pending emission one poll step beyond the precursor");
+        check(BlowoutBalance.holdForRain(1000L, -5L)
+                        == 1000L + BlowoutBalance.WEATHER_HOLD_POLL_TICKS,
+                "negative precursor lead is clamped");
+        check(BlowoutBalance.holdForRain(1000L, 0L) > 1000L,
+                "rain never leaves the trigger in the past");
 
         // Strike damage escalates: the open ground becomes unsurvivable.
         check(BlowoutBalance.strikeDamage(0L) == 4.0F, "opening strike damage");
@@ -48,9 +62,59 @@ public final class BlowoutLogicTest {
         float warnEnd = BlowoutBalance.intensity(BlowoutPhase.WARNING, 0L, 1800L);
         check(warnStart >= 0.01F && warnStart <= 0.03F, "warning starts almost clear");
         check(warnEnd >= 0.89F && warnEnd <= 0.91F, "warning nearly reaches strike red");
-        check(BlowoutBalance.intensity(BlowoutPhase.FADING, 300L, 300L) <= 0.41F, "fading releases");
+        check(BlowoutBalance.intensity(BlowoutPhase.FADING, 300L, 300L) == 1.0F, "fading starts at strike brightness");
+        check(BlowoutBalance.intensity(BlowoutPhase.FADING, 0L, 300L) == 0.0F, "fading fully releases");
+        check(Math.abs(warnEnd - BlowoutBalance.intensity(BlowoutPhase.STRIKE, 1200L, 1200L)) < 0.001F,
+                "warning/strike boundary has no color jump");
+        check(BlowoutPresentation.trauma(BlowoutPhase.WARNING, 0.80F, false) == 0.0F,
+                "warning has no early camera shake");
+        check(BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.05F, false) < 0.11F,
+                "strike opening has only slight tremors");
+        check(BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.50F, false) > 0.70F,
+                "shake builds towards the strike peak");
+        check(BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.50F, true)
+                < BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.50F, false) * 0.4F,
+                "shelter attenuates the peak");
+        check(BlowoutPresentation.trauma(BlowoutPhase.FADING, 0.0F, false) == 0.0F,
+                "fading introduces no new camera shake");
+        for (int step = 0; step <= 100; step++) {
+            float p = step / 100.0F;
+            float warning = BlowoutPresentation.intensity(BlowoutPhase.WARNING, p);
+            float fading = BlowoutPresentation.intensity(BlowoutPhase.FADING, p);
+            check(warning >= 0.0F && warning <= 1.0F && fading >= 0.0F && fading <= 1.0F,
+                    "phase curves stay bounded");
+            if (step > 0) {
+                check(warning >= BlowoutPresentation.intensity(BlowoutPhase.WARNING, p - 0.01F),
+                        "warning darkens monotonically");
+                check(fading <= BlowoutPresentation.intensity(BlowoutPhase.FADING, p - 0.01F),
+                        "fading clears monotonically");
+            }
+        }
+        for (int channel = 0; channel < 3; channel++) {
+            check(BlowoutPresentation.lightMultiplier(0, channel) == 1.0F, "idle leaves world light unchanged");
+            check(BlowoutPresentation.lightMultiplier(1, channel) > 0.0F
+                    && BlowoutPresentation.lightMultiplier(1, channel) < 1.0F, "peak darkens every channel");
+        }
+        check(BlowoutPresentation.lightMultiplier(1, 0) > BlowoutPresentation.lightMultiplier(1, 1),
+                "world illumination becomes red");
+        check(BlowoutPresentation.progress(100L, 200L) == BlowoutPresentation.progress(1000L, 2000L),
+                "manual phase duration preserves effect timing");
+        check(BlowoutPresentation.progress(-20L, 200L) == 1.0F, "overdue phases clamp at their end");
+        check(BlowoutPresentation.progress(300L, 200L) == 0.0F, "future start clamps at zero");
+        check(BlowoutPresentation.progress(0L, 0L) == 0.0F, "zero duration is safe");
         check(BlowoutBalance.intensity(BlowoutPhase.IDLE, 0L, 0L) == 0.0F, "idle is invisible");
         check(BlowoutBalance.secondsLeft(100L, 140L) == 2L, "seconds round up");
+
+        // The rain deadline survives reload; older saves start without an owned rain timer.
+        BlowoutSavedData saved = BlowoutSavedData.load(new CompoundTag());
+        check(saved.aftermathRainUntil() == 0L, "old saves have no aftermath rain deadline");
+        saved.setAftermathRainUntil(5400L);
+        CompoundTag encoded = saved.save(new CompoundTag());
+        check(encoded.getInt("schema") == BlowoutBalance.SCHEMA_VERSION, "current weather schema saved");
+        check(BlowoutSavedData.load(encoded).aftermathRainUntil() == 5400L, "rain deadline round trips");
+        saved.setAftermathRainUntil(0L);
+        check(BlowoutSavedData.load(saved.save(new CompoundTag())).aftermathRainUntil() == 0L,
+                "manual stop/new emission cancels the persisted deadline");
 
         // Shelter column: any sturdy ceiling within reach counts, trees do not.
         check(!BlowoutShelter.columnSheltered(null), "null column is open sky");

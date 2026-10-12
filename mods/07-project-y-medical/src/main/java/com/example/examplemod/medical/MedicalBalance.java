@@ -35,6 +35,11 @@ public final class MedicalBalance {
     public static final int MED_COCKTAIL_REGEN_TICKS = 100;
     public static final int MED_COCKTAIL_REGEN_AMPLIFIER = 2;
 
+    /** Caffeine tablets: two-second use, two minutes of Speed I (+20%). */
+    public static final int CAFFEINE_USE_TICKS = 40;
+    public static final int CAFFEINE_SPEED_TICKS = 120 * 20;
+    public static final int CAFFEINE_SPEED_AMPLIFIER = 0;
+
     /** Shared stack size for medical consumables. */
     public static final int STACK_SIZE = 16;
 

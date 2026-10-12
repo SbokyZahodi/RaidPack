@@ -1,7 +1,8 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
-import com.example.examplemod.blowout.BlowoutPhase;
+import com.example.examplemod.blowout.BlowoutPresentation;
+import net.minecraft.world.level.Level;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
@@ -13,10 +14,7 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * Blowout trauma camera shake.
  *
- * <p>The red sky itself is painted by {@link BlowoutSkyHandler} through fog
- * color and density, so this class no longer draws any fullscreen GUI tint:
- * the centre and the edges of the screen stay clear, only the world reddens.
- * The server-driven rain still darkens the sky for free underneath.</p>
+ * <p>The world light and sky are graded by {@link BlowoutSkyHandler} before the HUD.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class BlowoutOverlay {
@@ -33,22 +31,20 @@ public final class BlowoutOverlay {
         }
         Minecraft mc = Minecraft.getInstance();
         BlowoutClient.Snapshot snapshot = BlowoutClient.snapshot();
-        if (mc.level == null || mc.player == null || mc.isPaused() || !snapshot.active()) {
+        if (mc.isPaused()) return;
+        if (mc.level == null || mc.player == null || !mc.level.dimension().equals(Level.OVERWORLD)) {
+            previous = trauma = 0.0F;
+            return;
+        }
+        if (!snapshot.active()) {
             previous = trauma;
             trauma = Math.max(0.0F, trauma - 0.05F);
             return;
         }
-        float target;
-        if (snapshot.phase() == BlowoutPhase.STRIKE) {
-            target = snapshot.sheltered() ? 0.25F : 0.85F;
-        } else if (snapshot.phase() == BlowoutPhase.WARNING) {
-            target = 0.12F;
-        } else {
-            target = 0.05F;
-        }
+        float target = BlowoutPresentation.trauma(snapshot.phase(), snapshot.progress(), snapshot.sheltered());
         previous = trauma;
         if (trauma < target) {
-            trauma = Math.min(target, trauma + 0.2F);
+            trauma = Math.min(target, trauma + 0.015F);
         } else {
             trauma = Math.max(target, trauma - 0.05F);
         }

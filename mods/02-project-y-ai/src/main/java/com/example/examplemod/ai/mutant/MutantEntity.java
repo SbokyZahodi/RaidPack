@@ -7,31 +7,44 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.network.NetworkHooks;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
 
 /**
  * Server-authoritative melee creature; source animations are client presentation only.
  *
- * <p>Species mechanics live here on top of the shared melee brain: the snork
- * lunges, the bloodsucker stalks unseen, the pseudogiant's slam knocks
- * everything back and canine packs howl for their kin. All reactions are
- * server-side cooldown loops — no extra goals, so TACZ-facing simulation
- * movement rules keep working.</p>
+ * <p>Combat navigation belongs to {@link MutantCombatGoal}; the raid adapter
+ * owns movement only outside combat. Framed ramps are walked on their surface:
+ * a wide body would otherwise rest on the high lip and the vanilla jump check
+ * would launch the mob every tick. Heading and horizontal speed ease toward
+ * the path, so a turn keeps its momentum instead of snapping. Clients sample
+ * source clips against the actual distance travelled and crossfade gaits.</p>
  */
 public final class MutantEntity extends Monster {
     /** Set server-side once a ragdoll corpse took over the body presentation. */
     private static final EntityDataAccessor<Boolean> DATA_CORPSE =
+            SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_RUNNING =
             SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BOOLEAN);
     public int attackAnimationTick = -100;
     /** Ticks until the snork may lunge again. */
@@ -44,26 +57,94 @@ public final class MutantEntity extends Monster {
     private int hiddenTicks;
     /** Ticks until the canine pack may howl again. */
     private int howlCooldown;
+    private int packAlertCooldown;
+    private int pressureTicks;
+    private boolean speedInitialized;
+    private java.util.UUID alertedTarget;
+    private LivingEntity rememberedThreat;
+    private int threatMemoryTicks;
+    private static final int GAIT_BLEND_TICKS = 8;
+    private float travel, previousTravel;
+    private float motionSpeed, previousMotionSpeed;
+    private double inertiaX, inertiaZ;
+    private boolean inertiaReady, inertiaAir;
+    private float motionYaw, prevMotionYaw;
+    private boolean motionYawReady;
+    private int stillTicks;
+    private boolean strideMoving, strideRunning;
+    private String gait = "idle", gaitFrom = "idle";
+    private int gaitBlend = GAIT_BLEND_TICKS, prevGaitBlend = GAIT_BLEND_TICKS, gaitSampleTick = -1;
 
-    public MutantEntity(EntityType<? extends Monster> type, Level level) { super(type, level); }
+    public MutantEntity(EntityType<? extends Monster> type, Level level) {
+        super(type, level);
+        this.moveControl = new MutantMoveControl(this);
+    }
+    @Override protected PathNavigation createNavigation(Level level) { return new MutantNavigation(this, level); }
     @Override protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.2, false));
+        goalSelector.addGoal(1, new MutantCombatGoal(this));
         goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, .8));
         goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8));
         goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+        // A communicated/known attacker may be outside normal visual acquisition range.
+        // Own TARGET while memory lasts, so vanilla selectors cannot clear a pack alarm.
+        targetSelector.addGoal(0, new Goal() {
+            { setFlags(EnumSet.of(Flag.TARGET)); }
+            @Override public boolean canUse() { return hasRememberedThreat(); }
+            @Override public boolean canContinueToUse() { return hasRememberedThreat(); }
+            @Override public void start() { setTarget(rememberedThreat); }
+            @Override public void tick() { setTarget(rememberedThreat); }
+            @Override public void stop() {
+                if (getTarget() == rememberedThreat) setTarget(null);
+                rememberedThreat = null;
+                threatMemoryTicks = 0;
+            }
+        });
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
+                target -> com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(this, target)));
     }
     @Override public void aiStep() {
         super.aiStep();
-        if (level().isClientSide) return;
+        if (level().isClientSide || !isAlive() || isNoAi()) return;
+        // Saved entities retain their old base attributes. Apply the species balance
+        // once to existing mobs too; equipment/effect modifiers remain intact.
+        if (!speedInitialized) {
+            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(MutantCombatRules.baseSpeed(MutantContent.kind(getType()).id()));
+            getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(40);
+            var step = getAttribute(ForgeMod.STEP_HEIGHT_ADDITION.get());
+            if (step != null) step.setBaseValue(MutantSlopeRules.STEP_BONUS);
+            speedInitialized = true;
+        }
         if (lungeCooldown > 0) lungeCooldown--;
         if (slamCooldown > 0) slamCooldown--;
         if (vanishCooldown > 0) vanishCooldown--;
         if (howlCooldown > 0) howlCooldown--;
+        if (packAlertCooldown > 0) packAlertCooldown--;
+        if (pressureTicks > 0) pressureTicks--;
+        if (threatMemoryTicks > 0) {
+            threatMemoryTicks--;
+            if (rememberedThreat != null && getSensing().hasLineOfSight(rememberedThreat)) threatMemoryTicks = 200;
+        }
+        LivingEntity target = getTarget();
+        if (target != null && (!target.isAlive() || !canAttack(target) || target.level() != level()
+                || distanceToSqr(target) > 96 * 96)) {
+            setTarget(null);
+            target = null;
+        }
+        if (target != null && target.isAlive()) {
+            if ((packAlertCooldown == 0 || !target.getUUID().equals(alertedTarget))
+                    && distanceToSqr(target) <= 40 * 40 && getSensing().hasLineOfSight(target)) {
+                alertPack(target, false);
+                alertedTarget = target.getUUID();
+                packAlertCooldown = 60;
+            }
+        } else {
+            alertedTarget = null;
+            setRunning(false);
+        }
         switch (MutantContent.kind(getType()).id()) {
-            case "snork" -> tickLunge();
+            case "snork", "chimera", "cat" -> tickLunge();
             case "krovosos" -> tickVanish();
             case "pseudogigant" -> tickSlam();
             case "dog", "pseudodog" -> tickHowl();
@@ -73,14 +154,16 @@ public final class MutantEntity extends Monster {
     /** Snork: a lunging leap that closes the last stretch onto its prey. */
     private void tickLunge() {
         LivingEntity target = getTarget();
-        if (target == null || !onGround() || lungeCooldown > 0) return;
+        if (target == null || !onGround() || lungeCooldown > 0 || !getSensing().hasLineOfSight(target)) return;
+        String kind = MutantContent.kind(getType()).id();
         double distance = distanceTo(target);
-        if (distance < 3 || distance > 10 || Math.abs(target.getY() - getY()) > 4) return;
-        Vec3 leap = target.position().subtract(position()).normalize().scale(0.9);
-        setDeltaMovement(leap.x, 0.55, leap.z);
+        double maxDistance = "cat".equals(kind) ? 6 : "chimera".equals(kind) ? 12 : 10;
+        if (distance < 3 || distance > maxDistance || Math.abs(target.getY() - getY()) > 3) return;
+        Vec3 leap = target.position().subtract(position()).multiply(1, 0, 1).normalize()
+                .scale("chimera".equals(kind) ? 1.2 : "cat".equals(kind) ? .75 : .9);
+        setDeltaMovement(leap.x, "cat".equals(kind) ? .35 : .55, leap.z);
         hasImpulse = true;
-        lungeCooldown = 80;
-        level().broadcastEntityEvent(this, (byte) 4);
+        lungeCooldown = "chimera".equals(kind) ? 100 : "cat".equals(kind) ? 60 : 80;
         playSound(MutantContent.sound(getType(), "attack"), 1, 0.8F);
     }
     /** Bloodsucker: stalks invisible, sheds the veil briefly on every strike or wound. */
@@ -133,11 +216,235 @@ public final class MutantEntity extends Monster {
         if (target == null || howlCooldown > 0) return;
         howlCooldown = 400;
         playSound(MutantContent.sound(getType(), "idle"), 3, 1);
-        for (MutantEntity kin : level().getEntitiesOfClass(MutantEntity.class,
-                getBoundingBox().inflate(48), kin -> kin != this && kin.isAlive()
-                        && kin.getType() == getType() && kin.getTarget() == null)) {
-            kin.setTarget(target);
+        alertPack(target, false);
+    }
+    /** Shared hurt alarm includes fatal shots and works for summon/egg packs as well. */
+    private void alertPack(LivingEntity threat, boolean casualty) {
+        if (!canAttack(threat) || threat instanceof MutantEntity) return;
+        for (MutantEntity kin : nearbyKin(40)) {
+            if (kin == this) continue;
+            if (kin.getTarget() == null || !kin.getTarget().isAlive() || kin.getTarget() == threat) kin.rememberThreat(threat);
+            if (casualty) kin.pressureTicks = Math.max(kin.pressureTicks, 160);
         }
+    }
+    private List<MutantEntity> nearbyKin(double radius) {
+        String kind = MutantContent.kind(getType()).id();
+        return level().getEntitiesOfClass(MutantEntity.class, getBoundingBox().inflate(radius, 8, radius),
+                kin -> kin.isAlive() && !kin.isNoAi() && distanceToSqr(kin) <= radius * radius
+                        && MutantCombatRules.related(kind, MutantContent.kind(kin.getType()).id())
+                        && samePopulation(kin));
+    }
+    private boolean samePopulation(MutantEntity kin) {
+        var mine = getPersistentData();
+        var theirs = kin.getPersistentData();
+        if (mine.hasUUID("sim_session") || theirs.hasUUID("sim_session")) {
+            return mine.hasUUID("sim_session") && theirs.hasUUID("sim_session")
+                    && mine.getUUID("sim_session").equals(theirs.getUUID("sim_session"));
+        }
+        return true;
+    }
+    List<MutantEntity> combatPack(LivingEntity target, double radius) {
+        return nearbyKin(radius).stream().filter(kin -> kin == this || kin.getTarget() == target)
+                .sorted(Comparator.comparing(MutantEntity::getUUID)).toList();
+    }
+    boolean underPressure() { return pressureTicks > 0; }
+    private void rememberThreat(LivingEntity threat) {
+        if (!canAttack(threat) || isAlliedTo(threat)) return;
+        rememberedThreat = threat;
+        threatMemoryTicks = 200;
+        setTarget(threat);
+    }
+    private boolean hasRememberedThreat() {
+        return threatMemoryTicks > 0 && rememberedThreat != null && rememberedThreat.isAlive()
+                && rememberedThreat.level() == level() && canAttack(rememberedThreat)
+                && !isAlliedTo(rememberedThreat) && distanceToSqr(rememberedThreat) <= 96 * 96;
+    }
+    public boolean isRunning() { return entityData.get(DATA_RUNNING); }
+    void setRunning(boolean running) { entityData.set(DATA_RUNNING, running); }
+
+    @Override public void tick() {
+        double beforeX = getX(), beforeZ = getZ();
+        super.tick();
+        if (level().isClientSide) {
+            previousTravel = travel;
+            previousMotionSpeed = motionSpeed;
+            prevMotionYaw = motionYaw;
+            double dx = getX() - beforeX, dz = getZ() - beforeZ;
+            float distance = (float) Math.sqrt(dx * dx + dz * dz);
+            // Ignore teleports; unlike vanilla walkAnimation this does not cap fast strides.
+            if (distance < 2) travel += distance;
+            float sample = distance < 2 ? distance : motionSpeed;
+            motionSpeed += (sample - motionSpeed) * .22F;
+            if (deathTime > 0) return;
+            if (!motionYawReady) {
+                motionYaw = yBodyRot;
+                prevMotionYaw = motionYaw;
+                motionYawReady = true;
+            }
+            if (distance >= 2) {
+                motionYaw = yBodyRot;
+                prevMotionYaw = motionYaw;
+                stillTicks = 0;
+            } else if (distance > .008F) {
+                stillTicks = 0;
+                float heading = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90F;
+                motionYaw = MutantLocomotion.steerYaw(motionYaw, heading, 55F, .7F);
+            } else if (++stillTicks > 6) {
+                motionYaw = MutantLocomotion.steerYaw(motionYaw, yBodyRot, 18F, .3F);
+            }
+        }
+    }
+    @Override protected float tickHeadTurn(float yRot, float animStep) {
+        MutantLocomotion.Gait gait = MutantLocomotion.gait(MutantContent.kind(getType()).id());
+        this.yBodyRot = MutantLocomotion.steerYaw(this.yBodyRot, yRot, gait.turnDegrees(), gait.ease());
+        return animStep;
+    }
+    @Override public void travel(Vec3 input) {
+        if (!isEffectiveAi()) {
+            super.travel(input);
+            return;
+        }
+        if (isInWater() || isInLava() || isFallFlying()) {
+            super.travel(input);
+            rememberVanilla();
+            return;
+        }
+        float friction = groundFriction();
+        float slip = friction * .91F;
+        Vec3 motion = getDeltaMovement();
+        if (!onGround() || unexpected(motion, slip)) {
+            super.travel(input);
+            rememberVanilla();
+            return;
+        }
+        if (inertiaAir) inertiaAir = false;
+        Vec3 wish = wishPlanar(input, friction, slip);
+        MutantLocomotion.Gait gait = MutantLocomotion.gait(MutantContent.kind(getType()).id());
+        double[] steered = new double[2];
+        MutantLocomotion.steerPlanar(inertiaX, inertiaZ, wish.x, wish.z, gait.accelerate(), gait.brake(), steered);
+        inertiaX = steered[0];
+        inertiaZ = steered[1];
+        if (wish.lengthSqr() < 1.0E-8 && inertiaX * inertiaX + inertiaZ * inertiaZ < 1.0E-5) {
+            inertiaX = 0;
+            inertiaZ = 0;
+        }
+        setDeltaMovement(inertiaX, motion.y, inertiaZ);
+        super.travel(Vec3.ZERO);
+        Vec3 after = getDeltaMovement();
+        double lostX = after.x - inertiaX * slip;
+        double lostZ = after.z - inertiaZ * slip;
+        if (horizontalCollision && lostX * lostX + lostZ * lostZ > .0004 && slip > .05F) {
+            inertiaX = after.x / slip;
+            inertiaZ = after.z / slip;
+        }
+        inertiaReady = true;
+        inertiaAir = false;
+    }
+    private boolean unexpected(Vec3 motion, float slip) {
+        if (!inertiaReady) return false;
+        double expectedX = inertiaAir ? inertiaX : inertiaX * slip;
+        double expectedZ = inertiaAir ? inertiaZ : inertiaZ * slip;
+        double dx = motion.x - expectedX, dz = motion.z - expectedZ;
+        return dx * dx + dz * dz > .0064;
+    }
+    private void rememberVanilla() {
+        Vec3 after = getDeltaMovement();
+        if (onGround()) {
+            float slip = groundFriction() * .91F;
+            inertiaX = slip > .05F ? after.x / slip : after.x;
+            inertiaZ = slip > .05F ? after.z / slip : after.z;
+            inertiaAir = false;
+        } else {
+            inertiaX = after.x;
+            inertiaZ = after.z;
+            inertiaAir = true;
+        }
+        inertiaReady = true;
+    }
+    private float groundFriction() {
+        float friction = level().getBlockState(getBlockPosBelowThatAffectsMyMovement()).getBlock().getFriction();
+        return friction > .05F && friction <= 1F ? friction : .6F;
+    }
+    private Vec3 wishPlanar(Vec3 input, float friction, float slip) {
+        float influence = getSpeed() * (.21600002F / (friction * friction * friction));
+        double scale = 1D / Math.max(.02D, 1D - slip);
+        return relativePlanar(input, influence, getYRot()).scale(scale);
+    }
+    private static Vec3 relativePlanar(Vec3 relative, float speed, float yaw) {
+        double lengthSqr = relative.x * relative.x + relative.z * relative.z;
+        if (lengthSqr < 1.0E-7) return Vec3.ZERO;
+        double scale = speed / (lengthSqr > 1D ? Math.sqrt(lengthSqr) : 1D);
+        float sin = Mth.sin(yaw * ((float) Math.PI / 180F));
+        float cos = Mth.cos(yaw * ((float) Math.PI / 180F));
+        double x = relative.x * scale, z = relative.z * scale;
+        return new Vec3(x * cos - z * sin, 0, z * cos + x * sin);
+    }
+    @Override public void move(MoverType type, Vec3 movement) {
+        boolean narrow = type == MoverType.SELF && slopeFooting();
+        if (narrow) {
+            double inset = (getBbWidth() - MutantSlopeRules.FOOT_WIDTH) * 0.5D;
+            setBoundingBox(getBoundingBox().deflate(inset, 0, inset));
+        }
+        try {
+            super.move(type, movement);
+        } finally {
+            if (narrow) setBoundingBox(makeBoundingBox());
+        }
+        if (type == MoverType.SELF) FramedSlopeBody.stick(this);
+    }
+
+    private boolean slopeFooting() {
+        if (getBbWidth() <= 0.8F) return false;
+        AABB box = getBoundingBox();
+        int x0 = Mth.floor(box.minX);
+        int x1 = Mth.floor(box.maxX);
+        int y0 = Mth.floor(box.minY - 0.05D);
+        int y1 = Mth.floor(box.minY + 0.2D);
+        int z0 = Mth.floor(box.minZ);
+        int z1 = Mth.floor(box.maxZ);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        boolean slope = false;
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                for (int z = z0; z <= z1; z++) {
+                    BlockState state = level().getBlockState(pos.set(x, y, z));
+                    if (state.isAir()) continue;
+                    if (FramedGround.standable(level(), pos)) slope = true;
+                    else if (state.isCollisionShapeFullBlock(level(), pos)) return false;
+                }
+            }
+        }
+        return slope;
+    }
+
+    public float travel(float partial) { return previousTravel + (travel - previousTravel) * partial; }
+    public float motionSpeed(float partial) { return previousMotionSpeed + (motionSpeed - previousMotionSpeed) * partial; }
+    public boolean hasMotionYaw() { return motionYawReady; }
+    public float motionYaw(float partial) { return Mth.rotLerp(partial, prevMotionYaw, motionYaw); }
+    public boolean strideMoving() { return strideMoving; }
+    public boolean strideRunning() { return strideRunning; }
+    public void setStride(boolean moving, boolean running) {
+        strideMoving = moving;
+        strideRunning = running;
+    }
+    public void noteGait(String next) {
+        if (gaitSampleTick == tickCount) return;
+        gaitSampleTick = tickCount;
+        if (!next.equals(gait)) {
+            gaitFrom = gait;
+            gait = next;
+            prevGaitBlend = 0;
+            gaitBlend = 0;
+            return;
+        }
+        prevGaitBlend = gaitBlend;
+        if (gaitBlend < GAIT_BLEND_TICKS) gaitBlend++;
+    }
+    public String gaitFrom() { return gaitFrom; }
+    public float gaitBlend(float partial) {
+        float to = gaitBlend / (float) GAIT_BLEND_TICKS;
+        float from = prevGaitBlend / (float) GAIT_BLEND_TICKS;
+        return Mth.lerp(partial, from, to);
     }
     @Override public boolean doHurtTarget(Entity target) {
         level().broadcastEntityEvent(this, (byte) 4);
@@ -148,6 +455,13 @@ public final class MutantEntity extends Monster {
     @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
         boolean hurt = super.hurt(source, amount);
         if (hurt && isInvisible()) unVanish(100); // Pain breaks the veil.
+        if (hurt && !level().isClientSide && source.getEntity() instanceof LivingEntity attacker
+                && canAttack(attacker) && !(attacker instanceof MutantEntity)) {
+            pressureTicks = 160;
+            if (isAlive()) rememberThreat(attacker);
+            // Do not throttle wounds with the howl: even the first lethal bullet alerts kin.
+            alertPack(attacker, !isAlive());
+        }
         return hurt;
     }
     @Override protected net.minecraft.sounds.SoundEvent getAmbientSound() {
@@ -166,6 +480,7 @@ public final class MutantEntity extends Monster {
     @Override protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(DATA_CORPSE, false);
+        entityData.define(DATA_RUNNING, false);
     }
     /** True once {@code CorpseSpawnEvents} replaced this body with a ragdoll. */
     public boolean hasCorpse() { return entityData.get(DATA_CORPSE); }

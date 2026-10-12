@@ -1,6 +1,9 @@
 package com.example.examplemod.inventory;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.SyncInventoryGridLayoutPacket;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,6 +19,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Server-authoritative menu facade over the player's current inventory.
@@ -208,6 +213,70 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         layout = Map.copyOf(newLayout);
     }
 
+    @Override
+    public void broadcastChanges() {
+        boolean layoutChanged = false;
+        if (playerInventory != null && playerInventory.player instanceof ServerPlayer player) {
+            Map<Integer, ProjectYInventoryLayout.Placement> updated = ProjectYInventoryLayout.loadFor(player);
+            layoutChanged = !updated.equals(layout);
+            layout = Map.copyOf(updated);
+        }
+        super.broadcastChanges();
+        if (layoutChanged && playerInventory.player instanceof ServerPlayer player) {
+            ModNetworking.sendToPlayer(player, new SyncInventoryGridLayoutPacket(layout));
+        }
+    }
+
+    @Override
+    protected boolean moveItemStackTo(ItemStack stack, int start, int end, boolean reverse) {
+        if (start != 0 || end != PLAYER_SLOT_COUNT) {
+            return super.moveItemStackTo(stack, start, end, reverse);
+        }
+        List<Integer> order = new ArrayList<>();
+        for (int slot = 0; slot < PLAYER_SLOT_COUNT; slot++) {
+            if (slot != weaponLoadout.getActiveInventorySlot()) {
+                order.add(slot);
+            }
+        }
+        // Fill visible existing stacks before opening a new backing slot.
+        order.sort((first, second) -> {
+            var a = layout.get(first);
+            var b = layout.get(second);
+            int aCell = a == null ? Integer.MAX_VALUE : a.y() * ProjectYInventoryLayout.COLUMNS + a.x();
+            int bCell = b == null ? Integer.MAX_VALUE : b.y() * ProjectYInventoryLayout.COLUMNS + b.x();
+            return Integer.compare(aCell, bCell);
+        });
+        int before = stack.getCount();
+        for (int slotId : order) {
+            Slot slot = slots.get(slotId);
+            ItemStack target = slot.getItem();
+            if (!target.isEmpty() && slot.mayPlace(stack)
+                    && ItemStack.isSameItemSameTags(target, stack)) {
+                int moved = Math.min(stack.getCount(), Math.max(0, slot.getMaxStackSize(stack) - target.getCount()));
+                if (moved > 0) {
+                    target.grow(moved);
+                    stack.shrink(moved);
+                    slot.setChanged();
+                }
+            }
+            if (stack.isEmpty()) {
+                return true;
+            }
+        }
+        for (int slotId : order) {
+            Slot slot = slots.get(slotId);
+            if (slotId != playerInventory.selected && !slot.hasItem() && slot.mayPlace(stack)) {
+                int moved = Math.min(stack.getCount(), slot.getMaxStackSize(stack));
+                slot.set(stack.split(moved));
+                slot.setChanged();
+                if (stack.isEmpty()) {
+                    break;
+                }
+            }
+        }
+        return stack.getCount() != before;
+    }
+
     /**
      * Atomically moves one backpack item into an explicit equipment card.
      * This bypasses vanilla's cursor/hotbar indirection while preserving the
@@ -252,7 +321,6 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
         sourceSlot.setChanged();
         targetSlot.setChanged();
-        layout = ProjectYInventoryLayout.loadFor(player);
         broadcastChanges();
         return true;
     }
@@ -296,7 +364,6 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
         sourceSlot.setChanged();
         targetSlot.setChanged();
-        layout = ProjectYInventoryLayout.loadFor(player);
         broadcastChanges();
         return true;
     }
@@ -325,7 +392,6 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         }
 
         player.drop(dropped, false);
-        layout = ProjectYInventoryLayout.loadFor(player);
         broadcastChanges();
         return true;
     }

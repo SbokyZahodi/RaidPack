@@ -2,7 +2,10 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Project Y AI Builder plan",
   "type": "object",
-  "required": ["blocks", "fills"],
+  "required": [
+    "blocks",
+    "fills"
+  ],
   "additionalProperties": false,
   "properties": {
     "blocks": {
@@ -10,16 +13,39 @@
       "maxItems": 8192,
       "items": {
         "type": "object",
-        "required": ["x", "y", "z", "block"],
+        "required": [
+          "x",
+          "y",
+          "z",
+          "block"
+        ],
         "additionalProperties": false,
         "properties": {
-          "x": { "type": "integer", "minimum": 0 },
-          "y": { "type": "integer", "minimum": 0 },
-          "z": { "type": "integer", "minimum": 0 },
-          "block": { "type": "string", "minLength": 1 },
+          "x": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "z": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "block": {
+            "type": "string",
+            "minLength": 1
+          },
           "properties": {
             "type": "object",
-            "additionalProperties": { "type": "string" }
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "camo": {
+            "type": "string",
+            "description": "Single material ID from framed_catalog.materials; required for FramedBlocks"
           }
         }
       }
@@ -29,25 +55,147 @@
       "maxItems": 512,
       "items": {
         "type": "object",
-        "required": ["from", "to", "block"],
+        "required": [
+          "from",
+          "to",
+          "block"
+        ],
         "additionalProperties": false,
         "properties": {
           "from": {
             "type": "array",
             "minItems": 3,
             "maxItems": 3,
-            "items": { "type": "integer", "minimum": 0 }
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
           },
           "to": {
             "type": "array",
             "minItems": 3,
             "maxItems": 3,
-            "items": { "type": "integer", "minimum": 0 }
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
           },
-          "block": { "type": "string", "minLength": 1 },
+          "block": {
+            "type": "string",
+            "minLength": 1
+          },
           "properties": {
             "type": "object",
-            "additionalProperties": { "type": "string" }
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "camo": {
+            "type": "string",
+            "description": "Single material ID from framed_catalog.materials; required for FramedBlocks"
+          }
+        }
+      }
+    },
+    "clears": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "to": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "design": {
+      "type": "object",
+      "required": [
+        "zones"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "zones": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "story",
+              "access"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "story": {
+                "type": "string",
+                "maxLength": 600
+              },
+              "access": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "inspect": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "integer"
+            }
+          },
+          "to": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "integer"
+            }
           }
         }
       }

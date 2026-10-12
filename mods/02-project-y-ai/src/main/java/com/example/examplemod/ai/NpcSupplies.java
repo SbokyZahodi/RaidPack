@@ -1,0 +1,100 @@
+package com.example.examplemod.ai;
+
+import com.example.examplemod.simulation.api.Faction;
+import com.example.examplemod.simulation.api.SimulationTypes.LootTransfer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerLevel;
+
+/** One pre-rolled, finite inventory per identity. SNBT is an opaque versioned adapter payload. */
+public final class NpcSupplies {
+    public static final String KEY = "project_y_supplies";
+    public static final int SLOTS = 9;
+    private NpcSupplies() {}
+    public static CompoundTag prepare(Mob mob, String template, Faction faction, ServerLevel level) {
+        CompoundTag state = new CompoundTag();
+        state.putInt("Version", 1); state.putString("Template", template); state.putString("Faction", faction.id());
+        SimpleContainer loot = new SimpleContainer(SLOTS);
+        NpcLootTable.fill(loot, mob, level);
+        writeLoot(state, loot); captureEquipment(state, mob);
+        return state;
+    }
+    public static CompoundTag decode(String payload) {
+        try {
+            CompoundTag tag = TagParser.parseTag(payload);
+            if (tag.getInt("Version") != 1) throw new IllegalArgumentException("Unsupported NPC supplies version");
+            return tag;
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException error) {
+            throw new IllegalArgumentException("Invalid NPC supplies", error);
+        }
+    }
+    public static void captureEquipment(CompoundTag state, Mob mob) {
+        CompoundTag gear = new CompoundTag();
+        for (EquipmentSlot slot : EquipmentSlot.values()) gear.put(slot.getName(), mob.getItemBySlot(slot).save(new CompoundTag()));
+        state.put("Equipment", gear);
+    }
+    public static void restoreEquipment(CompoundTag state, Mob mob) {
+        CompoundTag gear = state.getCompound("Equipment");
+        for (EquipmentSlot slot : EquipmentSlot.values()) mob.setItemSlot(slot, ItemStack.of(gear.getCompound(slot.getName())));
+    }
+    public static SimpleContainer readLoot(CompoundTag state) {
+        NonNullList<ItemStack> items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(state.getCompound("Loot"), items);
+        SimpleContainer container = new SimpleContainer(SLOTS);
+        for (int i = 0; i < SLOTS; i++) container.setItem(i, items.get(i));
+        return container;
+    }
+    public static void writeLoot(CompoundTag state, Container container) {
+        NonNullList<ItemStack> items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
+        for (int i = 0; i < Math.min(SLOTS, container.getContainerSize()); i++) items.set(i, container.getItem(i).copy());
+        CompoundTag loot = new CompoundTag(); ContainerHelper.saveAllItems(loot, items); state.put("Loot", loot);
+    }
+    public static LootTransfer transfer(String recipient, String body) {
+        CompoundTag first = decode(recipient), second = decode(body);
+        SimpleContainer inventory = readLoot(first), remains = readLoot(second);
+        take(inventory, remains); writeLoot(first, inventory); writeLoot(second, remains);
+        return new LootTransfer(first.toString(), second.toString());
+    }
+    public static boolean canTake(Mob npc, Container body) {
+        if (!npc.getPersistentData().contains(KEY)) return false;
+        SimpleContainer inventory = readLoot(npc.getPersistentData().getCompound(KEY));
+        for (int i = 0; i < body.getContainerSize(); i++) if (!body.getItem(i).isEmpty() && inventory.canAddItem(body.getItem(i))) return true;
+        return false;
+    }
+    public static void take(Mob npc, Container body) {
+        CompoundTag state = npc.getPersistentData().getCompound(KEY);
+        SimpleContainer inventory = readLoot(state);
+        take(inventory, body); writeLoot(state, inventory);
+    }
+    private static void take(SimpleContainer inventory, Container body) {
+        for (int i = 0; i < body.getContainerSize(); i++) {
+            ItemStack stack = body.getItem(i);
+            if (stack.isEmpty()) continue;
+            ItemStack remainder = inventory.addItem(stack.copy());
+            body.setItem(i, remainder);
+        }
+    }
+    /** Moves the existing inventory to a body; never rerolls on death. */
+    public static void dropInto(Mob npc, Container body, ServerLevel level) {
+        CompoundTag state = npc.getPersistentData().getCompound(KEY);
+        if (state.isEmpty()) {
+            state = prepare(npc, "project_y_raid", Faction.legacy("project_y_raid"), level);
+            npc.getPersistentData().put(KEY, state);
+        }
+        SimpleContainer inventory = readLoot(state);
+        for (int i = 0; i < Math.min(body.getContainerSize(), SLOTS); i++) {
+            ItemStack stack = inventory.getItem(i).copy();
+            // Supplies were prepared before raid activation. Bind PDA intel only once it becomes lootable;
+            // the discovery handler preserves already bound/read metadata and never rerolls the items.
+            com.example.examplemod.discovery.api.RaidIntelEvent.annotate(level, stack);
+            body.setItem(i, stack);
+        }
+    }
+}

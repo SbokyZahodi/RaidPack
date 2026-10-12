@@ -12,10 +12,10 @@
 | [MM] Modern Mayhem / `mm` | `1.20.1-2.0.0` | современная военная экипировка, ПНВ/NVG, COTI и анимации; полная совместимость с TaCZ | installed, client & server; requires Curios API and GeckoLib |
 | Curios API / `curios` | `5.14.1+1.20.1` | слоты экипировки для ПНВ Modern Mayhem | installed, dependency |
 | GeckoLib / `geckolib` | `4.8.4` | библиотека анимаций Modern Mayhem | installed, dependency |
-| Ragdollified / `ragdollified` | `1.0.3-RELEASE` | физические регдоллы прочих мобов; `tacznpcs:npc` и собственные мутанты исключены, потому что Project Y создаёт свои лутаемые тела | optional for Project Y NPC corpses, client; Minecraft 1.20.1, Forge 47.4.0+ |
+| Ragdollified / `ragdollified` | `1.0.3-RELEASE` | регдолл игрока с камерой смерти, следующей за головой тела; физические регдоллы прочих мобов; `tacznpcs:npc` и собственные мутанты исключены, потому что Project Y создаёт свои лутаемые тела | installed, client & server; required for player ragdoll/death camera, optional for Project Y NPC corpses; Minecraft 1.20.1, Forge 47.4.0+ |
 | First-person Model | `2.7.2-mc1.20.1` | отображение тела и рук в первом лице, анимации движения | installed, client |
 | Not Enough Animations | `1.12.4-mc1.20.1` | анимационный слой для First-person Model | installed, client dependency |
-| TaCZ First Person Compat | `3.0.0`, jar удалён из instance | адаптация First-person Model к моделям оружия TaCZ; jar `tacz-firstperson-compat-forge-1.20.1-1.1.4.jar` удалён — его миксины не проходили загрузку (`missing an @Mixin annotation`), поэтому полезного эффекта у мода не было. Отдельный мост для FPM+TaCZ пока не подключён; запланировано отдельное исправление анимаций первого лица при пушке | not installed, fix pending |
+| TaCZ First Person Compat | сторонний jar не нужен | адаптация First-person Model к моделям оружия TaCZ; сторонний jar `tacz-firstperson-compat-forge-1.20.1-1.1.4.jar` не установлен — его миксины не проходили загрузку (`missing an @Mixin annotation`). Мост Project Y Core (`compat/firstperson`) через публичный `LogicHandler.addAutoVanillaHandsItem` сохраняет тело и ноги FPM, отдаёт рендер оружия и рук TaCZ и подавляет дублирующиеся руки/оружие тела, включая dynamic hands при взгляде вниз. Предметы оружия восстанавливаются в списке каждый клиентский тик после перезагрузки настроек FPM; тело не отключается через `ActivationHandler` или auto-disable | replaced by Project Y Core bridge |
 | playerAnimator | `1.0.2-rc1+1.20-forge` | опциональная библиотека анимаций, доступная для TaCZ | installed, optional |
 | Entity Model Features (EMF) | `3.3.2-forge-1.20.1` | движок моделей и анимаций для Fresh Moves | installed, client dependency |
 | Entity Texture Features (ETF) | `7.2.1-forge-1.20.1` | обязательная зависимость EMF/Fresh Moves | installed, client dependency |
@@ -27,8 +27,100 @@
 | WorldEdit CUI | `1.20+01` | клиентская визуализация границ выделения WorldEdit | installed, Forge 1.20.1, client only |
 | FramedBlocks | `9.4.3` | аналог Carpenter's Blocks для карты `STALCRAFT-Zone-1.20.1`: framed-склоны с камуфляжем любого блока, куда мигрируют все бывшие carpenter-склоны | installed, Forge 1.20.1, client & server; конверсия выполняется офлайн-скриптами `_dev/tools/map-adapt/` |
 | EntityCulling | `1.10.5-mc1.20.1` | клиентская оптимизация: не рендерит сущности вне прямой видимости | installed, client |
-| Embeddium | `0.3.31+mc1.20.1` | клиентская оптимизация рендера | optional |
-| Oculus | `1.8.0` | shader pipeline для визуала Зоны | optional |
+| Embeddium | `0.3.31+mc1.20.1` | клиентская оптимизация рендера | installed, client; required for atmosphere profile |
+| ModernFix / `modernfix` | `5.27.85+mc1.20.1` | оптимизация внутренних механизмов Minecraft/Forge, загрузки ресурсов и расхода памяти | installed, optional, client & server; Minecraft 1.20.1, Forge; стандартные настройки, отдельный Java-адаптер не нужен; игровая совместимость требует проверки |
+| FerriteCore / `ferritecore` | `6.0.1` | сокращение расхода памяти на состояния блоков и связанные структуры Minecraft | installed, optional, client & server; Minecraft 1.20.1, Forge; стандартные настройки, отдельный Java-адаптер не нужен; игровая совместимость требует проверки |
+| Oculus | `1.8.0` | shader pipeline для визуала Зоны | installed, client; required for atmosphere profile |
+| AmbientSounds / `ambientsounds` | `6.3.8` | ветер, шелест листвы и погодное окружение; тихий профиль Project Y через ресурс-пак | installed, client; requires CreativeCore; no custom Java adapter |
+| CreativeCore / `creativecore` | `2.12.40` | обязательная библиотека AmbientSounds (минимум `2.12.36`) | installed, dependency; no custom adapter |
+| Sound Physics Remastered / `sound_physics_remastered` | `forge-1.20.1-1.5.1` (alpha) | эхо помещений и приглушение за стенами; сигналы Гейгера, уведомления и музыка исключены из обработки | installed, client; no custom Java adapter; TaCZ audio requires in-game verification |
+| Camera Overhaul / `cameraoverhaul` | `2.1.2-forge` (mc 1.20–1.20.5) | тряска камеры от выстрелов TaCZ, приземлений и спринта; клиентский эффект первого лица | installed, client; requires Cloth Config API; игровая совместимость требует проверки |
+| Cloth Config API / `cloth-config` | `11.1.136+forge` | библиотека конфигураций; зависимость Camera Overhaul | installed, dependency |
+| TCT Flashlight / `flashlight` | `5.0` | фонарь, налобный фонарь и динамический свет; тёмные помещения Зоны | installed, client & server; requires TCT Core; игровая совместимость требует проверки |
+| TCT Core / `tctcore` | `2.2` (jar помечен автором как `2.3`) | библиотека TCT Flashlight | installed, dependency |
+| Open Lights / `openlights` | `1.8.3` | рендер оружейного фонаря: мягкий конус, ореол, объёмный луч и тени; отдельные ручные и стационарные фонари библиотеки | installed, required, client & server; Minecraft 1.20.1 / Forge 47.4.10+; совместимость с Hysteria требует проверки |
+| TACZ Open Lights / `taczopenlights` | `1.1.2` | привязка света к анимированной модели нашего `examplemod:weapon_flashlight`, первое/третье лицо и сетевой переключатель | installed, required, client & server; требует Open Lights и TaCZ 1.1.8; только наш обвес разрешён конфигом, штатные лазеры исключены |
+| Falling Leaves / `fallingleaves` | `1.20.1-2.1.2` | падающая листва у деревьев; лёгкий атмосферный слой | installed, client |
+| Particle Rain / `particlerain` | `v4.0.1+1.20.1-forge` | плотный дождь, капли и погодные частицы | installed, client; совместимость с Oculus требует проверки |
+| Spark / `spark` | `1.10.53-forge` | профайлер FPS и тиков сервера для диагностики модпака | installed, diagnostics, client & server |
+| ImmediatelyFast / `immediatelyfast` | `1.2.4+1.20.1` | батчинг рендера GUI, текста и сущностей | not installed, fix pending; крашит запуск: `IrisCompat` не находит `net.coderbot.iris.vertices.ImmediateState` против Oculus `1.8.0`; jar отключён |
+
+## Атмосферные и клиентские моды (октябрь 2026)
+
+9 октября 2026 в `Project Y - TaCZ` установлены Camera Overhaul (с зависимостью
+Cloth Config API), TCT Flashlight (с зависимостью TCT Core), Falling Leaves,
+Particle Rain, Spark и ImmediatelyFast. Все jar скачаны с Modrinth CDN;
+SHA-512 сверены, версии, URL и контрольные суммы зафиксированы в
+[immersion.json](immersion.json) и [performance.json](performance.json).
+Jar Camera Overhaul переименован при установке: в оригинальном имени
+`CameraOverhaul-v2.1.2-forge+mc[1.20-1.20.5].jar` квадратные скобки ломают
+скачивание через PowerShell, Forge имя jar не анализирует.
+
+Первый игровой запуск 9 октября 2026 15:33 упал с кодом -1: ImmediatelyFast
+1.2.4 при создании окна принудительно инициализирует Iris-совместимость,
+обнаружив Oculus 1.8.0, и не находит класс
+`net.coderbot.iris.vertices.ImmediateState`
+(`ClassNotFoundException` в `forge.net.raphimc.immediatelyfast.compat.IrisCompat.init`),
+необработанное исключение выходит из конструктора `Window` и убивает клиент.
+Формулировку «Found Iris/Oculus 1.8.0. Enabling compatibility.» ImmediatelyFast
+выводит перед ошибкой. Toggle совместимости в конфиге нет, jar переименован в
+`ImmediatelyFast-1.2.4+1.20.1.jar.disabled`. Возврат возможен после выхода
+исправления ImmediatelyFast под Oculus 1.8.0 или замены Oculus.
+
+Конфигурация оставшихся модов оставлена по умолчанию. Игровое тестирование
+не выполнялось — проверьте изменения внутри игры. Перезапуск — через проектный
+ярлык, мир — `STALCRAFT Zone`:
+
+1. Проверить загрузку модпака без крашей (в первую очередь Camera Overhaul и
+   Particle Rain рядом с Modern UI и Oculus).
+2. Ночь или тёмное помещение: фонарь TCT Flashlight — конус света, налобный
+   фонарь, динамический свет.
+3. Выстрелы TaCZ, приземления и спринт — тряска камеры Camera Overhaul.
+4. Дождь — частицы Particle Rain и их совместимость с Oculus / Zone Lite.
+5. Деревья — падающая листва Falling Leaves.
+6. Профилировка `/spark profiler start` и `stop` для замера FPS/тиков и
+   поиска узких мест.
+
+Откат при закрытой игре: переименовать в `minecraft/mods/` установленные jar
+`CameraOverhaul-v2.1.2-forge-1.20.1.jar`,
+`cloth-config-11.1.136-forge.jar`, `flashlight-5.0-forge-1.20.1.jar`,
+`tctcore-2.3-forge-1.20.1.jar`, `fallingleaves-1.20.1-2.1.2.jar`,
+`particlerain-4.0.1+1.20.1-forge.jar`, `spark-1.10.53-forge.jar`, добавив
+к имени `.disabled`; `ImmediatelyFast-1.2.4+1.20.1.jar` уже отключён
+суффиксом `.disabled` после краша запуска. После отката обновить статусы
+в этой таблице.
+
+## Оптимизация движка
+
+6 октября 2026 в `Project Y - TaCZ` установлены стабильные Forge-релизы
+ModernFix и FerriteCore. Версии, ссылки на релизы, URL JAR и SHA-512
+зафиксированы в [performance.json](performance.json). Файлы скачаны с
+Modrinth CDN; контрольные суммы сверены, содержимое ZIP прочитано,
+`META-INF/mods.toml` проверен: Minecraft `[1.20,1.21)`, Forge `46.0.1+`,
+что соответствует установленным Minecraft 1.20.1 и Forge 47.4.10.
+Дополнительных обязательных зависимостей нет.
+
+Конфиги этих модов отсутствовали и вручную не создавались: при первом
+запуске применяются стандартные настройки. Опциональные функции ModernFix
+вручную не включались. JAR добавлены во время запущенной игры и подключатся
+при следующем запуске. Исходники проекта не менялись, сборка не требовалась:
+установлены готовые JAR. Эффект на FPS и совместимость всего модпака
+внутри игры пока не подтверждены.
+
+Игровое тестирование не выполнялось — проверьте изменения внутри игры.
+Перезапуск — через проектный ярлык, мир — `STALCRAFT Zone`:
+
+1. Проверить загрузку мира и моделей, оружие TaCZ, инвентарь Modern UI,
+   декор и склоны FramedBlocks с активным shader pack.
+2. Пройти одинаковый маршрут с прогрузкой чанков и повторить его;
+   сравнить FPS, задержки кадров и расход памяти.
+3. Проверить бой с NPC, сохранение и повторное открытие мира.
+
+Откат при закрытой игре: переименовать в `minecraft/mods/`
+`modernfix-forge-5.27.85+mc1.20.1.jar` и `ferritecore-6.0.1-forge.jar`,
+добавив к каждому имени `.disabled`. Это отключает оба мода без удаления
+их файлов; для повторного включения убрать суффикс. После отката обновить
+статус в этом каталоге. Временные файлы скачивания удалены.
 
 ## Ресурс-паки
 
@@ -36,6 +128,41 @@
 |---|---:|---|
 | `STALKER_X256_PACK_1.20.1_Adapted.zip` | адаптация `Stalker_x256_pack_1.5.2-1.8` под Minecraft `1.20.1` | установлен и включён |
 | Fresh Moves | `v3.1`, no animated eyes | установлен, не включён |
+| `Project_Y_Atmosphere.zip` | `v1`, pack format `15` | JSON-настройки AmbientSounds, записи ветра/листвы и шагов; исходники `_dev/assets-source/atmosphere/pack/`. Трава теперь рисуется геометрией и шейдером в `05-project-y-content`, прежние blockstates с изображениями пучков удалены |
+
+### Шейдеры и звуковой профиль
+
+`Project_Y_Zone_Lite.zip` — собственная облегчённая альтернатива Hysteria:
+прямой рендер, игровой lightmap/AO, дымка, цветокоррекция и ветер;
+без карт теней, объёмных лучей и отражений. Пресеты Lite, Clarity, Bleak.
+Исходники, сборка и установка —
+[Zone Lite](../../assets-source/zone-lite/README.md).
+Фактический FPS и совместимость внутри игры требуют ручной проверки.
+
+Hysteria Shaders `1.2.1` поставляется с профилем `project-y-bleak-realistic-v1`:
+приглушённые цвета, умеренный туман, нейтральный лунный свет, слабый bloom;
+виньетка, motion blur, глубина резкости и северное сияние выключены.
+Солнце и луна — процедурные (`VANILLA_SUN=false`, `VANILLA_MOON=false`),
+чтобы избежать квадратной подложки текстур STALKER-пака.
+Тени — `2048`, дистанция `128` блоков; FPS внутри игры не проверялся.
+Локальный ZIP Hysteria содержит прежние правки `settings.glsl` и
+`separateEntityDraws=false`; установщик сохраняет его. Настройки профиля
+поставляются отдельно в `overrides/shaderpacks/*.zip.txt`. Оригинальный ZIP
+скачивается только при отсутствии локального файла, в Git не копируется.
+
+Версии, URL и SHA-512 — [atmosphere.json](atmosphere.json).
+Установка, откат и игровые проверки —
+[atmosphere.md](../../docs/workflow/atmosphere.md).
+
+### Оружейное освещение
+
+Оружейный фонарь Nightstick переведён на Open Lights. Версии, официальные
+URL и SHA-512 — [weapon-lighting.json](weapon-lighting.json); установка,
+профиль, миграция клавиши N и игровые проверки —
+[weapon-flashlight.md](../../docs/workflow/weapon-flashlight.md).
+Новые jar устанавливает `_dev/tools/install-weapon-lighting.ps1` при закрытой
+игре; `_dev/build-mod.bat` вызывает его перед сборкой. Штатный TCT Flashlight
+сохраняет свои отдельные предметы. Собственный voxel-рендер Project Y удалён.
 
 ### TaCZ gun packs
 

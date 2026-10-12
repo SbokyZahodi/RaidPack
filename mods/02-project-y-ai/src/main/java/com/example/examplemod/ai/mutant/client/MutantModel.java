@@ -1,6 +1,7 @@
 package com.example.examplemod.ai.mutant.client;
 
 import com.example.examplemod.ai.mutant.MutantMeshWeld;
+import com.example.examplemod.ai.mutant.MutantPoseCache;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -51,12 +52,12 @@ final class MutantModel {
     float groundMinY = 0, groundMaxY = 1;
     private final Vector3f p = new Vector3f(), n = new Vector3f(), v = new Vector3f();
     private final Quaternionf a = new Quaternionf(), b = new Quaternionf();
-    private final Vector3f[] scratchPos;
-    private final Quaternionf[] scratchRot;
-    private final int loopCacheLimit;
-    private final Map<Long, float[][]> loopCache;
+    private final Vector3f[] scratchPos, blendPos;
+    private final Quaternionf[] scratchRot, blendRot;
+    private final MutantPoseCache frameCache;
     private final Gpu gpu;
     private final float[][] workingView;
+    private final float[][] transformed;
 
     private static final Map<String, MutantModel> CACHE = new HashMap<>();
 
@@ -129,9 +130,13 @@ final class MutantModel {
         int boneCount = parents.length;
         scratchPos = new Vector3f[boneCount];
         scratchRot = new Quaternionf[boneCount];
+        blendPos = new Vector3f[boneCount];
+        blendRot = new Quaternionf[boneCount];
         for (int i = 0; i < boneCount; i++) {
             scratchPos[i] = new Vector3f();
             scratchRot[i] = new Quaternionf();
+            blendPos[i] = new Vector3f();
+            blendRot[i] = new Quaternionf();
         }
         int posedBytes = 0;
         int gpuBytes = 0;
@@ -139,15 +144,14 @@ final class MutantModel {
             posedBytes += mesh.posed.length * 4;
             gpuBytes += mesh.indices.length * 36;
         }
-        loopCacheLimit = Math.max(24, Math.min(96, 8_000_000 / Math.max(1, posedBytes)));
-        loopCache = new LinkedHashMap<Long, float[][]>(32, .75F, true) {
-            @Override protected boolean removeEldestEntry(Map.Entry<Long, float[][]> eldest) {
-                return size() > loopCacheLimit;
-            }
-        };
+        frameCache = new MutantPoseCache(Math.max(2, Math.min(96, 8_000_000 / Math.max(1, posedBytes))));
         gpu = new Gpu(Math.max(8, Math.min(64, (int) (MAX_GPU_BYTES / Math.max(1, gpuBytes)))));
         workingView = new float[meshes.length][];
-        for (int m = 0; m < meshes.length; m++) workingView[m] = meshes[m].posed;
+        transformed = new float[meshes.length][];
+        for (int m = 0; m < meshes.length; m++) {
+            workingView[m] = meshes[m].posed;
+            transformed[m] = new float[meshes[m].posed.length];
+        }
         skin("idle", 0, false);
         float posedMin = Float.POSITIVE_INFINITY, posedMax = Float.NEGATIVE_INFINITY;
         for (Mesh mesh : meshes) {
@@ -217,28 +221,45 @@ final class MutantModel {
         return ((long) state.hashCode() << 32) ^ (step & 0xffffffffL);
     }
     /**
-     * Skinned vertices for a looped state at the given time, quantized to
-     * {@code quantHz} steps. Hits return the shared snapshot with no copy
-     * and no skinning; misses skin the quantized phase once. The returned
-     * arrays must be treated as read-only and passed to
-     * {@link #renderSnapshot}.
+     * Quantized distant pose. The view is consumed immediately by the renderer;
+     * only native clip frames are cached, so elapsed ticks do not create new keys.
      */
     float[][] loopPose(String state, float seconds, float quantHz) {
-        long key = poseKey(state, seconds, quantHz);
-        float[][] cached = loopCache.get(key);
-        if (cached != null) return cached;
-        skin(state, Math.round((double) seconds * quantHz) / quantHz, true);
-        float[][] snap = snapshot();
-        loopCache.put(key, snap);
-        return snap;
+        Clip clip = clips.getOrDefault(state, clips.get("idle"));
+        pose(state, MutantPoseCache.loopSample(seconds, clip.rate, clip.frames, quantHz).seconds(), true);
+        return workingView;
     }
     /** Skins a one-shot (attack/death) pose into the working buffer. */
     void oneShot(String state, float seconds) {
-        skin(state, seconds, false);
+        pose(state, seconds, false);
+    }
+    /** Blends two looped clips so a gait change does not pop the skeleton. */
+    void poseBlend(String fromState, float fromSeconds, String toState, float toSeconds, float blend) {
+        if (blend >= .995F || fromState.equals(toState)) {
+            pose(toState, toSeconds, true);
+            return;
+        }
+        if (blend <= .005F) {
+            pose(fromState, fromSeconds, true);
+            return;
+        }
+        localsAt(toState, toSeconds, true, scratchPos, scratchRot);
+        localsAt(fromState, fromSeconds, true, blendPos, blendRot);
+        for (int i = 0; i < parents.length; i++) {
+            blendPos[i].lerp(scratchPos[i], blend);
+            blendRot[i].slerp(scratchRot[i], blend);
+        }
+        skinWithLocals(blendPos, blendRot);
     }
     /** Samples a nearby loop at the exact render time, without visible pose stepping. */
     void pose(String state, float seconds, boolean loop) {
-        skin(state, seconds, loop);
+        String name = clips.containsKey(state) ? state : "idle";
+        Clip clip = clips.get(name);
+        frameCache.sample(name, seconds, clip.rate, clip.frames, loop, frame -> {
+            localsAtFrame(clip, frame, false, scratchPos, scratchRot);
+            skinWithLocals(scratchPos, scratchRot);
+            return snapshot();
+        }, workingView);
     }
     private void skin(String state, float seconds, boolean loop) {
         localsAt(state, seconds, loop, scratchPos, scratchRot);
@@ -248,6 +269,9 @@ final class MutantModel {
     private void localsAt(String state, float seconds, boolean loop, Vector3f[] outPos, Quaternionf[] outRot) {
         Clip clip = clips.getOrDefault(state, clips.get("idle"));
         float frame = MutantMeshWeld.loopedFrame(seconds, clip.rate, clip.frames, loop);
+        localsAtFrame(clip, frame, loop, outPos, outRot);
+    }
+    private void localsAtFrame(Clip clip, float frame, boolean loop, Vector3f[] outPos, Quaternionf[] outRot) {
         int first = (int) frame;
         int next = loop ? (first + 1) % clip.frames : Math.min(first + 1, clip.frames - 1);
         float blend = frame - first;
@@ -327,15 +351,20 @@ final class MutantModel {
     /** Draws a looped clip through the GPU pose cache, or false when GL baking is unavailable. */
     boolean drawLooped(PoseStack pose, int light, int overlay, String state, float seconds,
                        float quantHz, boolean details) {
-        return gpu.draw(pose, light, overlay, poseKey(state, seconds, quantHz), details,
-                () -> loopPose(state, seconds, quantHz));
+        String name = clips.containsKey(state) ? state : "idle";
+        Clip clip = clips.get(name);
+        var sample = MutantPoseCache.loopSample(seconds, clip.rate, clip.frames, quantHz);
+        return gpu.draw(pose, light, overlay, new LoopKey(name, sample.steps(), sample.step()), details, () -> {
+            pose(name, sample.seconds(), true);
+            return workingView;
+        });
     }
     /** Draws a previously skinned snapshot through the GPU pose cache. */
     boolean drawPosed(PoseStack pose, int light, int overlay, float[][] posed, long poseKey, boolean details) {
         return gpu.draw(pose, light, overlay, poseKey, details, () -> posed);
     }
     /**
-     * Draws previously skinned vertices (a {@link #loopPose} snapshot or a
+     * Draws previously skinned vertices (a {@link #loopPose} view or a
      * caller-cached corpse snapshot) without touching the working buffer,
      * so one entity's render never clobbers another's reused pose.
      */
@@ -354,8 +383,22 @@ final class MutantModel {
             float[] bind = mesh.vertices;
             int[] indices = mesh.indices;
             VertexConsumer consumer = buffers.getBuffer(type(mesh.texture()));
+            float[] view = transformed[m];
+            // Transform each unique vertex once, rather than once for every triangle corner.
+            for (int i = 0; i < skin.length; i += 6) {
+                p.set(skin[i], skin[i + 1], skin[i + 2]);
+                poseMatrix.transformPosition(p);
+                n.set(skin[i + 3], skin[i + 4], skin[i + 5]);
+                normalMatrix.transform(n);
+                view[i] = p.x; view[i + 1] = p.y; view[i + 2] = p.z;
+                view[i + 3] = n.x; view[i + 4] = n.y; view[i + 5] = n.z;
+            }
             for (int i = 0; i < indices.length; i++) {
-                vertex(consumer, poseMatrix, normalMatrix, bind, skin, indices[i], light, overlay);
+                int index = indices[i], o = index * 6, uv = index * 8;
+                // BufferBuilder's complete-vertex path also goes through shader-mod consumers.
+                consumer.vertex(view[o], view[o + 1], view[o + 2], 1, 1, 1, 1,
+                        bind[uv + 6], bind[uv + 7], overlay, light,
+                        view[o + 3], view[o + 4], view[o + 5]);
             }
         }
     }
@@ -375,15 +418,6 @@ final class MutantModel {
                     VertexFormat.Mode.TRIANGLES, 1 << 18, false, false, composite);
         }
     }
-    private static void vertex(VertexConsumer consumer, Matrix4f poseMatrix, org.joml.Matrix3f normalMatrix,
-                               float[] bind, float[] skin, int index, int light, int overlay) {
-        int posedOffset = index * 6, bindOffset = index * 8;
-        consumer.vertex(poseMatrix, skin[posedOffset], skin[posedOffset + 1], skin[posedOffset + 2]).color(255, 255, 255, 255)
-                .uv(bind[bindOffset + 6], bind[bindOffset + 7])
-                .overlayCoords(overlay).uv2(light)
-                .normal(normalMatrix, skin[posedOffset + 3], skin[posedOffset + 4], skin[posedOffset + 5]).endVertex();
-    }
-
     static int quantizeLight(int packed) {
         int low = packed & 0xFFFF;
         int high = (packed >>> 16) & 0xFFFF;
@@ -396,7 +430,7 @@ final class MutantModel {
 
         private Gpu(int limit) { this.limit = limit; }
 
-        boolean draw(PoseStack pose, int light, int overlay, long poseKey, boolean details,
+        boolean draw(PoseStack pose, int light, int overlay, Object poseKey, boolean details,
                      java.util.function.Supplier<float[][]> posed) {
             if (gpuDisabled || !RenderSystem.isOnRenderThread()) return false;
             int quantized = quantizeLight(light);
@@ -513,7 +547,8 @@ final class MutantModel {
         }
     }
 
-    private record GpuKey(long pose, int light, int overlay) {}
+    private record LoopKey(String clip, int steps, int step) {}
+    private record GpuKey(Object pose, int light, int overlay) {}
 
     private static void disable(Throwable error) {
         gpuDisabled = true;

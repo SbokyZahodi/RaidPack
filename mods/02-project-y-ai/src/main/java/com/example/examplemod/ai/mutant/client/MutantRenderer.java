@@ -43,6 +43,11 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
             "tushkan", 2.5F,
             "cat", 4F
     );
+    /** Full source run loops can contain several strides (notably flesh and the apexes). */
+    private static final Map<String, Float> RUN_STRIDE = Map.of(
+            "boar", 4F, "flesh", 18F, "dog", 3.2F, "pseudodog", 3.5F,
+            "snork", 4.5F, "krovosos", 4.8F, "chimera", 20F,
+            "pseudogigant", 24F, "tushkan", 1.8F, "cat", 3.5F);
 
     public MutantRenderer(EntityRendererProvider.Context context) { super(context); shadowRadius = .5F; }
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
@@ -65,20 +70,25 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         boolean details = distSqr <= LOD_MID_SQR;
         shadowRadius = distSqr > LOD_FAR_SQR ? 0 : kind.width() * .5F;
         MutantModel model = MutantModel.obtain(kind.id());
+        float speed = entity.motionSpeed(partial);
+        boolean moving = entity.strideMoving() ? speed > .004F : speed > .014F;
+        boolean running = entity.strideRunning()
+                ? moving && (entity.isRunning() || speed > .10F)
+                : moving && (entity.isRunning() || speed > .19F);
+        entity.setStride(moving, running);
         float time;
         String state = "idle"; boolean loop = true;
         if (entity.deathTime > 0) { state = "death"; time = (entity.deathTime + partial) / 20F; loop = false; }
         else if (entity.tickCount - entity.attackAnimationTick < 20) {
-            state = "attack"; time = (entity.tickCount - entity.attackAnimationTick + partial) / 20F; loop = false;
-        } else if (entity.walkAnimation.speed(partial) > .015F) {
-            state = "walk";
-            var walk = model.clips.getOrDefault("walk", model.clips.get("idle"));
-            // Vanilla walkAnimation advances about four units per block travelled.
-            // Convert it to distance before mapping distance onto the baked clip.
-            time = entity.walkAnimation.position(partial) * walk.frames() * walk.rate()
-                    / (4F * WALK_STRIDE.getOrDefault(kind.id(), 2F));
+            state = moving && model.clips.containsKey("attack_move") ? "attack_move" : "attack";
+            time = (entity.tickCount - entity.attackAnimationTick + partial) / 20F; loop = false;
+        } else if (moving) {
+            state = running && model.clips.containsKey("run") ? "run" : "walk";
+            time = locomotionTime(entity, model, kind.id(), state, partial);
+            entity.noteGait(state);
         } else {
             time = (entity.tickCount + partial) * .05F;
+            entity.noteGait("idle");
         }
         float hz = quantHz(distSqr);
         if (!loop && model.clips.containsKey(state)) {
@@ -86,13 +96,22 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
             time *= (clip.frames() - 1) * clip.rate();
         }
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot)));
+        float bodyYaw = entity.hasMotionYaw()
+                ? entity.motionYaw(partial)
+                : Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+        pose.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
         float scale = kind.height() / (model.groundMaxY - model.groundMinY);
         pose.scale(scale, scale, scale); pose.translate(0, -model.groundMinY, 0);
         if (entity.deathTime > 0 && !model.clips.containsKey("death"))
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(90, (entity.deathTime + partial) * 4.5F)));
         int overlay = OverlayTexture.pack(0, entity.hurtTime > 0 || entity.deathTime > 0);
-        if (loop) {
+        float blend = entity.gaitBlend(partial);
+        boolean crossfade = loop && details && blend < .999F && !entity.gaitFrom().equals(state);
+        if (crossfade) {
+            float fromTime = locomotionTime(entity, model, kind.id(), entity.gaitFrom(), partial);
+            model.poseBlend(entity.gaitFrom(), fromTime, state, time, blend);
+            model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), true);
+        } else if (loop) {
             if (details) {
                 model.pose(state, time, true);
                 model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), true);
@@ -109,6 +128,21 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
+    }
+
+    private static float locomotionTime(MutantEntity entity, MutantModel model, String kind, String state, float partial) {
+        var clip = model.clips.getOrDefault(state, model.clips.get("idle"));
+        if (clip == null || "idle".equals(state) || !model.clips.containsKey(state)) {
+            return (entity.tickCount + partial) * .05F;
+        }
+        float stride = ("run".equals(state) ? RUN_STRIDE : WALK_STRIDE).getOrDefault(kind, 2F);
+        if ("snork".equals(kind)) {
+            // Baked contacts cover this distance during 62% of the cycle.
+            // Apply the actual model scale so planted hands/feet do not skate.
+            stride = ("run".equals(state) ? .65F : .48F) / .62F
+                    * MutantContent.kind(entity.getType()).height() / (model.groundMaxY - model.groundMinY);
+        }
+        return entity.travel(partial) * clip.frames() * clip.rate() / stride;
     }
 
     static double distSqr(Entity entity) {

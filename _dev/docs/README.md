@@ -1,19 +1,40 @@
 # Документация Project Y
 
-Корневые документы проекта находятся рядом с ярлыком и модами:
+## Основные документы
 
-- `PROJECT_DESCRIPTION.md` — что строим и какие у проекта направления;
-- `PROJECT_RULES.md` — обязательные правила работы;
-- `mods/README.md` — порядок кастомных модов.
+- [README проекта](../../README.md) — установка, сборка и структура каталогов;
+- [Описание проекта](../../PROJECT_DESCRIPTION.md) — направления разработки;
+- [Правила проекта](../../PROJECT_RULES.md) и [инструкции агентам](../../AGENTS.md);
+- [Кастомные моды](../../mods/README.md) — назначение девяти модулей;
+- [Карты](../../maps/README.md) — версии зон и снимки миров;
+- [Исходные ассеты](../assets-source/README.md) — оригиналы, рецепты и источники;
+- [Утилиты](../tools/README.md) и [модпак](../modpack/README.md).
 
-Внутри `_dev/docs/`:
+## Архитектура
 
-- `architecture/` — устройство модов и игровых доменов;
-  [Экономика](architecture/economy.md) — модель денег, баланс рейда и цены;
-- `workflow/` — сборка и запуск через Prism Launcher;
-- [Адаптация артефактов StalCraft](workflow/stalcraft-artefacts.md) — исходники, материалы, UV, атлас и проверки;
-- `workflow/raid-simulation.md` — настройка и ограничения первого ядра симуляции рейда;
-- `../assets-source/README.md` — правила для необработанных ассетов (сейчас
-  используемые ассеты уже находятся внутри модулей).
+- [Карта доменов](architecture/module-map.md) — ответственность и границы;
+- [Экономика](architecture/economy.md) — деньги, баланс рейда и цены;
+- [Симуляция рейда](architecture/raid-life-simulation.md) и
+  [взаимодействия A-life](architecture/alife-interactions.md);
+- [Codex-строитель](architecture/codex-builder.md);
+- [Гайдлайн интерфейсов](architecture/ui-guidelines.md) — стиль и состояния;
+- [Шейдеры HUD](architecture/hud-shaders.md) — конвейер эффектов и проверки.
 
-Технический источник правды для окружения: `_dev/.project/project.json`.
+## Рабочие инструкции
+
+- [Prism Launcher](workflow/prism-launcher.md) — окружение и запуск;
+- [Оружейный фонарь TaCZ](workflow/weapon-flashlight.md) — обвес, управление и проверки;
+- [Создание персонажа](workflow/character-creation.md) — защищённый шаблон мира;
+- [Ранний загрузчик](workflow/early-loading-screen.md);
+- [Симуляция рейда](workflow/raid-simulation.md) и
+  [рейдовые находки](workflow/raid-discoveries.md);
+- [Атмосфера](workflow/atmosphere.md) и [выброс](workflow/blowout.md);
+- [HUD](workflow/field-hud.md) и [ПДА](workflow/pda.md);
+- [Геометрическая трава](workflow/natural-grass.md) и
+  [листва](workflow/natural-foliage.md);
+- [Представление еды](workflow/food-presentations.md);
+- [Артефакты StalCraft](workflow/stalcraft-artefacts.md);
+- [Физическое тело игрока](workflow/player-ragdoll.md).
+
+Технический источник правды для окружения:
+[`_dev/.project/project.json`](../.project/project.json).

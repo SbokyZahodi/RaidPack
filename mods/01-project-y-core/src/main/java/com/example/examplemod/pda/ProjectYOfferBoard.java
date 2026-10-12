@@ -1,6 +1,9 @@
 package com.example.examplemod.pda;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.extraction.AgropromRaid;
+import com.example.examplemod.inventory.ProjectYCurrency;
+import com.example.examplemod.region.ZoneRegionStore;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -33,6 +36,7 @@ public final class ProjectYOfferBoard {
     private static final String OFFERS_KEY = "offers";
     private static final String NEXT_KEY = "project_y_offer_next_rotation";
     private static final String ROTATION_KEY = "rotation_index";
+    private static final String PAID_REFRESHES_KEY = "project_y_offer_paid_refreshes";
     private static final String ID_KEY = "id";
     private static final String TRADER_KEY = "trader";
     private static final String TYPE_KEY = "type";
@@ -182,6 +186,56 @@ public final class ProjectYOfferBoard {
         }
     }
 
+    public static long revision(Player player) {
+        return player == null ? 0L : player.getPersistentData().getLong(ROTATION_KEY);
+    }
+
+    public static int refreshPrice(Player player) {
+        return OfferEconomy.refreshPriceFor(player == null ? 0
+                : player.getPersistentData().getInt(PAID_REFRESHES_KEY));
+    }
+
+    public static boolean canRefresh(ServerPlayer player) {
+        if (player == null || !player.isAlive() || ProjectYQuestDirector.tasksDisabled(player)
+                || AgropromRaid.isActive(player)) {
+            return false;
+        }
+        return ZoneRegionStore.get(player.serverLevel()).find(AgropromRaid.SAFE_ZONE_ID)
+                .filter(zone -> zone.contains(player.serverLevel().dimension().location().toString(),
+                        player.blockPosition())).isPresent();
+    }
+
+    /** Server checks the displayed price and board revision before charging exactly once. */
+    public static ProjectYQuestDirector.TaskResult paidRefresh(ServerPlayer player,
+                                                              long expectedRevision, int expectedPrice) {
+        if (!canRefresh(player)) {
+            return ProjectYQuestDirector.TaskResult.failure(
+                    "Обновление заданий доступно только в сейв-зоне до начала рейда.");
+        }
+        tick(player);
+        int price = refreshPrice(player);
+        if (revision(player) != expectedRevision || price != expectedPrice) {
+            return ProjectYQuestDirector.TaskResult.failure(
+                    "Доска или цена уже изменились. Проверьте ПДА и нажмите ещё раз.");
+        }
+        if (ProjectYCurrency.getRoubles(player) < price) {
+            return ProjectYQuestDirector.TaskResult.failure(
+                    "Недостаточно денег для обновления заданий: нужно " + price + " ₽.");
+        }
+        forceRefresh(player);
+        ProjectYCurrency.addRoubles(player, -price);
+        int count = player.getPersistentData().getInt(PAID_REFRESHES_KEY);
+        player.getPersistentData().putInt(PAID_REFRESHES_KEY, Math.min(2, Math.max(0, count)) + 1);
+        return ProjectYQuestDirector.TaskResult.success();
+    }
+
+    /** Called only when a deployed raid ends, including death, failure and abort. */
+    public static void resetRefreshPrice(ServerPlayer player) {
+        if (player != null) {
+            player.getPersistentData().remove(PAID_REFRESHES_KEY);
+        }
+    }
+
     /** Removes one offer (on accept). Returns false when already gone. */
     public static boolean consume(ServerPlayer player, String offerId) {
         if (player == null || offerId == null || offerId.isBlank()) {
@@ -212,6 +266,7 @@ public final class ProjectYOfferBoard {
         if (player != null) {
             player.getPersistentData().remove(BOARD_KEY);
             player.getPersistentData().remove(NEXT_KEY);
+            player.getPersistentData().remove(PAID_REFRESHES_KEY);
         }
     }
 
@@ -294,6 +349,10 @@ public final class ProjectYOfferBoard {
         }
         if (source.contains(ROTATION_KEY, Tag.TAG_LONG)) {
             event.getEntity().getPersistentData().putLong(ROTATION_KEY, source.getLong(ROTATION_KEY));
+        }
+        if (source.contains(PAID_REFRESHES_KEY, Tag.TAG_INT)) {
+            event.getEntity().getPersistentData().putInt(PAID_REFRESHES_KEY,
+                    source.getInt(PAID_REFRESHES_KEY));
         }
     }
 }

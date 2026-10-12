@@ -1,0 +1,57 @@
+package com.example.examplemod.ai.compat.tacznpcs;
+
+import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.SquadRank;
+import com.example.examplemod.ai.tactics.NpcAim;
+import com.tacz.guns.entity.EntityKineticBullet;
+import mod.cdv.tnpc.data.TemplateDataManager;
+import mod.cdv.tnpc.entity.AutoGunOperator;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Server-side rank aim error for Project Y operators, including existing saved NPCs. */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID)
+public final class RankedNpcCombat {
+    private static final String RANK_KEY = "project_y_squad_rank";
+    private static final String AIM_APPLIED_KEY = "project_y_rank_aim_applied";
+
+    private RankedNpcCombat() {}
+
+    @SubscribeEvent
+    public static void onBulletSpawn(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide || event.loadedFromDisk()
+                || !(event.getEntity() instanceof EntityKineticBullet bullet)
+                || !(bullet.getOwner() instanceof AutoGunOperator npc)
+                || bullet.getPersistentData().getBoolean(AIM_APPLIED_KEY)) return;
+        SquadRank rank = rankOf(npc);
+        if (rank == null) return;
+        // TaCZ computes weapon spread before inserting the bullet into the world.
+        Vec3 motion = bullet.getDeltaMovement();
+        double[] scattered = NpcAim.scatter(motion.x, motion.y, motion.z, rank.aimDeviationDegrees(),
+                npc.getRandom().nextGaussian(), npc.getRandom().nextGaussian());
+        bullet.setDeltaMovement(scattered[0], scattered[1], scattered[2]);
+        Vec3 direction = bullet.getDeltaMovement();
+        bullet.setYRot((float) Math.toDegrees(Math.atan2(direction.x, direction.z)));
+        bullet.setXRot((float) Math.toDegrees(Math.atan2(direction.y, direction.horizontalDistance())));
+        bullet.yRotO = bullet.getYRot();
+        bullet.xRotO = bullet.getXRot();
+        bullet.getPersistentData().putBoolean(AIM_APPLIED_KEY, true);
+    }
+
+    private static SquadRank rankOf(AutoGunOperator npc) {
+        SquadRank saved = SquadRank.parse(npc.getPersistentData().getString(RANK_KEY));
+        if (saved != null) return saved;
+        if (npc.getTemplate() == null) return null;
+        // Saved simulation NPCs predate rank NBT; recover from the actual loadout, not their gun.
+        for (var entry : TemplateDataManager.TEMPLATES.entrySet()) {
+            if (entry.getKey().startsWith("project_y_") && entry.getValue() == npc.getTemplate()) {
+                SquadRank rank = SquadRank.forTemplate(entry.getKey());
+                npc.getPersistentData().putString(RANK_KEY, rank.name());
+                return rank;
+            }
+        }
+        return null;
+    }
+}

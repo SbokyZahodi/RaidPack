@@ -8,32 +8,42 @@ import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Project Y's cinematic world browser. The vanilla world list remains the data
- * and interaction source; this screen only replaces its presentation and
- * routes the familiar world-management actions through the selected entry.
+ * Character grid over the local saves. The vanilla world list stays the data
+ * source; this screen only replaces its presentation.
  */
 public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
-    private static final int LIST_LEFT = 88;
-    private static final int LIST_WIDTH = 642;
-    private static final int LIST_TOP = 198;
-    private static final int LIST_BOTTOM = 590;
-    private static final int ROW_HEIGHT = 64;
+    private static final int SHELL_LEFT = 36;
+    private static final int SHELL_TOP = 124;
+    private static final int SHELL_RIGHT = 1244;
+    private static final int SHELL_BOTTOM = 600;
+    private static final int GRID_LEFT = 52;
+    private static final int GRID_TOP = 140;
+    private static final int GRID_BOTTOM = 584;
+    private static final int COLS = 3;
+    private static final int GAP = 12;
+    private static final int CARD_W = 224;
+    private static final int CARD_H = 216;
+    private static final int DOSSIER_LEFT = 772;
+    private static final int DOSSIER_RIGHT = 1228;
+    private static final int DOSSIER_TOP = 140;
     private static final int COLOR_TEXT = ProjectYMenuArt.TEXT;
     private static final int COLOR_MUTED = ProjectYMenuArt.MUTED;
     private static final int COLOR_DIM = ProjectYMenuArt.DIM;
     private static final int COLOR_ACCENT = ProjectYMenuArt.AMBER;
 
     private static final ButtonSpec[] BUTTONS = {
-            new ButtonSpec("ВОЙТИ В ЗОНУ", "ОТКРЫТЬ ВЫБРАННЫЙ МИР", 800, 372, 392, 64,
-                    ButtonAction.JOIN),
-            new ButtonSpec("СОЗДАТЬ ПЕРСОНАЖА", "", 800, 452, 392, 46, ButtonAction.CREATE),
-            new ButtonSpec("НАЗАД", "", 88, 632, 180, 44, ButtonAction.BACK),
-            new ButtonSpec("ПЕРЕИМЕНОВАТЬ", "", 800, 522, 198, 36, ButtonAction.RENAME),
-            new ButtonSpec("УДАЛИТЬ", "", 1010, 522, 182, 36, ButtonAction.DELETE),
-            new ButtonSpec("ПЕРЕСОЗДАТЬ", "", 800, 568, 392, 36, ButtonAction.RECREATE),
+            new ButtonSpec("ВОЙТИ В ЗОНУ", "ОТКРЫТЬ ВЫБРАННЫЙ МИР", 790, 464, 420, 58, ButtonAction.JOIN),
+            new ButtonSpec("ПЕРЕИМЕНОВАТЬ", "", 790, 532, 134, 36, ButtonAction.RENAME),
+            new ButtonSpec("ПЕРЕСОЗДАТЬ", "", 932, 532, 134, 36, ButtonAction.RECREATE),
+            new ButtonSpec("УДАЛИТЬ", "", 1074, 532, 136, 36, ButtonAction.DELETE),
+            new ButtonSpec("←  НАЗАД", "", 36, 616, 180, 42, ButtonAction.BACK),
+            new ButtonSpec("+  СОЗДАТЬ ПЕРСОНАЖА", "", 964, 616, 280, 42, ButtonAction.CREATE),
     };
 
     private final Screen lastScreen;
@@ -42,7 +52,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private float originX;
     private float originY;
     private int focusedButton;
-    private boolean focusActions = true;
+    private boolean focusActions;
     private double scrollAmount;
     private boolean draggingScroll;
 
@@ -54,9 +64,6 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     @Override
     protected void init() {
         updateLayout();
-        // SelectWorldScreen.tick() still services the vanilla search field.
-        // Let the parent initialise its internal fields first, then remove
-        // only its visible widgets before installing the Project Y layout.
         super.init();
         WorldSelectionList previousList = null;
         for (var child : children()) {
@@ -66,28 +73,21 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             }
         }
         clearWidgets();
-        // Keep the one list created by SelectWorldScreen. It owns the
-        // asynchronous LevelSummary load and therefore already knows about
-        // the profile's saves; creating a second list can leave the custom
-        // view stuck on its loading state.
         worldList = previousList != null ? previousList
-                : new WorldSelectionList(this, minecraft, LIST_WIDTH, DESIGN_HEIGHT,
-                LIST_TOP, LIST_BOTTOM, ROW_HEIGHT, "", null);
-        worldList.updateSize(LIST_WIDTH, DESIGN_HEIGHT, LIST_TOP, LIST_BOTTOM);
+                : new WorldSelectionList(this, minecraft, CARD_W * COLS, DESIGN_HEIGHT,
+                GRID_TOP, GRID_BOTTOM, 36, "", null);
+        worldList.updateSize(CARD_W * COLS + GAP * (COLS - 1), DESIGN_HEIGHT, GRID_TOP, GRID_BOTTOM);
         worldList.setLeftPos(0);
-        // Vanilla retains save loading and entry lifecycle; custom rows own
-        // presentation, scrolling and selection.
         worldList.setRenderBackground(false);
         worldList.setRenderTopAndBottom(false);
         worldList.setRenderSelection(false);
         addRenderableWidget(worldList);
-        focusedButton = hasSelectedWorld() ? 0 : 1;
+        focusedButton = indexOf(ButtonAction.CREATE);
+        focusActions = false;
     }
 
-    /** The vanilla list calls this while it loads; our buttons are drawn manually. */
     @Override
     public void updateButtonStatus(boolean hasSelection, boolean isSelectable) {
-        // Selection state is read directly from worldList during rendering.
     }
 
     @Override
@@ -95,139 +95,191 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         updateLayout();
         double designMouseX = toDesignX(mouseX);
         double designMouseY = toDesignY(mouseY);
+        ensureSelection();
 
-        drawBackground(graphics);
+        ProjectYMenuArt.background(graphics, width, height);
+        graphics.flush();
+
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
         graphics.pose().scale(layoutScale, layoutScale, 1.0F);
         try {
+            if (worldList != null) {
+                graphics.enableScissor(0, 0, 0, 0);
+                try {
+                    worldList.render(graphics, -1, -1, partialTick);
+                    graphics.flush();
+                } finally {
+                    graphics.disableScissor();
+                }
+            }
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-            drawWorldPanel(graphics, modern, designMouseX, designMouseY, partialTick);
+            drawChrome(graphics, modern, designMouseX, designMouseY);
+            graphics.flush();
+            scissorDesign(graphics, GRID_LEFT, GRID_TOP, GRID_LEFT + gridWidth(), GRID_BOTTOM);
+            try {
+                drawCards(graphics, modern, designMouseX, designMouseY);
+                graphics.flush();
+            } finally {
+                graphics.disableScissor();
+            }
+            drawFigures(graphics);
         } finally {
             graphics.pose().popPose();
         }
     }
 
-    private void drawBackground(GuiGraphics graphics) {
-        ProjectYMenuArt.background(graphics, width, height);
-    }
+    private void drawChrome(GuiGraphics graphics, ExtendedGuiGraphics modern, double mouseX, double mouseY) {
+        drawCentered(graphics, "ПЕРСОНАЖИ", DESIGN_WIDTH / 2, 54, COLOR_TEXT, 36);
 
-    private void drawWorldPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                double mouseX, double mouseY, float partialTick) {
-        drawText(graphics, "PROJECT Y / ЛОКАЛЬНЫЙ КОНТУР", 90, 76, COLOR_ACCENT, 9);
-        drawText(graphics, "ПЕРСОНАЖИ", 86, 110, COLOR_TEXT, 38);
-        drawText(graphics, "Каждый выход в Зону начинается здесь.", 90, 163, COLOR_MUTED, 11);
-        if (worldList != null) {
-            // render() polls the asynchronous save loader. Suppress vanilla visuals,
-            // then draw the same entries with matching scroll and hit coordinates.
-            graphics.enableScissor(0, 0, 0, 0);
-            graphics.pose().pushPose();
-            graphics.pose().translate(LIST_LEFT, 0, 0);
-            worldList.render(graphics, -1, -1, partialTick);
-            graphics.pose().popPose();
-            graphics.disableScissor();
-            drawWorldRows(graphics, modern, mouseX, mouseY);
-        }
+        ProjectYMenuArt.menuCard(modern, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM);
 
         String selected = selectedWorldName();
-        drawText(graphics, "ДОСЬЕ / ВЫХОД В ЗОНУ", 802, 210, COLOR_ACCENT, 9);
-        drawText(graphics, selected == null ? "ВЫБЕРИТЕ" : "ПОЗЫВНОЙ", 802, 245, COLOR_DIM, 10);
-        drawFittedText(graphics, selected == null ? "ПЕРСОНАЖА" : selected,
-                800, 268, 388, COLOR_TEXT, 26);
-        drawText(graphics, selected == null ? "Выберите сохранение в списке слева."
-                : "Локальное сохранение готово к открытию.", 802, 318, COLOR_MUTED, 10);
+        if (selected == null) {
+            drawText(graphics, "ВЫБЕРИТЕ", 790, 188, COLOR_DIM, 12);
+            drawText(graphics, "ПЕРСОНАЖА", 790, 214, COLOR_TEXT, 24);
+            drawText(graphics, "Создайте персонажа или выберите сохранение.", 790, 258, COLOR_MUTED, 10);
+        } else {
+            drawWrapped(graphics, selected, 790, 186, 420, COLOR_TEXT, 24, 2);
+            modern.setColor(0x50000000);
+            modern.fillRoundRect(964, 392, 1036, 408, 6);
+        }
+
         int hovered = buttonAt(mouseX, mouseY);
         for (int index = 0; index < BUTTONS.length; index++) {
-            drawGlassButton(graphics, modern, BUTTONS[index],
-                    hovered >= 0 ? index == hovered : focusActions && index == focusedButton, isEnabled(index));
+            drawAction(graphics, modern, BUTTONS[index],
+                    hovered >= 0 ? index == hovered : focusActions && index == focusedButton,
+                    isEnabled(index));
         }
-        drawText(graphics, "TAB / ДЕЙСТВИЯ    ENTER / ВЫБРАТЬ    ESC / НАЗАД", 800, 651, COLOR_DIM, 8);
-    }
-
-    private void drawWorldRows(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                               double mouseX, double mouseY) {
-        scrollAmount = Math.max(0, Math.min(scrollAmount, maxScroll()));
-        int rowIndex = 0;
-        boolean loading = false;
-        // GuiGraphics scissors use screen coordinates, ignoring the pose matrix.
-        // Transform design bounds explicitly, just as we transform mouse input.
-        graphics.enableScissor((int) Math.floor(originX + LIST_LEFT * layoutScale),
-                (int) Math.floor(originY + LIST_TOP * layoutScale),
-                (int) Math.ceil(originX + (LIST_LEFT + LIST_WIDTH) * layoutScale),
-                (int) Math.ceil(originY + LIST_BOTTOM * layoutScale));
-        try {
-            for (var entry : worldList.children()) {
-                if (!(entry instanceof WorldSelectionList.WorldListEntry world)) {
-                    loading = true;
-                    continue;
-                }
-                int top = rowTop(rowIndex);
-                int bottom = top + ROW_HEIGHT - 8;
-                int right = LIST_LEFT + LIST_WIDTH - 12;
-                boolean selected = worldList.getSelectedOpt().orElse(null) == world;
-                boolean hovered = mouseY >= LIST_TOP && mouseY < LIST_BOTTOM
-                        && inside(mouseX, mouseY, LIST_LEFT, top, right, bottom);
-                if (bottom > LIST_TOP && top < LIST_BOTTOM) {
-                    modern.setColor(selected ? 0xEB354643 : hovered ? 0xDB304140 : 0xBA172426);
-                    modern.fillRoundRect(LIST_LEFT, top, right, bottom, 3);
-                    if (selected) {
-                        modern.setColor(COLOR_ACCENT);
-                        modern.fillRoundRect(LIST_LEFT, top + 12, LIST_LEFT + 3, bottom - 12, 1);
-                    }
-                    drawText(graphics, String.format("%02d", rowIndex + 1), LIST_LEFT + 20,
-                            top + 21, selected ? COLOR_ACCENT : COLOR_DIM, 10);
-                    drawFittedText(graphics, world.getLevelName(), LIST_LEFT + 58, top + 11,
-                            LIST_WIDTH - 110, selected || hovered ? COLOR_TEXT : COLOR_MUTED, 15);
-                    drawText(graphics, selected ? "ВЫБРАН ДЛЯ ВЫХОДА" : "ЛОКАЛЬНОЕ СОХРАНЕНИЕ",
-                            LIST_LEFT + 59, top + 36, selected ? COLOR_ACCENT : COLOR_DIM, 8);
-                }
-                rowIndex++;
-            }
-        } finally {
-            graphics.disableScissor();
+        if (maxScroll() > 0) {
+            drawScrollbar(modern);
         }
-        if (rowIndex == 0) {
-            drawText(graphics, loading ? "СКАНИРОВАНИЕ АРХИВА..." : "ЗДЕСЬ НАЧНЁТСЯ ВАША ИСТОРИЯ",
-                    LIST_LEFT + 22, LIST_TOP + 104, COLOR_TEXT, 13);
+        var entries = worldEntries();
+        if (entries.isEmpty()) {
+            boolean loading = worldList != null && worldList.children().stream()
+                    .anyMatch(entry -> !(entry instanceof WorldSelectionList.WorldListEntry));
+            drawText(graphics, loading ? "ЗАГРУЗКА ПЕРСОНАЖЕЙ..." : "НЕТ ПЕРСОНАЖЕЙ",
+                    GRID_LEFT + 8, GRID_TOP + 96, COLOR_TEXT, 13);
             drawText(graphics, "Создайте персонажа для первого выхода в Зону.",
-                    LIST_LEFT + 22, LIST_TOP + 133, COLOR_DIM, 10);
+                    GRID_LEFT + 8, GRID_TOP + 124, COLOR_DIM, 10);
         }
-        int viewport = LIST_BOTTOM - LIST_TOP;
-        int content = rowIndex * ROW_HEIGHT + 8;
-        if (content > viewport) {
-            int thumb = Math.max(24, viewport * viewport / content);
-            int top = LIST_TOP + Math.round((float) scrollAmount
-                    / Math.max(1, maxScroll()) * (viewport - thumb));
-            modern.setColor(0x806D817D);
-            modern.fillRoundRect(LIST_LEFT + LIST_WIDTH - 4, top,
-                    LIST_LEFT + LIST_WIDTH - 1, top + thumb, 1);
+        drawCentered(graphics, "TAB / ДЕЙСТВИЯ     ENTER / ВЫБРАТЬ     ESC / НАЗАД",
+                DESIGN_WIDTH / 2, 678, COLOR_DIM, 8);
+    }
+
+    private void drawCards(GuiGraphics graphics, ExtendedGuiGraphics modern, double mouseX, double mouseY) {
+        scrollAmount = Math.max(0, Math.min(scrollAmount, maxScroll()));
+        var entries = worldEntries();
+        var selected = worldList == null ? null : worldList.getSelectedOpt().orElse(null);
+        for (int index = 0; index < entries.size(); index++) {
+            int left = cardLeft(index);
+            int top = cardTop(index);
+            if (top + CARD_H <= GRID_TOP || top >= GRID_BOTTOM) {
+                continue;
+            }
+            var world = entries.get(index);
+            boolean isSelected = world == selected;
+            boolean hovered = mouseY >= GRID_TOP && mouseY < GRID_BOTTOM
+                    && inside(mouseX, mouseY, left, top, left + CARD_W, top + CARD_H);
+            ProjectYMenuArt.characterCard(modern, left, top, left + CARD_W, top + CARD_H, isSelected, hovered);
+            modern.setColor(0x50000000);
+            modern.fillRoundRect(left + CARD_W / 2 - 28, top + CARD_H - 64,
+                    left + CARD_W / 2 + 28, top + CARD_H - 54, 4);
+            if (isSelected) {
+                modern.setColor(COLOR_ACCENT);
+                modern.fillRoundRect(left + CARD_W - 28, top + 10, left + CARD_W - 10, top + 28, 3);
+                drawCheck(graphics, left + CARD_W - 24, top + 14);
+            }
+            int nameColor = isSelected || hovered ? COLOR_TEXT : COLOR_MUTED;
+            drawFittedText(graphics, world.getLevelName(), left + 14, top + CARD_H - 40,
+                    CARD_W - 28, nameColor, 13);
         }
     }
 
-    private int rowTop(int index) {
-        return LIST_TOP + 8 + index * ROW_HEIGHT - (int) scrollAmount;
+    private void drawFigures(GuiGraphics graphics) {
+        float time = (System.currentTimeMillis() % 100000L) / 1000.0F;
+        var entries = worldEntries();
+        for (int index = 0; index < entries.size(); index++) {
+            int top = cardTop(index);
+            int portraitTop = Math.max(top + 8, GRID_TOP);
+            int portraitBottom = Math.min(top + CARD_H - 58, GRID_BOTTOM);
+            if (portraitBottom - portraitTop < 16) {
+                continue;
+            }
+            int left = cardLeft(index);
+            scissorDesign(graphics, left + 6, portraitTop, left + CARD_W - 6, portraitBottom);
+            try {
+                ProjectYMenuFigure.render(graphics, left + CARD_W / 2.0F, top + CARD_H - 62,
+                        128, 14.0F, time + index * 0.55F);
+            } finally {
+                graphics.disableScissor();
+            }
+        }
+        if (selectedWorldName() != null) {
+            scissorDesign(graphics, DOSSIER_LEFT + 16, 232, DOSSIER_RIGHT - 16, 424);
+            try {
+                ProjectYMenuFigure.render(graphics, (DOSSIER_LEFT + DOSSIER_RIGHT) / 2.0F, 412,
+                        172, 10.0F, time);
+            } finally {
+                graphics.disableScissor();
+            }
+        }
     }
 
-    private void drawGlassButton(GuiGraphics graphics, ExtendedGuiGraphics modern, ButtonSpec button,
-                                 boolean active, boolean enabled) {
+    private void drawAction(GuiGraphics graphics, ExtendedGuiGraphics modern, ButtonSpec button,
+                            boolean active, boolean enabled) {
         boolean primary = button.action() == ButtonAction.JOIN;
-        ProjectYMenuArt.button(modern, button.left(), button.top(), button.right(), button.bottom(),
-                primary, active, enabled);
-        int color = !enabled ? 0xFF89979A : primary ? 0xFF172022 : COLOR_TEXT;
-        drawText(graphics, button.label(), button.left() + 20,
-                button.top() + (button.height() <= 36 ? 12 : 15), color, primary ? 17 : 11);
-        if (!button.hint().isEmpty()) {
-            drawText(graphics, button.hint(), button.left() + 21, button.bottom() - 18,
-                    enabled ? 0xFF514936 : COLOR_DIM, 8);
+        if (primary) {
+            ProjectYMenuArt.primaryButton(modern, button.left(), button.top(),
+                    button.right(), button.bottom(), active, enabled);
+        } else {
+            ProjectYMenuArt.darkButton(modern, button.left(), button.top(),
+                    button.right(), button.bottom(), active, enabled);
         }
+        int color = !enabled ? 0xFF6E7C78 : primary ? 0xFF1B241F
+                : active ? COLOR_ACCENT : COLOR_TEXT;
+        if (primary && enabled) {
+            drawText(graphics, button.label(), button.left() + 20, button.top() + 12, color, 15);
+            drawText(graphics, button.hint(), button.left() + 20, button.top() + 36, 0xFF5A5142, 8);
+            drawText(graphics, "→", button.right() - 36, button.top() + 16, color, 16);
+            return;
+        }
+        int size = button.height() >= 42 ? 11 : 10;
+        int x = button.left() + (button.width() - textWidth(button.label(), size)) / 2;
+        int y = button.top() + (button.height() - size) / 2 - 1;
+        drawText(graphics, button.label(), x, y, color, size);
     }
 
-    private void drawFittedText(GuiGraphics graphics, String text, int x, int y, int maxWidth,
-                                int color, int size) {
-        int limit = Math.round(maxWidth * 9.0F / size);
-        String fitted = font.width(text) <= limit ? text
-                : font.plainSubstrByWidth(text, Math.max(0, limit - font.width("…"))) + "…";
-        drawText(graphics, fitted, x, y, color, size);
+    private void drawScrollbar(ExtendedGuiGraphics modern) {
+        int viewport = GRID_BOTTOM - GRID_TOP;
+        int rows = (worldEntries().size() + COLS - 1) / COLS;
+        int content = Math.max(viewport, rows * (CARD_H + GAP) - GAP);
+        int thumb = Math.max(28, viewport * viewport / content);
+        int top = GRID_TOP + (int) Math.round(scrollAmount / Math.max(1, maxScroll()) * (viewport - thumb));
+        modern.setColor(0x806D817D);
+        modern.fillRoundRect(756, top, 760, top + thumb, 1);
+    }
+
+    private void drawCheck(GuiGraphics graphics, int x, int y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y + 6.0F, 0);
+        graphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(45));
+        graphics.fill(0, -1, 2, 4, 0xFF1B241F);
+        graphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90));
+        graphics.fill(0, -1, 8, 1, 0xFF1B241F);
+        graphics.pose().popPose();
+    }
+
+    private int cardLeft(int index) {
+        return GRID_LEFT + (index % COLS) * (CARD_W + GAP);
+    }
+
+    private int cardTop(int index) {
+        return GRID_TOP + (index / COLS) * (CARD_H + GAP) - (int) scrollAmount;
+    }
+
+    private int gridWidth() {
+        return COLS * CARD_W + (COLS - 1) * GAP;
     }
 
     private void activate(int index) {
@@ -246,9 +298,21 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             }
             case CREATE -> minecraft.setScreen(new ProjectYCharacterCreationScreen(this));
             case BACK -> onClose();
-            case RENAME -> selected.editWorld();
-            case DELETE -> selected.deleteWorld();
-            case RECREATE -> selected.recreateWorld();
+            case RENAME -> {
+                if (selected != null) {
+                    selected.editWorld();
+                }
+            }
+            case DELETE -> {
+                if (selected != null) {
+                    selected.deleteWorld();
+                }
+            }
+            case RECREATE -> {
+                if (selected != null) {
+                    selected.recreateWorld();
+                }
+            }
         }
     }
 
@@ -265,17 +329,18 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             return true;
         }
         if (maxScroll() > 0 && inside(designMouseX, designMouseY,
-                LIST_LEFT + LIST_WIDTH - 10, LIST_TOP, LIST_LEFT + LIST_WIDTH + 4, LIST_BOTTOM)) {
+                748, GRID_TOP, 768, GRID_BOTTOM)) {
             draggingScroll = true;
             scrollToPointer(designMouseY);
             return true;
         }
-        WorldSelectionList.WorldListEntry customRow = worldEntryAt(designMouseX, designMouseY);
-        if (customRow != null) {
+        int card = cardAt(designMouseX, designMouseY);
+        if (card >= 0) {
+            var entries = worldEntries();
             focusActions = false;
-            worldList.setSelected(customRow);
+            worldList.setSelected(entries.get(card));
+            scrollCardIntoView(card);
             ProjectYUiSounds.click();
-            return true;
         }
         return true;
     }
@@ -283,8 +348,9 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (inside(toDesignX(mouseX), toDesignY(mouseY),
-                LIST_LEFT, LIST_TOP, LIST_LEFT + LIST_WIDTH, LIST_BOTTOM)) {
-            scrollAmount = Math.max(0, Math.min(maxScroll(), scrollAmount - delta * ROW_HEIGHT * 0.75));
+                GRID_LEFT, GRID_TOP, GRID_LEFT + gridWidth(), GRID_BOTTOM)) {
+            scrollAmount = Math.max(0, Math.min(maxScroll(),
+                    scrollAmount - delta * (CARD_H + GAP) * 0.65));
         }
         return true;
     }
@@ -304,55 +370,73 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     }
 
     private int maxScroll() {
-        return Math.max(0, worldEntries().size() * ROW_HEIGHT + 8 - (LIST_BOTTOM - LIST_TOP));
+        int rows = (worldEntries().size() + COLS - 1) / COLS;
+        int content = rows == 0 ? 0 : rows * (CARD_H + GAP) - GAP;
+        return Math.max(0, content - (GRID_BOTTOM - GRID_TOP));
     }
 
-    private java.util.List<WorldSelectionList.WorldListEntry> worldEntries() {
-        return worldList == null ? java.util.List.of() : worldList.children().stream()
-                .filter(WorldSelectionList.WorldListEntry.class::isInstance)
-                .map(WorldSelectionList.WorldListEntry.class::cast).toList();
+    private List<WorldSelectionList.WorldListEntry> worldEntries() {
+        if (worldList == null) {
+            return List.of();
+        }
+        List<WorldSelectionList.WorldListEntry> entries = new ArrayList<>();
+        for (var entry : worldList.children()) {
+            if (entry instanceof WorldSelectionList.WorldListEntry world) {
+                entries.add(world);
+            }
+        }
+        return entries;
     }
 
     private void scrollToPointer(double y) {
-        int viewport = LIST_BOTTOM - LIST_TOP;
-        int content = worldEntries().size() * ROW_HEIGHT + 8;
-        int thumb = Math.max(24, viewport * viewport / Math.max(1, content));
+        int viewport = GRID_BOTTOM - GRID_TOP;
+        int rows = (worldEntries().size() + COLS - 1) / COLS;
+        int content = Math.max(1, rows * (CARD_H + GAP) - GAP);
+        int thumb = Math.max(28, viewport * viewport / content);
         scrollAmount = Math.max(0, Math.min(maxScroll(),
-                (y - LIST_TOP - thumb / 2.0) / Math.max(1, viewport - thumb) * maxScroll()));
+                (y - GRID_TOP - thumb / 2.0) / Math.max(1, viewport - thumb) * maxScroll()));
     }
 
-    private void selectNextWorld(int direction) {
+    private void scrollCardIntoView(int index) {
+        int top = (index / COLS) * (CARD_H + GAP);
+        int bottom = top + CARD_H;
+        int view = GRID_BOTTOM - GRID_TOP;
+        if (top < scrollAmount) {
+            scrollAmount = top;
+        } else if (bottom > scrollAmount + view) {
+            scrollAmount = bottom - view;
+        }
+        scrollAmount = Math.max(0, Math.min(maxScroll(), scrollAmount));
+    }
+
+    private void moveSelection(int delta) {
         var entries = worldEntries();
-        if (entries.isEmpty()) {
+        if (entries.isEmpty() || worldList == null) {
             return;
         }
         int current = entries.indexOf(worldList.getSelectedOpt().orElse(null));
-        int next = current < 0 ? direction > 0 ? 0 : entries.size() - 1
-                : Math.max(0, Math.min(entries.size() - 1, current + direction));
+        int next = current < 0 ? 0 : Math.max(0, Math.min(entries.size() - 1, current + delta));
         worldList.setSelected(entries.get(next));
-        int top = LIST_TOP + 8 + next * ROW_HEIGHT;
-        if (top - scrollAmount < LIST_TOP) {
-            scrollAmount = top - LIST_TOP;
-        } else if (top + ROW_HEIGHT - scrollAmount > LIST_BOTTOM) {
-            scrollAmount = top + ROW_HEIGHT - LIST_BOTTOM;
-        }
-        scrollAmount = Math.max(0, Math.min(maxScroll(), scrollAmount));
+        scrollCardIntoView(next);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_TAB) {
             int direction = hasShiftDown() ? -1 : 1;
-            int next = nextFocusable(focusedButton, direction);
-            if (focusActions && (direction > 0 ? next <= focusedButton : next >= focusedButton)) {
-                focusActions = false;
-                if (!hasSelectedWorld()) {
-                    selectNextWorld(1);
-                }
-            } else {
-                focusedButton = focusActions ? next
-                        : hasShiftDown() ? nextFocusable(0, -1) : hasSelectedWorld() ? 0 : 1;
+            if (!focusActions) {
                 focusActions = true;
+                focusedButton = direction > 0
+                        ? (hasSelectedWorld() ? indexOf(ButtonAction.JOIN) : indexOf(ButtonAction.CREATE))
+                        : nextFocusable(0, -1);
+            } else {
+                int next = nextFocusable(focusedButton, direction);
+                boolean wrapped = direction > 0 ? next <= focusedButton : next >= focusedButton;
+                if (wrapped) {
+                    focusActions = false;
+                } else {
+                    focusedButton = next;
+                }
             }
             return true;
         }
@@ -360,25 +444,25 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             onClose();
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_DOWN || keyCode == GLFW.GLFW_KEY_RIGHT) {
+        if (keyCode == GLFW.GLFW_KEY_RIGHT || keyCode == GLFW.GLFW_KEY_DOWN) {
             if (focusActions) {
                 focusedButton = nextFocusable(focusedButton, 1);
             } else {
-                selectNextWorld(1);
+                moveSelection(keyCode == GLFW.GLFW_KEY_DOWN ? COLS : 1);
             }
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_LEFT) {
+        if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_UP) {
             if (focusActions) {
                 focusedButton = nextFocusable(focusedButton, -1);
             } else {
-                selectNextWorld(-1);
+                moveSelection(keyCode == GLFW.GLFW_KEY_UP ? -COLS : -1);
             }
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
                 || keyCode == GLFW.GLFW_KEY_SPACE) {
-            activate(focusActions ? focusedButton : 0);
+            activate(focusActions ? focusedButton : indexOf(ButtonAction.JOIN));
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -395,10 +479,17 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     @Override
     public void removed() {
-        // worldList is the same instance owned by SelectWorldScreen. Let the
-        // parent close its favicon textures once; closing entries here first
-        // would make the parent hit "Icon already closed" on the same list.
         super.removed();
+    }
+
+    private void ensureSelection() {
+        if (worldList == null || worldList.getSelectedOpt().isPresent()) {
+            return;
+        }
+        var entries = worldEntries();
+        if (!entries.isEmpty()) {
+            worldList.setSelected(entries.get(0));
+        }
     }
 
     private boolean isEnabled(int index) {
@@ -417,31 +508,43 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
                 .map(WorldSelectionList.WorldListEntry::getLevelName).orElse(null);
     }
 
-    private WorldSelectionList.WorldListEntry worldEntryAt(double mouseX, double mouseY) {
-        if (worldList == null || mouseY < LIST_TOP || mouseY >= LIST_BOTTOM) {
-            return null;
+    private int cardAt(double mouseX, double mouseY) {
+        if (worldList == null || mouseY < GRID_TOP || mouseY >= GRID_BOTTOM) {
+            return -1;
         }
-        int rowIndex = 0;
-        for (var entry : worldList.children()) {
-            if (entry instanceof WorldSelectionList.WorldListEntry world) {
-                int top = rowTop(rowIndex++);
-                if (inside(mouseX, mouseY, LIST_LEFT, top,
-                        LIST_LEFT + LIST_WIDTH - 12, top + ROW_HEIGHT - 8)) {
-                    return world;
-                }
+        var entries = worldEntries();
+        for (int index = 0; index < entries.size(); index++) {
+            int top = cardTop(index);
+            if (top + CARD_H <= GRID_TOP || top >= GRID_BOTTOM) {
+                continue;
+            }
+            if (inside(mouseX, mouseY, cardLeft(index), top, cardLeft(index) + CARD_W, top + CARD_H)) {
+                return index;
             }
         }
-        return null;
+        return -1;
     }
 
     private int buttonAt(double mouseX, double mouseY) {
         for (int index = 0; index < BUTTONS.length; index++) {
+            if (!isEnabled(index)) {
+                continue;
+            }
             ButtonSpec button = BUTTONS[index];
             if (inside(mouseX, mouseY, button.left(), button.top(), button.right(), button.bottom())) {
                 return index;
             }
         }
         return -1;
+    }
+
+    private int indexOf(ButtonAction action) {
+        for (int index = 0; index < BUTTONS.length; index++) {
+            if (BUTTONS[index].action() == action) {
+                return index;
+            }
+        }
+        return 0;
     }
 
     private int nextFocusable(int current, int direction) {
@@ -469,8 +572,65 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         return (mouseY - originY) / layoutScale;
     }
 
+    private void scissorDesign(GuiGraphics graphics, int left, int top, int right, int bottom) {
+        graphics.enableScissor(
+                (int) Math.floor(originX + left * layoutScale),
+                (int) Math.floor(originY + top * layoutScale),
+                (int) Math.ceil(originX + right * layoutScale),
+                (int) Math.ceil(originY + bottom * layoutScale));
+    }
+
     private static boolean inside(double x, double y, int left, int top, int right, int bottom) {
         return x >= left && x < right && y >= top && y < bottom;
+    }
+
+    private void drawCentered(GuiGraphics graphics, String text, int centerX, int y, int color, int size) {
+        drawText(graphics, text, centerX - textWidth(text, size) / 2, y, color, size);
+    }
+
+    private void drawFittedText(GuiGraphics graphics, String text, int x, int y, int maxWidth,
+                                int color, int size) {
+        int limit = Math.round(maxWidth * 9.0F / size);
+        String fitted = font.width(text) <= limit ? text
+                : font.plainSubstrByWidth(text, Math.max(0, limit - font.width("…"))) + "…";
+        drawText(graphics, fitted, x, y, color, size);
+    }
+
+    private void drawWrapped(GuiGraphics graphics, String text, int x, int y, int maxWidth,
+                             int color, int size, int maxLines) {
+        int limit = Math.max(1, Math.round(maxWidth * 9.0F / size));
+        List<String> lines = new ArrayList<>();
+        String current = "";
+        for (String word : text.split(" ")) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            String candidate = current.isEmpty() ? word : current + " " + word;
+            if (font.width(candidate) <= limit) {
+                current = candidate;
+                continue;
+            }
+            if (!current.isEmpty()) {
+                lines.add(current);
+            }
+            current = word;
+            if (lines.size() == maxLines) {
+                break;
+            }
+        }
+        if (lines.size() < maxLines && !current.isEmpty()) {
+            lines.add(current);
+        }
+        if (lines.isEmpty()) {
+            lines.add(text);
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (font.width(line) > limit) {
+                line = font.plainSubstrByWidth(line, Math.max(0, limit - font.width("…"))) + "…";
+            }
+            drawText(graphics, line, x, y + i * (size + 2), color, size);
+        }
     }
 
     private void drawText(GuiGraphics graphics, String text, int x, int y, int color, int size) {
@@ -479,6 +639,10 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         graphics.pose().scale(scale, scale, 1.0F);
         graphics.drawString(font, Component.literal(text), Math.round(x / scale), Math.round(y / scale), color, false);
         graphics.pose().popPose();
+    }
+
+    private int textWidth(String text, int size) {
+        return Math.round(font.width(text) * (size / 9.0F));
     }
 
     private record ButtonSpec(String label, String hint, int left, int top, int width, int height,

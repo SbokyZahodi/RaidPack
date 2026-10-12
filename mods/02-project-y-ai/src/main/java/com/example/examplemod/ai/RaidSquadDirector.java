@@ -212,10 +212,15 @@ public final class RaidSquadDirector {
     private static AutoGunOperator spawnMember(ServerLevel level, ServerPlayer owner, Role role,
                                                BlockPos position, String squadId,
                                                String entityTag, String taskId) {
-        // Rank is rolled per member: the loadout (weapon + armor) matches it.
-        SquadRank rank = SquadRank.roll(level.random, role.minRank());
-        AutoGunOperator member = AutoGunOperator.create(level, rank.templateId());
+        String loadout = SimulationBootstrap.questLoadout(level)
+                .orElseGet(() -> SquadRank.roll(level.random, role.minRank()).templateId());
+        SquadRank rank = SquadRank.forTemplate(loadout);
+        var faction = com.example.examplemod.simulation.api.Faction.BANDIT;
+        AutoGunOperator member = AutoGunOperator.create(level,
+                com.example.examplemod.ai.compat.tacznpcs.NpcFactions.template(loadout, faction));
         TaczSimulationAdapter.applyRaidHealth(member);
+        com.example.examplemod.simulation.api.FactionMembership.assign(member, faction);
+        member.getPersistentData().put(NpcSupplies.KEY, NpcSupplies.prepare(member, loadout, faction, level));
 
         member.moveTo(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D,
                 owner.getYRot(), 0.0F);

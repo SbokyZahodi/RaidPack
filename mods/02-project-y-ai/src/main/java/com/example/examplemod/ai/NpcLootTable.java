@@ -1,7 +1,6 @@
 package com.example.examplemod.ai;
 
-import com.example.examplemod.ExampleMod;
-import com.example.examplemod.item.CashRoublesItem;
+import com.example.examplemod.discovery.api.RaidIntelEvent;
 import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.medical.MedicalContent;
 import com.tacz.guns.api.TimelessAPI;
@@ -14,21 +13,16 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Random loot packed into the corpse of a dead NPC instead of its gear.
+ * Starting supplies rolled once per NPC identity and eventually carried by its corpse.
  *
- * <p>Equipped items never drop: the corpse yields only cash, ammo for the
- * calibre the NPC was shooting, field medicine and, rarely, a stalker PDA.
+ * <p>Equipped items and cash never drop: the corpse yields ammo for the
+ * calibre the NPC was shooting, field medicine, trade loot and, rarely, a stalker PDA.
  * Every roll is independent, so an unlucky corpse may carry nothing at all.
- * Expected yield per NPC roughly covers the consumables spent taking it down
- * (ammo + medicine) plus a small surplus; tune the constants below, the
- * traders' prices in {@code ProjectYTradeCatalog} are the reference:
+ * Tune the constants below against the traders' prices in
+ * {@code ProjectYTradeCatalog}:
  * a 60-round 7.62x39 box costs 5 500 ₽, a medkit 3 000 ₽, a bandage 750 ₽.</p>
  */
 public final class NpcLootTable {
-    private static final double CASH_CHANCE = 0.85D;
-    private static final int CASH_MIN = 1_500;
-    private static final int CASH_MAX = 4_000;
-
     private static final double AMMO_CHANCE = 0.75D;
     private static final int AMMO_MIN = 12;
     private static final int AMMO_MAX = 40;
@@ -45,10 +39,6 @@ public final class NpcLootTable {
 
     /** Rolls every entry and places what dropped into free container slots. */
     public static void fill(net.minecraft.world.Container container, Mob member, ServerLevel level) {
-        if (level.random.nextDouble() < CASH_CHANCE) {
-            int value = CASH_MIN + level.random.nextInt(CASH_MAX - CASH_MIN + 1);
-            place(container, CashRoublesItem.create(value));
-        }
         if (level.random.nextDouble() < AMMO_CHANCE) {
             place(container, rollAmmo(member, level));
         }
@@ -56,7 +46,7 @@ public final class NpcLootTable {
             place(container, rollMeds(level));
         }
         if (level.random.nextDouble() < PDA_CHANCE) {
-            place(container, new ItemStack(ExampleMod.LOOT_PDA.get()));
+            place(container, RaidIntelEvent.createPda(level));
         }
         if (level.random.nextDouble() < TRADE_LOOT_CHANCE) {
             place(container, TradeLootContent.randomLoot(level.random));

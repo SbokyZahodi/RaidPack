@@ -13,8 +13,8 @@ import java.util.UUID;
 
 /**
  * Each server session owns its bridge; an ephemeral port prevents stale bridge reuse.
- * Backend is selected by PROJECT_Y_BUILDER_BACKEND: `opencode` (default, DeepSeek 4.1
- * Flash via the OpenCode CLI) or `codex` (local Codex CLI).
+ * Backend is selected by PROJECT_Y_BUILDER_BACKEND: `opencode` (default,
+ * configured OpenCode model) or `codex` (local Codex CLI).
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class BuilderBridge {
@@ -38,8 +38,10 @@ public final class BuilderBridge {
         copyResource(codex ? "/codex-bridge.mjs" : "/opencode-bridge.mjs", script);
         // Схема используется Codex (--output-schema); OpenCode валидирует план без неё.
         copyResource("/plan-schema.json", directory.resolve("plan-schema.json"));
+        for (String name : new String[]{"builder-plan.mjs", "builder-scene.mjs", "builder-preview.mjs", "builder-cycle.mjs", "builder-placement.mjs"})
+            copyResource("/" + name, directory.resolve(name));
         if (!codex) {
-            // Bridge-scoped конфиг: модель DeepSeek 4.1 Flash и запрет инструментов.
+            // Bridge-scoped конфиг; explicit --model in the bridge preserves the configured model.
             copyResource("/builder-opencode.json", directory.resolve("opencode.json"));
         }
         token = UUID.randomUUID().toString();
@@ -71,22 +73,31 @@ public final class BuilderBridge {
         }
     }
 
-    static String ask(String payload) {
+    static String ask(String payload, long budgetMs) {
+        long deadline = System.nanoTime() + Duration.ofMillis(budgetMs).toNanos();
         try {
             start();
             URI uri; String secret;
             synchronized (BuilderBridge.class) { uri = endpoint; secret = token; }
-            var request = HttpRequest.newBuilder(uri).timeout(Duration.ofMinutes(11))
+            long remaining = (deadline - System.nanoTime()) / 1_000_000;
+            if (remaining <= 0) throw new IllegalStateException("Лимит времени AI Builder исчерпан (5 минут)");
+            var request = HttpRequest.newBuilder(uri).timeout(Duration.ofMillis(remaining))
                     .header("Authorization", "Bearer " + secret).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
             var response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) throw new IllegalStateException(response.body());
             return response.body();
+        } catch (HttpTimeoutException error) {
+            throw new IllegalStateException("Лимит времени AI Builder исчерпан (5 минут); уменьшите задачу или выделение", error);
+        } catch (InterruptedException error) {
+            // Closing the HTTP request aborts the CLI in Node; its finally blocks clean temporary files.
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Работа отменена", error);
         } catch (Exception error) { throw new IllegalStateException(error.getMessage(), error); }
     }
 
     @SubscribeEvent
-    public static void stopping(ServerStoppingEvent event) { stop(); }
+    public static void stopping(ServerStoppingEvent event) { stop(); BuilderService.clearSession(); }
 
     private static synchronized void stop() {
         if (process != null) {

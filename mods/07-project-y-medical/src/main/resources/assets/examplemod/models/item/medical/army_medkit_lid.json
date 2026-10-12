@@ -1,0 +1,140 @@
+{
+  "textures": {
+    "case": "examplemod:item/army_medkit_case",
+    "lid": "examplemod:item/army_medkit_lid",
+    "metal": "examplemod:item/army_medkit_metal",
+    "particle": "examplemod:item/army_medkit_front",
+    "front": "examplemod:item/army_medkit_front"
+  },
+  "gui_light": "side",
+  "elements": [
+    {
+      "to": [
+        15,
+        16,
+        13
+      ],
+      "from": [
+        1,
+        13,
+        3
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lid"
+        },
+        "west": {
+          "texture": "#lid"
+        },
+        "up": {
+          "texture": "#lid"
+        },
+        "down": {
+          "texture": "#lid"
+        },
+        "east": {
+          "texture": "#lid"
+        },
+        "south": {
+          "texture": "#lid"
+        }
+      }
+    },
+    {
+      "to": [
+        6,
+        17.5,
+        8.75
+      ],
+      "from": [
+        4.5,
+        16,
+        7.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "to": [
+        11.5,
+        17.5,
+        8.75
+      ],
+      "from": [
+        10,
+        16,
+        7.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "to": [
+        11.5,
+        18.5,
+        9.25
+      ],
+      "from": [
+        4.5,
+        17.5,
+        6.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        }
+      }
+    }
+  ]
+}

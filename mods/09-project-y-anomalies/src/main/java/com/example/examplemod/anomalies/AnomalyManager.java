@@ -13,7 +13,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -21,7 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -39,7 +38,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Server-side anomaly simulation. Anomaly fields reuse Core regions with the
+ * Server-side anomaly simulation. Point placements use their own saved store;
+ * editor anomaly fields reuse Core regions with the
  * type {@code anomaly} (optionally {@code anomaly_<id>}); an
  * {@code anomaly_zone_<id>} region also exposes its whole footprint. The
  * manager scans levels on a fixed interval and drives each field through its
@@ -64,6 +64,15 @@ public final class AnomalyManager {
      * reads as agitated. Pure presentation pressure — no damage retuning.
      */
     private static volatile boolean blowoutSurge;
+    /**
+     * Ticks remaining in the post-blowout residue window: for about two
+     * minutes the sampled fields keep a faint glow bed while the world settles.
+     */
+    private static volatile int residueTicks;
+    /** Player reach for drifting field motes. */
+    private static final double MOTE_REACH = 40.0D;
+    /** Per-second mote cap so thick field clusters stay cheap. */
+    private static final int MOTES_PER_PASS = 8;
 
     private AnomalyManager() {
     }
@@ -74,6 +83,9 @@ public final class AnomalyManager {
             return;
         }
         tickCounter++;
+        if (residueTicks > 0) {
+            residueTicks--;
+        }
         if (!(event.level instanceof ServerLevel level)
                 || level.getGameTime() % SCAN_INTERVAL != 0) {
             return;
@@ -85,6 +97,7 @@ public final class AnomalyManager {
     public static void onServerStopped(ServerStoppedEvent event) {
         FIELD_STATES.clear();
         FIELD_LIGHTS.clear();
+        residueTicks = 0;
     }
 
     /** Short phase/timer label for the {@code anomaly phase} debug command. */
@@ -110,6 +123,11 @@ public final class AnomalyManager {
         return blowoutSurge ? SCAN_INTERVAL * 2 : SCAN_INTERVAL;
     }
 
+    /** Opens the roughly two-minute post-blowout field glow window. */
+    public static void setBlowoutResidue() {
+        residueTicks = 2 * 60 * 20;
+    }
+
     /**
      * Short warning burst played when a zone spawner brings a new field into
      * the world: sells the "anomaly migration" moment without being loud.
@@ -122,7 +140,8 @@ public final class AnomalyManager {
         String dimensionId = level.dimension().location().toString();
         Set<String> seen = new HashSet<>();
         Set<String> litSeen = new HashSet<>();
-        List<AnomalyInstance> instances = new ArrayList<>();
+        List<AnomalyInstance> instances = new ArrayList<>(
+                AnomalyPlacementStore.get(level).inDimension(dimensionId));
         List<ZoneRegion> zones = new ArrayList<>();
         for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
             if (!region.dimensionId().equals(dimensionId)) {
@@ -146,6 +165,7 @@ public final class AnomalyManager {
         // fields (not in the region store), simulated exactly like authored
         // anomalies and re-rolled in full after every blowout.
         instances.addAll(AnomalyZoneSpawner.ensureRaidPopulation(level));
+        ambientMotes(level, instances);
         Map<UUID, EnumMap<InfectionType, Integer>> exposures = new HashMap<>();
         for (ZoneRegion zone : zones) {
             AnomalyType type = AnomalyZoneSpawner.zoneAnomalyType(zone.type());
@@ -186,7 +206,8 @@ public final class AnomalyManager {
                 }
             }
             List<LivingEntity> occupants = occupants(level, instance, dimensionId);
-            registerExposure(instance, occupants, exposures);
+            // Individual anomalies deal impact damage and motion effects only.
+            // Persistent contamination comes from authored anomaly-zone footprints.
             applyPressure(level, instance, occupants);
             if (type.isAura()) {
                 tickAura(level, instance, state, occupants);
@@ -225,13 +246,56 @@ public final class AnomalyManager {
         }
     }
 
+    /**
+     * Slow drifting dust and spores above anomaly fields near a player; after
+     * a blowout the same sampler adds a faint glowing residue for a couple of
+     * minutes, so the dead lands read as "успокаивающийся" instead of instant.
+     */
+    private static void ambientMotes(ServerLevel level, List<AnomalyInstance> instances) {
+        if ((level.getGameTime() % 20L) != 0L || instances.isEmpty()) {
+            return;
+        }
+        boolean residue = residueTicks > 0;
+        int spawned = 0;
+        for (Player player : level.players()) {
+            AABB reach = player.getBoundingBox().inflate(MOTE_REACH);
+            for (AnomalyInstance instance : instances) {
+                if (spawned >= MOTES_PER_PASS) {
+                    return;
+                }
+                if (!instance.bounds().intersects(reach)) {
+                    continue;
+                }
+                var region = instance.region();
+                double x = region.min().getX() + level.random.nextDouble() * region.sizeX();
+                double y = region.min().getY() + level.random.nextDouble() * region.sizeY();
+                double z = region.min().getZ() + level.random.nextDouble() * region.sizeZ();
+                spawnMote(level, instance.type(), x, y, z);
+                if (residue && level.random.nextInt(3) == 0) {
+                    burst(level, AnomalyParticles.GLOW, x, y, z, 1, 0.4D, 0.4D, 0.4D, 0.02D);
+                }
+                spawned++;
+            }
+        }
+    }
+
+    private static void spawnMote(ServerLevel level, AnomalyType type, double x, double y, double z) {
+        String particle = switch (type) {
+            case KISSEL -> AnomalyParticles.TOXIC;
+            case STEAM -> AnomalyParticles.STEAM;
+            case LIGHTER -> level.random.nextBoolean() ? AnomalyParticles.DUST : AnomalyParticles.FLAME;
+            default -> AnomalyParticles.DUST;
+        };
+        burst(level, particle, x, y, z, 1, 0.3D, 0.3D, 0.3D, 0.02D);
+    }
+
     private static List<LivingEntity> occupants(ServerLevel level, AnomalyInstance instance, String dimensionId) {
         List<LivingEntity> found = level.getEntitiesOfClass(
-                LivingEntity.class, instance.bounds().inflate(0.5D),
+                LivingEntity.class, instance.bounds().inflate(0.5D, AnomalyGround.SEARCH + 3.0D, 0.5D),
                 entity -> entity.isAlive() && !entity.isSpectator());
         List<LivingEntity> inside = new ArrayList<>(found.size());
         for (LivingEntity entity : found) {
-            if (instance.region().contains(dimensionId, entity.blockPosition())) {
+            if (AnomalyGround.touches(instance, level, entity.getBoundingBox())) {
                 inside.add(entity);
             }
         }
@@ -284,7 +348,8 @@ public final class AnomalyManager {
                                          AnomalyInstance instance, double heightAboveGround,
                                          int lightLevel) {
         BlockPos pos = BlockPos.containing(instance.center().x,
-                instance.region().min().getY() + heightAboveGround, instance.center().z);
+                AnomalyGround.surface(level, instance.center().x, instance.center().z,
+                        instance.region().min().getY()) + heightAboveGround, instance.center().z);
         FIELD_LIGHTS.remove(key);
         if (pos.getY() < level.getMinBuildHeight() + 1 || pos.getY() >= level.getMaxBuildHeight()) {
             return;
@@ -341,6 +406,13 @@ public final class AnomalyManager {
                 for (LivingEntity entity : occupants) {
                     entity.addEffect(new MobEffectInstance(
                             MobEffects.MOVEMENT_SLOWDOWN, 80, 2, true, false));
+                    entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 1, true, false));
+                }
+            }
+            case STEAM -> {
+                for (LivingEntity entity : occupants) {
+                    // The client's pale condensation veil replaces vanilla black blindness fog.
+                    entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0, true, false));
                 }
             }
             case CAROUSEL -> {
@@ -354,10 +426,10 @@ public final class AnomalyManager {
                         // Gentle orbit so the player CAN walk in; suction does the dragging.
                         double suck = type.pullStrength() * Math.min(1.0D, dist / 2.0D);
                         double spin = 0.12D + 0.15D * (1.0D - Math.min(1.0D, dist / 3.0D));
-                        applyMotion(entity, inward.scale(suck).add(swirl.scale(spin))
+                        applyBoundedMotion(entity, inward.scale(suck).add(swirl.scale(spin))
                                 .add(0.0D, type.liftSpeed() * 0.5D, 0.0D));
                     } else {
-                        applyMotion(entity, new Vec3(0.0D, 0.12D, 0.0D));
+                        applyBoundedMotion(entity, new Vec3(0.0D, 0.06D, 0.0D));
                     }
                 }
             }
@@ -366,7 +438,8 @@ public final class AnomalyManager {
                     Vec3 pull = instance.center().subtract(entity.position());
                     Vec3 horizontal = new Vec3(pull.x, 0.0D, pull.z);
                     if (horizontal.lengthSqr() > 0.25D) {
-                        applyMotion(entity, horizontal.normalize().scale(type.pullStrength()));
+                        applyBoundedMotion(entity, horizontal.normalize().scale(type.pullStrength())
+                                .add(0.0D, -0.18D, 0.0D));
                     }
                 }
             }
@@ -379,17 +452,14 @@ public final class AnomalyManager {
     private static void tickAura(ServerLevel level, AnomalyInstance instance,
                                  AnomalyFieldState state, List<LivingEntity> occupants) {
         if (occupants.isEmpty()) {
-            if (state.phase() != AnomalyFieldState.Phase.IDLE) {
-                state.disarm();
-            }
+            state.tickDown(cooldownStep());
             return;
         }
         if (state.timerTicks() <= 0) {
             discharge(level, instance, occupants);
             state.settle(instance.type().cooldownTicks());
-        } else {
-            state.tickDown(cooldownStep());
         }
+        state.tickDown(cooldownStep());
     }
 
     /** Trap fields: strike on the first occupied scan, then cool down. */
@@ -397,7 +467,7 @@ public final class AnomalyManager {
                                  AnomalyFieldState state, List<LivingEntity> occupants) {
         // Electra strikes on any touch; other traps use their inner zone.
         List<LivingEntity> victims = instance.type() == AnomalyType.ELECTRA
-                ? occupants : victims(instance, occupants);
+                ? occupants : victims(level, instance, occupants);
         switch (state.phase()) {
             case IDLE -> {
                 if (!victims.isEmpty()) {
@@ -414,26 +484,23 @@ public final class AnomalyManager {
     }
 
     /** Victims able to arm the trap: inner zone (and on ground for trampoline). */
-    private static List<LivingEntity> victims(AnomalyInstance instance, List<LivingEntity> occupants) {
+    private static List<LivingEntity> victims(ServerLevel level, AnomalyInstance instance, List<LivingEntity> occupants) {
         AnomalyType type = instance.type();
-        double innerRadius = innerRadius(instance);
         Vec3 center = instance.center();
         List<LivingEntity> victims = new ArrayList<>(occupants.size());
         for (LivingEntity entity : occupants) {
-            if (type == AnomalyType.TRAMPOLINE && !entity.onGround()) {
+            if (type == AnomalyType.TRAMPOLINE && !grounded(level, instance, entity)) {
                 continue;
             }
-            double dx = entity.getX() - center.x;
-            double dz = entity.getZ() - center.z;
-            if (dx * dx + dz * dz <= innerRadius * innerRadius) {
+            double x = Math.max(entity.getBoundingBox().minX, Math.min(entity.getBoundingBox().maxX, center.x));
+            double z = Math.max(entity.getBoundingBox().minZ, Math.min(entity.getBoundingBox().maxZ, center.z));
+            double radius = type == AnomalyType.FUNNEL ? 0.55D : 0.9D;
+            if (AnomalyContact.horizontal(x, z, center.x, center.z,
+                    instance.region().sizeX() * 0.5D, instance.region().sizeZ() * 0.5D, radius)) {
                 victims.add(entity);
             }
         }
         return victims;
-    }
-
-    private static double innerRadius(AnomalyInstance instance) {
-        return Math.max(1.5D, instance.horizontalSize() * 0.6D);
     }
 
     private static void discharge(ServerLevel level, AnomalyInstance instance, List<LivingEntity> victims) {
@@ -445,7 +512,8 @@ public final class AnomalyManager {
                     damage(level, victim, falloffDamage(instance, victim));
                     // Electric shock: brief muscle spasm (slow) + sharp shove away from the strike.
                     victim.addEffect(new MobEffectInstance(
-                            MobEffects.MOVEMENT_SLOWDOWN, 40, 1, true, false));
+                            MobEffects.MOVEMENT_SLOWDOWN, 35, 4, true, false));
+                    victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 2, true, false));
                     Vec3 away = victim.position().subtract(instance.center());
                     Vec3 horizontal = new Vec3(away.x, 0.0D, away.z);
                     if (horizontal.lengthSqr() < 0.01D) {
@@ -454,7 +522,7 @@ public final class AnomalyManager {
                     }
                     applyMotion(victim, horizontal.normalize().scale(0.35D).add(0.0D, 0.28D, 0.0D));
                     if (sent < 5) {
-                        broadcastTrigger(level, instance, victim.position(), false);
+                        broadcastTrigger(level, instance, victim.position(), false, sent == 0);
                         sent++;
                     }
                 }
@@ -462,24 +530,28 @@ public final class AnomalyManager {
                 if (victims.isEmpty()) {
                     broadcastTrigger(level, instance, anchor, false);
                 }
-                // Vanilla thunder body under the reference hit sound: sells the strike range.
-                level.playSound(null, anchor.x, anchor.y, anchor.z,
-                        SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.AMBIENT,
-                        0.5F, 1.5F + level.random.nextFloat() * 0.3F);
             }
-            case KISSEL, STEAM -> {
+            case KISSEL -> {
                 for (LivingEntity victim : victims) {
                     damage(level, victim, falloffDamage(instance, victim));
+                    victim.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0, true, false));
                 }
                 Vec3 anchor = victims.isEmpty() ? instance.center() : victims.get(0).position();
                 broadcastTrigger(level, instance, anchor, false);
+            }
+            case STEAM -> {
+                for (LivingEntity victim : victims) {
+                    damage(level, victim, falloffDamage(instance, victim));
+                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 0, true, false));
+                }
+                broadcastTrigger(level, instance, victims.get(0).position(), false);
             }
             case LIGHTER -> {
                 // Burner eruption: impact damage plus a long burn. No launch —
                 // zharka kills with heat, not with a trampoline throw.
                 for (LivingEntity victim : victims) {
                     damage(level, victim, falloffDamage(instance, victim));
-                    victim.setSecondsOnFire(6);
+                    victim.setSecondsOnFire(8);
                 }
                 Vec3 anchor = victims.isEmpty() ? instance.center() : victims.get(0).position();
                 broadcastTrigger(level, instance, anchor, false);
@@ -493,7 +565,7 @@ public final class AnomalyManager {
                             : new Vec3(1.0D, 0.0D, 0.0D);
                     // Torn off the ground along the spin: fall damage lands the rest.
                     victim.fallDistance = 0.0F;
-                    applyMotion(victim, swirl.scale(0.9D).add(0.0D, 1.0D, 0.0D));
+                    applyMotion(victim, swirl.scale(1.1D).add(0.0D, 0.65D, 0.0D));
                     victim.addEffect(new MobEffectInstance(
                             MobEffects.CONFUSION, 60, 0, true, false));
                     damage(level, victim, falloffDamage(instance, victim));
@@ -503,7 +575,7 @@ public final class AnomalyManager {
             case TRAMPOLINE -> {
                 List<LivingEntity> grounded = new ArrayList<>();
                 for (LivingEntity victim : victims) {
-                    if (victim.onGround()) {
+                    if (grounded(level, instance, victim)) {
                         victim.fallDistance = 0.0F;
                         applyMotion(victim, new Vec3(0.0D, type.liftSpeed(), 0.0D));
                         damage(level, victim, falloffDamage(instance, victim));
@@ -515,46 +587,78 @@ public final class AnomalyManager {
             }
             case FUNNEL -> {
                 for (LivingEntity victim : victims) {
-                    applyMotion(victim, new Vec3(0.0D, type.liftSpeed(), 0.0D));
+                    // Implosion crushes downwards; the trampoline owns vertical launches.
+                    Vec3 current = victim.getDeltaMovement();
+                    setMotion(victim, new Vec3(current.x * 0.15D, -0.7D, current.z * 0.15D));
+                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 45, 3, true, false));
+                    victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1, true, false));
                     damage(level, victim, falloffDamage(instance, victim));
                 }
                 broadcastTrigger(level, instance, instance.center(), false);
             }
             case BLACKHOLE -> {
                 for (LivingEntity victim : victims) {
-                    teleportInsideField(level, instance, victim);
                     damage(level, victim, falloffDamage(instance, victim));
-                    broadcastTrigger(level, instance, victim.position(), false);
+                    teleportOutsideField(level, instance, victim);
+                    victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0, true, false));
+                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1, true, false));
                 }
-                if (victims.isEmpty()) {
-                    broadcastTrigger(level, instance, instance.center(), false);
-                }
+                broadcastTrigger(level, instance, instance.center(), false);
             }
         }
     }
 
-    /** Discharge damage fades to half at the field edge. */
-    private static float falloffDamage(AnomalyInstance instance, LivingEntity victim) {        Vec3 center = instance.center();
+    /** Discharge damage fades to 65% at the actual elliptical field edge. */
+    private static float falloffDamage(AnomalyInstance instance, LivingEntity victim) {
+        Vec3 center = instance.center();
         double dx = victim.getX() - center.x;
         double dz = victim.getZ() - center.z;
-        double range = Math.max(1.0D, instance.horizontalSize());
-        double factor = 1.0D - 0.5D * Math.min(1.0D, Math.sqrt(dx * dx + dz * dz) / range);
+        double rx = Math.max(0.5D, instance.region().sizeX() * 0.5D);
+        double rz = Math.max(0.5D, instance.region().sizeZ() * 0.5D);
+        double factor = 1.0D - 0.35D * Math.min(1.0D, Math.sqrt(dx * dx / (rx * rx) + dz * dz / (rz * rz)));
         return Math.max(1.0F, (float) (instance.type().damage() * factor));
     }
 
-    private static void teleportInsideField(ServerLevel level, AnomalyInstance instance, LivingEntity entity) {
-        ZoneRegion region = instance.region();
-        int x = region.min().getX() + level.random.nextInt(Math.max(1, region.sizeX()));
-        int z = region.min().getZ() + level.random.nextInt(Math.max(1, region.sizeZ()));
-        int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        int y = Math.max(region.min().getY(), Math.min(surfaceY, region.max().getY()));
-        entity.teleportTo(x + 0.5D, y, z + 0.5D);
-        entity.fallDistance = 0.0F;
+    private static void teleportOutsideField(ServerLevel level, AnomalyInstance instance, LivingEntity entity) {
+        for (int attempt = 0; attempt < 12; attempt++) {
+            double angle = level.random.nextDouble() * Math.PI * 2.0D;
+            double x = instance.center().x + Math.cos(angle) * (instance.region().sizeX() * 0.5D + 2.0D);
+            double z = instance.center().z + Math.sin(angle) * (instance.region().sizeZ() * 0.5D + 2.0D);
+            BlockPos pos = BlockPos.containing(x, entity.getY(), z);
+            if (!level.hasChunkAt(pos) || !level.getWorldBorder().isWithinBounds(pos)) continue;
+            double y = AnomalyGround.surface(level, x, z, instance.region().min().getY());
+            BlockPos support = BlockPos.containing(x, y - 0.01D, z);
+            if (level.getBlockState(support).getCollisionShape(level, support).isEmpty()
+                    || !level.getFluidState(support).isEmpty()) continue;
+            Vec3 target = new Vec3(x, y + 0.02D, z);
+            if (!level.noCollision(entity, entity.getBoundingBox().move(target.subtract(entity.position())))) continue;
+            entity.teleportTo(target.x, target.y, target.z);
+            entity.fallDistance = 0.0F;
+            setMotion(entity, Vec3.ZERO);
+            return;
+        }
     }
 
     private static void applyMotion(LivingEntity entity, Vec3 motion) {
         Vec3 current = entity.getDeltaMovement();
-        entity.setDeltaMovement(current.add(motion));
+        setMotion(entity, current.add(motion));
+    }
+
+    private static boolean grounded(ServerLevel level, AnomalyInstance field, LivingEntity entity) {
+        if (entity.onGround()) return true;
+        double surface = AnomalyGround.surface(level, entity.getX(), entity.getZ(), field.region().min().getY());
+        return Math.abs(entity.getY() - surface) <= 0.12D && entity.getDeltaMovement().y <= 0.1D;
+    }
+
+    private static void applyBoundedMotion(LivingEntity entity, Vec3 acceleration) {
+        Vec3 next = entity.getDeltaMovement().add(acceleration);
+        double speed = Math.sqrt(next.x * next.x + next.z * next.z);
+        double scale = speed > 0.85D ? 0.85D / speed : 1.0D;
+        setMotion(entity, new Vec3(next.x * scale, Math.max(-0.65D, Math.min(0.3D, next.y)), next.z * scale));
+    }
+
+    private static void setMotion(LivingEntity entity, Vec3 motion) {
+        entity.setDeltaMovement(motion);
         entity.hasImpulse = true;
         if (entity instanceof ServerPlayer player) {
             player.connection.send(new ClientboundSetEntityMotionPacket(player));
@@ -566,8 +670,9 @@ public final class AnomalyManager {
     }
 
     private static void playAmbientSound(ServerLevel level, AnomalyInstance instance) {
-        long phase = Math.abs(instance.region().id().hashCode());
-        if ((level.getGameTime() + phase) % instance.type().ambientIntervalTicks() != 0) {
+        int period = Math.max(1, (instance.type().ambientIntervalTicks() + SCAN_INTERVAL - 1) / SCAN_INTERVAL);
+        int phase = Math.floorMod(instance.region().id().hashCode(), period);
+        if ((level.getGameTime() / SCAN_INTERVAL + phase) % period != 0) {
             return;
         }
         SoundEvent sound = sound(instance.type().ambientSoundId());
@@ -575,16 +680,26 @@ public final class AnomalyManager {
             return;
         }
         Vec3 center = instance.center();
+        double groundY = AnomalyGround.surface(level, center.x, center.z, instance.region().min().getY());
         // Volumes above one stretch the default 16-block audible radius.
         float volume = Math.max(0.9F, Math.min(instance.horizontalSize() / 16.0F, 4.0F));
-        float pitch = 0.9F + level.random.nextFloat() * 0.2F;
-        level.playSound(null, center.x, center.y, center.z,
+        float pitch = 0.98F + level.random.nextFloat() * 0.04F;
+        level.playSound(null, center.x, groundY + 0.5D, center.z,
                 sound, SoundSource.AMBIENT, volume, pitch);
     }
 
     private static void broadcastTrigger(ServerLevel level, AnomalyInstance instance, Vec3 position, boolean windup) {
+        broadcastTrigger(level, instance, position, windup, true);
+    }
+
+    private static void broadcastTrigger(ServerLevel level, AnomalyInstance instance, Vec3 position,
+                                         boolean windup, boolean playAudio) {
         SoundEvent sound = sound(windup ? instance.type().ambientSoundId() : instance.type().hitSoundId());
         Vec3 center = instance.center();
+        if (position.equals(center)) {
+            position = new Vec3(center.x, AnomalyGround.surface(level, center.x, center.z,
+                    instance.region().min().getY()) + 0.05D, center.z);
+        }
         for (Player player : level.players()) {
             double distanceSqr = player.distanceToSqr(center.x, center.y, center.z);
             if (distanceSqr > TRIGGER_BROADCAST_RANGE_SQR) {
@@ -593,9 +708,9 @@ public final class AnomalyManager {
             ModNetworking.sendToPlayer((ServerPlayer) player,
                     new AnomalyTriggerPacket(instance.type().id(), position.x, position.y, position.z, windup));
         }
-        if (sound != null) {
+        if (sound != null && playAudio) {
             float volume = windup ? 0.7F : 1.2F;
-            float pitch = windup ? 1.25F : 1.0F;
+            float pitch = 0.98F + level.random.nextFloat() * 0.04F;
             level.playSound(null, position.x, position.y, position.z,
                     sound, SoundSource.AMBIENT, volume, pitch);
         }
@@ -618,8 +733,9 @@ public final class AnomalyManager {
                     burst(level, AnomalyParticles.DUST, x, y, z, windup ? 8 : 24, 0.8D, 0.4D, 0.8D, 0.1D);
             case TRAMPOLINE ->
                     burst(level, AnomalyParticles.DUST, x, y, z, windup ? 6 : 20, 1.0D, 0.3D, 1.0D, 0.08D);
-            case STEAM ->
-                    burst(level, AnomalyParticles.STEAM, x, y, z, windup ? 8 : 30, 1.0D, 1.0D, 1.0D, 0.04D);
+            case STEAM -> {
+                // The trigger packet drives a smooth procedural pressure jet; no smoke sprites.
+            }
             case FUNNEL -> {
                 if (windup) {
                     burst(level, AnomalyParticles.GLOW, x, y, z, 6, 0.8D, 0.8D, 0.8D, 0.05D);
@@ -650,7 +766,7 @@ public final class AnomalyManager {
             case BLACKHOLE ->
                     burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 10 : 30, 1.0D, 1.0D, 1.0D, 0.2D);
         }
-        if (!windup) {
+        if (!windup && instance.type() != AnomalyType.STEAM) {
             burst(level, AnomalyParticles.DUST, x, position.y + 0.3D, z, 8, 1.4D, 0.5D, 1.4D, 0.06D);
         }
     }

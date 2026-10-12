@@ -3,7 +3,7 @@ ragdollLifetime = 800
 maxRagdolls = 48
 maxRagdollsPerPlayer = 3
 enableRagdolls = true
-enablePlayerRagdolls = false
+enablePlayerRagdolls = true
 enableMobRagdolls = true
 entityDenylist = [
     "tacznpcs:npc",
