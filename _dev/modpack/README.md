@@ -9,6 +9,13 @@
 - `overrides/resourcepacks/` — проектные resource packs;
 - `overrides/tacz/` — дополнительные TaCZ gun packs, которые копируются в
   `minecraft/tacz/`;
+- `overrides/tacz/00_project_y_ammo_boxes.zip` — текстуры иконок патронов
+  в слот (тот же namespace `tacz`, перекрывает дефолтные ассеты);
+- `overrides/tacz/01_project_y_ammo_stack.zip` — data-оверрайд:
+  `stack_size: 300` для всех обычных калибров (тяжёлые 40mm и rpg_rocket
+  не трогаются). TaCZ читает паки из `minecraft/tacz/` по алфавиту и
+  побеждает первый совпавший файл, поэтому пак обязан сортироваться
+  раньше `tacz_default_gun` — не переименовывать;
 - `overrides/shaderpacks/` — выбранные shader packs или их manifest;
 - `catalog/` — список модов, версии, назначение и обязательность.
 
