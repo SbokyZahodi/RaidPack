@@ -28,7 +28,7 @@ public record SaveZoneObjectPacket(String objectKind, String id, String type, St
     public static void encode(SaveZoneObjectPacket packet, FriendlyByteBuf buffer) {
         buffer.writeUtf(packet.objectKind(), 16);
         buffer.writeUtf(packet.id(), 32);
-        buffer.writeUtf(packet.type(), 32);
+        buffer.writeUtf(packet.type(), ZoneRegion.MAX_TYPE_LENGTH);
         buffer.writeUtf(packet.label() == null ? "" : packet.label(), MAX_LABEL_LENGTH);
         buffer.writeUtf(packet.dimensionId(), 128);
         writePosition(buffer, packet.first());
@@ -49,7 +49,7 @@ public record SaveZoneObjectPacket(String objectKind, String id, String type, St
         return new SaveZoneObjectPacket(
                 buffer.readUtf(16),
                 buffer.readUtf(32),
-                buffer.readUtf(32),
+                buffer.readUtf(ZoneRegion.MAX_TYPE_LENGTH),
                 buffer.readUtf(MAX_LABEL_LENGTH),
                 buffer.readUtf(128),
                 readPosition(buffer),
@@ -72,7 +72,7 @@ public record SaveZoneObjectPacket(String objectKind, String id, String type, St
                 || packet.first() == null
                 || packet.second() == null
                 || !TOKEN_PATTERN.matcher(packet.id()).matches()
-                || !TOKEN_PATTERN.matcher(packet.type()).matches()) {
+                || !ZoneRegion.isValidType(packet.type())) {
             return;
         }
 

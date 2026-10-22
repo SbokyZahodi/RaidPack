@@ -3,6 +3,8 @@ package com.example.examplemod.client;
 /** Non-game checks for HUD placement at different resolutions, aspect ratios and GUI scales. */
 public final class FieldHudLayoutTest {
     public static void main(String[] args) {
+        FieldHudRingShaderTest.run();
+        FieldCrosshairTest.run();
         int[][] resolutions = {{1280, 720}, {1920, 1080}, {2560, 1440}, {3440, 1440},
                 {3840, 2160}, {1440, 1080}, {1280, 1024}, {800, 600}};
         for (int[] resolution : resolutions) {
@@ -34,9 +36,10 @@ public final class FieldHudLayoutTest {
                             "GUI scale changes the physical HUD size");
                 }
                 previousPixelScale = pixelScale;
-                // Effects below the map, with a shelter badge, or with a bottom
-                // map preset must stay visible even with many simultaneous effects.
-                for (int effectTop : new int[]{190, 222, canvasHeight - 45}) {
+                // Effects share the top-right corner with the shelter badge; a
+                // bottom-anchored column must stay visible with many effects.
+                for (int effectTop : new int[]{FieldHudLayout.MARGIN, FieldHudLayout.MARGIN + 32,
+                        canvasHeight - 45}) {
                     StatusEffectLayout.Grid grid = StatusEffectLayout.grid(
                             canvasWidth, canvasHeight, effectTop, 60, 33);
                     for (int effect = 0; effect < 33; effect++) {

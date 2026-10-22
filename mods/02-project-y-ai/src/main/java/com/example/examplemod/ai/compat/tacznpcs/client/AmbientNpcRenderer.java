@@ -4,6 +4,7 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.ambient.NpcActivity;
 import com.example.examplemod.compat.tacz.OculusGunBuffers;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.tacz.guns.api.item.GunTabType;
 import com.tacz.guns.api.item.IGun;
@@ -24,6 +25,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -66,7 +68,8 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
         // source for each gun/attachment. Keep those draws out of the world batch
         // in both the main and shadow pass, for combat and stowed weapons alike.
         try (var scope = OculusGunBuffers.beginNpcRender()) {
-            renderNpc(npc, yaw, partial, pose, buffers, light);
+            MultiBufferSource untinted = type -> new NoHurtOverlayConsumer(buffers.getBuffer(type));
+            renderNpc(npc, yaw, partial, pose, untinted, light);
         }
     }
 
@@ -79,6 +82,22 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
         }
         model = npc.isSlim() ? slim : wide;
         super.render(npc, yaw, partial, pose, buffers, light);
+    }
+
+    /** Covers peaceful models and TaCZ's fake-player combat model without changing entity timers. */
+    private static final class NoHurtOverlayConsumer extends VertexConsumerWrapper {
+        NoHurtOverlayConsumer(VertexConsumer parent) { super(parent); }
+
+        @Override public VertexConsumer overlayCoords(int u, int v) {
+            parent.overlayCoords(u, OverlayTexture.WHITE_OVERLAY_V);
+            return this;
+        }
+
+        @Override public void vertex(float x, float y, float z, float red, float green, float blue, float alpha,
+                                     float u, float v, int overlay, int light, float nx, float ny, float nz) {
+            parent.vertex(x, y, z, red, green, blue, alpha, u, v,
+                    OverlayTexture.pack(overlay & 0xFFFF, OverlayTexture.WHITE_OVERLAY_V), light, nx, ny, nz);
+        }
     }
 
     private static final class StowedWeaponLayer extends RenderLayer<AutoGunOperator, PlayerModel<AutoGunOperator>> {

@@ -15,7 +15,6 @@ import java.util.function.Supplier;
 public record ShowRaidSummaryPacket(RaidSummary summary) {
     private static final int MAX_TASKS = 4096;
     private static final int MAX_ITEMS = 8;
-    private static final int MAX_CONTACTS = 16;
 
     public static void encode(ShowRaidSummaryPacket packet, FriendlyByteBuf buffer) {
         RaidSummary summary = packet.summary();
@@ -27,8 +26,9 @@ public record ShowRaidSummaryPacket(RaidSummary summary) {
         writeCount(buffer, summary.tasks().size(), MAX_TASKS);
         for (var task : summary.tasks()) {
             buffer.writeUtf(task.titleKey(), 96);
-            buffer.writeUtf(task.traderId(), 64);
+            buffer.writeUtf(task.factionId(), 64);
             buffer.writeVarInt(task.reputationDelta());
+            buffer.writeVarInt(task.ratingDelta());
             buffer.writeVarInt(task.moneyDelta());
             writeCount(buffer, task.items().size(), MAX_ITEMS);
             for (var item : task.items()) {
@@ -36,11 +36,8 @@ public record ShowRaidSummaryPacket(RaidSummary summary) {
                 buffer.writeVarInt(item.count());
             }
         }
-        writeCount(buffer, summary.reputation().size(), MAX_CONTACTS);
-        for (var reputation : summary.reputation()) {
-            buffer.writeUtf(reputation.traderId(), 64);
-            buffer.writeVarInt(reputation.delta());
-        }
+        buffer.writeVarInt(summary.ratingBefore());
+        buffer.writeVarInt(summary.ratingAfter());
     }
 
     public static ShowRaidSummaryPacket decode(FriendlyByteBuf buffer) {
@@ -53,8 +50,9 @@ public record ShowRaidSummaryPacket(RaidSummary summary) {
         List<RaidSummary.Task> tasks = new ArrayList<>(taskCount);
         for (int taskIndex = 0; taskIndex < taskCount; taskIndex++) {
             String title = buffer.readUtf(96);
-            String trader = buffer.readUtf(64);
+            String factionId = buffer.readUtf(64);
             int reputation = buffer.readVarInt();
+            int rating = buffer.readVarInt();
             int money = nonNegative(buffer.readVarInt());
             int itemCount = readCount(buffer, MAX_ITEMS);
             List<RaidSummary.Item> items = new ArrayList<>(itemCount);
@@ -66,15 +64,10 @@ public record ShowRaidSummaryPacket(RaidSummary summary) {
                 }
                 items.add(new RaidSummary.Item(catalogId, count));
             }
-            tasks.add(new RaidSummary.Task(title, trader, reputation, money, items));
-        }
-        int contactCount = readCount(buffer, MAX_CONTACTS);
-        List<RaidSummary.Reputation> reputation = new ArrayList<>(contactCount);
-        for (int index = 0; index < contactCount; index++) {
-            reputation.add(new RaidSummary.Reputation(buffer.readUtf(64), buffer.readVarInt()));
+            tasks.add(new RaidSummary.Task(title, factionId, reputation, rating, money, items));
         }
         return new ShowRaidSummaryPacket(new RaidSummary(outcome, reason, questMoney, cashMoney,
-                remainingTasks, tasks, reputation));
+                remainingTasks, tasks, buffer.readVarInt(), buffer.readVarInt()));
     }
 
     private static int nonNegative(int value) {

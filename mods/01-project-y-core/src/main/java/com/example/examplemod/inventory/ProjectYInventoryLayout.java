@@ -16,8 +16,8 @@ import java.util.Map;
 
 /**
  * Persistent placement map for the backpack grid. Positions belong to the
- * vanilla inventory slot's current stack and are normalized only when an item
- * has no valid saved placement. The future extraction inventory can reuse the
+ * combined backpack slot's current stack and are normalized only when an item
+ * has no valid saved placement. Other inventory screens reuse the
  * same contract with its own slot ids.
  */
 public final class ProjectYInventoryLayout {
@@ -31,7 +31,7 @@ public final class ProjectYInventoryLayout {
     public static Map<Integer, Placement> loadFor(Player player) {
         Map<Integer, Placement> stored = readStored(player);
         if (!player.level().isClientSide) {
-            mergeStacks(player.getInventory(), activeInventorySlot(player), stored);
+            mergeStacks(ProjectYBackpackInventory.of(player), activeInventorySlot(player), stored);
         }
         Map<Integer, Placement> normalized = normalize(player, stored);
         if (!player.level().isClientSide && !normalized.equals(stored)) {
@@ -51,7 +51,7 @@ public final class ProjectYInventoryLayout {
             return layout;
         }
 
-        ItemStack stack = player.getInventory().getItem(menuSlot);
+        ItemStack stack = ProjectYBackpackInventory.of(player).getItem(menuSlot);
         if (stack.isEmpty()) {
             return layout;
         }
@@ -61,7 +61,7 @@ public final class ProjectYInventoryLayout {
             return layout;
         }
 
-        Inventory inventory = player.getInventory();
+        ProjectYBackpackInventory inventory = ProjectYBackpackInventory.of(player);
         Placement previous = layout.get(menuSlot);
         List<Integer> collisions = collidingSlots(layout, menuSlot, requested, size, inventory);
         Map<Integer, Placement> moved = new HashMap<>(layout);
@@ -75,10 +75,11 @@ public final class ProjectYInventoryLayout {
             // Equal stacks merge before the placement/swap rules run. A full
             // destination consumes the source entry; a partial merge leaves
             // the remainder at its original grid position.
-            if (ItemStack.isSameItemSameTags(stack, displacedStack)) {
+            if (RaidLootTracker.compatible(stack, displacedStack)) {
                 int freeSpace = displacedStack.getMaxStackSize() - displacedStack.getCount();
                 if (freeSpace > 0) {
                     int transferred = Math.min(freeSpace, stack.getCount());
+                    RaidLootTracker.mergeInto(displacedStack, stack, transferred);
                     displacedStack.grow(transferred);
                     stack.shrink(transferred);
                     if (stack.isEmpty()) {
@@ -110,6 +111,45 @@ public final class ProjectYInventoryLayout {
         return Map.copyOf(moved);
     }
 
+    /** A new stack must have a real free footprint, not just an empty backing slot. */
+    public static boolean canInsert(Player player, int targetSlot, ItemStack stack) {
+        if (stack.isEmpty()) return true;
+        if (targetSlot == player.getInventory().selected) return false;
+        ProjectYBackpackInventory inventory = ProjectYBackpackInventory.of(player);
+        List<Integer> order = new ArrayList<>();
+        Map<Integer, InventoryItemSize> sizes = new HashMap<>();
+        for (int slot = 0; slot < ProjectYBackpackInventory.SLOT_COUNT; slot++) {
+            if (slot == targetSlot || slot == player.getInventory().selected) continue;
+            ItemStack existing = inventory.getItem(slot);
+            if (!existing.isEmpty()) {
+                order.add(slot);
+                sizes.put(slot, InventoryItemSize.resolve(existing));
+            }
+        }
+        return hasSpace(order, sizes, readStored(player), InventoryItemSize.resolve(stack));
+    }
+
+    static boolean hasSpace(List<Integer> order, Map<Integer, InventoryItemSize> sizes,
+                            Map<Integer, Placement> stored, InventoryItemSize incoming) {
+        Map<Integer, Placement> placed = normalizeLayout(order, sizes, stored);
+        if (placed.size() != order.size()) return false;
+        boolean[][] occupied = new boolean[ROWS][COLUMNS];
+        for (int slot : order) mark(occupied, placed.get(slot), sizes.get(slot), true);
+        return findFree(occupied, incoming) != null;
+    }
+
+    /** Shared footprint check for menus that project backing slots into the grid. */
+    public static boolean canPlaceAt(Map<Integer, Placement> positions, Map<Integer, InventoryItemSize> sizes,
+                                     int excludedSlot, Placement requested, InventoryItemSize size) {
+        if (!fits(requested, size)) return false;
+        for (var entry : positions.entrySet()) {
+            InventoryItemSize other = sizes.get(entry.getKey());
+            if (entry.getKey() != excludedSlot && other != null
+                    && intersects(requested, size, entry.getValue(), other)) return false;
+        }
+        return true;
+    }
+
     /**
      * Server-side backpack sorting: first merges partial stacks of the same
      * item, then repacks the visual grid top-left to bottom-right so equal
@@ -118,7 +158,7 @@ public final class ProjectYInventoryLayout {
      * The active weapon's hand cell is excluded like everywhere else.
      */
     public static Map<Integer, Placement> sort(Player player) {
-        Inventory inventory = player.getInventory();
+        ProjectYBackpackInventory inventory = ProjectYBackpackInventory.of(player);
         int activeSlot = activeInventorySlot(player);
         mergeStacks(inventory, activeSlot, readStored(player));
         inventory.setChanged();
@@ -220,7 +260,7 @@ public final class ProjectYInventoryLayout {
         return stack.getDescriptionId();
     }
 
-    private static void mergeStacks(Inventory inventory, int activeSlot, Map<Integer, Placement> stored) {
+    private static void mergeStacks(ProjectYBackpackInventory inventory, int activeSlot, Map<Integer, Placement> stored) {
         List<Integer> order = new ArrayList<>();
         for (int slot = 0; slot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; slot++) {
             ItemStack stack = inventory.getItem(slot);
@@ -230,7 +270,7 @@ public final class ProjectYInventoryLayout {
                 stack.setTag(null);
                 inventory.setChanged();
             }
-            if (slot != activeSlot && !(inventory.player.isUsingItem() && slot == inventory.selected)
+            if (slot != activeSlot && !(inventory.player.isUsingItem() && slot == inventory.player.getInventory().selected)
                     && !stack.isEmpty()) {
                 order.add(slot);
             }
@@ -254,7 +294,10 @@ public final class ProjectYInventoryLayout {
             public int count(ItemStack stack) { return stack.getCount(); }
             public int limit(ItemStack stack) { return stack.getMaxStackSize(); }
             public boolean compatible(ItemStack first, ItemStack second) {
-                return ItemStack.isSameItemSameTags(first, second);
+                return RaidLootTracker.compatible(first, second);
+            }
+            public void transfer(ItemStack destination, ItemStack incoming, int amount) {
+                RaidLootTracker.mergeInto(destination, incoming, amount);
             }
             public void setCount(ItemStack stack, int count) { stack.setCount(count); }
         });
@@ -306,7 +349,7 @@ public final class ProjectYInventoryLayout {
     }
 
     private static Map<Integer, Placement> normalize(Player player, Map<Integer, Placement> stored) {
-        Inventory inventory = player.getInventory();
+        ProjectYBackpackInventory inventory = ProjectYBackpackInventory.of(player);
         List<Integer> order = new ArrayList<>();
         Map<Integer, InventoryItemSize> sizes = new HashMap<>();
         int activeSlot = activeInventorySlot(player);
@@ -379,7 +422,7 @@ public final class ProjectYInventoryLayout {
 
     private static List<Integer> collidingSlots(Map<Integer, Placement> layout, int targetSlot,
                                                  Placement requested, InventoryItemSize targetSize,
-                                                 Inventory inventory) {
+                                                 ProjectYBackpackInventory inventory) {
         List<Integer> collisions = new ArrayList<>();
         int activeSlot = activeInventorySlot(inventory.player);
         for (Map.Entry<Integer, Placement> entry : layout.entrySet()) {
@@ -402,7 +445,7 @@ public final class ProjectYInventoryLayout {
 
     private static boolean overlapsExcept(Map<Integer, Placement> layout, int targetSlot,
                                            int ignoredSlot, Placement requested,
-                                           InventoryItemSize targetSize, Inventory inventory) {
+                                           InventoryItemSize targetSize, ProjectYBackpackInventory inventory) {
         int activeSlot = activeInventorySlot(inventory.player);
         for (Map.Entry<Integer, Placement> entry : layout.entrySet()) {
             int otherSlot = entry.getKey();

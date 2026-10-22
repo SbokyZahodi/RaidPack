@@ -58,7 +58,7 @@ public final class BlowoutSoundClient {
             // Let the last wave finish naturally under the release/outro.
             if (phase != BlowoutPhase.STRIKE || state.phase() != BlowoutPhase.FADING) stopOneShots(mc);
             phase = state.phase();
-            nextBoom = 200;
+            nextBoom = 100;
             if (storm != null && phase != BlowoutPhase.STRIKE && phase != BlowoutPhase.FADING) {
                 mc.getSoundManager().stop(storm);
                 storm = null;
@@ -71,10 +71,13 @@ public final class BlowoutSoundClient {
             if (phase == BlowoutPhase.PRESSURE) {
                 if (state.progress() < 0.35F) play(mc, ExampleMod.BLOWOUT_PSY.get(), 0.26F, 0.94F);
             } else if (phase == BlowoutPhase.WARNING) {
-                if (state.progress() < 0.10F) play(mc, ExampleMod.BLOWOUT_BEGIN.get(), 0.42F, 1.0F);
+                if (state.progress() < 0.10F) play(mc, ExampleMod.BLOWOUT_BEGIN.get(), 0.70F, 1.0F);
+                BlowoutOverlay.impulse(state.sheltered() ? 0.25F : 0.55F);
             } else if (phase == BlowoutPhase.STRIKE && state.progress() < 0.10F) {
-                play(mc, ExampleMod.BLOWOUT_IMPACT.get(), state.sheltered() ? 0.58F : 0.95F, 1.0F);
-                nextBoom = 120;
+                play(mc, ExampleMod.BLOWOUT_IMPACT.get(), state.sheltered() ? 0.31F : 0.50F, 1.0F);
+                BlowoutOverlay.impulse(state.sheltered() ? 0.40F : 1.0F);
+                play(mc, ExampleMod.BLOWOUT_WAVE.get(), state.sheltered() ? 0.22F : 0.35F, 0.98F);
+                nextBoom = 100;
             } else if (phase == BlowoutPhase.STRIKE) {
                 // Joining an ongoing strike still gets a wave promptly.
                 nextBoom = 30;
@@ -99,24 +102,34 @@ public final class BlowoutSoundClient {
         float release = phase == BlowoutPhase.FADING ? 1.0F - state.progress() : 1.0F;
         if (wind != null) wind.target = phase == BlowoutPhase.FADING
                 ? shelter * release * wind.releaseLevel
-                : shelter * (phase == BlowoutPhase.STRIKE ? 0.22F : 0.08F + 0.34F * state.intensity());
+                : shelter * (phase == BlowoutPhase.STRIKE ? 0.12F : 0.12F + 0.42F * state.intensity());
         if (pressure != null) {
             // The precursor stays underneath the dedicated full-emission roar.
             pressure.target = switch (phase) {
                 case PRESSURE -> shelter * (0.05F + 0.10F * state.progress());
-                case WARNING -> shelter * release * (0.04F + 0.06F * state.progress());
-                case STRIKE -> strikeShelter * (0.08F + 0.04F * state.progress());
+                case WARNING -> shelter * (0.20F + 0.10F * state.intensity());
+                case STRIKE -> strikeShelter * (0.18F + 0.02F * state.progress());
                 case FADING -> strikeShelter * release * pressure.releaseLevel;
                 default -> 0.0F;
             };
         }
         if (storm != null) storm.target = phase == BlowoutPhase.FADING
                 ? strikeShelter * release * storm.releaseLevel
-                : strikeShelter * (0.72F + 0.18F * state.progress());
+                // The new recording is denser/louder; leave headroom for simultaneous waves.
+                : strikeShelter * (0.70F + 0.03F * state.progress());
+        if (phase == BlowoutPhase.WARNING && --nextBoom <= 0) {
+            float strength = 0.35F + 0.45F * state.progress();
+            play(mc, ExampleMod.BLOWOUT_STRIKE.get(), strikeShelter * strength, 0.88F);
+            BlowoutOverlay.impulse(strength * (state.sheltered() ? 0.45F : 1.0F));
+            nextBoom = 140 + mc.level.random.nextInt(61);
+        }
         if (phase == BlowoutPhase.STRIKE && --nextBoom <= 0) {
-            play(mc, ExampleMod.BLOWOUT_STRIKE.get(), strikeShelter * (0.85F + 0.15F * state.progress()),
+            play(mc, ExampleMod.BLOWOUT_STRIKE.get(), strikeShelter * (0.45F + 0.05F * state.progress()),
                     0.96F + mc.level.random.nextFloat() * 0.06F);
-            nextBoom = 120 + mc.level.random.nextInt(41);
+            play(mc, ExampleMod.BLOWOUT_WAVE.get(), strikeShelter * 0.35F,
+                    0.94F + mc.level.random.nextFloat() * 0.08F);
+            BlowoutOverlay.impulse(state.sheltered() ? 0.22F : 0.55F);
+            nextBoom = 100 + mc.level.random.nextInt(41);
         }
     }
 

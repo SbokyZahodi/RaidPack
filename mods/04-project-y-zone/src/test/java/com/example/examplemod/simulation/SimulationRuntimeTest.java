@@ -21,7 +21,8 @@ public final class SimulationRuntimeTest {
         final List<String> templates = new ArrayList<>();
         final Set<String> unsupported = new HashSet<>();
         Denial denial = Denial.NONE;
-        int creates, failAt = -1, activations, removals;
+        String detail = "";
+        int creates, failAt = -1, activations, removals, looks;
         boolean virtualization;
         boolean failCheck, failActivate;
         Runnable stageHook = () -> {};
@@ -36,6 +37,7 @@ public final class SimulationRuntimeTest {
             if (failCheck) throw new IllegalStateException("check failed");
             return denial;
         }
+        @Override public String denialDetail(GroupView group) { return detail; }
         @Override public UUID stage(Identity id, String template, MemberView member, Position slot) {
             if (++creates == failAt) throw new IllegalStateException("injected");
             UUID uuid = UUID.randomUUID();
@@ -51,6 +53,7 @@ public final class SimulationRuntimeTest {
             Snapshot snapshot = entities.get(id);
             if (snapshot != null) entities.put(id, new Snapshot(id, target, snapshot.health(), snapshot.payload()));
         }
+        @Override public void look(UUID id, Position target) { if (entities.containsKey(id)) looks++; }
         @Override public boolean supportsVirtualization() { return virtualization; }
         @Override public boolean canVirtualize(UUID id) { return true; }
     }
@@ -78,6 +81,24 @@ public final class SimulationRuntimeTest {
         check(rejected, message);
     }
     public static void main(String[] args) {
+        // Height and formation offsets must not bypass deployment protection.
+        Fake spawnFake = new Fake();
+        SimulationRuntime elevated = new SimulationRuntime(new SimulationProfile(2, 4, 2, 192, 288, 64,
+                List.of(spec("project_y:roam", 40, POIS, new Position(0, 200, 0)))),
+                spawnFake, new BehaviorRegistry());
+        check(!elevated.prepare(ORIGIN) && elevated.finished() && spawnFake.creates == 0,
+                "a high roof directly above entry is still protected");
+        SimulationRuntime offset = new SimulationRuntime(new SimulationProfile(2, 4, 2, 192, 288, 64,
+                List.of(new GroupSpec("offset", "project_y_raid", "project_y:roam", .1, 40,
+                        new Position(70, 70, 0), List.of(new Position(0, 0, 0), new Position(-10, 0, 0)), POIS))),
+                spawnFake, new BehaviorRegistry());
+        check(!offset.prepare(ORIGIN) && spawnFake.creates == 0,
+                "every formation member must stay outside the entry radius");
+        SimulationRuntime edge = new SimulationRuntime(new SimulationProfile(2, 4, 2, 192, 288, 64,
+                List.of(spec("project_y:roam", 40, POIS, new Position(64, 70, 0)))),
+                spawnFake, new BehaviorRegistry());
+        check(edge.prepare(ORIGIN), "safe formation at the radius boundary is accepted");
+
         // Spawn distances are validated before the raid; population appears only on approach.
         Fake fake = new Fake(); SimulationRuntime sim = runtime(fake, "project_y:roam");
         check(sim.prepare(ORIGIN), "spawn distance accepted");
@@ -93,6 +114,21 @@ public final class SimulationRuntimeTest {
         sim.finish(); int removes = fake.removals; sim.finish();
         check(fake.removals == removes && sim.bindings().isEmpty(), "idempotent finish");
         check(!sim.accepts(binding.identity(), binding.entity()), "finished identity rejected");
+
+        // Walk gaze belongs to the per-tick runtime pass, not to the scheduler turn:
+        // a look target refreshed only every few ticks expires in the look controller
+        // and reads in game as a constant left-right head twitch.
+        fake = new Fake(); sim = runtime(fake, "project_y:roam"); sim.prepare(ORIGIN);
+        for (int i = 0; i < 5; i++) sim.tick(FAR);
+        check(fake.looks == 0, "virtual squads own no gaze");
+        sim.tick(ORIGIN);
+        check(fake.entities.size() == 2, "approach activates the squad before any gaze");
+        int looks = fake.looks;
+        for (int i = 0; i < 5; i++) sim.tick(ORIGIN);
+        check(fake.looks - looks == 10, "active squad gaze is refreshed for every member each tick");
+        sim.finish(); looks = fake.looks;
+        for (int i = 0; i < 3; i++) sim.tick(ORIGIN);
+        check(fake.looks == looks, "finished raids own no gaze");
 
         fake = new Fake();
         SimulationRuntime strict = new SimulationRuntime(new SimulationProfile(2, 4, 2, 192, 288, 300,
@@ -116,23 +152,28 @@ public final class SimulationRuntimeTest {
         sim.tick(ORIGIN);
         check(fake.entities.isEmpty() && sim.views().get(0).denial() == Denial.ADAPTER_ERROR, "activation exception rolls back entire group");
 
-        fake = new Fake(); fake.denial = Denial.VISIBLE; sim = runtime(fake, "project_y:roam"); sim.prepare(ORIGIN);
+        fake = new Fake(); fake.denial = Denial.VISIBLE; fake.detail = "участник 2/2: место появления видно игроку";
+        sim = runtime(fake, "project_y:roam"); sim.prepare(ORIGIN);
         sim.tick(ORIGIN);
         check(fake.creates == 0 && sim.views().get(0).position().equals(ORIGIN), "visible denial holds position");
         check(sim.views().get(0).denial() == Denial.VISIBLE, "typed denial");
+        check(sim.views().get(0).denialDetail().equals(fake.detail), "adapter diagnostics reach the server snapshot");
         fake.denial = Denial.NONE;
         for (int i = 0; i < 101; i++) sim.tick(ORIGIN);
         check(fake.entities.size() == 2, "delayed retry creates one group");
+        check(sim.views().get(0).denialDetail().isEmpty(), "successful retry clears stale diagnostics");
 
-        // Roaming: virtual travel to a point of interest, hold, then depart to another one.
+        // Roaming: arrival immediately becomes an active survey, even in legacy long-hold profiles.
         fake = new Fake(); sim = runtime(fake, "project_y:roam"); sim.prepare(ORIGIN);
         for (int i = 0; i < 590; i++) sim.tick(FAR);
         check(minPoiDistance(sim) < 5, "squad reaches a point of interest");
         check(fake.creates == 0, "distant simulation creates no entities");
         for (int i = 0; i < 30; i++) sim.tick(FAR);
-        check(minPoiDistance(sim) < 0.001, "squad holds at the point");
+        check(minPoiDistance(sim) > .5 && minPoiDistance(sim) <= 14,
+                "squad starts inspecting the surroundings instead of holding at the point");
+        Position surveying = sim.views().get(0).position();
         for (int i = 0; i < 90; i++) sim.tick(FAR);
-        check(minPoiDistance(sim) > 2, "after the hold the squad departs to another point");
+        check(sim.views().get(0).position().distance(surveying) > 2, "survey continues moving between local destinations");
         sim.finish(); Position stopped = sim.views().get(0).position(); sim.tick(FAR);
         check(sim.views().get(0).position().equals(stopped), "no ticking after finish");
 
@@ -140,13 +181,25 @@ public final class SimulationRuntimeTest {
         SimulationRuntime single = new SimulationRuntime(new SimulationProfile(2, 4, 2, 192, 288, 0,
                 List.of(spec("project_y:roam", 40, List.of(POI_A), ORIGIN))), fake, new BehaviorRegistry());
         single.prepare(ORIGIN);
-        for (int i = 0; i < 800; i++) single.tick(FAR);
-        check(single.views().get(0).position().distance(POI_A) < 0.001, "single point keeps the squad anchored");
+        double farthestSurvey = 0;
+        for (int i = 0; i < 1800; i++) {
+            single.tick(FAR);
+            if (i > 600) {
+                double distance = single.views().get(0).position().distance(POI_A);
+                check(distance <= BehaviorRegistry.SURVEY_RADIUS + .001, "single-anchor survey stays inside authored territory");
+                farthestSurvey = Math.max(farthestSurvey, distance);
+            }
+        }
+        check(farthestSurvey > 5, "single-anchor groups explore rather than park forever");
+        surveyDecisions();
 
         fake = new Fake(); sim = runtime(fake, "project_y:roam"); sim.prepare(ORIGIN); sim.tick(ORIGIN);
         UUID missing = sim.bindings().get(0).entity(); fake.entities.remove(missing);
         for (int i = 0; i < 700; i++) sim.tick(FAR);
         check(fake.creates == 2 && sim.views().get(0).living() == 2, "unloaded is neither dead nor replaced");
+        check(sim.views().get(0).denialDetail().contains("участник 1/2")
+                        && sim.views().get(0).presence() == Presence.ACTIVE,
+                "active unloaded group identifies the missing entity without becoming virtual");
 
         fake = new Fake(); fake.virtualization = true;
         SimulationRuntime parked = new SimulationRuntime(new SimulationProfile(2, 4, 2, 192, 288, 0,
@@ -288,5 +341,43 @@ public final class SimulationRuntimeTest {
         present.prepare(ORIGIN); present.tick(ORIGIN);
         check(blockedApproach.entities.size()==2,"blocked routes do not hide safe residents when approached");
         System.out.println("Simulation protocol: " + checks + " checks passed (no Minecraft started).");
+    }
+
+    private static void surveyDecisions() {
+        var registry = new BehaviorRegistry();
+        var behavior = registry.require("project_y:roam");
+        var memory = new BehaviorRegistry.Memory(new Random(17));
+        var definition = spec("project_y:roam", 24000, POIS, POI_A);
+        Position position = ORIGIN;
+        UUID id = UUID.randomUUID();
+        int firstAnchor = -1;
+        for (int step = 0; step < 7; step++) {
+            var view = new GroupView(id, "squad", "project_y_raid", Presence.ACTIVE, 1,
+                    "project_y:roam", 0, position, List.of(), List.of(), Denial.NONE, step,
+                    com.example.examplemod.simulation.api.Faction.BANDIT);
+            var intent = behavior.step(view, definition, memory);
+            if (step == 0) firstAnchor = intent.waypoint();
+            if (step >= 1 && step <= 4) {
+                check(intent.waypoint() == firstAnchor, "survey retains the authored anchor identity");
+                double radius = intent.target().distance(POIS.get(firstAnchor));
+                check(radius >= 6 && radius <= 14, "survey chooses a bounded nearby place");
+                check(!intent.target().equals(position), "arrival produces a new destination immediately");
+            }
+            if (step == 5) check(intent.waypoint() != firstAnchor,
+                    "four inspections advance the route despite a legacy twenty-minute hold");
+            position = intent.target(); // Model arrival, not game movement.
+        }
+        // An unreachable local inspection has a bounded deadline and can be skipped.
+        memory = new BehaviorRegistry.Memory(new Random(17));
+        var singleDefinition = spec("project_y:roam", 24000, List.of(POI_A), POI_A);
+        var view = new GroupView(id, "squad", "project_y_raid", Presence.ACTIVE, 1,
+                "project_y:roam", 0, POI_A, List.of(), List.of(), Denial.NONE, 0,
+                com.example.examplemod.simulation.api.Faction.BANDIT);
+        var before = behavior.step(view, singleDefinition, memory);
+        var later = new GroupView(id, "squad", "project_y_raid", Presence.ACTIVE, 1,
+                "project_y:roam", 0, POI_A, List.of(), List.of(), Denial.NONE, 241,
+                com.example.examplemod.simulation.api.Faction.BANDIT);
+        check(!behavior.step(later, singleDefinition, memory).target().equals(before.target()),
+                "unreachable inspection is skipped after twelve seconds");
     }
 }

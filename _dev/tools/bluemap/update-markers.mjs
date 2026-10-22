@@ -1,0 +1,20 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { buildAnomalyMarkers, writeAnomalyIcons } from './anomaly-markers.mjs';
+import { buildZoneMarkerSets, managedMarkerGroups } from './zone-markers.mjs';
+
+const local = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '.local'));
+const setup = JSON.parse(await readFile(path.join(local, 'setup.json'), 'utf8'));
+const zones = JSON.parse(await readFile(setup.zones, 'utf8'));
+if (zones.format !== 'project-y-zone-studio' || zones.version !== 1) throw new Error('Unsupported zone format');
+const filename = path.join(local, 'config', 'maps', 'smooth-agroprom.conf');
+const config = JSON.parse(await readFile(filename, 'utf8'));
+if (path.resolve(config.world) !== path.resolve(setup.world)) throw new Error('BlueMap world differs from setup');
+const objects = zones.objects.filter(object => object.dimensionId === 'minecraft:overworld');
+const set = await buildAnomalyMarkers(setup.world, objects);
+for (const group of managedMarkerGroups) delete config['marker-sets'][group];
+Object.assign(config['marker-sets'], buildZoneMarkerSets(objects));
+config['marker-sets']['static-anomalies'] = set;
+await writeAnomalyIcons(path.join(local, 'web'));
+await writeFile(filename, `${JSON.stringify(config, null, 2)}\n`);
+console.log(`Updated ${Object.keys(set.markers).length} static anomaly markers from ${setup.world}`);

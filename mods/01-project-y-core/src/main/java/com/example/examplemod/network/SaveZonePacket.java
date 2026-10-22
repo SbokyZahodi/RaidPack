@@ -21,7 +21,7 @@ public record SaveZonePacket(String id, String type, String dimensionId, Set<Lon
 
     public static void encode(SaveZonePacket packet, FriendlyByteBuf buffer) {
         buffer.writeUtf(packet.id(), 32);
-        buffer.writeUtf(packet.type(), 32);
+        buffer.writeUtf(packet.type(), ZoneRegion.MAX_TYPE_LENGTH);
         buffer.writeUtf(packet.dimensionId(), 128);
         buffer.writeVarInt(Math.min(packet.chunks().size(), MAX_CHUNKS));
         int written = 0;
@@ -35,7 +35,7 @@ public record SaveZonePacket(String id, String type, String dimensionId, Set<Lon
 
     public static SaveZonePacket decode(FriendlyByteBuf buffer) {
         String id = buffer.readUtf(32);
-        String type = buffer.readUtf(32);
+        String type = buffer.readUtf(ZoneRegion.MAX_TYPE_LENGTH);
         String dimensionId = buffer.readUtf(128);
         int count = buffer.readVarInt();
         if (count < 0 || count > MAX_CHUNKS) {
@@ -62,7 +62,7 @@ public record SaveZonePacket(String id, String type, String dimensionId, Set<Lon
             return;
         }
         if (!ID_PATTERN.matcher(packet.id()).matches()
-                || !ID_PATTERN.matcher(packet.type()).matches()
+                || !ZoneRegion.isValidType(packet.type())
                 || packet.chunks().isEmpty()
                 || packet.chunks().size() > MAX_CHUNKS) {
             return;

@@ -102,7 +102,7 @@ public final class EarlyAgentSelfTest {
         MethodNode screen = findMethod(patchedNode, "projectYRender",
                 EarlyDisplayTransformer.STARTUP_PROGRESS_DESC);
         assertTrue(screen != null, "full screen renderer transplanted");
-        assertBrandWoven(screen);
+        assertMinimalLoadingText(screen);
         MethodNode quad = patchedNode.methods.stream().filter(m -> m.name.equals("projectYQuad"))
                 .findFirst().orElseThrow();
         boolean nativeQuad = false;
@@ -256,7 +256,7 @@ public final class EarlyAgentSelfTest {
                 method.name + " uses linear sampling for every framebuffer presentation path");
     }
 
-    private static void assertBrandWoven(MethodNode method) {
+    private static void assertMinimalLoadingText(MethodNode method) {
         Set<String> strings = new HashSet<>();
         int textCalls = 0;
         for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null;
@@ -269,11 +269,17 @@ public final class EarlyAgentSelfTest {
                 assertTrue(call.owner.equals(RENDER_ELEMENT), "text helper is module-local");
             }
         }
-        assertTrue(strings.contains(EarlyDisplayTransformer.BRAND_TITLE),
-                "brand title included in screen");
-        assertTrue(strings.contains(EarlyDisplayTransformer.BRAND_SUB),
-                "brand subtitle included in screen");
-        assertTrue(textCalls >= 2, "readable brand retained in the missing-art fallback");
+        assertTrue(!strings.contains(EarlyDisplayTransformer.BRAND_TITLE)
+                && !strings.contains(EarlyDisplayTransformer.BRAND_SUB),
+                "decorative branding is absent from the loading screen");
+        assertTrue(strings.contains("LOADING") && textCalls == 1,
+                "readable loading fallback remains without decorative text");
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call && call.owner.endsWith("/ProgressMeter")) {
+                assertTrue(!call.name.equals("label") && !call.name.equals("name"),
+                        "technical Forge stage names are not exposed to the player");
+            }
+        }
     }
 
     private static void assertEmptied(MethodNode method) {

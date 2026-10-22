@@ -1,5 +1,6 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.client.menu.ProjectYMenuVideo;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,35 +19,32 @@ import java.util.List;
 public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
-    private static final int SHELL_LEFT = 36;
-    private static final int SHELL_TOP = 124;
-    private static final int SHELL_RIGHT = 1244;
-    private static final int SHELL_BOTTOM = 600;
-    private static final int GRID_LEFT = 52;
-    private static final int GRID_TOP = 140;
-    private static final int GRID_BOTTOM = 584;
+    private static final int GRID_LEFT = 48;
+    private static final int GRID_TOP = 138;
+    private static final int GRID_BOTTOM = 598;
     private static final int COLS = 3;
     private static final int GAP = 12;
-    private static final int CARD_W = 224;
-    private static final int CARD_H = 216;
-    private static final int DOSSIER_LEFT = 772;
-    private static final int DOSSIER_RIGHT = 1228;
-    private static final int DOSSIER_TOP = 140;
+    private static final int CARD_W = 200;
+    private static final int CARD_H = 224;
+    private static final int DOSSIER_LEFT = 744;
+    private static final int DOSSIER_RIGHT = 1232;
     private static final int COLOR_TEXT = ProjectYMenuArt.TEXT;
     private static final int COLOR_MUTED = ProjectYMenuArt.MUTED;
     private static final int COLOR_DIM = ProjectYMenuArt.DIM;
     private static final int COLOR_ACCENT = ProjectYMenuArt.AMBER;
 
     private static final ButtonSpec[] BUTTONS = {
-            new ButtonSpec("ВОЙТИ В ЗОНУ", "ОТКРЫТЬ ВЫБРАННЫЙ МИР", 790, 464, 420, 58, ButtonAction.JOIN),
-            new ButtonSpec("ПЕРЕИМЕНОВАТЬ", "", 790, 532, 134, 36, ButtonAction.RENAME),
-            new ButtonSpec("ПЕРЕСОЗДАТЬ", "", 932, 532, 134, 36, ButtonAction.RECREATE),
-            new ButtonSpec("УДАЛИТЬ", "", 1074, 532, 136, 36, ButtonAction.DELETE),
-            new ButtonSpec("←  НАЗАД", "", 36, 616, 180, 42, ButtonAction.BACK),
-            new ButtonSpec("+  СОЗДАТЬ ПЕРСОНАЖА", "", 964, 616, 280, 42, ButtonAction.CREATE),
+            new ButtonSpec("ВОЙТИ В ЗОНУ", "", 748, 562, 484, 52, ButtonAction.JOIN),
+            new ButtonSpec("ПЕРЕИМЕНОВАТЬ", "", 748, 626, 157, 38, ButtonAction.RENAME),
+            new ButtonSpec("ПЕРЕСОЗДАТЬ", "", 913, 626, 157, 38, ButtonAction.RECREATE),
+            new ButtonSpec("УДАЛИТЬ", "", 1078, 626, 154, 38, ButtonAction.DELETE),
+            new ButtonSpec("←  НАЗАД", "", 48, 26, 108, 32, ButtonAction.BACK),
+            new ButtonSpec("+  СОЗДАТЬ ПЕРСОНАЖА", "", 48, 628, 244, 46, ButtonAction.CREATE),
     };
 
     private final Screen lastScreen;
+    private final ProjectYMenuVideo menuVideo = new ProjectYMenuVideo(this);
+    private final ProjectYCharacterArmor characterArmor = new ProjectYCharacterArmor();
     private WorldSelectionList worldList;
     private float layoutScale = 1.0F;
     private float originX;
@@ -97,7 +95,11 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         double designMouseY = toDesignY(mouseY);
         ensureSelection();
 
-        ProjectYMenuArt.background(graphics, width, height);
+        if (menuVideo.draw(graphics, width, height)) {
+            graphics.fillGradient(0, 0, width, height, 0x28080D10, 0x60060B0D);
+        } else {
+            ProjectYMenuArt.characterBackground(graphics, width, height);
+        }
         graphics.flush();
 
         graphics.pose().pushPose();
@@ -130,19 +132,23 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     }
 
     private void drawChrome(GuiGraphics graphics, ExtendedGuiGraphics modern, double mouseX, double mouseY) {
-        drawCentered(graphics, "ПЕРСОНАЖИ", DESIGN_WIDTH / 2, 54, COLOR_TEXT, 36);
+        drawText(graphics, "ПЕРСОНАЖИ", 48, 80, COLOR_TEXT, 32);
 
-        ProjectYMenuArt.menuCard(modern, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, SHELL_BOTTOM);
 
         String selected = selectedWorldName();
         if (selected == null) {
-            drawText(graphics, "ВЫБЕРИТЕ", 790, 188, COLOR_DIM, 12);
-            drawText(graphics, "ПЕРСОНАЖА", 790, 214, COLOR_TEXT, 24);
-            drawText(graphics, "Создайте персонажа или выберите сохранение.", 790, 258, COLOR_MUTED, 10);
+            drawText(graphics, "ВЫБЕРИТЕ", 748, 150, COLOR_DIM, 12);
+            drawText(graphics, "ПЕРСОНАЖА", 748, 176, COLOR_TEXT, 24);
         } else {
-            drawWrapped(graphics, selected, 790, 186, 420, COLOR_TEXT, 24, 2);
+            drawWrapped(graphics, selected, 748, 146, 484, COLOR_TEXT, 24, 2);
             modern.setColor(0x50000000);
-            modern.fillRoundRect(964, 392, 1036, 408, 6);
+            modern.fillRoundRect(950, 518, 1040, 530, 6);
+            var suit = characterArmor.suitId(selected) == null ? null
+                    : com.example.examplemod.content.LegacyArmorBalance
+                    .definition(characterArmor.suitId(selected));
+            if (suit != null) {
+                drawText(graphics, "Костюм: " + suit.displayName(), 748, 208, COLOR_MUTED, 10);
+            }
         }
 
         int hovered = buttonAt(mouseX, mouseY);
@@ -163,8 +169,6 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             drawText(graphics, "Создайте персонажа для первого выхода в Зону.",
                     GRID_LEFT + 8, GRID_TOP + 124, COLOR_DIM, 10);
         }
-        drawCentered(graphics, "TAB / ДЕЙСТВИЯ     ENTER / ВЫБРАТЬ     ESC / НАЗАД",
-                DESIGN_WIDTH / 2, 678, COLOR_DIM, 8);
     }
 
     private void drawCards(GuiGraphics graphics, ExtendedGuiGraphics modern, double mouseX, double mouseY) {
@@ -183,15 +187,15 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
                     && inside(mouseX, mouseY, left, top, left + CARD_W, top + CARD_H);
             ProjectYMenuArt.characterCard(modern, left, top, left + CARD_W, top + CARD_H, isSelected, hovered);
             modern.setColor(0x50000000);
-            modern.fillRoundRect(left + CARD_W / 2 - 28, top + CARD_H - 64,
-                    left + CARD_W / 2 + 28, top + CARD_H - 54, 4);
+            modern.fillRoundRect(left + CARD_W / 2 - 28, top + CARD_H - 40,
+                    left + CARD_W / 2 + 28, top + CARD_H - 32, 4);
             if (isSelected) {
                 modern.setColor(COLOR_ACCENT);
                 modern.fillRoundRect(left + CARD_W - 28, top + 10, left + CARD_W - 10, top + 28, 3);
                 drawCheck(graphics, left + CARD_W - 24, top + 14);
             }
             int nameColor = isSelected || hovered ? COLOR_TEXT : COLOR_MUTED;
-            drawFittedText(graphics, world.getLevelName(), left + 14, top + CARD_H - 40,
+            drawFittedText(graphics, world.getLevelName(), left + 14, top + CARD_H - 26,
                     CARD_W - 28, nameColor, 13);
         }
     }
@@ -199,27 +203,31 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private void drawFigures(GuiGraphics graphics) {
         float time = (System.currentTimeMillis() % 100000L) / 1000.0F;
         var entries = worldEntries();
+        characterArmor.request(minecraft, entries.stream()
+                .map(WorldSelectionList.WorldListEntry::getLevelName).toList());
         for (int index = 0; index < entries.size(); index++) {
             int top = cardTop(index);
             int portraitTop = Math.max(top + 8, GRID_TOP);
-            int portraitBottom = Math.min(top + CARD_H - 58, GRID_BOTTOM);
+            int portraitBottom = Math.min(top + CARD_H - 40, GRID_BOTTOM);
             if (portraitBottom - portraitTop < 16) {
                 continue;
             }
             int left = cardLeft(index);
             scissorDesign(graphics, left + 6, portraitTop, left + CARD_W - 6, portraitBottom);
             try {
-                ProjectYMenuFigure.render(graphics, left + CARD_W / 2.0F, top + CARD_H - 62,
-                        128, 14.0F, time + index * 0.55F);
+                ProjectYMenuFigure.render(graphics, left + CARD_W / 2.0F, top + CARD_H - 42,
+                        158, 14.0F, time + index * 0.55F,
+                        characterArmor.suitId(entries.get(index).getLevelName()));
             } finally {
                 graphics.disableScissor();
             }
         }
-        if (selectedWorldName() != null) {
-            scissorDesign(graphics, DOSSIER_LEFT + 16, 232, DOSSIER_RIGHT - 16, 424);
+        String selected = selectedWorldName();
+        if (selected != null) {
+            scissorDesign(graphics, DOSSIER_LEFT + 16, 246, DOSSIER_RIGHT - 16, 542);
             try {
-                ProjectYMenuFigure.render(graphics, (DOSSIER_LEFT + DOSSIER_RIGHT) / 2.0F, 412,
-                        172, 10.0F, time);
+                ProjectYMenuFigure.render(graphics, (DOSSIER_LEFT + DOSSIER_RIGHT) / 2.0F, 530,
+                        266, 10.0F, time, characterArmor.suitId(selected));
             } finally {
                 graphics.disableScissor();
             }
@@ -236,11 +244,10 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             ProjectYMenuArt.darkButton(modern, button.left(), button.top(),
                     button.right(), button.bottom(), active, enabled);
         }
-        int color = !enabled ? 0xFF6E7C78 : primary ? 0xFF1B241F
+        int color = !enabled ? 0xFF6E7C78 : button.action() == ButtonAction.DELETE ? 0xFFC96B5D : primary ? 0xFF1B241F
                 : active ? COLOR_ACCENT : COLOR_TEXT;
         if (primary && enabled) {
-            drawText(graphics, button.label(), button.left() + 20, button.top() + 12, color, 15);
-            drawText(graphics, button.hint(), button.left() + 20, button.top() + 36, 0xFF5A5142, 8);
+            drawText(graphics, button.label(), button.left() + 20, button.top() + 17, color, 16);
             drawText(graphics, "→", button.right() - 36, button.top() + 16, color, 16);
             return;
         }
@@ -256,8 +263,8 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         int content = Math.max(viewport, rows * (CARD_H + GAP) - GAP);
         int thumb = Math.max(28, viewport * viewport / content);
         int top = GRID_TOP + (int) Math.round(scrollAmount / Math.max(1, maxScroll()) * (viewport - thumb));
-        modern.setColor(0x806D817D);
-        modern.fillRoundRect(756, top, 760, top + thumb, 1);
+        modern.setColor(COLOR_ACCENT);
+        modern.fillRoundRect(684, top, 688, top + thumb, 1);
     }
 
     private void drawCheck(GuiGraphics graphics, int x, int y) {
@@ -329,7 +336,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             return true;
         }
         if (maxScroll() > 0 && inside(designMouseX, designMouseY,
-                748, GRID_TOP, 768, GRID_BOTTOM)) {
+                676, GRID_TOP, 696, GRID_BOTTOM)) {
             draggingScroll = true;
             scrollToPointer(designMouseY);
             return true;
@@ -479,6 +486,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     @Override
     public void removed() {
+        menuVideo.close();
         super.removed();
     }
 

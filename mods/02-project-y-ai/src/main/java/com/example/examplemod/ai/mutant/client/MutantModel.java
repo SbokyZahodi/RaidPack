@@ -2,6 +2,9 @@ package com.example.examplemod.ai.mutant.client;
 
 import com.example.examplemod.ai.mutant.MutantMeshWeld;
 import com.example.examplemod.ai.mutant.MutantPoseCache;
+import com.example.examplemod.ai.mutant.MutantVertexBatch;
+import com.example.examplemod.ai.mutant.MutantStaticMesh;
+import com.example.examplemod.ai.compat.render.MutantBufferCompat;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -26,6 +29,8 @@ import org.slf4j.Logger;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.FloatBuffer;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -34,10 +39,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
-/** Compact imported skeleton and clips; skinned unique vertices, drawn from a GPU pose cache. */
+/** Compact skeleton and clips; skinned unique vertices with bulk submission and a vanilla GPU pose cache. */
 final class MutantModel {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final long MAX_GPU_BYTES = 48L * 1024 * 1024;
+    /** Shared across all species, including ordinary/shadow packet slots. */
+    private static final long MAX_STATIC_BYTES = 32L * 1024 * 1024;
+    private static final class StaticSnapshot {
+        final MutantStaticMesh[] meshes;
+        final long bytes;
+        long used;
+        StaticSnapshot(MutantStaticMesh[] meshes, long bytes, long used) {
+            this.meshes = meshes; this.bytes = bytes; this.used = used;
+        }
+    }
+    private static final LinkedHashMap<float[][], StaticSnapshot> STATIC_PACKETS = new LinkedHashMap<>(16, .75F, true);
+    private static long staticBytes;
     private static volatile boolean gpuDisabled;
 
     record Mesh(ResourceLocation texture, float[] vertices, int[] bones, float[] weights,
@@ -58,6 +75,8 @@ final class MutantModel {
     private final Gpu gpu;
     private final float[][] workingView;
     private final float[][] transformed;
+    private final MutantVertexBatch[] vertexBatches;
+    private ByteBuffer vertexStaging;
 
     private static final Map<String, MutantModel> CACHE = new HashMap<>();
 
@@ -71,8 +90,13 @@ final class MutantModel {
 
     /** Drops every cached model; called on resource reload. */
     static void invalidateAll() {
-        for (MutantModel model : CACHE.values()) model.gpu.close();
+        for (MutantModel model : CACHE.values()) {
+            model.gpu.close();
+            if (model.vertexStaging != null) org.lwjgl.system.MemoryUtil.memFree(model.vertexStaging);
+        }
         CACHE.clear();
+        STATIC_PACKETS.clear();
+        staticBytes = 0;
         gpuDisabled = false;
     }
 
@@ -148,9 +172,11 @@ final class MutantModel {
         gpu = new Gpu(Math.max(8, Math.min(64, (int) (MAX_GPU_BYTES / Math.max(1, gpuBytes)))));
         workingView = new float[meshes.length][];
         transformed = new float[meshes.length][];
+        vertexBatches = new MutantVertexBatch[meshes.length];
         for (int m = 0; m < meshes.length; m++) {
             workingView[m] = meshes[m].posed;
             transformed[m] = new float[meshes[m].posed.length];
+            vertexBatches[m] = new MutantVertexBatch(meshes[m].vertices, meshes[m].indices, 8_000_000 / meshes.length);
         }
         skin("idle", 0, false);
         float posedMin = Float.POSITIVE_INFINITY, posedMax = Float.NEGATIVE_INFINITY;
@@ -370,10 +396,38 @@ final class MutantModel {
      */
     void renderSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
                         float[][] posed, boolean details) {
-        renderPosed(pose, buffers, light, overlay, posed, details);
+        renderPosed(pose, buffers, light, overlay, posed, details, false);
+    }
+    /** Only immutable corpse snapshots can retain complete packets across render passes. */
+    void renderSettledSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                              float[][] posed, boolean details) {
+        renderPosed(pose, buffers, light, overlay, posed, details, true);
+    }
+    private StaticSnapshot staticSnapshot(float[][] posed) {
+        long now = System.nanoTime();
+        StaticSnapshot cached = STATIC_PACKETS.get(posed);
+        if (cached != null) { cached.used = now; return cached; }
+        long bytes = 0;
+        for (MutantVertexBatch batch : vertexBatches) bytes += batch.staticMeshBytes();
+        if (bytes > MAX_STATIC_BYTES) return null;
+        while (staticBytes + bytes > MAX_STATIC_BYTES) {
+            var iterator = STATIC_PACKETS.entrySet().iterator();
+            StaticSnapshot oldest = iterator.next().getValue();
+            // A pile larger than the budget must fall back instead of rebuilding
+            // and evicting every visible body's packets on every frame.
+            if (now - oldest.used < 2_000_000_000L) return null;
+            staticBytes -= oldest.bytes;
+            iterator.remove();
+        }
+        MutantStaticMesh[] packets = new MutantStaticMesh[meshes.length];
+        for (int m = 0; m < meshes.length; m++) packets[m] = vertexBatches[m].staticMesh(posed[m]);
+        cached = new StaticSnapshot(packets, bytes, now);
+        STATIC_PACKETS.put(posed, cached);
+        staticBytes += bytes;
+        return cached;
     }
     private void renderPosed(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
-                             float[][] posed, boolean details) {
+                             float[][] posed, boolean details, boolean settled) {
         Matrix4f poseMatrix = pose.last().pose();
         org.joml.Matrix3f normalMatrix = pose.last().normal();
         for (int m = 0; m < meshes.length; m++) {
@@ -383,6 +437,24 @@ final class MutantModel {
             float[] bind = mesh.vertices;
             int[] indices = mesh.indices;
             VertexConsumer consumer = buffers.getBuffer(type(mesh.texture()));
+            BufferBuilder builder = MutantBufferCompat.builder(consumer);
+            int stride = builder == null ? 0 : MutantBufferCompat.stride(builder);
+            long entityIds = stride == MutantVertexBatch.OCULUS_STRIDE ? MutantBufferCompat.entityIds() : 0;
+            if (settled && stride != 0 && MutantBufferCompat.stride(builder) == stride) {
+                boolean extended = stride == MutantVertexBatch.OCULUS_STRIDE;
+                if (!extended || MutantStaticMesh.supports(normalMatrix)) {
+                    StaticSnapshot cached = staticSnapshot(posed);
+                    if (cached != null) {
+                        // The cached packet slot is submitted directly; no intermediate staging copy.
+                        ByteBuffer packet = cached.meshes[m].pack(poseMatrix, normalMatrix, overlay, light, extended, entityIds);
+                        if (packet != null) {
+                            builder.putBulkData(packet);
+                            packet.position(0);
+                            continue;
+                        }
+                    }
+                }
+            }
             float[] view = transformed[m];
             // Transform each unique vertex once, rather than once for every triangle corner.
             for (int i = 0; i < skin.length; i += 6) {
@@ -393,6 +465,18 @@ final class MutantModel {
                 view[i] = p.x; view[i + 1] = p.y; view[i + 2] = p.z;
                 view[i + 3] = n.x; view[i + 4] = n.y; view[i + 5] = n.z;
             }
+            if (stride != 0) {
+                boolean extended = stride == MutantVertexBatch.OCULUS_STRIDE;
+                // Recheck after optional compatibility access, before appending any bytes.
+                if (MutantBufferCompat.stride(builder) == stride) {
+                    MutantVertexBatch batch = vertexBatches[m];
+                    int bytes = batch.byteSize(extended);
+                    prepareStaging(bytes);
+                    batch.write(vertexStaging, view, overlay, light, extended, entityIds, skin, normalMatrix);
+                    builder.putBulkData(vertexStaging);
+                    continue;
+                }
+            }
             for (int i = 0; i < indices.length; i++) {
                 int index = indices[i], o = index * 6, uv = index * 8;
                 // BufferBuilder's complete-vertex path also goes through shader-mod consumers.
@@ -400,6 +484,13 @@ final class MutantModel {
                         bind[uv + 6], bind[uv + 7], overlay, light,
                         view[o + 3], view[o + 4], view[o + 5]);
             }
+        }
+    }
+    private void prepareStaging(int bytes) {
+        if (vertexStaging == null || vertexStaging.capacity() < bytes) {
+            if (vertexStaging != null) org.lwjgl.system.MemoryUtil.memFree(vertexStaging);
+            vertexStaging = null;
+            vertexStaging = org.lwjgl.system.MemoryUtil.memAlloc(bytes).order(ByteOrder.nativeOrder());
         }
     }
     private static final Map<ResourceLocation, RenderType> TYPES = new HashMap<>();
@@ -432,7 +523,7 @@ final class MutantModel {
 
         boolean draw(PoseStack pose, int light, int overlay, Object poseKey, boolean details,
                      java.util.function.Supplier<float[][]> posed) {
-            if (gpuDisabled || !RenderSystem.isOnRenderThread()) return false;
+            if (gpuDisabled || MutantBufferCompat.extended() || !RenderSystem.isOnRenderThread()) return false;
             int quantized = quantizeLight(light);
             GpuKey key = new GpuKey(poseKey, quantized, overlay);
             VertexBuffer[] buffers = poses.get(key);

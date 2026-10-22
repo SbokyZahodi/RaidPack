@@ -93,10 +93,12 @@ public final class SquadRankTest {
         check(centered[0] == 0 && centered[1] == 0 && centered[2] == 8,
                 "zero aim error keeps the gun's existing trajectory");
         double previous = -1;
+        double previousFar = -1;
         for (SquadRank rank : SquadRank.values()) {
             Random random = new Random(20_261_006);
             int hits = 0;
             int closeHits = 0;
+            int farHits = 0;
             int shots = 50_000;
             for (int i = 0; i < shots; i++) {
                 double[] shot = NpcAim.scatter(0, 0, 8, rank.aimDeviationDegrees(),
@@ -105,13 +107,20 @@ public final class SquadRankTest {
                 double vertical = Math.abs(shot[1] / shot[2]);
                 if (horizontal * 20 <= 0.3 && vertical * 20 <= 0.9) hits++;
                 if (horizontal * 10 <= 0.3 && vertical * 10 <= 0.9) closeHits++;
+                if (horizontal * 80 <= 0.3 && vertical * 80 <= 0.9) farHits++;
             }
             double share = hits / (double) shots;
-            check(share > previous, "higher ranks hit the same silhouette more often: " + rank);
-            check(closeHits > hits, "distance lowers accuracy: " + rank);
-            if (rank == SquadRank.NOVICE) check(share < 0.20, "novice cannot be a reliable 20m marksman");
-            if (rank == SquadRank.MASTER) check(share > 0.65, "master retains useful accuracy");
+            double farShare = farHits / (double) shots;
+            check(share >= previous && farShare > previousFar,
+                    "higher ranks remain more accurate, including when close shots saturate: " + rank);
+            // Close shots can saturate at 100% with the tighter aim; distant shots must still miss.
+            check(closeHits >= hits && hits > farHits, "distance lowers accuracy: " + rank);
+            // The nerfed aim deviations drop the novice from ~63% to ~40% hit share at 20m.
+            if (rank == SquadRank.NOVICE) check(share > 0.37 && share < 0.44,
+                    "novice has reduced marksmanship at 20m");
+            if (rank == SquadRank.MASTER) check(share > 0.98, "master has very little added aim error at 20m");
             previous = share;
+            previousFar = farShare;
             System.out.printf("%s mathematical silhouette hits at 20m: %.1f%%%n", rank, share * 100);
         }
     }

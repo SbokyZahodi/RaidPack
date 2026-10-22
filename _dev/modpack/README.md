@@ -16,6 +16,9 @@
   не трогаются). TaCZ читает паки из `minecraft/tacz/` по алфавиту и
   побеждает первый совпавший файл, поэтому пак обязан сортироваться
   раньше `tacz_default_gun` — не переименовывать;
+  пути внутри ZIP должны использовать `/`, например
+  `data/tacz/index/ammo/9mm.json`. Обратные слеши вызывают ошибку
+  `UnionFileSystem$NoSuchFileException` при сканировании пака Forge/TaCZ;
 - `overrides/shaderpacks/` — выбранные shader packs или их manifest;
 - `catalog/` — список модов, версии, назначение и обязательность.
 

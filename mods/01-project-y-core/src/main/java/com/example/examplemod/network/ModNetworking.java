@@ -13,7 +13,8 @@ import java.util.Optional;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "29";
+    // ItemStack packet counts now use VarInt on both sides (TaCZ stacks reach 300).
+    private static final String PROTOCOL_VERSION = "50";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -26,6 +27,39 @@ public final class ModNetworking {
     }
 
     public static void register() {
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.ai.corpse.SkinningSyncPacket.class,
+                com.example.examplemod.ai.corpse.SkinningSyncPacket::encode,
+                com.example.examplemod.ai.corpse.SkinningSyncPacket::decode,
+                com.example.examplemod.ai.corpse.SkinningSyncPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.ai.corpse.SkinningCancelPacket.class,
+                com.example.examplemod.ai.corpse.SkinningCancelPacket::encode,
+                com.example.examplemod.ai.corpse.SkinningCancelPacket::decode,
+                com.example.examplemod.ai.corpse.SkinningCancelPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, SyncInfectionHealthPacket.class,
+                SyncInfectionHealthPacket::encode, SyncInfectionHealthPacket::decode,
+                SyncInfectionHealthPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.hideout.HideoutReservationsPacket.class,
+                com.example.examplemod.hideout.HideoutReservationsPacket::encode, com.example.examplemod.hideout.HideoutReservationsPacket::decode,
+                com.example.examplemod.hideout.HideoutReservationsPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.hideout.HideoutActionPacket.class,
+                com.example.examplemod.hideout.HideoutActionPacket::encode, com.example.examplemod.hideout.HideoutActionPacket::decode,
+                com.example.examplemod.hideout.HideoutActionPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.hideout.HideoutSnapshotPacket.class,
+                com.example.examplemod.hideout.HideoutSnapshotPacket::encode, com.example.examplemod.hideout.HideoutSnapshotPacket::decode,
+                com.example.examplemod.hideout.HideoutSnapshotPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.hideout.DeliveryMapPacket.class,
+                com.example.examplemod.hideout.DeliveryMapPacket::encode, com.example.examplemod.hideout.DeliveryMapPacket::decode,
+                com.example.examplemod.hideout.DeliveryMapPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.detector.DetectorContactPacket.class,
+                com.example.examplemod.detector.DetectorContactPacket::encode,
+                com.example.examplemod.detector.DetectorContactPacket::decode,
+                com.example.examplemod.detector.DetectorContactPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.extraction.ExitFlareLightPacket.class,
+                com.example.examplemod.extraction.ExitFlareLightPacket::encode,
+                com.example.examplemod.extraction.ExitFlareLightPacket::decode,
+                com.example.examplemod.extraction.ExitFlareLightPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.ai.ambient.NpcActivityPacket.class,
                 com.example.examplemod.ai.ambient.NpcActivityPacket::encode,
                 com.example.examplemod.ai.ambient.NpcActivityPacket::decode,
@@ -75,9 +109,9 @@ public final class ModNetworking {
                 SyncRaidHudPacket::encode, SyncRaidHudPacket::decode, SyncRaidHudPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, SyncInfectionPacket.class,
                 SyncInfectionPacket::encode, SyncInfectionPacket::decode, SyncInfectionPacket::handle);
-        CHANNEL.registerMessage(nextPacketId++, SyncPdaReputationPacket.class,
-                SyncPdaReputationPacket::encode, SyncPdaReputationPacket::decode,
-                SyncPdaReputationPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncPdaRatingPacket.class,
+                SyncPdaRatingPacket::encode, SyncPdaRatingPacket::decode,
+                SyncPdaRatingPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, StartPdaTaskPacket.class,
                 StartPdaTaskPacket::encode, StartPdaTaskPacket::decode,
                 StartPdaTaskPacket::handle);
@@ -109,6 +143,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, SortInventoryPacket.class,
                 SortInventoryPacket::encode, SortInventoryPacket::decode,
                 SortInventoryPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, BlackHoleCapturePacket.class,
+                BlackHoleCapturePacket::encode, BlackHoleCapturePacket::decode,
+                BlackHoleCapturePacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, AnomalyTriggerPacket.class,
                 AnomalyTriggerPacket::encode, AnomalyTriggerPacket::decode,
                 AnomalyTriggerPacket::handle);
@@ -152,6 +189,26 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, ShowSaleCompletedPacket.class,
                 ShowSaleCompletedPacket::encode, ShowSaleCompletedPacket::decode,
                 ShowSaleCompletedPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.compat.tacz.ToggleWeaponFlashlightPacket.class,
+                com.example.examplemod.compat.tacz.ToggleWeaponFlashlightPacket::encode,
+                com.example.examplemod.compat.tacz.ToggleWeaponFlashlightPacket::decode,
+                com.example.examplemod.compat.tacz.ToggleWeaponFlashlightPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.detector.DetectorFlashPacket.class,
+                com.example.examplemod.detector.DetectorFlashPacket::encode,
+                com.example.examplemod.detector.DetectorFlashPacket::decode,
+                com.example.examplemod.detector.DetectorFlashPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.content.watch.WatchInspectPacket.class,
+                com.example.examplemod.content.watch.WatchInspectPacket::encode,
+                com.example.examplemod.content.watch.WatchInspectPacket::decode,
+                com.example.examplemod.content.watch.WatchInspectPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.content.watch.WatchInspectSyncPacket.class,
+                com.example.examplemod.content.watch.WatchInspectSyncPacket::encode,
+                com.example.examplemod.content.watch.WatchInspectSyncPacket::decode,
+                com.example.examplemod.content.watch.WatchInspectSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object packet) {

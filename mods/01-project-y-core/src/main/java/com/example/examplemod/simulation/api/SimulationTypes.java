@@ -42,8 +42,14 @@ public final class SimulationTypes {
     public record EncounterView(UUID first, UUID second, long startedTick, String phase) {}
     public record GroupView(UUID id, String name, String template, Presence presence, int generation,
                             String behavior, int waypoint, Position position, List<MemberView> members,
-                            List<Position> slots, Denial denial, long tick, Faction faction) {
+                            List<Position> slots, Denial denial, long tick, Faction faction, String denialDetail) {
         public GroupView { members = List.copyOf(members); slots = List.copyOf(slots); }
+        public GroupView(UUID id, String name, String template, Presence presence, int generation,
+                         String behavior, int waypoint, Position position, List<MemberView> members,
+                         List<Position> slots, Denial denial, long tick, Faction faction) {
+            this(id, name, template, presence, generation, behavior, waypoint, position,
+                    members, slots, denial, tick, faction, "");
+        }
         public long living() { return members.stream().filter(MemberView::alive).count(); }
     }
     public record Snapshot(UUID entity, Position position, float health, String payload) {

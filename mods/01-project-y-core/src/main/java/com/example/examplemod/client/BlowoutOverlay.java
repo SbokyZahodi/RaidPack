@@ -20,6 +20,16 @@ import net.minecraftforge.fml.common.Mod;
 public final class BlowoutOverlay {
     private static float trauma;
     private static float previous;
+    private static float pulse;
+    private static float previousPulse;
+
+    public static void impulse(float strength) {
+        pulse = Math.max(pulse, Mth.clamp(strength, 0.0F, 1.0F));
+    }
+
+    public static float pulse(double partialTick) {
+        return (float) Mth.lerp(partialTick, previousPulse, pulse);
+    }
 
     private BlowoutOverlay() {
     }
@@ -33,9 +43,11 @@ public final class BlowoutOverlay {
         BlowoutClient.Snapshot snapshot = BlowoutClient.snapshot();
         if (mc.isPaused()) return;
         if (mc.level == null || mc.player == null || !mc.level.dimension().equals(Level.OVERWORLD)) {
-            previous = trauma = 0.0F;
+            previous = trauma = previousPulse = pulse = 0.0F;
             return;
         }
+        previousPulse = pulse;
+        pulse *= snapshot.active() ? 0.84F : 0.60F;
         if (!snapshot.active()) {
             previous = trauma;
             trauma = Math.max(0.0F, trauma - 0.05F);
@@ -53,17 +65,17 @@ public final class BlowoutOverlay {
     @SubscribeEvent
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         float amount = (float) Mth.lerp(event.getPartialTick(), previous, trauma);
-        if (amount <= 0.001F) {
+        if (amount + pulse(event.getPartialTick()) <= 0.001F) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
         }
-        float shudder = amount * amount;
+        float shudder = amount * amount + pulse(event.getPartialTick()) * 0.12F;
         double time = mc.level.getGameTime() + event.getPartialTick();
-        event.setPitch(event.getPitch() + shudder * 6.0F * (float) Math.sin(time * 2.9D));
-        event.setYaw(event.getYaw() + shudder * 5.0F * (float) Math.cos(time * 2.3D));
-        event.setRoll(event.getRoll() + shudder * 7.0F * (float) Math.sin(time * 3.3D + 0.7D));
+        event.setPitch(event.getPitch() + shudder * 6.0F * (float) Math.sin(time * 1.13D));
+        event.setYaw(event.getYaw() + shudder * 5.0F * (float) Math.cos(time * 0.87D));
+        event.setRoll(event.getRoll() + shudder * 7.0F * (float) Math.sin(time * 1.37D + 0.7D));
     }
 }

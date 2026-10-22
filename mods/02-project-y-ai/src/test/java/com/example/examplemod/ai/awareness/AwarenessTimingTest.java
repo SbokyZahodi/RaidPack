@@ -14,6 +14,7 @@ public final class AwarenessTimingTest {
     }
 
     public static void main(String[] args) {
+        ThreatSelectionRulesTest.main(args);
         check(AwarenessTiming.movementDelayTicks(8, false, 0) == 0, "point-blank shot moves immediately");
         check(AwarenessTiming.movementDelayTicks(8, false, 3) <= 4, "point-blank jitter stays under a quarter-second");
         check(AwarenessTiming.movementDelayTicks(30, false, 0) >= 4, "mid-range shot still waits a beat");

@@ -13,6 +13,8 @@ final class ProjectYMenuArt {
     static final int AMBER = 0xFFE7B675;
     private static final ResourceLocation BACKGROUND = new ResourceLocation(
             ExampleMod.MODID, "textures/gui/project_y_title_background.png");
+    private static final ResourceLocation CHARACTER_BACKGROUND = new ResourceLocation(
+            ExampleMod.MODID, "textures/gui/project_y_characters_background.png");
     // Native dimensions of the panorama; UVs must sample the entire asset.
     private static final int IMAGE_WIDTH = 1672;
     private static final int IMAGE_HEIGHT = 941;
@@ -21,6 +23,12 @@ final class ProjectYMenuArt {
 
     static void background(GuiGraphics graphics, int width, int height) {
         backgroundStill(graphics, width, height);
+    }
+
+    static void characterBackground(GuiGraphics graphics, int width, int height) {
+        float scale = Math.max(width / (float) IMAGE_WIDTH, height / (float) IMAGE_HEIGHT);
+        drawPanorama(graphics, CHARACTER_BACKGROUND, width, height, scale, 0, 0);
+        vignette(graphics, width, height, 0x14080D10, 0x28060B0D, 0x48060B0D);
     }
 
     /** Full panorama with restrained motion. Mouse offsets are normalized to -0.5..0.5. */
@@ -38,10 +46,15 @@ final class ProjectYMenuArt {
         float driftY = budgetY * (0.45F * (float) Math.cos(timeSec * 0.06F)
                 + 0.7F * Math.max(-0.5F, Math.min(0.5F, parallaxY)));
         drawPanorama(graphics, width, height, scale, driftX, driftY);
-        vignette(graphics, width, height, 0x2A080D10, 0x66060B0D, 0x88060B0D);
+        vignette(graphics, width, height, 0x10080D10, 0x28060B0D, 0x48060B0D);
     }
 
     private static void drawPanorama(GuiGraphics graphics, int width, int height,
+                                     float scale, float driftX, float driftY) {
+        drawPanorama(graphics, BACKGROUND, width, height, scale, driftX, driftY);
+    }
+
+    private static void drawPanorama(GuiGraphics graphics, ResourceLocation texture, int width, int height,
                                      float scale, float driftX, float driftY) {
         graphics.fill(0, 0, width, height, 0xFF080D0E);
         graphics.pose().pushPose();
@@ -50,7 +63,7 @@ final class ProjectYMenuArt {
                     (height - IMAGE_HEIGHT * scale) * 0.5F + driftY, 0);
             graphics.pose().scale(scale, scale, 1);
             // Scale geometry, not the sampled UV rectangle: the latter caused the extreme crop.
-            graphics.blit(BACKGROUND, 0, 0, 0, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT, IMAGE_WIDTH, IMAGE_HEIGHT);
+            graphics.blit(texture, 0, 0, 0, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT, IMAGE_WIDTH, IMAGE_HEIGHT);
         } finally {
             graphics.pose().popPose();
         }
@@ -84,14 +97,14 @@ final class ProjectYMenuArt {
             darkButton(modern, left, top, right, bottom, false, false);
             return;
         }
-        modern.setColor(active ? 0xFFF3D7A8 : 0xFFE4C48E);
+        modern.setColor(active ? 0xFFFFC566 : 0xFFE5B565);
         modern.fillRoundRect(left, top, right, bottom, 4);
     }
 
     static void darkButton(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
                            boolean active, boolean enabled) {
-        int border = !enabled ? 0xFF2A3330 : active ? AMBER : 0xFF4A5C56;
-        int fill = !enabled ? 0xFF121918 : active ? 0xFF2A3834 : 0xFF1A2422;
+        int border = !enabled ? 0x70414B4D : active ? AMBER : 0x99626A6C;
+        int fill = !enabled ? 0xA0101518 : active ? 0xE82C3536 : 0xC4182023;
         modern.setColor(border);
         modern.fillRoundRect(left, top, right, bottom, 4);
         modern.setColor(fill);
@@ -100,12 +113,21 @@ final class ProjectYMenuArt {
 
     static void characterCard(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
                               boolean selected, boolean hovered) {
-        int border = selected ? AMBER : hovered ? 0xFF8D7350 : 0xFF31403C;
-        int fill = selected ? 0xF2182220 : hovered ? 0xF0161E1C : 0xE0121918;
-        int inset = selected ? 2 : 1;
+        int border = selected || hovered ? AMBER : 0x99626A6C;
+        int fill = selected ? 0xA8352B19 : hovered ? 0xB82C3536 : 0x8010171A;
+        int inset = 1;
         modern.setColor(border);
         modern.fillRoundRect(left, top, right, bottom, 5);
         modern.setColor(fill);
         modern.fillRoundRect(left + inset, top + inset, right - inset, bottom - inset, 4);
+    }
+
+    static void navigationButton(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
+                                 boolean primary, boolean active) {
+        modern.setColor(primary || active ? AMBER : 0x99626A6C);
+        modern.fillRoundRect(left, top, right, bottom, 4);
+        modern.setColor(primary ? (active ? 0xE84A3820 : 0xD9352B19)
+                : active ? 0xE82C3536 : 0xC4182023);
+        modern.fillRoundRect(left + 1, top + 1, right - 1, bottom - 1, 3);
     }
 }

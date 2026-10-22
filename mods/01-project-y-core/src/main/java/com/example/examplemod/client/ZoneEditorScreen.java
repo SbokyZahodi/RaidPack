@@ -116,7 +116,7 @@ public final class ZoneEditorScreen extends Screen {
 
         searchBox.setMaxLength(48);
         idBox.setMaxLength(32);
-        typeBox.setMaxLength(32);
+        typeBox.setMaxLength(ZoneRegion.MAX_TYPE_LENGTH);
         labelBox.setMaxLength(96);
         for (EditBox box : List.of(x1Box, y1Box, z1Box, x2Box, y2Box, z2Box, radiusBox)) {
             box.setMaxLength(12);
@@ -801,8 +801,8 @@ public final class ZoneEditorScreen extends Screen {
         }
         String id = normalize(idBox.getValue());
         String type = normalize(typeBox.getValue());
-        if (!TOKEN_PATTERN.matcher(id).matches() || !TOKEN_PATTERN.matcher(type).matches()) {
-            status = "ID и тип: a-z, 0-9, _ или -, максимум 32 символа";
+        if (!TOKEN_PATTERN.matcher(id).matches() || !ZoneRegion.isValidType(type)) {
+            status = "ID: до 32, тип: до 128 символов; a-z, 0-9, _ или -";
             return;
         }
         BlockPos first = readPosition(x1Box, y1Box, z1Box);

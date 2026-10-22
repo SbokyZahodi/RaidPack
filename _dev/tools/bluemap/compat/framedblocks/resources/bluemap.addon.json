@@ -1,0 +1,6 @@
+{
+  "id": "projecty-framedblocks",
+  "entrypoint": "com.projecty.bluemap.FramedBlocksAddon",
+  "dependencies": [],
+  "soft-dependencies": []
+}

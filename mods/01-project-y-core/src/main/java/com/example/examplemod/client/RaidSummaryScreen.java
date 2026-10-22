@@ -1,5 +1,6 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.pda.ProjectYPdaCatalog;
 import com.example.examplemod.pda.QuestRewardTable;
 import com.example.examplemod.pda.RaidSummary;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
@@ -83,8 +84,8 @@ public final class RaidSummaryScreen extends Screen {
             }
 
             metric(graphics, ui, CONTENT_LEFT, 350, label("money"), money(summary.totalMoney()), accent);
-            metric(graphics, ui, 362, 556, label("reputation"),
-                    Component.literal(NotificationPresentation.signedNumber(summary.totalReputation())), accent);
+            metric(graphics, ui, 362, 556, label("rating"),
+                    Component.literal(NotificationPresentation.signedNumber(summary.totalRating())), accent);
             metric(graphics, ui, 568, CONTENT_RIGHT, label("completed"),
                     Component.literal(Integer.toString(summary.tasks().size())), accent);
             text(graphics, label("money_sources", number(summary.questMoney()), number(summary.cashMoney())),
@@ -160,9 +161,20 @@ public final class RaidSummaryScreen extends Screen {
         for (var task : summary.tasks()) {
             wrapped(result, Component.translatable(task.titleKey()), GlassTheme.TEXT, 0.9F,
                     PdaGlyphs.Icon.CHECK);
-            wrapped(result, contact(task.traderId()).append("  •  ")
-                    .append(label("task_reward", NotificationPresentation.signedNumber(task.reputationDelta()),
-                            NotificationPresentation.signedNumber(task.moneyDelta()))), GlassTheme.MUTED, 0.75F, null);
+            // The issuing channel opens the reward line; reputation appears only
+            // when the completed quest actually granted it (capped saves show 0).
+            var faction = Component.translatable(ProjectYPdaCatalog.factionNameKey(task.factionId()));
+            var detail = Component.empty();
+            if (task.reputationDelta() > 0) {
+                detail.append(label("task_reputation",
+                        NotificationPresentation.signedNumber(task.reputationDelta()), faction));
+            } else {
+                detail.append(faction);
+            }
+            detail.append("  •  ").append(label("task_reward",
+                    NotificationPresentation.signedNumber(task.ratingDelta()),
+                    NotificationPresentation.signedNumber(task.moneyDelta())));
+            wrapped(result, detail, GlassTheme.MUTED, 0.75F, null);
             if (!task.items().isEmpty()) {
                 var items = Component.empty();
                 for (var item : task.items()) {
@@ -178,15 +190,11 @@ public final class RaidSummaryScreen extends Screen {
             }
             add(result, Component.empty(), GlassTheme.MUTED, 1, 10, null, false);
         }
-        add(result, label("contacts"), TEAL, 0.8F, 22, null, false);
-        if (summary.reputation().isEmpty()) {
-            add(result, label("no_reputation"), GlassTheme.MUTED, 0.8F, 20, null, false);
-        }
-        for (var reputation : summary.reputation()) {
-            add(result, contact(reputation.traderId()).append("  ")
-                            .append(NotificationPresentation.signedNumber(reputation.delta())),
-                    reputation.delta() < 0 ? DANGER : TEAL, 0.85F, 20, PdaGlyphs.Icon.CONTACT, true);
-        }
+        add(result, label("rating"), AMBER, 0.8F, 22, null, false);
+        wrapped(result, label("rating_change", number(summary.ratingBefore()), number(summary.ratingAfter()),
+                        Component.translatable(com.example.examplemod.pda.RatingProgression
+                                .rankFor(summary.ratingAfter()).titleKey())),
+                GlassTheme.TEXT, 0.85F, PdaGlyphs.Icon.CONTACT);
         return List.copyOf(result);
     }
 
@@ -251,10 +259,6 @@ public final class RaidSummaryScreen extends Screen {
 
     private static boolean inside(double x, double y, int left, int top, int right, int bottom) {
         return x >= left && x < right && y >= top && y < bottom;
-    }
-
-    private static net.minecraft.network.chat.MutableComponent contact(String traderId) {
-        return Component.translatable("pda.examplemod.contact." + traderId + ".name");
     }
 
     private static Component label(String suffix, Object... values) {

@@ -1,6 +1,7 @@
 package com.example.examplemod.anomalies;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.infection.InfectionTier;
 import com.example.examplemod.network.AnomalyFieldSyncPacket;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.region.ZoneRegion;
@@ -9,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -18,15 +20,22 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.ToIntFunction;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Randomized anomaly population for authored anomaly zones.
  *
  * <p>A zone is a region whose type is {@code anomaly_zone_<id>} (for example
- * {@code anomaly_zone_kissel}). The spawner keeps a rolling set of small
+ * {@code anomaly_zone_kissel_funnel}). Each listed type gets its own population
+ * budget; all types share spacing inside the contour. A trailing
+ * {@code _t<1-4>} suffix assigns the zone's contamination tier (tier 1 by
+ * default) and spawned fields inherit it. The spawner keeps small
  * anomaly fields inside the zone footprint: fields spawn at random positions
  * snapped to the ground heightmap, live for a few minutes and then migrate
  * elsewhere. This keeps the zone reading as a dense anomaly cluster without
@@ -48,6 +57,14 @@ public final class AnomalyZoneSpawner {
     private static final int MAX_FIELDS = 22;
     /** Zone bbox area (blocks squared) consumed by one active anomaly. */
     private static final int AREA_PER_FIELD = 180;
+    /** Opt-in arch-anomaly population; ordinary zones retain their original budget. */
+    private static final String DENSE_SUFFIX = "_dense";
+    /** Trailing {@code _t<1-4>} suffix that encodes the zone contamination tier. */
+    private static final Pattern TIER_SUFFIX = Pattern.compile("_t([1-4])$");
+    private static final int DENSE_MIN_FIELDS = 24;
+    private static final int DENSE_MAX_FIELDS = 96;
+    private static final int DENSE_AREA_PER_FIELD = 110;
+    private static final int DENSE_MIN_SEPARATION = 4;
     /** Minimal distance between a new field and existing fields of the zone. */
     private static final int MIN_SEPARATION = 7;
     /** Keeps spawned fields away from the zone edge. */
@@ -66,41 +83,103 @@ public final class AnomalyZoneSpawner {
     private AnomalyZoneSpawner() {
     }
 
-    /** Resolves the zone type token {@code anomaly_zone_<id>} to its anomaly. */
-    public static AnomalyType zoneAnomalyType(String regionType) {
+    /** Parsed anomaly zone profile: selected types, dense flag, contamination tier. */
+    private record ZoneProfile(List<AnomalyType> types, boolean dense, InfectionTier tier) {
+    }
+
+    /**
+     * Parses {@code anomaly_zone_<id>[_<id>...]}, optionally with trailing
+     * {@code _dense} and {@code _t<1-4>} suffixes in any order. A typo
+     * rejects the whole profile rather than silently dropping a hazard; a
+     * missing tier suffix means the default tier 1.
+     */
+    private static ZoneProfile parseProfile(String regionType) {
+        List<AnomalyType> empty = List.of();
         if (regionType == null) {
-            return null;
+            return new ZoneProfile(empty, false, InfectionTier.DEFAULT);
         }
-        String normalized = regionType.toLowerCase(Locale.ROOT);
+        String normalized = regionType.trim().toLowerCase(Locale.ROOT);
         if (!normalized.startsWith("anomaly_zone_")) {
-            return null;
+            return new ZoneProfile(empty, false, InfectionTier.DEFAULT);
         }
-        return AnomalyType.fromId(normalized.substring("anomaly_zone_".length()));
+        String token = normalized.substring("anomaly_zone_".length());
+        boolean dense = false;
+        InfectionTier tier = InfectionTier.DEFAULT;
+        boolean stripped = true;
+        while (stripped) {
+            stripped = false;
+            if (token.endsWith(DENSE_SUFFIX)) {
+                token = token.substring(0, token.length() - DENSE_SUFFIX.length());
+                dense = true;
+                stripped = true;
+            }
+            Matcher tierMatcher = TIER_SUFFIX.matcher(token);
+            if (tierMatcher.find()) {
+                tier = InfectionTier.values()[Integer.parseInt(tierMatcher.group(1)) - 1];
+                token = token.substring(0, tierMatcher.start());
+                stripped = true;
+            }
+        }
+        Set<AnomalyType> types = new LinkedHashSet<>();
+        for (String id : token.split("_", -1)) {
+            AnomalyType type = AnomalyType.fromId(id);
+            // Reject the entire profile on a typo rather than silently dropping a hazard.
+            if (type == null) {
+                return new ZoneProfile(empty, false, InfectionTier.DEFAULT);
+            }
+            types.add(type);
+        }
+        return new ZoneProfile(List.copyOf(types), dense, tier);
+    }
+
+    /** All types in {@code anomaly_zone_<id>[_<id>...]}, optionally with suffixes. */
+    public static List<AnomalyType> zoneAnomalyTypes(String regionType) {
+        return parseProfile(regionType).types();
+    }
+
+    /** Contamination tier of the zone footprint; the default is tier 1. */
+    public static InfectionTier zoneTier(String regionType) {
+        return parseProfile(regionType).tier();
+    }
+
+    /** Compatibility accessor for single-type callers; mixed profiles have no single type. */
+    public static AnomalyType zoneAnomalyType(String regionType) {
+        List<AnomalyType> types = zoneAnomalyTypes(regionType);
+        return types.size() == 1 ? types.get(0) : null;
+    }
+
+    private static boolean dense(ZoneRegion zone) {
+        ZoneProfile profile = parseProfile(zone.type());
+        return profile.dense() && !profile.types().isEmpty();
     }
 
     private static final class ActiveField {
         final ZoneRegion region;
         final AnomalyType type;
+        final InfectionTier tier;
         final long expireGameTime;
 
-        ActiveField(ZoneRegion region, AnomalyType type, long expireGameTime) {
+        ActiveField(ZoneRegion region, AnomalyType type, InfectionTier tier, long expireGameTime) {
             this.region = region;
             this.type = type;
+            this.tier = tier == null ? InfectionTier.DEFAULT : tier;
             this.expireGameTime = expireGameTime;
         }
     }
 
     private static final class ZoneRuntime {
         final ZoneRegion zone;
-        final AnomalyType type;
+        final List<AnomalyType> types;
+        final InfectionTier tier;
         final String dimensionId;
         final List<ActiveField> fields = new ArrayList<>();
         long nextCheckGameTime = Long.MIN_VALUE;
 
-        /** @param type fixed anomaly for anomaly zones, null for the raid boundary (random per field). */
-        ZoneRuntime(ZoneRegion zone, AnomalyType type) {
+        /** Empty types mean a raid-boundary population, with random types per field. */
+        ZoneRuntime(ZoneRegion zone, List<AnomalyType> types, InfectionTier tier) {
             this.zone = zone;
-            this.type = type;
+            this.types = List.copyOf(types);
+            this.tier = tier == null ? InfectionTier.DEFAULT : tier;
             this.dimensionId = zone.dimensionId();
         }
     }
@@ -118,7 +197,7 @@ public final class AnomalyZoneSpawner {
         }
         String key = dimensionId + "\nraid:" + boundary.id();
         ZoneRuntime runtime = RUNTIMES.computeIfAbsent(key,
-                id -> new ZoneRuntime(boundary, null));
+                id -> new ZoneRuntime(boundary, List.of(), InfectionTier.DEFAULT));
 
         boolean changed = false;
         for (ActiveField removed : runtime.fields) {
@@ -162,7 +241,7 @@ public final class AnomalyZoneSpawner {
         }
         String key = dimensionId + "\nraid:" + boundary.id();
         ZoneRuntime runtime = RUNTIMES.computeIfAbsent(key,
-                id -> new ZoneRuntime(boundary, null));
+                id -> new ZoneRuntime(boundary, List.of(), InfectionTier.DEFAULT));
         long now = level.getGameTime();
         int target = targetCount(boundary);
         if (runtime.fields.size() < target && now >= runtime.nextCheckGameTime) {
@@ -238,15 +317,20 @@ public final class AnomalyZoneSpawner {
      * Advances one zone: expires old fields, spawns replacements and returns
      * the currently active instances for the manager scan loop.
      */
-    public static List<AnomalyInstance> tickZone(ServerLevel level, ZoneRegion zone, AnomalyType type) {
+    public static List<AnomalyInstance> tickZone(ServerLevel level, ZoneRegion zone) {
+        List<AnomalyType> types = zoneAnomalyTypes(zone.type());
+        if (types.isEmpty()) return List.of();
+        InfectionTier tier = zoneTier(zone.type());
         String key = level.dimension().location().toString() + "\n" + zone.id();
         ZoneRuntime runtime = RUNTIMES.get(key);
-        if (runtime == null || runtime.type != type) {
-            runtime = new ZoneRuntime(zone, type);
+        boolean changed = false;
+        if (runtime == null || !runtime.types.equals(types) || runtime.tier != tier
+                || !runtime.zone.equals(zone)) {
+            changed = runtime != null && !runtime.fields.isEmpty();
+            runtime = new ZoneRuntime(zone, types, tier);
             RUNTIMES.put(key, runtime);
         }
         long now = level.getGameTime();
-        boolean changed = false;
 
         var iterator = runtime.fields.iterator();
         while (iterator.hasNext()) {
@@ -261,7 +345,7 @@ public final class AnomalyZoneSpawner {
         }
         runtime.nextCheckGameTime = now + TICK_PERIOD;
 
-        int target = targetCount(zone);
+        int target = totalTargetCount(zone);
         int attempts = SPAWN_ATTEMPTS_PER_TICK;
         while (runtime.fields.size() < target && attempts-- > 0) {
             ActiveField created = trySpawn(level, runtime);
@@ -281,15 +365,43 @@ public final class AnomalyZoneSpawner {
     private static List<AnomalyInstance> snapshot(ZoneRuntime runtime) {
         List<AnomalyInstance> instances = new ArrayList<>(runtime.fields.size());
         for (ActiveField field : runtime.fields) {
-            instances.add(new AnomalyInstance(field.region, field.type));
+            instances.add(new AnomalyInstance(field.region, field.type, field.tier));
         }
         return instances;
     }
 
-    private static int targetCount(ZoneRegion zone) {
+    /** Population budget per selected type; the raid boundary has a single budget. */
+    static int targetCount(ZoneRegion zone) {
+        if (dense(zone)) {
+            // Use the authored contour area, so thin/concave polygons do not inherit
+            // the population of the unused corners of their bounding rectangle.
+            double area = (double) zone.sizeX() * zone.sizeZ();
+            if (zone.shape() == ZoneRegion.Shape.POLYGON) {
+                double twiceArea = 0;
+                List<BlockPos> points = zone.polygon();
+                for (int i = 0; i < points.size(); i++) {
+                    BlockPos a = points.get(i), b = points.get((i + 1) % points.size());
+                    twiceArea += (double) a.getX() * b.getZ() - (double) b.getX() * a.getZ();
+                }
+                area = Math.abs(twiceArea) / 2.0;
+            } else if (zone.shape() == ZoneRegion.Shape.CHUNKS) {
+                area = zone.chunkCount() * 256.0;
+            }
+            return Math.max(DENSE_MIN_FIELDS,
+                    Math.min(DENSE_MAX_FIELDS, (int) (area / DENSE_AREA_PER_FIELD)));
+        }
         int area = zone.sizeX() * zone.sizeZ();
         int target = area / AREA_PER_FIELD;
         return Math.max(MIN_FIELDS, Math.min(MAX_FIELDS, target));
+    }
+
+    static int totalTargetCount(ZoneRegion zone) {
+        return targetCount(zone) * Math.max(1, zoneAnomalyTypes(zone.type()).size());
+    }
+
+    /** Refill the least-populated type first, including when just one type expires. */
+    static AnomalyType nextZoneType(List<AnomalyType> types, ToIntFunction<AnomalyType> population) {
+        return types.stream().min(java.util.Comparator.comparingInt(population)).orElseThrow();
     }
 
     private static ActiveField trySpawn(ServerLevel level, ZoneRuntime runtime) {
@@ -326,25 +438,29 @@ public final class AnomalyZoneSpawner {
             if (surface <= level.getMinBuildHeight() + 1 || surface >= level.getMaxBuildHeight() - 2) {
                 continue;
             }
+            if (dense(zone) && level.getBlockState(new BlockPos(x, surface - 1, z)).is(BlockTags.LOGS)) {
+                continue;
+            }
             int half = 1 + level.random.nextInt(2);
-            AnomalyType spawnedType = runtime.type != null
-                    ? runtime.type
+            AnomalyType spawnedType = !runtime.types.isEmpty()
+                    ? nextZoneType(runtime.types, type -> (int) runtime.fields.stream()
+                            .filter(field -> field.type == type).count())
                     : AnomalyType.values()[level.random.nextInt(AnomalyType.values().length)];
             String id = "az_" + zone.id() + "_s" + (++spawnCounter);
             ZoneRegion field = new ZoneRegion(id, "anomaly_" + spawnedType.id(), dimensionId,
                     new BlockPos(x - half, surface, z - half),
                     new BlockPos(x + half, surface + FIELD_HEIGHT, z + half));
-            // Raid-boundary fields (runtime.type == null) make up the random
+            // Raid-boundary fields (runtime.types is empty) make up the random
             // raid layout: they persist until the next blowout tears the whole
             // set up (full rotation). Authored zone fields keep migrating.
             // The lifetime must never be added to game time for persistent
             // fields: now + Long.MAX_VALUE would overflow into the past.
-            long expireGameTime = runtime.type != null
+            long expireGameTime = !runtime.types.isEmpty()
                     ? level.getGameTime()
                       + MIN_LIFETIME_TICKS
                       + level.random.nextInt(Math.max(1, MAX_LIFETIME_TICKS - MIN_LIFETIME_TICKS))
                     : Long.MAX_VALUE;
-            return new ActiveField(field, spawnedType, expireGameTime);
+            return new ActiveField(field, spawnedType, runtime.tier, expireGameTime);
         }
         return null;
     }
@@ -389,10 +505,11 @@ public final class AnomalyZoneSpawner {
 
     /** Gap between the candidate point and an existing field footprint. */
     private static boolean tooCloseToFields(ZoneRuntime runtime, int x, int z) {
+        int separation = dense(runtime.zone) ? DENSE_MIN_SEPARATION : MIN_SEPARATION;
         for (ActiveField field : runtime.fields) {
             double dx = Math.max(field.region.min().getX() - x, Math.max(0, x - field.region.max().getX()));
             double dz = Math.max(field.region.min().getZ() - z, Math.max(0, z - field.region.max().getZ()));
-            if (Math.sqrt(dx * dx + dz * dz) < MIN_SEPARATION) {
+            if (dx * dx + dz * dz < separation * separation) {
                 return true;
             }
         }

@@ -10,12 +10,17 @@ final class FactionHudGlyphs {
     private FactionHudGlyphs() {}
 
     static void draw(ExtendedGuiGraphics ui, Faction faction, float x, float y) {
+        draw(ui, faction, x, y,
+                faction == Faction.STALKER ? 0xFF79C9BB : FieldHudArt.AMBER);
+    }
+
+    /** Inventory uses one amber palette while the field HUD keeps its faction colors. */
+    static void draw(ExtendedGuiGraphics ui, Faction faction, float x, float y, int color) {
         if (faction == Faction.NONE) return;
         ui.pose().pushPose();
         ui.pose().translate(x, y, 0);
         ui.pose().scale(1.25F, 1.25F, 1);
         try {
-            int color = faction == Faction.STALKER ? 0xFF79C9BB : FieldHudArt.AMBER;
             if (faction == Faction.BANDIT) {
                 skull(ui, color);
             } else {

@@ -23,10 +23,11 @@ public final class ProjectYPdaTasks {
     }
 
     /**
-     * Completes one accepted quest and awards its offer-bound reputation,
-     * reputation-scaled money and rolled item stacks. Items land in the
-     * backpack first (same path as trader purchases); whatever does not fit
-     * drops at the player's feet — completion always happens at the base.
+     * Completes one accepted quest and awards its offer-bound rating,
+     * reputation with the issuing faction, rank-scaled money and rolled item
+     * stacks. Items land in the backpack first (same path as trader
+     * purchases); whatever does not fit drops at the player's feet —
+     * completion always happens at the base.
      */
     public static CompletionResult complete(ServerPlayer player, String activeId) {
         return complete(player, activeId, true);
@@ -42,28 +43,34 @@ public final class ProjectYPdaTasks {
             return CompletionResult.failure("Неизвестное задание: " + activeId);
         }
         int scaledMoney = OfferEconomy.moneyFor(meta.baseMoney(),
-                ProjectYReputation.get(player, meta.traderIndex()));
-        int reputation = ProjectYReputation.change(player, meta.traderIndex(), meta.repReward());
+                ProjectYRating.get(player));
+        int ratingBefore = ProjectYRating.get(player);
+        int rating = ProjectYRating.change(player, meta.ratingReward());
+        int ratingDelta = rating - ratingBefore;
+        // Faction reputation grows with the work that faction issued; it has
+        // no benefits yet, so the award never touches the global rating rules.
+        int reputationDelta = ProjectYFactionReputation.add(player, meta.factionIndex(),
+                meta.ratingReward());
         int money = ProjectYCurrency.addRoubles(player, scaledMoney);
         grantItems(player, meta.items());
-        ProjectYReputation.sync(player);
-        String traderId = ProjectYPdaCatalog.TRADERS.get(meta.traderIndex()).id();
+        ProjectYRating.sync(player);
+        String factionId = ProjectYPdaCatalog.factionId(meta.factionIndex());
         if (notify) {
             ModNetworking.sendToPlayer(player,
                     new SyncTaskNotificationPacket(ProjectYPdaCatalog.titleKey(meta.type()),
-                            meta.repReward(), scaledMoney, packetItems(meta.items())));
+                            ratingDelta, scaledMoney, packetItems(meta.items())));
         }
-        return CompletionResult.success(activeId, traderId, meta.repReward(),
-                scaledMoney, reputation, money);
+        return CompletionResult.success(activeId, factionId, reputationDelta, ratingDelta,
+                scaledMoney, rating, money);
     }
 
-    private static List<com.example.examplemod.network.SyncPdaReputationPacket.ItemView> packetItems(
+    private static List<com.example.examplemod.network.SyncPdaRatingPacket.ItemView> packetItems(
             List<QuestRewardTable.RewardItem> items) {
         if (items == null || items.isEmpty()) {
             return List.of();
         }
         return items.stream()
-                .map(item -> new com.example.examplemod.network.SyncPdaReputationPacket.ItemView(
+                .map(item -> new com.example.examplemod.network.SyncPdaRatingPacket.ItemView(
                         item.catalogId(), Math.max(1, item.count())))
                 .toList();
     }
@@ -124,19 +131,20 @@ public final class ProjectYPdaTasks {
                 source.getCompound(COMPLETED_ROOT_KEY).copy());
     }
 
-    public record CompletionResult(boolean ok, String taskId, String traderId,
-                                   int reputationDelta, int moneyDelta,
-                                   int resultingReputation, int resultingMoney,
+    public record CompletionResult(boolean ok, String taskId, String factionId,
+                                   int factionReputationDelta, int ratingDelta,
+                                   int moneyDelta, int resultingRating, int resultingMoney,
                                    String message) {
-        static CompletionResult success(String taskId, String traderId,
-                                        int reputationDelta, int moneyDelta,
-                                        int resultingReputation, int resultingMoney) {
-            return new CompletionResult(true, taskId, traderId, reputationDelta,
-                    moneyDelta, resultingReputation, resultingMoney, "Задание выполнено.");
+        static CompletionResult success(String taskId, String factionId,
+                                        int factionReputationDelta, int ratingDelta,
+                                        int moneyDelta, int resultingRating, int resultingMoney) {
+            return new CompletionResult(true, taskId, factionId, factionReputationDelta,
+                    ratingDelta, moneyDelta, resultingRating, resultingMoney,
+                    "Задание выполнено.");
         }
 
         static CompletionResult failure(String message) {
-            return new CompletionResult(false, "", "", 0, 0, 0, 0, message);
+            return new CompletionResult(false, "", "", 0, 0, 0, 0, 0, message);
         }
     }
 }

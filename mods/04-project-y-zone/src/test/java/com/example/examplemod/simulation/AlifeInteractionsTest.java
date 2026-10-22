@@ -11,6 +11,7 @@ import static com.example.examplemod.simulation.api.SimulationTypes.*;
 public final class AlifeInteractionsTest {
     private static int checks;
     private static final Position FAR = new Position(1000, 70, 0);
+    private record Report(long tick, Position position) {}
     private static void check(boolean value, String message) {
         checks++; if (!value) throw new AssertionError(message);
     }
@@ -20,6 +21,10 @@ public final class AlifeInteractionsTest {
         boolean deniedSecond, blocked, paused;
         final Set<UUID> deniedBodies = new HashSet<>();
         int noises, engagements;
+        long now;
+        boolean recordSounds;
+        GunfireCadence cadence = GunfireCadence.automatic(600);
+        final List<Report> reports = new ArrayList<>();
         @Override public MemberSeed seed(String template, Faction faction) {
             return new MemberSeed(30, template.equals("strong") ? 5 : 2, "1");
         }
@@ -34,7 +39,11 @@ public final class AlifeInteractionsTest {
         @Override public Optional<Snapshot> snapshot(UUID entity) { return Optional.ofNullable(entities.get(entity)); }
         @Override public void move(UUID entity, Position target) {}
         @Override public boolean encounterPossible(Position first, Position second) { return !blocked; }
-        @Override public void combatNoise(String template, String payload, Position position) { noises++; }
+        @Override public void combatNoise(String template, String payload, Position position) {
+            noises++;
+            if (recordSounds) reports.add(new Report(now, position));
+        }
+        @Override public GunfireCadence combatCadence(String template, String payload) { return cadence; }
         @Override public boolean combatPaused() { return paused; }
         @Override public void engage(UUID first, UUID second) { engagements++; }
         @Override public LootTransfer loot(String recipient, String body) {
@@ -67,6 +76,7 @@ public final class AlifeInteractionsTest {
         return total;
     }
     public static void main(String[] args) {
+        checkGunfireRhythm();
         for (Faction a : List.of(Faction.STALKER, Faction.BANDIT, Faction.MILITARY)) {
             check(!a.hostileTo(a), "own faction is allied");
             for (Faction b : List.of(Faction.STALKER, Faction.BANDIT, Faction.MILITARY))
@@ -147,5 +157,78 @@ public final class AlifeInteractionsTest {
         runtime.finish(); runtime.tick(FAR);
         check(runtime.encounters().isEmpty() && runtime.bodies().isEmpty() && fake.entities.isEmpty(), "raid cleanup removes all simulation ownership");
         System.out.println("A-life interactions: " + checks + " checks passed (no game started).");
+    }
+
+    private static void checkGunfireRhythm() {
+        Fake fake = new Fake(); fake.recordSounds = true;
+        SimulationRuntime runtime = simulation(fake, 4, Faction.STALKER, Faction.BANDIT);
+        // Initial grace period: all five shooters are still alive, with independently phased volleys.
+        for (int i = 1; i <= 200; i++) { fake.now = i; runtime.tick(FAR); }
+        Map<Position, List<Long>> shots = new LinkedHashMap<>();
+        for (Report report : fake.reports)
+            shots.computeIfAbsent(report.position(), key -> new ArrayList<>()).add(report.tick());
+        check(shots.size() == 5, "each living shooter has a separate sound origin");
+        check(fake.noises > 80, "virtual fight has volleys rather than sparse squad reports");
+        Set<Long> starts = new HashSet<>(), pauses = new HashSet<>();
+        int completeBursts = 0;
+        for (List<Long> times : shots.values()) {
+            starts.add(times.get(0));
+            int run = 1;
+            for (int i = 1; i < times.size(); i++) {
+                long gap = times.get(i) - times.get(i - 1);
+                check(gap >= 2, "600 rpm weapon cannot emit faster than its own cadence");
+                if (gap == 2) run++;
+                else {
+                    check(gap >= 10 && gap <= 32, "burst has a bounded pause");
+                    check(run >= 3 && run <= 6, "automatic bursts have three to six shots");
+                    pauses.add(gap); completeBursts++; run = 1;
+                }
+            }
+            check(run <= 6, "last volley never becomes an endless automatic loop");
+        }
+        check(completeBursts > 10 && pauses.size() > 2 && starts.size() > 1,
+                "opposing fighters have staggered starts and varied burst pauses");
+
+        // Deaths and battle completion cancel future reports; no queued client volley survives a handoff.
+        for (int i = 201; i <= 900; i++) {
+            Set<Position> livingOrigins = new HashSet<>();
+            for (GroupView group : runtime.views()) for (int j = 0; j < group.members().size(); j++)
+                if (group.members().get(j).alive()) livingOrigins.add(group.slots().get(j));
+            int before = fake.reports.size();
+            fake.now = i; runtime.tick(FAR);
+            for (int j = before; j < fake.reports.size(); j++)
+                check(livingOrigins.contains(fake.reports.get(j).position()), "dead shooters cannot finish a pending burst");
+        }
+        int noises = fake.noises;
+        for (int i = 0; i < 100; i++) runtime.tick(FAR);
+        check(fake.noises == noises, "finished fights have no pending shots");
+
+        fake = new Fake(); fake.recordSounds = true; fake.cadence = GunfireCadence.single(60);
+        runtime = simulation(fake, 4, Faction.STALKER, Faction.BANDIT);
+        for (int i = 1; i <= 200; i++) { fake.now = i; runtime.tick(FAR); }
+        Map<Position, Long> lastShot = new HashMap<>();
+        for (Report report : fake.reports) {
+            Long previous = lastShot.put(report.position(), report.tick());
+            check(previous == null || report.tick() - previous >= 20, "slow single-shot weapons never play automatic volleys");
+        }
+        fake = new Fake(); fake.cadence = GunfireCadence.SILENT;
+        runtime = simulation(fake, 4, Faction.STALKER, Faction.BANDIT);
+        for (int i = 0; i < 200; i++) runtime.tick(FAR);
+        check(fake.noises == 0, "members without gun audio are silent");
+
+        // Cosmetic randomness must not consume the damage RNG or change wounds/deaths/loot.
+        Fake first = new Fake(), second = new Fake();
+        SimulationRuntime one = simulation(first, 17, Faction.STALKER, Faction.BANDIT);
+        SimulationRuntime two = new SimulationRuntime(new SimulationProfile(2, 8, 2, 192, 288, 0,
+                List.of(group("first", Faction.STALKER, 3, "strong", 0), group("second", Faction.BANDIT, 2, "weak", 20))),
+                second, new BehaviorRegistry(), new Random(17), new Random(9001));
+        for (int i = 0; i < 1000; i++) {
+            one.tick(FAR); two.tick(FAR);
+            List<String> a = one.views().stream().flatMap(g -> g.members().stream())
+                    .map(m -> m.alive() + ":" + m.health() + ":" + m.payload()).toList();
+            List<String> b = two.views().stream().flatMap(g -> g.members().stream())
+                    .map(m -> m.alive() + ":" + m.health() + ":" + m.payload()).toList();
+            check(a.equals(b), "audio variation cannot alter combat results or loot");
+        }
     }
 }

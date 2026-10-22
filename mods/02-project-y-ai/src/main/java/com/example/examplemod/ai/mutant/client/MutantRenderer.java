@@ -56,6 +56,7 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
     @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((ResourceManagerReloadListener) manager -> {
             MutantModel.invalidateAll();
+            MutantCorpseRenderer.invalidateAll();
         });
     }
     @Override public ResourceLocation getTextureLocation(MutantEntity entity) {
@@ -104,7 +105,7 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         pose.scale(scale, scale, scale); pose.translate(0, -model.groundMinY, 0);
         if (entity.deathTime > 0 && !model.clips.containsKey("death"))
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(90, (entity.deathTime + partial) * 4.5F)));
-        int overlay = OverlayTexture.pack(0, entity.hurtTime > 0 || entity.deathTime > 0);
+        int overlay = OverlayTexture.NO_OVERLAY;
         float blend = entity.gaitBlend(partial);
         boolean crossfade = loop && details && blend < .999F && !entity.gaitFrom().equals(state);
         if (crossfade) {

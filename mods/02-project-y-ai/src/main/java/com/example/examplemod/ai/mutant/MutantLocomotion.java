@@ -45,10 +45,19 @@ public final class MutantLocomotion {
             return;
         }
         double response = Math.hypot(wishX, wishZ) + 1.0E-3 >= Math.hypot(vx, vz) ? accelerate : brake;
+        // A reversal must shed the old momentum before launching the other way.
+        // Otherwise a slow-turning body slides past a path node and circles it.
+        if (vx * wishX + vz * wishZ < 0) response = Math.max(response, .45);
         double step = gap * response;
         if (step > gap) step = gap;
         out[0] = vx + dx / gap * step;
         out[1] = vz + dz / gap * step;
+    }
+
+    /** Walk toward a node only after facing it; brake before overshooting close nodes. */
+    public static float approachSpeed(float yaw, float targetYaw, double distance) {
+        double alignment = Math.max(0, Math.cos(Math.toRadians(wrapDegrees(targetYaw - yaw))));
+        return (float) (alignment * alignment * Math.min(1, Math.max(0, distance) / .8));
     }
 
     static float wrapDegrees(float value) {

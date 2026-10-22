@@ -1,12 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "model": "examplemod:models/item/artefacts/mamybusi.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/mamybusi",
-    "diffuse": "examplemod:models/artefacts/mamybusi",
-    "particle": "examplemod:models/artefacts/mamybusi"
+    "layer0": "examplemod:item/artefact/mamybusi"
   }
 }

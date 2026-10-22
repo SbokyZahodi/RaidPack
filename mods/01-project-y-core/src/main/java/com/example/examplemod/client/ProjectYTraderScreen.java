@@ -5,6 +5,7 @@ import com.example.examplemod.network.BuyTraderOfferPacket;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.trade.ProjectYTradeCatalog;
 import com.example.examplemod.trade.ProjectYTradeCatalog.Sub;
+import com.example.examplemod.trade.TraderTrade;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,7 +23,7 @@ import java.util.Locale;
  *
  * <p>Drawn in the shared 960x540 design space like the PDA and inventory.
  * The header carries the trader brand mark and the rouble balance; the left
- * column holds the category tabs with stock badges. Reputation stays
+ * column holds the category tabs with stock badges. Rating stays
  * internal to purchase eligibility. The right panel is an inventory-style grid:
  * equipment keeps its backpack footprint, while ammo has a wider caliber/bundle card. A left-click
  * on an unlocked card sends an authoritative purchase request. The grid
@@ -110,8 +111,8 @@ public final class ProjectYTraderScreen extends Screen {
     }
 
     private final String traderId;
-    private final int traderIndex;
-    private int reputation;
+    private final int factionIndex;
+    private int rating;
     private int roubles;
     private ProjectYTradeCatalog.Category activeTab = ProjectYTradeCatalog.Category.WEAPONS;
     private ProjectYTradeCatalog.Sub activeSub;
@@ -124,11 +125,11 @@ public final class ProjectYTraderScreen extends Screen {
     private float originX;
     private float originY;
 
-    public ProjectYTraderScreen(String traderId, int traderIndex, int reputation, int roubles) {
+    public ProjectYTraderScreen(String traderId, int factionIndex, int rating, int roubles) {
         super(Component.translatable("screen.examplemod.trader"));
         this.traderId = traderId == null ? "" : traderId;
-        this.traderIndex = traderIndex;
-        this.reputation = reputation;
+        this.factionIndex = factionIndex;
+        this.rating = rating;
         this.roubles = roubles;
     }
 
@@ -136,8 +137,8 @@ public final class ProjectYTraderScreen extends Screen {
         return traderId;
     }
 
-    public void onSync(int nextReputation, int nextRoubles) {
-        reputation = nextReputation;
+    public void onSync(int nextRating, int nextRoubles) {
+        rating = nextRating;
         roubles = nextRoubles;
         refreshGrid();
         scrollPixels = Math.min(scrollPixels, maxScroll());
@@ -217,7 +218,7 @@ public final class ProjectYTraderScreen extends Screen {
         GridOffer entry = offerAt(designMouseX, designMouseY);
         if (entry != null) {
             ProjectYTradeCatalog.Offer offer = entry.offer();
-            if (offer.isUnlocked(reputation) && roubles >= offer.price()) {
+            if (offer.isUnlocked(rating) && roubles >= offer.price()) {
                 ProjectYUiSounds.coin();
                 ModNetworking.sendToServer(new BuyTraderOfferPacket(traderId, offer.id()));
             } else {
@@ -269,7 +270,7 @@ public final class ProjectYTraderScreen extends Screen {
     }
 
     private List<ProjectYTradeCatalog.Offer> visibleOffers() {
-        return ProjectYTradeCatalog.visible(activeTab, activeSub, reputation);
+        return ProjectYTradeCatalog.visible(activeTab, activeSub, rating);
     }
 
     private int listViewTop() {
@@ -364,8 +365,12 @@ public final class ProjectYTraderScreen extends Screen {
         drawSurface(modern, SHELL_LEFT, SHELL_TOP, SHELL_RIGHT, HEADER_BOTTOM);
         GlassTheme.fillRoundRect(modern, 40, 44, 74, 76, COLOR_ROW, 4);
         PdaGlyphs.draw(modern, PdaGlyphs.Icon.COIN, 46, 49, 22, COLOR_ACCENT);
-        drawText(graphics, Component.translatable("trader.examplemod.title", traderName()),
-                88, 54, COLOR_TEXT, 12);
+        drawText(graphics, Component.translatable("trader.examplemod.title",
+                TraderTrade.displayName(traderId)), 88, 54, COLOR_TEXT, 12);
+        Component traderRole = TraderTrade.roleName(traderId);
+        if (!traderRole.getString().isBlank()) {
+            drawText(graphics, traderRole, 88, 72, COLOR_MUTED, 7);
+        }
 
         drawTextRight(graphics, Component.translatable("trader.examplemod.balance"),
                 CLOSE_LEFT - 22, 45, COLOR_MUTED, 7);
@@ -400,7 +405,7 @@ public final class ProjectYTraderScreen extends Screen {
             drawText(graphics, Component.translatable(tabKey(tabs[index])),
                     NAV_LEFT + 48, top + 17, selected || hovered ? COLOR_TEXT : COLOR_MUTED, 9);
             drawTextRight(graphics, Component.literal(String.valueOf(
-                            ProjectYTradeCatalog.visibleCount(tabs[index], reputation))),
+                            ProjectYTradeCatalog.visibleCount(tabs[index], rating))),
                     NAV_RIGHT - 20, top + 17, COLOR_MUTED, 8);
         }
     }
@@ -459,7 +464,7 @@ public final class ProjectYTraderScreen extends Screen {
         int left = entry.left();
         int right = entry.right();
         int bottom = top + entry.height() * GRID_STRIDE - GRID_GAP;
-        boolean unlocked = offer.isUnlocked(reputation);
+        boolean unlocked = offer.isUnlocked(rating);
         boolean afford = roubles >= offer.price();
         boolean hovered = inside(mouseX, mouseY, left, top, right, bottom);
 
@@ -508,7 +513,7 @@ public final class ProjectYTraderScreen extends Screen {
             modern.setColor(!unlocked ? COLOR_LOCK_CHIP : 0xE0101518);
             modern.fillRoundRect(left + 4, bottom - PRICE_BAR - 3, right - 4, bottom - 4, 3.0F);
             Component priceLabel = !unlocked
-                    ? Component.translatable("trader.examplemod.unavailable")
+                    ? Component.translatable(offer.minRank().titleKey())
                     : Component.literal(formatRoubles(offer.price()) + " ₽");
             int priceColor = !unlocked ? COLOR_LOCK : !afford ? COLOR_MUTED
                     : hovered ? COLOR_ACCENT_BRIGHT : COLOR_ACCENT;
@@ -598,6 +603,7 @@ public final class ProjectYTraderScreen extends Screen {
             case ARMOR -> PdaGlyphs.Icon.ARMOR;
             case CONSUMABLES -> PdaGlyphs.Icon.MEDICAL;
             case FURNITURE -> PdaGlyphs.Icon.FURNITURE;
+            case DEVICES -> PdaGlyphs.Icon.SIGNAL;
         };
     }
 
@@ -656,14 +662,22 @@ public final class ProjectYTraderScreen extends Screen {
         List<GlassHoverCard.Row> leading = new ArrayList<>();
         leading.add(GlassHoverCard.row("ui.examplemod.hover.price",
                 GlassHoverCard.roubles(offer.price()), COLOR_ACCENT));
-        if (offer.sub() != null && offer.sub() != Sub.AMMO) {
+        if (offer.sub() != null && offer.sub() != Sub.AMMO
+                && offer.category() != ProjectYTradeCatalog.Category.ARMOR) {
             leading.add(GlassHoverCard.row("ui.examplemod.hover.class",
                     Component.translatable(offer.sub().key()).getString(), COLOR_TEXT));
         }
+        if (offer.minRank() != com.example.examplemod.pda.RatingProgression.Rank.NOVICE
+                && offer.category() != ProjectYTradeCatalog.Category.ARMOR) {
+            leading.add(GlassHoverCard.row("ui.examplemod.hover.required_rank",
+                    Component.translatable(offer.minRank().titleKey()).getString(),
+                    offer.isUnlocked(rating) ? COLOR_ACCENT : COLOR_LOCK));
+        }
         String footer;
         int footerColor;
-        if (!offer.isUnlocked(reputation)) {
-            footer = Component.translatable("trader.examplemod.unavailable").getString();
+        if (!offer.isUnlocked(rating)) {
+            footer = Component.translatable("trader.examplemod.requires_rank",
+                    Component.translatable(offer.minRank().titleKey())).getString();
             footerColor = COLOR_LOCK;
         } else if (roubles < offer.price()) {
             footer = Component.translatable("trader.examplemod.cannot_afford").getString();
@@ -675,23 +689,13 @@ public final class ProjectYTraderScreen extends Screen {
         return GlassHoverCard.ofItem(stack).withLeadingRows(leading).withFooter(footer, footerColor);
     }
 
-    private String traderName() {
-        return switch (traderId) {
-            case "centa" -> "Цента";
-            case "grinch" -> "Гринч";
-            case "umnik" -> "Умник";
-            case "skif" -> "Скиф";
-            case "voron" -> "Ворон";
-            default -> traderId.isBlank() ? "—" : traderId;
-        };
-    }
-
     private static String tabKey(ProjectYTradeCatalog.Category category) {
         return switch (category) {
             case WEAPONS -> "trader.examplemod.tab.weapons";
             case ARMOR -> "trader.examplemod.tab.armor";
             case CONSUMABLES -> "trader.examplemod.tab.consumables";
             case FURNITURE -> "trader.examplemod.tab.furniture";
+            case DEVICES -> "trader.examplemod.tab.devices";
         };
     }
 

@@ -1,0 +1,8 @@
+{
+  "gui_light": "side",
+  "textures": {"tablet":"examplemod:item/bandage_gauze","particle":"examplemod:item/med_cocktail_metal","accent":"examplemod:item/sci_medkit_accent","foil":"examplemod:item/med_cocktail_metal"},
+  "elements": [
+    {"from":[3.6,7.6,10.8],"to":[6.4,8.2,13.2],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
+    {"from":[4.0,8.2,11.2],"to":[6.0,8.5,12.8],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}}
+  ]
+}

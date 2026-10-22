@@ -26,6 +26,7 @@ final class InventoryStackMerge {
                     continue;
                 }
                 int moved = Math.min(space, access.count(incoming));
+                access.transfer(destination, incoming, moved);
                 access.setCount(destination, access.count(destination) + moved);
                 access.setCount(incoming, access.count(incoming) - moved);
                 changed = true;
@@ -38,6 +39,12 @@ final class InventoryStackMerge {
         int count(T stack);
         int limit(T stack);
         boolean compatible(T first, T second);
+        /**
+         * Moves the ownership of {@code amount} units before their counts
+         * change. Deliberately not optional: an access that forgot the hook
+         * would silently drop the ownership of every merged unit.
+         */
+        void transfer(T destination, T incoming, int amount);
         void setCount(T stack, int count);
     }
 }

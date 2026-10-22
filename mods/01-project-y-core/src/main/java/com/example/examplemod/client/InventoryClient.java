@@ -79,13 +79,14 @@ public final class InventoryClient {
     }
 
     @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
-    public static final class ForgeEvents {
-        private ForgeEvents() {
+    public static final class InventoryEvents {
+        private InventoryEvents() {
         }
 
         @SubscribeEvent
         public static void onKeyInput(InputEvent.Key event) {
-            if (event.getAction() != GLFW.GLFW_PRESS) {
+            int action = event.getAction();
+            if (action != GLFW.GLFW_PRESS && action != GLFW.GLFW_REPEAT) {
                 return;
             }
 
@@ -94,11 +95,29 @@ public final class InventoryClient {
                 return;
             }
 
-            // Route the field PDA through the same raw key event path as
-            // the existing E/I shortcuts. The key mapping remains registered
-            // in PdaClient so it is visible in the controls screen.
-            if (event.getKey() == GLFW.GLFW_KEY_P) {
-                PdaClient.open();
+            // KeyboardHandler queues vanilla clicks before posting this event.
+            // Options can be reloaded after client setup, restoring those
+            // bindings. Drain the redundant clicks before the server replies
+            // so E cannot race into a vanilla inventory and numbers cannot
+            // select an ordinary hotbar cell. Also covers PDA bound to E/1-9
+            // while the held item is still being lowered without a GUI.
+            if (event.getKey() == GLFW.GLFW_KEY_E) {
+                while (minecraft.options.keyInventory.consumeClick()) { }
+            } else if (weaponSlotForKey(event.getKey()) >= 0) {
+                for (var key : minecraft.options.keyHotbarSlots) {
+                    while (key.consumeClick()) { }
+                }
+            }
+            // Autorepeat may enqueue more vanilla clicks while a server
+            // response is pending, but must not repeat the Project Y action.
+            if (action != GLFW.GLFW_PRESS) {
+                return;
+            }
+
+            // PdaClient handles this press at HIGHEST using the current
+            // binding. Do not also trigger an E/I/loadout action while its
+            // item-lowering phase still leaves the world screen-free.
+            if (PdaClient.matchesOpenKey(event.getKey(), event.getScanCode())) {
                 return;
             }
 

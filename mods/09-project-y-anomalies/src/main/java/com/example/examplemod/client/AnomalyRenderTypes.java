@@ -91,6 +91,19 @@ public final class AnomalyRenderTypes extends RenderStateShard {
         }
     }
 
+    static float brightness(AnomalyType type) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        return AnomalyPresentation.nightBrightness(type, level == null ? 1.0F
+                : AnomalyPresentation.daylight(level.getDayTime(), 1.0F));
+    }
+
+    static void setBrightness(float brightness) {
+        for (ShaderInstance shader : new ShaderInstance[]{flowShader, steamShader, fireShader,
+                heatShader, emberShader, volumeShader, volumeScreenShader}) {
+            if (shader != null) setUniform(shader, "NightBrightness", brightness);
+        }
+    }
+
     static boolean volumeReady() {
         return volumeShader != null;
     }
@@ -211,6 +224,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
         if (shader == null || AnomalySceneCapture.target() == null) {
             return;
         }
+        setUniform(shader, "NightBrightness", brightness(type));
         shader.setSampler("Sampler0", AnomalySceneCapture.target());
         setUniform(shader, "OutSize", AnomalySceneCapture.width(), AnomalySceneCapture.height());
         setUniform(shader, "VolumeKind", (float) type.ordinal());

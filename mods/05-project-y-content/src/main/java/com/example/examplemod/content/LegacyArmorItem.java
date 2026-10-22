@@ -3,7 +3,6 @@ package com.example.examplemod.content;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.armor.ArmorStats;
 import com.example.examplemod.client.model.LegacyArmorModel;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -42,25 +41,26 @@ public final class LegacyArmorItem extends ArmorItem {
     }
 
     /**
-     * Balance readout: vanilla armor first, then the three requested axes —
-     * bullets, mutant claws, and the four contamination channels.
+     * Balance readout: the two requested axes — bullets, mutant claws, and
+     * the four contamination channels.
      */
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level,
                                 List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
+        var profile = definition.profile();
+        tooltip.add(Component.translatable("tooltip.examplemod.armor.class",
+                Component.translatable(profile.suitClass().titleKey())));
+        tooltip.add(Component.translatable("tooltip.examplemod.armor.rank",
+                Component.translatable(profile.rank().titleKey())));
         ArmorStats stats = definition.stats();
-        tooltip.add(Component.translatable("tooltip.examplemod.armor.defense",
-                stats.defense(), String.format(java.util.Locale.ROOT, "%.1f", stats.toughness()))
-                .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.examplemod.armor.bullet",
-                percent(stats.bullet())).withStyle(ChatFormatting.RED));
+                percent(stats.bullet())));
         tooltip.add(Component.translatable("tooltip.examplemod.armor.mutant",
-                percent(stats.mutant())).withStyle(ChatFormatting.YELLOW));
+                percent(stats.mutant())));
         tooltip.add(Component.translatable("tooltip.examplemod.armor.infection",
                 percent(stats.bio()), percent(stats.thermal()),
-                percent(stats.radiation()), percent(stats.psi()))
-                .withStyle(ChatFormatting.GREEN));
+                percent(stats.radiation()), percent(stats.psi())));
     }
 
     private static String percent(float fraction) {

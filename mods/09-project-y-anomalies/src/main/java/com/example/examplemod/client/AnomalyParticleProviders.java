@@ -122,6 +122,7 @@ public final class AnomalyParticleProviders {
         private final boolean animated;
         private final boolean additive;
         private final boolean fullBright;
+        private final boolean nightDimming;
 
         AnomalyMoteParticle(ClientLevel level, double x, double y, double z,
                             double vx, double vy, double vz,
@@ -132,6 +133,7 @@ public final class AnomalyParticleProviders {
             this.animated = config.animated();
             this.additive = config.additive();
             this.fullBright = config.fullBright();
+            this.nightDimming = config != TOXIC && !config.additive();
             this.gravity = config.gravity();
             // The superclass randomizes velocity: restore the field's directed flow.
             this.xd = vx;
@@ -160,6 +162,17 @@ public final class AnomalyParticleProviders {
             if (grow != 0.0F) {
                 quadSize += grow;
             }
+        }
+
+        @Override
+        public void render(com.mojang.blaze3d.vertex.VertexConsumer buffer,
+                           net.minecraft.client.Camera camera, float partialTick) {
+            float brightness = nightDimming ? AnomalyPresentation.nightBrightness(
+                    com.example.examplemod.anomalies.AnomalyType.STEAM, AnomalyPresentation.daylight(level.getDayTime(), partialTick)) : 1.0F;
+            float red = rCol, green = gCol, blue = bCol;
+            setColor(red * brightness, green * brightness, blue * brightness);
+            try { super.render(buffer, camera, partialTick); }
+            finally { setColor(red, green, blue); }
         }
 
         @Override

@@ -3,14 +3,14 @@ package com.example.examplemod.compat.journeymap;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.client.MapDevOverlayClient;
 import com.example.examplemod.client.PdaClient;
+import com.example.examplemod.client.QuestMapStyle;
 import com.example.examplemod.client.RaidHudClient;
 import com.example.examplemod.client.RaidIntelClient;
 import com.example.examplemod.client.SimulationSquadClient;
 import com.example.examplemod.client.ZoneEditorClient;
 import com.example.examplemod.client.ZoneRegionClientCache;
-import com.example.examplemod.network.SyncPdaReputationPacket;
+import com.example.examplemod.network.SyncPdaRatingPacket;
 import com.example.examplemod.network.SyncSimulationSquadsPacket;
-import com.example.examplemod.pda.ProjectYPdaCatalog;
 import com.example.examplemod.region.ZoneMarker;
 import com.example.examplemod.region.ZoneRegion;
 import com.mojang.logging.LogUtils;
@@ -74,11 +74,15 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
     @Override
     public void initialize(IClientAPI api) {
         journeyMap = api;
-        JourneyMapFieldHud.initialize(api);
+        JourneyMapFieldHud.initialize();
+        com.example.examplemod.client.PdaTaskMap.install(new PdaJourneyMap(api));
+        PdaJourneyMap.initializeInput();
+        QuestMapLabels.initialize(api);
         ZoneRegionClientCache.addListener(this::refreshOverlays);
         PdaClient.addTaskMapListener(this::refreshOverlays);
         RaidHudClient.addListener(this::refreshOverlays);
         RaidIntelClient.addListener(this::refreshOverlays);
+        com.example.examplemod.hideout.client.HideoutClient.addMapListener(this::refreshOverlays);
         SimulationSquadClient.addListener(this::refreshOverlays);
         MapDevOverlayClient.addListener(this::refreshOverlays);
         ClientEventRegistry.MAPPING_EVENT.subscribe(ExampleMod.MODID, this::onMapping);
@@ -182,8 +186,8 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
             }
         }
 
-        for (SyncPdaReputationPacket.TaskSnapshot task : PdaClient.activeTasks()) {
-            for (SyncPdaReputationPacket.PointView point : task.points()) {
+        for (SyncPdaRatingPacket.TaskSnapshot task : PdaClient.activeTasks()) {
+            for (SyncPdaRatingPacket.PointView point : task.points()) {
                 // Подпись полигона рисуется по центру круга — прямо под иконкой пина.
                 // Поэтому подпись живёт только на пине (JourneyMap выносит её в сторону
                 // от иконки), а полигон остаётся без подписи, пока пин виден.
@@ -197,6 +201,15 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                 if (questOverlay != null) {
                     try {
                         journeyMap.show(questOverlay);
+                        if (QuestMapStyle.of(task).id().equals("artifact_delivery")) {
+                            // Fullscreen uses a dashed Modern UI perimeter. Keep a native
+                            // outline for the minimap and web map, where that layer is absent.
+                            PolygonOverlay border = createQuestOverlay(dimension, task, point, false);
+                            border.getShapeProperties().setFillOpacity(0).setStrokeOpacity(0.9f);
+                            border.setActiveUIs(journeymap.api.v2.common.Context.UI.Minimap,
+                                    journeymap.api.v2.common.Context.UI.Webmap);
+                            journeyMap.show(border);
+                        }
                     } catch (Exception exception) {
                         LOGGER.warn("Unable to show Project Y quest area in JourneyMap", exception);
                     }
@@ -215,13 +228,14 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
         }
 
         var intel = RaidIntelClient.snapshot();
-        if (intel.radius() > 0 && intel.dimension().equals(dimensionId)) {
+        for (var cache : intel.caches()) {
+            if (cache.radius() <= 0 || cache.found() || !intel.dimension().equals(dimensionId)) continue;
             try {
-                String label = Component.translatable("ui.examplemod.intel.map_label").getString();
+                String label = Component.translatable("ui.examplemod.intel.map_label", cache.level()).getString();
                 int color = 0xD9A657;
                 if (polygonsAccepted) {
                     MapPolygonWithHoles polygon = new MapPolygonWithHoles(
-                            new MapPolygon(createCircle(intel.x(), mapY, intel.z(), intel.radius())), List.of());
+                            new MapPolygon(createCircle(cache.x(), mapY, cache.z(), cache.radius())), List.of());
                     ShapeProperties shape = new ShapeProperties()
                             .setStrokeWidth(1.5f).setStrokeColor(color).setStrokeOpacity(0.9f)
                             .setFillColor(color).setFillOpacity(0.12f);
@@ -237,7 +251,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                             .setDisplayWidth(ICON_DISPLAY_SIZE).setDisplayHeight(ICON_DISPLAY_SIZE)
                             .setColor(color).centerAnchors();
                     MarkerOverlay pin = new MarkerOverlay(ExampleMod.MODID,
-                            new BlockPos(intel.x(), mapY, intel.z()), icon);
+                            new BlockPos(cache.x(), mapY, cache.z()), icon);
                     pin.setDimension(dimension);
                     pin.setOverlayGroupName(INTEL_OVERLAY_GROUP);
                     pin.setTitle(label);
@@ -248,6 +262,32 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
             } catch (Exception exception) {
                 LOGGER.warn("Unable to show Project Y discovery area in JourneyMap", exception);
             }
+        }
+
+        var shipment = com.example.examplemod.hideout.client.HideoutClient.delivery();
+        if (shipment.active() && shipment.dimension().equals(dimensionId)) {
+            try {
+                int color = 0xFFAF32;
+                String title = "Заказ снаряжения";
+                if (polygonsAccepted) {
+                    MapPolygonWithHoles polygon = new MapPolygonWithHoles(
+                            new MapPolygon(createCircle(shipment.pos().getX(), mapY, shipment.pos().getZ(), 24)), List.of());
+                    ShapeProperties shape = new ShapeProperties().setStrokeWidth(1.5f)
+                            .setStrokeColor(color).setStrokeOpacity(.9f).setFillColor(color).setFillOpacity(.12f);
+                    PolygonOverlay area = new PolygonOverlay(ExampleMod.MODID, dimension, shape, polygon);
+                    area.setOverlayGroupName("Project Y shipment"); area.setTitle(title);
+                    if (!markersAccepted) area.setLabel(title);
+                    journeyMap.show(area);
+                }
+                if (markersAccepted) {
+                    MapImage icon = new MapImage(QUEST_ICON,16,16).setDisplayWidth(ICON_DISPLAY_SIZE)
+                            .setDisplayHeight(ICON_DISPLAY_SIZE).setColor(color).centerAnchors();
+                    MarkerOverlay pin = new MarkerOverlay(ExampleMod.MODID, shipment.pos(), icon);
+                    pin.setDimension(dimension); pin.setOverlayGroupName("Project Y shipment");
+                    pin.setTitle(title); pin.setLabel(title); pin.setDisplayOrder(230);
+                    journeyMap.show(pin);
+                }
+            } catch (Exception exception) { LOGGER.warn("Unable to show shipment in JourneyMap", exception); }
         }
 
         SimulationSquadClient.Snapshot squadSnapshot = SimulationSquadClient.snapshot();
@@ -322,8 +362,10 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
         label.append(" · живых ").append(squad.living()).append('/').append(squad.members());
         label.append(" · ").append(squad.behavior()).append(" wp").append(squad.waypoint());
         label.append(" · поколение ").append(squad.generation());
-        if (!"NONE".equals(squad.denial())) {
-            label.append(" · отказ ").append(squad.denial());
+        String status = com.example.examplemod.client.SimulationSquadStatus.describe(
+                squad.presence(), squad.denial(), squad.denialDetail());
+        if (!status.isEmpty()) {
+            label.append(" · ").append(status);
         }
         return label.toString();
     }
@@ -369,8 +411,8 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
 
     private static PolygonOverlay createQuestOverlay(
             ResourceKey<Level> dimension,
-            SyncPdaReputationPacket.TaskSnapshot task,
-            SyncPdaReputationPacket.PointView point,
+            SyncPdaRatingPacket.TaskSnapshot task,
+            SyncPdaRatingPacket.PointView point,
             boolean withLabel) {
         String taskId = task.taskId();
         int radius = task.targetRadius();
@@ -383,22 +425,20 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
         int z = point.z();
         MapPolygonWithHoles polygon = new MapPolygonWithHoles(
                 new MapPolygon(createCircle(x, y, z, radius)), List.of());
-        int color = colorFor("quest");
+        int color = QuestMapStyle.of(task).color();
         ShapeProperties shape = new ShapeProperties()
-                .setStrokeWidth(1.5f)
+                .setStrokeWidth(1.0f)
                 .setStrokeColor(color)
-                .setStrokeOpacity(0.9f)
+                .setStrokeOpacity(QuestMapStyle.of(task).id().equals("artifact_delivery") ? 0 : 0.9f)
                 .setFillColor(color)
-                .setFillOpacity(0.12f);
+                .setFillOpacity(0.07f);
         PolygonOverlay overlay = new PolygonOverlay(ExampleMod.MODID, dimension, shape, polygon);
         overlay.setOverlayGroupName(QUEST_OVERLAY_GROUP);
-        overlay.setTitle("Зона выполнения задания");
+        // No native title: JourneyMap would draw its legacy hover tooltip above the
+        // zone. Fullscreen already uses the Modern UI quest card and pin label.
         if (withLabel) {
             int pointIndex = task.points().indexOf(point) + 1;
-            String pointSuffix = task.points().size() > 1
-                    ? " · точка " + pointIndex + "/" + task.points().size()
-                    : "";
-            overlay.setLabel("Зона задания: " + taskLabel(task) + pointSuffix);
+            overlay.setLabel(QuestMapStyle.of(task).label(task, pointIndex - 1));
         }
         overlay.setDisplayOrder(220);
         return overlay;
@@ -419,74 +459,31 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
 
     private static MarkerOverlay createQuestPin(
             ResourceKey<Level> dimension,
-            SyncPdaReputationPacket.TaskSnapshot task,
-            SyncPdaReputationPacket.PointView point) {
+            SyncPdaRatingPacket.TaskSnapshot task,
+            SyncPdaRatingPacket.PointView point) {
         String taskId = task.taskId();
         if (taskId.isBlank()) {
             return null;
         }
-        MapImage icon = new MapImage(QUEST_ICON, 16, 16)
-                .setDisplayWidth(ICON_DISPLAY_SIZE)
-                .setDisplayHeight(ICON_DISPLAY_SIZE)
-                .setColor(colorFor("quest"))
-                .centerAnchors();
+        QuestMapStyle style = QuestMapStyle.of(task);
+        MapImage icon = new MapImage(style.icon(), QuestMapStyle.TEXTURE_SIZE, QuestMapStyle.TEXTURE_SIZE)
+                .setDisplayWidth(QuestMapStyle.DISPLAY_SIZE).setDisplayHeight(QuestMapStyle.DISPLAY_SIZE)
+                .setColor(0xFFFFFF).setBlur(true).centerAnchors();
         MarkerOverlay overlay = new MarkerOverlay(
                 ExampleMod.MODID, new BlockPos(point.x(), point.y(), point.z()), icon);
         overlay.setDimension(dimension);
         overlay.setOverlayGroupName(QUEST_OVERLAY_GROUP);
         overlay.setTitle("Точка задания");
-        // Пин — единственное место подписи, пока виден полигон: маркерную подпись
-        // JourneyMap рисует в стороне от иконки, а подпись полигона ложилась бы
-        // ровно под неё (см. скрин «ОХОТА НА ОХОТНИКА»).
-        boolean isAreaTask = task.targetRadius() > 0;
-        int pointIndex = task.points().indexOf(point) + 1;
-        boolean multiPoint = task.points().size() > 1;
-        String pointSuffix = !multiPoint
-                ? ""
-                : isAreaTask
-                        ? " · точка " + pointIndex + "/" + task.points().size()
-                        : " " + pointIndex + "/" + task.points().size();
-        String label = isAreaTask
-                ? "Зона задания: " + taskLabel(task) + pointSuffix
-                : taskLabel(task) + pointSuffix;
-        overlay.setLabel(label);
+        overlay.setLabel(style.label(task, task.points().indexOf(point)));
+        // Fullscreen pins and collision-aware cards are drawn by Modern UI.
+        // Native markers remain available to the minimap and web map.
+        overlay.setActiveUIs(journeymap.api.v2.common.Context.UI.Minimap,
+                journeymap.api.v2.common.Context.UI.Webmap);
+        overlay.setTextProperties(new TextProperties().setColor(0xF0EEE6)
+                .setBackgroundColor(0x141B1E).setBackgroundOpacity(0.94f)
+                .setFontShadow(false).setOffsetX(18).setOffsetY(-9));
         overlay.setDisplayOrder(221);
         return overlay;
-    }
-
-    private static String taskLabel(SyncPdaReputationPacket.TaskSnapshot task) {
-        // Legacy template ids still resolve through the catalog; board offers
-        // carry their quest type in the snapshot itself.
-        ProjectYPdaCatalog.Task legacy = ProjectYPdaCatalog.task(task.taskId());
-        String translationKey;
-        if (legacy != null) {
-            translationKey = switch (legacy.type()) {
-                case TERRITORY_CHECK -> "pda.examplemod.task.territory_check.title";
-                case SQUAD_HUNT -> "pda.examplemod.task.squad_hunt.title";
-                case STASH_RAID -> "pda.examplemod.task.stash_raid.title";
-                case INFORMANT_EXTRACTION -> "pda.examplemod.task.informant_pda.title";
-                case POTERYASHKA -> "pda.examplemod.task.poteryashka.title";
-                case ARTIFACT_DELIVERY -> "pda.examplemod.task.artifact_delivery.title";
-                case MUTANT_HUNT -> "pda.examplemod.task.mutant_hunt.title";
-                case HUNTER_HUNT -> "pda.examplemod.task.hunter_hunt.title";
-            };
-        } else {
-            translationKey = switch (task.type()) {
-                case "TERRITORY_CHECK" -> "pda.examplemod.task.territory_check.title";
-                case "SQUAD_HUNT" -> "pda.examplemod.task.squad_hunt.title";
-                case "STASH_RAID" -> "pda.examplemod.task.stash_raid.title";
-                case "INFORMANT_EXTRACTION" -> "pda.examplemod.task.informant_pda.title";
-                case "POTERYASHKA" -> "pda.examplemod.task.poteryashka.title";
-                case "ARTIFACT_DELIVERY" -> "pda.examplemod.task.artifact_delivery.title";
-                case "MUTANT_HUNT" -> "pda.examplemod.task.mutant_hunt.title";
-                case "HUNTER_HUNT" -> "pda.examplemod.task.hunter_hunt.title";
-                default -> null;
-            };
-            if (translationKey == null) {
-                return task.taskId();
-            }
-        }
-        return net.minecraft.network.chat.Component.translatable(translationKey).getString();
     }
 
     private static List<PolygonOverlay> createOverlays(ZoneRegion region, ResourceKey<Level> dimension, int mapY) {

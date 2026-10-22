@@ -1,5 +1,6 @@
 package com.example.examplemod.ai.mutant;
 
+import com.example.examplemod.ai.tactics.NpcCombatMovement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -14,8 +15,17 @@ public final class MutantMoveControl extends MoveControl {
     public MutantMoveControl(Mob mob) { super(mob); }
 
     @Override
+    public void strafe(float forward, float sideways) {
+        super.strafe(forward, sideways);
+        // This controller also serves human operators. Vanilla strafing forces
+        // quarter walking speed, making their combat push barely move.
+        if (!(this.mob instanceof MutantEntity)) this.speedModifier = 0.9;
+    }
+
+    @Override
     public void tick() {
         if (this.operation != Operation.MOVE_TO) {
+            if (this.operation == Operation.WAIT && !(this.mob instanceof MutantEntity)) this.mob.setXxa(0);
             super.tick();
             return;
         }
@@ -25,12 +35,29 @@ public final class MutantMoveControl extends MoveControl {
         double dy = this.wantedY - this.mob.getY();
         if (dx * dx + dy * dy + dz * dz < MIN_SPEED_SQR) {
             this.mob.setZza(0.0F);
+            this.mob.setXxa(0.0F);
             return;
         }
-        float yaw = (float) (Mth.atan2(dz, dx) * (180.0F / Math.PI)) - 90.0F;
-        MutantLocomotion.Gait gait = gait();
-        this.mob.setYRot(MutantLocomotion.steerYaw(this.mob.getYRot(), yaw, gait.turnDegrees(), gait.ease()));
-        this.mob.setSpeed((float) (this.speedModifier * this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED)));
+        var target = this.mob instanceof MutantEntity ? null : this.mob.getTarget();
+        float speed = (float) (this.speedModifier * this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        if (target != null && target.isAlive()) {
+            float yaw = (float) (Mth.atan2(target.getZ() - this.mob.getZ(), target.getX() - this.mob.getX())
+                    * (180.0F / Math.PI)) - 90.0F;
+            this.mob.setYRot(rotlerp(this.mob.getYRot(), yaw, 30));
+            speed *= (float) Math.min(1, Math.hypot(dx, dz) / .8);
+            this.mob.setSpeed(speed);
+            var input = NpcCombatMovement.input(dx, dz, this.mob.getYRot());
+            // Match normal path speed, including gun/armor modifiers, in the new heading.
+            this.mob.setZza(input.forward() * speed);
+            this.mob.setXxa(input.lateral() * speed);
+        } else {
+            float yaw = (float) (Mth.atan2(dz, dx) * (180.0F / Math.PI)) - 90.0F;
+            MutantLocomotion.Gait gait = gait();
+            this.mob.setYRot(MutantLocomotion.steerYaw(this.mob.getYRot(), yaw, gait.turnDegrees(), gait.ease()));
+            float approach = MutantLocomotion.approachSpeed(this.mob.getYRot(), yaw, Math.hypot(dx, dz));
+            this.mob.setSpeed(speed * approach);
+            if (!(this.mob instanceof MutantEntity)) this.mob.setXxa(0);
+        }
         BlockPos pos = this.mob.blockPosition();
         BlockState state = this.mob.level().getBlockState(pos);
         VoxelShape shape = state.getCollisionShape(this.mob.level(), pos);

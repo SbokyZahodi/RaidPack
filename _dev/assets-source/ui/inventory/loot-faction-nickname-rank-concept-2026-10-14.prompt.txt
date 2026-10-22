@@ -1,0 +1,27 @@
+Generation: built-in image_gen tool. Final concept: faction, nickname and rank.
+
+Initial prompt:
+Use case: ui-mockup.
+Asset type: Project Y loot/search inventory screen design concept.
+Input image: attached screenshot is the edit target and visual reference.
+Primary request: preserve the original fullscreen 16:9 interface, backpack on right, dark ruined forest world background, graphite glass panels and amber accents. Redesign only the LEFT loot panel and create a polished compact faction-and-nickname header.
+Header: top-left inside the left panel, a small subdued amber monochrome faction emblem in a square dark chip, next to it the exact uppercase text "ОДИНОЧКИ" in muted amber on the first line and the exact nickname "Свист" in larger off-white sans serif on the second line. Clear hierarchy, generous spacing, no label "Тело", no "//", no rank, no fake stats or avatars. Header stays above the grid.
+Grid: nine EMPTY square cells laid out as six cells in the first row and three in the second, matching the right backpack's cell size, dark translucent fill and thin gray border with subtle corner rounding. Do not invent additional capacity. Show one gently amber highlighted cell, no horizontal scanning stripe.
+Remove all text and hints beneath the left loot grid, especially "СОДЕРЖИМОЕ СТАНЕТ ДОСТУПНО ПОСЛЕ ОБЫСКА"; left lower area is clean empty graphite glass.
+Keep the RIGHT backpack panel, its existing items, filter tabs, money and capacity indicator, and the bottom global key hints visually unchanged. Retain the top "ОБЫСК" navigation label.
+Materials: transparent graphite glass, fine gray borders, warm amber #FFAF32, ivory #F0EEE6, secondary gray #B4B4AE. No decorative divider lines, neon glow, thick borders, illustration flourishes, or additional explanatory text.
+Output: one high fidelity full-screen design mockup with accurate Cyrillic text.
+
+Rank refinement prompt:
+Use case: ui-mockup, precise localized edit.
+Input image is the previously generated Project Y loot interface design and is the edit target.
+Add rank information to ONLY the identity header at the top of the LEFT panel. Keep the amber faction emblem, exact faction text "ОДИНОЧКИ", and large nickname "Свист". Directly below the nickname add a compact graphite glass chip with a thin muted amber border, a small simple monochrome chevron rank icon, and exact Russian text "РАНГ: ВЕТЕРАН". Use muted amber for the icon and ivory-gray for the text, smaller font than nickname. This is the third line in the identity block, aligned to the nickname; leave comfortable spacing before the loot cells. The block must fit in the existing header area without moving or adding loot cells. Keep the nine empty loot cells (six in row one, three in row two), both panels, ALL right backpack items and text, background and global key hints unchanged.
+Preserve the original graphite glass and warm amber palette. No decorative separator lines, no neon, no extra stats, no "Тело", no text under left loot cells. Accurate Cyrillic. Full screen 16:9 UI design mockup.
+
+Final layout correction prompt (rank on the right):
+Use case: ui-mockup, single precise layout edit.
+Input: the provided Project Y loot inventory mockup is the edit target.
+User correction: the rank should be to the RIGHT of the nickname, not BELOW it.
+Move the existing compact rank badge with amber chevron icon and exact text "РАНГ: ВЕТЕРАН" from its current third line beneath "Свист" to the RIGHT side of the identity header, on the SAME horizontal row as the nickname "Свист". Right-align the rank badge near the right inner edge of the LEFT panel, with balanced padding. Vertically center the rank badge against the nickname text. The left side of the header still contains the amber faction emblem, "ОДИНОЧКИ" above the large nickname "Свист". Remove the old rank badge below the nickname completely, restoring plain graphite glass there. This should be a clean two-line identity header: faction on top, nickname plus right-aligned rank below.
+Preserve all other image content and geometry exactly: nine empty loot cells in 6+3 layout, amber first cell highlight, both glass panels, all right backpack items, numbers, filters and captions, background world and bottom key hints. No additional text, no divider lines, no "Тело", no bottom rank badge, no cell relocation.
+Maintain accurate Cyrillic, subdued graphite glass, amber #FFAF32 and ivory text. Fullscreen 16:9 polished design mockup.

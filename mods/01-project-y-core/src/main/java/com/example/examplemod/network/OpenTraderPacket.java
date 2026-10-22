@@ -9,13 +9,13 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /** Server snapshot that opens the trader screen on the client. */
-public record OpenTraderPacket(String traderId, int traderIndex, int reputation, int roubles) {
+public record OpenTraderPacket(String traderId, int factionIndex, int rating, int roubles) {
     private static final int MAX_TRADER_ID = 32;
 
     public static void encode(OpenTraderPacket packet, FriendlyByteBuf buffer) {
         buffer.writeUtf(packet.traderId(), MAX_TRADER_ID);
-        buffer.writeVarInt(packet.traderIndex());
-        buffer.writeVarInt(packet.reputation());
+        buffer.writeVarInt(packet.factionIndex());
+        buffer.writeVarInt(packet.rating());
         buffer.writeVarInt(packet.roubles());
     }
 
@@ -29,7 +29,7 @@ public record OpenTraderPacket(String traderId, int traderIndex, int reputation,
         NetworkEvent.Context context = contextSupplier.get();
         context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
                 Dist.CLIENT, () -> () -> TraderClient.open(packet.traderId(),
-                        packet.traderIndex(), packet.reputation(), packet.roubles())));
+                        packet.factionIndex(), packet.rating(), packet.roubles())));
         context.setPacketHandled(true);
     }
 }

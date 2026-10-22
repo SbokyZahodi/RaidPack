@@ -2,6 +2,8 @@ package com.example.examplemod.medical.client;
 
 import com.example.examplemod.medical.CaffeineTabletsItem;
 import com.example.examplemod.medical.CaffeineUseSequence;
+import com.example.examplemod.medical.MedicalItem;
+import com.example.examplemod.medical.MedkitUseSequence;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -23,12 +25,17 @@ public final class TabletPlayerLayer extends RenderLayer<AbstractClientPlayer, P
     public void render(PoseStack pose, MultiBufferSource buffer, int light, AbstractClientPlayer player,
                        float limbSwing, float limbSwingAmount, float partialTick, float age,
                        float headYaw, float headPitch) {
-        if (player.isInvisible() || !player.isUsingItem()
-                || !(player.getUseItem().getItem() instanceof CaffeineTabletsItem)) {
+        if (player.isInvisible() || !player.isUsingItem()) {
             return;
         }
         float progress = (player.getUseItem().getUseDuration() - player.getUseItemRemainingTicks() + partialTick)
                 / player.getUseItem().getUseDuration();
+        if (player.getUseItem().getItem() instanceof MedicalItem medical
+                && "medkit".equals(medical.animationKey())) {
+            renderMedkitTablet(pose, buffer, light, player, MedkitUseSequence.at(progress));
+            return;
+        }
+        if (!(player.getUseItem().getItem() instanceof CaffeineTabletsItem)) return;
         CaffeineUseSequence.Pose sequence = CaffeineUseSequence.at(progress);
         if (!sequence.tabletVisible()) {
             return;
@@ -39,20 +46,41 @@ public final class TabletPlayerLayer extends RenderLayer<AbstractClientPlayer, P
         boolean packRight = packArm == HumanoidArm.RIGHT;
         Vector3f pack = pointOnPart(packRight ? model.rightArm : model.leftArm,
                 packRight ? -0.03F : 0.03F, 0.66F, -0.03F);
+        float palmX = ("slim".equals(player.getModelName()) ? .5F : 1.0F) / 16.0F;
         Vector3f palm = pointOnPart(packRight ? model.leftArm : model.rightArm,
-                packRight ? 0.03F : -0.03F, 0.60F, -0.08F);
+                packRight ? palmX : -palmX, 0.60F, -0.16F);
         Vector3f tablet;
         if (progress < CaffeineUseSequence.DROP_END) {
-            float drop = (progress - CaffeineUseSequence.DROP_START)
-                    / (CaffeineUseSequence.DROP_END - CaffeineUseSequence.DROP_START);
-            tablet = pack.lerp(palm, Math.max(0.0F, Math.min(1.0F, drop)));
+            tablet = pack.lerp(palm, sequence.drop());
         } else {
             Vector3f mouth = pointOnPart(model.head, 0.0F, -0.06F, -0.28F);
-            tablet = palm.lerp(mouth, sequence.toss());
-            tablet.y -= (float) Math.sin(Math.PI * sequence.toss()) * 0.055F;
+            tablet = palm.lerp(mouth, sequence.swallow());
         }
         pose.pushPose();
         pose.translate(tablet.x, tablet.y, tablet.z);
+        float scale = .65F * sequence.tabletScale();
+        pose.scale(scale, scale, scale);
+        TabletVisual.render(pose, buffer, light);
+        pose.popPose();
+    }
+
+    private void renderMedkitTablet(PoseStack pose, MultiBufferSource buffer, int light,
+                                    AbstractClientPlayer player, MedkitUseSequence.Pose frame) {
+        if (!frame.tabletVisible()) return;
+        HumanoidArm caseArm = player.getUsedItemHand() == InteractionHand.MAIN_HAND
+                ? player.getMainArm() : player.getMainArm().getOpposite();
+        PlayerModel<AbstractClientPlayer> model = getParentModel();
+        ModelPart workingArm = caseArm == HumanoidArm.RIGHT ? model.leftArm : model.rightArm;
+        float palmX = ("slim".equals(player.getModelName()) ? .5F : 1.0F) / 16.0F;
+        // ModelPart supplies the 2px shoulder pivot; local Y=.60 stays on the hand mesh.
+        Vector3f palm = pointOnPart(workingArm, caseArm == HumanoidArm.RIGHT ? palmX : -palmX,
+                .60F, -.16F);
+        Vector3f mouth = pointOnPart(model.head, 0.0F, -.06F, -.28F);
+        Vector3f tablet = palm.lerp(mouth, frame.swallow());
+        pose.pushPose();
+        pose.translate(tablet.x, tablet.y, tablet.z);
+        float scale = .65F * frame.tabletScale();
+        pose.scale(scale, scale, scale);
         TabletVisual.render(pose, buffer, light);
         pose.popPose();
     }

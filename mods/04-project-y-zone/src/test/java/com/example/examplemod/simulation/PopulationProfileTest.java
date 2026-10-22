@@ -67,7 +67,7 @@ public final class PopulationProfileTest {
         JsonObject loadouts = JsonParser.parseString(Files.readString(Path.of(args[3]))).getAsJsonObject();
         check(Files.readString(Path.of(args[0])).equals(Files.readString(Path.of(args[2]))), "bundled default matches canonical profile");
         JsonArray legacy = array(SimulationProfileSource.resource("/project_y_raid_life_legacy.json"));
-        check(legacy.size() == 5, "previous shipped population profiles are recognized, including the faction profile");
+        check(legacy.size() == 6, "previous shipped population profiles are recognized, including the squad-interval profile");
         for (JsonElement stock : legacy) {
             String original = new GsonBuilder().setPrettyPrinting().create().toJson(stock);
             var selected = SimulationProfileSource.select(original);
@@ -107,22 +107,27 @@ public final class PopulationProfileTest {
             check(loadouts.has(template), "equipment template exists: " + template);
             check(!template.contains("master"), "T1 pool excludes masters");
         }
-        int people = 0, mutants = 0;
+        int peopleMin = 0, peopleMax = 0, mutants = 0;
         Map<String, Integer> factions = new HashMap<>();
         Set<String> groupIds = new HashSet<>();
         for (JsonElement value : profile.getAsJsonArray("groups")) {
             JsonObject group = value.getAsJsonObject();
             check(groupIds.add(group.get("id").getAsString()), "unique group id");
-            int size = group.get("size").getAsInt();
+            int sizeMin = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : group.get("size").getAsInt();
+            int sizeMax = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : sizeMin;
+            check(sizeMin >= 1 && sizeMin <= sizeMax && sizeMax <= 8,
+                    "squad interval within 1..8: " + group.get("id"));
             String template = group.get("template").getAsString();
             if (template.startsWith("mutant_")) {
-                mutants += size;
+                mutants += sizeMax;
+                check(sizeMin == sizeMax, "this profile keeps mutant packs at a fixed size: " + group.get("id"));
                 check(Set.of("mutant_dog","mutant_tushkan","mutant_flesh","mutant_cat").contains(template), "T1 has only weak mutant species");
             } else {
-                people += size;
+                peopleMin += sizeMin;
+                peopleMax += sizeMax;
                 String faction = group.get("faction").getAsString();
                 com.example.examplemod.simulation.api.Faction.parse(faction);
-                factions.merge(faction, size, Integer::sum);
+                factions.merge(faction, sizeMax, Integer::sum);
                 for (String base : loadouts.keySet()) if (!base.contains("__")) {
                     String variant = base + "__" + faction;
                     check(loadouts.has(variant), "faction retains every equipment variant: " + variant);
@@ -172,17 +177,23 @@ public final class PopulationProfileTest {
                 placed.add(selected);
             }
         }
-        check(people == 48 && mutants == 34 && groupIds.size() == 22, "authored population is 48 NPCs + 34 mutants in 22 groups");
-        check(factions.equals(Map.of("stalker", 17, "bandit", 16, "military", 15)), "expanded population balances the three factions");
+        check(peopleMax == 48 && peopleMin >= 36, "worst case stays at 48 NPCs; squad intervals shrink raids down to at least 37");
+        check(factions.equals(Map.of("stalker", 17, "bandit", 16, "military", 15)), "worst case balances the three factions like before");
         check(factions.keySet().equals(Set.of("stalker", "bandit", "military")), "all three human factions exist in population");
-        check(people + mutants <= profile.get("maxActive").getAsInt(), "population fits the active budget");
+        check(peopleMax + mutants <= profile.get("maxActive").getAsInt(), "population fits the active budget");
+        check(mutants == 34 && groupIds.size() == 22, "authored population is up to 48 NPCs + 34 mutants in 22 groups");
         int pistols=0, smgs=0, rifles=0;
         for (int raid = 0; raid < 2000; raid++) {
             LoadoutPools rolls = new LoadoutPools(pools);
             List<String> roster = new ArrayList<>();
             for (JsonElement value : profile.getAsJsonArray("groups")) {
                 JsonObject group = value.getAsJsonObject();
-                if (group.has("loadoutPool")) roster.addAll(rolls.draw(group.get("loadoutPool").getAsString(),group.get("size").getAsInt(),random));
+                if (group.has("loadoutPool")) {
+                    int sizeMin = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : group.get("size").getAsInt();
+                    int sizeMax = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : sizeMin;
+                    int rolled = sizeMin + random.nextInt(sizeMax - sizeMin + 1);
+                    for (int i = 0; i < rolled; i++) roster.add(rolls.draw(group.get("loadoutPool").getAsString(), random));
+                }
             }
             check(roster.stream().filter(t -> t.contains("veteran")).count() <= 2, "at most two rifles per raid across both pools");
             for (String t : roster) {

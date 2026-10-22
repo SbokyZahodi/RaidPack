@@ -2,6 +2,7 @@ package com.example.examplemod.ai.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.LootBackpackEntity;
+import com.example.examplemod.compat.zcraft.QuestBackpackVisual;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -13,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
-/** Renders the OFT Legacy ground backpack model through the normal item pipeline. */
+/** Uses a compact ZCraft black backpack for the stash quest and the legacy model otherwise. */
 public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntity> {
     public LootBackpackRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -23,6 +24,13 @@ public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntit
     @Override
     public void render(LootBackpackEntity entity, float entityYaw, float partialTick,
                        PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        // questId stays on the server; select the client model from synced entity data.
+        if (entity.usesStashRaidVisual()) {
+            if (QuestBackpackVisual.render(pose, buffers, packedLight, entityYaw)) {
+                super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
+                return;
+            }
+        }
         pose.pushPose();
         pose.translate(0.0D, 0.18D, 0.0D);
         pose.scale(1.45F, 1.45F, 1.45F);

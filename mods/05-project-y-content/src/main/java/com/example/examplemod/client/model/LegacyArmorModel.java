@@ -3,6 +3,7 @@ package com.example.examplemod.client.model;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.content.LegacyArmorContent;
 import com.example.examplemod.content.LegacyArmorDefinition;
+import com.example.examplemod.client.watch.ArmorWristMount;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -100,6 +101,70 @@ public final class LegacyArmorModel extends Model {
         this.detailGroups = enabled;
     }
 
+    /**
+     * Whether the suit mesh contains an authored arm for the given side. Suits
+     * without arm groups (sleeveless vests) keep the player's skin arm visible
+     * instead of replacing it with nothing.
+     */
+    public boolean hasFirstPersonArm(HumanoidArm arm) {
+        ParsedModel model = CACHE.computeIfAbsent(modelId, ignored -> loadModel(modelResourcePath));
+        String suffix = arm == HumanoidArm.RIGHT ? "_r" : "_l";
+        return hasVertices(model.groups.get("arm" + suffix))
+                || hasVertices(model.groups.get("servo" + suffix));
+    }
+
+    private static boolean hasVertices(MeshGroup group) {
+        return group != null && !group.vertices.isEmpty();
+    }
+
+    /** End of the sleeve/glove in neutral player space; skin is only exposed beyond it. */
+    public float firstPersonSkinStart(HumanoidArm arm) {
+        ParsedModel model = CACHE.computeIfAbsent(modelId, ignored -> loadModel(modelResourcePath));
+        return arm == HumanoidArm.RIGHT ? model.rightSkinStart : model.leftSkinStart;
+    }
+
+    private static float skinStart(Map<String, MeshGroup> groups, String groupName) {
+        MeshGroup sleeve = groups.get(groupName);
+        if (!hasVertices(sleeve)) {
+            return 0.0F;
+        }
+        float end = 0.0F;
+        for (MeshVertex vertex : sleeve.vertices) {
+            end = Math.max(end, MODEL_Y_OFFSET - vertex.y * FIT_SCALE);
+        }
+        return end;
+    }
+
+    /** Cached fit uses the expanded, transformed triangles shared by GPU and software armor rendering. */
+    public ArmorWristMount leftWristMount() {
+        return leftWristMount(modelId, modelResourcePath);
+    }
+
+    public static ArmorWristMount leftWristMount(String modelId, String resourcePath) {
+        return CACHE.computeIfAbsent(modelId, ignored -> loadModel(resourcePath)).leftWrist;
+    }
+
+    private static ArmorWristMount fitLeftWrist(Map<String, MeshGroup> groups) {
+        int count = 0;
+        for (String name : List.of("arm_l", "servo_l")) {
+            MeshGroup group = groups.get(name);
+            if (group != null) count += group.vertices.size();
+        }
+        float[] triangles = new float[count * 3];
+        int offset = 0;
+        for (String name : List.of("arm_l", "servo_l")) {
+            MeshGroup group = groups.get(name);
+            if (group == null) continue;
+            for (MeshVertex vertex : group.vertices) {
+                // Identical to the constant transform baked into BakedSuit's arm buffers.
+                triangles[offset++] = vertex.x * FIT_SCALE;
+                triangles[offset++] = MODEL_Y_OFFSET - vertex.y * FIT_SCALE;
+                triangles[offset++] = -vertex.z * FIT_SCALE;
+            }
+        }
+        return ArmorWristMount.fit(triangles);
+    }
+
     /** Renders one authored arm into Forge's already-positioned first-person arm matrix. */
     public void renderFirstPersonArm(PoseStack poseStack, VertexConsumer consumer, int packedLight,
                                      HumanoidArm arm) {
@@ -111,8 +176,7 @@ public final class LegacyArmorModel extends Model {
 
         MeshGroup armGroup = model.groups.get("arm" + suffix);
         MeshGroup servoGroup = model.groups.get("servo" + suffix);
-        if ((armGroup == null || armGroup.vertices.isEmpty())
-                && (servoGroup == null || servoGroup.vertices.isEmpty())) {
+        if (!hasVertices(armGroup) && !hasVertices(servoGroup)) {
             return;
         }
 
@@ -738,7 +802,11 @@ public final class LegacyArmorModel extends Model {
         return normalized;
     }
 
-    private record ParsedModel(Map<String, MeshGroup> groups) {
+    private record ParsedModel(Map<String, MeshGroup> groups, ArmorWristMount leftWrist,
+                               float rightSkinStart, float leftSkinStart) {
+        private ParsedModel(Map<String, MeshGroup> groups) {
+            this(groups, fitLeftWrist(groups), skinStart(groups, "arm_r"), skinStart(groups, "arm_l"));
+        }
         private static final ParsedModel EMPTY = new ParsedModel(Map.of());
     }
 

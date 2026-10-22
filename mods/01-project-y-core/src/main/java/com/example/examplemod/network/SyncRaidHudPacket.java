@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 public record SyncRaidHudPacket(boolean active, String result, int remainingSeconds,
                                 String channelExit, int channelRemainingSeconds,
                                 int bio, int thermal, int radiation, int psi,
-                                List<String> activeExits) {
+                                List<String> activeExits, boolean outsideBoundary) {
     public static void encode(SyncRaidHudPacket packet, FriendlyByteBuf buffer) {
         buffer.writeBoolean(packet.active());
         buffer.writeUtf(packet.result(), 96);
@@ -29,6 +29,7 @@ public record SyncRaidHudPacket(boolean active, String result, int remainingSeco
         for (String exitId : packet.activeExits()) {
             buffer.writeUtf(exitId, 64);
         }
+        buffer.writeBoolean(packet.outsideBoundary());
     }
 
     public static SyncRaidHudPacket decode(FriendlyByteBuf buffer) {
@@ -48,7 +49,7 @@ public record SyncRaidHudPacket(boolean active, String result, int remainingSeco
         }
         return new SyncRaidHudPacket(active, result, remainingSeconds, channelExit,
                 channelRemainingSeconds, bio, thermal, radiation, psi,
-                List.copyOf(activeExits));
+                List.copyOf(activeExits), buffer.readBoolean());
     }
 
     public static void handle(SyncRaidHudPacket packet,

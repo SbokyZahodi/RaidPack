@@ -1,0 +1,1308 @@
+{
+  "credit": "Project Y one-handed claw hammer (legacy item id retained)",
+  "ambientocclusion": false,
+  "textures": {
+    "wood": "minecraft:block/stripped_spruce_log",
+    "grip": "minecraft:block/black_concrete",
+    "steel": "minecraft:block/iron_block",
+    "face": "minecraft:block/smooth_stone",
+    "band": "minecraft:block/polished_deepslate",
+    "particle": "minecraft:block/iron_block"
+  },
+  "elements": [
+    {
+      "name": "ash handle",
+      "from": [
+        7.25,
+        0.5,
+        7.3
+      ],
+      "to": [
+        8.75,
+        13.9,
+        8.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            0,
+            6,
+            16
+          ],
+          "texture": "#wood"
+        },
+        "south": {
+          "uv": [
+            4,
+            0,
+            6,
+            16
+          ],
+          "texture": "#wood"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            6,
+            16
+          ],
+          "texture": "#wood"
+        },
+        "west": {
+          "uv": [
+            4,
+            0,
+            6,
+            16
+          ],
+          "texture": "#wood"
+        },
+        "up": {
+          "uv": [
+            4,
+            0,
+            6,
+            16
+          ],
+          "texture": "#wood"
+        },
+        "down": {
+          "uv": [
+            4,
+            0,
+            6,
+            16
+          ],
+          "texture": "#wood"
+        }
+      }
+    },
+    {
+      "name": "rubber grip",
+      "from": [
+        7.05,
+        0.7,
+        7.1
+      ],
+      "to": [
+        8.95,
+        6.5,
+        8.9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "texture": "#grip"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "texture": "#grip"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "texture": "#grip"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "texture": "#grip"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "texture": "#grip"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "texture": "#grip"
+        }
+      }
+    },
+    {
+      "name": "grip heel",
+      "from": [
+        6.95,
+        0.5,
+        7.0
+      ],
+      "to": [
+        9.05,
+        1.15,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        }
+      }
+    },
+    {
+      "name": "grip rib 0",
+      "from": [
+        7.0,
+        1.8,
+        7.05
+      ],
+      "to": [
+        9.0,
+        1.96,
+        8.95
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        }
+      }
+    },
+    {
+      "name": "grip rib 1",
+      "from": [
+        7.0,
+        2.65,
+        7.05
+      ],
+      "to": [
+        9.0,
+        2.81,
+        8.95
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        }
+      }
+    },
+    {
+      "name": "grip rib 2",
+      "from": [
+        7.0,
+        3.5,
+        7.05
+      ],
+      "to": [
+        9.0,
+        3.66,
+        8.95
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        }
+      }
+    },
+    {
+      "name": "grip rib 3",
+      "from": [
+        7.0,
+        4.35,
+        7.05
+      ],
+      "to": [
+        9.0,
+        4.51,
+        8.95
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        }
+      }
+    },
+    {
+      "name": "grip rib 4",
+      "from": [
+        7.0,
+        5.2,
+        7.05
+      ],
+      "to": [
+        9.0,
+        5.36,
+        8.95
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#band"
+        }
+      }
+    },
+    {
+      "name": "neck ferrule",
+      "from": [
+        7.0,
+        11.7,
+        7.05
+      ],
+      "to": [
+        9.0,
+        13.8,
+        8.95
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#band"
+        }
+      }
+    },
+    {
+      "name": "forged head",
+      "from": [
+        6.6,
+        13.0,
+        6.2
+      ],
+      "to": [
+        9.4,
+        15.6,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "striking neck",
+      "from": [
+        6.95,
+        13.35,
+        4.8
+      ],
+      "to": [
+        9.05,
+        15.25,
+        6.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "square striking face",
+      "from": [
+        6.55,
+        13.05,
+        4.25
+      ],
+      "to": [
+        9.45,
+        15.55,
+        4.95
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#face"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#face"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#face"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#face"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#face"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#face"
+        }
+      }
+    },
+    {
+      "name": "claw shoulder",
+      "from": [
+        6.75,
+        13.4,
+        10.2
+      ],
+      "to": [
+        9.25,
+        15.35,
+        11.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "left claw",
+      "from": [
+        6.75,
+        12.8,
+        11.2
+      ],
+      "to": [
+        7.65,
+        14.7,
+        12.1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "right claw",
+      "from": [
+        8.35,
+        12.8,
+        11.2
+      ],
+      "to": [
+        9.25,
+        14.7,
+        12.1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "left claw tip",
+      "from": [
+        6.75,
+        12.3,
+        12.1
+      ],
+      "to": [
+        7.65,
+        13.6,
+        12.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "right claw tip",
+      "from": [
+        8.35,
+        12.3,
+        12.1
+      ],
+      "to": [
+        9.25,
+        13.6,
+        12.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            10,
+            10
+          ],
+          "texture": "#steel"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        -35,
+        -40
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        -35
+      ],
+      "scale": [
+        0.85,
+        0.85,
+        0.85
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.85,
+        0.85,
+        0.85
+      ],
+      "translation": [
+        0,
+        2,
+        1
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.85,
+        0.85,
+        0.85
+      ],
+      "translation": [
+        0,
+        2,
+        1
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -15,
+        -12
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "translation": [
+        3,
+        1,
+        -3
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        15,
+        12
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "translation": [
+        3,
+        1,
+        -3
+      ]
+    }
+  }
+}

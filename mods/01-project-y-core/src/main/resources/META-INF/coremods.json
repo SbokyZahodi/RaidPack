@@ -1,4 +1,11 @@
 {
+  "project_y_mutant_skinning_hand": "coremods/mutant_skinning_hand.js",
+  "project_y_item_stack_counts": "coremods/item_stack_counts.js",
+  "project_y_blowout_completed_world": "coremods/blowout_completed_world.js",
   "project_y_tacz_cube_vectors": "coremods/tacz_cube_vectors.js",
-  "project_y_playeranimator_fade_vectors": "coremods/playeranimator_fade_vectors.js"
+  "project_y_playeranimator_fade_vectors": "coremods/playeranimator_fade_vectors.js",
+  "project_y_tacznpcs_utf8": "coremods/tacznpcs_utf8.js",
+  "project_y_firstperson_item_use": "coremods/firstperson_item_use.js",
+  "project_y_zcraft_sofa_sleep": "coremods/zcraft_sofa_sleep.js",
+  "project_y_wristwatch_arm": "coremods/wristwatch_arm.js"
 }

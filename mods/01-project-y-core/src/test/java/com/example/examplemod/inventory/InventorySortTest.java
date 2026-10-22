@@ -122,6 +122,10 @@ public final class InventorySortTest {
             return first.item.equals(second.item) && first.tag.equals(second.tag);
         }
         public void setCount(TestStack stack, int count) { stack.count = count; }
+        // The fixture carries no ownership of its own; the hook is implemented
+        // only to satisfy the interface the production access uses.
+        public void transfer(TestStack destination, TestStack incoming, int amount) {
+        }
     };
 
     private static void checkStackMerging() {
@@ -132,19 +136,19 @@ public final class InventorySortTest {
         check(existing.count == 11 && incoming.count == 0, "existing icon survives and the source empties");
         check(!InventoryStackMerge.merge(stacks, STACK_ACCESS), "merge is idempotent instead of bouncing counts back");
 
-        TestStack first = new TestStack("bandage", "", 14, 16);
-        TestStack second = new TestStack("bandage", "", 10, 16);
-        TestStack third = new TestStack("bandage", "", 9, 16);
+        TestStack first = new TestStack("painkiller", "", 14, 16);
+        TestStack second = new TestStack("painkiller", "", 10, 16);
+        TestStack third = new TestStack("painkiller", "", 9, 16);
         InventoryStackMerge.merge(List.of(first, second, third), STACK_ACCESS);
         check(first.count == 16 && second.count == 16 && third.count == 1,
                 "overflow fills earlier stacks to the limit and preserves the remainder");
 
         TestStack plain = new TestStack("medkit", "", 4, 16);
         TestStack named = new TestStack("medkit", "custom-name", 4, 16);
-        TestStack bandage = new TestStack("bandage", "", 4, 16);
+        TestStack painkiller = new TestStack("painkiller", "", 4, 16);
         TestStack gun = new TestStack("gun", "", 1, 1);
         TestStack anotherGun = new TestStack("gun", "", 1, 1);
-        check(!InventoryStackMerge.merge(List.of(plain, named, bandage, gun, anotherGun), STACK_ACCESS),
+        check(!InventoryStackMerge.merge(List.of(plain, named, painkiller, gun, anotherGun), STACK_ACCESS),
                 "different item data and nonstackable items remain separate");
         TestStack full = new TestStack("medkit", "", 16, 16);
         TestStack partial = new TestStack("medkit", "", 2, 16);
@@ -173,22 +177,58 @@ public final class InventorySortTest {
     }
 
     private static void checkLootPacking() {
+        LootGridLayout oldCrate = LootGridLayout.pack(6,
+                java.util.Collections.nCopies(27, new InventoryItemSize(1, 1)));
+        check(oldCrate.hasSlotAt(2, 4) && !oldCrate.hasSlotAt(3, 4)
+                && !oldCrate.hasSlotAt(5, 4), "padding after a full legacy crate is not a writable cell");
+        LootGridLayout expandedCrate = LootGridLayout.pack(6,
+                java.util.Collections.nCopies(30, new InventoryItemSize(1, 1)));
+        check(expandedCrate.rows() == 5 && expandedCrate.hasSlotAt(5, 4),
+                "all thirty cells in the expanded crate have backing slots");
+
+        List<InventoryItemSize> crateSizes = new ArrayList<>(java.util.Collections.nCopies(30, null));
+        crateSizes.set(0, new InventoryItemSize(1, 1));
+        crateSizes.set(1, new InventoryItemSize(1, 1));
+        crateSizes.set(2, new InventoryItemSize(1, 1));
+        LootGridLayout beforeGun = LootGridLayout.pack(6, crateSizes);
+        crateSizes.set(3, new InventoryItemSize(3, 2));
+        LootGridLayout afterGun = LootGridLayout.pack(6, crateSizes);
+        check(beforeGun.rows() == 5 && afterGun.rows() == 5 && !afterGun.hasOverflow(),
+                "moving a 3x2 gun into the screenshot's crate cannot add a row");
+        check(afterGun.slots().stream().filter(cell -> !cell.visible()).count() == 5,
+                "gun consumes five additional empty cells instead of creating capacity");
+        assertLootLayout(afterGun, crateSizes);
+
+        List<InventoryItemSize> rifles = new ArrayList<>(java.util.Collections.nCopies(30, null));
+        for (int slot = 0; slot < 5; slot++) rifles.set(slot, new InventoryItemSize(3, 2));
+        check(!LootGridLayout.canInsert(6, rifles, 5, new InventoryItemSize(3, 2)),
+                "six rifles cannot occupy thirty cells");
+        // Even below the area budget, the rectangular footprint must fit.
+        List<InventoryItemSize> fragmented = new ArrayList<>(java.util.Collections.nCopies(12, null));
+        fragmented.set(0, new InventoryItemSize(4, 2));
+        check(!LootGridLayout.canInsert(6, fragmented, 1, new InventoryItemSize(3, 1)),
+                "four free cells in a two-column strip cannot accept a three-column item");
+        check(LootGridLayout.canInsert(6, fragmented, 1, new InventoryItemSize(2, 2)),
+                "matching free rectangle accepts armor");
+
         List<InventoryItemSize> mixed = new ArrayList<>();
         mixed.add(null);
         mixed.add(new InventoryItemSize(2, 2));
         mixed.add(new InventoryItemSize(3, 2));
         mixed.add(new InventoryItemSize(1, 1));
         LootGridLayout layout = LootGridLayout.pack(6, mixed);
-        check(layout.slots().get(1).equals(new LootGridLayout.Cell(0, 0, 2, 2)),
-                "armor keeps its 2x2 footprint despite an earlier empty backing slot");
-        check(layout.slots().get(2).equals(new LootGridLayout.Cell(2, 0, 3, 2)),
-                "rifle occupies six cells next to armor");
+        check(layout.hasOverflow(), "eleven occupied cells cannot fit a four-cell container");
+        check(layout.slots().get(1).equals(new LootGridLayout.Cell(0, 2, 2, 2)),
+                "old armor keeps its full footprint in overflow despite an earlier empty backing slot");
+        check(layout.slots().get(2).equals(new LootGridLayout.Cell(2, 2, 3, 2)),
+                "old rifle remains withdrawable next to armor in overflow");
         assertLootLayout(layout, mixed);
 
         List<InventoryItemSize> full = java.util.Collections.nCopies(54, new InventoryItemSize(4, 4));
         LootGridLayout large = LootGridLayout.pack(6, full);
         assertLootLayout(large, full);
-        check(large.rows() >= 216, "large loot grows vertically instead of dropping stacks");
+        check(large.hasOverflow() && large.rows() >= 216,
+                "overfilled existing loot stays visible for recovery without dropping stacks");
 
         Random random = new Random(54132);
         for (int trial = 0; trial < 100; trial++) {
@@ -212,16 +252,30 @@ public final class InventorySortTest {
         for (int slot = 0; slot < sizes.size(); slot++) {
             InventoryItemSize size = sizes.get(slot);
             LootGridLayout.Cell cell = layout.slots().get(slot);
+            if (!cell.visible()) {
+                check(size == null, "only surplus empty backing slots may be hidden");
+                continue;
+            }
             check(cell.width() == (size == null ? 1 : size.width())
                     && cell.height() == (size == null ? 1 : size.height()), "loot footprint preserved");
             check(cell.x() >= 0 && cell.x() + cell.width() <= layout.columns()
                     && cell.y() >= 0 && cell.y() + cell.height() <= layout.rows(), "loot fits grid");
             for (int y = cell.y(); y < cell.y() + cell.height(); y++) {
                 for (int x = cell.x(); x < cell.x() + cell.width(); x++) {
+                    if (y < layout.capacityRows()) {
+                        check(y * layout.columns() + x < sizes.size(), "last-row padding cannot add capacity");
+                    } else {
+                        check(size != null && y > layout.capacityRows(), "overflow has items only after its label row");
+                    }
                     check(!occupied[y][x], "loot cards and empty backing slots never overlap");
                     occupied[y][x] = true;
                 }
             }
+        }
+        if (!layout.hasOverflow()) {
+            int drawnCells = 0;
+            for (boolean[] row : occupied) for (boolean cell : row) if (cell) drawnCells++;
+            check(drawnCells == sizes.size(), "valid containers retain exactly their fixed cell capacity");
         }
     }
 

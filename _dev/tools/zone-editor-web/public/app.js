@@ -1,3 +1,5 @@
+import { anomalyTypes, parseAnomalyZone, anomalyZoneType } from "./anomaly-zones.js";
+
 const refs = {
   worldPath: document.querySelector("#world-path"),
   loadWorld: document.querySelector("#load-world"),
@@ -20,6 +22,10 @@ const refs = {
   inspectorForm: document.querySelector("#inspector-form"),
   objectId: document.querySelector("#object-id"),
   objectType: document.querySelector("#object-type"),
+  anomalyZoneGroup: document.querySelector("#anomaly-zone-group"),
+  anomalyChoices: document.querySelector("#anomaly-choices"),
+  anomalyDense: document.querySelector("#anomaly-dense"),
+  anomalyTier: document.querySelector("#anomaly-tier"),
   objectLabel: document.querySelector("#object-label"),
   objectRadius: document.querySelector("#object-radius"),
   regionShapeGroup: document.querySelector("#region-shape-group"),
@@ -174,6 +180,7 @@ function objectKey(object) {
 }
 
 function typeColor(type) {
+  if (String(type).startsWith("anomaly_")) return typeColors.anomaly;
   return typeColors[String(type || "").toLowerCase()] || "#c4d0d4";
 }
 
@@ -1157,6 +1164,7 @@ function updateInspector() {
   refs.objectId.value = object.id;
   refs.objectId.disabled = object._saved;
   refs.objectType.value = object.type;
+  updateAnomalyControls(object);
   refs.objectLabel.value = object.label;
   refs.objectRadius.value = object.radius || 0;
   refs.objectRadius.closest(".form-group").hidden = object.kind === "region";
@@ -1199,6 +1207,31 @@ function updateRegionShape(value) {
   drawMap();
 }
 
+function updateAnomalyControls(object) {
+  const profile = object?.kind === "region" ? parseAnomalyZone(object.type) : null;
+  refs.anomalyZoneGroup.hidden = !profile;
+  if (!profile) return;
+  for (const input of refs.anomalyChoices.querySelectorAll("input")) {
+    input.checked = profile.types.includes(input.value);
+  }
+  refs.anomalyDense.checked = profile.dense;
+  refs.anomalyTier.value = profile.tier ? String(profile.tier) : "";
+}
+
+function changeAnomalyProfile(event) {
+  const object = getSelectedObject();
+  if (!object || object.kind !== "region" || !parseAnomalyZone(object.type)) return;
+  const types = [...refs.anomalyChoices.querySelectorAll("input:checked")].map(input => input.value);
+  if (!types.length) {
+    event.target.checked = true;
+    setStatus("В аномальном поле должна остаться хотя бы одна аномалия");
+    return;
+  }
+  const type = anomalyZoneType(types, refs.anomalyDense.checked, refs.anomalyTier.value ? Number(refs.anomalyTier.value) : null);
+  refs.objectType.value = type;
+  updateSelectedFromField("type", type);
+}
+
 function updateSelectedFromField(field, value) {
   const object = getSelectedObject();
   if (!object) return;
@@ -1214,6 +1247,7 @@ function updateSelectedFromField(field, value) {
   else if (field === "maxX") object.max.x = integerOrNull(value);
   else if (field === "maxY") object.max.y = integerOrNull(value);
   else if (field === "maxZ") object.max.z = integerOrNull(value);
+  if (field === "type") updateAnomalyControls(object);
   state.dirty = true;
   updateObjectList();
   refs.inspectorTitle.textContent = `${kindNames[object.kind]} · ${object.id}`;
@@ -1410,8 +1444,11 @@ async function saveZones() {
   const seen = new Set();
   for (const object of state.objects) {
     const key = objectKey(object);
-    if (!/^[a-z0-9_-]{1,32}$/.test(object.id) || !/^[a-z0-9_-]{1,32}$/.test(object.type)) {
+    if (!/^[a-z0-9_-]{1,32}$/.test(object.id) || !/^[a-z0-9_-]{1,128}$/.test(object.type)) {
       selectObject(key); setStatus("Проверь ID и тип: только a-z, 0-9, _ и -"); return;
+    }
+    if (object.type.startsWith("anomaly_zone_") && !parseAnomalyZone(object.type)) {
+      selectObject(key); setStatus("Неизвестная аномалия в составе поля"); return;
     }
     if (seen.has(key)) { selectObject(key); setStatus(`Дублируется ID: ${object.id}`); return; }
     seen.add(key);
@@ -1511,6 +1548,16 @@ function bindEvents() {
   refs.clearRegionPoints.addEventListener("click", clearRegionPoints);
   refs.objectId.addEventListener("input", (event) => updateSelectedFromField("id", event.target.value));
   refs.objectType.addEventListener("input", (event) => updateSelectedFromField("type", event.target.value));
+  for (const [id, label] of anomalyTypes) {
+    const wrapper = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox"; input.value = id;
+    input.addEventListener("change", changeAnomalyProfile);
+    wrapper.append(input, document.createTextNode(label));
+    refs.anomalyChoices.append(wrapper);
+  }
+  refs.anomalyDense.addEventListener("change", changeAnomalyProfile);
+  refs.anomalyTier.addEventListener("change", changeAnomalyProfile);
   refs.objectLabel.addEventListener("input", (event) => updateSelectedFromField("label", event.target.value));
   refs.objectRadius.addEventListener("input", (event) => updateSelectedFromField("radius", event.target.value));
   [[refs.minX, "minX"], [refs.minY, "minY"], [refs.minZ, "minZ"], [refs.maxX, "maxX"], [refs.maxY, "maxY"], [refs.maxZ, "maxZ"]]

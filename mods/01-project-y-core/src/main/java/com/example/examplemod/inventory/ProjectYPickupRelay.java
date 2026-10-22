@@ -15,8 +15,8 @@ import net.minecraftforge.fml.common.Mod;
  * Incoming item entry point. The vanilla inventory fills the hotbar first and
  * the hand cell is the pinned first hotbar cell, so any received item would
  * instantly become the held item. This relay redirects everything it can into
- * the backpack cells before the vanilla placement runs; the hand cell stays a
- * last-resort fallback for the case when the backpack is full.
+ * the backpack cells before vanilla placement runs; the reserved hand cell is
+ * never used to accept overflow from a full backpack.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class ProjectYPickupRelay {
@@ -37,8 +37,8 @@ public final class ProjectYPickupRelay {
 
         ItemStack remainder = addBackpackFirst(player.getInventory(), stack);
         if (remainder.getCount() == stack.getCount()) {
-            // The backpack cannot take the stack: let the vanilla placement
-            // decide, the hand cell remains the last resort.
+            // The hand is reserved for equipment, not a hidden 51st cell.
+            event.setCanceled(true);
             return;
         }
 
@@ -63,11 +63,32 @@ public final class ProjectYPickupRelay {
      * backpack cells. Empty hand cells are never used, so a received item can
      * not appear in the hand through this path. Returns the part that did not
      * fit; the input stack itself is left untouched.
+     *
+     * <p>The received stack belongs to the running raid and is marked as such:
+     * a raid that is lost takes it away again. The mark counts units, so loot
+     * still merges into the player's own supplies of the same kind: only the
+     * looted units are marked and a lost raid takes back exactly those, never
+     * the gear the player brought into the field.</p>
      */
     public static ItemStack addBackpackFirst(Inventory inventory, ItemStack stack) {
+        return addBackpackFirst(inventory, stack, true);
+    }
+
+    /**
+     * Same insertion without the raid mark.
+     *
+     * <p>Used for a stack that the player already owns and only puts back into
+     * the gear, for example the cursor stack of a closed inventory screen: it
+     * was never loot of the running raid and must not become one.</p>
+     */
+    public static ItemStack addBackpackFirst(Inventory inventory, ItemStack stack, boolean raidLoot) {
         ItemStack remainder = stack.copy();
+        if (raidLoot) {
+            RaidLootTracker.mark(inventory.player, remainder);
+        }
         int handCells = Inventory.getSelectionSize();
-        int totalCells = handCells + 27;
+        int totalCells = ProjectYBackpackInventory.SLOT_COUNT;
+        ProjectYBackpackInventory backpack = ProjectYBackpackInventory.of(inventory.player);
         boolean changed = false;
 
         if (remainder.isStackable()) {
@@ -77,10 +98,11 @@ public final class ProjectYPickupRelay {
                 int from = pass == 0 ? handCells : 0;
                 int to = pass == 0 ? totalCells : handCells;
                 for (int slot = from; slot < to && !remainder.isEmpty(); slot++) {
-                    ItemStack existing = inventory.getItem(slot);
-                    if (hasRemainingSpaceFor(existing, remainder)) {
+                    ItemStack existing = backpack.getItem(slot);
+                    if (slot != inventory.selected && hasRemainingSpaceFor(existing, remainder)) {
                         int transfer = Math.min(remainder.getCount(),
                                 existing.getMaxStackSize() - existing.getCount());
+                        RaidLootTracker.mergeInto(existing, remainder, transfer);
                         existing.grow(transfer);
                         remainder.shrink(transfer);
                         changed = true;
@@ -88,15 +110,18 @@ public final class ProjectYPickupRelay {
                 }
             }
         }
-        for (int slot = handCells; slot < totalCells && !remainder.isEmpty(); slot++) {
-            if (inventory.getItem(slot).isEmpty()) {
-                inventory.setItem(slot, remainder.split(Math.min(
+        for (int step = 0; step < totalCells && !remainder.isEmpty(); step++) {
+            int slot = (step + handCells) % totalCells;
+            if (slot == inventory.selected) continue;
+            if (backpack.getItem(slot).isEmpty()
+                    && ProjectYInventoryLayout.canInsert(inventory.player, slot, remainder)) {
+                backpack.setItem(slot, RaidLootTracker.split(remainder, Math.min(
                         remainder.getMaxStackSize(), remainder.getCount())));
                 changed = true;
             }
         }
         if (changed) {
-            inventory.setChanged();
+            backpack.setChanged();
         }
         return remainder;
     }
@@ -106,6 +131,6 @@ public final class ProjectYPickupRelay {
                 && existing.getCount() < existing.getMaxStackSize()
                 && (!existing.isDamageableItem()
                         || existing.getDamageValue() == incoming.getDamageValue())
-                && ItemStack.isSameItemSameTags(existing, incoming);
+                && RaidLootTracker.compatible(existing, incoming);
     }
 }

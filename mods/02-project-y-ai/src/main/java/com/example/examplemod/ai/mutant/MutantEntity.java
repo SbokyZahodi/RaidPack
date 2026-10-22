@@ -1,5 +1,7 @@
 package com.example.examplemod.ai.mutant;
 
+import com.example.examplemod.ai.awareness.CombatPerception;
+import com.example.examplemod.ai.awareness.ThreatSelectionRules;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -15,8 +17,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -27,7 +27,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.network.NetworkHooks;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -63,6 +62,8 @@ public final class MutantEntity extends Monster {
     private java.util.UUID alertedTarget;
     private LivingEntity rememberedThreat;
     private int threatMemoryTicks;
+    private Vec3 lastThreatPosition;
+    private boolean threatVisible;
     private static final int GAIT_BLEND_TICKS = 8;
     private float travel, previousTravel;
     private float motionSpeed, previousMotionSpeed;
@@ -83,28 +84,28 @@ public final class MutantEntity extends Monster {
     @Override protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new MutantCombatGoal(this));
-        goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, .8));
+        goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, .8) {
+            { setInterval(10); }
+            @Override public boolean canUse() {
+                if (getTarget() != null || getTags().contains(
+                        com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter.TAG)) return false;
+                if (getTags().contains(RaidMutantDirector.QUEST_ENTITY_TAG)) {
+                    var data = getPersistentData();
+                    if (!data.contains(RaidMutantDirector.HOME_KEY))
+                        data.putLong(RaidMutantDirector.HOME_KEY, blockPosition().asLong());
+                    restrictTo(BlockPos.of(data.getLong(RaidMutantDirector.HOME_KEY)), 16);
+                }
+                return super.canUse();
+            }
+            @Override public boolean canContinueToUse() { return getTarget() == null && super.canContinueToUse(); }
+        });
         goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8));
         goalSelector.addGoal(4, new RandomLookAroundGoal(this));
-        // A communicated/known attacker may be outside normal visual acquisition range.
-        // Own TARGET while memory lasts, so vanilla selectors cannot clear a pack alarm.
-        targetSelector.addGoal(0, new Goal() {
-            { setFlags(EnumSet.of(Flag.TARGET)); }
-            @Override public boolean canUse() { return hasRememberedThreat(); }
-            @Override public boolean canContinueToUse() { return hasRememberedThreat(); }
-            @Override public void start() { setTarget(rememberedThreat); }
-            @Override public void tick() { setTarget(rememberedThreat); }
-            @Override public void stop() {
-                if (getTarget() == rememberedThreat) setTarget(null);
-                rememberedThreat = null;
-                threatMemoryTicks = 0;
-            }
-        });
-        targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
-                target -> com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(this, target)));
+        // Perception and threat memory have one owner (tickThreat). Vanilla target
+        // goals used to clear communicated targets when their own range/LOS expired.
     }
     @Override public void aiStep() {
+        if (!level().isClientSide && isAlive() && !isNoAi()) tickThreat();
         super.aiStep();
         if (level().isClientSide || !isAlive() || isNoAi()) return;
         // Saved entities retain their old base attributes. Apply the species balance
@@ -122,19 +123,10 @@ public final class MutantEntity extends Monster {
         if (howlCooldown > 0) howlCooldown--;
         if (packAlertCooldown > 0) packAlertCooldown--;
         if (pressureTicks > 0) pressureTicks--;
-        if (threatMemoryTicks > 0) {
-            threatMemoryTicks--;
-            if (rememberedThreat != null && getSensing().hasLineOfSight(rememberedThreat)) threatMemoryTicks = 200;
-        }
         LivingEntity target = getTarget();
-        if (target != null && (!target.isAlive() || !canAttack(target) || target.level() != level()
-                || distanceToSqr(target) > 96 * 96)) {
-            setTarget(null);
-            target = null;
-        }
         if (target != null && target.isAlive()) {
             if ((packAlertCooldown == 0 || !target.getUUID().equals(alertedTarget))
-                    && distanceToSqr(target) <= 40 * 40 && getSensing().hasLineOfSight(target)) {
+                    && threatVisible) {
                 alertPack(target, false);
                 alertedTarget = target.getUUID();
                 packAlertCooldown = 60;
@@ -220,16 +212,16 @@ public final class MutantEntity extends Monster {
     }
     /** Shared hurt alarm includes fatal shots and works for summon/egg packs as well. */
     private void alertPack(LivingEntity threat, boolean casualty) {
-        if (!canAttack(threat) || threat instanceof MutantEntity) return;
-        for (MutantEntity kin : nearbyKin(40)) {
+        if (!validThreat(threat)) return;
+        for (MutantEntity kin : nearbyKin(casualty ? 64 : 48)) {
             if (kin == this) continue;
-            if (kin.getTarget() == null || !kin.getTarget().isAlive() || kin.getTarget() == threat) kin.rememberThreat(threat);
+            kin.noticeThreat(threat, ThreatSelectionRules.Signal.ALLY_HIT);
             if (casualty) kin.pressureTicks = Math.max(kin.pressureTicks, 160);
         }
     }
     private List<MutantEntity> nearbyKin(double radius) {
         String kind = MutantContent.kind(getType()).id();
-        return level().getEntitiesOfClass(MutantEntity.class, getBoundingBox().inflate(radius, 8, radius),
+        return level().getEntitiesOfClass(MutantEntity.class, getBoundingBox().inflate(radius, 16, radius),
                 kin -> kin.isAlive() && !kin.isNoAi() && distanceToSqr(kin) <= radius * radius
                         && MutantCombatRules.related(kind, MutantContent.kind(kin.getType()).id())
                         && samePopulation(kin));
@@ -237,9 +229,8 @@ public final class MutantEntity extends Monster {
     private boolean samePopulation(MutantEntity kin) {
         var mine = getPersistentData();
         var theirs = kin.getPersistentData();
-        if (mine.hasUUID("sim_session") || theirs.hasUUID("sim_session")) {
-            return mine.hasUUID("sim_session") && theirs.hasUUID("sim_session")
-                    && mine.getUUID("sim_session").equals(theirs.getUUID("sim_session"));
+        if (mine.hasUUID("sim_session") && theirs.hasUUID("sim_session")) {
+            return mine.getUUID("sim_session").equals(theirs.getUUID("sim_session"));
         }
         return true;
     }
@@ -248,16 +239,55 @@ public final class MutantEntity extends Monster {
                 .sorted(Comparator.comparing(MutantEntity::getUUID)).toList();
     }
     boolean underPressure() { return pressureTicks > 0; }
-    private void rememberThreat(LivingEntity threat) {
-        if (!canAttack(threat) || isAlliedTo(threat)) return;
+    /** Direct wounds, pack alarms and visible gunfire enter the same threat controller. */
+    public void rememberThreat(LivingEntity threat) {
+        noticeThreat(threat, ThreatSelectionRules.Signal.DIRECT_HIT);
+    }
+    public void noticeThreat(LivingEntity threat, ThreatSelectionRules.Signal signal) {
+        if (!ThreatSelectionRules.replace(CombatPerception.contact(this, rememberedThreat, validThreat(rememberedThreat)),
+                CombatPerception.contact(this, threat, validThreat(threat)), threat == rememberedThreat, signal)) return;
         rememberedThreat = threat;
-        threatMemoryTicks = 200;
+        lastThreatPosition = threat.position();
+        threatMemoryTicks = MutantCombatRules.THREAT_MEMORY_TICKS;
         setTarget(threat);
     }
-    private boolean hasRememberedThreat() {
-        return threatMemoryTicks > 0 && rememberedThreat != null && rememberedThreat.isAlive()
-                && rememberedThreat.level() == level() && canAttack(rememberedThreat)
-                && !isAlliedTo(rememberedThreat) && distanceToSqr(rememberedThreat) <= 96 * 96;
+    private boolean validThreat(LivingEntity threat) {
+        if (threat == null || !threat.isAlive() || threat.level() != level() || !canAttack(threat)
+                || isAlliedTo(threat) || threat.isSpectator()
+                || threat instanceof Player player && player.getAbilities().invulnerable) return false;
+        if (threat instanceof MutantEntity mutant && MutantCombatRules.related(
+                MutantContent.kind(getType()).id(), MutantContent.kind(mutant.getType()).id())) return false;
+        return MutantCombatRules.inPursuitRange(distanceToSqr(threat));
+    }
+    private void tickThreat() {
+        LivingEntity target = getTarget();
+        // Simulation encounters may supply a target directly.
+        if (target != rememberedThreat && validThreat(target)) rememberThreat(target);
+        if (!validThreat(rememberedThreat)) {
+            rememberedThreat = null;
+            threatMemoryTicks = 0;
+        }
+        threatVisible = rememberedThreat != null && CombatPerception.visible(this, rememberedThreat);
+        if (threatVisible) {
+            lastThreatPosition = rememberedThreat.position();
+        }
+        threatMemoryTicks = MutantCombatRules.threatMemory(threatMemoryTicks, threatVisible);
+        if (threatMemoryTicks == 0) rememberedThreat = null;
+        // Reassess even with a living remembered target: unreachable prey must not
+        // suppress point-blank enemies or a pack's response to a new attacker.
+        if (Math.floorMod(tickCount + getId(), 4) == 0) {
+            double range = rememberedThreat != null && threatVisible ? ThreatSelectionRules.CLOSE_RANGE : 40;
+            LivingEntity nearest = CombatPerception.nearby(this, range, other -> validThreat(other)
+                    && com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(this, other));
+            if (nearest != null) {
+                noticeThreat(nearest, ThreatSelectionRules.Signal.SIGHT);
+                threatVisible = rememberedThreat == nearest || threatVisible;
+            }
+        }
+        if (getTarget() != rememberedThreat) setTarget(rememberedThreat);
+    }
+    Vec3 pursuitPosition() {
+        return lastThreatPosition == null ? position() : lastThreatPosition;
     }
     public boolean isRunning() { return entityData.get(DATA_RUNNING); }
     void setRunning(boolean running) { entityData.set(DATA_RUNNING, running); }
@@ -456,7 +486,7 @@ public final class MutantEntity extends Monster {
         boolean hurt = super.hurt(source, amount);
         if (hurt && isInvisible()) unVanish(100); // Pain breaks the veil.
         if (hurt && !level().isClientSide && source.getEntity() instanceof LivingEntity attacker
-                && canAttack(attacker) && !(attacker instanceof MutantEntity)) {
+                && validThreat(attacker)) {
             pressureTicks = 160;
             if (isAlive()) rememberThreat(attacker);
             // Do not throttle wounds with the howl: even the first lethal bullet alerts kin.

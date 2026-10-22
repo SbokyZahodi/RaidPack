@@ -2,13 +2,13 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.world.ProjectYCharacterSpawn;
 import com.example.examplemod.world.ProjectYCharacterTemplate;
-import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import net.minecraft.FileUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.fml.loading.FMLPaths;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
-import net.minecraft.world.level.LevelSettings;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.slf4j.Logger;
 
@@ -37,7 +37,7 @@ public final class ProjectYMapSnapshot {
     }
 
     /**
-     * Reads the base world's generation settings and copies its map files off
+     * Copies the base world's saved generation settings and map files off
      * the client thread. The returned world is ready for WorldOpenFlows.
      */
     public static CompletableFuture<PreparedWorld> prepareAsync(Minecraft minecraft, String characterName) {
@@ -69,15 +69,15 @@ public final class ProjectYMapSnapshot {
             try (LevelStorageSource.LevelStorageAccess access = baseSource.createAccess(BASE_WORLD_ID)) {
                 Files.createDirectory(staging);
                 ProjectYCharacterTemplate.copyVerified(source, staging, manifest);
-                Pair<LevelSettings, WorldCreationContext> sourceData =
-                        minecraft.createWorldOpenFlows().recreateWorldData(access);
-                LevelSettings settings = copySettingsWithName(sourceData.getFirst(), displayName);
+                Path levelFile = staging.resolve("level.dat");
+                CompoundTag levelData = NbtIo.readCompressed(levelFile.toFile());
+                NbtIo.writeCompressed(prepareLevelData(levelData, displayName), levelFile.toFile());
                 Files.createFile(staging.resolve(ProjectYCharacterSpawn.MARKER_FILE));
                 Files.createFile(staging.resolve(ProjectYCharacterSpawn.CHARACTER_WORLD_MARKER_FILE));
                 Files.createFile(staging.resolve(ProjectYCharacterSpawn.KIT_PENDING_FILE));
                 ProjectYCharacterTemplate.publish(staging, target);
                 LOGGER.info("Created character map copy {} from protected template {}", targetId, source);
-                return new PreparedWorld(targetId, settings, sourceData.getSecond());
+                return new PreparedWorld(targetId);
             }
         } catch (Exception exception) {
             throw new IllegalStateException("Не удалось создать копию базовой карты", exception);
@@ -86,9 +86,22 @@ public final class ProjectYMapSnapshot {
         }
     }
 
-    private static LevelSettings copySettingsWithName(LevelSettings source, String name) {
-        return new LevelSettings(name, source.gameType(), source.hardcore(), source.difficulty(),
-                source.allowCommands(), source.gameRules().copy(), source.getDataConfiguration(), source.getLifecycle());
+    /** Preserve serialized worldgen; registry holders must be loaded by the target world. */
+    static CompoundTag prepareLevelData(CompoundTag source, String name) throws IOException {
+        if (!source.contains("Data", Tag.TAG_COMPOUND)) {
+            throw new IOException("В шаблоне отсутствуют настройки мира");
+        }
+        CompoundTag result = source.copy();
+        CompoundTag data = result.getCompound("Data");
+        CompoundTag worldgen = data.getCompound("WorldGenSettings");
+        if (!worldgen.contains("seed", Tag.TAG_LONG)
+                || !worldgen.contains("dimensions", Tag.TAG_COMPOUND)
+                || !worldgen.getCompound("dimensions").contains("minecraft:overworld", Tag.TAG_COMPOUND)) {
+            throw new IOException("В шаблоне отсутствуют seed или измерения мира");
+        }
+        data.remove("Player");
+        data.putString("LevelName", name);
+        return result;
     }
 
     /** Package-private for the offline regression check. */
@@ -104,11 +117,11 @@ public final class ProjectYMapSnapshot {
         }
     }
 
-    public record PreparedWorld(String levelId, LevelSettings settings,
-                                WorldCreationContext context) {
+    public record PreparedWorld(String levelId) {
         public void open(Minecraft minecraft) {
-            minecraft.createWorldOpenFlows().createFreshLevel(levelId, settings, context.options(),
-                    ignored -> context.selectedDimensions());
+            // createFreshLevel reloads registries: reusing the template's holders there
+            // makes WorldGenSettings fail to encode on every save, losing seed/dimensions.
+            minecraft.createWorldOpenFlows().loadLevel(minecraft.screen, levelId);
         }
     }
 }

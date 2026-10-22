@@ -8,16 +8,17 @@ import net.minecraft.util.RandomSource;
  * template, so weapon and armor always match the experience tier; Master is
  * deliberately rare.
  *
- * <p>Loadout contents (gun, chest armor, names, skin) live in
- * {@code tacznpc_loadouts.json}. Profiles and quest squads request the
+ * <p>Loadout contents (gun, chest armor, skin) live in
+ * {@code tacznpc_loadouts.json}. The display name is deliberately not part of
+ * a loadout any more: identity is faction + rank (see {@link com.example.examplemod.ai.compat.tacznpcs.NpcNames}). Profiles and quest squads request the
  * generic {@link #RANKED_TEMPLATE}, which resolves to a concrete rank
  * template right before the NPC entity is created.</p>
  */
 public enum SquadRank {
-    NOVICE("Новичок", "project_y_novice", 45, 4.5),
-    SKILLED("Опытный", "project_y_skilled", 35, 2.5),
-    VETERAN("Ветеран", "project_y_veteran", 17, 1.3),
-    MASTER("Мастер", "project_y_master", 3, 0.65);
+    NOVICE("Новичок", "project_y_novice", 45, 1.60),
+    SKILLED("Опытный", "project_y_skilled", 35, 0.90),
+    VETERAN("Ветеран", "project_y_veteran", 17, 0.50),
+    MASTER("Мастер", "project_y_master", 3, 0.25);
 
     /**
      * Generic loadout: every spawn request with this template rolls an

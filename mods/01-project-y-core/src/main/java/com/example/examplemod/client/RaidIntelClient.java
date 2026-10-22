@@ -1,7 +1,10 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.content.discovery.RaidIntelData;
+import com.example.examplemod.discovery.RaidIntelRules;
 import com.example.examplemod.network.SyncRaidIntelPacket;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -17,6 +20,15 @@ public final class RaidIntelClient {
     private RaidIntelClient() { }
 
     public static SyncRaidIntelPacket snapshot() { return snapshot; }
+
+    public static RaidIntelRules.Status status(ItemStack stack) {
+        String id = RaidIntelData.cacheId(stack);
+        String resolved = id.isBlank() ? "legacy" : id;
+        var cache = snapshot.caches().stream().filter(view -> view.id().equals(resolved)).findFirst();
+        return RaidIntelRules.status(RaidIntelData.session(stack),
+                cache.isPresent() ? snapshot.session() : "", RaidIntelData.isRead(stack),
+                cache.map(SyncRaidIntelPacket.CacheView::found).orElse(false));
+    }
 
     public static void addListener(Runnable listener) { LISTENERS.addIfAbsent(listener); }
 

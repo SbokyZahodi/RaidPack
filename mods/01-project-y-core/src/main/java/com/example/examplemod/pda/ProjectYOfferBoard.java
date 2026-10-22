@@ -20,14 +20,16 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * Personal per-player offer board for every PDA contact.
+ * Personal per-player offer board for every grouping contact.
  *
- * <p>Each trader rolls {@code 0..2} quest offers every
+ * <p>Each faction rolls {@code 0..2} quest offers every
  * {@link OfferEconomy#ROTATION_MILLIS} of real server time. Rolls are
  * deterministic per player and rotation index, so relogging cannot reroll a
- * bad board. Accepted offers leave the board and become active tasks owned by
+ * bad board. The deadline urgency is rolled together with the offer, shown
+ * before accepting and carried into the accepted quest unchanged. Accepted
+ * offers leave the board and become active tasks owned by
  * {@link ProjectYQuestDirector}; untaken offers expire when the next rotation
- * arrives. Duplicate quest types across traders are allowed: every offer has
+ * arrives. Duplicate quest types across factions are allowed: every offer has
  * its own id and can be accepted independently.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -38,29 +40,49 @@ public final class ProjectYOfferBoard {
     private static final String ROTATION_KEY = "rotation_index";
     private static final String PAID_REFRESHES_KEY = "project_y_offer_paid_refreshes";
     private static final String ID_KEY = "id";
-    private static final String TRADER_KEY = "trader";
+    /** Current faction id; {@link #LEGACY_TRADER_KEY} is only read from old saves. */
+    private static final String FACTION_KEY = "faction";
+    private static final String LEGACY_TRADER_KEY = "trader";
     private static final String TYPE_KEY = "type";
     private static final String TIER_KEY = "tier";
+    private static final String LOCATION_KEY = "location";
     private static final String MONEY_KEY = "money";
-    private static final String REP_KEY = "rep";
+    // Keep the original storage key so existing quest rewards remain readable.
+    private static final String RATING_KEY = "rep";
     private static final String ITEMS_KEY = "items";
     private static final String REWARD_ID_KEY = "reward_id";
     private static final String REWARD_COUNT_KEY = "reward_count";
+    private static final String URGENCY_KEY = "urgency";
+    private static final String VERSION_KEY = "version";
+    /** Bumped when the issuing-contact model changes; old boards reroll at once. */
+    private static final int BOARD_VERSION = 2;
     private static final long SEED_XOR = 0x9E3779B97F4A7C15L;
 
     private ProjectYOfferBoard() {
     }
 
-    public record Offer(String id, int traderIndex, ProjectYPdaCatalog.Type type,
-                        int tier, int baseMoney, int repReward,
-                        List<QuestRewardTable.RewardItem> items) {
+    public record Offer(String id, int factionIndex, ProjectYPdaCatalog.Type type,
+                        QuestLocation location, int baseMoney, int ratingReward,
+                        List<QuestRewardTable.RewardItem> items,
+                        ProjectYPdaCatalog.Urgency urgency) {
+        public int tier() {
+            return location.level();
+        }
+
+        /** Legacy offers without a stored deadline read as regular work. */
+        public ProjectYPdaCatalog.Urgency urgencyOrRegular() {
+            return urgency == null ? ProjectYPdaCatalog.Urgency.REGULAR : urgency;
+        }
+
         void write(CompoundTag tag) {
             tag.putString(ID_KEY, id);
-            tag.putInt(TRADER_KEY, traderIndex);
+            tag.putString(FACTION_KEY, ProjectYPdaCatalog.factionId(factionIndex));
             tag.putString(TYPE_KEY, type.name());
-            tag.putInt(TIER_KEY, tier);
+            tag.putInt(TIER_KEY, tier());
+            tag.putString(LOCATION_KEY, location.id());
             tag.putInt(MONEY_KEY, baseMoney);
-            tag.putInt(REP_KEY, repReward);
+            tag.putInt(RATING_KEY, ratingReward);
+            tag.putString(URGENCY_KEY, urgencyOrRegular().name());
             ListTag stored = new ListTag();
             for (QuestRewardTable.RewardItem item : items) {
                 if (item == null || item.catalogId() == null || item.catalogId().isBlank()) {
@@ -76,11 +98,14 @@ public final class ProjectYOfferBoard {
 
         static Offer read(CompoundTag tag) {
             String id = tag.getString(ID_KEY);
-            int traderIndex = tag.getInt(TRADER_KEY);
+            int factionIndex = factionOf(tag);
             ProjectYPdaCatalog.Type type = typeOf(tag.getString(TYPE_KEY));
-            int tier = Math.max(1, Math.min(3, tag.getInt(TIER_KEY)));
-            if (id.isBlank() || type == null
-                    || traderIndex < 0 || traderIndex >= ProjectYPdaCatalog.TRADERS.size()) {
+            QuestLocation location = QuestLocation.fromId(tag.getString(LOCATION_KEY));
+            if (id.isBlank() || type == null || factionIndex < 0
+                    // A board rolled before factions may contain a type that
+                    // the mapped channel never issues; drop it instead of
+                    // showing up under the wrong grouping contact.
+                    || !ProjectYPdaCatalog.typesFor(factionIndex).contains(type)) {
                 return null;
             }
             List<QuestRewardTable.RewardItem> items = new ArrayList<>();
@@ -94,9 +119,20 @@ public final class ProjectYOfferBoard {
                             Math.max(1, entry.getInt(REWARD_COUNT_KEY))));
                 }
             }
-            return new Offer(id, traderIndex, type, tier,
-                    Math.max(0, tag.getInt(MONEY_KEY)), Math.max(0, tag.getInt(REP_KEY)),
-                    List.copyOf(items));
+            ProjectYPdaCatalog.Urgency urgency = ProjectYPdaCatalog.Urgency.byName(tag.getString(URGENCY_KEY));
+            return new Offer(id, factionIndex, type, location,
+                    Math.max(0, tag.getInt(MONEY_KEY)), Math.max(0, tag.getInt(RATING_KEY)),
+                    QuestRewardTable.forLocation(items, location),
+                    urgency == null ? ProjectYPdaCatalog.Urgency.REGULAR : urgency);
+        }
+
+        /** Reads the current faction id; falls back to the legacy contact index. */
+        private static int factionOf(CompoundTag tag) {
+            String factionId = tag.getString(FACTION_KEY);
+            if (!factionId.isBlank()) {
+                return ProjectYPdaCatalog.factionIndex(factionId);
+            }
+            return ProjectYPdaCatalog.legacyTraderFactionIndex(tag.getInt(LEGACY_TRADER_KEY));
         }
 
         private static ProjectYPdaCatalog.Type typeOf(String name) {
@@ -140,10 +176,10 @@ public final class ProjectYOfferBoard {
         return null;
     }
 
-    public static List<Offer> offersFor(Player player, int traderIndex) {
+    public static List<Offer> offersFor(Player player, int factionIndex) {
         List<Offer> result = new ArrayList<>();
         for (Offer offer : offers(player)) {
-            if (offer.traderIndex() == traderIndex) {
+            if (offer.factionIndex() == factionIndex) {
                 result.add(offer);
             }
         }
@@ -170,9 +206,14 @@ public final class ProjectYOfferBoard {
         }
         long now = System.currentTimeMillis();
         long next = nextRotationAt(player);
+        // A board rolled by an older contact model has no channel fractions
+        // and may hold work the current channels never issue; reroll it once
+        // instead of waiting for the rotation deadline.
+        boolean currentVersion = player.getPersistentData().getCompound(BOARD_KEY)
+                .getInt(VERSION_KEY) == BOARD_VERSION;
         // An emptied board (every offer accepted) must stay empty until the
         // next rotation: only the deadline triggers a reroll.
-        if (next > 0L && now < next) {
+        if (currentVersion && next > 0L && now < next) {
             return false;
         }
         roll(player, now);
@@ -279,23 +320,29 @@ public final class ProjectYOfferBoard {
                 ^ player.getUUID().getLeastSignificantBits() ^ (rotationIndex * SEED_XOR));
         List<Offer> rolled = new ArrayList<>();
         Set<String> usedIds = new HashSet<>();
-        for (int trader = 0; trader < ProjectYPdaCatalog.TRADERS.size(); trader++) {
+        for (int faction = 0; faction < ProjectYPdaCatalog.FACTIONS.size(); faction++) {
             int slots = OfferEconomy.slotsFor(random.nextFloat());
             for (int slot = 0; slot < slots; slot++) {
-                ProjectYPdaCatalog.Type type = OfferEconomy.typeFor(random.nextFloat());
-                int tier = OfferEconomy.tierFor(random.nextFloat());
-                int rep = OfferEconomy.MIN_REP_REWARD
-                        + random.nextInt(OfferEconomy.MAX_REP_REWARD - OfferEconomy.MIN_REP_REWARD + 1);
+                ProjectYPdaCatalog.Type type = OfferEconomy.typeFor(faction, random.nextFloat());
+                if (type == null) {
+                    continue;
+                }
+                QuestLocation location = ProjectYPdaCatalog.QUEST_LOCATION;
+                int ratingReward = OfferEconomy.MIN_RATING_REWARD
+                        + random.nextInt(OfferEconomy.MAX_RATING_REWARD - OfferEconomy.MIN_RATING_REWARD + 1);
                 // Item quests pay symbolic money; pure-money quests roll 5k..20k.
-                List<QuestRewardTable.RewardItem> items = QuestRewardTable.roll(random, tier,
+                List<QuestRewardTable.RewardItem> items = QuestRewardTable.roll(random, location,
                         Math.min(OfferEconomy.itemCountFor(random.nextFloat()),
                                 OfferEconomy.MAX_REWARD_ITEMS));
                 int money = items.isEmpty()
                         ? OfferEconomy.moneyBaseFor(random.nextFloat())
                         : OfferEconomy.lowMoneyFor(random.nextFloat());
-                String id = uniqueId(random, usedIds, trader, type, tier);
+                // The deadline is rolled with the offer so the journal can show
+                // it before acceptance and the accepted quest keeps it.
+                ProjectYPdaCatalog.Urgency urgency = ProjectYPdaCatalog.Urgency.random(random);
+                String id = uniqueId(random, usedIds, faction, type, location.level());
                 usedIds.add(id);
-                rolled.add(new Offer(id, trader, type, tier, money, rep, items));
+                rolled.add(new Offer(id, faction, type, location, money, ratingReward, items, urgency));
             }
         }
 
@@ -307,21 +354,22 @@ public final class ProjectYOfferBoard {
             stored.add(entry);
         }
         board.put(OFFERS_KEY, stored);
+        board.putInt(VERSION_KEY, BOARD_VERSION);
         data.put(BOARD_KEY, board);
         data.putLong(NEXT_KEY, now + OfferEconomy.ROTATION_MILLIS);
     }
 
     private static String uniqueId(Random random, Set<String> usedIds,
-                                   int trader, ProjectYPdaCatalog.Type type, int tier) {
+                                   int faction, ProjectYPdaCatalog.Type type, int tier) {
         for (int attempt = 0; attempt < 8; attempt++) {
             String suffix = Long.toString(Math.abs(random.nextLong()), 36);
-            String id = "of" + trader + typeSuffix(type) + tier
+            String id = "of" + faction + typeSuffix(type) + tier
                     + suffix.substring(0, Math.min(5, suffix.length()));
             if (usedIds.add(id)) {
                 return id;
             }
         }
-        return "of" + trader + typeSuffix(type) + tier + usedIds.size();
+        return "of" + faction + typeSuffix(type) + tier + usedIds.size();
     }
 
     private static char typeSuffix(ProjectYPdaCatalog.Type type) {

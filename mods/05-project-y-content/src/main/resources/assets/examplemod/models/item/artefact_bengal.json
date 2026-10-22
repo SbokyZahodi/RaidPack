@@ -1,13 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "render_type": "minecraft:translucent",
-  "model": "examplemod:models/item/artefacts/bengal.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/bengal",
-    "diffuse": "examplemod:models/artefacts/bengal",
-    "particle": "examplemod:models/artefacts/bengal"
+    "layer0": "examplemod:item/artefact/bengal"
   }
 }

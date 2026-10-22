@@ -1,15 +1,16 @@
 package com.example.examplemod.content;
 
+import com.example.examplemod.armor.ArmorProfile;
 import com.example.examplemod.armor.ArmorStats;
 
 /**
  * Metadata needed to expose one armor model from the OFT Legacy asset set.
  *
- * <p>Gameplay numbers live in {@link ArmorStats}: {@code defense}/
- * {@code toughness} feed vanilla armor through the detached card,
- * {@code bullet}/{@code mutant} feed the extra split in
+ * <p>Gameplay numbers live in {@link ArmorStats}: {@code bullet}/
+ * {@code mutant} feed the extra split in
  * {@code ArmorProtectionEvents}, and the four infection fractions filter
- * contamination ticks in {@code PlayerInfections}.</p>
+ * contamination ticks in {@code PlayerInfections}. Suits carry no vanilla
+ * armor points.</p>
  */
 public record LegacyArmorDefinition(
         String id,
@@ -26,6 +27,13 @@ public record LegacyArmorDefinition(
         if (stats == null) {
             throw new IllegalArgumentException("armor stats must not be null: " + id);
         }
+        if (ArmorProfile.get(id) == null) {
+            throw new IllegalArgumentException("armor profile must exist: " + id);
+        }
+    }
+
+    public ArmorProfile profile() {
+        return ArmorProfile.get(id);
     }
 
     public String modelResourcePath() {

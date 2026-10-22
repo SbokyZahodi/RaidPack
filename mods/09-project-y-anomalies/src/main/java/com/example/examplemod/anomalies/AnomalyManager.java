@@ -1,6 +1,7 @@
 package com.example.examplemod.anomalies;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.infection.InfectionDose;
 import com.example.examplemod.infection.InfectionType;
 import com.example.examplemod.infection.PlayerInfections;
 import com.example.examplemod.network.AnomalyTriggerPacket;
@@ -136,6 +137,47 @@ public final class AnomalyManager {
         broadcastTrigger(level, instance, instance.center(), true);
     }
 
+    /**
+     * Every anomaly hazard footprint of the level: authored zone footprints
+     * (their whole area is contaminated), the random raid-boundary layout,
+     * wand-placed singles and legacy editor regions. Spawn directors use the
+     * list to keep quest objectives and raid NPCs out of anomaly hazards.
+     */
+    public static List<ZoneRegion> hazardRegions(ServerLevel level) {
+        String dimensionId = level.dimension().location().toString();
+        List<ZoneRegion> hazards = new ArrayList<>();
+        for (AnomalyInstance instance : AnomalyPlacementStore.get(level).inDimension(dimensionId)) {
+            hazards.add(instance.region());
+        }
+        for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
+            if (!region.dimensionId().equals(dimensionId)) {
+                continue;
+            }
+            if (AnomalyType.resolve(region.type(), region.id()) != null
+                    || !AnomalyZoneSpawner.zoneAnomalyTypes(region.type()).isEmpty()) {
+                hazards.add(region);
+            }
+        }
+        // The raid layout is seeded lazily on the first scan with a player
+        // inside the boundary, while quest objectives are picked right after
+        // the deploy teleport; force the seed so the fresh layout is visible.
+        for (AnomalyInstance instance : AnomalyZoneSpawner.ensureRaidPopulation(level)) {
+            hazards.add(instance.region());
+        }
+        return hazards;
+    }
+
+    /** Whether the column lies inside any anomaly hazard footprint. */
+    public static boolean insideHazard(ServerLevel level, BlockPos column) {
+        String dimensionId = level.dimension().location().toString();
+        for (ZoneRegion hazard : hazardRegions(level)) {
+            if (hazard.containsHorizontal(dimensionId, column)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void scanLevel(ServerLevel level) {
         String dimensionId = level.dimension().location().toString();
         Set<String> seen = new HashSet<>();
@@ -152,28 +194,28 @@ public final class AnomalyManager {
                 instances.add(new AnomalyInstance(region, type));
                 continue;
             }
-            AnomalyType zoneType = AnomalyZoneSpawner.zoneAnomalyType(region.type());
-            if (zoneType != null) {
+            if (!AnomalyZoneSpawner.zoneAnomalyTypes(region.type()).isEmpty()) {
                 zones.add(region);
             }
         }
         for (ZoneRegion zone : zones) {
-            instances.addAll(AnomalyZoneSpawner.tickZone(level, zone,
-                    AnomalyZoneSpawner.zoneAnomalyType(zone.type())));
+            instances.addAll(AnomalyZoneSpawner.tickZone(level, zone));
         }
         // Random raid-boundary layout: lazily seeded rotation of spawned
         // fields (not in the region store), simulated exactly like authored
         // anomalies and re-rolled in full after every blowout.
         instances.addAll(AnomalyZoneSpawner.ensureRaidPopulation(level));
-        ambientMotes(level, instances);
-        Map<UUID, EnumMap<InfectionType, Integer>> exposures = new HashMap<>();
+        blowoutResidueMotes(level, instances);
+        Map<UUID, EnumMap<InfectionType, InfectionDose>> exposures = new HashMap<>();
         for (ZoneRegion zone : zones) {
-            AnomalyType type = AnomalyZoneSpawner.zoneAnomalyType(zone.type());
-            AnomalyInstance instance = new AnomalyInstance(zone, type);
             // Authored anomaly zones are horizontal map footprints. Their
             // polygon points are drawn on the ground plane, so a player
             // standing on that ground is normally above the polygon's Y.
-            registerExposure(instance, zoneOccupants(level, instance, dimensionId), exposures);
+            List<LivingEntity> occupants = zoneOccupants(level, zone, dimensionId);
+            for (AnomalyType type : AnomalyZoneSpawner.zoneAnomalyTypes(zone.type())) {
+                registerExposure(new AnomalyInstance(zone, type,
+                        AnomalyZoneSpawner.zoneTier(zone.type())), occupants, exposures);
+            }
         }
         Set<String> zoneIds = new HashSet<>();
         for (ZoneRegion zone : zones) {
@@ -208,7 +250,9 @@ public final class AnomalyManager {
             List<LivingEntity> occupants = occupants(level, instance, dimensionId);
             // Individual anomalies deal impact damage and motion effects only.
             // Persistent contamination comes from authored anomaly-zone footprints.
-            applyPressure(level, instance, occupants);
+            if (state.phase() != AnomalyFieldState.Phase.COOLDOWN) {
+                applyPressure(level, instance, occupants);
+            }
             if (type.isAura()) {
                 tickAura(level, instance, state, occupants);
             } else {
@@ -247,15 +291,14 @@ public final class AnomalyManager {
     }
 
     /**
-     * Slow drifting dust and spores above anomaly fields near a player; after
-     * a blowout the same sampler adds a faint glowing residue for a couple of
-     * minutes, so the dead lands read as "успокаивающийся" instead of instant.
+     * Faint glowing residue above nearby fields for a couple of minutes after
+     * a blowout. Normal idle effects belong to the type-specific client renderer;
+     * a shared dust sprite would add smoke clouds even to geometry-only fields.
      */
-    private static void ambientMotes(ServerLevel level, List<AnomalyInstance> instances) {
-        if ((level.getGameTime() % 20L) != 0L || instances.isEmpty()) {
+    private static void blowoutResidueMotes(ServerLevel level, List<AnomalyInstance> instances) {
+        if (residueTicks <= 0 || (level.getGameTime() % 20L) != 0L || instances.isEmpty()) {
             return;
         }
-        boolean residue = residueTicks > 0;
         int spawned = 0;
         for (Player player : level.players()) {
             AABB reach = player.getBoundingBox().inflate(MOTE_REACH);
@@ -270,23 +313,12 @@ public final class AnomalyManager {
                 double x = region.min().getX() + level.random.nextDouble() * region.sizeX();
                 double y = region.min().getY() + level.random.nextDouble() * region.sizeY();
                 double z = region.min().getZ() + level.random.nextDouble() * region.sizeZ();
-                spawnMote(level, instance.type(), x, y, z);
-                if (residue && level.random.nextInt(3) == 0) {
+                if (level.random.nextInt(3) == 0) {
                     burst(level, AnomalyParticles.GLOW, x, y, z, 1, 0.4D, 0.4D, 0.4D, 0.02D);
                 }
                 spawned++;
             }
         }
-    }
-
-    private static void spawnMote(ServerLevel level, AnomalyType type, double x, double y, double z) {
-        String particle = switch (type) {
-            case KISSEL -> AnomalyParticles.TOXIC;
-            case STEAM -> AnomalyParticles.STEAM;
-            case LIGHTER -> level.random.nextBoolean() ? AnomalyParticles.DUST : AnomalyParticles.FLAME;
-            default -> AnomalyParticles.DUST;
-        };
-        burst(level, particle, x, y, z, 1, 0.3D, 0.3D, 0.3D, 0.02D);
     }
 
     private static List<LivingEntity> occupants(ServerLevel level, AnomalyInstance instance, String dimensionId) {
@@ -303,38 +335,42 @@ public final class AnomalyManager {
     }
 
     /** Finds players in a full anomaly-zone footprint, independent of height. */
-    private static List<LivingEntity> zoneOccupants(ServerLevel level, AnomalyInstance instance,
+    private static List<LivingEntity> zoneOccupants(ServerLevel level, ZoneRegion zone,
                                                      String dimensionId) {
         List<LivingEntity> inside = new ArrayList<>();
         for (ServerPlayer player : level.players()) {
             if (player.isAlive() && !player.isSpectator()
-                    && instance.region().containsHorizontal(dimensionId, player.blockPosition())) {
+                    && zone.containsHorizontal(dimensionId, player.blockPosition())) {
                 inside.add(player);
             }
         }
         return inside;
     }
 
-    /** Adds one channel per player; overlapping same-channel fields do not double the dose. */
+    /**
+     * Adds one channel per player; overlapping same-channel fields do not
+     * double the dose. The strongest pressure wins and carries its tier.
+     */
     private static void registerExposure(AnomalyInstance instance, List<LivingEntity> occupants,
-                                         Map<UUID, EnumMap<InfectionType, Integer>> exposures) {
+                                         Map<UUID, EnumMap<InfectionType, InfectionDose>> exposures) {
         InfectionType channel = instance.type().infectionType();
         if (channel == null || instance.type().infectionPerTick() <= 0) {
             return;
         }
+        InfectionDose dose = new InfectionDose(instance.type().infectionPerTick(), instance.tier());
         for (LivingEntity entity : occupants) {
             if (entity instanceof ServerPlayer player) {
                 exposures.computeIfAbsent(player.getUUID(), ignored ->
                                 new EnumMap<>(InfectionType.class))
-                        .merge(channel, instance.type().infectionPerTick(), Math::max);
+                        .merge(channel, dose, InfectionDose::merge);
             }
         }
     }
 
     private static void applyInfectionTick(ServerLevel level,
-                                            Map<UUID, EnumMap<InfectionType, Integer>> exposures) {
+                                            Map<UUID, EnumMap<InfectionType, InfectionDose>> exposures) {
         for (ServerPlayer player : level.players()) {
-            EnumMap<InfectionType, Integer> channels = exposures.get(player.getUUID());
+            EnumMap<InfectionType, InfectionDose> channels = exposures.get(player.getUUID());
             PlayerInfections.passiveTick(player, channels, SCAN_INTERVAL);
         }
     }
@@ -423,11 +459,13 @@ public final class AnomalyManager {
                     if (dist > 0.05D) {
                         Vec3 inward = horizontal.normalize();
                         Vec3 swirl = new Vec3(inward.z, 0.0D, -inward.x);
-                        // Gentle orbit so the player CAN walk in; suction does the dragging.
-                        double suck = type.pullStrength() * Math.min(1.0D, dist / 2.0D);
-                        double spin = 0.12D + 0.15D * (1.0D - Math.min(1.0D, dist / 3.0D));
-                        applyBoundedMotion(entity, inward.scale(suck).add(swirl.scale(spin))
-                                .add(0.0D, type.liftSpeed() * 0.5D, 0.0D));
+                        // Steer into an orbit without accumulating outward inertia.
+                        double suck = Math.min(0.38D, dist * 0.3D);
+                        double spin = Math.min(0.22D, dist * 0.4D);
+                        Vec3 current = entity.getDeltaMovement();
+                        Vec3 orbit = inward.scale(suck).add(swirl.scale(spin));
+                        setMotion(entity, new Vec3(current.x * 0.2D + orbit.x,
+                                type.liftSpeed(), current.z * 0.2D + orbit.z));
                     } else {
                         applyBoundedMotion(entity, new Vec3(0.0D, 0.06D, 0.0D));
                     }
@@ -471,7 +509,19 @@ public final class AnomalyManager {
         switch (state.phase()) {
             case IDLE -> {
                 if (!victims.isEmpty()) {
-                    discharge(level, instance, victims);
+                    if (instance.type() == AnomalyType.CAROUSEL) {
+                        state.capture(32);
+                    } else {
+                        discharge(level, instance, victims);
+                        state.coolDown(instance.type().cooldownTicks());
+                    }
+                }
+            }
+            case CAPTURING -> {
+                if (state.tickDown(SCAN_INTERVAL)) {
+                    if (!occupants.isEmpty()) {
+                        discharge(level, instance, occupants);
+                    }
                     state.coolDown(instance.type().cooldownTicks());
                 }
             }
@@ -565,10 +615,10 @@ public final class AnomalyManager {
                             : new Vec3(1.0D, 0.0D, 0.0D);
                     // Torn off the ground along the spin: fall damage lands the rest.
                     victim.fallDistance = 0.0F;
-                    applyMotion(victim, swirl.scale(1.1D).add(0.0D, 0.65D, 0.0D));
+                    damage(level, victim, falloffDamage(instance, victim));
+                    setMotion(victim, swirl.scale(0.22D).add(0.0D, 0.85D, 0.0D));
                     victim.addEffect(new MobEffectInstance(
                             MobEffects.CONFUSION, 60, 0, true, false));
-                    damage(level, victim, falloffDamage(instance, victim));
                 }
                 broadcastTrigger(level, instance, instance.center(), false);
             }
@@ -590,7 +640,7 @@ public final class AnomalyManager {
                     // Implosion crushes downwards; the trampoline owns vertical launches.
                     Vec3 current = victim.getDeltaMovement();
                     setMotion(victim, new Vec3(current.x * 0.15D, -0.7D, current.z * 0.15D));
-                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 45, 3, true, false));
+                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 12, 1, true, false));
                     victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1, true, false));
                     damage(level, victim, falloffDamage(instance, victim));
                 }
@@ -598,10 +648,7 @@ public final class AnomalyManager {
             }
             case BLACKHOLE -> {
                 for (LivingEntity victim : victims) {
-                    damage(level, victim, falloffDamage(instance, victim));
-                    teleportOutsideField(level, instance, victim);
-                    victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0, true, false));
-                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1, true, false));
+                    BlackHoleCapture.start(level, instance, victim);
                 }
                 broadcastTrigger(level, instance, instance.center(), false);
             }
@@ -617,26 +664,6 @@ public final class AnomalyManager {
         double rz = Math.max(0.5D, instance.region().sizeZ() * 0.5D);
         double factor = 1.0D - 0.35D * Math.min(1.0D, Math.sqrt(dx * dx / (rx * rx) + dz * dz / (rz * rz)));
         return Math.max(1.0F, (float) (instance.type().damage() * factor));
-    }
-
-    private static void teleportOutsideField(ServerLevel level, AnomalyInstance instance, LivingEntity entity) {
-        for (int attempt = 0; attempt < 12; attempt++) {
-            double angle = level.random.nextDouble() * Math.PI * 2.0D;
-            double x = instance.center().x + Math.cos(angle) * (instance.region().sizeX() * 0.5D + 2.0D);
-            double z = instance.center().z + Math.sin(angle) * (instance.region().sizeZ() * 0.5D + 2.0D);
-            BlockPos pos = BlockPos.containing(x, entity.getY(), z);
-            if (!level.hasChunkAt(pos) || !level.getWorldBorder().isWithinBounds(pos)) continue;
-            double y = AnomalyGround.surface(level, x, z, instance.region().min().getY());
-            BlockPos support = BlockPos.containing(x, y - 0.01D, z);
-            if (level.getBlockState(support).getCollisionShape(level, support).isEmpty()
-                    || !level.getFluidState(support).isEmpty()) continue;
-            Vec3 target = new Vec3(x, y + 0.02D, z);
-            if (!level.noCollision(entity, entity.getBoundingBox().move(target.subtract(entity.position())))) continue;
-            entity.teleportTo(target.x, target.y, target.z);
-            entity.fallDistance = 0.0F;
-            setMotion(entity, Vec3.ZERO);
-            return;
-        }
     }
 
     private static void applyMotion(LivingEntity entity, Vec3 motion) {
@@ -729,10 +756,9 @@ public final class AnomalyManager {
                 burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 4 : 14, 1.0D, 0.6D, 1.0D, 0.05D);
                 burst(level, AnomalyParticles.TOXIC, x, y, z, windup ? 4 : 16, 1.2D, 0.7D, 1.2D, 0.05D);
             }
-            case CAROUSEL ->
-                    burst(level, AnomalyParticles.DUST, x, y, z, windup ? 8 : 24, 0.8D, 0.4D, 0.8D, 0.1D);
-            case TRAMPOLINE ->
-                    burst(level, AnomalyParticles.DUST, x, y, z, windup ? 6 : 20, 1.0D, 0.3D, 1.0D, 0.08D);
+            case CAROUSEL, TRAMPOLINE -> {
+                // Procedural pressure/debris trails carry the discharge without smoke sprites.
+            }
             case STEAM -> {
                 // The trigger packet drives a smooth procedural pressure jet; no smoke sprites.
             }
@@ -741,7 +767,6 @@ public final class AnomalyManager {
                     burst(level, AnomalyParticles.GLOW, x, y, z, 6, 0.8D, 0.8D, 0.8D, 0.05D);
                 } else {
                     burst(level, AnomalyParticles.GLOW, x, y, z, 20, 0.8D, 0.8D, 0.8D, 0.1D);
-                    burst(level, AnomalyParticles.DUST, x, y, z, 12, 1.0D, 0.8D, 1.0D, 0.1D);
                 }
             }
             case LIGHTER -> {
@@ -765,9 +790,6 @@ public final class AnomalyManager {
             }
             case BLACKHOLE ->
                     burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 10 : 30, 1.0D, 1.0D, 1.0D, 0.2D);
-        }
-        if (!windup && instance.type() != AnomalyType.STEAM) {
-            burst(level, AnomalyParticles.DUST, x, position.y + 0.3D, z, 8, 1.4D, 0.5D, 1.4D, 0.06D);
         }
     }
 

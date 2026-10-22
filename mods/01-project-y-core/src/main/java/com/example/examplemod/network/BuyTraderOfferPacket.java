@@ -2,8 +2,7 @@ package com.example.examplemod.network;
 
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYPickupRelay;
-import com.example.examplemod.pda.ProjectYPdaCatalog;
-import com.example.examplemod.pda.ProjectYReputation;
+import com.example.examplemod.pda.ProjectYRating;
 import com.example.examplemod.trade.ProjectYTradeCatalog;
 import com.example.examplemod.trade.TraderTrade;
 import net.minecraft.network.FriendlyByteBuf;
@@ -15,7 +14,7 @@ import java.util.function.Supplier;
 
 /**
  * Client purchase request. The server is the source of truth: it re-checks
- * trader proximity, reputation, balance and item availability, then charges
+ * trader proximity, rating, balance and item availability, then charges
  * roubles, hands over the stack and notifies the buyer.
  */
 public record BuyTraderOfferPacket(String traderId, String offerId) {
@@ -42,8 +41,8 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
     }
 
     private static void buy(ServerPlayer player, String traderId, String offerId) {
-        if (!com.example.examplemod.trade.TraderTrade.MERCHANT_TRADER_ID.equals(traderId)) {
-            deny(player, "Торгует только Цента.");
+        if (!TraderTrade.isMerchantTrader(traderId)) {
+            deny(player, "Торгует только торговый представитель Торговой Ассоциации.");
             return;
         }
         if (TraderTrade.findNearby(player, traderId).isEmpty()) {
@@ -53,10 +52,18 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
         if (offer == null || !offer.isAvailable()) {
             return;
         }
-        int traderIndex = ProjectYPdaCatalog.traderIndex(traderId);
-        int reputation = traderIndex >= 0 ? ProjectYReputation.get(player, traderIndex) : 0;
-        if (!offer.isUnlocked(reputation)) {
-            deny(player, "Торговец " + traderId + ": нужна репутация " + offer.minReputation() + ".");
+        int rating = ProjectYRating.get(player);
+        if (!offer.isUnlocked(rating)) {
+            String requiredRank = switch (offer.minRank()) {
+                case NOVICE -> "Новичок";
+                case EXPERIENCED -> "Опытный";
+                case VETERAN -> "Ветеран";
+                case MASTER -> "Мастер";
+                case LEGEND -> "Легенда";
+            };
+            deny(player, "Требуется ранг: " + requiredRank + ".");
+            ModNetworking.sendToPlayer(player, new SyncTraderPacket(traderId, rating,
+                    ProjectYCurrency.getRoubles(player)));
             return;
         }
         int balance = ProjectYCurrency.getRoubles(player);
@@ -76,7 +83,7 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
         }
         ProjectYNotifications.notify(player, "Куплено: " + stack.getHoverName().getString()
                 + " — " + offer.price() + " ₽.");
-        ModNetworking.sendToPlayer(player, new SyncTraderPacket(traderId, reputation,
+        ModNetworking.sendToPlayer(player, new SyncTraderPacket(traderId, rating,
                 ProjectYCurrency.getRoubles(player)));
     }
 

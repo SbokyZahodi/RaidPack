@@ -27,7 +27,7 @@ import java.util.List;
  * The client screen is free to pack these slots into a STALKER-like grid.
  */
 public final class ProjectYInventoryMenu extends AbstractContainerMenu {
-    public static final int PLAYER_SLOT_COUNT = 36;
+    public static final int PLAYER_SLOT_COUNT = ProjectYBackpackInventory.SLOT_COUNT;
     /** The single Project Y armor card, backed by detached persistent storage. */
     public static final int ARMOR_SLOT = PLAYER_SLOT_COUNT;
     public static final int ARMOR_SLOT_START = ARMOR_SLOT;
@@ -43,6 +43,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     private static final int MAX_LOOT_SLOTS = 54;
 
     private final Inventory playerInventory;
+    private final ProjectYBackpackInventory backpack;
     private final ProjectYArmorStorage armorStorage;
     private final ProjectYWeaponLoadout weaponLoadout;
     private final int roubles;
@@ -51,6 +52,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     private final Component lootTitle;
     private final boolean lootAlreadySearched;
     private final boolean lootSkinning;
+    private final LootNpcIdentity lootNpcIdentity;
     private Map<Integer, ProjectYInventoryLayout.Placement> layout;
 
     public ProjectYInventoryMenu(int containerId, Inventory playerInventory) {
@@ -72,6 +74,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
                                    ProjectYWeaponLoadout weaponLoadout, LootData lootData) {
         super(ExampleMod.INVENTORY_MENU.get(), containerId);
         this.playerInventory = playerInventory;
+        this.backpack = ProjectYBackpackInventory.of(playerInventory.player);
         this.armorStorage = armorStorage;
         this.weaponLoadout = weaponLoadout;
         this.roubles = Math.max(0, roubles);
@@ -80,12 +83,13 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         this.lootTitle = lootData.title();
         this.lootAlreadySearched = lootData.searched();
         this.lootSkinning = lootData.skinning();
+        this.lootNpcIdentity = lootData.identity();
         this.layout = Map.copyOf(layout);
 
         // Positions are intentionally neutral. ProjectYInventoryScreen owns
         // the responsive layout and maps clicks back to these menu slot ids.
         for (int slot = 0; slot < PLAYER_SLOT_COUNT; slot++) {
-            addSlot(new Slot(playerInventory, slot, 0, 0));
+            addSlot(new BackpackSlot(backpack, slot));
         }
         // The armor card lives in detached persistent storage, never in the
         // vanilla inventory. Vanilla armor compartments stay empty by way of
@@ -100,7 +104,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         }
         if (lootContainer != null) {
             for (int slot = 0; slot < lootContainer.getContainerSize(); slot++) {
-                addSlot(new Slot(lootContainer, slot, 0, 0));
+                addSlot(new LootContainerSlot(lootContainer, slot));
             }
         }
         addDataSlot(new DataSlot() {
@@ -155,14 +159,31 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
                                                      Container lootContainer, BlockPos lootPosition,
                                                      Component lootTitle, boolean alreadySearched,
                                                      boolean skinning) {
+        return serverLoot(containerId, playerInventory, roubles, layout, armorStorage,
+                weaponLoadout, lootContainer, lootPosition, lootTitle, alreadySearched,
+                skinning, null);
+    }
+
+    public static ProjectYInventoryMenu serverLoot(int containerId, Inventory playerInventory,
+                                                     int roubles,
+                                                     Map<Integer, ProjectYInventoryLayout.Placement> layout,
+                                                     ProjectYArmorStorage armorStorage,
+                                                     ProjectYWeaponLoadout weaponLoadout,
+                                                     Container lootContainer, BlockPos lootPosition,
+                                                     Component lootTitle, boolean alreadySearched,
+                                                     boolean skinning, LootNpcIdentity identity) {
         int slotCount = Math.max(0, Math.min(MAX_LOOT_SLOTS, lootContainer.getContainerSize()));
         if (slotCount != lootContainer.getContainerSize()) {
             throw new IllegalArgumentException("Loot container exceeds " + MAX_LOOT_SLOTS + " slots");
         }
+        // Everything in an opened container belongs to the running raid: the
+        // mark follows the stack into the player's gear and is taken away
+        // again when the raid is lost.
+        RaidLootTracker.markContents(playerInventory.player, lootContainer);
         return new ProjectYInventoryMenu(containerId, playerInventory, roubles, layout,
                 armorStorage, weaponLoadout, new LootData(lootContainer, lootPosition,
                         lootTitle == null ? Component.literal("КОНТЕЙНЕР") : lootTitle,
-                        alreadySearched, skinning));
+                        alreadySearched, skinning, identity));
     }
 
     public int getRoubles() {
@@ -186,8 +207,8 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     }
 
     public int getLootSlotCount() {
-        // Every loot slot is a real menu slot; the screen owns how many of
-        // them are drawn and how they are arranged.
+        // Backing slot count is also the grid's cell capacity. Large items
+        // consume multiple cells; surplus empty backing slots stay hidden.
         return lootContainer == null ? 0 : lootContainer.getContainerSize();
     }
 
@@ -197,6 +218,10 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
     public Component getLootTitle() {
         return lootTitle;
+    }
+
+    public LootNpcIdentity getLootNpcIdentity() {
+        return lootNpcIdentity;
     }
 
     /** True when this player already searched the container: no animation. */
@@ -223,7 +248,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         }
         super.broadcastChanges();
         if (layoutChanged && playerInventory.player instanceof ServerPlayer player) {
-            ModNetworking.sendToPlayer(player, new SyncInventoryGridLayoutPacket(layout));
+            ModNetworking.sendToPlayer(player, new SyncInventoryGridLayoutPacket(containerId, layout));
         }
     }
 
@@ -251,9 +276,10 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
             Slot slot = slots.get(slotId);
             ItemStack target = slot.getItem();
             if (!target.isEmpty() && slot.mayPlace(stack)
-                    && ItemStack.isSameItemSameTags(target, stack)) {
+                    && RaidLootTracker.compatible(target, stack)) {
                 int moved = Math.min(stack.getCount(), Math.max(0, slot.getMaxStackSize(stack) - target.getCount()));
                 if (moved > 0) {
+                    RaidLootTracker.mergeInto(target, stack, moved);
                     target.grow(moved);
                     stack.shrink(moved);
                     slot.setChanged();
@@ -267,7 +293,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
             Slot slot = slots.get(slotId);
             if (slotId != playerInventory.selected && !slot.hasItem() && slot.mayPlace(stack)) {
                 int moved = Math.min(stack.getCount(), slot.getMaxStackSize(stack));
-                slot.set(stack.split(moved));
+                slot.set(RaidLootTracker.split(stack, moved));
                 slot.setChanged();
                 if (stack.isEmpty()) {
                     break;
@@ -278,51 +304,69 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Atomically moves one backpack item into an explicit equipment card.
-     * This bypasses vanilla's cursor/hotbar indirection while preserving the
-     * real player inventory as the compatible backing store.
+     * Atomically exchanges a backpack/equipment pair or two equipment cards.
      */
     public boolean equipFromInventory(Player player, int sourceMenuSlot, int targetMenuSlot) {
-        if (sourceMenuSlot < 0 || sourceMenuSlot >= PLAYER_SLOT_COUNT
+        if (player != playerInventory.player || !getCarried().isEmpty()
+                || sourceMenuSlot < 0 || sourceMenuSlot >= MENU_SLOT_COUNT
                 || sourceMenuSlot == weaponLoadout.getActiveInventorySlot()
-                || targetMenuSlot < ARMOR_SLOT_START || targetMenuSlot >= MENU_SLOT_COUNT) {
+                || targetMenuSlot == weaponLoadout.getActiveInventorySlot()
+                || targetMenuSlot < 0 || targetMenuSlot >= MENU_SLOT_COUNT
+                || sourceMenuSlot == targetMenuSlot
+                || (sourceMenuSlot < ARMOR_SLOT && targetMenuSlot < ARMOR_SLOT)) {
             return false;
         }
 
         Slot sourceSlot = slots.get(sourceMenuSlot);
         Slot targetSlot = slots.get(targetMenuSlot);
-        ItemStack source = sourceSlot.getItem();
-        boolean accepted = loadoutTargetMenuSlot(targetMenuSlot)
-                ? ProjectYWeaponLoadout.accepts(
-                        targetMenuSlot - PRIMARY_WEAPON_SLOT, source)
-                : targetSlot.mayPlace(source);
-        if (source.isEmpty() || !accepted) {
+        ItemStack source = equipmentStack(sourceMenuSlot);
+        ItemStack replacement = equipmentStack(targetMenuSlot);
+        if (source.isEmpty() || !acceptsExchange(targetMenuSlot, source)
+                || !acceptsExchange(sourceMenuSlot, replacement)
+                || !sourceSlot.mayPickup(player) || !targetSlot.mayPickup(player)) {
             return false;
         }
 
-        if (loadoutTargetMenuSlot(targetMenuSlot)) {
-            int loadoutSlot = targetMenuSlot - PRIMARY_WEAPON_SLOT;
-            ItemStack displaced;
-            if (weaponLoadout.getActiveSlot() == loadoutSlot) {
-                displaced = weaponLoadout.swapActiveForMenu(player, loadoutSlot, source);
-                if (displaced.isEmpty()) {
-                    return false;
-                }
-            } else {
-                displaced = weaponLoadout.getItem(loadoutSlot);
-                weaponLoadout.setItem(loadoutSlot, source);
-            }
-            sourceSlot.set(displaced);
+        // The active card has no stored stack: exchange its actual hand item
+        // first, while its tracking token still addresses the old stack.
+        int activeMenuSlot = weaponLoadout.getActiveSlot() < 0 ? -1
+                : PRIMARY_WEAPON_SLOT + weaponLoadout.getActiveSlot();
+        if (sourceMenuSlot == activeMenuSlot || targetMenuSlot == activeMenuSlot) {
+            boolean activeSource = sourceMenuSlot == activeMenuSlot;
+            ItemStack incoming = activeSource ? replacement : source;
+            ItemStack displaced = incoming.isEmpty()
+                    ? weaponLoadout.takeForMenu(player, activeMenuSlot - PRIMARY_WEAPON_SLOT)
+                    : weaponLoadout.swapActiveForMenu(player,
+                            activeMenuSlot - PRIMARY_WEAPON_SLOT, incoming);
+            if (displaced.isEmpty()) return false;
+            (activeSource ? targetSlot : sourceSlot).set(displaced);
         } else {
-            ItemStack displaced = targetSlot.getItem();
             targetSlot.set(source);
-            sourceSlot.set(displaced);
+            sourceSlot.set(replacement);
         }
 
         sourceSlot.setChanged();
         targetSlot.setChanged();
         broadcastChanges();
         return true;
+    }
+
+    private ItemStack equipmentStack(int menuSlot) {
+        if (loadoutTargetMenuSlot(menuSlot)
+                && weaponLoadout.getActiveSlot() == menuSlot - PRIMARY_WEAPON_SLOT) {
+            int cell = weaponLoadout.getActiveInventorySlot();
+            return cell >= 0 ? backpack.getItem(cell) : ItemStack.EMPTY;
+        }
+        return slots.get(menuSlot).getItem();
+    }
+
+    private boolean acceptsExchange(int menuSlot, ItemStack stack) {
+        if (stack.isEmpty()) return true;
+        Slot slot = slots.get(menuSlot);
+        boolean accepted = loadoutTargetMenuSlot(menuSlot)
+                ? ProjectYWeaponLoadout.accepts(menuSlot - PRIMARY_WEAPON_SLOT, stack)
+                : slot.mayPlace(stack);
+        return accepted && stack.getCount() <= slot.getMaxStackSize(stack);
     }
 
     /**
@@ -349,9 +393,10 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         if (target.isEmpty()) {
             targetSlot.set(source.copy());
             sourceSlot.set(ItemStack.EMPTY);
-        } else if (ItemStack.isSameItemSameTags(source, target)
+        } else if (RaidLootTracker.compatible(source, target)
                 && target.getCount() < target.getMaxStackSize()) {
             int moved = Math.min(source.getCount(), target.getMaxStackSize() - target.getCount());
+            RaidLootTracker.mergeInto(target, source, moved);
             target.grow(moved);
             source.shrink(moved);
             sourceSlot.set(source);
@@ -411,9 +456,11 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         ItemStack source = slot.getItem();
         ItemStack moved = source.copy();
         if (menuSlotIndex < PLAYER_SLOT_COUNT) {
-            boolean movedToLoot = hasLootContainer()
-                    && moveItemStackTo(source, LOOT_SLOT_START, getTotalMenuSlotCount(), false);
-            if (!movedToLoot && !moveItemStackTo(source, ARMOR_SLOT_START, MENU_SLOT_COUNT, false)) {
+            // An open container is the only shift-click destination. If it
+            // cannot accept the stack, leave it in the backpack.
+            int targetStart = hasLootContainer() ? LOOT_SLOT_START : ARMOR_SLOT_START;
+            int targetEnd = hasLootContainer() ? getTotalMenuSlotCount() : MENU_SLOT_COUNT;
+            if (!moveItemStackTo(source, targetStart, targetEnd, false)) {
                 return ItemStack.EMPTY;
             }
         } else if (isLootSlot(menuSlotIndex)) {
@@ -478,16 +525,41 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
     @Override
     public boolean canDragTo(Slot slot) {
-        return (slot.container == playerInventory || slot.container == lootContainer)
+        return (slot.container == backpack || slot.container == lootContainer)
                 && slot.index != weaponLoadout.getActiveInventorySlot();
     }
 
     @Override
     public void removed(Player player) {
+        if (!player.level().isClientSide && player.isAlive() && !getCarried().isEmpty()) {
+            // The cursor stack was already owned by the player: putting it back
+            // must not turn it into loot of the running raid.
+            ItemStack remainder = ProjectYPickupRelay.addBackpackFirst(
+                    player.getInventory(), getCarried(), false);
+            setCarried(ItemStack.EMPTY);
+            if (!remainder.isEmpty()) player.drop(remainder, false);
+        }
         if (lootContainer != null) {
             lootContainer.stopOpen(player);
         }
         super.removed(player);
+    }
+
+    public static final class BackpackSlot extends Slot {
+        private final ProjectYBackpackInventory backpack;
+        private final int backpackSlot;
+
+        public BackpackSlot(ProjectYBackpackInventory backpack, int slot) {
+            super(backpack, slot, 0, 0);
+            this.backpack = backpack;
+            this.backpackSlot = slot;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return backpack.player.level().isClientSide
+                    || ProjectYInventoryLayout.canInsert(backpack.player, backpackSlot, stack);
+        }
     }
 
     private static final class ArmorSlot extends Slot {
@@ -574,13 +646,14 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         Component title = data.readComponent();
         boolean searched = data.readBoolean();
         boolean skinning = data.readableBytes() > 0 && data.readBoolean();
-        return new LootData(new SimpleContainer(size), position, title, searched, skinning);
+        LootNpcIdentity identity = LootNpcIdentity.readOptional(data);
+        return new LootData(new SimpleContainer(size), position, title, searched, skinning, identity);
     }
 
     private record LootData(Container container, BlockPos position, Component title,
-                            boolean searched, boolean skinning) {
+                            boolean searched, boolean skinning, LootNpcIdentity identity) {
         private static LootData none() {
-            return new LootData(null, null, Component.empty(), false, false);
+            return new LootData(null, null, Component.empty(), false, false, null);
         }
     }
 }

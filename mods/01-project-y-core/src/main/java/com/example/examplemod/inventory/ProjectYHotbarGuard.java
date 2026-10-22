@@ -53,10 +53,10 @@ public final class ProjectYHotbarGuard {
             if (backpackSlot < 0) {
                 continue;
             }
-            inventory.setItem(backpackSlot, stack);
+            ProjectYBackpackInventory.of(player).setItem(backpackSlot, stack);
             inventory.setItem(slot, ItemStack.EMPTY);
             ProjectYInventoryLayout.relocate(player, slot, backpackSlot);
-            inventory.setChanged();
+            ProjectYBackpackInventory.of(player).setChanged();
         }
 
         // Keep acquired stacks consolidated and their positions persistent
@@ -86,8 +86,8 @@ public final class ProjectYHotbarGuard {
     }
 
     private static int findEmptyBackpackSlot(Inventory inventory) {
-        for (int slot = Inventory.getSelectionSize(); slot < Inventory.getSelectionSize() + 27; slot++) {
-            if (inventory.getItem(slot).isEmpty()) {
+        for (int slot = Inventory.getSelectionSize(); slot < ProjectYBackpackInventory.SLOT_COUNT; slot++) {
+            if (ProjectYBackpackInventory.of(inventory.player).getItem(slot).isEmpty()) {
                 return slot;
             }
         }

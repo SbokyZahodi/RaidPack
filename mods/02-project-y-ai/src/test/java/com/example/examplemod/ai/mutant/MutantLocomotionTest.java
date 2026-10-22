@@ -20,6 +20,14 @@ public final class MutantLocomotionTest {
         require(near(MutantLocomotion.steerYaw(350, 40, 15, 1), 365), "heading wraps across north without spinning the long way");
         require(near(MutantLocomotion.steerYaw(40, 40, 20, .3F), 40), "an aligned heading stays put");
 
+        require(near(MutantLocomotion.approachSpeed(0, 0, 2), 1), "straight paths keep full speed");
+        require(near(MutantLocomotion.approachSpeed(0, 180, 2), 0), "a node behind the body cannot drive a forward circle");
+        require(MutantLocomotion.approachSpeed(0, 75, 2) < .1, "a sharp turn brakes before accelerating");
+        require(near(MutantLocomotion.approachSpeed(350, 10, 2),
+                MutantLocomotion.approachSpeed(0, 20, 2)), "turn speed wraps across north");
+        require(MutantLocomotion.approachSpeed(0, 0, .2) < .3, "nearby nodes slow the approach");
+        require(near(MutantLocomotion.approachSpeed(0, 0, 0), 0), "arrived nodes stop forward input");
+
         float yaw = 0;
         for (int tick = 0; tick < 4; tick++) yaw = MutantLocomotion.steerYaw(yaw, 90, giant.turnDegrees(), giant.ease());
         require(yaw > 20 && yaw < 70, "a heavy mutant is still inside a right-angle turn after a fifth of a second");
@@ -29,6 +37,8 @@ public final class MutantLocomotionTest {
         require(out[0] > .05 && out[0] < .2, "the first step only takes a fraction of full speed");
         MutantLocomotion.steerPlanar(.8, 0, 0, .8, .24F, .34F, out);
         require(out[0] > .4 && out[1] > .05 && out[1] < .5, "a sharp corner keeps forward momentum");
+        MutantLocomotion.steerPlanar(.8, 0, -.8, 0, .10F, .16F, out);
+        require(out[0] >= 0 && out[0] < .15, "opposite wishes brake the old velocity before reversing");
 
         double speed = 1;
         int steps = 0;

@@ -30,7 +30,7 @@ public record SortInventoryPacket() {
                         ProjectYInventoryLayout.sort(player);
                 menu.applyLayout(layout);
                 menu.broadcastChanges();
-                ModNetworking.sendToPlayer(player, new SyncInventoryGridLayoutPacket(layout));
+                ModNetworking.sendToPlayer(player, new SyncInventoryGridLayoutPacket(menu.containerId, layout));
             });
         }
         context.setPacketHandled(true);

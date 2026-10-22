@@ -13,6 +13,8 @@ out/
 # Gradle and ForgeGradle output
 **/build/
 **/.gradle/
+_dev/build-*/
+_dev/.gradle-*/
 _dev/run/
 _dev/run-data/
 _dev/mcmodsrepo/
@@ -27,6 +29,8 @@ _dev/modpack/overrides/resourcepacks/Project_Y_Atmosphere.zip
 _dev/modpack/overrides/shaderpacks/Project_Y_Zone_Lite.zip
 # Download archive duplicates the extracted, versioned audio sources.
 _dev/assets-source/audio/ambient-music/paranoid_truth_mp3.7z
+# Main-menu video is kept locally, outside Git history.
+mods/01-project-y-core/src/main/resources/assets/examplemod/video/title_rain.mp4
 
 # Map snapshots are release artifacts, never Git history
 maps/_releases/
@@ -52,8 +56,12 @@ forge*changelog.txt
 .zcode/
 .omo/
 _dev/.mutant-temp/
+_dev/.tmp/
+_dev/perf-backups/
 
 # Build artifacts and local logs
 *.jar
 !_dev/gradle/wrapper/gradle-wrapper.jar
 _dev/logs/
+# BlueMap's portable runtime, resource copies and generated 3D map.
+_dev/tools/bluemap/.local/

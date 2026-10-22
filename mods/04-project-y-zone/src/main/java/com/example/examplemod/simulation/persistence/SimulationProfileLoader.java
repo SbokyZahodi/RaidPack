@@ -11,13 +11,10 @@ import com.example.examplemod.simulation.model.PopulationSettings.LoadoutPools;
 import com.example.examplemod.simulation.runtime.BehaviorRegistry;
 import com.google.gson.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import com.example.examplemod.world.StandingSurface;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.phys.AABB;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
@@ -92,16 +89,19 @@ public final class SimulationProfileLoader {
             if (failedChanceRoll(group, random)) { skippedRaid.add(group.get("id").getAsString()); continue; }
             String behavior = group.get("behavior").getAsString(); behaviors.require(behavior);
             long holdTicks = group.has("holdSeconds") ? holdTicks(group.get("holdSeconds").getAsDouble()) : defaultHold;
-            Position spawn = localRadius > 0
-                    ? localSpawn(level, boundary, noGo, entry, spawnMinDistance, spawns, random, groupPois, localRadius,
-                            group.get("id").getAsString())
-                    : randomSpawn(level, boundary, noGo, entry, spawnMinDistance, spawns, random);
-            spawns.add(spawn);
             int size = groupSize(group, random);
+            List<Position> slots = formation(size);
+            double formationRadius = slots.stream().mapToDouble(slot -> Math.hypot(slot.x(), slot.z())).max().orElse(0);
+            double anchorMinDistance = spawnMinDistance + formationRadius;
+            Position spawn = localRadius > 0
+                    ? localSpawn(level, boundary, noGo, entry, anchorMinDistance, spawns, random, groupPois, localRadius,
+                            group.get("id").getAsString())
+                    : randomSpawn(level, boundary, noGo, entry, anchorMinDistance, spawns, random);
+            spawns.add(spawn);
             List<String> memberTemplates = pool.isEmpty() ? Collections.nCopies(size, template) : loadouts.draw(pool, size, random);
             groups.add(new GroupSpec(group.get("id").getAsString(), template, behavior,
                     group.get("blocksPerTick").getAsDouble(), holdTicks, spawn,
-                    formation(size), groupPois, memberTemplates, faction));
+                    slots, groupPois, memberTemplates, faction));
         }
         SimulationProfile profile = new SimulationProfile(root.get("schemaVersion").getAsInt(),
                 root.get("maxActive").getAsInt(), root.get("maxGroupsPerTick").getAsInt(),
@@ -159,7 +159,8 @@ public final class SimulationProfileLoader {
                 continue;
             }
             int y = surfaceY(level, localBlock.getX(), localBlock.getZ());
-            pois.add(new Position(local.x(), y, local.z()));
+            Position grounded = StandingSurface.find(level, local.x(), y, local.z(), .6, 2).position();
+            pois.add(grounded != null ? grounded : new Position(local.x(), y, local.z()));
         }
         if (pois.isEmpty()) throw new IllegalArgumentException(
                 "Все точки интереса лежат в сейв/экстракционных зонах");
@@ -229,16 +230,9 @@ public final class SimulationProfileLoader {
         if (crowded) { stats.crowded++; return null; }
         if (noGo.stream().anyMatch(region -> region.containsHorizontal(dimension, block))) { stats.protectedZone++; return null; }
         int y = surfaceY(level, x, z);
-        BlockPos feet = new BlockPos(x, y, z);
-        if (!level.getWorldBorder().isWithinBounds(feet)) { stats.badGround++; return null; }
-        if (!level.getFluidState(feet).isEmpty()) { stats.badGround++; return null; }
-        AABB volume = new AABB(x - 0.4, y, z - 0.4, x + 0.4, y + 2, z + 0.4);
-        if (!level.noCollision(volume)) { stats.badGround++; return null; }
-        BlockPos below = feet.below();
-        BlockState ground = level.getBlockState(below);
-        if (!ground.isFaceSturdy(level, below, Direction.UP)) { stats.badGround++; return null; }
-        if (ground.is(BlockTags.LEAVES) || ground.is(BlockTags.LOGS)) { stats.badGround++; return null; }
-        return new Position(x + 0.5, y, z + 0.5);
+        Position surface = StandingSurface.find(level, x + .5, y, z + .5, .6, 2).position();
+        if (surface == null) { stats.badGround++; return null; }
+        return surface;
     }
 
     /** Preparation runs before raid chunks are loaded; Level.getHeight otherwise returns min build height. */

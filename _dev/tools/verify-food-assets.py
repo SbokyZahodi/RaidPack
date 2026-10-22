@@ -61,4 +61,20 @@ for name, clip in (('food_bread', 'bread'), ('food_sausage', 'sausage'), ('food_
     assert sounds[name]['sounds'] == [f'examplemod:food/{clip}']
     ogg = ASSETS / 'sounds/food' / f'{clip}.ogg'
     assert ogg.is_file() and ogg.stat().st_size > 1000
-print(f'Food assets OK: {len(EXPECTED)} models, {len(materials)} materials, {faces} faces; UVs, normals and references valid.')
+# The energy can is a standalone item: the held/frame/ground mesh is the OBJ
+# above, while the flat GUI icon borrows the adapted pack's milk-bucket slot
+# (STALKER packs replace that slot with a rendered energy-can icon).
+energy_model = json.loads((ASSETS / 'models/item/energy_drink.json').read_text(encoding='utf-8'))
+assert energy_model == {'parent': 'minecraft:item/generated',
+                        'textures': {'layer0': 'minecraft:item/milk_bucket'}}
+lang_root = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/lang'
+for locale in ('ru_ru', 'en_us'):
+    lang = json.loads((lang_root / f'{locale}.json').read_text(encoding='utf-8'))
+    assert lang['item.examplemod.energy_drink']
+    assert lang['item.examplemod.energy_drink.description']
+presentation = (ROOT / 'mods/05-project-y-content/src/main/java/com/example/examplemod/content/food/'
+                'FoodPresentation.java').read_text(encoding='utf-8')
+assert 'ENERGY("examplemod:energy_drink"' in presentation
+assert 'MILK_BUCKET' not in presentation and 'milk_bucket' not in presentation
+print(f'Food assets OK: {len(EXPECTED)} models, {len(materials)} materials, {faces} faces; '
+      'UVs, normals and references valid; energy can is its own item.')

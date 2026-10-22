@@ -1,4 +1,21 @@
 {
+  "menu_video_rain": {
+    "sounds": [{ "name": "examplemod:menu/title_rain", "stream": true }]
+  },
+  "infection_cough": {
+    "subtitle": "subtitles.examplemod.infection_cough",
+    "sounds": ["examplemod:infection/cough_1", "examplemod:infection/cough_2", "examplemod:infection/cough_3"]
+  },
+  "infection_groan": {
+    "subtitle": "subtitles.examplemod.infection_groan",
+    "sounds": ["examplemod:infection/groan_1", "examplemod:infection/groan_2", "examplemod:infection/groan_3"]
+  },
+  "medical_medkit_open": {
+    "sounds": ["examplemod:medical/medkit_open"]
+  },
+  "medical_medkit_close": {
+    "sounds": ["examplemod:medical/medkit_close"]
+  },
   "medical_tablets_handle": {
     "sounds": ["examplemod:medical/tablets_handle"]
   },
@@ -123,7 +140,10 @@
     "sounds": [{"name": "examplemod:blowout/rumble", "stream": true}]
   },
   "blowout_strike": {
-    "sounds": ["examplemod:blowout/strike_1", "examplemod:blowout/strike_2", "examplemod:blowout/strike_3", "examplemod:blowout/wave_1", "examplemod:blowout/wave_2"]
+    "sounds": ["examplemod:blowout/strike_1", "examplemod:blowout/strike_2", "examplemod:blowout/strike_3"]
+  },
+  "blowout_wave": {
+    "sounds": ["examplemod:blowout/wave_1", "examplemod:blowout/wave_2"]
   },
   "blowout_storm": {
     "sounds": [{"name": "examplemod:blowout/storm", "stream": true}]

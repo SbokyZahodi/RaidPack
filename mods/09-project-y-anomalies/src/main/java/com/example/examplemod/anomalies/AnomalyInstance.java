@@ -1,5 +1,6 @@
 package com.example.examplemod.anomalies;
 
+import com.example.examplemod.infection.InfectionTier;
 import com.example.examplemod.region.ZoneRegion;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -7,9 +8,19 @@ import net.minecraft.world.phys.Vec3;
 /**
  * A gameplay anomaly with reusable region geometry. Its bounds can come from
  * the F8 editor, the separate point-placement store or a temporary spawner.
- * This record binds a resolved anomaly type to those bounds.
+ * This record binds a resolved anomaly type — and the contamination tier of
+ * its authored zone — to those bounds.
  */
-public record AnomalyInstance(ZoneRegion region, AnomalyType type) {
+public record AnomalyInstance(ZoneRegion region, AnomalyType type, InfectionTier tier) {
+
+    public AnomalyInstance {
+        tier = tier == null ? InfectionTier.DEFAULT : tier;
+    }
+
+    /** Convenience for sources that do not carry an explicit tier. */
+    public AnomalyInstance(ZoneRegion region, AnomalyType type) {
+        this(region, type, InfectionTier.DEFAULT);
+    }
 
     public AABB bounds() {
         return new AABB(

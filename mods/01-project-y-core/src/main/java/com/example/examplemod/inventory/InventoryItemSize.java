@@ -10,8 +10,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Resolves the footprint used by the visual backpack grid.
  *
- * <p>The vanilla inventory still owns the actual stack. The footprint is only
- * presentation metadata until the dedicated extraction inventory is added.
+ * <p>The combined backpack inventory owns the actual stack. The footprint is
+ * used by placement and server-side admission checks.
  * TaCZ pistols stay 1×1; other guns use a 3×2 landscape footprint (three cells
  * long, two tall) so the 3D model fits the card without spilling into
  * neighbours.</p>
@@ -37,7 +37,12 @@ public record InventoryItemSize(int width, int height) {
             }
         }
 
-        if (stack.getItem() instanceof ArmorItem) {
+        if (stack.getItem() instanceof com.example.examplemod.content.TradeLootContent.LootItem loot
+                && loot.isBulky()) {
+            return new InventoryItemSize(2, 2);
+        }
+        if (stack.getItem() instanceof com.example.examplemod.content.ModificationKitContent.KitItem
+                || stack.getItem() instanceof ArmorItem) {
             return new InventoryItemSize(2, 2);
         }
         if (stack.getItem() instanceof IGun) {

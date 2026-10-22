@@ -1,5 +1,6 @@
 package com.example.examplemod.decor;
 
+import com.example.examplemod.inventory.LootGridLayout;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -26,10 +27,11 @@ import java.util.UUID;
 public class DecorCrateStorage extends SavedData
 {
     public static final String DATA_NAME = "project_y_decor_crates";
-    public static final int CRATE_SLOTS = 27;
+    public static final int CRATE_SLOTS = LootGridLayout.DEFAULT_CAPACITY;
 
     private final Map<Long, ItemStackHandler> crates = new HashMap<>();
     private final Map<Long, Set<UUID>> searchedBy = new HashMap<>();
+    private final Set<Long> playerPlaced = new HashSet<>();
 
     public static DecorCrateStorage get(ServerLevel level)
     {
@@ -68,8 +70,22 @@ public class DecorCrateStorage extends SavedData
         long key = pos.asLong();
         boolean hadCrate = crates.remove(key) != null;
         boolean hadHistory = searchedBy.remove(key) != null;
-        if (hadCrate || hadHistory)
+        boolean hadPlacement = playerPlaced.remove(key);
+        if (hadCrate || hadHistory || hadPlacement)
             setDirty();
+    }
+
+    /** Помечает мебель, поставленную игроком: без обыска, как личное хранилище. */
+    public void markPlayerPlaced(BlockPos pos)
+    {
+        if (playerPlaced.add(pos.asLong()))
+            setDirty();
+    }
+
+    /** Поставлена ли мебель игроком (а не размещена картой). */
+    public boolean isPlayerPlaced(BlockPos pos)
+    {
+        return playerPlaced.contains(pos.asLong());
     }
 
     /** Есть ли история обыска ящика (его уже открывал хоть один игрок). */
@@ -121,6 +137,13 @@ public class DecorCrateStorage extends SavedData
         };
     }
 
+    /** Expands the saved capacity without rebuilding or renumbering item entries. */
+    static CompoundTag migrateItems(CompoundTag original) {
+        CompoundTag items = original.copy();
+        items.putInt("Size", Math.max(CRATE_SLOTS, items.getInt("Size")));
+        return items;
+    }
+
     public static DecorCrateStorage load(CompoundTag tag)
     {
         DecorCrateStorage storage = new DecorCrateStorage();
@@ -129,7 +152,15 @@ public class DecorCrateStorage extends SavedData
         {
             CompoundTag entry = entries.getCompound(i);
             ItemStackHandler handler = storage.createHandler();
-            handler.deserializeNBT(entry.getCompound("Items"));
+            CompoundTag originalItems = entry.getCompound("Items");
+            CompoundTag items = migrateItems(originalItems);
+            // ItemStackHandler restores the old Size from NBT. Expand before
+            // deserializing so existing stacks retain their indices and all
+            // three new slots remain writable after reloading an old save.
+            if (items.getInt("Size") != originalItems.getInt("Size")) {
+                storage.setDirty();
+            }
+            handler.deserializeNBT(items);
             long pos = entry.getLong("Pos");
             storage.crates.put(pos, handler);
             ListTag searched = entry.getList("SearchedBy", Tag.TAG_COMPOUND);
@@ -145,6 +176,9 @@ public class DecorCrateStorage extends SavedData
                 storage.searchedBy.put(pos, players);
             }
         }
+        long[] placed = tag.getLongArray("PlayerPlaced");
+        for (long pos : placed)
+            storage.playerPlaced.add(pos);
         return storage;
     }
 
@@ -172,6 +206,7 @@ public class DecorCrateStorage extends SavedData
             entries.add(entry);
         }
         tag.put("Crates", entries);
+        tag.putLongArray("PlayerPlaced", playerPlaced.stream().mapToLong(Long::longValue).toArray());
         return tag;
     }
 }

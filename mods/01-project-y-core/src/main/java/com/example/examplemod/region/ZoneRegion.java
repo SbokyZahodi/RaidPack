@@ -23,7 +23,14 @@ import java.util.Set;
  */
 public record ZoneRegion(String id, String type, String dimensionId, BlockPos min, BlockPos max,
                          Shape shape, Set<Long> chunks, List<BlockPos> polygon) {
+    public static final int MAX_TYPE_LENGTH = 128;
+    private static final java.util.regex.Pattern TYPE_PATTERN =
+            java.util.regex.Pattern.compile("[a-z0-9_-]{1," + MAX_TYPE_LENGTH + "}");
     private static final int MAX_POLYGON_POINTS = 256;
+
+    public static boolean isValidType(String type) {
+        return type != null && TYPE_PATTERN.matcher(type).matches();
+    }
 
     public enum Shape {
         BOX("box"),

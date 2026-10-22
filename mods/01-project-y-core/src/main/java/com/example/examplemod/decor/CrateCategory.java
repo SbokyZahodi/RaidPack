@@ -58,12 +58,16 @@ public enum CrateCategory {
         for (String path : new String[]{
                 "sfz_baoxiangui", "sfz_baoxianxiang",
                 "sfz_zmguizi", "sfz_zmdaguizi",
+                "sfz_wenjiangui",
                 "zi_liao_xiang_1"}) {
             map.put(path, SAFE);
         }
-        // Warehouse and supply boxes: food and field supplies.
+        // Warehouse and supply boxes: food and field supplies. The shelter
+        // fridge, cryo chamber and food cabinets belong to the same group.
         for (String path : new String[]{
                 "sfz_cangkuxiangzi",
+                "sfz_bingxiang", "sfz_lengdongcang",
+                "sfz_shipingui", "sfz_daxingshipingui", "sfz_kongshipingui",
                 "wu_zi_xiang_1", "wu_zi_xiang_2", "wu_zi_xiang_3", "wu_zi_xiang_4",
                 "wu_zi_xiang_5", "wu_zi_xiang_6", "wu_zi_xiang_7", "wu_zi_xiang_8",
                 "wu_zi_xiang_9", "wu_zi_xiang_10", "wu_zi_xiang_11",
@@ -71,9 +75,11 @@ public enum CrateCategory {
             map.put(path, SUPPLY);
         }
         // Backpacks and suitcases: personal mix (food, common junk, rare PDA).
+        // The surprise box is a decorative personal container as well.
         for (String path : new String[]{
                 "sfz_dengshanbao", "sfz_dengshanbao_2",
                 "sfz_heisebeibao", "sfz_heisebeibao_2", "sfz_lvsebeibao",
+                "sfz_caidanxiang",
                 "sfz_xlx_1", "sfz_xlx_2", "sfz_xlx_3", "sfz_xlx_4", "sfz_xlx_5",
                 "xing_li_xiang_1", "xin_li_xiang_2"}) {
             map.put(path, PERSONAL);

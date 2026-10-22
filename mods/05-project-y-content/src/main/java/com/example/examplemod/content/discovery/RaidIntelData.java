@@ -2,6 +2,8 @@ package com.example.examplemod.content.discovery;
 
 import com.example.examplemod.ExampleMod;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
+import java.util.UUID;
 import net.minecraft.world.item.ItemStack;
 
 /** PDA metadata intentionally contains no exact cache coordinates. */
@@ -22,6 +24,31 @@ public final class RaidIntelData {
         return stack.hasTag() && stack.getTag().getCompound(ROOT).getBoolean("Read");
     }
 
+    public static String cacheId(ItemStack stack) {
+        return stack.hasTag() ? stack.getTag().getCompound(ROOT).getString("CacheId") : "";
+    }
+
+    public static boolean isNpcLoot(ItemStack stack) {
+        return stack.hasTag() && stack.getTag().getCompound(ROOT).getBoolean("NpcLoot");
+    }
+
+    public static BlockPos source(ItemStack stack) {
+        return BlockPos.of(stack.getTag().getCompound(ROOT).getLong("Source"));
+    }
+
+    public static String sourceId(ItemStack stack) {
+        return stack.hasTag() ? stack.getTag().getCompound(ROOT).getString("SourceId") : "";
+    }
+
+    public static void recordNpcSource(ItemStack stack, BlockPos source, UUID sourceId) {
+        if (hasIntel(stack) || isNpcLoot(stack)) return;
+        CompoundTag tag = stack.getOrCreateTag().getCompound(ROOT);
+        tag.putBoolean("NpcLoot", true);
+        tag.putLong("Source", source.asLong());
+        tag.putString("SourceId", sourceId.toString());
+        stack.getOrCreateTag().put(ROOT, tag);
+    }
+
     public static String lootSession(ItemStack stack) {
         return stack.hasTag() ? stack.getTag().getCompound(ROOT).getString("LootSession") : "";
     }
@@ -33,12 +60,13 @@ public final class RaidIntelData {
         stack.getOrCreateTag().put(ROOT, tag);
     }
 
-    public static void bind(ItemStack stack, String session) {
+    public static void bind(ItemStack stack, String session, String cacheId) {
         if (hasIntel(stack)) {
             return; // Old and already-read PDAs never acquire a different cache.
         }
         CompoundTag tag = stack.getOrCreateTag().getCompound(ROOT);
         tag.putString("Session", session);
+        tag.putString("CacheId", cacheId);
         stack.getOrCreateTag().put(ROOT, tag);
     }
 

@@ -69,9 +69,13 @@
       "releaseType": "release",
       "versionId": "tZ7ivj6D",
       "projectUrl": "https://modrinth.com/mod/particlerain/version/tZ7ivj6D",
-      "path": "mods/particlerain-4.0.1+1.20.1-forge.jar",
+      "path": "mods/particlerain-4.0.1+1.20.1-forge.jar.disabled",
       "url": "https://cdn.modrinth.com/data/nrikgvxm/versions/tZ7ivj6D/particlerain-4.0.1%2B1.20.1-forge.jar",
-      "sha512": "3b1b7bf224873eac11fa3a5b3b45d948bd255eb6603ed18fe57d058d35c05c640ce85cffe36ac7123d755f5f3044fe0773bae60f12f0a897fcec155a6cbc5f235"
+      "sha512": "3b1b7bf224873eac11fa3a5b3b45d948bd255eb6603ed18fe57d058d35c05c640ce85cffe36ac7123d755f5f3044fe0773bae60f12f0a897fcec155a6cbc5f235",
+      "disabled": true,
+      "status": "removed from active mods at user request",
+      "removedOn": "2026-10-14",
+      "note": "Эффекты дождя и стекающие капли отключены: jar переименован в .jar.disabled для отката; настройки Particle Rain больше не синхронизируются при сборке."
     }
   ]
 }

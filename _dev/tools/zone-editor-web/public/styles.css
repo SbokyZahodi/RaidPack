@@ -187,6 +187,12 @@ kbd { padding: 2px 4px; border: 1px solid #3b4e57; border-radius: 4px; color: va
 .inspector-empty p { max-width: 245px; margin: 0 0 19px; color: var(--muted); font-size: 12px; line-height: 1.55; }
 .inspector-form { padding: 17px; }
 .form-group { min-width: 0; margin-bottom: 14px; }
+.anomaly-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.anomaly-choices label, .anomaly-dense { display: flex; align-items: center; gap: 7px; font-size: 11px; cursor: pointer; }
+.anomaly-choices input[type="checkbox"], .anomaly-dense input[type="checkbox"] { width: 15px; height: 15px; padding: 0; accent-color: #c69b58; }
+.anomaly-tier { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 11px; cursor: pointer; }
+.anomaly-tier select { width: auto; padding: 3px 6px; font-size: 11px; }
+#anomaly-zone-group { margin-bottom: 14px; }
 .form-group label { display: block; margin-bottom: 6px; }
 .form-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 10px; }
 .form-group-small input { padding-left: 8px; padding-right: 8px; }

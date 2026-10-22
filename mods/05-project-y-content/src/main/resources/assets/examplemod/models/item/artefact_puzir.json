@@ -1,13 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "render_type": "minecraft:translucent",
-  "model": "examplemod:models/item/artefacts/puzir.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/puzir",
-    "diffuse": "examplemod:models/artefacts/puzir",
-    "particle": "examplemod:models/artefacts/puzir"
+    "layer0": "examplemod:item/artefact/puzir"
   }
 }

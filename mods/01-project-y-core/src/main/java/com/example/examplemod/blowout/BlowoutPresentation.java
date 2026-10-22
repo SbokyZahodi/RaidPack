@@ -1,6 +1,6 @@
 package com.example.examplemod.blowout;
 
-/** Shared phase curves; independent of Minecraft and the user's phase durations. */
+/** Shared phase curves; warning color ramps over elapsed time rather than the full shelter window. */
 public final class BlowoutPresentation {
     private BlowoutPresentation() { }
 
@@ -8,23 +8,29 @@ public final class BlowoutPresentation {
         return total <= 0L ? 0.0F : clamp(1.0F - remaining / (float) total);
     }
 
-    public static float intensity(BlowoutPhase phase, float progress) {
+    public static float intensity(BlowoutPhase phase, float progress, long totalTicks) {
         float p = clamp(progress);
         if (phase == null) return 0.0F;
         return switch (phase) {
-            case WARNING -> 0.02F + 0.88F * smooth(p);
+            case WARNING -> warningIntensity(p, totalTicks);
             case STRIKE -> 0.90F + 0.10F * smooth(p / 0.30F);
             case FADING -> 1.0F - smooth(p);
             case IDLE, PRESSURE -> 0.0F;
         };
     }
 
-    /** No opening shake: first tremors at the very end of warning, peak later in strike. */
+    private static float warningIntensity(float progress, long totalTicks) {
+        // Normal warnings take 20 seconds; deliberately short operator previews fit their duration.
+        long rampTicks = Math.min(20L * 20L, Math.max(1L, totalTicks));
+        return 0.90F * smooth(progress * Math.max(0L, totalTicks) / rampTicks);
+    }
+
+    /** Background shake; warning impulses are scheduled separately with the audio. */
     public static float trauma(BlowoutPhase phase, float progress, boolean sheltered) {
         float p = clamp(progress);
         float amount = switch (phase) {
             case WARNING -> 0.10F * smooth((p - 0.85F) / 0.15F);
-            case STRIKE -> 0.10F + 0.68F * smooth((p - 0.08F) / 0.34F);
+            case STRIKE -> 0.26F + 0.08F * smooth(p / 0.30F);
             default -> 0.0F;
         };
         return amount * (sheltered ? 0.32F : 1.0F);

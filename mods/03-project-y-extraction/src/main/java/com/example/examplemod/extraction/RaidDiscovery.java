@@ -11,10 +11,11 @@ import com.example.examplemod.inventory.ProjectYInventoryMenu;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.network.SyncRaidIntelPacket;
+import com.example.examplemod.pda.QuestLocation;
 import com.example.examplemod.region.ZoneRegionStore;
-import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -27,17 +28,21 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
-/** One optional, finite discovery per raid. State and exact coordinates stay on the server. */
+/** Finite, individually identified NPC discoveries. Exact cache coordinates stay on the server. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class RaidDiscovery {
     private static final String ROOT = "project_y_raid_discovery";
     private static final int MIN_DISTANCE = 96;
     private static final int MAX_CANDIDATES = 32;
     private static final int MAX_CHUNK_LOADS = 2;
+    // Filling a candidate crate can itself generate a PDA. It cannot recursively prepare another cache.
+    private static final Set<UUID> PREPARING = new HashSet<>();
 
     private RaidDiscovery() { }
 
@@ -47,84 +52,118 @@ public final class RaidDiscovery {
         state.putString("Session", UUID.randomUUID().toString());
         state.putString("Dimension", player.serverLevel().dimension().location().toString());
         state.putLong("Entry", entry.asLong());
+        state.put("Caches", new ListTag());
         player.getPersistentData().put(ROOT, state);
-        prepareCache(player);
-        // RaidCrateLoot rolled these stacks before raid activation. Only freshly
-        // refilled, loaded raid crates are annotated; owned PDAs are never rebound.
         ServerLevel level = player.serverLevel();
         DecorCrateStorage storage = DecorCrateStorage.get(level);
         for (BlockPos pos : storage.storedPositions()) {
             if (level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                    && RaidCrateLoot.isRaidLootPos(level, pos)
-                    && (!state.getBoolean("HasCache") || pos.asLong() != state.getLong("Cache"))) {
+                    && !storage.isPlayerPlaced(pos)
+                    && RaidCrateLoot.isRaidLootPos(level, pos)) {
                 RaidIntelEvent.annotateContents(level, storage.getIfExists(pos));
             }
         }
         sync(player);
     }
 
-    /** Uses known real crates and loads at most two known crate chunks per attempt. */
-    private static boolean prepareCache(ServerPlayer player) {
+    /** Uses real, unsearched crates; loads at most two known chunks per attempt. */
+    private static CompoundTag prepareCache(ServerPlayer player, BlockPos origin, String sourceId) {
         CompoundTag state = state(player);
-        if (state.getBoolean("HasCache")) return true;
-        if (state.getString("Session").isBlank()) return false;
-        ServerLevel level = player.serverLevel();
-        DecorCrateStorage storage = DecorCrateStorage.get(level);
-        String dimension = level.dimension().location().toString();
-        BlockPos entry = BlockPos.of(state.getLong("Entry"));
-        List<BlockPos> candidates = new ArrayList<>();
-        for (BlockPos pos : storage.storedPositions()) {
-            long dx = (long) pos.getX() - entry.getX();
-            long dz = (long) pos.getZ() - entry.getZ();
-            if (dx * dx + dz * dz < (long) MIN_DISTANCE * MIN_DISTANCE
-                    || storage.hasHistory(pos) || !RaidCrateLoot.isRaidLootPos(level, pos)) continue;
-            boolean protectedArea = ZoneRegionStore.get(level).all().stream().anyMatch(region ->
-                    (region.type().equals("extraction") || region.type().startsWith("anomaly"))
-                            && region.containsHorizontal(dimension, pos));
-            if (!protectedArea) candidates.add(pos);
-        }
-        Collections.shuffle(candidates, new Random(level.random.nextLong()));
-        // Prefer already loaded crates; the shuffle retains variety within each tier.
-        candidates.sort(Comparator.comparing(pos ->
-                !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)));
-        int chunkLoads = 0;
-        for (BlockPos pos : candidates.subList(0, Math.min(MAX_CANDIDATES, candidates.size()))) {
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
-                if (chunkLoads >= MAX_CHUNK_LOADS) continue;
-                chunkLoads++;
-                level.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        if (state.getString("Session").isBlank() || !RaidStashState.canAdd(state)
+                || !PREPARING.add(player.getUUID())) return new CompoundTag();
+        try {
+            ServerLevel level = player.serverLevel();
+            DecorCrateStorage storage = DecorCrateStorage.get(level);
+            String dimension = level.dimension().location().toString();
+            BlockPos entry = BlockPos.of(state.getLong("Entry"));
+            List<BlockPos> candidates = new ArrayList<>();
+            for (BlockPos pos : storage.storedPositions()) {
+                long dx = (long) pos.getX() - entry.getX();
+                long dz = (long) pos.getZ() - entry.getZ();
+                if (dx * dx + dz * dz < (long) MIN_DISTANCE * MIN_DISTANCE
+                        || RaidStashState.reserved(state, pos.asLong())
+                        || storage.isPlayerPlaced(pos)
+                        || storage.hasHistory(pos) || !RaidCrateLoot.isRaidLootPos(level, pos)) continue;
+                boolean protectedArea = ZoneRegionStore.get(level).all().stream().anyMatch(region ->
+                        (region.type().equals("extraction") || region.type().startsWith("anomaly"))
+                                && region.containsHorizontal(dimension, pos));
+                if (!protectedArea) candidates.add(pos);
             }
-            if (!RaidCrateLoot.isLootCrate(level.getBlockState(pos).getBlock())) continue;
-            RaidCrateLoot.fillIfNeeded(level, pos);
-            var contents = storage.getIfExists(pos);
-            if (contents == null || !DiscoveryStashLoot.add(contents, level.random,
-                    state.getString("Session"))) continue;
-            RaidIntelRules.SearchArea area = RaidIntelRules.searchArea(pos.getX(), pos.getZ(),
-                    level.random.nextDouble() * Math.PI * 2, 16 + level.random.nextInt(15));
-            state.putBoolean("HasCache", true);
-            state.putLong("Cache", pos.asLong());
-            state.putInt("AreaX", area.x());
-            state.putInt("AreaZ", area.z());
-            LogUtils.getLogger().info("[RaidIntel] optional cache prepared for {}", player.getUUID());
-            return true;
+            Collections.shuffle(candidates, new Random(level.random.nextLong()));
+            candidates.sort(Comparator.<BlockPos, Boolean>comparing(pos ->
+                            pos.distSqr(origin) > 512.0D * 512.0D)
+                    .thenComparing(pos -> !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)));
+            int chunkLoads = 0;
+            QuestLocation location = QuestLocation.AGROPROM;
+            for (BlockPos pos : candidates.subList(0, Math.min(MAX_CANDIDATES, candidates.size()))) {
+                if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+                    if (chunkLoads >= MAX_CHUNK_LOADS) continue;
+                    chunkLoads++;
+                    level.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
+                }
+                if (!RaidCrateLoot.isLootCrate(level.getBlockState(pos).getBlock())) continue;
+                RaidCrateLoot.fillIfNeeded(level, pos);
+                var contents = storage.getIfExists(pos);
+                if (contents == null || !DiscoveryStashLoot.add(contents, level.random,
+                        state.getString("Session"), location)) continue;
+                RaidIntelRules.SearchArea area = RaidIntelRules.searchArea(pos.getX(), pos.getZ(),
+                        level.random.nextDouble() * Math.PI * 2, 16 + level.random.nextInt(15));
+                CompoundTag cache = new CompoundTag();
+                cache.putString("Id", UUID.randomUUID().toString());
+                cache.putString("SourceId", sourceId);
+                cache.putLong("Cache", pos.asLong());
+                cache.putInt("AreaX", area.x());
+                cache.putInt("AreaZ", area.z());
+                cache.putInt("Level", location.level());
+                RaidStashState.caches(state).add(cache);
+                sync(player);
+                return cache;
+            }
+            return new CompoundTag();
+        } finally {
+            PREPARING.remove(player.getUUID());
         }
-        return false;
     }
 
     @SubscribeEvent
     public static void onLootGenerated(RaidIntelEvent.LootGenerated event) {
-        // The project has one player/raid. Nothing generated at the base or in
-        // another dimension acquires a discovery, and existing intel never rerolls.
         for (ServerPlayer player : event.level.players()) {
             CompoundTag state = state(player);
-            if (!AgropromRaid.isActive(player) || state.getString("Session").isBlank()) continue;
+            if (!AgropromRaid.isActive(player) || state.getString("Session").isBlank()
+                    || !state.getString("Dimension").equals(event.level.dimension().location().toString())) continue;
             RaidIntelData.recordLootSession(event.stack, state.getString("Session"));
-            if (state.getBoolean("HasCache") && !state.getBoolean("Found")
-                    && RaidIntelData.lootSession(event.stack).equals(state.getString("Session"))) {
-                RaidIntelData.bind(event.stack, state.getString("Session"));
-            }
+            if (event.npcOrigin != null) RaidIntelData.recordNpcSource(event.stack, event.npcOrigin, event.npcId);
+            bind(player, event.stack);
             return;
         }
+    }
+
+    private static void bind(ServerPlayer player, ItemStack stack) {
+        CompoundTag state = state(player);
+        if (RaidIntelData.hasIntel(stack) || PREPARING.contains(player.getUUID())
+                || !RaidIntelData.lootSession(stack).equals(state.getString("Session"))) return;
+        CompoundTag cache = new CompoundTag();
+        if (RaidIntelData.isNpcLoot(stack)) {
+            cache = RaidStashState.forSource(state, RaidIntelData.sourceId(stack));
+            if (cache.isEmpty()) cache = prepareCache(player, RaidIntelData.source(stack), RaidIntelData.sourceId(stack));
+        }
+        if (cache.isEmpty()) cache = firstAvailable(state);
+        if (cache.isEmpty() && !RaidIntelData.isNpcLoot(stack)) {
+            cache = prepareCache(player, BlockPos.of(state.getLong("Entry")), "");
+        }
+        if (!cache.isEmpty()) {
+            RaidIntelData.bind(stack, state.getString("Session"), cache.getString("Id"));
+            RaidStashState.bindSource(state, RaidIntelData.sourceId(stack), cache.getString("Id"));
+        }
+    }
+
+    private static CompoundTag firstAvailable(CompoundTag state) {
+        ListTag caches = RaidStashState.caches(state);
+        for (int i = 0; i < caches.size(); i++) {
+            CompoundTag cache = caches.getCompound(i);
+            if (!cache.getBoolean("Found")) return cache;
+        }
+        return new CompoundTag();
     }
 
     @SubscribeEvent
@@ -132,18 +171,12 @@ public final class RaidDiscovery {
         if (!(event.getEntity() instanceof ServerPlayer player) || !AgropromRaid.isActive(player)
                 || !(event.getContainer() instanceof ProjectYInventoryMenu menu)
                 || !menu.hasLootContainer()) return;
-        // A first-ever raid may not know any distant crates yet. Retry when
-        // exploration has populated the crate registry, before issuing a clue.
-        if (!state(player).getBoolean("HasCache")) prepareCache(player);
         tick(player);
-        CompoundTag state = state(player);
-        if (!state.getBoolean("HasCache") || state.getBoolean("Found")) return;
-        for (int index = menu.getLootSlotStart(); index < menu.slots.size(); index++) {
+        // Exploration can register unknown crates; retry only the existing, unbound PDAs.
+        for (int index = 0; index < menu.slots.size(); index++) {
             var slot = menu.getSlot(index);
-            ItemStack stack = slot.getItem();
-            if (stack.is(ExampleMod.LOOT_PDA.get())
-                    && RaidIntelData.lootSession(stack).equals(state.getString("Session"))) {
-                RaidIntelData.bind(stack, state.getString("Session"));
+            if (slot.getItem().is(ExampleMod.LOOT_PDA.get())) {
+                bind(player, slot.getItem());
                 slot.setChanged();
             }
         }
@@ -158,9 +191,7 @@ public final class RaidDiscovery {
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (!RaidIntelData.hasIntel(event.getItemStack())) return;
-        if (event.getEntity() instanceof ServerPlayer player) {
-            read(player, event.getItemStack());
-        }
+        if (event.getEntity() instanceof ServerPlayer player) read(player, event.getItemStack());
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
     }
@@ -168,59 +199,63 @@ public final class RaidDiscovery {
     private static void read(ServerPlayer player, ItemStack stack) {
         if (!RaidIntelData.hasIntel(stack)) return;
         CompoundTag state = state(player);
+        CompoundTag cache = RaidStashState.find(state, RaidIntelData.cacheId(stack));
         RaidIntelRules.Status status = RaidIntelRules.status(RaidIntelData.session(stack),
                 AgropromRaid.isActive(player) ? state.getString("Session") : "",
-                RaidIntelData.isRead(stack), state.getBoolean("Found"));
-        if (status == RaidIntelRules.Status.EXPIRED || !state.getBoolean("HasCache")
-                || !state.getString("Dimension").equals(
-                        player.serverLevel().dimension().location().toString())) {
-            ProjectYNotifications.notify(player, "Запись устарела. Эта наводка относилась к другому рейду.");
+                RaidIntelData.isRead(stack), cache.getBoolean("Found"));
+        if (status == RaidIntelRules.Status.EXPIRED || cache.isEmpty()
+                || !state.getString("Dimension").equals(player.serverLevel().dimension().location().toString())) {
+            ProjectYNotifications.notify(player, "Наводка устарела.");
             return;
         }
         tick(player);
-        if (state.getBoolean("Found")) {
-            ProjectYNotifications.notify(player, "Тайник из этой записи уже обыскан или недоступен.");
+        if (cache.getBoolean("Found")) {
+            ProjectYNotifications.notify(player, "Этот схрон уже вычищен.");
             return;
         }
-        boolean alreadyKnown = state.getBoolean("Revealed");
-        state.putBoolean("Revealed", true);
+        boolean alreadyKnown = cache.getBoolean("Revealed");
+        cache.putBoolean("Revealed", true);
         RaidIntelData.markRead(stack);
         sync(player);
         ProjectYNotifications.notify(player, alreadyKnown
-                ? "Эта запись указывает на уже известный тайник. Область поиска остаётся на карте."
-                : "Запись о тайнике прочитана. На карте отмечена область радиусом 40 м. Ищите лутовый ящик.");
+                ? "Метка уже на карте."
+                : "Наводка отмечена на карте. Схрон — где-то в квадрате.");
     }
 
     public static void tick(ServerPlayer player) {
         CompoundTag state = state(player);
-        if (!state.getBoolean("HasCache") || state.getBoolean("Found")) return;
-        if (!state.getString("Dimension").equals(
-                player.serverLevel().dimension().location().toString())) return;
+        if (!state.getString("Dimension").equals(player.serverLevel().dimension().location().toString())) return;
         ServerLevel level = player.serverLevel();
-        BlockPos cache = BlockPos.of(state.getLong("Cache"));
         DecorCrateStorage storage = DecorCrateStorage.get(level);
-        boolean destroyed = level.hasChunk(cache.getX() >> 4, cache.getZ() >> 4)
-                && !RaidCrateLoot.isLootCrate(level.getBlockState(cache).getBlock());
-        if (storage.hasHistory(cache) || destroyed || storage.isEmptyAt(cache)) {
-            state.putBoolean("Found", true);
-            sync(player);
-            if (state.getBoolean("Revealed")) {
-                ProjectYNotifications.notify(player, destroyed
-                        ? "Тайник больше недоступен. Область поиска снята с карты."
-                        : "Тайник найден. Область поиска снята с карты — заберите нужную добычу.");
+        ListTag caches = RaidStashState.caches(state);
+        boolean changed = false;
+        for (int i = 0; i < caches.size(); i++) {
+            CompoundTag cache = caches.getCompound(i);
+            if (cache.getBoolean("Found")) continue;
+            BlockPos pos = BlockPos.of(cache.getLong("Cache"));
+            boolean destroyed = level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                    && !RaidCrateLoot.isLootCrate(level.getBlockState(pos).getBlock());
+            if (storage.hasHistory(pos) || destroyed || storage.isEmptyAt(pos)) {
+                cache.putBoolean("Found", true);
+                changed = true;
+                if (cache.getBoolean("Revealed")) {
+                    ProjectYNotifications.notify(player, destroyed
+                            ? "Схрон пропал. Метка снята."
+                            : "Схрон вычищен. Метка снята.");
+                }
             }
         }
+        if (changed) sync(player);
     }
 
     public static void finish(ServerPlayer player) {
         CompoundTag state = state(player);
-        if (state.getBoolean("HasCache")) {
-            // Storage can be cleaned even when the physical crate chunk is unloaded.
-            for (ServerLevel level : player.serverLevel().getServer().getAllLevels()) {
-                if (level.dimension().location().toString().equals(state.getString("Dimension"))) {
-                    DiscoveryStashLoot.removeRemaining(DecorCrateStorage.get(level)
-                            .getIfExists(BlockPos.of(state.getLong("Cache"))), state.getString("Session"));
-                }
+        ListTag caches = RaidStashState.caches(state);
+        for (ServerLevel level : player.serverLevel().getServer().getAllLevels()) {
+            if (!level.dimension().location().toString().equals(state.getString("Dimension"))) continue;
+            for (int i = 0; i < caches.size(); i++) {
+                DiscoveryStashLoot.removeRemaining(DecorCrateStorage.get(level)
+                        .getIfExists(BlockPos.of(caches.getCompound(i).getLong("Cache"))), state.getString("Session"));
             }
         }
         player.getPersistentData().remove(ROOT);
@@ -229,29 +264,47 @@ public final class RaidDiscovery {
 
     public static void sync(ServerPlayer player) {
         CompoundTag state = state(player);
-        boolean visible = state.getBoolean("Revealed") && !state.getBoolean("Found");
+        List<SyncRaidIntelPacket.CacheView> views = new ArrayList<>();
+        ListTag caches = RaidStashState.caches(state);
+        for (int i = 0; i < caches.size(); i++) {
+            CompoundTag cache = caches.getCompound(i);
+            boolean visible = cache.getBoolean("Revealed") && !cache.getBoolean("Found");
+            views.add(new SyncRaidIntelPacket.CacheView(cache.getString("Id"),
+                    visible ? cache.getInt("AreaX") : 0, visible ? cache.getInt("AreaZ") : 0,
+                    visible ? RaidIntelRules.SEARCH_RADIUS : 0, cache.getBoolean("Found"), cache.getInt("Level")));
+        }
         ModNetworking.sendToPlayer(player, new SyncRaidIntelPacket(state.getString("Session"),
-                state.getString("Dimension"), visible ? state.getInt("AreaX") : 0,
-                visible ? state.getInt("AreaZ") : 0, visible ? RaidIntelRules.SEARCH_RADIUS : 0,
-                state.getBoolean("Found")));
+                state.getString("Dimension"), views));
     }
 
     public static String diagnostic(ServerPlayer player) {
-        CompoundTag state = state(player);
         if (!AgropromRaid.isActive(player)) return "Активного рейда нет.";
-        if (!state.getBoolean("HasCache")) return "Подходящий тайник не найден: нужны известные ящики вне базы и аномалий, не ближе 96 м к входу.";
-        BlockPos cache = BlockPos.of(state.getLong("Cache"));
-        return "Тайник: " + cache.toShortString() + " | прочитан: " + state.getBoolean("Revealed")
-                + " | найден: " + state.getBoolean("Found");
+        ListTag caches = RaidStashState.caches(state(player));
+        if (caches.isEmpty()) return "Тайников пока нет: найдите ПДА в теле НПС. Нужны известные необысканные ящики вне базы и аномалий, не ближе 96 м к входу.";
+        List<String> lines = new ArrayList<>();
+        for (int i = 0; i < caches.size(); i++) {
+            CompoundTag cache = caches.getCompound(i);
+            lines.add("#" + (i + 1) + " " + BlockPos.of(cache.getLong("Cache")).toShortString()
+                    + " | уровень: " + cache.getInt("Level") + " | прочитан: " + cache.getBoolean("Revealed")
+                    + " | найден: " + cache.getBoolean("Found"));
+        }
+        return String.join("; ", lines);
     }
 
-    /** Administrative aid: issues a PDA for the already prepared cache; creates no new reward. */
+    /** Administrative aid for an existing cache, or the first cache if none exists yet. */
     public static ItemStack diagnosticPda(ServerPlayer player) {
         if (!AgropromRaid.isActive(player)) return ItemStack.EMPTY;
-        if (!state(player).getBoolean("HasCache")) prepareCache(player);
         tick(player);
-        if (!state(player).getBoolean("HasCache") || state(player).getBoolean("Found")) return ItemStack.EMPTY;
-        return RaidIntelEvent.createPda(player.serverLevel());
+        CompoundTag state = state(player);
+        CompoundTag cache = firstAvailable(state);
+        if (cache.isEmpty() && RaidStashState.caches(state).isEmpty()) {
+            cache = prepareCache(player, BlockPos.of(state.getLong("Entry")), "");
+        }
+        if (cache.isEmpty()) return ItemStack.EMPTY;
+        ItemStack stack = new ItemStack(ExampleMod.LOOT_PDA.get());
+        RaidIntelData.recordLootSession(stack, state.getString("Session"));
+        RaidIntelData.bind(stack, state.getString("Session"), cache.getString("Id"));
+        return stack;
     }
 
     private static CompoundTag state(ServerPlayer player) {

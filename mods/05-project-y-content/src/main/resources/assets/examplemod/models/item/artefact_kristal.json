@@ -1,13 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "render_type": "minecraft:translucent",
-  "model": "examplemod:models/item/artefacts/kristal.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/kristal",
-    "diffuse": "examplemod:models/artefacts/kristal",
-    "particle": "examplemod:models/artefacts/kristal"
+    "layer0": "examplemod:item/artefact/kristal"
   }
 }

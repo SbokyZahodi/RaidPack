@@ -111,7 +111,8 @@
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
-      "size": 5,
+      "sizeMin": 4,
+      "sizeMax": 5,
       "pois": [
         {
           "id": "poi_04",
@@ -134,7 +135,8 @@
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
-      "size": 5,
+      "sizeMin": 4,
+      "sizeMax": 5,
       "pois": [
         {
           "id": "poi_05",
@@ -154,10 +156,12 @@
     {
       "id": "squad_charlie",
       "faction": "military",
+      "spawnChance": 25,
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
-      "size": 5,
+      "sizeMin": 4,
+      "sizeMax": 5,
       "pois": [
         {
           "id": "poi_01",
@@ -180,7 +184,8 @@
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
-      "size": 4,
+      "sizeMin": 3,
+      "sizeMax": 4,
       "pois": [
         {
           "id": "poi_07",
@@ -203,7 +208,8 @@
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.1,
-      "size": 4,
+      "sizeMin": 3,
+      "sizeMax": 4,
       "pois": [
         {
           "id": "poi_01",
@@ -223,10 +229,12 @@
     {
       "id": "patrol_nii",
       "faction": "military",
+      "spawnChance": 25,
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.1,
-      "size": 4,
+      "sizeMin": 3,
+      "sizeMax": 4,
       "pois": [
         {
           "id": "poi_04",
@@ -249,7 +257,8 @@
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.1,
-      "size": 4,
+      "sizeMin": 3,
+      "sizeMax": 4,
       "pois": [
         {
           "id": "poi_07",
@@ -272,7 +281,8 @@
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.1,
-      "size": 4,
+      "sizeMin": 3,
+      "sizeMax": 4,
       "pois": [
         {
           "id": "poi_12",
@@ -289,6 +299,7 @@
     {
       "id": "lone_scrap",
       "faction": "military",
+      "spawnChance": 25,
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
@@ -326,10 +337,12 @@
     {
       "id": "squad_nii_north",
       "faction": "military",
+      "spawnChance": 25,
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
-      "size": 5,
+      "sizeMin": 4,
+      "sizeMax": 5,
       "pois": [
         {
           "id": "poi_02",
@@ -352,7 +365,8 @@
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.1,
-      "size": 3,
+      "sizeMin": 2,
+      "sizeMax": 3,
       "pois": [
         {
           "id": "poi_06",
@@ -375,7 +389,8 @@
       "template": "project_y_novice",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.1,
-      "size": 3,
+      "sizeMin": 2,
+      "sizeMax": 3,
       "pois": [
         {
           "id": "poi_11",

@@ -13,8 +13,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Client-side ambient motes around anomaly fields: dust drifting over pools,
- * sparks crackling on electra, embers over lighter, wisps over steam. Spawned
+ * Client-side ambient motes around anomaly fields: acid fumes over kissel,
+ * embers over lighter and glow over blackhole. Spawned
  * locally every few ticks for fields near the player; discharges themselves
  * still come from the server so every viewer sees the same strike.
  */
@@ -63,8 +63,8 @@ public final class AnomalyAmbientClient {
         double z = center.z + Math.sin(angle) * radius * instance.region().sizeZ() * 0.5;
         double y = AnomalyGround.surface(minecraft.level, x, z, instance.region().min().getY()) + 0.12;
         return switch (instance.type()) {
-            case ELECTRA -> {
-                // Geometry-only anomaly: idle leaders carry it, no sprite motes.
+            case ELECTRA, CAROUSEL, TRAMPOLINE, STEAM, FUNNEL -> {
+                // Type-specific procedural geometry carries these fields without smoke sprites.
                 yield 0;
             }
             case KISSEL -> {
@@ -78,40 +78,6 @@ public final class AnomalyAmbientClient {
                 mote(minecraft, AnomalyParticles.TOXIC, x, y + 0.15D, z,
                         Math.sin(angle) * 0.008, 0.055, Math.cos(angle) * 0.008);
                 yield 4;
-            }
-            case CAROUSEL -> {
-                // Dense debris stream on the rim band, spiralling inward.
-                for (int k = 0; k < 4; k++) {
-                    double a = minecraft.level.random.nextDouble() * Math.PI * 2.0D;
-                    double rr = 0.7D + minecraft.level.random.nextDouble() * 0.3D;
-                    double px = center.x + Math.cos(a) * rr * instance.region().sizeX() * 0.5;
-                    double pz = center.z + Math.sin(a) * rr * instance.region().sizeZ() * 0.5;
-                    double py = AnomalyGround.surface(minecraft.level, px, pz, instance.region().min().getY()) + 0.08D
-                            + minecraft.level.random.nextDouble()
-                            * minecraft.level.random.nextDouble() * 1.1D;
-                    double ix = center.x - px;
-                    double iz = center.z - pz;
-                    double il = Math.max(0.001D, Math.sqrt(ix * ix + iz * iz));
-                    mote(minecraft, AnomalyParticles.DUST, px, py, pz,
-                            -iz / il * 0.1D + ix / il * 0.022D, 0.03D,
-                            ix / il * 0.1D + iz / il * 0.022D);
-                }
-                yield 4;
-            }
-            case TRAMPOLINE -> {
-                mote(minecraft, AnomalyParticles.DUST, x, y, z,
-                        -Math.sin(angle) * 0.055, 0.025, Math.cos(angle) * 0.055);
-                yield 1;
-            }
-            case STEAM -> {
-                // Continuous procedural condensation is drawn in the world pass.
-                yield 0;
-            }
-            case FUNNEL -> {
-                double vx = (center.x - x) * 0.025D - Math.sin(angle) * 0.07;
-                double vz = (center.z - z) * 0.025D + Math.cos(angle) * 0.07;
-                mote(minecraft, AnomalyParticles.DUST, x, y, z, vx, 0.045D, vz);
-                yield 1;
             }
             case LIGHTER -> {
                 // Stalker Burner at rest: no campfire. Hot air is carried by

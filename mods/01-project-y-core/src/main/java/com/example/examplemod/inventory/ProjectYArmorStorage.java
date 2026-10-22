@@ -14,7 +14,8 @@ import net.minecraft.world.item.ItemStack;
  * Unlike the previous implementation, this container is NOT backed by the
  * vanilla player inventory: the chest slot (36-39) stays empty and the armor
  * cannot leak into vanilla shift-click, death drops or hotbar logic.
- * Protection is re-applied via attribute modifiers by ProjectYArmorSync.
+ * Knockback is re-applied via attribute modifiers by ProjectYArmorSync;
+ * damage protection lives in ArmorProtectionEvents.
  */
 public final class ProjectYArmorStorage implements Container {
     public static final int SLOT = 0;

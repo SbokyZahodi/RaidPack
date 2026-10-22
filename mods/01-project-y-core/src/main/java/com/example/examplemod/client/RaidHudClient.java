@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class RaidHudClient {
     private static final CopyOnWriteArrayList<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
     private static volatile Snapshot snapshot = new Snapshot(false, "На базе", 0, "", 0,
-            0, 0, 0, 0, List.of());
+            0, 0, 0, 0, List.of(), false);
 
     private RaidHudClient() {
     }
@@ -27,7 +27,7 @@ public final class RaidHudClient {
     public static void acceptSync(SyncRaidHudPacket packet) {
         snapshot = new Snapshot(packet.active(), packet.result(), packet.remainingSeconds(),
                 packet.channelExit(), packet.channelRemainingSeconds(), packet.bio(), packet.thermal(),
-                packet.radiation(), packet.psi(), packet.activeExits());
+                packet.radiation(), packet.psi(), packet.activeExits(), packet.outsideBoundary());
         for (Runnable listener : LISTENERS) {
             listener.run();
         }
@@ -41,7 +41,7 @@ public final class RaidHudClient {
         Snapshot current = snapshot;
         snapshot = new Snapshot(current.active(), current.result(), current.remainingSeconds(),
                 current.channelExit(), current.channelRemainingSeconds(), bio, thermal,
-                radiation, psi, current.activeExits());
+                radiation, psi, current.activeExits(), current.outsideBoundary());
         for (Runnable listener : LISTENERS) {
             listener.run();
         }
@@ -49,12 +49,12 @@ public final class RaidHudClient {
 
     @SubscribeEvent
     public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
-        snapshot = new Snapshot(false, "На базе", 0, "", 0, 0, 0, 0, 0, List.of());
+        snapshot = new Snapshot(false, "На базе", 0, "", 0, 0, 0, 0, 0, List.of(), false);
     }
 
     public record Snapshot(boolean active, String result, int remainingSeconds,
                            String channelExit, int channelRemainingSeconds,
                            int bio, int thermal, int radiation, int psi,
-                           List<String> activeExits) {
+                           List<String> activeExits, boolean outsideBoundary) {
     }
 }

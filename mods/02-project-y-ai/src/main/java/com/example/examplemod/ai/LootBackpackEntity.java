@@ -2,6 +2,7 @@ package com.example.examplemod.ai;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.inventory.LootSearchHistory;
+import com.example.examplemod.inventory.LootGridLayout;
 import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
@@ -11,6 +12,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -31,7 +35,9 @@ import java.util.UUID;
 
 /** A persistent, interactable loot bag dropped by a raid NPC. */
 public final class LootBackpackEntity extends Entity implements Container {
-    private static final int SLOT_COUNT = 9;
+    private static final EntityDataAccessor<Boolean> STASH_RAID_VISUAL =
+            SynchedEntityData.defineId(LootBackpackEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final int SLOT_COUNT = LootGridLayout.DEFAULT_CAPACITY;
     private static final int DESPAWN_TICKS = 10 * 60 * 20;
     private static final String KEY_LIFETIME = "project_y_lifetime";
     private static final String KEY_OWNER = "project_y_loot_owner";
@@ -57,15 +63,16 @@ public final class LootBackpackEntity extends Entity implements Container {
 
     @Override
     protected void defineSynchedData() {
-        // Entity registers the shared flags (fire, glowing, ...) in its
-        // constructor before this hook; nothing else needs syncing. Quest
-        // backpacks rely on the glowing flag to stay visible in the field.
+        entityData.define(STASH_RAID_VISUAL, false);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide) {
+        if (!level().isClientSide && !isQuestBackpack()) {
+            // Quest stashes are owned by the quest director: they stay
+            // lootable for the whole raid and are removed by the raid-end
+            // cleanup, never by the short NPC-bag timer.
             lifetime++;
             if (lifetime >= DESPAWN_TICKS) {
                 discard();
@@ -148,6 +155,14 @@ public final class LootBackpackEntity extends Entity implements Container {
 
     public void setQuestId(String questId) {
         this.questId = questId == null ? "" : questId;
+        // Stash quests carry unique board-offer IDs as well as legacy template IDs.
+        // All quest containers of this entity type use the black ZCraft backpack.
+        entityData.set(STASH_RAID_VISUAL, isQuestBackpack());
+    }
+
+    /** Client-visible model selector; questId itself is server-only. */
+    public boolean usesStashRaidVisual() {
+        return entityData.get(STASH_RAID_VISUAL);
     }
 
     public UUID getLootOwner() {
@@ -169,6 +184,10 @@ public final class LootBackpackEntity extends Entity implements Container {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
+        Component customName = getCustomName();
+        if (customName != null && "ТАЙНИК // СХРОН".equals(customName.getString())) {
+            setCustomName(Component.translatable("entity.examplemod.lost_backpack"));
+        }
         lifetime = tag.getInt(KEY_LIFETIME);
         if (tag.hasUUID(KEY_OWNER)) {
             owner = tag.getUUID(KEY_OWNER);
@@ -177,7 +196,7 @@ public final class LootBackpackEntity extends Entity implements Container {
             raidId = tag.getString(KEY_RAID);
         }
         if (tag.contains(KEY_QUEST)) {
-            questId = tag.getString(KEY_QUEST);
+            setQuestId(tag.getString(KEY_QUEST));
         }
         if (tag.contains("Items")) {
             ContainerHelper.loadAllItems(tag, inventory);

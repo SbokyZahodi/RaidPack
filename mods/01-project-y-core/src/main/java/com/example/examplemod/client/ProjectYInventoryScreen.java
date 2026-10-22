@@ -5,9 +5,11 @@ import com.example.examplemod.armor.ArmorStats;
 import com.example.examplemod.content.discovery.RaidIntelData;
 import com.example.examplemod.inventory.InventoryItemSize;
 import com.example.examplemod.inventory.LootGridLayout;
+import com.example.examplemod.inventory.LootNpcIdentity;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
 import com.example.examplemod.inventory.ProjectYWeaponLoadout;
+import com.example.examplemod.inventory.RaidLootTracker;
 import com.example.examplemod.medical.MedicalItem;
 import com.tacz.guns.api.item.IAmmo;
 import com.example.examplemod.network.ModNetworking;
@@ -18,6 +20,7 @@ import com.example.examplemod.network.EquipInventoryItemPacket;
 import com.example.examplemod.network.SetInventoryGridPositionPacket;
 import com.example.examplemod.network.SortInventoryPacket;
 import com.example.examplemod.network.TransferInventoryItemPacket;
+import com.example.examplemod.simulation.api.Faction;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
@@ -94,24 +97,9 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int EQUIPMENT_TAB_ICON_SIZE = 12;
     private static final int EQUIPMENT_TAB_ICON_GAP = 3;
 
-    // Stats readout: generated transparent UI icons for the physical rows,
-    // plus the HUD contamination textures (32x32, tinted per channel).
+    // The navigation icon is a texture; protection symbols use shared Modern UI glyphs.
     private static final ResourceLocation ICON_STAT_OVERVIEW =
             new ResourceLocation(ExampleMod.MODID, "textures/gui/stats/stats.png");
-    private static final ResourceLocation ICON_STAT_MUTANT =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/stats/mutant.png");
-    private static final ResourceLocation ICON_STAT_MUTANT_RESISTANCE =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/stats/mutant_resistance.png");
-    private static final ResourceLocation ICON_STAT_BULLET_RESISTANCE =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/stats/bullet_resistance.png");
-    private static final ResourceLocation ICON_STAT_BIO =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/bio.png");
-    private static final ResourceLocation ICON_STAT_THERMAL =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/thermal.png");
-    private static final ResourceLocation ICON_STAT_RADIATION =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/radiation.png");
-    private static final ResourceLocation ICON_STAT_PSI =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/infection/psi.png");
     private static final ResourceLocation ICON_EMPTY_PRIMARY =
             new ResourceLocation(ExampleMod.MODID, "textures/gui/inventory/primary_weapon.png");
     private static final ResourceLocation ICON_EMPTY_SECONDARY =
@@ -124,14 +112,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int ICON_EMPTY_SECONDARY_HEIGHT = 341;
     private static final int ICON_EMPTY_ARMOR_WIDTH = 512;
     private static final int ICON_EMPTY_ARMOR_HEIGHT = 512;
-    private static final int COLOR_STAT_BULLET = 0xFFFF7A5E;
-    private static final int COLOR_STAT_MUTANT = 0xFFE3B341;
-    private static final int COLOR_STAT_BIO = 0xFF65C178;
-    private static final int COLOR_STAT_THERMAL = 0xFFFF7A45;
-    private static final int COLOR_STAT_RADIATION = 0xFFD89F3F;
-    private static final int COLOR_STAT_PSI = 0xFFB388FF;
-    private static final int ARMOR_STAT_ROW_HEIGHT = 30;
-
     // Loot mode replaces the equipment panel with a container panel of the
     // same frame height and gives the backpack panel the remaining width, so
     // both grids read as two halves of one screen.
@@ -141,9 +121,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int LOOT_GRID_BOTTOM = 440;
     private static final int LOOT_MAX_CELL = 54;
     private static final int LOOT_MIN_CELL = 36;
-    private static final int LOOT_MIN_COLUMNS = 3;
-    private static final int LOOT_MAX_COLUMNS = 9;
-    private static final int LOOT_HINT_GAP = 16;
 
     // Searching a container runs a short client-side sequence before the
     // loot becomes usable: a scanning phase (with rustling audio), then the
@@ -177,6 +154,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int GRID_PANEL_BOTTOM = EQUIPMENT_BOTTOM;
     private static final int TOOLBAR_TOP = GRID_PANEL_TOP + 42;
     private static final int TOOLBAR_HEIGHT = 26;
+    private static final String GRID_TITLE = "ИНВЕНТАРЬ";
 
     // Inventory-specific charcoal surfaces; other glass screens keep their palette.
     private static final int COLOR_SHELL_SHADOW = GlassTheme.SHELL_SHADOW;
@@ -192,7 +170,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int COLOR_DIM = GlassTheme.DIM;
     private static final int COLOR_ACCENT = GlassTheme.ACCENT;
     private static final int COLOR_ACCENT_SOFT = GlassTheme.ACCENT_SOFT;
-    private static final int COLOR_ACCENT_GLOW = GlassTheme.ACCENT_GLOW;
     private static final int COLOR_DANGER = GlassTheme.DANGER;
     private static final int CONTEXT_MENU_WIDTH = 160;
     private static final int CONTEXT_MENU_HEIGHT = 45;
@@ -201,7 +178,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private float originX;
     private float originY;
     private List<GridEntry> entries = List.of();
-    private LootGridLayout lootLayout = LootGridLayout.pack(LOOT_MIN_COLUMNS, List.of());
+    private LootGridLayout lootLayout = LootGridLayout.pack(LootGridLayout.COLUMNS, List.of());
     private int lootCell = LOOT_MAX_CELL;
     private int lootScroll;
     private int heldMenuSlot = -1;
@@ -259,8 +236,9 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         inventoryLabelY = 0;
     }
 
-    public static void applyServerLayout(Map<Integer, ProjectYInventoryLayout.Placement> layout) {
-        if (Minecraft.getInstance().screen instanceof ProjectYInventoryScreen screen) {
+    public static void applyServerLayout(int containerId, Map<Integer, ProjectYInventoryLayout.Placement> layout) {
+        if (Minecraft.getInstance().screen instanceof ProjectYInventoryScreen screen
+                && screen.menu.containerId == containerId) {
             screen.menu.applyLayout(layout);
             screen.entries = screen.buildEntries();
         }
@@ -471,8 +449,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 drawEquipment(graphics, modern, mouseX, mouseY);
             }
             drawInventoryGrid(graphics, modern, mouseX, mouseY);
-            drawBackpackHints(graphics, modern, mouseX, mouseY);
-            renderFloatingStack(graphics, mouseX, mouseY);
+            drawBackpackHints(graphics, modern);
+            renderFloatingStack(graphics, modern, mouseX, mouseY);
             drawContextMenu(graphics, modern, mouseX, mouseY);
             if (contextMenuSlot < 0) {
                 ItemStack tooltipStack;
@@ -633,7 +611,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         }
 
         if (button == 0 && heldMenuSlot >= 0 && targetCell != null) {
-            requestGridMove(targetCell);
+            placeHeldItem(mouseX, mouseY);
             clearHeldItem();
             return true;
         }
@@ -648,6 +626,17 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
         if (button == 0 && menu.getCarried().isEmpty() && targetEntry != null) {
             beginHolding(targetEntry, mouseX, mouseY);
+            return true;
+        }
+        if (button == 0 && !hasShiftDown() && menu.getCarried().isEmpty()
+                && targetEquipmentSlot >= 0 && !contextStackAt(targetEquipmentSlot).isEmpty()) {
+            heldMenuSlot = targetEquipmentSlot;
+            heldCellOffsetX = heldCellOffsetY = 0;
+            draggingGridItem = true;
+            gridItemDragged = false;
+            dragStartX = mouseX;
+            dragStartY = mouseY;
+            ProjectYUiSounds.itemPickup();
             return true;
         }
 
@@ -685,10 +674,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (button == 0 && draggingGridItem) {
             if (gridItemDragged) {
-                int[] targetCell = gridCellAt(mouseX, mouseY);
-                if (targetCell != null) {
-                    requestGridMove(targetCell);
-                }
+                placeHeldItem(mouseX, mouseY);
                 clearHeldItem();
             }
             draggingGridItem = false;
@@ -740,9 +726,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     public void onClose() {
         if (BackpackFirstPersonAnimator.ENABLED && !skipBackpackCloseAnimation) {
             BackpackFirstPersonAnimator.startClosing();
-        }
-        if (!skipBackpackCloseAnimation) {
-            ProjectYUiSounds.backpackClose();
         }
         skipBackpackCloseAnimation = false;
         super.onClose();
@@ -821,7 +804,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         drawPanel(modern, EQUIPMENT_LEFT, EQUIPMENT_TOP, EQUIPMENT_RIGHT, EQUIPMENT_BOTTOM);
 
         if (equipmentStatsTab) {
-            drawArmorStats(graphics);
+            drawArmorStats(graphics, modern);
             return;
         }
         drawArmorCard(graphics, modern, mouseX, mouseY);
@@ -899,82 +882,34 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 statsLeft + statsWidth, EQUIPMENT_TAB_TOP + EQUIPMENT_TAB_HEIGHT};
     }
 
-    /**
-     * Protection readout of the worn suit. The panel intentionally contains
-     * only the resistance rows; armor's separate numeric stat is not shown.
-     */
-    private void drawArmorStats(GuiGraphics graphics) {
+    private void drawArmorStats(GuiGraphics graphics, ExtendedGuiGraphics modern) {
         ItemStack stack = stackAt(ProjectYInventoryMenu.ARMOR_SLOT);
         ArmorStats stats = ArmorStats.get(ArmorStats.suitIdOf(stack));
-        int left = EQUIPMENT_LEFT + 18;
-        int right = EQUIPMENT_RIGHT - 18;
-        boolean armored = stats != null;
-        int rowTop = EQUIPMENT_TOP + 46;
-        rowTop = drawArmorStatIconRow(graphics, "ПУЛИ",
-                armored ? armorPercent(0.0F, stats.bullet()) : "0%", armored ? stats.bullet() : 0.0F,
-                ICON_STAT_BULLET_RESISTANCE, COLOR_STAT_BULLET, left, rowTop, right);
-        rowTop = drawArmorStatIconRow(graphics, "МУТАНТЫ",
-                armored ? armorPercent(0.0F, stats.mutant()) : "0%", armored ? stats.mutant() : 0.0F,
-                ICON_STAT_MUTANT_RESISTANCE, COLOR_STAT_MUTANT, left, rowTop, right);
-        rowTop = drawArmorStatTextureRow(graphics, "БИО",
-                armored ? armorPercent(0.0F, stats.bio()) : "0%", armored ? stats.bio() : 0.0F,
-                ICON_STAT_BIO, COLOR_STAT_BIO, left, rowTop, right);
-        rowTop = drawArmorStatTextureRow(graphics, "ТЕРМО",
-                armored ? armorPercent(0.0F, stats.thermal()) : "0%", armored ? stats.thermal() : 0.0F,
-                ICON_STAT_THERMAL, COLOR_STAT_THERMAL, left, rowTop, right);
-        rowTop = drawArmorStatTextureRow(graphics, "РАДИАЦИЯ",
-                armored ? armorPercent(0.0F, stats.radiation()) : "0%", armored ? stats.radiation() : 0.0F,
-                ICON_STAT_RADIATION, COLOR_STAT_RADIATION, left, rowTop, right);
-        drawArmorStatTextureRow(graphics, "ПСИ",
-                armored ? armorPercent(0.0F, stats.psi()) : "0%", armored ? stats.psi() : 0.0F,
-                ICON_STAT_PSI, COLOR_STAT_PSI, left, rowTop, right);
-    }
-
-    private int drawArmorStatIconRow(GuiGraphics graphics, String label, String value,
-                                     float ratio, ResourceLocation icon, int color,
-                                     int left, int top, int right) {
-        drawTextureIcon(graphics, icon, 32, 32, left + 8, top + 8, 16, 16, 1.0F);
-        return drawArmorStatRowFrame(graphics, label, value, ratio, color,
-                left + 22, top, right);
-    }
-
-    private int drawArmorStatTextureRow(GuiGraphics graphics, String label, String value,
-                                        float ratio, ResourceLocation icon, int color,
-                                        int left, int top, int right) {
-        // Same tinted-quad technique as the HUD contamination rows: the
-        // 32x32 source canvas reads fully into a 16x16 quad.
-        graphics.setColor(
-                ((color >> 16) & 0xFF) / 255.0F,
-                ((color >> 8) & 0xFF) / 255.0F,
-                (color & 0xFF) / 255.0F,
-                1.0F);
-        graphics.blit(icon, left, top, 16, 16,
-                0.0F, 0.0F, 32, 32, 32, 32);
-        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        return drawArmorStatRowFrame(graphics, label, value, ratio, color,
-                left + 22, top, right);
-    }
-
-    private int drawArmorStatRowFrame(GuiGraphics graphics, String label, String value,
-                                      float ratio, int color, int textLeft, int top, int right) {
-        int valueX = right - font.width(value);
-        drawText(graphics, label, textLeft, top + 1, COLOR_MUTED);
-        drawText(graphics, value, valueX, top + 1, COLOR_TEXT);
-        graphics.fill(textLeft, top + 14, right, top + 18, COLOR_CHIP);
-        int filledRight = textLeft
-                + Math.round((right - textLeft) * Math.max(0.0F, Math.min(1.0F, ratio)));
-        if (filledRight > textLeft) {
-            graphics.fill(textLeft, top + 14, filledRight, top + 18, color);
+        if (stats == null) stats = ArmorStats.none();
+        int left = EQUIPMENT_LEFT + 16;
+        int right = EQUIPMENT_RIGHT - 16;
+        ProtectionVisuals.drawIcon(graphics, ProtectionVisuals.SHIELD, left, EQUIPMENT_TOP + 14, 20, 1.0F);
+        drawText(graphics, "ЗАЩИТА ПЕРСОНАЖА", left + 30, EQUIPMENT_TOP + 20, COLOR_TEXT);
+        drawText(graphics, "ФИЗИЧЕСКАЯ ЗАЩИТА", left, EQUIPMENT_TOP + 52, COLOR_MUTED);
+        int top = EQUIPMENT_TOP + 75;
+        for (ProtectionVisuals type : ProtectionVisuals.values()) {
+            if (type == ProtectionVisuals.BIO) {
+                drawText(graphics, "АНОМАЛЬНЫЕ ВОЗДЕЙСТВИЯ", left, top + 8, COLOR_MUTED);
+                top += 33;
+            }
+            float ratio = type.fraction(stats);
+            type.draw(graphics, left + 1, top, 22);
+            int textLeft = left + 40;
+            String value = Math.round(ratio * 100) + "%";
+            int meterRight = right - 38;
+            drawText(graphics, type.label.toUpperCase(java.util.Locale.ROOT), textLeft, top + 3, COLOR_TEXT);
+            drawText(graphics, value, right - font.width(value), top + 8, COLOR_TEXT);
+            graphics.fill(textLeft, top + 20, meterRight, top + 24, COLOR_CHIP);
+            int filled = Math.round((meterRight - textLeft) * Math.max(0, Math.min(1, ratio)));
+            if (filled > 0) graphics.fill(textLeft, top + 20, textLeft + filled, top + 24, type.color);
+            top += 38;
         }
-        return top + ARMOR_STAT_ROW_HEIGHT;
     }
-
-    private static String armorPercent(float base, float total) {
-        String baseText = Math.round(base * 100.0F) + "%";
-        String totalText = Math.round(total * 100.0F) + "%";
-        return Float.compare(base, total) == 0 ? baseText : baseText + " → " + totalText;
-    }
-
     private void drawQuickSlots(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
         drawText(graphics, "АКТИВНЫЕ СЛОТЫ", EQUIPMENT_LEFT + 18, QUICK_SLOT_LABEL_TOP, COLOR_MUTED);
         for (int loadoutSlot = ProjectYWeaponLoadout.QUICK_SLOT_START;
@@ -1098,13 +1033,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                                    int mouseX, int mouseY) {
         int slotCount = menu.getLootSlotCount();
         drawPanel(modern, EQUIPMENT_LEFT, EQUIPMENT_TOP, LOOT_PANEL_RIGHT, EQUIPMENT_BOTTOM);
-        String subtitle = menu.getLootTitle().getString().trim();
-        if (subtitle.length() > 26) {
-            subtitle = subtitle.substring(0, 25) + "…";
-        }
-        if (!subtitle.isEmpty() && !subtitle.equalsIgnoreCase("КОНТЕЙНЕР")) {
-            drawPanelHeader(graphics, EQUIPMENT_LEFT, LOOT_PANEL_RIGHT, EQUIPMENT_TOP, subtitle);
-        }
+        drawLootHeader(graphics, modern);
 
         boolean searching = lootSearchPhase == LootSearchPhase.SEARCHING;
         boolean interactive = lootSearchPhase == LootSearchPhase.DONE;
@@ -1127,6 +1056,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             // Keep an empty grid under the item cards, just like the backpack.
             for (int row = 0; row < lootRows(); row++) {
                 for (int column = 0; column < lootColumns(); column++) {
+                    if (!lootLayout.hasSlotAt(column, row)) continue;
                     int left = lootCellLeft(column);
                     int top = lootCellTop(row);
                     int size = lootCellSize();
@@ -1135,12 +1065,21 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                     }
                     boolean hovered = interactive
                             && isInside(mouseX, mouseY, left, top, left + size, top + size);
-                    roundRect(modern, left, top, left + size, top + size, COLOR_CELL_BORDER, 5.0F);
-                    roundRect(modern, left + 1, top + 1, left + size - 1, top + size - 1,
-                            hovered ? COLOR_CELL_HOVER : COLOR_CELL, 4.0F);
+                    if (hovered) {
+                        roundRect(modern, left, top, left + size, top + size,
+                                COLOR_ACCENT_SOFT, 4.0F);
+                        roundRect(modern, left + 1, top + 1, left + size - 1, top + size - 1,
+                                COLOR_CELL_HOVER, 3.0F);
+                    } else {
+                        drawEmptyCell(modern, left, top, left + size, top + size);
+                    }
                 }
             }
 
+            if (lootLayout.hasOverflow()) {
+                drawText(graphics, "ПЕРЕПОЛНЕНИЕ — ЗАБЕРИТЕ ПРЕДМЕТЫ", lootGridLeft(),
+                        lootCellTop(lootLayout.capacityRows()) + 8, COLOR_ACCENT);
+            }
             if (searching) {
                 drawLootSearchOverlay(graphics, modern, slotCount);
             } else {
@@ -1164,46 +1103,90 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             graphics.fill(trackX, LOOT_TOP, trackX + 2, lootGridBottom(), COLOR_CHIP);
             graphics.fill(trackX, thumbTop, trackX + 2, thumbTop + thumbHeight, COLOR_ACCENT_SOFT);
         }
+    }
 
-        int hintsTop = lootGridBottom() + LOOT_HINT_GAP;
-        if (searching) {
-            drawText(graphics, "СОДЕРЖИМОЕ СТАНЕТ ДОСТУПНО ПОСЛЕ ОБЫСКА",
-                    EQUIPMENT_LEFT + 16, hintsTop + 8, COLOR_DIM);
+    private void drawLootHeader(GuiGraphics graphics, ExtendedGuiGraphics modern) {
+        String subtitle = menu.getLootTitle().getString().trim();
+        // Bodies created before this change can still carry the old prefix.
+        if (subtitle.startsWith("Тело // ")) {
+            subtitle = subtitle.substring("Тело // ".length()).trim();
+        }
+        LootNpcIdentity identity = menu.getLootNpcIdentity();
+        if (identity == null) {
+            subtitle = fitText(subtitle, LOOT_PANEL_RIGHT - EQUIPMENT_LEFT - 32);
+            if (!subtitle.isEmpty() && !subtitle.equalsIgnoreCase("КОНТЕЙНЕР")) {
+                drawPanelHeader(graphics, EQUIPMENT_LEFT, LOOT_PANEL_RIGHT, EQUIPMENT_TOP, subtitle);
+            }
             return;
         }
-        if (lootSearchPhase == LootSearchPhase.REVEALING) {
-            drawText(graphics, "ОСМОТР НАЙДЕННОГО…", EQUIPMENT_LEFT + 16,
-                    hintsTop + 8, COLOR_DIM);
-            return;
+
+        int emblemLeft = EQUIPMENT_LEFT + 16;
+        // No personal nickname line any more: the emblem, faction and rank form
+        // one vertically centred identity row.
+        int rowCenter = EQUIPMENT_TOP + 30;
+        int emblemTop = rowCenter - 16;
+        roundRect(modern, emblemLeft, emblemTop, emblemLeft + 32, emblemTop + 32,
+                COLOR_ACCENT_SOFT, 4.0F);
+        roundRect(modern, emblemLeft + 1, emblemTop + 1, emblemLeft + 31, emblemTop + 31,
+                COLOR_CHIP, 3.0F);
+        if (identity.faction() == Faction.NONE) {
+            drawText(graphics, "?", emblemLeft + (32 - font.width("?")) / 2,
+                    emblemTop + 12, COLOR_MUTED);
+        } else {
+            FactionHudGlyphs.draw(modern, identity.faction(), emblemLeft + 6, emblemTop + 6,
+                    COLOR_ACCENT);
         }
 
-        int hintX = drawKeyChip(graphics, modern, "ЛКМ", "ВЗЯТЬ",
-                EQUIPMENT_LEFT + 16, hintsTop);
-        drawKeyChip(graphics, modern, "SHIFT+ЛКМ", "ЗАБРАТЬ", hintX + 14, hintsTop);
-        drawText(graphics, "Перенесите добычу в рюкзак перед выходом",
-                EQUIPMENT_LEFT + 16, hintsTop + 17, COLOR_DIM);
+        int textLeft = emblemLeft + 40;
+        String faction = identity.faction() == Faction.STALKER ? "ОДИНОЧКИ"
+                : identity.faction() == Faction.NONE ? "НЕИЗВЕСТНО"
+                : identity.faction().title().toUpperCase(java.util.Locale.ROOT);
+        float rankScale = 0.78F;
+        String rank = "РАНГ: " + (identity.rankTitle().isEmpty() ? "—"
+                : identity.rankTitle().toUpperCase(java.util.Locale.ROOT));
+        int rankRight = LOOT_PANEL_RIGHT - 16;
+        int rankWidth = (int) Math.ceil(font.width(rank) * rankScale) + 26;
+        int rankLeft = rankRight - rankWidth;
+        int rankTop = rowCenter - 9;
+        roundRect(modern, rankLeft, rankTop, rankRight, rankTop + 18, COLOR_ACCENT_SOFT, 3.0F);
+        roundRect(modern, rankLeft + 1, rankTop + 1, rankRight - 1, rankTop + 17, COLOR_CHIP, 2.0F);
+        int chevrons = identity.rankTier();
+        for (int index = 0; index < chevrons; index++) {
+            float y = rankTop + 9 - (chevrons - 1) * 1.5F + index * 3;
+            FieldHudArt.line(modern, rankLeft + 6, y - 2, rankLeft + 10, y,
+                    1.0F, COLOR_ACCENT);
+            FieldHudArt.line(modern, rankLeft + 10, y, rankLeft + 14, y - 2,
+                    1.0F, COLOR_ACCENT);
+        }
+        drawScaledLootText(graphics, rank, rankLeft + 20, rankTop + 6, rankScale, COLOR_MUTED);
+
+        int factionWidth = (int) Math.floor((rankLeft - textLeft - 12) / 0.9F);
+        drawScaledLootText(graphics, fitText(faction, factionWidth), textLeft,
+                rowCenter - 4, 0.9F, COLOR_ACCENT);
+    }
+
+    private void drawScaledLootText(GuiGraphics graphics, String text, int x, int y,
+                                    float scale, int color) {
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().translate(x, y, 0);
+            graphics.pose().scale(scale, scale, 1);
+            drawText(graphics, text, 0, 0, color);
+        } finally {
+            graphics.pose().popPose();
+        }
     }
 
     /** Scanning overlay shown while the search animation runs. */
     private void drawLootSearchOverlay(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                        int slotCount) {
         float time = lootSearchTicks + animPartialTick;
-        int left = lootGridLeft();
-        int right = left + lootGridWidth();
         int top = LOOT_TOP;
         int bottom = Math.max(LOOT_TOP + lootCellSize(), lootGridBottom());
 
-        // A scan line sweeps the grid while the cell probe runs front to
-        // back: empty cells flash faintly, loot cells flare bright and stay
-        // marked until the inspection ends.
-        float sweep = (time % 22.0F) / 22.0F;
-        float bounce = sweep < 0.5F ? sweep * 2.0F : 2.0F - sweep * 2.0F;
-        int scanY = (int) (top + (bottom - top) * bounce);
-        graphics.fill(left, scanY - 6, right, scanY + 6, 0x22FFB347);
-        graphics.fill(left, scanY - 2, right, scanY + 2, 0x66FFB347);
-        graphics.fill(left, scanY, right, scanY + 1, COLOR_ACCENT);
-
+        // Search progress is shown by the header meter and individual cells.
         for (int detectedSlot : lootDetectedSlots) {
+            if (!lootLayout.slots().get(detectedSlot).visible()) continue;
             int[] rect = lootSlotRect(detectedSlot);
             roundRect(modern, rect[0] + 1, rect[1] + 1, rect[2] - 1, rect[3] - 1,
                     0x30FFB347, 4.0F);
@@ -1212,11 +1195,13 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             float progress = Math.min(1.0F, time / Math.max(1, lootSearchDuration));
             int pulseSlot = Math.min(slotCount - 1, (int) (progress * slotCount));
             boolean pulseLoot = !stackAt(menu.getLootSlotStart() + pulseSlot).isEmpty();
-            int[] rect = lootSlotRect(pulseSlot);
-            roundRect(modern, rect[0] + 1, rect[1] + 1, rect[2] - 1, rect[3] - 1,
-                    pulseLoot ? 0x77FFB347 : 0x38FFB347, 4.0F);
-            if (pulseLoot) {
-                roundRect(modern, rect[0], rect[1], rect[2], rect[3], 0xB8FFB347, 5.0F);
+            if (lootLayout.slots().get(pulseSlot).visible()) {
+                int[] rect = lootSlotRect(pulseSlot);
+                roundRect(modern, rect[0] + 1, rect[1] + 1, rect[2] - 1, rect[3] - 1,
+                        pulseLoot ? 0x77FFB347 : 0x38FFB347, 4.0F);
+                if (pulseLoot) {
+                    roundRect(modern, rect[0], rect[1], rect[2], rect[3], 0xB8FFB347, 5.0F);
+                }
             }
         }
 
@@ -1251,10 +1236,10 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 + back * Math.pow(pop - 1.0D, 2);
         float scale = (float) (0.5D + 0.5D * eased);
 
-        roundRect(modern, left + 2, top + 4, right - 2, bottom,
-                COLOR_SHELL_SHADOW, 4.0F);
-        roundRect(modern, left + 2, top + 2, right - 2, bottom - 2,
-                hovered ? 0xFF4A3A22 : COLOR_ITEM_CARD, 4.0F);
+        roundRect(modern, left, top, right, bottom,
+                hovered ? COLOR_ACCENT : COLOR_PANEL_BORDER, 4.0F);
+        roundRect(modern, left + 1, top + 1, right - 1, bottom - 1,
+                hovered ? COLOR_CELL_HOVER : COLOR_ITEM_CARD, 3.0F);
         if (pop < 1.0F) {
             int flash = (int) (0x88 * (1.0F - pop));
             roundRect(modern, left + 1, top + 1, right - 1, bottom - 1,
@@ -1268,23 +1253,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int panelLeft = backpackPanelLeft();
         int cell = gridCellSize();
         drawPanel(modern, panelLeft, GRID_PANEL_TOP, GRID_PANEL_RIGHT, GRID_PANEL_BOTTOM);
-        drawPanelHeader(graphics, panelLeft, GRID_PANEL_RIGHT, GRID_PANEL_TOP, "РЮКЗАК");
-
-        int occupied = occupiedCellCount();
-        int total = GRID_COLUMNS * GRID_ROWS;
-        String counter = occupied + " / " + total + " КЛЕТОК";
-        int counterX = GRID_PANEL_RIGHT - 16 - font.width(counter);
-        drawText(graphics, counter, counterX, GRID_PANEL_TOP + 13, COLOR_MUTED);
-        int barWidth = 96;
-        int barRight = counterX - 12;
-        roundRect(modern, barRight - barWidth, GRID_PANEL_TOP + 15, barRight,
-                GRID_PANEL_TOP + 21, COLOR_CELL_BORDER, 3.0F);
-        int fill = (int) ((long) (barWidth - 2) * occupied / total);
-        if (fill > 0) {
-            roundRect(modern, barRight - barWidth + 1, GRID_PANEL_TOP + 16,
-                    barRight - barWidth + 1 + fill, GRID_PANEL_TOP + 20,
-                    occupied == total ? COLOR_DANGER : COLOR_ACCENT, 2.0F);
-        }
+        drawPanelHeader(graphics, panelLeft, GRID_PANEL_RIGHT, GRID_PANEL_TOP, GRID_TITLE);
 
         drawFilters(graphics, modern, mouseX, mouseY);
         drawSortButton(graphics, modern, mouseX, mouseY);
@@ -1341,9 +1310,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             long matches = entries.stream().filter(entry -> backpackFilter.matches(entry.stack())).count();
             drawText(graphics, backpackFilter.label + " · НАЙДЕНО: " + matches,
                     gridLeft(), gridBottom() + 16, COLOR_MUTED);
-        } else if (menu.hasLootContainer()) {
-            drawKeyChip(graphics, modern, "SHIFT+ЛКМ", "В КОНТЕЙНЕР",
-                    gridLeft(), gridBottom() + 16);
         }
     }
 
@@ -1431,34 +1397,38 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     /** Balance shares the header with the title; the second row is reserved for actions. */
     private void drawBalance(GuiGraphics graphics) {
         String money = formatRoubles(menu.getRoubles()) + " ₽";
-        String label = "СЧЁТ";
-        int moneyX = backpackPanelLeft() + 84;
+        String label = "БАЛАНС";
+        int moneyX = backpackPanelLeft() + 16 + font.width(GRID_TITLE) + 24;
         int moneyY = GRID_PANEL_TOP + 13;
         drawText(graphics, label, moneyX, moneyY, COLOR_MUTED);
         drawText(graphics, money, moneyX + font.width(label) + 6, moneyY, COLOR_ACCENT);
     }
 
     /** Shared utility strip below both panels, including loot mode. */
-    private void drawBackpackHints(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
+    private void drawBackpackHints(GuiGraphics graphics, ExtendedGuiGraphics modern) {
         int hintsY = 510;
-        boolean scrollsLoot = menu.hasLootContainer() && isInside(mouseX, mouseY,
-                EQUIPMENT_LEFT, LOOT_TOP, LOOT_PANEL_RIGHT, LOOT_GRID_BOTTOM);
-        String lastKey = heldMenuSlot >= 0 ? "1–9" : "КОЛЕСО";
-        String lastLabel = heldMenuSlot >= 0 ? "В АКТИВНЫЙ СЛОТ"
-                : scrollsLoot ? "ПРОКРУТКА" : "СМЕНА СЛОТА";
-        int totalWidth = keyChipWidth("E", "ЗАКРЫТЬ")
-                + keyChipWidth("ЛКМ", "ВЗЯТЬ / ПЕРЕМЕСТИТЬ")
-                + keyChipWidth("ПКМ", "МЕНЮ / ОТМЕНА")
-                + keyChipWidth(lastKey, lastLabel) + 66;
+        List<String[]> chips = new ArrayList<>();
+        chips.add(new String[]{"E", "ЗАКРЫТЬ"});
+        chips.add(new String[]{"ЛКМ", "ВЗЯТЬ / ПЕРЕМЕСТИТЬ"});
+        chips.add(new String[]{"ПКМ", "МЕНЮ / ОТМЕНА"});
+        if (heldMenuSlot >= 0) {
+            chips.add(new String[]{"1–9", "В АКТИВНЫЙ СЛОТ"});
+        }
+        if (menu.hasLootContainer()) {
+            chips.add(new String[]{"SHIFT+ЛКМ", "В КОНТЕЙНЕР"});
+        }
+        int totalWidth = 22 * (chips.size() - 1);
+        for (String[] chip : chips) {
+            totalWidth += keyChipWidth(chip[0], chip[1]);
+        }
         int startX = (DESIGN_WIDTH - totalWidth) / 2;
-        int hintX = drawKeyChip(graphics, modern, "E", "ЗАКРЫТЬ",
+        int hintX = drawKeyChip(graphics, modern, chips.get(0)[0], chips.get(0)[1],
                 startX, hintsY);
         closeChipRect = new int[]{startX - 6, hintsY - 4, hintX, hintsY + 13};
-        hintX = drawKeyChip(graphics, modern, "ЛКМ", "ВЗЯТЬ / ПЕРЕМЕСТИТЬ",
-                hintX + 22, hintsY) + 22;
-        hintX = drawKeyChip(graphics, modern, "ПКМ", "МЕНЮ / ОТМЕНА",
-                hintX, hintsY) + 22;
-        drawKeyChip(graphics, modern, lastKey, lastLabel, hintX, hintsY);
+        for (int i = 1; i < chips.size(); i++) {
+            hintX = drawKeyChip(graphics, modern, chips.get(i)[0], chips.get(i)[1],
+                    hintX + 22, hintsY);
+        }
     }
 
     private int keyChipWidth(String key, String label) {
@@ -1551,30 +1521,39 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         }
     }
 
-    private void renderFloatingStack(GuiGraphics graphics, int mouseX, int mouseY) {
-        ItemStack floating = heldMenuSlot >= 0 ? stackAt(heldMenuSlot) : menu.getCarried();
+    private void renderFloatingStack(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
+        ItemStack floating = heldMenuSlot >= 0 ? contextStackAt(heldMenuSlot) : menu.getCarried();
         if (!floating.isEmpty()) {
+            InventoryItemSize size = InventoryItemSize.resolve(floating);
+            int cell = gridCellSize();
+            int stride = cell + GRID_GAP;
+            int width = size.width() * stride - GRID_GAP;
+            int height = size.height() * stride - GRID_GAP;
             int x = Math.round((mouseX - originX) / layoutScale);
             int y = Math.round((mouseY - originY) / layoutScale);
-            float scale = 2.0F;
-            int half = Math.round(8.0F * scale);
-            graphics.fill(x - 1, y + 1, x + 19, y + 20, COLOR_SHELL_SHADOW);
-            graphics.fill(x - 2, y - 2, x + 18, y + 18, COLOR_ACCENT_GLOW);
-            GlassItemIcons.withSmoothFiltering(graphics, floating, () -> {
-                graphics.pose().pushPose();
-                graphics.pose().translate(x + 8, y + 8, 0.0F);
-                graphics.pose().scale(scale, scale, 1.0F);
-                graphics.renderItem(floating, -8, -8);
+            // Match the backpack footprint and keep the grabbed cell under
+            // the pointer, just as heldPlacementAt does for the drop preview.
+            int left = x - cell / 2 - (heldMenuSlot >= 0 ? heldCellOffsetX * stride : 0);
+            int top = y - cell / 2 - (heldMenuSlot >= 0 ? heldCellOffsetY * stride : 0);
+            graphics.pose().pushPose();
+            graphics.pose().translate(0.0F, 0.0F, 400.0F);
+            try {
+                roundRect(modern, left + 2, top + 3, left + width + 2, top + height + 3,
+                        COLOR_SHELL_SHADOW, 4.0F);
+                roundRect(modern, left, top, left + width, top + height, COLOR_ACCENT, 4.0F);
+                roundRect(modern, left + 1, top + 1, left + width - 1, top + height - 1,
+                        COLOR_ITEM_CARD, 3.0F);
+                drawGridStack(graphics, modern, floating, left, top, left + width, top + height, 1.0F);
+            } finally {
                 graphics.pose().popPose();
-            });
-            graphics.renderItemDecorations(font, floating, x + half * 2 - 16, y + half * 2 - 16);
+            }
         }
     }
 
     private void drawHeldPlacementPreview(GuiGraphics graphics, int mouseX, int mouseY) {
         int[] placement = heldPlacementAt(mouseX, mouseY);
-        ItemStack held = stackAt(heldMenuSlot);
-        if (placement == null || held.isEmpty()) {
+        ItemStack held = contextStackAt(heldMenuSlot);
+        if (heldMenuSlot >= ProjectYInventoryMenu.ARMOR_SLOT || placement == null || held.isEmpty()) {
             return;
         }
         InventoryItemSize size = InventoryItemSize.resolve(held);
@@ -1613,7 +1592,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         return labelX + font.width(label);
     }
 
-    /** Draws a generated black-background icon while preserving its aspect ratio. */
+    /** Draws a softly filtered equipment icon while preserving its aspect ratio. */
     private void drawTextureIcon(GuiGraphics graphics, ResourceLocation texture,
                                  int textureWidth, int textureHeight,
                                  int centerX, int centerY, int maxWidth, int maxHeight,
@@ -1622,11 +1601,10 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 maxHeight / (float) textureHeight);
         int width = Math.max(1, Math.round(textureWidth * scale));
         int height = Math.max(1, Math.round(textureHeight * scale));
-        graphics.setColor(1.0F, 1.0F, 1.0F, opacity);
-        graphics.blit(texture, centerX - width / 2, centerY - height / 2,
-                width, height, 0.0F, 0.0F,
-                textureWidth, textureHeight, textureWidth, textureHeight);
-        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        SmoothGuiTextures.draw(graphics, texture, opacity, () ->
+                graphics.blit(texture, centerX - width / 2, centerY - height / 2,
+                        width, height, 0.0F, 0.0F,
+                        textureWidth, textureHeight, textureWidth, textureHeight));
     }
 
     private float cellIconScale(int cellSize) {
@@ -1716,6 +1694,41 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         dragStartX = mouseX;
         dragStartY = mouseY;
         ProjectYUiSounds.itemPickup();
+    }
+
+    private void placeHeldItem(double mouseX, double mouseY) {
+        int equipment = equipmentSlotAt(mouseX, mouseY);
+        if (equipment >= 0) {
+            if (equipment != heldMenuSlot) {
+                ModNetworking.sendToServer(new EquipInventoryItemPacket(heldMenuSlot, equipment));
+                ProjectYUiSounds.equipMenuSlot(equipment);
+            }
+            return;
+        }
+        int loot = lootSlotAt(mouseX, mouseY);
+        if (loot >= 0 && lootSearchPhase == LootSearchPhase.DONE
+                && heldMenuSlot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT) {
+            ModNetworking.sendToServer(new TransferInventoryItemPacket(heldMenuSlot, loot));
+            ProjectYUiSounds.itemPlace();
+            return;
+        }
+        int[] cell = gridCellAt(mouseX, mouseY);
+        if (cell == null) return;
+        if (heldMenuSlot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT) {
+            requestGridMove(cell);
+            return;
+        }
+        GridEntry entry = entryAt(mouseX, mouseY);
+        int target = entry == null ? firstEmptyPlayerSlot() : entry.menuSlot();
+        if (target >= 0) {
+            ModNetworking.sendToServer(new EquipInventoryItemPacket(heldMenuSlot, target));
+            if (entry == null) {
+                ModNetworking.sendToServer(new SetInventoryGridPositionPacket(target, cell[0], cell[1]));
+            }
+            ProjectYUiSounds.itemPlace();
+        } else {
+            ProjectYUiSounds.itemDeny();
+        }
     }
 
     private void requestGridMove(int[] hoveredCell) {
@@ -1885,19 +1898,10 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             return -1;
         }
         for (int slot = 0; slot < menu.getLootSlotCount(); slot++) {
+            if (!lootLayout.slots().get(slot).visible()) continue;
             int[] rect = lootSlotRect(slot);
             if (isInside(mouseX, mouseY, rect[0], rect[1], rect[2], rect[3])) {
                 return lootSlotRevealed(slot) ? menu.getLootSlotStart() + slot : -1;
-            }
-        }
-        // Extra blank cells created by larger footprints can accept a stack
-        // through any available backing slot as well.
-        if (lootSearchPhase == LootSearchPhase.DONE) {
-            for (int slot = 0; slot < menu.getLootSlotCount(); slot++) {
-                int menuSlot = menu.getLootSlotStart() + slot;
-                if (stackAt(menuSlot).isEmpty()) {
-                    return menuSlot;
-                }
             }
         }
         return -1;
@@ -1910,31 +1914,18 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     private void updateLootLayout() {
         List<InventoryItemSize> sizes = new ArrayList<>();
-        int minColumns = LOOT_MIN_COLUMNS;
         for (int slot = 0; slot < menu.getLootSlotCount(); slot++) {
             ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
             InventoryItemSize size = stack.isEmpty() ? null : InventoryItemSize.resolve(stack);
             sizes.add(size);
-            if (size != null) {
-                minColumns = Math.max(minColumns, size.width());
-            }
         }
-        int maxColumns = Math.min(LOOT_MAX_COLUMNS,
-                (lootPanelInnerWidth() + GRID_GAP) / (LOOT_MIN_CELL + GRID_GAP));
-        int bestCell = Integer.MIN_VALUE;
-        for (int columns = minColumns; columns <= maxColumns; columns++) {
-            LootGridLayout candidate = LootGridLayout.pack(columns, sizes);
-            int rows = candidate.rows();
-            int cell = Math.min(
-                    (lootPanelInnerWidth() - (columns - 1) * GRID_GAP) / columns,
-                    (LOOT_GRID_BOTTOM - LOOT_TOP - (rows - 1) * GRID_GAP) / rows);
-            cell = Math.min(cell, LOOT_MAX_CELL);
-            if (cell > bestCell) {
-                bestCell = cell;
-                lootLayout = candidate;
-            }
-        }
-        lootCell = Math.max(LOOT_MIN_CELL, Math.min(LOOT_MAX_CELL, bestCell));
+        lootLayout = LootGridLayout.pack(LootGridLayout.COLUMNS, sizes);
+        int columns = lootLayout.columns();
+        int rows = lootLayout.capacityRows();
+        int bestCell = Math.min(
+                (lootPanelInnerWidth() - (columns - 1) * GRID_GAP) / columns,
+                (LOOT_GRID_BOTTOM - LOOT_TOP - (rows - 1) * GRID_GAP) / rows);
+        lootCell = Math.max(LOOT_MIN_CELL, Math.min(GRID_CELL_LOOT, bestCell));
         lootScroll = Math.max(0, Math.min(lootScroll, lootMaxScroll()));
     }
 
@@ -2056,7 +2047,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (collision == null) {
             return true;
         }
-        if (ItemStack.isSameItemSameTags(movingStack, collision.stack())
+        if (RaidLootTracker.compatible(movingStack, collision.stack())
                 && collision.stack().getCount() < collision.stack().getMaxStackSize()) {
             return true;
         }
@@ -2126,14 +2117,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int activeInventorySlot = menu.getWeaponLoadout().getActiveInventorySlot();
         ItemStack active = stackAt(activeInventorySlot);
         return active.isEmpty() ? ItemStack.EMPTY : active;
-    }
-
-    private int occupiedCellCount() {
-        int count = 0;
-        for (GridEntry entry : entries) {
-            count += entry.width() * entry.height();
-        }
-        return count;
     }
 
     private boolean occupiedCell(int column, int row) {

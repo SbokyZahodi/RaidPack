@@ -7,8 +7,18 @@
     "blowout": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/",
     "crows": "Audio Expansion/Selections/Ambient Sounds/gamedata/sounds/ambient/trx/nature/crow/"
   },
-  "processing": "Mono 44100 Hz Vorbis q5, highpass 35 Hz (25 Hz for storm/waves), lowpass per clip, RMS normalization with per-clip linear peak caps (0.65 default, 0.558-0.675 for STRIKE); loop seams crossfade one second; one-shots fade at both ends.",
+  "processing": "Mono 44100 Hz Vorbis q5, highpass/lowpass per clip, RMS normalization with per-clip linear peak caps; storm mixes ambient rumble with a band-limited psi siren, EQ and compression before normalization (RMS target 0.30, peak cap 0.68). Loop seams crossfade one second; one-shots fade at both ends.",
   "strike_originals": [
+    {
+      "file": "blowout_ambient_rumble_01.ogg",
+      "archive_path": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/blowout_ambient_rumble_01.ogg",
+      "sha256": "fa7a23372be9985f29bedd1867a9b97de0073479111204791048e2cea7d16006"
+    },
+    {
+      "file": "psi_storm_siren.ogg",
+      "archive_path": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/psi_storm_siren.ogg",
+      "sha256": "4031d438f3825d60ef950d3ae25d41e5b9fe7db81d94e105f3c4974be7b4fa42"
+    },
     {
       "file": "blowout_rumble.ogg",
       "archive_path": "Audio Expansion/Selections/Weather - Psi Storms/gamedata/sounds/ambient/blowout/blowout_rumble.ogg",
@@ -43,7 +53,7 @@
     {"name": "strike_3", "source": "blowout_boom_03.ogg", "root": "blowout", "start": 0, "duration": 7.48, "lowpass": 9000, "rms": 0.180, "peak": 0.612, "fade_in": 0.008, "fade_out": 0.7},
     {"name": "wave_1", "source": "blowout_wave_02_short.ogg", "root": "blowout", "start": 2, "duration": 6, "highpass": 25, "lowpass": 8500, "rms": 0.216, "peak": 0.675, "fade_in": 0.06, "fade_out": 1.4},
     {"name": "wave_2", "source": "blowout_wave_03_short.ogg", "root": "blowout", "start": 2, "duration": 6, "highpass": 25, "lowpass": 8500, "rms": 0.189, "peak": 0.675, "fade_in": 0.06, "fade_out": 1.4},
-    {"name": "storm", "source": "blowout_rumble.ogg", "root": "blowout", "start": 12, "duration": 32, "highpass": 25, "lowpass": 9000, "rms": 0.198, "peak": 0.558, "loop": true},
+    {"name": "storm", "source": "blowout_ambient_rumble_01.ogg", "root": "blowout", "start": 2, "duration": 30, "highpass": 40, "lowpass": 3500, "layers": [{"source": "psi_storm_siren.ogg", "start": 20, "highpass": 180, "lowpass": 2200, "gain": 0.65}], "filters": "equalizer=f=160:t=q:w=0.8:g=3,equalizer=f=700:t=q:w=0.8:g=3,acompressor=threshold=0.16:ratio=4:attack=10:release=220:makeup=1.5,alimiter=limit=0.24:level=false:attack=5:release=100:latency=true", "rms": 0.30, "peak": 0.68, "loop": true},
     {"name": "outro", "source": "blowout_outro.ogg", "root": "blowout", "start": 0, "duration": 12, "lowpass": 6000, "rms": 0.08, "fade_out": 3.0}
   ]
 }

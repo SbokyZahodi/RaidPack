@@ -1,11 +1,34 @@
 package com.example.examplemod.ai.mutant;
 
-import java.util.HashSet;
-import java.util.Set;
-
 /** Offline tactical scenarios; no Minecraft bootstrap or in-game behaviour claims. */
 public final class MutantCombatRulesTest {
     public static void main(String[] args) {
+        // Regression: a route may end between scheduled moving-target refreshes.
+        for (int remaining = 1; remaining <= 24; remaining++) {
+            require(MutantCombatRules.refreshPath(remaining, 0, true, false, 0, false),
+                    "finished pursuit resumes without waiting for the old refresh timer");
+            require(!MutantCombatRules.refreshPath(remaining, 0, false, false, 16, false),
+                    "moving targets do not replace an active route every tick");
+        }
+        require(MutantCombatRules.refreshPath(0, 0, false, false, 4, false),
+                "an active route refreshes when the target moved two blocks");
+        require(MutantCombatRules.refreshPath(0, 0, false, false, 1, false),
+                "one-block prey movement is enough to update pursuit");
+        require(!MutantCombatRules.refreshPath(0, 0, false, false, 0, false),
+                "an unchanged active route is retained");
+        require(MutantCombatRules.refreshPath(20, 0, false, true, 0, false),
+                "switching from flank to pursuit replaces the route immediately");
+        require(MutantCombatRules.refreshPath(0, 0, false, false, 0, true),
+                "a blocked active route can refresh after its timer expires");
+        for (int retry = 10; retry > 0; retry--) {
+            require(!MutantCombatRules.refreshPath(0, retry, true, false, 16, true),
+                    "unreachable prey does not trigger a failed search every tick");
+            require(!MutantCombatRules.refreshPath(0, retry, true, true, 16, true),
+                    "tactical mode changes respect failed-search backoff");
+        }
+        require(MutantCombatRules.refreshPath(14, 0, true, false, 0, false),
+                "retry expiry resumes an ended path despite the longer refresh timer");
+
         require(!MutantCombatRules.fleshFlees(1, 5, true), "healthy herd holds under fire");
         require(MutantCombatRules.fleshFlees(1, 1, true), "last survivor retreats after herd losses");
         require(MutantCombatRules.fleshFlees(.3F, 6, false), "severe injury overrides herd strength");
@@ -14,21 +37,20 @@ public final class MutantCombatRulesTest {
         require(MutantCombatRules.related("dog", "pseudodog"), "mixed canine pack shares alarms");
         require(!MutantCombatRules.related("dog", "flesh"), "a dog alarm does not recruit unrelated species");
 
-        Set<Double> angles = new HashSet<>();
-        int[] activeTicks = new int[8];
-        boolean staggered = false;
-        for (int slot = 0; slot < 8; slot++) angles.add(MutantCombatRules.flankAngle(slot, 8));
-        require(angles.size() == 8, "eight dogs receive distinct surrounding positions");
-        for (int tick = 0; tick < 80; tick++) {
-            int active = 0;
-            for (int slot = 0; slot < 8; slot++) {
-                if (MutantCombatRules.canineStrikes(tick, slot, 8)) { active++; activeTicks[slot]++; }
-            }
-            if (active > 0 && active < 8) staggered = true;
-            require(MutantCombatRules.canineStrikes(tick, 0, 1), "lone canine attacks without pack waiting");
+        double previousOffset = 0;
+        for (double distance = 0; distance <= 30; distance += .25) {
+            double offset = MutantCombatRules.approachOffset(distance);
+            require(offset >= previousOffset && offset <= 3, "pack approach is bounded and converges as prey gets closer");
+            if (distance <= 3) require(offset == 0, "close prey can be bitten without circling a fixed slot");
+            previousOffset = offset;
         }
-        require(staggered, "dogs alternate attack and surrounding roles");
-        for (int ticks : activeTicks) require(ticks > 0 && ticks < 80, "every pack member participates and recovers");
+        require(MutantCombatRules.inPursuitRange(150 * 150), "a distant hit beyond old 96-block limit retains the attacker");
+        require(!MutantCombatRules.inPursuitRange(193 * 193), "pursuit is still bounded");
+        int memory = MutantCombatRules.threatMemory(0, true);
+        for (int tick = 0; tick < 599; tick++) memory = MutantCombatRules.threatMemory(memory, false);
+        require(memory == 1, "an unseen attacker remains remembered for thirty seconds");
+        require(MutantCombatRules.threatMemory(memory, false) == 0, "unseen threats eventually expire");
+        require(MutantCombatRules.threatMemory(memory, true) == 600, "seeing the threat renews memory");
 
         require(MutantCombatRules.canCharge(12, 0, true), "open level lane allows charge");
         require(!MutantCombatRules.canCharge(12, 0, false), "boar does not charge through unseen obstacle");
@@ -51,7 +73,7 @@ public final class MutantCombatRulesTest {
         require(!MutantSlopeRules.jump(1.0, 0.2, step, 1.6F, true, true), "a one-block ramp is stepped, not jumped");
         require(MutantSlopeRules.jump(0.2, 0.2, step, 1.6F, true, false), "embedding in a solid block still jumps free");
         require(MutantSlopeRules.jump(2.0, 0.2, step, 1.6F, true, true), "a real ledge above step height is still a jump");
-        System.out.println("Mutant combat scenarios passed: herd morale, mixed kin, surrounding slots, staggered attacks, charge conditions and framed slopes.");
+        System.out.println("Mutant combat scenarios passed: continuous pursuit decisions, threat memory/range, converging pack approaches, herd morale, mixed kin, charge conditions and framed slopes.");
     }
 
     private static void require(boolean condition, String message) {

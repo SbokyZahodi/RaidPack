@@ -15,7 +15,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Hinged versions of the existing cases; inventory models remain intact. */
+/** AI clamshell cases with a shared hinge and separate matching inventory icons. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class MedkitVisual {
     private MedkitVisual() {
@@ -31,7 +31,6 @@ public final class MedkitVisual {
             event.register(model(kit + "_body"));
             event.register(model(kit + "_lid"));
         }
-        event.register(model("dressing"));
     }
 
     static void renderCase(ItemStack stack, PoseStack pose, MultiBufferSource buffer, int light, float open) {
@@ -39,18 +38,14 @@ public final class MedkitVisual {
         String kit = id == null ? "medkit" : id.getPath();
         draw(stack, model(kit + "_body"), pose, buffer, light);
         // Hinge is the back upper edge, in centered item-model coordinates.
-        float hingeY = ("army_medkit".equals(kit) ? 13.0F : 12.0F) / 16.0F - 0.5F;
-        float hingeZ = ("sci_medkit".equals(kit) ? 11.5F : 12.0F) / 16.0F - 0.5F;
+        float hingeY = 8.05F / 16.0F - 0.5F;
+        float hingeZ = 12.35F / 16.0F - 0.5F;
         pose.pushPose();
         pose.translate(0.0F, hingeY, hingeZ);
-        pose.mulPose(Axis.XP.rotationDegrees(105.0F * open));
+        pose.mulPose(Axis.XP.rotationDegrees(112.0F * open));
         pose.translate(0.0F, -hingeY, -hingeZ);
         draw(stack, model(kit + "_lid"), pose, buffer, light);
         pose.popPose();
-    }
-
-    static void renderDressing(ItemStack stack, PoseStack pose, MultiBufferSource buffer, int light) {
-        draw(stack, model("dressing"), pose, buffer, light);
     }
 
     private static void draw(ItemStack stack, ResourceLocation model, PoseStack pose,

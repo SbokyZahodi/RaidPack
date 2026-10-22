@@ -1,6 +1,8 @@
 package com.example.examplemod.ai.tactics;
 
 import com.example.examplemod.ai.awareness.CombatAwareness;
+import com.example.examplemod.ai.awareness.CombatPerception;
+import com.example.examplemod.world.StandingSurface;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -8,7 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -16,66 +18,48 @@ import net.minecraft.world.phys.Vec3;
 import java.util.EnumSet;
 
 /**
- * Relocates a fighting operator to peek-cover or a spread flank, then yields
- * so TACZ can shoot. MOVE+LOOK while relocating; idle once the candidate is
- * close enough that {@link CoverSearch} returns null.
+ * Combat movement owns a committed route while the independent fire goal keeps shooting.
  */
 public final class CoverMoveGoal extends Goal {
     private final Mob mob;
-    private CoverSearch.Candidate dest;
+    private final NpcCombatMovement.Route route = new NpcCombatMovement.Route();
+    private LivingEntity engagedTarget;
     private int searchCooldown;
-    private int repath;
+    private int side;
 
     public CoverMoveGoal(Mob mob) {
         this.mob = mob;
-        setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        setFlags(EnumSet.of(Flag.MOVE));
     }
 
     @Override
     public boolean canUse() {
         LivingEntity target = mob.getTarget();
         if (target == null || !target.isAlive() || !(mob.level() instanceof ServerLevel)) {
-            dest = null;
             return false;
         }
-        // Yield to TACZ's own fire goal while the target is visible: cover is
-        // only for repositioning when the enemy cannot be engaged from here.
-        if (mob.getSensing().hasLineOfSight(target)) {
-            dest = null;
-            return false;
-        }
-        if (searchCooldown > 0) {
-            searchCooldown--;
-            return dest != null && farEnough(dest);
-        }
-        searchCooldown = 20;
-        dest = CoverSearch.find(query(target), world());
-        return dest != null && farEnough(dest);
+        return true;
     }
 
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = mob.getTarget();
-        if (target == null || !target.isAlive() || dest == null
-                || mob.getSensing().hasLineOfSight(target)) {
-            return false;
-        }
-        double dx = dest.x() - mob.getX();
-        double dz = dest.z() - mob.getZ();
-        return dx * dx + dz * dz > 1.8 * 1.8;
+        return target != null && target.isAlive() && mob.level() instanceof ServerLevel;
     }
 
     @Override
     public void start() {
-        repath = 0;
-        if (dest != null) {
-            mob.getNavigation().moveTo(dest.x(), dest.y(), dest.z(), 1.15);
-        }
+        searchCooldown = 0;
+        side = mob.getRandom().nextBoolean() ? 1 : -1;
+        engagedTarget = mob.getTarget();
+        route.clear();
+        mob.getNavigation().stop();
     }
 
     @Override
     public void stop() {
-        dest = null;
+        engagedTarget = null;
+        route.clear();
         mob.getNavigation().stop();
     }
 
@@ -87,21 +71,68 @@ public final class CoverMoveGoal extends Goal {
     @Override
     public void tick() {
         LivingEntity target = mob.getTarget();
-        if (target != null) {
-            mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if (target == null || !target.isAlive()) return;
+        if (engagedTarget != target) {
+            engagedTarget = target;
+            route.clear();
+            mob.getNavigation().stop();
+            searchCooldown = 0;
         }
-        if (dest == null) {
-            return;
+        boolean wasMoving = route.active();
+        if (route.follow(mob.getX(), mob.getZ(), !mob.getNavigation().isDone())) return;
+        if (wasMoving) {
+            // Do not cancel a detour every time the enemy becomes visible again.
+            // Only arrival, an expired manoeuvre or actual lack of progress ends it.
+            mob.getNavigation().stop();
+            if (route.stalled() || mob.getRandom().nextInt(3) == 0) side = -side;
+            searchCooldown = 0;
         }
-        if (repath++ % 10 == 0) {
-            mob.getNavigation().moveTo(dest.x(), dest.y(), dest.z(), 1.15);
+        if (--searchCooldown > 0) return;
+        searchCooldown = 8;
+        boolean visible = CombatPerception.visible(mob, target);
+        if (!visible) {
+            CoverSearch.Candidate cover = CoverSearch.find(query(target), world());
+            if (cover != null && walkTo(cover.x(), cover.y(), cover.z(), true)) return;
         }
+        int salt = Long.hashCode(mob.getUUID().getLeastSignificantBits());
+        double preferred = NpcCombatTiming.preferredRange(mob.getHealth() / mob.getMaxHealth(), salt);
+        for (NpcCombatMovement.Point point : NpcCombatMovement.candidates(mob.getX(), mob.getZ(),
+                target.getX(), target.getZ(), preferred, visible, side, salt)) {
+            if (walkTo(point.x(), mob.getY(), point.z(), true)) return;
+        }
+        // Narrow passages or distant enemies may only have a partial pursuit path.
+        // Follow a useful segment instead of leaving the NPC waiting for a perfect route.
+        walkTo(target.getX(), target.getY(), target.getZ(), false);
     }
 
-    private boolean farEnough(CoverSearch.Candidate candidate) {
-        double dx = candidate.x() - mob.getX();
-        double dz = candidate.z() - mob.getZ();
-        return dx * dx + dz * dz > CoverSearch.START_DISTANCE * CoverSearch.START_DISTANCE;
+    private boolean walkTo(double x, double y, double z, boolean requireArrival) {
+        ServerLevel level = (ServerLevel) mob.level();
+        if (!requireArrival) {
+            double dx = x - mob.getX(), dz = z - mob.getZ();
+            double distance = Math.hypot(dx, dz);
+            if (distance > 16) {
+                x = mob.getX() + dx * 16 / distance;
+                z = mob.getZ() + dz * 16 / distance;
+                y = mob.getY();
+            }
+        }
+        if (!level.hasChunkAt(BlockPos.containing(x, y, z))) return false;
+        var ground = StandingSurface.find(level, x, y, z, mob.getBbWidth(), mob.getBbHeight()).position();
+        if (ground == null || Math.abs(ground.y() - y) > 2) return false;
+        BlockPos feet = BlockPos.containing(ground.x(), ground.y(), ground.z());
+        if (CombatAwareness.isRestricted(feet)) return false;
+        Path path = mob.getNavigation().createPath(feet, 0);
+        if (path == null || path.isDone() || path.getEndNode() == null
+                || (requireArrival && !path.canReach())
+                || mob.position().distanceToSqr(path.getEndNode().asVec3()) < 1) return false;
+        for (int i = 0; i < path.getNodeCount(); i++) {
+            BlockPos step = path.getNode(i).asBlockPos();
+            if (!level.hasChunkAt(step) || CombatAwareness.isRestricted(step)
+                    || !level.getWorldBorder().isWithinBounds(step)) return false;
+        }
+        if (!mob.getNavigation().moveTo(path, 1.2)) return false;
+        route.start(mob.getX(), mob.getZ());
+        return true;
     }
 
     private CoverSearch.Query query(LivingEntity target) {
@@ -114,14 +145,16 @@ public final class CoverMoveGoal extends Goal {
     }
 
     private CoverSearch.World world() {
-        return new LevelWorld((ServerLevel) mob.level());
+        return new LevelWorld(mob);
     }
 
     static final class LevelWorld implements CoverSearch.World {
         private final ServerLevel level;
+        private final Mob mob;
 
-        LevelWorld(ServerLevel level) {
-            this.level = level;
+        LevelWorld(Mob mob) {
+            this.mob = mob;
+            this.level = (ServerLevel) mob.level();
         }
 
         @Override
@@ -129,7 +162,11 @@ public final class CoverMoveGoal extends Goal {
             if (!level.hasChunk(x >> 4, z >> 4)) {
                 return Integer.MIN_VALUE;
             }
-            return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            // A heightmap points at the roof, not the floor on which the NPC is fighting.
+            var ground = StandingSurface.find(level, x + .5, mob.getY(), z + .5,
+                    mob.getBbWidth(), mob.getBbHeight()).position();
+            return ground == null || Math.abs(ground.y() - mob.getY()) > 2
+                    ? Integer.MIN_VALUE : (int) Math.floor(ground.y());
         }
 
         @Override

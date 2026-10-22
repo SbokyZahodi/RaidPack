@@ -13,7 +13,7 @@ import java.util.Locale;
  */
 public enum BlowoutPhase {
     IDLE,
-    /** Subliminal precursor window: audio only, no HUD and no sky grade. */
+    /** Legacy saved phase; the server immediately advances it to WARNING. Keep its id stable. */
     PRESSURE,
     WARNING,
     STRIKE,

@@ -1,13 +1,17 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.armor.ArmorProfile;
 import com.example.examplemod.armor.ArmorStats;
+import com.example.examplemod.compat.tacz.AttachmentHoverStats;
 import com.example.examplemod.content.discovery.RaidIntelData;
+import com.example.examplemod.content.food.EnergyDrinkContent;
 import com.example.examplemod.discovery.RaidIntelRules;
 import com.example.examplemod.medical.CaffeineTabletsItem;
 import com.example.examplemod.medical.MedicalBalance;
 import com.example.examplemod.medical.MedicalItem;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAmmo;
+import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.ChatFormatting;
@@ -33,6 +37,10 @@ public final class GlassHoverCard {
     public static final int AMBER_SOFT = GlassTheme.ACCENT_SOFT;
     public static final int TEAL = GlassTheme.TEAL;
     public static final int TEAL_SOFT = GlassTheme.TEAL_SOFT;
+    /** Positive/consumable effect values: healing, radiation purge, buffs. */
+    public static final int EFFECT_GREEN = GlassTheme.TEAL_BRIGHT;
+    /** Separator between an effect value and its duration. */
+    private static final String SPACER = " • ";
 
     private static final int COLOR_BODY = 0xF0141B1E;
     private static final int COLOR_BORDER = 0x9A485659;
@@ -45,13 +53,22 @@ public final class GlassHoverCard {
     private static final int TITLE_SIZE = 11;
     private static final int TEXT_SIZE = 8;
     private static final int LINE_HEIGHT = 11;
-
+    private static final int PROTECTION_PAD = 9;
+    private static final int PROTECTION_ICON_SIZE = 14;
+    private static final int PROTECTION_VALUE_SIZE = 11;
     public record Row(String label, String value, int valueColor) {
+    }
+
+    /** Suit reduction; contamination rows also show their gameplay protection level. */
+    public record Protection(ProtectionVisuals type, float fraction, int level) {
+        public String percent() {
+            return Math.round(fraction * 100.0F) + "%";
+        }
     }
 
     public record Content(ItemStack icon, String title, String category, String description,
                           List<Row> rows, String footer, int footerColor,
-                          String actionKey, String actionLabel) {
+                          String actionKey, String actionLabel, List<Protection> protections) {
         public Content {
             icon = icon == null || icon.isEmpty() ? ItemStack.EMPTY : icon.copyWithCount(1);
             title = title == null ? "" : title;
@@ -61,6 +78,7 @@ public final class GlassHoverCard {
             footer = footer == null ? "" : footer;
             actionKey = actionKey == null ? "" : actionKey;
             actionLabel = actionLabel == null ? "" : actionLabel;
+            protections = protections == null ? List.of() : List.copyOf(protections);
         }
 
         public Content withLeadingRows(List<Row> extra) {
@@ -71,17 +89,18 @@ public final class GlassHoverCard {
             next.addAll(extra);
             next.addAll(rows);
             return new Content(icon, title, category, description, next, footer, footerColor,
-                    actionKey, actionLabel);
+                    actionKey, actionLabel, protections);
         }
 
         public Content withFooter(String nextFooter, int color) {
             return new Content(icon, title, category, description, rows, nextFooter, color,
-                    actionKey, actionLabel);
+                    actionKey, actionLabel, protections);
         }
 
         public Content withActionHint(String key, String label) {
             return new Content(icon, title, category, description, rows, footer, footerColor,
-                    Component.translatable(key).getString(), Component.translatable(label).getString());
+                    Component.translatable(key).getString(), Component.translatable(label).getString(),
+                    protections);
         }
     }
 
@@ -90,7 +109,7 @@ public final class GlassHoverCard {
 
     public static Content ofItem(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
-            return new Content(ItemStack.EMPTY, "", "", "", List.of(), "", 0, "", "");
+            return new Content(ItemStack.EMPTY, "", "", "", List.of(), "", 0, "", "", List.of());
         }
         List<Row> rows = new ArrayList<>();
         addItemStats(stack, rows);
@@ -98,7 +117,7 @@ public final class GlassHoverCard {
         return new Content(stack, titleOf(stack),
                 category.equals("other") ? ""
                         : Component.translatable("ui.examplemod.hover.category." + category).getString(),
-                descriptionOf(stack, category), rows, "", 0, "", "");
+                descriptionOf(stack, category), rows, "", 0, "", "", armorProtections(stack));
     }
 
     public static String titleOf(ItemStack stack) {
@@ -113,19 +132,21 @@ public final class GlassHoverCard {
         if (stack == null || stack.isEmpty() || rows == null) {
             return;
         }
+        ArmorProfile armor = ArmorProfile.get(ArmorStats.suitIdOf(stack));
+        if (armor != null) {
+            rows.add(row("ui.examplemod.hover.class",
+                    Component.translatable(armor.suitClass().titleKey()).getString(), COLOR_TEXT));
+            rows.add(row("ui.examplemod.hover.gear_rank",
+                    Component.translatable(armor.rank().titleKey()).getString(), AMBER));
+        }
         String caliber = AmmoLabels.of(stack);
         if (!caliber.isBlank()) {
             rows.add(row("ui.examplemod.hover.caliber", caliber, COLOR_TEXT));
         }
-        rows.add(row("ui.examplemod.hover.count",
-                Component.translatable("ui.examplemod.hover.pieces", stack.getCount()).getString(),
-                COLOR_TEXT));
-        addArmorRows(stack, rows);
         addGunRows(stack, rows);
+        AttachmentHoverStats.addRows(stack, rows);
         if (RaidIntelData.hasIntel(stack)) {
-            RaidIntelRules.Status status = RaidIntelRules.status(RaidIntelData.session(stack),
-                    RaidIntelClient.snapshot().session(), RaidIntelData.isRead(stack),
-                    RaidIntelClient.snapshot().found());
+            RaidIntelRules.Status status = RaidIntelClient.status(stack);
             rows.add(row("ui.examplemod.intel.data",
                     Component.translatable("ui.examplemod.intel.stash").getString(), COLOR_TEXT));
             rows.add(row("ui.examplemod.intel.status",
@@ -135,26 +156,73 @@ public final class GlassHoverCard {
                     Component.translatable("ui.examplemod.intel.read_hint").getString(), COLOR_MUTED));
         }
         if (stack.getItem() instanceof CaffeineTabletsItem) {
-            rows.add(row("ui.examplemod.hover.movement_speed", "+20%", COLOR_TEXT));
+            rows.add(row("ui.examplemod.hover.effect.speed", "+20%", EFFECT_GREEN));
             rows.add(row("ui.examplemod.hover.effect_duration",
-                    Component.translatable("ui.examplemod.hover.seconds",
-                            MedicalBalance.CAFFEINE_SPEED_TICKS / 20).getString(), COLOR_TEXT));
+                    seconds(MedicalBalance.CAFFEINE_SPEED_TICKS / 20).getString(), EFFECT_GREEN));
             rows.add(row("ui.examplemod.hover.use_duration",
-                    Component.translatable("ui.examplemod.hover.seconds",
-                            MedicalBalance.CAFFEINE_USE_TICKS / 20).getString(), COLOR_MUTED));
+                    seconds(MedicalBalance.CAFFEINE_USE_TICKS / 20).getString(), COLOR_MUTED));
+        } else if (stack.getItem() instanceof EnergyDrinkContent.EnergyDrinkItem drink) {
+            // Field drink: the cheap everyday alternative to caffeine tablets.
+            rows.add(row("ui.examplemod.hover.effect.speed",
+                    "+" + (EnergyDrinkContent.SPEED_AMPLIFIER + 1) * 20 + "%", EFFECT_GREEN));
+            rows.add(row("ui.examplemod.hover.effect_duration",
+                    seconds(EnergyDrinkContent.SPEED_TICKS / 20).getString(), EFFECT_GREEN));
+            rows.add(row("ui.examplemod.hover.use_duration",
+                    seconds(trimNumber(drink.getUseDuration(stack) / 20.0F)).getString(), COLOR_MUTED));
         } else if (stack.getItem() instanceof MedicalItem medical) {
+            addMedicalEffects(medical, rows);
             rows.add(row("ui.examplemod.hover.use_duration",
-                    Component.translatable("ui.examplemod.hover.seconds",
-                            trimNumber(medical.getUseDuration(stack) / 20.0F)).getString(), COLOR_TEXT));
+                    seconds(trimNumber(medical.getUseDuration(stack) / 20.0F)).getString(), COLOR_MUTED));
         }
     }
 
+    /**
+     * Positive consumable effects as green value rows instead of a grey
+     * prose paragraph. Numbers are read from {@link MedicalBalance}, so the
+     * card always matches the real gameplay values.
+     */
+    private static void addMedicalEffects(MedicalItem medical, List<Row> rows) {
+        if (medical.regenTicks() > 0) {
+            rows.add(row("ui.examplemod.hover.effect.health",
+                    "+" + Math.round(medical.healFraction() * 100.0F) + "%"
+                            + SPACER + seconds(medical.regenTicks() / 20).getString(), EFFECT_GREEN));
+        } else if (medical.healAmount() > 0) {
+            rows.add(row("ui.examplemod.hover.effect.health",
+                    "+" + trimNumber(medical.healAmount()), EFFECT_GREEN));
+        }
+        if (medical.radiationCure() > 0) {
+            rows.add(row("ui.examplemod.hover.effect.radiation",
+                    "−" + medical.radiationCure(), EFFECT_GREEN));
+        }
+        if (medical.regenAmplifier() == 2) {
+            rows.add(row("ui.examplemod.hover.effect.speed",
+                    "+20%" + SPACER + seconds(MedicalBalance.ARMY_MEDKIT_CAFFEINE_TICKS / 20).getString(),
+                    EFFECT_GREEN));
+        }
+        if (medical.regenAmplifier() == 3) {
+            rows.add(row("ui.examplemod.hover.effect.contamination",
+                    "−" + MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND + "/"
+                            + Component.translatable("ui.examplemod.hover.effect.second").getString(),
+                    EFFECT_GREEN));
+        }
+    }
+
+    private static Component seconds(Object value) {
+        return Component.translatable("ui.examplemod.hover.seconds", value);
+    }
+
     private static String categoryOf(ItemStack stack) {
+        if (stack.is(com.example.examplemod.content.ArtefactDetectorContent.OTKLIK.get())) {
+            return "device";
+        }
         if (IAmmo.getIAmmoOrNull(stack) != null) {
             return "ammo";
         }
         if (IGun.getIGunOrNull(stack) != null) {
             return "weapon";
+        }
+        if (IAttachment.getIAttachmentOrNull(stack) != null) {
+            return "attachment";
         }
         if (ArmorStats.get(ArmorStats.suitIdOf(stack)) != null) {
             return "armor";
@@ -169,6 +237,14 @@ public final class GlassHoverCard {
     }
 
     private static String descriptionOf(ItemStack stack, String category) {
+        if (category.equals("attachment")) {
+            return AttachmentHoverStats.descriptionOf(stack);
+        }
+        // Medical effects read as green stat rows; a grey paragraph would
+        // only duplicate them, so the prose description is not shown.
+        if (category.equals("medical")) {
+            return "";
+        }
         String itemKey = stack.getDescriptionId() + ".description";
         if (I18n.exists(itemKey)) {
             return Component.translatable(itemKey).getString();
@@ -198,7 +274,7 @@ public final class GlassHoverCard {
                             int clampLeft, int clampTop, int clampRight, int clampBottom,
                             int accent, int accentSoft) {
         if (content == null || (content.title().isBlank() && content.rows().isEmpty()
-                && content.footer().isEmpty())) {
+                && content.protections().isEmpty() && content.footer().isEmpty())) {
             return;
         }
         int availableWidth = clampRight - clampLeft - 16;
@@ -232,6 +308,7 @@ public final class GlassHoverCard {
             rows.add(new WrappedRow(row, labels, values,
                     Math.max(1, Math.max(labels.size(), values.size())) * LINE_HEIGHT + 6));
         }
+        ProtectionLayout protectionLayout = protectionLayout(font, content.protections(), innerWidth);
         List<String> footerLines = wrapText(font, content.footer(), innerWidth, 7);
         boolean hasAction = !content.actionKey().isBlank() && !content.actionLabel().isBlank();
         int keyWidth = hasAction ? textWidth(font, content.actionKey(), 7) + 10 : 0;
@@ -241,6 +318,7 @@ public final class GlassHoverCard {
         boolean hasFooter = !footerLines.isEmpty() || hasAction;
         int height = PAD_Y * 2 + headerHeight + (hasRows ? 13 : 0)
                 + rows.stream().mapToInt(WrappedRow::height).sum()
+                + (protectionLayout == null ? 0 : 10 + protectionLayout.height())
                 + (hasFooter ? 12 + footerLines.size() * LINE_HEIGHT : 0)
                 + (hasAction ? Math.max(15, actionLines.size() * LINE_HEIGHT)
                         + (footerLines.isEmpty() ? 0 : 6) : 0);
@@ -295,6 +373,12 @@ public final class GlassHoverCard {
                 }
                 y += row.height();
             }
+            if (protectionLayout != null) {
+                y += 10;
+                drawProtectionSection(graphics, modern, font, protectionLayout,
+                        textLeft, y, innerWidth, accent);
+                y += protectionLayout.height();
+            }
             if (hasFooter) {
                 y += 12;
                 y = drawLines(graphics, font, footerLines, textLeft, y,
@@ -318,6 +402,66 @@ public final class GlassHoverCard {
     private record WrappedRow(Row row, List<String> labels, List<String> values, int height) {
     }
 
+    private record WrappedProtection(Protection protection, List<String> labels, int height) {
+    }
+
+    private record ProtectionLayout(List<WrappedProtection> rows, int valueWidth, int height) {
+    }
+
+    private static ProtectionLayout protectionLayout(Font font, List<Protection> protections, int width) {
+        if (protections.isEmpty()) {
+            return null;
+        }
+        int contentWidth = width - PROTECTION_PAD * 2;
+        int valueWidth = protections.stream().mapToInt(protection ->
+                textWidth(font, protection.percent(), PROTECTION_VALUE_SIZE)).max().orElse(0);
+        int labelWidth = contentWidth - PROTECTION_ICON_SIZE - 9 - valueWidth - 14;
+        List<WrappedProtection> rows = new ArrayList<>();
+        for (Protection protection : protections) {
+            List<String> labels = wrapText(font,
+                    protection.type().label, labelWidth, TEXT_SIZE);
+            rows.add(new WrappedProtection(protection, labels,
+                    Math.max(26, labels.size() * LINE_HEIGHT + 9)
+                            + (protection.type() == ProtectionVisuals.BULLET
+                            || protection.type() == ProtectionVisuals.BIO ? 22 : 0)));
+        }
+        int height = PROTECTION_PAD * 2 + rows.stream().mapToInt(WrappedProtection::height).sum();
+        return new ProtectionLayout(rows, valueWidth, height);
+    }
+    private static void drawProtectionSection(GuiGraphics graphics, ExtendedGuiGraphics modern, Font font,
+                                               ProtectionLayout layout, int left, int top, int width,
+                                               int accent) {
+        GlassTheme.fillRoundRect(modern, left - 1, top - 1, left + width + 1,
+                top + layout.height() + 1, 0x70414B4D, 4.0F);
+        GlassTheme.fillRoundRect(modern, left, top, left + width, top + layout.height(),
+                0xC4182023, 3.0F);
+        int contentLeft = left + PROTECTION_PAD;
+        int contentRight = left + width - PROTECTION_PAD;
+        int labelLeft = contentLeft + PROTECTION_ICON_SIZE + 9;
+        int meterRight = contentRight - layout.valueWidth() - 14;
+        int y = top + PROTECTION_PAD;
+        for (WrappedProtection row : layout.rows()) {
+            int rowTop = y;
+            ProtectionVisuals type = row.protection().type();
+            if (type == ProtectionVisuals.BULLET || type == ProtectionVisuals.BIO) {
+                drawText(graphics, font, type == ProtectionVisuals.BULLET
+                        ? "ФИЗИЧЕСКАЯ ЗАЩИТА" : "АНОМАЛЬНЫЕ ВОЗДЕЙСТВИЯ",
+                        contentLeft, y + 2, COLOR_MUTED, 7);
+                y += 22;
+            }
+            type.draw(graphics, contentLeft, y + 1, PROTECTION_ICON_SIZE);
+            int meterTop = drawLines(graphics, font, row.labels(), labelLeft, y,
+                    COLOR_TEXT, TEXT_SIZE, LINE_HEIGHT) + 1;
+            FieldHudArt.meter(modern, labelLeft, meterTop, meterRight - labelLeft, 4,
+                    row.protection().fraction(), type.color);
+            String value = row.protection().percent();
+            drawText(graphics, font, value,
+                    contentRight - textWidth(font, value, PROTECTION_VALUE_SIZE), y + 2,
+                    COLOR_TEXT, PROTECTION_VALUE_SIZE);
+            y = rowTop + row.height();
+        }
+    }
+
     private static int drawLines(GuiGraphics graphics, Font font, List<String> lines,
                                  int x, int y, int color, int size, int lineHeight) {
         for (String line : lines) {
@@ -327,23 +471,19 @@ public final class GlassHoverCard {
         return y;
     }
 
-    private static void addArmorRows(ItemStack stack, List<Row> rows) {
+    private static List<Protection> armorProtections(ItemStack stack) {
         ArmorStats stats = ArmorStats.get(ArmorStats.suitIdOf(stack));
         if (stats == null) {
-            return;
+            return List.of();
         }
-        rows.add(row("ui.examplemod.hover.defense",
-                stats.defense() + " / " + String.format(Locale.ROOT, "%.1f", stats.toughness()),
-                COLOR_TEXT));
-        rows.add(row("ui.examplemod.hover.bullets",
-                "−" + Math.round(stats.bullet() * 100.0F) + "%", COLOR_TEXT));
-        rows.add(row("ui.examplemod.hover.mutants",
-                "−" + Math.round(stats.mutant() * 100.0F) + "%", COLOR_TEXT));
-        rows.add(row("ui.examplemod.hover.infection",
-                Component.translatable("ui.examplemod.hover.infection_value",
-                        Math.round(stats.bio() * 100.0F), Math.round(stats.thermal() * 100.0F),
-                        Math.round(stats.radiation() * 100.0F), Math.round(stats.psi() * 100.0F))
-                        .getString(), COLOR_MUTED));
+        List<Protection> protections = new ArrayList<>();
+        for (ProtectionVisuals type : ProtectionVisuals.values()) {
+            float fraction = type.fraction(stats);
+            boolean channel = type != ProtectionVisuals.BULLET && type != ProtectionVisuals.RUPTURE
+                    && type != ProtectionVisuals.ELECTRIC;
+            protections.add(new Protection(type, fraction, channel ? ArmorStats.protectionLevel(fraction) : -1));
+        }
+        return List.copyOf(protections);
     }
 
     private static void addGunRows(ItemStack stack, List<Row> rows) {

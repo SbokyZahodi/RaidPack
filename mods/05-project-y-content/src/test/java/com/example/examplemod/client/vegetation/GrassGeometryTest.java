@@ -61,6 +61,7 @@ public final class GrassGeometryTest {
         GrassBuildTest.run();
         GrassGeometryReferenceTest.run();
         GrassBladeMeshTest.run();
+        GrassVertexBatchTest.run();
         GrassVerticalRangeTest.run();
         cameraProjectionRegression();
         normalMatrixRegression();

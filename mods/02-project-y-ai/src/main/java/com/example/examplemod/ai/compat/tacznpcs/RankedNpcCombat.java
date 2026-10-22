@@ -3,6 +3,7 @@ package com.example.examplemod.ai.compat.tacznpcs;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.SquadRank;
 import com.example.examplemod.ai.tactics.NpcAim;
+import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
 import com.tacz.guns.entity.EntityKineticBullet;
 import mod.cdv.tnpc.data.TemplateDataManager;
 import mod.cdv.tnpc.entity.AutoGunOperator;
@@ -10,14 +11,25 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.LogicalSide;
 
-/** Server-side rank aim error for Project Y operators, including existing saved NPCs. */
+/** Server-side aim and bullet damage balance for Project Y operators, including saved NPCs. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class RankedNpcCombat {
     private static final String RANK_KEY = "project_y_squad_rank";
     private static final String AIM_APPLIED_KEY = "project_y_rank_aim_applied";
+    private static final float BULLET_DAMAGE_MULTIPLIER = 0.48F;
 
     private RankedNpcCombat() {}
+
+    @SubscribeEvent
+    public static void onBulletHit(EntityHurtByGunEvent.Pre event) {
+        if (event.getLogicalSide() != LogicalSide.SERVER
+                || !(event.getAttacker() instanceof AutoGunOperator npc)
+                || rankOf(npc) == null) return;
+        // Scale once before TaCZ applies headshots and splits armor-piercing damage.
+        event.setBaseAmount(event.getBaseAmount() * BULLET_DAMAGE_MULTIPLIER);
+    }
 
     @SubscribeEvent
     public static void onBulletSpawn(EntityJoinLevelEvent event) {
@@ -40,7 +52,8 @@ public final class RankedNpcCombat {
         bullet.getPersistentData().putBoolean(AIM_APPLIED_KEY, true);
     }
 
-    private static SquadRank rankOf(AutoGunOperator npc) {
+    /** Shared by combat and corpse labels: resolve the actual rank without rerolling it. */
+    public static SquadRank rankOf(AutoGunOperator npc) {
         SquadRank saved = SquadRank.parse(npc.getPersistentData().getString(RANK_KEY));
         if (saved != null) return saved;
         if (npc.getTemplate() == null) return null;

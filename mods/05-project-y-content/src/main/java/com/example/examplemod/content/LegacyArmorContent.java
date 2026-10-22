@@ -14,13 +14,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Registration catalog for the 28 wearable OFT Legacy armor suits.
+ * Registration catalog for the 25 wearable OFT Legacy armor suits.
  * Balance numbers live in {@link LegacyArmorBalance} (pure data, unit
  * tested); this class only registers items and feeds the shared
  * {@link ArmorStats} registry.
  */
 public final class LegacyArmorContent {
-    /** The 28 suits, see {@link LegacyArmorBalance} for the balance rationale. */
+    /** The 25 suits, see {@link LegacyArmorBalance} for the balance rationale. */
     public static final List<LegacyArmorDefinition> DEFINITIONS = LegacyArmorBalance.DEFINITIONS;
 
     private static final Map<String, RegistryObject<LegacyArmorItem>> ARMOR_ITEMS = new LinkedHashMap<>();

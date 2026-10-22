@@ -2,6 +2,7 @@ package com.example.examplemod.decor;
 
 import com.example.examplemod.Config;
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.compat.tacz.TaczAttachmentPool;
 import com.example.examplemod.discovery.api.RaidIntelEvent;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.content.TradeLootContent;
@@ -44,9 +45,9 @@ import java.util.Optional;
  *   <li>every raid start fully refills the crates (leftovers are overwritten);</li>
  *   <li>contents depend on the logical crate type ({@link CrateCategory}):
  *   medical boxes hold medicine, weapon boxes hold ammo with very rare guns
- *   and real TaCZ attachments, ammo boxes hold big ammo stacks, toolboxes hold
- *   technical junk, safes hold valuables with a rare-artefact bonus,
- *   supply boxes hold food, backpacks hold a personal mix.</li>
+ *   and common real TaCZ attachments, ammo boxes hold big ammo stacks,
+ *   toolboxes hold technical junk, safes hold valuables with a rare-artefact
+ *   bonus, supply boxes hold food, backpacks hold a personal mix.</li>
  * </ul>
  */
 public final class RaidCrateLoot {
@@ -57,15 +58,14 @@ public final class RaidCrateLoot {
     /** Keep in sync with AgropromRaid.SAFE_ZONE_ID. */
     public static final String SAFE_ZONE_ID = "safe_zone";
 
-    /** Medicine chance for generic crates: bandage 60%, medkit 25%, army 12%, sci 3%. */
-    private static final double MEDS_CHANCE = 0.15D;
-    private static final double MEDS_BANDAGE = 0.55D;
-    private static final double MEDS_COCKTAIL = 0.75D;
-    private static final double MEDS_MEDKIT = 0.88D;
-    private static final double MEDS_ARMY = 0.97D;
+    /** Medicine chance for generic crates: cocktail 45%, medkit 30%, army 20%, sci 5%. */
+    private static final double MEDS_CHANCE = 0.08D;
+    private static final double MEDS_COCKTAIL = 0.45D;
+    private static final double MEDS_MEDKIT = 0.75D;
+    private static final double MEDS_ARMY = 0.95D;
 
     /** Random TaCZ ammo chance for generic crates (10-36 rounds). */
-    private static final double AMMO_CHANCE = 0.15D;
+    private static final double AMMO_CHANCE = 0.08D;
     private static final int AMMO_MIN = 10;
     private static final int AMMO_MAX = 36;
 
@@ -75,17 +75,22 @@ public final class RaidCrateLoot {
     /** Generic food bonus chance. */
     private static final double GENERIC_FOOD_CHANCE = 0.15D;
 
-    /** Medical crates: 1-2 medicine guaranteed, junk/food as small bonuses. */
-    private static final double MEDICAL_SECOND_CHANCE = 0.60D;
+    /** Medical crates: 1-2 medicine, junk/food as small bonuses. */
+    private static final double MEDICAL_SECOND_CHANCE = 0.35D;
     private static final double MEDICAL_JUNK_CHANCE = 0.15D;
     private static final double MEDICAL_FOOD_CHANCE = 0.10D;
 
-    /** Weapon crates: 1-2 ammo guaranteed, guns and attachments very rare. */
-    private static final double WEAPON_SECOND_AMMO_CHANCE = 0.50D;
+    /**
+     * Weapon crates: 1-2 ammo guaranteed, guns very rare, attachments are the
+     * main find. A weapon cabinet full of optics and grips is the expected
+     * haul, so the first attachment drops in 30% of weapon crates and a second
+     * one in 12% of those crates.
+     */
+    private static final double WEAPON_SECOND_AMMO_CHANCE = 0.25D;
     private static final double WEAPON_GUN_CHANCE = 0.06D;
-    private static final double WEAPON_ATTACHMENT_CHANCE = 0.06D;
+    private static final double WEAPON_ATTACHMENT_CHANCE = 0.30D;
+    private static final double WEAPON_SECOND_ATTACHMENT_CHANCE = 0.12D;
     private static final double WEAPON_JUNK_CHANCE = 0.20D;
-    private static final double WEAPON_BANDAGE_CHANCE = 0.05D;
 
     /** Ammo crates: 2-3 big ammo stacks guaranteed, rare gun bonus. */
     private static final int AMMO_CRATE_MIN = 25;
@@ -96,6 +101,9 @@ public final class RaidCrateLoot {
     /** Tool crates: technical junk only. */
     private static final double TOOL_SECOND_CHANCE = 0.70D;
     private static final double TOOL_THIRD_CHANCE = 0.25D;
+
+    /** One independent 1-in-200 roll per tool/weapon crate or safe refill. */
+    private static final double MODIFICATION_KIT_CHANCE = 0.005D;
 
     /** Safes: valuables, PDA and a rare-artefact bonus. No ammo, meds or cash. */
     private static final double SAFE_VALUABLE_CHANCE = 0.80D;
@@ -111,7 +119,7 @@ public final class RaidCrateLoot {
     private static final double PERSONAL_FOOD_CHANCE = 0.45D;
     private static final double PERSONAL_JUNK_CHANCE = 0.50D;
     private static final double PERSONAL_PDA_CHANCE = 0.04D;
-    private static final double PERSONAL_MEDS_CHANCE = 0.10D;
+    private static final double PERSONAL_MEDS_CHANCE = 0.05D;
 
     /**
      * Common calibres for crates: no gun context like in
@@ -133,24 +141,16 @@ public final class RaidCrateLoot {
             "tacz:ak47", "tacz:sks_tactical", "tacz:m870", "tacz:kar98");
 
     /**
-     * Real TaCZ attachments for the very rare weapon-crate roll: sights,
-     * silencers, grips, a scope, a laser, a mag and a stock. Unknown ids
-     * resolve to empty and are skipped, so pack drift never breaks loot.
+     * Field food for supply and personal crates: id + min/max count.
+     * Only foods that have their own eating animations
+     * ({@code FoodPresentation} in 05-project-y-content); the energy drink is
+     * the Project Y can, not the vanilla milk bucket.
      */
-    private static final List<String> RARE_ATTACHMENT_IDS = List.of(
-            "tacz:sight_t1", "tacz:sight_t2", "tacz:sight_552",
-            "tacz:sight_acro_rifle", "tacz:muzzle_silencer_mirage",
-            "tacz:muzzle_silencer_phantom_s1", "tacz:grip_vertical_military",
-            "tacz:grip_rk6", "tacz:scope_acog_ta31", "tacz:laser_compact",
-            "tacz:extended_mag_1", "tacz:stock_moe");
-
-    /** Vanilla food for supply and personal crates: id + min/max count. */
     private static final List<String[]> FOOD_IDS = List.of(
             new String[]{"minecraft:bread", "1", "3"},
-            new String[]{"minecraft:baked_potato", "1", "3"},
             new String[]{"minecraft:cooked_beef", "1", "2"},
-            new String[]{"minecraft:apple", "1", "3"},
-            new String[]{"minecraft:golden_carrot", "1", "2"});
+            new String[]{"minecraft:golden_carrot", "1", "2"},
+            new String[]{"examplemod:energy_drink", "1", "2"});
 
     private RaidCrateLoot() {
     }
@@ -197,6 +197,9 @@ public final class RaidCrateLoot {
         // выгруженные дозаполнятся при первом открытии.
         int rearmed = 0;
         for (BlockPos pos : storage.storedPositions()) {
+            if (storage.isPlayerPlaced(pos)) {
+                continue;
+            }
             if (safeZone.isPresent() && safeZone.get().contains(dimensionId, pos)) {
                 continue;
             }
@@ -228,6 +231,9 @@ public final class RaidCrateLoot {
                             BlockPos pos = new BlockPos(x, y, z);
                             BlockState state = level.getBlockState(pos);
                             if (!isLootCrate(state.getBlock())) {
+                                continue;
+                            }
+                            if (storage.isPlayerPlaced(pos)) {
                                 continue;
                             }
                             if (safeZone.isPresent() && safeZone.get().contains(dimensionId, pos)) {
@@ -271,7 +277,7 @@ public final class RaidCrateLoot {
             return false;
         }
         DecorCrateStorage storage = DecorCrateStorage.get(level);
-        if (storage.hasHistory(pos) || !storage.isEmptyAt(pos)) {
+        if (storage.isPlayerPlaced(pos) || storage.hasHistory(pos) || !storage.isEmptyAt(pos)) {
             return false;
         }
         ItemStackHandler handler = storage.getOrCreate(pos);
@@ -297,7 +303,7 @@ public final class RaidCrateLoot {
 
     /**
      * Rolls crate contents. The handler must be empty (the caller clears it).
-     * Empty slots stay empty on purpose: loot is scattered across the 27 slots
+     * Empty slots stay empty on purpose: loot is scattered across the available slots
      * instead of being stacked from the first one.
      */
     public static void fill(ItemStackHandler handler, RandomSource random) {
@@ -313,6 +319,12 @@ public final class RaidCrateLoot {
     public static void fill(ItemStackHandler handler, RandomSource random, CrateCategory category) {
         if (category == null) {
             category = CrateCategory.GENERIC;
+        }
+        // Reserve a slot before ordinary loot so a successful rare roll is never lost.
+        if ((category == CrateCategory.TOOL || category == CrateCategory.WEAPON
+                || category == CrateCategory.SAFE) && random.nextDouble() < MODIFICATION_KIT_CHANCE) {
+            placeScatter(handler, new ItemStack(
+                    com.example.examplemod.content.ModificationKitContent.KIT.get()), random);
         }
         switch (category) {
             case MEDICAL -> fillMedical(handler, random);
@@ -361,12 +373,12 @@ public final class RaidCrateLoot {
         }
         if (random.nextDouble() < WEAPON_ATTACHMENT_CHANCE) {
             placeScatter(handler, rollAttachment(random), random);
+            if (random.nextDouble() < WEAPON_SECOND_ATTACHMENT_CHANCE) {
+                placeScatter(handler, rollAttachment(random), random);
+            }
         }
         if (random.nextDouble() < WEAPON_JUNK_CHANCE) {
             placeScatter(handler, TradeLootContent.randomWeaponJunkLoot(random), random);
-        }
-        if (random.nextDouble() < WEAPON_BANDAGE_CHANCE) {
-            placeScatter(handler, new ItemStack(MedicalContent.BANDAGE.get()), random);
         }
         if (isEmpty(handler)) {
             placeScatter(handler, rollAmmo(random, AMMO_MIN, AMMO_MAX), random);
@@ -439,7 +451,7 @@ public final class RaidCrateLoot {
             placeScatter(handler, rollFood(random), random);
         }
         if (random.nextDouble() < PERSONAL_MEDS_CHANCE) {
-            placeScatter(handler, new ItemStack(MedicalContent.BANDAGE.get()), random);
+            placeScatter(handler, rollMeds(random), random);
         }
         if (random.nextDouble() < PERSONAL_PDA_CHANCE) {
             placeScatter(handler, new ItemStack(ExampleMod.LOOT_PDA.get()), random);
@@ -470,9 +482,6 @@ public final class RaidCrateLoot {
 
     private static ItemStack rollMeds(RandomSource random) {
         double roll = random.nextDouble();
-        if (roll < MEDS_BANDAGE) {
-            return new ItemStack(MedicalContent.BANDAGE.get(), 1 + random.nextInt(2));
-        }
         if (roll < MEDS_COCKTAIL) {
             return new ItemStack(MedicalContent.MED_COCKTAIL.get());
         }
@@ -518,9 +527,13 @@ public final class RaidCrateLoot {
         }
     }
 
-    /** Very rare real-attachment roll for weapon crates. Unknown ids are skipped. */
+    /**
+     * Real-attachment roll for weapon crates: any attachment of the running
+     * pack, see {@link TaczAttachmentPool}. Unknown ids are skipped.
+     */
     private static ItemStack rollAttachment(RandomSource random) {
-        String attachmentId = RARE_ATTACHMENT_IDS.get(random.nextInt(RARE_ATTACHMENT_IDS.size()));
+        List<ResourceLocation> ids = TaczAttachmentPool.ids();
+        String attachmentId = ids.get(random.nextInt(ids.size())).toString();
         try {
             ItemStack attachment = AttachmentItemBuilder.create()
                     .setId(new ResourceLocation(attachmentId))
@@ -588,24 +601,35 @@ public final class RaidCrateLoot {
     }
 
     /**
-     * Backpack blocks are always lootable, even when an old
-     * {@code examplemod-common.toml} predates their addition to the default
-     * {@code decorCrateBlocks} list: existing configs are never overwritten
-     * by Forge, so a config-only change would stay invisible there.
+     * Containers added to the default {@code decorCrateBlocks} list after the
+     * first config files were written are always lootable: Forge never
+     * overwrites an existing {@code examplemod-common.toml}, so a config-only
+     * change would stay invisible for returning players. Includes the shelter
+     * backpacks, the fridge, food cabinets, cupboards and the document cabinet.
      */
-    private static final java.util.Set<String> ALWAYS_LOOT_BACKPACKS = java.util.Set.of(
+    private static final java.util.Set<String> ALWAYS_LOOT_CRATES = java.util.Set.of(
             "zcraft_decorations:sfz_dengshanbao",
             "zcraft_decorations:sfz_dengshanbao_2",
             "zcraft_decorations:sfz_heisebeibao",
             "zcraft_decorations:sfz_heisebeibao_2",
-            "zcraft_decorations:sfz_lvsebeibao");
+            "zcraft_decorations:sfz_lvsebeibao",
+            "zcraft_decorations:sfz_bingxiang",
+            "zcraft_decorations:sfz_lengdongcang",
+            "zcraft_decorations:sfz_shipingui",
+            "zcraft_decorations:sfz_daxingshipingui",
+            "zcraft_decorations:sfz_kongshipingui",
+            "zcraft_decorations:sfz_ju_zi",
+            "zcraft_decorations:sfz_kong_ju_zi",
+            "zcraft_decorations:sfz_mu_yi_ju_guan",
+            "zcraft_decorations:sfz_wenjiangui",
+            "zcraft_decorations:sfz_caidanxiang");
 
     public static boolean isLootCrate(Block block) {
         ResourceLocation name = ForgeRegistries.BLOCKS.getKey(block);
         if (name == null) {
             return false;
         }
-        if (ALWAYS_LOOT_BACKPACKS.contains(name.toString())) {
+        if (ALWAYS_LOOT_CRATES.contains(name.toString())) {
             return true;
         }
         if (Config.decorCrateBlocks == null) {

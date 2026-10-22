@@ -2,6 +2,7 @@
 
 uniform vec4 ColorModulator;
 uniform float FlowTime;
+uniform float NightBrightness;
 in vec4 vertexColor;
 in vec2 flowCoord;
 out vec4 fragColor;
@@ -38,5 +39,5 @@ void main() {
     float a = (fil * 0.7 + 0.15) * body;
     // Barely warm white, slightly amber toward the ground.
     vec3 color = mix(vec3(1.0, 0.92, 0.82), vec3(1.0, 0.72, 0.45), (1.0 - y) * 0.55);
-    fragColor = vec4(color, a * vertexColor.a) * ColorModulator;
+    fragColor = vec4(color * NightBrightness, a * vertexColor.a) * ColorModulator;
 }

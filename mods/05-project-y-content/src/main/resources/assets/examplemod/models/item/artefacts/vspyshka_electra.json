@@ -1,0 +1,14 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "examplemod:models/item/artefacts/vspyshka_electra.obj",
+  "textures": {
+    "layer0": "examplemod:models/artefacts/vspyshka_electra__glow",
+    "layer1": "examplemod:models/artefacts/vspyshka_electra__dist_body",
+    "diffuse": "examplemod:models/artefacts/vspyshka_electra__glow",
+    "particle": "examplemod:models/artefacts/vspyshka_electra__glow"
+  }
+}

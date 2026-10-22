@@ -8,7 +8,6 @@ import com.example.examplemod.compat.oculus.OculusGrassCompat;
 import com.example.examplemod.compat.oculus.HysteriaGrassPipeline;
 import com.mojang.logging.LogUtils;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
@@ -51,7 +50,7 @@ import java.util.Set;
 /** Cached blade meshes, animated on the GPU rather than rebuilding terrain on every wind tick. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class NaturalGrassRenderer {
-    private static final int TILE_SIZE = 8;
+    static final int TILE_SIZE = 8;
     private static final int RADIUS = 96;
     private static final Map<TileKey, Tile> TILES = new HashMap<>();
     private static volatile Map<TileKey, GrassVerticalRange> coverage = Map.of();
@@ -61,15 +60,12 @@ public final class NaturalGrassRenderer {
     private static ClientLevel viewLevel;
     private static boolean renderFailed;
     private static GrassVerticalRange verticalRange;
-    private static final BufferBuilder BUILDER = new BufferBuilder(1 << 20);
-    private static final BufferBuilder LIGHT_BUILDER = new BufferBuilder(1 << 18);
     private static final boolean FRAMED_BLOCKS = ModList.get().isLoaded("framedblocks");
     private static final GrassSurface FLAT_GROUND = GrassSurface.flat(1);
     private static final GrassSurface PLANT_GROUND = GrassSurface.flat(0);
     private static GrassWindClock windClock = new GrassWindClock();
     private static double density = GrassDensity.DEFAULT;
     private static final GrassScene SCENE = new GrassScene();
-    private static PendingTile pending;
     private static final List<TileKey> candidates = new ArrayList<>();
     private static final Set<TileKey> desired = new HashSet<>();
     private static final List<Tile> visible = new ArrayList<>();
@@ -78,8 +74,18 @@ public final class NaturalGrassRenderer {
     private static GrassDrawBatch drawBatch;
     private static long scheduledTick = Long.MIN_VALUE;
     private static int scheduledX, scheduledZ;
+    private static GrassTileWorker WORKER;
+    /** Resumable tile for the synchronous fallback (background building disabled). */
+    private static GrassTileWorker.Job pendingJob;
+    private static final Map<TileKey, Long> cooldown = new HashMap<>();
 
     private NaturalGrassRenderer() { }
+
+    private static GrassTileWorker worker() {
+        GrassTileWorker pool = WORKER;
+        if (pool == null) WORKER = pool = new GrassTileWorker();
+        return pool;
+    }
 
     public static void invalidate() { resetRequested = true; GrassPalette.clear(); }
 
@@ -146,6 +152,7 @@ public final class NaturalGrassRenderer {
         candidates.clear();
         desired.clear();
         visible.clear();
+        cooldown.clear();
         scheduledTick = Long.MIN_VALUE;
         Map<TileKey, GrassVerticalRange> previousCoverage = coverage;
         coverage = Map.of();
@@ -160,49 +167,127 @@ public final class NaturalGrassRenderer {
     }
 
     private static void update(Minecraft mc, Vec3 camera) {
-        GrassWorkBudget budget = new GrassWorkBudget(1_500_000, 4096);
+        boolean background = GrassConfig.BACKGROUND.get();
         long tick = mc.level.getGameTime();
         int cx = Math.floorDiv((int) Math.floor(camera.x), TILE_SIZE), cz = Math.floorDiv((int) Math.floor(camera.z), TILE_SIZE);
         // Selection and sorting need only the client tick rate. CPU mesh preparation
-        // continues every frame, including while paused, with a separate budget.
+        // runs on builder threads; the render thread only validates and uploads.
         if (scheduledTick != tick || scheduledX != cx || scheduledZ != cz) {
             schedule(mc, camera, tick, cx, cz);
         }
-        if (pending != null && (!desired.contains(pending.key)
-                || !mc.level.hasChunk(Math.floorDiv(pending.key.x, 2), Math.floorDiv(pending.key.z, 2)))) cancelPending();
+        if (pendingJob != null && pendingJob.cancelled) { worker().finish(pendingJob); pendingJob = null; }
+        worker().prune(mc.level, desired);
+        GrassWorkBudget budget = new GrassWorkBudget(background ? 200_000 : 1_500_000, background ? 256 : 4096);
         int completed = 0;
         while (completed < 2) {
-            if (pending == null) {
-                if (candidates.isEmpty() || !budget.take()) break;
-                TileKey key = candidates.remove(candidates.size() - 1);
-                if (!mc.level.hasChunk(Math.floorDiv(key.x, 2), Math.floorDiv(key.z, 2))) continue;
-                pending = new PendingTile(mc.level, key, detail(key.distanceSquared(camera), TILES.get(key)));
-            }
-            if (!pending.advance(budget)) break;
-            TileKey key = pending.key;
-            Tile previous = TILES.get(key);
-            if (previous != null && previous.fingerprint == pending.fingerprint && previous.lod == pending.lod
-                    && previous.range.equals(pending.range)) {
-                previous.nextCheck = tick + (key.distanceSquared(camera) < 144 ? 10 : 60);
+            if (background) {
+                GrassTileWorker.Done done = worker().poll();
+                if (done == null) break;
+                complete(mc, camera, done, tick);
             } else {
-                // Only a complete mesh replaces the old one. GL upload remains an
-                // indivisible driver call and is not covered by the cooperative limit.
-                Tile replacement = pending.upload(tick);
-                replacement.submitted = previous != null && previous.submitted && replacement.buffer != null;
-                if (replacement.submitted) replacement.appearedAt = windClock.current();
-                if (previous != null) {
-                    if (previous.fingerprint == replacement.fingerprint) replacement.lighting.inherit(previous.lighting);
-                    previous.closeOutgoing();
-                    if (previous.buffer != null && replacement.buffer != null && previous.submitted) replacement.outgoing = previous;
-                    else previous.close();
+                if (pendingJob == null) {
+                    if (candidates.isEmpty() || !budget.take()) break;
+                    TileKey key = candidates.remove(candidates.size() - 1);
+                    if (!mc.level.hasChunk(Math.floorDiv(key.x, 2), Math.floorDiv(key.z, 2))) continue;
+                    pendingJob = newJob(mc, key, camera);
+                    worker().track(pendingJob);
                 }
-                TILES.put(key, replacement);
-                // A geometry replacement with the same submitted range does not
-                // alter chunk-model coverage or need a copy of the entire map.
-                if (!java.util.Objects.equals(coverage.get(key), coverageRange(replacement))) publishCoverage();
+                GrassTileWorker.Kind kind = pendingJob.advance(budget);
+                if (kind == null) break;
+                complete(mc, camera, new GrassTileWorker.Done(pendingJob, kind), tick);
+                pendingJob = null;
             }
-            pending = null;
             completed++;
+        }
+        if (background) dispatch(mc, camera, budget);
+    }
+
+    private static void complete(Minecraft mc, Vec3 camera, GrassTileWorker.Done done, long tick) {
+        TileKey key = done.key();
+        if (done.kind == GrassTileWorker.Kind.FAILED) {
+            cooldown.put(key, tick + 40);
+            worker().release(done);
+            return;
+        }
+        if (done.kind == GrassTileWorker.Kind.CANCELLED) { worker().release(done); return; }
+        Tile previous = TILES.get(key);
+        if (!desired.contains(key) || !mc.level.hasChunk(Math.floorDiv(key.x, 2), Math.floorDiv(key.z, 2))
+                || detail(key.distanceSquared(camera), previous) != done.job.lod) {
+            worker().release(done);
+            return;
+        }
+        if (done.kind == GrassTileWorker.Kind.UNCHANGED) {
+            if (previous != null && previous.fingerprint == done.job.fingerprint && previous.lod == done.job.lod
+                    && previous.range.equals(done.job.range)) {
+                previous.nextCheck = tick + (key.distanceSquared(camera) < 144 ? 10 : 60);
+            }
+            worker().release(done);
+            return;
+        }
+        // Only a complete mesh replaces the old one. GL upload remains an
+        // indivisible driver call and is not covered by a cooperative limit.
+        VertexBuffer buffer = null, roots = null;
+        try {
+            var mesh = done.job.mesh.endOrDiscardIfEmpty();
+            if (mesh != null) {
+                buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                buffer.bind(); buffer.upload(mesh);
+            }
+            var lightMesh = done.job.roots.endOrDiscardIfEmpty();
+            if (lightMesh != null) {
+                roots = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                roots.bind(); roots.upload(lightMesh);
+            }
+            Tile replacement = new Tile(key, buffer, roots, done.job.rootCount,
+                    new GrassLightCache(done.job.cursor.slots()), done.job.lod, done.job.fingerprint, tick + 20, done.job.range,
+                    new AABB(done.job.x0 - 1, done.job.y0 - 1, done.job.z0 - 1,
+                            done.job.x0 + TILE_SIZE + 1, done.job.y0 + 114, done.job.z0 + TILE_SIZE + 1));
+            replacement.submitted = previous != null && previous.submitted && replacement.buffer != null;
+            if (replacement.submitted) replacement.appearedAt = windClock.current();
+            if (previous != null) {
+                if (previous.fingerprint == replacement.fingerprint) replacement.lighting.inherit(previous.lighting);
+                previous.closeOutgoing();
+                if (previous.buffer != null && replacement.buffer != null && previous.submitted) replacement.outgoing = previous;
+                else previous.close();
+            }
+            TILES.put(key, replacement);
+            // A geometry replacement with the same submitted range does not
+            // alter chunk-model coverage or need a copy of the entire map.
+            if (!java.util.Objects.equals(coverage.get(key), coverageRange(replacement))) publishCoverage();
+        } catch (RuntimeException | LinkageError exception) {
+            if (buffer != null) buffer.close();
+            if (roots != null) roots.close();
+            cooldown.put(key, tick + 40);
+        } finally {
+            VertexBuffer.unbind();
+            worker().release(done);
+        }
+    }
+
+    /** Builds a resumable job for one tile, recycling pooled builder buffers when available. */
+    private static GrassTileWorker.Job newJob(Minecraft mc, TileKey key, Vec3 camera) {
+        Tile previous = TILES.get(key);
+        double distance = key.distanceSquared(camera);
+        GrassTileWorker.Job job = worker().acquire();
+        if (job == null) job = new GrassTileWorker.Job();
+        job.reset(mc.level, key, detail(distance, previous), verticalRange, density,
+                previous == null ? 0 : previous.fingerprint, previous == null ? -1 : previous.lod,
+                previous == null ? null : previous.range, GrassPalette.albedo(), GrassPalette.tintIndex() == 0);
+        return job;
+    }
+
+    private static void dispatch(Minecraft mc, Vec3 camera, GrassWorkBudget budget) {
+        while (true) {
+            if (candidates.isEmpty() || !budget.take()) return;
+            TileKey key = candidates.remove(candidates.size() - 1);
+            if (worker().contains(key)) continue;
+            if (!mc.level.hasChunk(Math.floorDiv(key.x, 2), Math.floorDiv(key.z, 2))) continue;
+            Long retry = cooldown.get(key);
+            if (retry != null) {
+                if (mc.level.getGameTime() < retry) continue;
+                cooldown.remove(key);
+            }
+            worker().submit(newJob(mc, key, camera));
         }
     }
 
@@ -220,7 +305,7 @@ public final class NaturalGrassRenderer {
                 if (!mc.level.hasChunk(Math.floorDiv(key.x, 2), Math.floorDiv(key.z, 2))) continue;
                 desired.add(key);
                 Tile current = TILES.get(key);
-                if ((pending == null || !pending.key.equals(key))
+                if (!worker().contains(key) && (pendingJob == null || !pendingJob.key.equals(key))
                         && (current == null || !current.range.equals(verticalRange)
                         || current.lod != detail(distance, current) || current.nextCheck <= tick)) candidates.add(key);
             }
@@ -247,9 +332,8 @@ public final class NaturalGrassRenderer {
     }
 
     private static void cancelPending() {
-        if (BUILDER.building()) { var mesh = BUILDER.end(); mesh.release(); }
-        if (LIGHT_BUILDER.building()) { var mesh = LIGHT_BUILDER.end(); mesh.release(); }
-        pending = null;
+        worker().cancelAll();
+        if (pendingJob != null) { worker().finish(pendingJob); pendingJob = null; }
     }
 
     private static void publishCoverage() {
@@ -280,8 +364,9 @@ public final class NaturalGrassRenderer {
         return GrassAppearance.detail(distanceSquared, previous == null ? -1 : previous.lod);
     }
 
-    private static void scanColumn(ClientLevel level, LevelChunk chunk, BlockPos.MutableBlockPos pos, TileKey key,
-                                   GrassVerticalRange range, int sectionY, int column, List<Site> sites) {
+    static void scanColumn(ClientLevel level, LevelChunk chunk, BlockPos.MutableBlockPos pos, TileKey key,
+                           GrassVerticalRange range, int sectionY, int column, List<Site> sites,
+                           int albedo, boolean tinted) {
         int x0 = key.x * TILE_SIZE, z0 = key.z * TILE_SIZE;
         int y0 = Math.max(level.getMinBuildHeight(), range.minY());
         int y1 = Math.min(level.getMaxBuildHeight(), range.maxY());
@@ -296,27 +381,27 @@ public final class NaturalGrassRenderer {
                 BlockState above = level.getBlockState(pos.above());
                 if (!exposed(above)) continue;
                 int kind = above.is(Blocks.TALL_GRASS) ? 2 : above.is(Blocks.GRASS) ? 1 : 0;
-                sites.add(site(level, x, y, z, kind, FLAT_GROUND));
+                sites.add(site(albedo, tinted, level, x, y, z, kind, FLAT_GROUND));
             } else if (FRAMED_BLOCKS && FramedGrassCompat.candidate(state)) {
                 if (!state.getFluidState().isEmpty() || !exposed(level.getBlockState(pos.above()))) continue;
                 GrassSurface surface = FramedGrassCompat.surface(level, pos, state);
                 if (surface != null) {
                     BlockState above = level.getBlockState(pos.above());
                     int kind = above.is(Blocks.TALL_GRASS) ? 2 : above.is(Blocks.GRASS) ? 1 : 0;
-                    sites.add(site(level, x, y, z, kind, surface));
+                    sites.add(site(albedo, tinted, level, x, y, z, kind, surface));
                 }
             } else if (state.is(Blocks.GRASS) || state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER) {
                 BlockState below = level.getBlockState(pos.below());
                 boolean framedSupport = FRAMED_BLOCKS && FramedGrassCompat.candidate(below)
                         && FramedGrassCompat.surface(level, pos.below(), below) != null;
                 if (y == y0 || !below.is(Blocks.GRASS_BLOCK) && !framedSupport) {
-                    sites.add(site(level, x, y, z, state.is(Blocks.TALL_GRASS) ? 2 : 1, PLANT_GROUND));
+                    sites.add(site(albedo, tinted, level, x, y, z, state.is(Blocks.TALL_GRASS) ? 2 : 1, PLANT_GROUND));
                 }
             }
         }
     }
 
-    private static boolean candidate(BlockState state) {
+    static boolean candidate(BlockState state) {
         return state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.GRASS) || state.is(Blocks.TALL_GRASS)
                 || FRAMED_BLOCKS && FramedGrassCompat.candidate(state);
     }
@@ -331,120 +416,25 @@ public final class NaturalGrassRenderer {
                 || above.is(Blocks.FERN) || above.is(Blocks.LARGE_FERN));
     }
 
-    private static Site site(ClientLevel level, int x, int y, int z, int kind, GrassSurface surface) {
+    /** Biome tint resolved from a palette snapshot taken on the render thread; no palette access here. */
+    static Site site(int albedo, boolean tinted, ClientLevel level, int x, int y, int z, int kind, GrassSurface surface) {
         BlockPos pos = new BlockPos(x, y, z).above();
-        int color = GrassPalette.ground(BiomeColors.getAverageGrassColor(level, pos));
-        return new Site(x, y, z, kind, color,
+        int biome = BiomeColors.getAverageGrassColor(level, pos);
+        return new Site(x, y, z, kind, GrassAppearance.tint(albedo, tinted ? biome : 0xffffff),
                 LevelRenderer.getLightColor(level, pos), surface, surface == PLANT_GROUND);
     }
 
-    /** One in-flight tile owns our builders until completion or cancellation. */
-    private static final class PendingTile {
-        final ClientLevel level;
-        final TileKey key;
-        final int lod, x0, y0, z0;
-        final GrassVerticalRange range;
-        final List<Site> sites = new ArrayList<>();
-        final GrassBladeMesh leaf = new GrassBladeMesh();
-        final GrassBladeMesh.Sink vertexSink = this::vertex;
-        final GrassMeshCursor.Sink bladeSink = this::blade;
-        final BlockPos.MutableBlockPos scanPos = new BlockPos.MutableBlockPos();
-        int column, sectionY, rootCount, light, slot;
-        final int endSection;
-        long fingerprint = 1;
-        GrassMeshCursor cursor;
-        int red, green, blue;
-        float rootX, rootY, rootZ;
-        Site vertexSite;
-
-        PendingTile(ClientLevel level, TileKey key, int lod) {
-            this.level = level; this.key = key; this.lod = lod;
-            range = verticalRange;
-            x0 = key.x * TILE_SIZE; z0 = key.z * TILE_SIZE; y0 = range.minY();
-            sectionY = Math.floorDiv(Math.max(level.getMinBuildHeight(), y0), 16);
-            endSection = Math.floorDiv(Math.min(level.getMaxBuildHeight(), range.maxY()) + 15, 16);
-        }
-
-        boolean advance(GrassWorkBudget budget) {
-            // Resolve the current chunk once per slice, so a reload between frames
-            // cannot leave a retained stale chunk. All 64 columns share this lookup.
-            LevelChunk chunk = sectionY < endSection ? level.getChunk(Math.floorDiv(x0, 16), Math.floorDiv(z0, 16)) : null;
-            while (sectionY < endSection) {
-                if (!budget.take()) return false;
-                if (column == 0) {
-                    var section = chunk.getSection(level.getSectionIndex(sectionY * 16));
-                    if (section.hasOnlyAir() || !section.maybeHas(NaturalGrassRenderer::candidate)) {
-                        sectionY++;
-                        continue;
-                    }
-                }
-                int start = sites.size();
-                scanColumn(level, chunk, scanPos, key, range, sectionY, column++, sites);
-                for (int i = start; i < sites.size(); i++) fingerprint = fingerprint * 31 + sites.get(i).hashCode();
-                if (column == TILE_SIZE * TILE_SIZE) { sectionY++; column = 0; }
-            }
-            if (cursor == null) {
-                Tile previous = TILES.get(key);
-                if (previous != null && previous.fingerprint == fingerprint && previous.lod == lod
-                        && previous.range.equals(range)) return true;
-                cursor = new GrassMeshCursor(sites, lod, density, x0, y0, z0);
-                BUILDER.begin(VertexFormat.Mode.QUADS, GrassVertexFormat.FORMAT);
-                LIGHT_BUILDER.begin(VertexFormat.Mode.TRIANGLES, GrassVertexFormat.LIGHT);
-            }
-            return cursor.advance(budget, bladeSink);
-        }
-
-        private void blade(Site site, long seed, float x, float y, float z, int slot, int segments, GrassSurface.Point normal) {
-            if (site != vertexSite) {
-                vertexSite = site;
-                red = (site.color() >> 16) & 255;
-                green = (site.color() >> 8) & 255;
-                blue = site.color() & 255;
-                light = site.light();
-            }
-            rootX = x; rootY = y; rootZ = z; this.slot = slot;
-            LIGHT_BUILDER.vertex(x, y + 0.012f, z).color(red, green, blue, 255).uv(slot, 0).uv2(light);
-            LIGHT_BUILDER.normal(normal.x(), normal.y(), normal.z()).endVertex();
-            rootCount++;
-            leaf.write(vertexSink, seed, x, y, z, GrassGeometry.height(seed, site.kind()), segments);
-        }
-
-        private void vertex(float x, float y, float z, float t, float height, float edgeX, float edgeZ, int side) {
-            BUILDER.vertex(x, y, z).color(red, green, blue, 255).uv(t, height).uv2(light);
-            BUILDER.putFloat(0, rootX); BUILDER.putFloat(4, rootY); BUILDER.putFloat(8, rootZ);
-            BUILDER.putFloat(12, slot);
-            BUILDER.nextElement();
-            BUILDER.putFloat(0, edgeX);
-            BUILDER.putFloat(4, edgeZ);
-            BUILDER.putFloat(8, side);
-            BUILDER.nextElement();
-            BUILDER.endVertex();
-        }
-
-        Tile upload(long tick) {
-            VertexBuffer buffer = null, roots = null;
-            try {
-                var mesh = BUILDER.endOrDiscardIfEmpty();
-                if (mesh != null) {
-                    buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                    buffer.bind(); buffer.upload(mesh);
-                }
-                var lightMesh = LIGHT_BUILDER.endOrDiscardIfEmpty();
-                if (lightMesh != null) {
-                    roots = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                    roots.bind(); roots.upload(lightMesh);
-                }
-                return new Tile(key, buffer, roots, rootCount, new GrassLightCache(cursor.slots()), lod, fingerprint, tick + 20, range,
-                        new AABB(x0 - 1, y0 - 1, z0 - 1, x0 + TILE_SIZE + 1, y0 + 114, z0 + TILE_SIZE + 1));
-            } catch (RuntimeException | LinkageError exception) {
-                if (buffer != null) buffer.close();
-                if (roots != null) roots.close();
-                throw exception;
-            } finally {
-                VertexBuffer.unbind();
-            }
-        }
+    /** Content hash for fingerprints; excludes the resolved surface, which is stable per block. */
+    static int siteHash(Site site) {
+        int result = site.x();
+        result = 31 * result + site.y();
+        result = 31 * result + site.z();
+        result = 31 * result + site.kind();
+        result = 31 * result + site.color();
+        result = 31 * result + site.light();
+        return 31 * result + (site.plantGround() ? 1 : 0);
     }
+
     private static void dirty(TileKey key, GrassVerticalRange range) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -603,7 +593,7 @@ public final class NaturalGrassRenderer {
         if (coverageChanged) publishCoverage();
     }
 
-    private record TileKey(int x, int z) {
+    record TileKey(int x, int z) {
         double distanceSquared(Vec3 camera) {
             double dx = x * TILE_SIZE + 4 - camera.x, dz = z * TILE_SIZE + 4 - camera.z;
             return dx * dx + dz * dz;

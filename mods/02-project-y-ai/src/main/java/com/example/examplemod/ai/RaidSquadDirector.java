@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -100,7 +101,8 @@ public final class RaidSquadDirector {
             List<UUID> members = new ArrayList<>();
             for (Role role : ROLES) {
                 BlockPos position = findSpawnPosition(level, anchor, role.offsetX(), role.offsetZ());
-                if (position == null || !ProjectYQuestDirector.isInsideRaid(level, position)) {
+                if (position == null || !ProjectYQuestDirector.isInsideRaid(level, position)
+                        || com.example.examplemod.world.RaidSpawnSafety.protectedSpawn(level, position)) {
                     continue;
                 }
                 Mob member = spawnMember(level, owner, role, position, squadId,
@@ -137,11 +139,25 @@ public final class RaidSquadDirector {
             int z = preferred.getZ() + level.random.nextInt(49) - 24;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos position = new BlockPos(x, y, z);
-            if (ProjectYQuestDirector.isStandableSpawn(level, position)) {
+            if (ProjectYQuestDirector.isStandableSpawn(level, position)
+                    && !com.example.examplemod.anomalies.AnomalyManager.insideHazard(level, position)) {
                 return position;
             }
         }
         return null;
+    }
+
+    @SubscribeEvent
+    public static void onQuestMemberJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide
+                || !(event.getEntity() instanceof AutoGunOperator member)
+                || !member.getTags().contains(QUEST_ENTITY_TAG)) {
+            return;
+        }
+        // Goals are rebuilt by the entity constructor, not saved in NBT.
+        // Quest members bypass SimulationBootstrap.join, so restore their
+        // combat fixes on chunk reload as well as on their initial spawn.
+        TaczSimulationAdapter.configureMovement(member);
     }
 
     @SubscribeEvent
@@ -242,9 +258,10 @@ public final class RaidSquadDirector {
         if (!taskId.isBlank()) {
             member.getPersistentData().putString(ProjectYQuestDirector.QUEST_ENTITY_TASK_KEY, taskId);
         }
+        // Immersive name: "Бандит-штурмовик (Новичок)"; the technical "ОТРЯД ..."
+        // prefix leaked into death messages ("застрелен ОТРЯД ЗАДАНИЯ // ...").
         member.setCustomName(Component.literal(
-                (taskId.isBlank() ? "ОТРЯД ALPHA // " : "ОТРЯД ЗАДАНИЯ // ")
-                        + role.name() + " // " + rank.title()));
+                "Бандит-" + role.name() + " (" + rank.title() + ")"));
         member.setCustomNameVisible(false);
 
         if (!level.addFreshEntity(member)) {
@@ -378,7 +395,9 @@ public final class RaidSquadDirector {
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos position = new BlockPos(x, y, z);
             if (level.getWorldBorder().isWithinBounds(position)
-                    && ProjectYQuestDirector.isStandableSpawn(level, position)) {
+                    && ProjectYQuestDirector.isStandableSpawn(level, position)
+                    && !com.example.examplemod.anomalies.AnomalyManager.insideHazard(level, position)
+                    && !com.example.examplemod.world.RaidSpawnSafety.protectedSpawn(level, position)) {
                 return position;
             }
         }

@@ -21,6 +21,10 @@ import java.util.List;
  * disables dynamic hands for guns even when looking down. The auto-disable
  * list and activation veto would instead hide the entire body.</p>
  *
+ * <p>{@link TaczBodyAnimationBridge} separately masks TaCZ's PlayerAnimator
+ * layers during the FPM body pass so weapon poses do not move the torso or
+ * legs into the camera. TaCZ still renders and animates its own gun hands.</p>
+ *
  * <p>FPM clears its item lists when reloading its config, so the gun entries
  * are restored on every client tick without changing the user's settings.</p>
  *

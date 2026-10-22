@@ -1,13 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "model": "examplemod:models/item/artefacts/ogneny_shar.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/ogneny_shar__bod2",
-    "layer1": "examplemod:models/artefacts/ogneny_shar__bod1",
-    "diffuse": "examplemod:models/artefacts/ogneny_shar__bod2",
-    "particle": "examplemod:models/artefacts/ogneny_shar__bod2"
+    "layer0": "examplemod:item/artefact/ogneny_shar"
   }
 }

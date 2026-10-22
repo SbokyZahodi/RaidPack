@@ -21,7 +21,8 @@ public class Config
     /**
      * Zcraft Decorations blocks treated as loot crates by default: military
      * and wooden crates, ammo/weapon boxes, safes, toolboxes, supply and
-     * medicine boxes, suitcases, cardboard boxes and hiking/backpacks.
+     * medicine boxes, suitcases, cardboard boxes, hiking/backpacks, and the
+     * shelter containers (fridge, food cabinets, cupboards, document cabinet).
      */
     private static final List<String> DEFAULT_DECOR_CRATE_BLOCKS = List.of(
             "sfz_baoxiangui", "sfz_baoxianxiang", "sfz_wuqibaoxianxiang",
@@ -42,7 +43,14 @@ public class Config
             "wu_zi_xiang_6", "wu_zi_xiang_7", "wu_zi_xiang_8", "wu_zi_xiang_9", "wu_zi_xiang_10",
             "wu_zi_xiang_11",
             "wu_liao_he_1", "wu_liao_he_2",
-            "yao_xiang_1", "yao_xiang_2", "yao_xiang_3", "yao_xiang_4", "yao_xiang_6");
+            "yao_xiang_1", "yao_xiang_2", "yao_xiang_3", "yao_xiang_4", "yao_xiang_6",
+            // Shelter containers added later: fridge, food cabinets, cupboards and
+            // the document cabinet. See RaidCrateLoot.ALWAYS_LOOT_CRATES so old
+            // config files pick them up without being overwritten.
+            "sfz_bingxiang", "sfz_lengdongcang",
+            "sfz_shipingui", "sfz_daxingshipingui", "sfz_kongshipingui",
+            "sfz_ju_zi", "sfz_kong_ju_zi", "sfz_mu_yi_ju_guan",
+            "sfz_wenjiangui", "sfz_caidanxiang");
 
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
@@ -64,7 +72,7 @@ public class Config
             .defineListAllowEmpty("items", List.of("minecraft:iron_ingot"), Config::validateItemName);
 
     private static final ForgeConfigSpec.ConfigValue<List<? extends String>> DECOR_CRATE_BLOCKS = BUILDER
-            .comment("Blocks that open a 27-slot loot inventory when right-clicked.",
+            .comment("Blocks that open a 30-slot loot inventory when right-clicked.",
                     "Entries without a namespace are treated as zcraft_decorations blocks.")
             .defineListAllowEmpty("decorCrateBlocks", DEFAULT_DECOR_CRATE_BLOCKS, Config::validateBlockName);
 
@@ -80,14 +88,9 @@ public class Config
             .comment("Maximum calm time between blowouts, in seconds.")
             .defineInRange("blowoutIntervalMaxSec", 1800, 60, 86400);
 
-    private static final ForgeConfigSpec.IntValue BLOWOUT_PRESSURE_SEC = BUILDER
-            .comment("Quiet precursor window before the siren warning: pressure hum, fleeing birds.",
-                    "0 disables the precursor and keeps the old warning-only flow.")
-            .defineInRange("blowoutPressureSec", 150, 0, 600);
-
     private static final ForgeConfigSpec.IntValue BLOWOUT_WARNING_SEC = BUILDER
-            .comment("Siren warning before the strike, in seconds. No damage yet.")
-            .defineInRange("blowoutWarningSec", 90, 10, 600);
+            .comment("Time to reach shelter after the abrupt emission onset, in seconds. No damage yet.")
+            .defineInRange("blowoutWarningSec", 150, 10, 600);
 
     private static final ForgeConfigSpec.IntValue BLOWOUT_STRIKE_SEC = BUILDER
             .comment("Strike duration, in seconds. Deadly outside shelter.")
@@ -149,7 +152,6 @@ public class Config
     public static boolean blowoutEnabled;
     public static int blowoutIntervalMinSec;
     public static int blowoutIntervalMaxSec;
-    public static int blowoutPressureSec;
     public static int blowoutWarningSec;
     public static int blowoutStrikeSec;
     public static int blowoutFadingSec;
@@ -203,7 +205,6 @@ public class Config
         blowoutEnabled = BLOWOUT_ENABLED.get();
         blowoutIntervalMinSec = Math.max(1, BLOWOUT_INTERVAL_MIN_SEC.get());
         blowoutIntervalMaxSec = Math.max(blowoutIntervalMinSec, BLOWOUT_INTERVAL_MAX_SEC.get());
-        blowoutPressureSec = Math.max(0, BLOWOUT_PRESSURE_SEC.get());
         blowoutWarningSec = Math.max(1, BLOWOUT_WARNING_SEC.get());
         blowoutStrikeSec = Math.max(1, BLOWOUT_STRIKE_SEC.get());
         blowoutFadingSec = Math.max(1, BLOWOUT_FADING_SEC.get());

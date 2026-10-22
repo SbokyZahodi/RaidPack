@@ -1,7 +1,7 @@
 package com.example.examplemod.network;
 
 import com.example.examplemod.pda.ProjectYOfferBoard;
-import com.example.examplemod.pda.ProjectYReputation;
+import com.example.examplemod.pda.ProjectYRating;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
@@ -29,10 +29,10 @@ public record PdaOfferBoardPacket(boolean refresh, long boardRevision, int displ
                     var result = ProjectYOfferBoard.paidRefresh(player,
                             packet.boardRevision(), packet.displayedPrice());
                     ProjectYNotifications.notify(player, result.ok()
-                            ? "Задания обновлены за " + packet.displayedPrice() + " ₽."
+                            ? "Доска обновлена: −" + packet.displayedPrice() + " ₽."
                             : result.message());
                 }
-                ProjectYReputation.sync(player);
+                ProjectYRating.sync(player);
             });
         }
         context.setPacketHandled(true);

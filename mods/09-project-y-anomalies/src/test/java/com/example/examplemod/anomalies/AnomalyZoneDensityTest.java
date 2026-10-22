@@ -1,0 +1,150 @@
+package com.example.examplemod.anomalies;
+
+import com.example.examplemod.region.ZoneRegion;
+import com.example.examplemod.network.SaveZonePacket;
+import com.example.examplemod.network.SaveZoneObjectPacket;
+import com.example.examplemod.network.ZoneEditorDataPacket;
+import com.example.examplemod.infection.InfectionType;
+import com.example.examplemod.infection.InfectionTier;
+import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+
+import java.util.List;
+import java.util.EnumMap;
+import java.util.Set;
+import java.util.Arrays;
+import java.util.stream.Collectors;
+
+/** Offline population-budget checks; no server or game world is started. */
+public final class AnomalyZoneDensityTest {
+    public static void main(String[] args) {
+        if (AnomalyZoneSpawner.zoneAnomalyType("anomaly_zone_electra_dense") != AnomalyType.ELECTRA
+                || AnomalyZoneSpawner.zoneAnomalyType(" ANOMALY_ZONE_ELECTRA_DENSE ") != AnomalyType.ELECTRA
+                || AnomalyZoneSpawner.zoneAnomalyType("anomaly_zone_steam") != AnomalyType.STEAM
+                || AnomalyZoneSpawner.zoneAnomalyType("anomaly_zone_unknown_dense") != null
+                || AnomalyZoneSpawner.zoneAnomalyType("anomaly_electra_dense") != null
+                || AnomalyZoneSpawner.zoneAnomalyType(null) != null) {
+            throw new AssertionError("Dense zone types must resolve only supported anomalies");
+        }
+        ZoneRegion ordinary = box("anomaly_zone_electra", 130, 106);
+        ZoneRegion dense = box("anomaly_zone_electra_dense", 130, 106);
+        count(ordinary, 22);
+        count(dense, 96);
+        count(box("raid", 130, 106), 22);
+        count(box("anomaly_zone_electra", 20, 20), 8);
+        count(box("anomaly_zone_electra_dense", 20, 20), 24);
+        count(box("anomaly_zone_electra_dense", 80, 80), 58);
+        // A narrow diagonal strip has a large bounding box but only 2,000 square blocks.
+        ZoneRegion strip = ZoneRegion.polygon("strip", "anomaly_zone_electra_dense",
+                "minecraft:overworld", List.of(new BlockPos(0, 64, 0),
+                        new BlockPos(200, 64, 100), new BlockPos(200, 64, 110),
+                        new BlockPos(0, 64, 10)));
+        count(strip, 24);
+        count(ZoneRegion.polygon("reversed", strip.type(), strip.dimensionId(),
+                List.of(strip.polygon().get(3), strip.polygon().get(2),
+                        strip.polygon().get(1), strip.polygon().get(0))), 24);
+        checkMixedZones();
+        checkTierTokens();
+        checkLongTypeRoundTrips();
+        System.out.println("Anomaly zones: legacy/dense budgets, mixed populations, refills and persistence/packet round-trips passed.");
+    }
+
+    private static void checkMixedZones() {
+        List<AnomalyType> types = List.of(AnomalyType.KISSEL, AnomalyType.FUNNEL);
+        for (String token : List.of("anomaly_zone_kissel_funnel", " ANOMALY_ZONE_KISSEL_FUNNEL_DENSE ",
+                "anomaly_zone_kissel_funnel_kissel")) {
+            if (!AnomalyZoneSpawner.zoneAnomalyTypes(token).equals(types)) throw new AssertionError(token);
+        }
+        for (String token : List.of("anomaly_zone_kissel_typo", "anomaly_zone_kissel_",
+                "anomaly_zone__kissel", "anomaly_zone_", "anomaly_zone_dense")) {
+            if (!AnomalyZoneSpawner.zoneAnomalyTypes(token).isEmpty()) throw new AssertionError(token);
+        }
+        if (AnomalyZoneSpawner.zoneAnomalyType("anomaly_zone_kissel_funnel") != null) {
+            throw new AssertionError("A mixed zone must not be reduced to one type");
+        }
+        ZoneRegion mixed = box("anomaly_zone_kissel_funnel", 80, 160);
+        if (AnomalyZoneSpawner.totalTargetCount(mixed) != 44
+                || AnomalyZoneSpawner.totalTargetCount(box("anomaly_zone_kissel_funnel_dense", 80, 160)) != 192) {
+            throw new AssertionError("Each selected type must retain its population budget");
+        }
+        EnumMap<AnomalyType, Integer> counts = new EnumMap<>(AnomalyType.class);
+        for (int i = 0; i < 44; i++) {
+            AnomalyType next = AnomalyZoneSpawner.nextZoneType(types, t -> counts.getOrDefault(t, 0));
+            counts.merge(next, 1, Integer::sum);
+        }
+        if (counts.get(AnomalyType.KISSEL) != 22 || counts.get(AnomalyType.FUNNEL) != 22) {
+            throw new AssertionError("One population starved the other: " + counts);
+        }
+        counts.put(AnomalyType.FUNNEL, 12);
+        for (int i = 0; i < 10; i++) {
+            AnomalyType next = AnomalyZoneSpawner.nextZoneType(types, counts::get);
+            if (next != AnomalyType.FUNNEL) throw new AssertionError("Expired funnels were replaced by kissel");
+            counts.merge(next, 1, Integer::sum);
+        }
+        EnumMap<InfectionType, Integer> channels = new EnumMap<>(InfectionType.class);
+        for (AnomalyType t : types) channels.merge(t.infectionType(), t.infectionPerTick(), Math::max);
+        if (channels.size() != 2 || !channels.containsKey(InfectionType.BIO) || !channels.containsKey(InfectionType.PSI)) {
+            throw new AssertionError("Mixed swamp needs both infection channels");
+        }
+    }
+
+    /** Trailing {@code _t<1-4>} suffixes set the zone footprint tier. */
+    private static void checkTierTokens() {
+        List<AnomalyType> types = List.of(AnomalyType.KISSEL, AnomalyType.FUNNEL);
+        for (String token : List.of("anomaly_zone_kissel_funnel_t2",
+                "anomaly_zone_kissel_funnel_dense_t2", "anomaly_zone_kissel_funnel_t2_dense")) {
+            if (!AnomalyZoneSpawner.zoneAnomalyTypes(token).equals(types)
+                    || AnomalyZoneSpawner.zoneTier(token) != InfectionTier.TIER_2) {
+                throw new AssertionError(token + " must keep types and carry tier 2");
+            }
+        }
+        if (AnomalyZoneSpawner.zoneTier("anomaly_zone_kissel") != InfectionTier.DEFAULT
+                || AnomalyZoneSpawner.zoneTier("anomaly_zone_electra_dense_t3") != InfectionTier.TIER_3
+                || AnomalyZoneSpawner.zoneTier("anomaly_zone_steam_t4") != InfectionTier.TIER_4
+                || AnomalyZoneSpawner.zoneTier("anomaly_zone_kissel_t9") != InfectionTier.DEFAULT
+                || !AnomalyZoneSpawner.zoneAnomalyTypes("anomaly_zone_kissel_t9").isEmpty()
+                || !AnomalyZoneSpawner.zoneAnomalyTypes("anomaly_zone_kissel_typo_t2").isEmpty()) {
+            throw new AssertionError("tier suffix parsing broke");
+        }
+    }
+
+    private static void checkLongTypeRoundTrips() {
+        String type = "anomaly_zone_" + Arrays.stream(AnomalyType.values()).map(AnomalyType::id)
+                .collect(Collectors.joining("_")) + "_dense";
+        if (type.length() <= 32 || !ZoneRegion.isValidType(type)
+                || AnomalyZoneSpawner.zoneAnomalyTypes(type).size() != AnomalyType.values().length
+                || ZoneRegion.isValidType("x".repeat(129))) throw new AssertionError("Type length contract");
+        ZoneRegion region = box(type, 80, 160);
+        if (!ZoneRegion.load(region.save()).equals(region)) throw new AssertionError("Saved region lost mixed types");
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            ZoneEditorDataPacket snapshot = new ZoneEditorDataPacket(List.of(region), List.of(), List.of());
+            ZoneEditorDataPacket.encode(snapshot, buffer);
+            if (!ZoneEditorDataPacket.decode(buffer).equals(snapshot)) throw new AssertionError("Snapshot truncated types");
+            buffer.clear();
+            SaveZonePacket chunks = new SaveZonePacket("mixed", type, region.dimensionId(), Set.of(0L));
+            SaveZonePacket.encode(chunks, buffer);
+            if (!SaveZonePacket.decode(buffer).equals(chunks)) throw new AssertionError("Chunk save truncated types");
+            buffer.clear();
+            SaveZoneObjectPacket object = new SaveZoneObjectPacket("region", "mixed", type, "Mixed", region.dimensionId(),
+                    region.min(), region.max(), 0, List.of());
+            SaveZoneObjectPacket.encode(object, buffer);
+            if (!SaveZoneObjectPacket.decode(buffer).equals(object)) throw new AssertionError("Editor save truncated types");
+        } finally {
+            buffer.release();
+        }
+    }
+
+    private static ZoneRegion box(String type, int width, int depth) {
+        return new ZoneRegion("test", type, "minecraft:overworld", new BlockPos(0, 64, 0),
+                new BlockPos(width - 1, 120, depth - 1));
+    }
+
+    private static void count(ZoneRegion zone, int expected) {
+        int actual = AnomalyZoneSpawner.targetCount(zone);
+        if (actual != expected) {
+            throw new AssertionError(zone.type() + ": expected " + expected + ", got " + actual);
+        }
+    }
+}

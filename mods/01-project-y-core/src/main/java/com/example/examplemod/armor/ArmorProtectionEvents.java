@@ -12,13 +12,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Applies the per-suit bullet/mutant/anomaly split on top of vanilla armor.
+ * Applies the per-suit bullet/mutant/anomaly damage split.
  *
- * <p>Vanilla {@code ARMOR}/{@code ARMOR_TOUGHNESS} (re-applied by
- * {@code ProjectYArmorSync} from the detached card) cannot tell a TaCZ bullet
- * from mutant claws, so this handler multiplies the {@link LivingHurtEvent}
- * amount by the matching {@link ArmorStats} fraction <em>before</em> vanilla
- * reduction stacks on top:</p>
+ * <p>Suits carry no vanilla armor numbers, so this handler multiplies the
+ * {@link LivingHurtEvent} amount by the matching {@link ArmorStats}
+ * fraction:</p>
  * <ul>
  *   <li>projectile / TaCZ gun damage — {@code bullet};</li>
  *   <li>mob melee (mutants, wildlife) — {@code mutant}, PvP excluded;</li>

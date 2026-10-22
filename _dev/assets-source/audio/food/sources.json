@@ -27,7 +27,7 @@
       "file": "energy_drink.ogg",
       "sha256": "7f14be5ccdac49f16c3eaa46c128891ffb97241bf22dbf72ade0d1097b152a6e",
       "runtime": "food/energy.ogg",
-      "item": "minecraft:milk_bucket"
+      "item": "examplemod:energy_drink"
     }
   ]
 }

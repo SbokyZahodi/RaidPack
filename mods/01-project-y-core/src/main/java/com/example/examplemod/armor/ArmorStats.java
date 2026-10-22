@@ -1,5 +1,6 @@
 package com.example.examplemod.armor;
 
+import com.example.examplemod.infection.InfectionTier;
 import com.example.examplemod.infection.InfectionType;
 import com.example.examplemod.inventory.ProjectYArmorStorage;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -14,21 +15,23 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Per-suit gameplay protection numbers shared by every module.
  *
- * <p>A suit carries three independent axes requested by the armor balance
+ * <p>A suit carries two independent axes requested by the armor balance
  * pass:</p>
  * <ul>
- *   <li>{@code defense}/{@code toughness} — vanilla armor applied by
- *   {@code ProjectYArmorSync} to every damage type (base for bullets and
- *   claws);</li>
- *   <li>{@code bullet}/{@code mutant} — extra fractional reduction applied
- *   in {@link ArmorProtectionEvents} on top of vanilla armor, so bulletproof
+ *   <li>{@code bullet}/{@code mutant} — fractional reduction applied
+ *   in {@link ArmorProtectionEvents} on the raw damage amount, so bulletproof
  *   vests and claw padding can differ;</li>
  *   <li>{@code bio}/{@code thermal}/{@code radiation}/{@code psi} —
  *   fractional reduction of the matching {@link InfectionType} channel in
- *   {@code PlayerInfections}. Anomaly discharge ({@code magic} damage) is
+ *   {@code PlayerInfections}. Every 30% of one channel equals one protection
+ *   level; a level at or above the source's {@link InfectionTier} fully
+ *   neutralizes the dose. Anomaly discharge ({@code magic} damage) is
  *   reduced by the average of bio/thermal/radiation, fire damage by thermal
  *   alone.</li>
  * </ul>
+ *
+ * <p>Suits carry no vanilla armor points: damage reduction comes only from
+ * the fractions above, so the classic armor bar stays empty.</p>
  *
  * <p>All fractions are {@code 0..0.95}: no suit is fully immune, at least 5%
  * of any hit or contamination tick always leaks through. Values are
@@ -36,7 +39,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * module; lookup by item parses {@code examplemod:legacy_armor_<id>} without
  * depending on content classes.</p>
  */
-public record ArmorStats(int defense, float toughness, float knockbackResistance, int durability,
+public record ArmorStats(float knockbackResistance, int durability,
                          float bullet, float mutant,
                          float bio, float thermal, float radiation, float psi) {
     /** Hard ceiling: even the best sealed suit leaks 5% through. */
@@ -46,12 +49,6 @@ public record ArmorStats(int defense, float toughness, float knockbackResistance
     private static final Map<String, ArmorStats> BY_SUIT = new ConcurrentHashMap<>();
 
     public ArmorStats {
-        if (defense < 0 || defense > 12) {
-            throw new IllegalArgumentException("defense out of range 0..12: " + defense);
-        }
-        if (toughness < 0.0F || toughness > 5.0F) {
-            throw new IllegalArgumentException("toughness out of range 0..5: " + toughness);
-        }
         if (knockbackResistance < 0.0F || knockbackResistance > 1.0F) {
             throw new IllegalArgumentException("knockback out of range 0..1: " + knockbackResistance);
         }
@@ -74,7 +71,7 @@ public record ArmorStats(int defense, float toughness, float knockbackResistance
 
     /** Zero-protection fallback for unknown or missing suits. */
     public static ArmorStats none() {
-        return new ArmorStats(0, 0.0F, 0.0F, 500, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
+        return new ArmorStats(0.0F, 500, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
     }
 
     public static void register(String suitId, ArmorStats stats) {
@@ -103,6 +100,42 @@ public record ArmorStats(int defense, float toughness, float knockbackResistance
             case RADIATION -> radiation;
             case PSI -> psi;
         };
+    }
+
+    /**
+     * Suit protection ladder: level 1 at 30%, 2 at 60%, 3 at 90% and 4 at
+     * exactly 100%. Bare fractions still scale doses; the ladder only decides
+     * whether a dose is neutralized outright.
+     */
+    public static int protectionLevel(float fraction) {
+        int percent = Float.isNaN(fraction) ? 0
+                : Math.round(Math.min(1.0F, Math.max(0.0F, fraction)) * 100.0F);
+        if (percent >= 100) {
+            return 4;
+        }
+        if (percent >= 90) {
+            return 3;
+        }
+        if (percent >= 60) {
+            return 2;
+        }
+        if (percent >= 30) {
+            return 1;
+        }
+        return 0;
+    }
+
+    /** Suit level in one contamination channel. */
+    public int infectionProtectionLevel(InfectionType type) {
+        return protectionLevel(infectionProtection(type));
+    }
+
+    /**
+     * True when the suit level reaches the dose tier: the channel dose
+     * cannot enter at all and recovery keeps running inside the field.
+     */
+    public boolean neutralizes(InfectionType type, InfectionTier tier) {
+        return tier != null && infectionProtectionLevel(type) >= tier.requiredLevel();
     }
 
     /**

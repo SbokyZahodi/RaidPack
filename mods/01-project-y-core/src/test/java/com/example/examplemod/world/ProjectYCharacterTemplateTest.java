@@ -21,7 +21,9 @@ public final class ProjectYCharacterTemplateTest {
             write(editable, "playerdata/player.dat", "private inventory");
             write(editable, "stats/player.json", "statistics");
             write(editable, "data/project_y_regions.dat", "derived zones");
+            write(editable, "data/project_y_hideout.dat", "personal improvements, meals and paid orders");
             Path template = ProjectYCharacterTemplate.source(root);
+            require(template.equals(root.resolve("projecty/projecty-world")), "New characters must use the renamed base world");
 
             try (var channel = FileChannel.open(editable.resolve("session.lock"), StandardOpenOption.WRITE);
                  var lock = channel.lock()) {
@@ -34,6 +36,7 @@ public final class ProjectYCharacterTemplateTest {
             require(!Files.exists(template.resolve("stats")), "Player statistics must be excluded");
             require(!Files.exists(template.resolve("session.lock")), "Session lock must be excluded");
             require(!Files.exists(template.resolve("data/project_y_regions.dat")), "Derived data must be excluded");
+            require(!Files.exists(template.resolve("data/project_y_hideout.dat")), "Shelter purchases and paid orders must not enter the character template");
             expectFailure(() -> ProjectYCharacterTemplate.install(editable, template));
 
             // Deleting every playable world cannot touch the protected snapshot.

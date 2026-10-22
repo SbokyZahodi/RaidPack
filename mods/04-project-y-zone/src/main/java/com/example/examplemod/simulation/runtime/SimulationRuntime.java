@@ -4,6 +4,7 @@ import com.example.examplemod.simulation.api.NpcAdapter;
 import com.example.examplemod.simulation.model.SimulationProfile;
 import com.example.examplemod.simulation.model.SimulationProfile.GroupSpec;
 import com.example.examplemod.simulation.api.EncounterRules;
+import com.example.examplemod.simulation.api.GunfireCadence;
 import java.util.*;
 import static com.example.examplemod.simulation.api.SimulationTypes.*;
 
@@ -18,6 +19,9 @@ public final class SimulationRuntime {
         Position position;
         String payload = "";
         UUID entity;
+        GunfireCadence soundCadence;
+        long nextShot = -1;
+        int burstRemaining;
         Member(Position position, MemberSeed seed) {
             this.position = position; health = maxHealth = seed.health(); power = seed.power(); protection = seed.protection(); payload = seed.payload();
         }
@@ -26,28 +30,34 @@ public final class SimulationRuntime {
     private static final class Group {
         final UUID id = UUID.randomUUID();
         final GroupSpec spec;
-        final BehaviorRegistry.Memory memory = new BehaviorRegistry.Memory();
+        final BehaviorRegistry.Memory memory;
         final List<Member> members = new ArrayList<>();
         Presence presence = Presence.VIRTUAL;
         Denial denial = Denial.NONE;
+        String denialDetail = "";
         Position position;
         int generation, waypoint;
+        /** Latest route destination, re-applied to every body once per server tick. */
+        Position lookTarget;
         /** Cached walkability verdict of the current route, keyed by its waypoint. */
         int checkedWaypoint = -1;
+        Position checkedDestination;
         boolean routeBlocked;
         long routeCheckedAt;
         long lastTick, nextAttempt, quietSince = -1;
         long lootUntil;
         final List<UUID> lootBodies = new ArrayList<>();
-        Group(GroupSpec spec, NpcAdapter adapter) {
+        Group(GroupSpec spec, NpcAdapter adapter, Random routeRandom) {
             this.spec = spec; position = spec.spawn();
+            memory = new BehaviorRegistry.Memory(routeRandom);
             for (int i = 0; i < spec.slots().size(); i++) members.add(new Member(shift(spec.spawn(), spec.slots().get(i)),
                     adapter.seed(spec.memberTemplates().get(i), spec.faction())));
         }
         GroupView view() {
             List<Position> slots = spec.slots().stream().map(slot -> shift(position, slot)).toList();
             return new GroupView(id, spec.name(), spec.template(), presence, generation, spec.behavior(),
-                    waypoint, position, members.stream().map(Member::view).toList(), slots, denial, lastTick, spec.faction());
+                    waypoint, position, members.stream().map(Member::view).toList(), slots, denial, lastTick,
+                    spec.faction(), denialDetail);
         }
     }
     private static final class Body {
@@ -75,6 +85,10 @@ public final class SimulationRuntime {
             previousBodies.addAll(second.lootBodies); bodies.addAll(previousBodies);
             first.lootBodies.clear(); second.lootBodies.clear();
             first.lootUntil = second.lootUntil = 0;
+            for (Group group : List.of(first, second)) for (Member member : group.members) {
+                member.nextShot = -1;
+                member.burstRemaining = 0;
+            }
         }
     }
     private static Position shift(Position base, Position offset) {
@@ -93,19 +107,28 @@ public final class SimulationRuntime {
     private final List<Encounter> encounters = new ArrayList<>();
     private final Map<UUID, Body> bodies = new LinkedHashMap<>();
     private final Random combatRandom;
+    private final Random soundRandom;
 
     public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors) {
-        this(profile, adapter, behaviors, new Random());
+        this(profile, adapter, behaviors, new Random(), new Random());
     }
     public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors, Random random) {
+        this(profile, adapter, behaviors, random, new Random(0xA11FEL));
+    }
+    public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors,
+                             Random random, Random soundRandom) {
         combatRandom = Objects.requireNonNull(random);
+        this.soundRandom = Objects.requireNonNull(soundRandom);
         this.profile = Objects.requireNonNull(profile); this.adapter = Objects.requireNonNull(adapter);
         this.behaviors = Objects.requireNonNull(behaviors);
+        // Route choices share the raid seed, but neither consume damage rolls
+        // during movement nor depend on cosmetic gunfire randomness.
+        Random routeSeeds = new Random(combatRandom.nextLong());
         for (GroupSpec spec : profile.groups()) {
             behaviors.require(spec.behavior());
             adapter.requireTemplate(spec.template());
             spec.memberTemplates().forEach(adapter::requireTemplate);
-            groups.add(new Group(spec, adapter));
+            groups.add(new Group(spec, adapter, new Random(routeSeeds.nextLong())));
         }
     }
     public UUID session() { return session; }
@@ -129,8 +152,12 @@ public final class SimulationRuntime {
 
     /** Must complete before teleporting the player: validates authored spawn distances. */
     public boolean prepare(Position entry) {
-        for (Group group : groups) if (group.position.distance(entry) < profile.spawnMinDistance()) {
-            finish(); return false;
+        for (Group group : groups) {
+            for (Position slot : group.view().slots()) {
+                if (Math.hypot(slot.x() - entry.x(), slot.z() - entry.z()) < profile.spawnMinDistance()) {
+                    finish(); return false;
+                }
+            }
         }
         return true;
     }
@@ -145,6 +172,7 @@ public final class SimulationRuntime {
             if (cursor == Integer.MAX_VALUE) cursor = 0;
             update(group, observer);
         }
+        applyGaze();
         int bodyBudget = 2;
         Iterator<Body> iterator = bodies.values().iterator();
         while (iterator.hasNext()) {
@@ -157,18 +185,36 @@ public final class SimulationRuntime {
             }
         }
     }
+    /**
+     * Movement is scheduled in turns (a few groups per tick), but the head must
+     * be refreshed every tick. A look target left alone for longer than the
+     * vanilla look controller remembers reads as a constant left-right twitch,
+     * which is what calm friendly squads were doing while patrolling.
+     */
+    private void applyGaze() {
+        for (Group group : groups) {
+            Position target = group.lookTarget;
+            if (group.presence != Presence.ACTIVE || target == null) continue;
+            for (int i = 0; i < group.members.size(); i++) {
+                Member member = group.members.get(i);
+                if (!member.alive || member.entity == null) continue;
+                adapter.look(member.entity, shift(target, group.spec.slots().get(i)));
+            }
+        }
+    }
     private void update(Group group, Position observer) {
         long elapsed = Math.min(100, tick - group.lastTick);
         group.lastTick = tick;
         if (group.presence == Presence.FINISHED) return;
-        if (group.members.stream().noneMatch(member -> member.alive)) { group.presence = Presence.FINISHED; return; }
+        if (group.members.stream().noneMatch(member -> member.alive)) { group.presence = Presence.FINISHED; group.lookTarget = null; return; }
         if (group.presence == Presence.ACTIVE) {
             boolean complete = capture(group);
-            if (!complete) { group.denial = Denial.CHUNKS_NOT_READY; return; }
+            if (!complete) return;
             var intent = route(group);
-            if (intent == null) { group.denial = Denial.ROUTE_BLOCKED; return; }
-            group.denial = Denial.NONE;
+            if (intent == null) { group.lookTarget = null; setDenial(group, Denial.ROUTE_BLOCKED); return; }
+            setDenial(group, Denial.NONE);
             group.waypoint = intent.waypoint();
+            group.lookTarget = intent.target();
             for (int i = 0; i < group.members.size(); i++) {
                 Member member = group.members.get(i);
                 Position offset = group.spec.slots().get(i);
@@ -197,8 +243,8 @@ public final class SimulationRuntime {
             return;
         }
         var intent = route(group);
-        if (intent == null) { group.denial = Denial.ROUTE_BLOCKED; return; }
-        group.denial = Denial.NONE;
+        if (intent == null) { setDenial(group, Denial.ROUTE_BLOCKED); return; }
+        setDenial(group, Denial.NONE);
         Position proposed = grounded(group.position.toward(intent.target(), group.spec.blocksPerTick() * elapsed));
         double reach = profile.activationRadius() + group.position.distance(proposed);
         if (group.position.distance(observer) <= reach) {
@@ -212,7 +258,7 @@ public final class SimulationRuntime {
             // Protected ground ahead (safe/extraction): activate on approach, otherwise
             // report the hold and hand the waypoint back so the group re-plans its route
             // instead of pinning at the boundary forever with an empty denial.
-            group.denial = Denial.RESTRICTED;
+            setDenial(group, Denial.RESTRICTED);
             group.memory.blockRoute(intent.waypoint());
             return;
         }
@@ -282,9 +328,7 @@ public final class SimulationRuntime {
                 if (finished) return;
                 continue; // Never apply invisible damage in the observation area.
             }
-            if (tick % 40 == 0) {
-                emitNoise(e.first); emitNoise(e.second);
-            }
+            emitNoise(e.first); emitNoise(e.second);
             if (tick < e.nextRound) continue;
             e.nextRound = tick + 40;
             Map<Member, Float> damage = new LinkedHashMap<>();
@@ -306,9 +350,21 @@ public final class SimulationRuntime {
     }
     private void emitNoise(Group group) {
         if (EncounterRules.mutant(group.spec.template())) return;
-        for (int i = 0; i < group.members.size(); i++) if (group.members.get(i).alive) {
-            adapter.combatNoise(group.spec.memberTemplates().get(i), group.members.get(i).payload, group.position);
-            return;
+        for (int i = 0; i < group.members.size(); i++) {
+            Member member = group.members.get(i);
+            if (!member.alive) continue;
+            String template = group.spec.memberTemplates().get(i);
+            if (member.nextShot < 0) {
+                member.soundCadence = adapter.combatCadence(template, member.payload);
+                member.nextShot = tick + soundRandom.nextInt(12);
+            }
+            GunfireCadence cadence = member.soundCadence;
+            if (tick < member.nextShot || cadence.maxShots() == 0) continue;
+            if (member.burstRemaining == 0)
+                member.burstRemaining = cadence.minShots() + soundRandom.nextInt(cadence.maxShots() - cadence.minShots() + 1);
+            adapter.combatNoise(template, member.payload, shift(group.position, group.spec.slots().get(i)));
+            member.nextShot = tick + (--member.burstRemaining > 0 ? cadence.shotInterval()
+                    : cadence.minPause() + soundRandom.nextInt(cadence.maxPause() - cadence.minPause() + 1));
         }
     }
     private void rollDamage(Group attackers, Group targets, Map<Member, Float> damage) {
@@ -370,8 +426,12 @@ public final class SimulationRuntime {
         BehaviorRegistry.Behavior behavior = behaviors.require(group.spec.behavior());
         BehaviorRegistry.Intent intent = behavior.step(group.view(), group.spec, group.memory);
         validateIntent(group, intent);
-        if (group.checkedWaypoint != intent.waypoint()) {
+        // Physical navigation can go around walls and use indoor floors. The
+        // virtual straight-line terrain verdict must not veto those real paths.
+        if (group.presence == Presence.ACTIVE) return intent;
+        if (group.checkedWaypoint != intent.waypoint() || !intent.target().equals(group.checkedDestination)) {
             group.checkedWaypoint = intent.waypoint();
+            group.checkedDestination = intent.target();
             group.routeCheckedAt = tick;
             group.routeBlocked = !adapter.segmentPassable(group.position, intent.target());
         } else if (group.routeBlocked && tick - group.routeCheckedAt >= 200) {
@@ -390,20 +450,31 @@ public final class SimulationRuntime {
     }
     private void validateIntent(Group group, BehaviorRegistry.Intent intent) {
         if (intent == null || intent.waypoint() < 0 || intent.waypoint() >= group.spec.pois().size()
-                || !group.spec.pois().get(intent.waypoint()).equals(intent.target())) {
+                || !withinSurvey(group.spec.pois().get(intent.waypoint()), intent.target())) {
             throw new IllegalArgumentException("Behavior returned an unauthored destination: " + group.spec.name());
         }
+    }
+    private static boolean withinSurvey(Position anchor, Position target) {
+        return target != null && target.y() == anchor.y()
+                && anchor.distance(target) <= BehaviorRegistry.SURVEY_RADIUS + 1.0E-6;
+    }
+    private static void setDenial(Group group, Denial denial) {
+        group.denial = denial;
+        group.denialDetail = "";
     }
     private boolean materialize(Group group, Position observer) {
         if (finished || group.presence != Presence.VIRTUAL) return false;
         if (bindings().size() + group.view().living() > profile.maxActive()) {
-            group.denial = Denial.BUDGET_EXHAUSTED; return false;
+            setDenial(group, Denial.BUDGET_EXHAUSTED); return false;
         }
         group.nextAttempt = tick + 100;
         Denial check;
-        try { check = adapter.check(group.view(), observer); }
+        try {
+            check = adapter.check(group.view(), observer);
+            group.denialDetail = check == Denial.NONE ? "" : adapter.denialDetail(group.view());
+        }
         catch (RuntimeException error) {
-            failures++; lastError = error.toString(); group.denial = Denial.ADAPTER_ERROR; return false;
+            failures++; lastError = error.toString(); setDenial(group, Denial.ADAPTER_ERROR); return false;
         }
         if (check != Denial.NONE) { group.denial = check; return false; }
         group.presence = Presence.MATERIALIZING;
@@ -425,7 +496,7 @@ public final class SimulationRuntime {
             if (finished || group.presence != Presence.MATERIALIZING) throw new IllegalStateException("Cancelled creation");
             group.presence = Presence.ACTIVE;
             for (UUID entity : staged) adapter.activate(entity);
-            group.denial = Denial.NONE;
+            setDenial(group, Denial.NONE);
             return true;
         } catch (RuntimeException error) {
             failures++;
@@ -433,15 +504,23 @@ public final class SimulationRuntime {
             for (UUID entity : staged) adapter.remove(entity);
             for (Member member : group.members) member.entity = null;
             group.presence = finished ? Presence.FINISHED : Presence.VIRTUAL;
-            group.denial = Denial.ADAPTER_ERROR;
+            setDenial(group, Denial.ADAPTER_ERROR);
             return false;
         }
     }
     private boolean capture(Group group) {
         List<Snapshot> snapshots = new ArrayList<>();
-        for (Member member : group.members) if (member.alive) {
+        for (int memberIndex = 0; memberIndex < group.members.size(); memberIndex++) {
+            Member member = group.members.get(memberIndex);
+            if (!member.alive) continue;
             Optional<Snapshot> snapshot = adapter.snapshot(member.entity);
-            if (snapshot.isEmpty()) return false; // Unloaded is not dead, and must never be replaced.
+            if (snapshot.isEmpty()) {
+                // Unloaded is not dead, and must never be replaced.
+                setDenial(group, Denial.CHUNKS_NOT_READY);
+                group.denialDetail = "участник " + (memberIndex + 1) + "/" + group.members.size()
+                        + ": ожидание загрузки сущности";
+                return false;
+            }
             if (!snapshot.get().entity().equals(member.entity)) throw new IllegalStateException("Snapshot identity mismatch");
             snapshots.add(snapshot.get());
         }
@@ -454,11 +533,13 @@ public final class SimulationRuntime {
         return true;
     }
     private void dematerialize(Group group) {
-        // Require an authored anchor: never snap a real group back to an arbitrary segment.
-        if (group.spec.pois().stream().noneMatch(p -> p.distance(group.position) < 2)) return;
+        // Survey positions belong to the same authored territory. Preserve the actual
+        // captured position when changing representation; never snap back to the anchor.
+        if (group.spec.pois().stream().noneMatch(p -> p.distance(group.position) < BehaviorRegistry.SURVEY_RADIUS + 2)) return;
         group.presence = Presence.DEMATERIALIZING;
         for (Member member : group.members) if (member.entity != null) { adapter.remove(member.entity); member.entity = null; }
         group.presence = Presence.VIRTUAL; group.quietSince = -1; group.nextAttempt = tick + 100;
+        group.lookTarget = null;
     }
     public boolean died(Identity identity, UUID entity) {
         if (finished || !session.equals(identity.session())) return false;
@@ -479,6 +560,7 @@ public final class SimulationRuntime {
         encounters.clear(); bodies.clear();
         for (Group group : groups) {
             group.presence = Presence.FINISHED;
+            group.lookTarget = null;
             for (Member member : group.members) if (member.entity != null) { adapter.remove(member.entity); member.entity = null; }
         }
     }

@@ -5,35 +5,53 @@ package com.example.examplemod.medical;
  * Minecraft types so they can be covered by framework-free tests.
  */
 public final class MedicalBalance {
-    /** Field medkit: strong heal, long channel (4 seconds). */
-    public static final float MEDKIT_HEAL = 8.0F;
-    public static final int MEDKIT_USE_TICKS = 80;
+    /** Field medkit: open, take a tablet, swallow and close in 2.6 seconds. */
+    public static final float MEDKIT_HEAL_FRACTION = 0.70F;
+    public static final int MEDKIT_HEAL_TICKS = 20 * 20;
+    public static final int MEDKIT_USE_TICKS = 52;
     /** Field medkit flushes this much accumulated radiation per use. */
-    public static final int MEDKIT_RADIATION_CURE = 20;
+    public static final int MEDKIT_RADIATION_CURE = 80;
 
-    /** Army medkit: reinforced service case, longer channel (5 seconds). */
-    public static final float ARMY_MEDKIT_HEAL = 12.0F;
-    public static final int ARMY_MEDKIT_USE_TICKS = 100;
-    public static final int ARMY_MEDKIT_RADIATION_CURE = 35;
+    /** Army medkit: stronger treatment with the same case/tablet choreography. */
+    public static final float ARMY_MEDKIT_HEAL_FRACTION = 1.0F;
+    public static final int ARMY_MEDKIT_HEAL_TICKS = 20 * 20;
+    public static final int ARMY_MEDKIT_CAFFEINE_TICKS = 30 * 20;
+    public static final int ARMY_MEDKIT_USE_TICKS = MEDKIT_USE_TICKS;
+    public static final int ARMY_MEDKIT_RADIATION_CURE = 140;
 
-    /** Scientific medkit: prototype case, strongest heal (6 seconds). */
-    public static final float SCI_MEDKIT_HEAL = 16.0F;
-    public static final int SCI_MEDKIT_USE_TICKS = 120;
-    public static final int SCI_MEDKIT_RADIATION_CURE = 50;
-
-    /** Bandage: weak heal, short channel (2.5 seconds). */
-    public static final float BANDAGE_HEAL = 3.0F;
-    public static final int BANDAGE_USE_TICKS = 50;
+    /** Scientific medkit: strongest treatment with the same case/tablet choreography. */
+    public static final float SCI_MEDKIT_HEAL_FRACTION = 1.0F;
+    public static final int SCI_MEDKIT_HEAL_TICKS = 40 * 20;
+    /** Every second pass eases bio, radiation and psi by this much, never thermal. */
+    public static final int SCI_MEDKIT_CURE_PER_SECOND = 5;
+    /** Server ticks between the passive detox pulses. */
+    public static final int SCI_MEDKIT_CURE_PERIOD_TICKS = 20;
+    public static final int SCI_MEDKIT_USE_TICKS = MEDKIT_USE_TICKS;
 
     /**
      * Med cocktail: fast stimulator injection (1.25 seconds channel). The
      * heal itself is not instant — the item grants a short strong
-     * regeneration pulse that restores roughly one medkit worth of health
-     * over the next five seconds.
+     * treatment that restores 50% of maximum health over seven seconds.
      */
     public static final int MED_COCKTAIL_USE_TICKS = 25;
-    public static final int MED_COCKTAIL_REGEN_TICKS = 100;
-    public static final int MED_COCKTAIL_REGEN_AMPLIFIER = 2;
+    public static final int MED_COCKTAIL_REGEN_TICKS = 7 * 20;
+    public static final float MED_COCKTAIL_HEAL_FRACTION = 0.50F;
+
+    /** Treatment modes share one effect; a new dose replaces the current course. */
+    public static float treatmentHealPerTick(float maxHealth, int mode) {
+        return maxHealth * switch (mode) {
+            case 1 -> MED_COCKTAIL_HEAL_FRACTION / MED_COCKTAIL_REGEN_TICKS;
+            case 2 -> ARMY_MEDKIT_HEAL_FRACTION / ARMY_MEDKIT_HEAL_TICKS;
+            case 3 -> SCI_MEDKIT_HEAL_FRACTION / SCI_MEDKIT_HEAL_TICKS;
+            default -> MEDKIT_HEAL_FRACTION / MEDKIT_HEAL_TICKS;
+        };
+    }
+
+    /** Быстрин: stimulant injector on the same quick jab channel as the med cocktail. */
+    public static final int BYSTRIN_USE_TICKS = MED_COCKTAIL_USE_TICKS;
+    /** Five minutes of Speed I (+20% movement speed). */
+    public static final int BYSTRIN_SPEED_TICKS = 5 * 60 * 20;
+    public static final int BYSTRIN_SPEED_AMPLIFIER = 0;
 
     /** Caffeine tablets: two-second use, two minutes of Speed I (+20%). */
     public static final int CAFFEINE_USE_TICKS = 40;

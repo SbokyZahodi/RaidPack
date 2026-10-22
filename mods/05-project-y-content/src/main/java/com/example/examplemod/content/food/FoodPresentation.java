@@ -6,29 +6,38 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.PlayLevelSoundEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
 
-/** Visual identities of the existing STALKER pack foods; vanilla effects remain authoritative. */
+/**
+ * Visual identities of the field foods. Bread, stew and sausage still reuse the
+ * adapted STALKER resource-pack items; the energy drink is Project Y's own item
+ * ({@link EnergyDrinkContent}) instead of the vanilla milk bucket.
+ */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public enum FoodPresentation {
-    BREAD("bread", "bread", 72),
-    STEW("cooked_beef", "stew", 110),
-    ENERGY("milk_bucket", "energy", 82),
-    SAUSAGE("golden_carrot", "sausage", 78);
+    BREAD("minecraft:bread", "bread", 72),
+    STEW("minecraft:cooked_beef", "stew", 110),
+    ENERGY("examplemod:energy_drink", "energy", 82),
+    SAUSAGE("minecraft:golden_carrot", "sausage", 78);
 
-    public final String vanillaId;
+    private static final FoodPresentation[] VALUES = values();
+
+    /** Registry id of the stack this entry presents; the energy can is its own item. */
+    public final ResourceLocation itemId;
     public final String modelName;
     public final int ticks;
+    public final FoodUseMotion.Kind motion;
 
-    FoodPresentation(String vanillaId, String modelName, int ticks) {
-        this.vanillaId = vanillaId;
+    FoodPresentation(String itemId, String modelName, int ticks) {
+        this.itemId = new ResourceLocation(itemId);
         this.modelName = modelName;
         this.ticks = ticks;
+        this.motion = FoodUseMotion.Kind.valueOf(name());
     }
 
     public ResourceLocation model(String suffix) {
@@ -36,10 +45,12 @@ public enum FoodPresentation {
     }
 
     public static FoodPresentation of(ItemStack stack) {
-        if (stack.is(Items.BREAD)) return BREAD;
-        if (stack.is(Items.COOKED_BEEF)) return STEW;
-        if (stack.is(Items.MILK_BUCKET)) return ENERGY;
-        if (stack.is(Items.GOLDEN_CARROT)) return SAUSAGE;
+        if (stack.isEmpty()) return null;
+        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (id == null) return null;
+        for (FoodPresentation food : VALUES) {
+            if (food.itemId.equals(id)) return food;
+        }
         return null;
     }
 

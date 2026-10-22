@@ -115,6 +115,7 @@ final class StatusEffectGlyphs {
         // Optional mod effects can use the same four symbols as the concept;
         // this only changes their appearance, never creates an effect.
         String id = effect.getDescriptionId();
+        if (id.equals("effect.examplemod.healing")) return CROSS;
         if (id.endsWith(".bleeding") || id.endsWith(".bleed")) return DROP;
         if (id.endsWith(".radiation")) return RADIATION;
         if (id.endsWith(".painkiller") || id.endsWith(".pain_relief")) return CROSS;

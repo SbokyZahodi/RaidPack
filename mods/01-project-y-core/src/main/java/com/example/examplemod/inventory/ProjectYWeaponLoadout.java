@@ -178,12 +178,12 @@ public final class ProjectYWeaponLoadout implements Container {
             if (!active.isEmpty()) {
                 int activeInventoryIndex = findActiveCell(inventory);
                 if (activeInventoryIndex >= 0 && activeInventoryIndex != selectedSlot) {
-                    ItemStack current = inventory.getItem(selectedSlot);
+                    ItemStack current = ProjectYBackpackInventory.of(inventory.player).getItem(selectedSlot);
                     if (!current.isEmpty() && !parkInInventory(inventory, current.copy())) {
                         return false;
                     }
-                    inventory.setItem(activeInventoryIndex, ItemStack.EMPTY);
-                    inventory.setItem(selectedSlot, active);
+                    ProjectYBackpackInventory.of(inventory.player).setItem(activeInventoryIndex, ItemStack.EMPTY);
+                    ProjectYBackpackInventory.of(inventory.player).setItem(selectedSlot, active);
                     this.activeInventorySlot = selectedSlot;
                     setChanged();
                 } else if (activeInventoryIndex >= 0
@@ -208,14 +208,14 @@ public final class ProjectYWeaponLoadout implements Container {
         int previousActiveSlot = activeSlot;
         ItemStack previousActive = activeStackInInventory(inventory);
         int previousActiveCell = previousActive.isEmpty() ? -1 : findActiveCell(inventory);
-        ItemStack current = inventory.getItem(selectedSlot);
+        ItemStack current = ProjectYBackpackInventory.of(inventory.player).getItem(selectedSlot);
 
         if (!previousActive.isEmpty()) {
             // Persist the exact live stack (ammo, attachments and durability)
             // before taking the next weapon out of its dedicated slot. The
             // cell is always emptied, even when it is the hand cell itself,
             // otherwise a failed draw would leave a duplicate behind.
-            inventory.setItem(previousActiveCell, ItemStack.EMPTY);
+            ProjectYBackpackInventory.of(inventory.player).setItem(previousActiveCell, ItemStack.EMPTY);
             if (previousActiveCell == selectedSlot) {
                 current = ItemStack.EMPTY;
             }
@@ -241,7 +241,7 @@ public final class ProjectYWeaponLoadout implements Container {
                     }
                     return false;
                 }
-                inventory.setItem(selectedSlot, ItemStack.EMPTY);
+                ProjectYBackpackInventory.of(inventory.player).setItem(selectedSlot, ItemStack.EMPTY);
             }
             setChanged();
             return true;
@@ -259,7 +259,7 @@ public final class ProjectYWeaponLoadout implements Container {
         // slot. The source dedicated slot is cleared before the hand changes.
         setItem(slot, ItemStack.EMPTY);
         markActive(stored);
-        inventory.setItem(selectedSlot, stored);
+        ProjectYBackpackInventory.of(inventory.player).setItem(selectedSlot, stored);
         activeSlot = slot;
         activeInventorySlot = selectedSlot;
         setChanged();
@@ -271,7 +271,7 @@ public final class ProjectYWeaponLoadout implements Container {
                                     ItemStack previousActive, int previousActiveCell) {
         setItem(previousActiveSlot, ItemStack.EMPTY);
         markActive(previousActive);
-        inventory.setItem(previousActiveCell, previousActive);
+        ProjectYBackpackInventory.of(inventory.player).setItem(previousActiveCell, previousActive);
         activeSlot = previousActiveSlot;
         activeInventorySlot = previousActiveCell;
         setChanged();
@@ -286,7 +286,7 @@ public final class ProjectYWeaponLoadout implements Container {
             Inventory inventory = player.getInventory();
             ItemStack active = activeStackInInventory(inventory);
             if (!active.isEmpty()) {
-                inventory.setItem(findActiveCell(inventory), ItemStack.EMPTY);
+                ProjectYBackpackInventory.of(inventory.player).setItem(findActiveCell(inventory), ItemStack.EMPTY);
                 clearActiveMarker(active);
             }
             activeSlot = -1;
@@ -310,7 +310,12 @@ public final class ProjectYWeaponLoadout implements Container {
             return ItemStack.EMPTY;
         }
         Inventory inventory = player.getInventory();
-        ItemStack active = activeStackInInventory(inventory);
+        // Resolve the old token before markActive replaces it. Looking up the
+        // cell afterwards returns -1, leaving the old stack in the hand while
+        // the menu returns another copy and consumes the replacement.
+        int activeCell = findActiveCell(inventory);
+        ProjectYBackpackInventory backpack = ProjectYBackpackInventory.of(player);
+        ItemStack active = activeCell >= 0 ? backpack.getItem(activeCell).copy() : ItemStack.EMPTY;
         if (active.isEmpty()) {
             activeSlot = -1;
             activeInventorySlot = -1;
@@ -322,7 +327,8 @@ public final class ProjectYWeaponLoadout implements Container {
         clearActiveMarker(active);
         ItemStack liveReplacement = replacement.copy();
         markActive(liveReplacement);
-        inventory.setItem(findActiveCell(inventory), liveReplacement);
+        backpack.setItem(activeCell, liveReplacement);
+        activeInventorySlot = activeCell;
         setChanged();
         return active;
     }
@@ -448,7 +454,7 @@ public final class ProjectYWeaponLoadout implements Container {
         stored.putInt(STORAGE_VERSION_KEY, STORAGE_VERSION);
         if (activeSlot >= 0 && activeSlot < SLOT_COUNT) {
             stored.putByte(ACTIVE_SLOT_KEY, (byte) activeSlot);
-            if (activeInventorySlot >= 0 && activeInventorySlot < Inventory.getSelectionSize() + 27) {
+            if (activeInventorySlot >= 0 && activeInventorySlot < ProjectYBackpackInventory.SLOT_COUNT) {
                 stored.putByte(ACTIVE_INVENTORY_SLOT_KEY, (byte) activeInventorySlot);
             }
             if (!activeToken.isEmpty()) {
@@ -459,8 +465,8 @@ public final class ProjectYWeaponLoadout implements Container {
     }
 
     private int findEmptyInventorySlot(Inventory inventory) {
-        for (int slot = 0; slot < Inventory.getSelectionSize() + 27; slot++) {
-            if (slot != inventory.selected && inventory.getItem(slot).isEmpty()) {
+        for (int slot = 0; slot < ProjectYBackpackInventory.SLOT_COUNT; slot++) {
+            if (slot != inventory.selected && ProjectYBackpackInventory.of(inventory.player).getItem(slot).isEmpty()) {
                 return slot;
             }
         }
@@ -469,10 +475,10 @@ public final class ProjectYWeaponLoadout implements Container {
 
     private boolean parkInInventory(Inventory inventory, ItemStack stack) {
         int emptySlot = findEmptyInventorySlot(inventory);
-        if (emptySlot < 0) {
+        if (emptySlot < 0 || !ProjectYInventoryLayout.canInsert(player, emptySlot, stack)) {
             return false;
         }
-        inventory.setItem(emptySlot, stack);
+        ProjectYBackpackInventory.of(inventory.player).setItem(emptySlot, stack);
         ProjectYInventoryLayout.relocate(player, inventory.selected, emptySlot);
         return true;
     }
@@ -494,7 +500,7 @@ public final class ProjectYWeaponLoadout implements Container {
                 }
                 int duplicateSlot = findMatchingInventoryWeapon(storedWeapon);
                 if (duplicateSlot >= 0) {
-                    player.getInventory().setItem(duplicateSlot, ItemStack.EMPTY);
+                    ProjectYBackpackInventory.of(player).setItem(duplicateSlot, ItemStack.EMPTY);
                     changed = true;
                 }
             }
@@ -506,8 +512,8 @@ public final class ProjectYWeaponLoadout implements Container {
             Inventory inventory = player.getInventory();
             if (storageVersion < 4 && activeToken.isEmpty()
                     && activeInventorySlot >= 0
-                    && isTaCZWeapon(inventory.getItem(activeInventorySlot))) {
-                markActive(inventory.getItem(activeInventorySlot));
+                    && isTaCZWeapon(ProjectYBackpackInventory.of(inventory.player).getItem(activeInventorySlot))) {
+                markActive(ProjectYBackpackInventory.of(inventory.player).getItem(activeInventorySlot));
                 changed = true;
             } else if (activeStackInInventory(inventory).isEmpty()) {
                 activeSlot = -1;
@@ -526,14 +532,14 @@ public final class ProjectYWeaponLoadout implements Container {
                 if (!items.get(loadoutSlot).isEmpty()) {
                     continue;
                 }
-                for (int inventorySlot = 0; inventorySlot < Inventory.getSelectionSize() + 27;
+                for (int inventorySlot = 0; inventorySlot < ProjectYBackpackInventory.SLOT_COUNT;
                      inventorySlot++) {
-                    ItemStack candidate = player.getInventory().getItem(inventorySlot);
+                    ItemStack candidate = ProjectYBackpackInventory.of(player).getItem(inventorySlot);
                     if (!isTaCZWeapon(candidate)) {
                         continue;
                     }
                     items.set(loadoutSlot, candidate.copy());
-                    player.getInventory().setItem(inventorySlot, ItemStack.EMPTY);
+                    ProjectYBackpackInventory.of(player).setItem(inventorySlot, ItemStack.EMPTY);
                     changed = true;
                     break;
                 }
@@ -550,7 +556,7 @@ public final class ProjectYWeaponLoadout implements Container {
     private int findMatchingInventoryWeapon(ItemStack storedWeapon) {
         int selected = player.getInventory().selected;
         for (int pass = 0; pass < 2; pass++) {
-            for (int inventorySlot = 0; inventorySlot < Inventory.getSelectionSize() + 27;
+            for (int inventorySlot = 0; inventorySlot < ProjectYBackpackInventory.SLOT_COUNT;
                  inventorySlot++) {
                 if (pass == 0 && inventorySlot != selected) {
                     continue;
@@ -558,7 +564,7 @@ public final class ProjectYWeaponLoadout implements Container {
                 if (pass == 1 && inventorySlot == selected) {
                     continue;
                 }
-                ItemStack candidate = player.getInventory().getItem(inventorySlot);
+                ItemStack candidate = ProjectYBackpackInventory.of(player).getItem(inventorySlot);
                 if (isTaCZWeapon(candidate)
                         && (ItemStack.isSameItemSameTags(storedWeapon, candidate)
                         || ItemStack.isSameItem(storedWeapon, candidate))) {
@@ -571,7 +577,7 @@ public final class ProjectYWeaponLoadout implements Container {
 
     private ItemStack activeStackInInventory(Inventory inventory) {
         int cell = findActiveCell(inventory);
-        return cell >= 0 ? inventory.getItem(cell).copy() : ItemStack.EMPTY;
+        return cell >= 0 ? ProjectYBackpackInventory.of(inventory.player).getItem(cell).copy() : ItemStack.EMPTY;
     }
 
     /**
@@ -584,13 +590,13 @@ public final class ProjectYWeaponLoadout implements Container {
         if (activeSlot < 0 || activeToken.isEmpty()) {
             return -1;
         }
-        int size = Inventory.getSelectionSize() + 27;
+        int size = ProjectYBackpackInventory.SLOT_COUNT;
         if (activeInventorySlot >= 0 && activeInventorySlot < size
-                && hasActiveToken(inventory.getItem(activeInventorySlot))) {
+                && hasActiveToken(ProjectYBackpackInventory.of(inventory.player).getItem(activeInventorySlot))) {
             return activeInventorySlot;
         }
         for (int cell = 0; cell < size; cell++) {
-            if (hasActiveToken(inventory.getItem(cell))) {
+            if (hasActiveToken(ProjectYBackpackInventory.of(inventory.player).getItem(cell))) {
                 return cell;
             }
         }
@@ -607,7 +613,7 @@ public final class ProjectYWeaponLoadout implements Container {
     }
 
     private static int normalizeInventorySlot(int slot) {
-        return slot >= 0 && slot < Inventory.getSelectionSize() + 27 ? slot : -1;
+        return slot >= 0 && slot < ProjectYBackpackInventory.SLOT_COUNT ? slot : -1;
     }
 
     private void markActive(ItemStack stack) {
@@ -625,8 +631,8 @@ public final class ProjectYWeaponLoadout implements Container {
     }
 
     private static void clearOrphanActiveMarkers(Inventory inventory) {
-        for (int slot = 0; slot < Inventory.getSelectionSize() + 27; slot++) {
-            clearActiveMarker(inventory.getItem(slot));
+        for (int slot = 0; slot < ProjectYBackpackInventory.SLOT_COUNT; slot++) {
+            clearActiveMarker(ProjectYBackpackInventory.of(inventory.player).getItem(slot));
         }
     }
 

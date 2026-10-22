@@ -45,7 +45,8 @@ import java.util.Set;
  * every gun is measured once through a capturing buffer source and then scaled
  * to exactly fit its slot rectangle; the legacy fill heuristic remains as a
  * fallback when the measurement is unavailable. Ammo stays on the slot sprite
- * path. Other items keep atlas bilinear filtering.
+ * path. Other items keep atlas bilinear filtering; detailed artefact textures
+ * also use mipmaps to avoid aliasing when reduced into inventory slots.
  *
  * <p>Lighting: 3D gun geometry needs {@link Lighting#setupFor3DItems()} while
  * it is drawn (flat-item lighting leaves it unlit/black on the dark glass
@@ -368,14 +369,19 @@ public final class GlassItemIcons {
 
         AbstractTexture atlas = textures.getTexture(InventoryMenu.BLOCK_ATLAS);
         if (atlas != null) {
-            atlas.setFilter(true, false);
+            // Flush earlier GUI draws before changing the shared atlas sampler.
+            graphics.flush();
+            // Artefact icons are flat sprites in the item atlas, so the block
+            // atlas keeps its own mipmap settings while an item is drawn.
+            atlas.setBlurMipmap(true, false);
         }
         try {
             render.run();
             graphics.flush();
         } finally {
             if (atlas != null) {
-                atlas.setFilter(false, false);
+                // Preserve the atlas state, including the world's mipmaps.
+                atlas.restoreLastBlurMipmap();
             }
         }
     }

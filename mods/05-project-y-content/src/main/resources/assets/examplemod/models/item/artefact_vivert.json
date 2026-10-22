@@ -1,14 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "render_type": "minecraft:translucent",
-  "model": "examplemod:models/item/artefacts/vivert.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/vivert__material_001",
-    "layer1": "examplemod:models/artefacts/vivert__material_002",
-    "diffuse": "examplemod:models/artefacts/vivert__material_001",
-    "particle": "examplemod:models/artefacts/vivert__material_001"
+    "layer0": "examplemod:item/artefact/vivert"
   }
 }

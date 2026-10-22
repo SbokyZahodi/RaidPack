@@ -29,8 +29,8 @@ public final class CombatImpactTest {
                         > CombatImpact.trauma(6.0F, CombatImpact.Kind.BULLET),
                 "claws read heavier per point of damage");
 
-        ArmorStats jacket = new ArmorStats(2, 0.0F, 0.0F, 500, 0.05F, 0.05F, 0.0F, 0.0F, 0.0F, 0.0F);
-        ArmorStats vest = new ArmorStats(6, 1.5F, 0.05F, 500, 0.40F, 0.30F, 0.0F, 0.0F, 0.0F, 0.0F);
+        ArmorStats jacket = new ArmorStats(0.0F, 500, 0.05F, 0.05F, 0.0F, 0.0F, 0.0F, 0.0F);
+        ArmorStats vest = new ArmorStats(0.05F, 500, 0.40F, 0.30F, 0.0F, 0.0F, 0.0F, 0.0F);
         check(!CombatImpact.armored(null, CombatImpact.Kind.BULLET), "no suit is not armored");
         check(!CombatImpact.armored(jacket, CombatImpact.Kind.BULLET), "a jacket must not read as plate");
         check(CombatImpact.armored(vest, CombatImpact.Kind.BULLET), "a vest must read as plate");

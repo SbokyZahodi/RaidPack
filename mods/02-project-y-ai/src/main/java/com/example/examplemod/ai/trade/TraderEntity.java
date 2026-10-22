@@ -111,9 +111,9 @@ public final class TraderEntity extends PathfinderMob implements IEntityAddition
         tag.putString(TraderTrade.KEY_TRADER_ID, getTraderId());
     }
 
-    /** Applies the display name for a freshly spawned base trader. */
-    public void applyTraderName(String displayName) {
-        setCustomName(Component.literal(displayName));
+    /** Applies the display name for a freshly spawned or normalized base trader. */
+    public void applyTraderName(Component displayName) {
+        setCustomName(displayName);
         setCustomNameVisible(true);
     }
 }

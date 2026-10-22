@@ -1,19 +1,29 @@
 package com.example.examplemod.pda;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** Stable server/client identifiers for the first PDA prototype. */
+/**
+ * Stable server/client identifiers for the first PDA prototype.
+ *
+ * <p>PDA contacts are grouping channels, not individual people: every offer
+ * and accepted quest belongs to one of the four factions below. The old five
+ * named contacts survive only as legacy ids so existing world NPCs, saves and
+ * quest states keep resolving to the right channel.</p>
+ */
 public final class ProjectYPdaCatalog {
-    public static final int MIN_REPUTATION = -100;
-    public static final int MAX_REPUTATION = 1_000;
-    public static final int FAILED_RAID_PENALTY = 10;
+    /** Every currently playable quest is issued for the Agroprom raid. */
+    public static final QuestLocation QUEST_LOCATION = QuestLocation.AGROPROM;
 
-    public static final List<Trader> TRADERS = List.of(
-            new Trader("centa"),
-            new Trader("grinch"),
-            new Trader("umnik"),
-            new Trader("skif"),
-            new Trader("voron"));
+    /** Grouping contacts shown on the PDA Contacts tab, in display order. */
+    public static final List<Faction> FACTIONS = List.of(
+            new Faction("stalker_channel"),
+            new Faction("scientists"),
+            new Faction("mercnet"),
+            new Faction("trade_association"));
+
+    /** The only faction whose physical base representative trades with the player. */
+    public static final String MERCHANT_FACTION_ID = "trade_association";
 
     public static final String STASH_RAID_ID = "stash_raid";
     public static final String POTERYASHKA_ID = "poteryashka";
@@ -23,27 +33,103 @@ public final class ProjectYPdaCatalog {
     /** Legacy quest id, kept as an alias so old saves and commands still resolve. */
     public static final String LEGACY_SUPPLY_RUN_ID = "supply_run";
 
-    /** Repeatable tasks; each completion awards both reputation and roubles. */
+    /** Old named contacts, indexed as they were stored in earlier saves. */
+    private static final List<String> LEGACY_TRADER_IDS =
+            List.of("centa", "grinch", "umnik", "skif", "voron");
+    /** Legacy contact index → current faction index. */
+    private static final int[] LEGACY_TRADER_FACTIONS = {3, 0, 1, 0, 2};
+
+    /**
+     * Repeatable tasks; each completion awards both rating and roubles.
+     * The third column is the issuing faction channel.
+     */
     public static final List<Task> TASKS = List.of(
             new Task("territory_check", Type.TERRITORY_CHECK, 0, 10, 10_000),
-            new Task("squad_hunt", Type.SQUAD_HUNT, 1, 10, 10_000),
-            new Task(STASH_RAID_ID, Type.STASH_RAID, 2, 10, 10_000),
-            new Task("informant_pda", Type.INFORMANT_EXTRACTION, 3, 10, 10_000),
-            new Task(POTERYASHKA_ID, Type.POTERYASHKA, 4, 10, 10_000),
+            new Task("squad_hunt", Type.SQUAD_HUNT, 2, 10, 10_000),
+            new Task(STASH_RAID_ID, Type.STASH_RAID, 3, 10, 10_000),
+            new Task("informant_pda", Type.INFORMANT_EXTRACTION, 0, 10, 10_000),
+            new Task(POTERYASHKA_ID, Type.POTERYASHKA, 0, 10, 10_000),
             new Task(ARTIFACT_DELIVERY_ID, Type.ARTIFACT_DELIVERY, 1, 10, 10_000),
-            new Task(MUTANT_HUNT_ID, Type.MUTANT_HUNT, 2, 10, 10_000),
-            new Task(HUNTER_HUNT_ID, Type.HUNTER_HUNT, 4, 25, 25_000));
+            new Task(MUTANT_HUNT_ID, Type.MUTANT_HUNT, 1, 10, 10_000),
+            new Task(HUNTER_HUNT_ID, Type.HUNTER_HUNT, 2, 25, 25_000));
 
     private ProjectYPdaCatalog() {
     }
 
-    public static int traderIndex(String traderId) {
-        for (int index = 0; index < TRADERS.size(); index++) {
-            if (TRADERS.get(index).id().equals(traderId)) {
+    /** Index of a current faction id; {@code -1} when unknown. */
+    public static int factionIndex(String factionId) {
+        for (int index = 0; index < FACTIONS.size(); index++) {
+            if (FACTIONS.get(index).id().equals(factionId)) {
                 return index;
             }
         }
         return -1;
+    }
+
+    /** Faction id at an index; an empty string for an invalid index. */
+    public static String factionId(int factionIndex) {
+        return factionIndex >= 0 && factionIndex < FACTIONS.size()
+                ? FACTIONS.get(factionIndex).id() : "";
+    }
+
+    /** Localization key of the faction name; unknown ids resolve to the fallback channel. */
+    public static String factionNameKey(String factionId) {
+        int index = factionIndex(factionId);
+        return index < 0 ? "pda.examplemod.faction.unknown.name"
+                : FACTIONS.get(index).nameKey();
+    }
+
+    /** Localization key of the faction role; empty when the id is unknown. */
+    public static String factionRoleKey(String factionId) {
+        int index = factionIndex(factionId);
+        return index < 0 ? "" : FACTIONS.get(index).roleKey();
+    }
+
+    public static boolean isMerchantFaction(int factionIndex) {
+        return MERCHANT_FACTION_ID.equals(factionId(factionIndex));
+    }
+
+    /**
+     * Resolves either a current faction id or one of the old named trader ids
+     * to a faction index; {@code -1} when neither is known.
+     */
+    public static int factionIndexForTrader(String traderId) {
+        if (traderId == null || traderId.isBlank()) {
+            return -1;
+        }
+        int current = factionIndex(traderId);
+        if (current >= 0) {
+            return current;
+        }
+        int legacy = LEGACY_TRADER_IDS.indexOf(traderId);
+        return legacy < 0 ? -1 : LEGACY_TRADER_FACTIONS[legacy];
+    }
+
+    /** Maps an old stored contact index ({@code centa..voron}) to a faction; {@code -1} when out of range. */
+    public static int legacyTraderFactionIndex(int legacyTraderIndex) {
+        if (legacyTraderIndex < 0 || legacyTraderIndex >= LEGACY_TRADER_FACTIONS.length) {
+            return -1;
+        }
+        return LEGACY_TRADER_FACTIONS[legacyTraderIndex];
+    }
+
+    /** Old named contact ids in their historical storage order. */
+    public static List<String> legacyTraderIds() {
+        return LEGACY_TRADER_IDS;
+    }
+
+    /** Every distinct quest type issued by the given faction, in catalog order. */
+    public static List<Type> typesFor(int factionIndex) {
+        if (factionIndex < 0 || factionIndex >= FACTIONS.size()) {
+            return List.of();
+        }
+        List<Type> result = new ArrayList<>();
+        for (Task task : TASKS) {
+            if (task.factionIndex() == factionIndex && !result.contains(task.type())) {
+                result.add(task.type());
+            }
+        }
+        return List.copyOf(result);
     }
 
     public static Task task(String taskId) {
@@ -104,7 +190,19 @@ public final class ProjectYPdaCatalog {
         }
     }
 
-    public record Trader(String id) {
+    /** One grouping contact; the PDA resolves name, role and status by its id. */
+    public record Faction(String id) {
+        public String nameKey() {
+            return "pda.examplemod.faction." + id + ".name";
+        }
+
+        public String roleKey() {
+            return "pda.examplemod.faction." + id + ".role";
+        }
+
+        public String statusKey() {
+            return "pda.examplemod.faction." + id + ".status";
+        }
     }
 
     public enum Type {
@@ -118,7 +216,49 @@ public final class ProjectYPdaCatalog {
         HUNTER_HUNT
     }
 
-    public record Task(String id, Type type, int traderIndex, int reputationReward,
+    public record Task(String id, Type type, int factionIndex, int ratingReward,
                        int moneyReward) {
+    }
+
+    /**
+     * Deadline pressure rolled with the board offer and carried into the
+     * accepted quest: urgent work must be finished and extracted within one
+     * raid, regular work may be carried across up to three raids. Stays
+     * independent of the quest type so every objective can come with either
+     * deadline.
+     */
+    public enum Urgency {
+        URGENT,
+        REGULAR;
+
+        /** Chance-weighted roll interval: one urgent task per this many offers. */
+        public static final int URGENT_ROLL_INTERVAL = 3;
+
+        /** Raids granted to finish and extract the quest objective. */
+        public int deadlineRaids() {
+            return this == URGENT ? 1 : 3;
+        }
+
+        /** Rolls a fresh deadline: every third offer becomes urgent. */
+        public static Urgency random(net.minecraft.util.RandomSource random) {
+            return random.nextInt(URGENT_ROLL_INTERVAL) == 0 ? URGENT : REGULAR;
+        }
+
+        /** Rolls a fresh deadline from a plain board RNG (deterministic per rotation). */
+        public static Urgency random(java.util.Random random) {
+            return random.nextInt(URGENT_ROLL_INTERVAL) == 0 ? URGENT : REGULAR;
+        }
+
+        /** Parses an urgency name from stored state or snapshots; null when unknown. */
+        public static Urgency byName(String name) {
+            if (name == null || name.isBlank()) {
+                return null;
+            }
+            try {
+                return valueOf(name);
+            } catch (IllegalArgumentException unknown) {
+                return null;
+            }
+        }
     }
 }

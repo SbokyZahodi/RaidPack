@@ -64,7 +64,6 @@ public final class ProjectYStarterKit {
         }
 
         give(player, stackFromOffer("ammo_9mm"));
-        give(player, new ItemStack(MedicalContent.BANDAGE.get(), 2));
         give(player, new ItemStack(MedicalContent.MEDKIT.get()));
 
         // Login-sync subscribers may run before this grant; push the finished

@@ -12,11 +12,15 @@ import static com.example.examplemod.simulation.api.SimulationTypes.*;
 
 /** Behaviors return intentions; they cannot spawn NPCs or mutate the store. */
 public final class BehaviorRegistry {
+    public static final double SURVEY_RADIUS = 14;
     public record Intent(Position target, int waypoint) {}
     /** Per-group mutable memory owned by the runtime; one instance per group. */
     public static final class Memory {
         private int poiIndex = -1;
-        private long holdUntil = -1;
+        private Position destination;
+        private int surveyLeg;
+        private long legUntil;
+        private double surveyAngle;
         /** Points of interest whose straight route was judged impassable. */
         private final Set<Integer> blocked = new HashSet<>();
         private final Random random;
@@ -33,22 +37,41 @@ public final class BehaviorRegistry {
     public BehaviorRegistry() {
         register("project_y:roam", BehaviorRegistry::roam);
     }
-    /** Pick a point of interest, travel there, hold for the authored time, then pick a new one. */
+    /** Visit an anchor, inspect four nearby places, then continue to another anchor. */
     private static Intent roam(GroupView group, GroupSpec spec, Memory memory) {
         boolean currentBlocked = memory.poiIndex >= 0 && memory.isBlocked(memory.poiIndex);
-        Position target = memory.poiIndex >= 0 ? spec.pois().get(memory.poiIndex) : null;
-        double tolerance = group.presence() == Presence.ACTIVE ? 2 : 0.5;
-        if (target != null && !currentBlocked && group.position().distance(target) <= tolerance && memory.holdUntil < 0) {
-            memory.holdUntil = group.tick() + spec.holdTicks();
-            memory.clearBlockedRoutes();
-        }
-        if (target == null || currentBlocked || (memory.holdUntil >= 0 && group.tick() >= memory.holdUntil)) {
+        if (memory.destination == null || currentBlocked) {
             memory.poiIndex = spec.pois().size() == 1 ? 0
                     : nextIndex(memory.random, spec.pois().size(), memory.poiIndex, memory);
-            memory.holdUntil = -1;
-            target = spec.pois().get(memory.poiIndex);
+            memory.destination = spec.pois().get(memory.poiIndex);
+            memory.surveyLeg = 0;
+            memory.legUntil = Long.MAX_VALUE;
+            memory.surveyAngle = memory.random.nextDouble() * Math.PI * 2;
         }
-        return new Intent(target, memory.poiIndex);
+        Position target = memory.destination;
+        double tolerance = group.presence() == Presence.ACTIVE ? 3 : .5;
+        boolean arrived = Math.hypot(group.position().x() - target.x(), group.position().z() - target.z()) <= tolerance
+                && Math.abs(group.position().y() - target.y()) <= 6;
+        if (arrived || group.tick() >= memory.legUntil) {
+            if (arrived) memory.clearBlockedRoutes();
+            if (++memory.surveyLeg <= 4) {
+                Position anchor = spec.pois().get(memory.poiIndex);
+                double angle = memory.surveyAngle + memory.surveyLeg * 2.4;
+                double radius = 6 + memory.random.nextDouble() * (SURVEY_RADIUS - 6);
+                memory.destination = new Position(anchor.x() + Math.cos(angle) * radius, anchor.y(),
+                        anchor.z() + Math.sin(angle) * radius);
+                memory.legUntil = group.tick() + 240;
+            } else {
+                // Single-anchor groups keep exploring their own territory too.
+                memory.poiIndex = spec.pois().size() == 1 ? 0
+                        : nextIndex(memory.random, spec.pois().size(), memory.poiIndex, memory);
+                memory.destination = spec.pois().get(memory.poiIndex);
+                memory.surveyLeg = 0;
+                memory.legUntil = Long.MAX_VALUE;
+                memory.surveyAngle = memory.random.nextDouble() * Math.PI * 2;
+            }
+        }
+        return new Intent(memory.destination, memory.poiIndex);
     }
     private static int nextIndex(Random random, int count, int current, Memory memory) {
         Set<Integer> passable = new HashSet<>();

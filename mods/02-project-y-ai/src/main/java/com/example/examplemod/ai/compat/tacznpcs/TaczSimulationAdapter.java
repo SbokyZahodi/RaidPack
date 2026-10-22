@@ -10,6 +10,10 @@ import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.OfflineGunfirePacket;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.api.item.gun.FireMode;
+import com.tacz.guns.resource.pojo.data.gun.Bolt;
+import com.example.examplemod.compat.tacz.GunfireAcoustics;
+import com.example.examplemod.simulation.api.GunfireCadence;
 import com.example.examplemod.ai.awareness.AwarenessTiming;
 import com.example.examplemod.ai.awareness.CombatAwareness;
 import com.example.examplemod.ai.mutant.MutantContent;
@@ -18,10 +22,9 @@ import com.example.examplemod.ai.mutant.MutantEntity;
 import com.example.examplemod.simulation.api.NpcAdapter;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import com.example.examplemod.world.StandingSurface;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
@@ -31,7 +34,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -47,11 +49,16 @@ import static com.example.examplemod.simulation.api.SimulationTypes.*;
 public final class TaczSimulationAdapter implements NpcAdapter {
     public static final String TAG = "project_y_simulation";
     private static final double STANDABLE_RADIUS = 3.0;
-    private static final double MOVE_HOP = 8.0;
     private final ServerLevel level;
     private final Map<UUID, Mob> staged = new HashMap<>();
     private final Map<UUID, Long> nextMove = new HashMap<>();
-    private final Map<UUID, List<Position>> resolved = new HashMap<>();
+    private static final class RouteMotion {
+        Vec3 destination, planned, progress;
+        long progressAt, lookUntil;
+    }
+    private final Map<UUID, RouteMotion> routeMotion = new HashMap<>();
+    private final Map<UUID, Map<UUID, Position>> resolved = new HashMap<>();
+    private final Map<UUID, String> denialDetails = new HashMap<>();
     private final LinkedHashMap<BlockPos, Long> visited = new LinkedHashMap<>();
     private final java.util.function.Predicate<BlockPos> inside;
     private final java.util.function.Predicate<BlockPos> restricted;
@@ -66,33 +73,38 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         while (visited.size() > 128) visited.remove(visited.keySet().iterator().next());
     }
     @Override public Optional<Position> ground(Position target) {
-        BlockPos column = BlockPos.containing(target.x(), 64, target.z());
-        if (!loadedBox(column)) return Optional.empty();
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
-        return Optional.of(new Position(target.x(), y, target.z()));
+        return Optional.ofNullable(StandingSurface.find(level, target.x(), target.y(), target.z(), .6, 2).position());
     }
     @Override public boolean restricted(Position target) {
         return restricted.test(BlockPos.containing(target.x(), target.y(), target.z()));
     }
     @Override public Denial check(GroupView group, Position observer) {
         resolved.remove(group.id());
+        denialDetails.remove(group.id());
         double body = requiredHeight(group.template());
+        double width = requiredWidth(group.template());
         List<Position> placed = new ArrayList<>();
+        Map<UUID, Position> memberPositions = new HashMap<>();
         for (int i = 0; i < group.slots().size(); i++) {
             if (!group.members().get(i).alive()) continue;
             Position slot = group.slots().get(i);
             BlockPos pos = BlockPos.containing(slot.x(), slot.y(), slot.z());
-            if (!inside.test(pos) || !level.getWorldBorder().isWithinBounds(pos)) return Denial.NO_VALID_SLOTS;
-            if (!loadedBox(pos)) return Denial.CHUNKS_NOT_READY;
-            // Authored slots ignore terrain, so accept the nearest standable spot within a small radius.
-            Position standable = findStandable(slot, placed, body);
-            if (standable == null) return Denial.NO_VALID_SLOTS;
+            if (!inside.test(pos) || !level.getWorldBorder().isWithinBounds(pos))
+                return denied(group, i, Denial.NO_VALID_SLOTS, "позиция вне границы рейда");
+            if (!loadedBox(pos)) return denied(group, i, Denial.CHUNKS_NOT_READY, "ожидание загрузки позиции");
+            Placement placement = findStandable(slot, placed, width, body);
+            Position standable = placement.position();
+            if (standable == null) return denied(group, i, placement.denial(), placement.detail());
             if (restricted.test(BlockPos.containing(standable.x(), standable.y(), standable.z()))) {
-                return Denial.RESTRICTED;
+                return denied(group, i, Denial.RESTRICTED, "защищённая зона");
             }
-            if (standable.distance(observer) < 64) return Denial.TOO_CLOSE;
+            if (com.example.examplemod.world.RaidSpawnSafety.near(standable.x(), standable.z(), observer.x(), observer.z())
+                    || com.example.examplemod.world.RaidSpawnSafety.protectedSpawn(level,
+                            BlockPos.containing(standable.x(), standable.y(), standable.z())))
+                return denied(group, i, Denial.TOO_CLOSE, "ближе 64 блоков к игроку или заброске");
             for (BlockPos old : visited.keySet()) if (old.distSqr(BlockPos.containing(
-                    standable.x(), standable.y(), standable.z())) < 48 * 48) return Denial.RECENTLY_OBSERVED;
+                    standable.x(), standable.y(), standable.z())) < 48 * 48)
+                return denied(group, i, Denial.RECENTLY_OBSERVED, "место недавно посещено игроком");
             Vec3 eye = vec(observer);
             // Ray tracing must not load chunks implicitly. Unknown space is not safe cover.
             for (double height : new double[]{0.15, body * 0.5, body - 0.1}) for (double side : new double[]{-0.35, 0.35}) {
@@ -100,50 +112,73 @@ public final class TaczSimulationAdapter implements NpcAdapter {
                 int samples = (int) Math.ceil(eye.distanceTo(target) / 4);
                 for (int n = 0; n <= samples; n++) {
                     Vec3 step = eye.lerp(target, n / (double) Math.max(1, samples));
-                    if (!loadedBox(BlockPos.containing(step))) return Denial.CHUNKS_NOT_READY;
+                    if (!loadedBox(BlockPos.containing(step)))
+                        return denied(group, i, Denial.CHUNKS_NOT_READY, "ожидание загрузки линии видимости");
                 }
                 if (level.clip(new ClipContext(eye, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null))
-                        .getType() == HitResult.Type.MISS) return Denial.VISIBLE;
+                        .getType() == HitResult.Type.MISS)
+                    return denied(group, i, Denial.VISIBLE, "место появления видно игроку");
             }
             placed.add(standable);
+            memberPositions.put(group.members().get(i).id(), standable);
         }
-        resolved.put(group.id(), List.copyOf(placed));
+        resolved.put(group.id(), Map.copyOf(memberPositions));
         return Denial.NONE;
+    }
+    @Override public String denialDetail(GroupView group) { return denialDetails.getOrDefault(group.id(), ""); }
+    private Denial denied(GroupView group, int member, Denial denial, String detail) {
+        denialDetails.put(group.id(), "участник " + (member + 1) + "/" + group.members().size() + ": " + detail);
+        return denial;
     }
     /** Collision/vision height of the template's body; mutant bodies differ from operator size. */
     private static double requiredHeight(String template) {
         MutantContent.Kind kind = MutantContent.find(template);
         return kind != null ? Math.max(0.5, kind.height()) : 2.0;
     }
-    /** Nearest valid standing spot to the authored slot; null when nothing within radius works. */
-    private Position findStandable(Position slot, List<Position> placed, double body) {
+    private static double requiredWidth(String template) {
+        MutantContent.Kind kind = MutantContent.find(template);
+        return kind != null ? kind.width() : .6;
+    }
+    private record Placement(Position position, Denial denial, String detail) {}
+    /** Horizontal search and terrain height are independent; each member resolves its own slot. */
+    private Placement findStandable(Position slot, List<Position> placed, double width, double body) {
         BlockPos center = BlockPos.containing(slot.x(), slot.y(), slot.z());
         Position best = null;
         double bestDistance = Double.MAX_VALUE;
+        StandingSurface.Failure failure = StandingSurface.Failure.NO_SUPPORT;
+        boolean crowded = false, unloaded = false;
         for (int radius = 0; radius <= (int) Math.ceil(STANDABLE_RADIUS); radius++) {
             for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
                 int x = center.getX() + dx, z = center.getZ() + dz;
-                if (!loadedBox(new BlockPos(x, 64, z))) continue;
-                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                BlockPos feet = new BlockPos(x, y, z);
-                if (!level.getWorldBorder().isWithinBounds(feet)) continue;
-                AABB volume = new AABB(x - 0.4, y, z - 0.4, x + 0.4, y + body, z + 0.4);
-                if (!level.noCollision(volume) || !level.getFluidState(feet).isEmpty()) continue;
-                BlockPos below = feet.below();
-                BlockState groundState = level.getBlockState(below);
-                if (!groundState.isFaceSturdy(level, below, Direction.UP)) continue;
-                if (groundState.is(BlockTags.LEAVES) || groundState.is(BlockTags.LOGS)) continue;
-                Position candidate = new Position(x + 0.5, y, z + 0.5);
-                double distance = candidate.distance(slot);
+                double distance = Math.hypot(x + .5 - slot.x(), z + .5 - slot.z());
                 if (distance > STANDABLE_RADIUS) continue;
-                for (Position other : placed) if (candidate.distance(other) < 1.2) { distance = -1; break; }
-                if (distance < 0) continue;
+                if (!loadedBox(new BlockPos(x, 64, z))) { unloaded = true; continue; }
+                StandingSurface.Result surface = StandingSurface.find(level, x + .5, slot.y(), z + .5, width, body);
+                Position candidate = surface.position();
+                if (candidate == null) {
+                    if (surface.failure() == StandingSurface.Failure.UNLOADED) unloaded = true;
+                    else if (surface.failure().ordinal() > failure.ordinal()) failure = surface.failure();
+                    continue;
+                }
+                if (!inside.test(BlockPos.containing(candidate.x(), candidate.y(), candidate.z()))) continue;
+                boolean overlaps = false;
+                for (Position other : placed) {
+                    if (Math.abs(candidate.x() - other.x()) < width && Math.abs(candidate.z() - other.z()) < width
+                            && Math.abs(candidate.y() - other.y()) < body) { overlaps = true; break; }
+                }
+                if (overlaps) { crowded = true; continue; }
                 if (distance < bestDistance) { bestDistance = distance; best = candidate; }
             }
-            if (best != null) return best;
+            if (best != null) return new Placement(best, Denial.NONE, "");
         }
-        return null;
+        String detail = crowded ? "не хватает места между участниками" : switch (failure) {
+            case OBSTRUCTED -> "тело не помещается над поверхностью";
+            case FLUID -> "позиция в воде или другой жидкости";
+            default -> "нет опоры в пределах 3 блоков по горизонтали и ±6 по высоте";
+        };
+        return new Placement(null, unloaded ? Denial.CHUNKS_NOT_READY : Denial.NO_VALID_SLOTS,
+                unloaded ? "поиск опоры ждёт загрузки чанков" : detail);
     }
     private boolean loadedBox(BlockPos position) {
         for (int x : new int[]{position.getX() - 1, position.getX() + 1})
@@ -165,9 +200,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         Faction faction = Faction.parse(state.getString("Faction"));
         AutoGunOperator npc = AutoGunOperator.create(level, NpcFactions.template(loadout, faction));
         if (npc.getTemplate() == null) throw new IllegalArgumentException("Unknown TACZ template: " + loadout);
-        Position spawn = resolved.getOrDefault(identity.group(), List.of()).stream()
-                .min(Comparator.comparingDouble(position -> position.distance(slot)))
-                .orElse(slot);
+        Position spawn = resolved.getOrDefault(identity.group(), Map.of()).getOrDefault(identity.member(), slot);
         npc.setNoAi(true);
         npc.moveTo(spawn.x(), spawn.y(), spawn.z(), 0, 0);
         applyRaidHealth(npc);
@@ -175,6 +208,10 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         NpcSupplies.restoreEquipment(state, npc);
         npc.getPersistentData().put(NpcSupplies.KEY, state);
         FactionMembership.assign(npc, faction);
+        // Rank rides with the entity so the display name survives chunk
+        // reloads without a reroll: NpcNames rebuilds "Фракция (Ранг)" from
+        // faction membership plus this value.
+        npc.getPersistentData().putString(NpcNames.RANK_KEY, SquadRank.forTemplate(loadout).name());
         npc.setPersistenceRequired();
         npc.setCanPickUpLoot(false);
         for (EquipmentSlot equipmentSlot : EquipmentSlot.values()) {
@@ -198,9 +235,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         if (kind == null) throw new IllegalArgumentException("Unknown mutant template: " + template);
         MutantEntity mutant = kind.type().get().create(level);
         if (mutant == null) throw new IllegalStateException("Mutant creation refused: " + template);
-        Position spawn = resolved.getOrDefault(identity.group(), List.of()).stream()
-                .min(Comparator.comparingDouble(position -> position.distance(slot)))
-                .orElse(slot);
+        Position spawn = resolved.getOrDefault(identity.group(), Map.of()).getOrDefault(identity.member(), slot);
         mutant.setNoAi(true);
         mutant.moveTo(spawn.x(), spawn.y(), spawn.z(), 0, 0);
         restoreHealth(mutant, identity, member);
@@ -211,6 +246,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         CompoundTag data = mutant.getPersistentData();
         data.putUUID("sim_session", identity.session()); data.putUUID("sim_group", identity.group());
         data.putUUID("sim_member", identity.member()); data.putInt("sim_generation", identity.generation());
+        configureMovement(mutant);
         staged.put(mutant.getUUID(), mutant);
         if (!level.addFreshEntity(mutant)) {
             staged.remove(mutant.getUUID()); mutant.discard();
@@ -245,6 +281,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     }
     @Override public void remove(UUID entity) {
         nextMove.remove(entity);
+        routeMotion.remove(entity);
         Mob pending = staged.remove(entity);
         Entity found = pending != null ? pending : level.getEntity(entity);
         if (found != null) found.discard();
@@ -291,31 +328,60 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         if (NpcScavengeGoal.busy(mob)) return;
         com.example.examplemod.ai.ambient.NpcAmbientGoal.routeChanged(mob, vec(target));
         if (com.example.examplemod.ai.ambient.NpcAmbientGoal.busy(mob)) return;
-        long now = level.getGameTime();        if (now < nextMove.getOrDefault(entity, 0L)) return;
-        nextMove.put(entity, now + 20);
+        long now = level.getGameTime();
+        RouteMotion state = routeMotion.computeIfAbsent(entity, id -> new RouteMotion());
         Vec3 dest = vec(target);
-        if (mob.position().distanceToSqr(dest) <= 36) {
-            idleAt(mob, dest, now);
-            return;
+        boolean changed = state.destination == null || state.destination.distanceToSqr(dest) > 4;
+        if (changed) {
+            if (state.destination != null && mob.position().distanceToSqr(state.destination) < 9) {
+                state.lookUntil = now + 12 + Math.floorMod(mob.getId(), 10);
+                mob.getNavigation().stop();
+            }
+            state.destination = dest;
+            nextMove.remove(entity);
         }
-        BlockPos goal = BlockPos.containing(target.x(), target.y(), target.z());
-        if (restricted.test(goal)) {
-            mob.getNavigation().stop();
-            return;
+        if (state.progress == null || mob.position().distanceToSqr(state.progress) > .25) {
+            state.progress = mob.position();
+            state.progressAt = now;
         }
+        mob.getLookControl().setLookAt(dest.x, mob.getEyeY(), dest.z, 20, 20);
+        if (now < state.lookUntil || mob.position().distanceToSqr(dest) < 4) return;
+        if (now < nextMove.getOrDefault(entity, 0L)) return;
+        boolean stalled = now - state.progressAt >= 30;
+        var path = mob.getNavigation().getPath();
+        boolean replan = state.planned == null || state.planned.distanceToSqr(dest) > 4;
+        if (!replan && !stalled && !mob.getNavigation().isDone() && path != null && path.getEndNode() != null
+                && mob.position().distanceToSqr(path.getEndNode().asVec3()) > 9) return;
         long hash = mob.getUUID().getLeastSignificantBits();
-        if (Math.floorMod(now + hash, 160L) < 12L) {
-            mob.getNavigation().stop();
-            lookAround(mob, dest, now, hash);
-            return;
+        double pace = mob instanceof AutoGunOperator ? .77 + Math.floorMod(hash, 5L) * .035 : .85;
+        boolean found = walkTo(mob, dest, pace, stalled);
+        if (found) state.planned = dest;
+        nextMove.put(entity, now + (found ? 6 : 10));
+        if (stalled && found) {
+            state.progress = mob.position();
+            state.progressAt = now;
         }
-        double side = (Math.floorMod(hash, 7L) - 3) * 0.7;
-        double[] xz = AwarenessTiming.hop(mob.getX(), mob.getZ(), dest.x, dest.z, MOVE_HOP, side);
-        double pace = mob instanceof AutoGunOperator ? 0.7 + Math.floorMod(hash, 5L) * 0.035 : 0.8;
-        walkTo(mob, xz[0], xz[1], dest, pace);
+    }
+    /**
+     * Keeps the route gaze alive between scheduler turns. {@link #move} runs only
+     * once per group turn, but the vanilla look controller forgets a target after
+     * two ticks and turns the head back toward the body: a calm NPC whose route
+     * is refreshed every few ticks therefore shakes its head left-right all the
+     * time. Re-applying the same point every tick keeps the head steady. Any
+     * behaviour that owns the look (combat, investigation, scavenging, resting by
+     * the fire) wins, exactly as it does for movement.
+     */
+    @Override public void look(UUID entity, Position target) {
+        if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()
+                || mob.getTarget() != null
+                || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
+        if (CombatAwareness.isInvestigating(mob)) return;
+        if (NpcScavengeGoal.busy(mob) || com.example.examplemod.ai.ambient.NpcAmbientGoal.busy(mob)) return;
+        mob.getLookControl().setLookAt(target.x(), mob.getEyeY(), target.z(), 20, 20);
     }
     public static void configureMovement(Mob mob) {
         NpcSlopeMovement.install(mob);
+        if (mob instanceof MutantEntity && !mob.getTags().contains(TAG)) return;
         mob.goalSelector.getAvailableGoals().stream()
                 .filter(goal -> goal.getGoal() instanceof net.minecraft.world.entity.ai.goal.RandomStrollGoal)
                 .map(net.minecraft.world.entity.ai.goal.WrappedGoal::getGoal).toList()
@@ -323,6 +389,14 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         if (!(mob instanceof AutoGunOperator operator)) {
             return;
         }
+        // TaCZ registers LookAtPlayerGoal(Mob.class, 15) at priority 10. The goal
+        // stares at whichever mob is closest (a squadmate marching beside it) for
+        // 40-80 ticks and then drops the look, so a calm patrol snaps its head left
+        // and right every few seconds. Route gaze comes from the runtime instead.
+        mob.goalSelector.getAvailableGoals().stream()
+                .filter(goal -> goal.getGoal() instanceof net.minecraft.world.entity.ai.goal.LookAtPlayerGoal)
+                .map(net.minecraft.world.entity.ai.goal.WrappedGoal::getGoal).toList()
+                .forEach(mob.goalSelector::removeGoal);
         NpcCombatGoals.install(operator);
         com.example.examplemod.ai.ambient.NpcAmbient.install(mob);
         if (mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof NpcScavengeGoal))
@@ -333,49 +407,30 @@ public final class TaczSimulationAdapter implements NpcAdapter {
             mob.goalSelector.addGoal(2, new CoverMoveGoal(mob));
         }
     }
-    private void idleAt(Mob mob, Vec3 anchor, long now) {
-        com.example.examplemod.ai.ambient.NpcAmbientGoal.offerRest(mob, anchor,
-                position -> inside.test(position) && !restricted.test(position));
-        long hash = mob.getUUID().getLeastSignificantBits();
-        int role = Math.floorMod((int) (now / 100) + Long.hashCode(hash), 3);
-        if (role == 1) {
-            double angle = hash * 0.13 + now / 40.0;
-            double radius = 3.5 + Math.abs(hash % 3);
-            double[] xz = {
-                    anchor.x + Math.cos(angle) * radius,
-                    anchor.z + Math.sin(angle) * radius
-            };
-            walkTo(mob, xz[0], xz[1], anchor, 0.7);
-            return;
+    private boolean walkTo(Mob mob, Vec3 destination, double speed, boolean stalled) {
+        Vec3 delta = destination.subtract(mob.position());
+        Vec3 waypoint = delta.lengthSqr() > 16 * 16
+                ? mob.position().add(delta.normalize().scale(16)) : destination;
+        Vec3 tangent = new Vec3(-delta.z, 0, delta.x).normalize();
+        for (double side : stalled ? new double[]{3, -3, 0, 6, -6} : new double[]{0, 3, -3}) {
+            Vec3 candidate = waypoint.add(tangent.scale(side));
+            BlockPos column = BlockPos.containing(candidate);
+            if (!loadedBox(column) || !inside.test(column) || restricted.test(column)) continue;
+            // Use the actual nearby floor, including indoor floors, rather than the roof heightmap.
+            Position ground = StandingSurface.find(level, candidate.x, candidate.y, candidate.z,
+                    mob.getBbWidth(), mob.getBbHeight()).position();
+            if (ground == null) continue;
+            var path = mob.getNavigation().createPath(BlockPos.containing(ground.x(), ground.y(), ground.z()), 0);
+            if (path == null || path.isDone() || path.getEndNode() == null
+                    || mob.position().distanceToSqr(path.getEndNode().asVec3()) < 1) continue;
+            boolean allowed = true;
+            for (int i = 0; i < path.getNodeCount(); i++) {
+                BlockPos step = path.getNode(i).asBlockPos();
+                if (!inside.test(step) || restricted.test(step)) { allowed = false; break; }
+            }
+            if (allowed && mob.getNavigation().moveTo(path, speed)) return true;
         }
-        mob.getNavigation().stop();
-        lookAround(mob, anchor, now, hash);
-    }
-    private void lookAround(Mob mob, Vec3 focus, long now, long hash) {
-        double angle = Math.floorDiv(now, 70L) * 1.15 + Math.floorMod(hash, 100L) * 0.1;
-        mob.getLookControl().setLookAt(
-                mob.getX() + Math.cos(angle) * 6,
-                mob.getY() + 1.5,
-                mob.getZ() + Math.sin(angle) * 6);
-        if (roleLookAtAnchor(hash, now)) {
-            mob.getLookControl().setLookAt(focus.x, focus.y + 1.5, focus.z);
-        }
-    }
-    private static boolean roleLookAtAnchor(long hash, long now) {
-        return Math.floorMod(hash + now, 40L) < 8L;
-    }
-    private void walkTo(Mob mob, double x, double z, Vec3 look, double speed) {
-        BlockPos column = BlockPos.containing(x, mob.getY(), z);
-        if (restricted.test(column)) {
-            mob.getNavigation().stop();
-            return;
-        }
-        if (!loadedBox(column)) {
-            return;
-        }
-        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
-        mob.getNavigation().moveTo(x, ground, z, speed);
-        mob.getLookControl().setLookAt(look.x, look.y + 1.5, look.z);
+        return false;
     }
     public static Optional<Identity> identity(Entity entity) {
         CompoundTag data = entity.getPersistentData();
@@ -427,8 +482,37 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     @Override public void engage(UUID first, UUID second) {
         if (CombatAwareness.holding()) return;
         if (!(level.getEntity(first) instanceof Mob npc) || !(level.getEntity(second) instanceof LivingEntity target)) return;
-        if (npc.getTarget() != null || !NpcFactions.attacks(npc, target) || !npc.getSensing().hasLineOfSight(target)) return;
+        if (npc.getTarget() != null || !NpcFactions.attacks(npc, target)
+                || !com.example.examplemod.ai.awareness.CombatPerception.visible(npc, target)) return;
         npc.setTarget(target);
+    }
+    @Override public GunfireCadence combatCadence(String template, String payload) {
+        CompoundTag state = NpcSupplies.decode(payload);
+        ItemStack weapon = ItemStack.of(state.getCompound("Equipment").getCompound(EquipmentSlot.MAINHAND.getName()));
+        IGun gun = IGun.getIGunOrNull(weapon);
+        if (gun == null) return GunfireCadence.SILENT;
+        return TimelessAPI.getCommonGunIndex(gun.getGunId(weapon)).map(index -> {
+            var data = index.getGunData();
+            FireMode mode = gun.getFireMode(weapon);
+            if (mode == null || mode == FireMode.UNKNOWN) {
+                var modes = data.getFireModeSet();
+                mode = modes != null && modes.contains(FireMode.AUTO) ? FireMode.AUTO
+                        : modes != null && modes.contains(FireMode.BURST) ? FireMode.BURST : FireMode.SEMI;
+            }
+            int rpm = data.getRoundsPerMinute(mode);
+            if (data.getBolt() == Bolt.MANUAL_ACTION) {
+                double cycle = Math.max(60.0 / Math.max(30, rpm), data.getBoltActionTime() + data.getBoltFeedTime());
+                return GunfireCadence.single((int) Math.max(30, 60 / cycle));
+            }
+            if (mode == FireMode.BURST && data.getBurstData() != null) {
+                var burst = data.getBurstData();
+                int interval = Math.max(1, (int) Math.ceil(1200.0 / Math.max(30, burst.getBpm())));
+                int shots = Math.max(1, Math.min(12, burst.getCount()));
+                int pause = Math.max(interval, Math.max(10, (int) Math.ceil(burst.getMinInterval() * 20)));
+                return new GunfireCadence(interval, shots, shots, pause, pause + 18);
+            }
+            return mode == FireMode.AUTO ? GunfireCadence.automatic(rpm) : GunfireCadence.single(rpm);
+        }).orElse(GunfireCadence.SILENT);
     }
     @Override public void combatNoise(String template, String payload, Position position) {
         if (CombatAwareness.holding()) return;
@@ -436,7 +520,8 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         ItemStack weapon = ItemStack.of(state.getCompound("Equipment").getCompound(EquipmentSlot.MAINHAND.getName()));
         IGun gun = IGun.getIGunOrNull(weapon);
         if (gun == null) return;
-        for (var player : level.players()) if (player.position().distanceToSqr(vec(position)) <= 384 * 384)
+        for (var player : level.players()) if (player.position().distanceToSqr(vec(position))
+                < (double) GunfireAcoustics.HEARING_DISTANCE * GunfireAcoustics.HEARING_DISTANCE)
             ModNetworking.sendToPlayer(player, new OfflineGunfirePacket(level.dimension().location().toString(),
                     gun.getGunId(weapon).toString(), position.x(), position.y() + 1, position.z(), level.random.nextLong()));
     }
@@ -463,15 +548,29 @@ public final class TaczSimulationAdapter implements NpcAdapter {
             human.setup(presentation, Vec3.ZERO, body.id().hashCode()); corpse = human;
         }
         corpse.setUUID(body.id()); corpse.moveTo(at.x(), at.y(), at.z(), 0, 0); corpse.launch(Vec3.ZERO);
-        corpse.setCustomName(Component.literal(kind == null ? "Тело // " + body.faction().title() : "Тело // " + kind.id()));
+        // Immersive loot-screen titles: "Кабан"/"Снорк" for mutants (translatable),
+        // faction singular for humans; the old "Тело // ..." prefix is legacy.
+        corpse.setCustomName(kind == null
+                ? Component.literal(corpseTitle(body.faction()))
+                : Component.translatable("entity.examplemod.mutant_" + kind.id()));
         var inventory = NpcSupplies.readLoot(state);
         for (int i = 0; i < NpcSupplies.SLOTS; i++) {
             ItemStack stack = inventory.getItem(i).copy();
-            com.example.examplemod.discovery.api.RaidIntelEvent.annotate(level, stack);
+            com.example.examplemod.discovery.api.RaidIntelEvent.annotateNpc(level, stack, corpse.blockPosition(), body.id());
             corpse.setItem(i, stack);
         }
         if (!level.addFreshEntity(corpse)) { corpse.discard(); return false; }
         CorpseSpawnEvents.enforceCap(level);
         return true;
+    }
+
+    /** Corpse naming uses the faction as a single Russian word, never a technical prefix. */
+    private static String corpseTitle(Faction faction) {
+        return switch (faction) {
+            case STALKER -> "Сталкер";
+            case BANDIT -> "Бандит";
+            case MILITARY -> "Военный";
+            default -> "Неизвестный";
+        };
     }
 }

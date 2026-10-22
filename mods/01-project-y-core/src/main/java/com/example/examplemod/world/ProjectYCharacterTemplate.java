@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 
 /** Offline map snapshot storage; deliberately independent of Minecraft classes. */
 public final class ProjectYCharacterTemplate {
-    public static final String WORLD_ID = "smooth";
+    public static final String WORLD_ID = "projecty-world";
     public static final String DIRECTORY = "projecty";
     public static final String MANIFEST = "project_y_template.sha256";
     private static final Set<String> ROOT_FILES = Set.of(
@@ -29,7 +29,7 @@ public final class ProjectYCharacterTemplate {
             "region", "poi", "entities", "customnpcs", "datapacks", "serverconfig");
     private static final Set<String> DIMENSION_DIRECTORIES = Set.of("region", "poi");
     private static final Set<String> GENERATED_DATA = Set.of(
-            "project_y_regions.dat", "project_y_zone_annotations.dat",
+            "project_y_regions.dat", "project_y_zone_annotations.dat", "project_y_hideout.dat",
             "JMPlayerSettings.dat", "capabilities.dat", "WorldUUID.dat");
 
     private ProjectYCharacterTemplate() {
@@ -62,25 +62,25 @@ public final class ProjectYCharacterTemplate {
     public static Map<String, String> readManifest(Path source) throws IOException {
         if (Files.isSymbolicLink(source) || !Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)
                 || !Files.isRegularFile(source.resolve(MANIFEST), LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Защищённый шаблон smooth не установлен. Выполните prepare-character-template.ps1 при закрытой игре.");
+            throw new IOException("Защищённый шаблон projecty-world не установлен. Выполните prepare-character-template.ps1 при закрытой игре.");
         }
         Map<String, String> entries = new TreeMap<>();
         for (String line : Files.readAllLines(source.resolve(MANIFEST), StandardCharsets.UTF_8)) {
             if (line.length() < 67 || !line.substring(0, 64).matches("[0-9a-f]{64}")
                     || !line.substring(64, 66).equals("  ")) {
-                throw new IOException("Повреждён список файлов шаблона smooth");
+                throw new IOException("Повреждён список файлов шаблона projecty-world");
             }
             String name = line.substring(66);
             Path relative = Path.of(name);
             if (relative.isAbsolute() || name.contains("\\") || name.contains(":")
                     || relative.startsWith("..") || !relative.normalize().equals(relative)
                     || !isSnapshotFile(relative) || entries.put(name, line.substring(0, 64)) != null) {
-                throw new IOException("Недопустимый путь в шаблоне smooth: " + name);
+                throw new IOException("Недопустимый путь в шаблоне projecty-world: " + name);
             }
         }
         if (!entries.containsKey("level.dat") || !entries.containsKey("project_y_zones.json")
                 || entries.keySet().stream().noneMatch(name -> name.startsWith("region/") && name.endsWith(".mca"))) {
-            throw new IOException("Шаблон smooth неполон: нужны level.dat, зоны и файлы region");
+            throw new IOException("Шаблон projecty-world неполон: нужны level.dat, зоны и файлы region");
         }
         return entries;
     }
@@ -95,7 +95,7 @@ public final class ProjectYCharacterTemplate {
             Files.createDirectories(destination.getParent());
             Files.copy(file, destination);
             if (!sha256(destination).equals(entry.getValue())) {
-                throw new IOException("Нарушена целостность шаблона smooth: " + entry.getKey());
+                throw new IOException("Нарушена целостность шаблона projecty-world: " + entry.getKey());
             }
         }
     }
@@ -116,7 +116,7 @@ public final class ProjectYCharacterTemplate {
             throw new IOException("Не найден исходный мир: " + source);
         }
         Files.createDirectories(target.getParent());
-        Path staging = target.getParent().resolve(".smooth-import-" + UUID.randomUUID());
+        Path staging = target.getParent().resolve(".projecty-world-import-" + UUID.randomUUID());
         try (FileChannel channel = FileChannel.open(source.resolve("session.lock"), StandardOpenOption.WRITE);
              FileLock lock = channel.tryLock()) {
             if (lock == null) {
@@ -170,7 +170,7 @@ public final class ProjectYCharacterTemplate {
             }
         }
         if (!Files.isRegularFile(current, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Отсутствует файл шаблона smooth: " + relative);
+            throw new IOException("Отсутствует файл шаблона projecty-world: " + relative);
         }
     }
 

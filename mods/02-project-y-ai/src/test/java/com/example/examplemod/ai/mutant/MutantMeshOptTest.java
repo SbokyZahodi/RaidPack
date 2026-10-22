@@ -10,6 +10,7 @@ public final class MutantMeshOptTest {
         mergeMeshes();
         loopedFrames();
         cachedPoses();
+        MutantVertexBatchTest.check();
         System.out.println("Mutant mesh checks passed: influences, weld, merge, loop wrap, bounded pose cache and smooth interpolation.");
     }
 

@@ -71,10 +71,10 @@ final class NotificationHud {
                     : Math.max(46, detailTop + details.size() * 9 + 9);
             return new Card(titles, titleScale, "", "", details, false, 0, detailTop, height);
         }
-        String reputation = NotificationPresentation.plainText(rewards.reputation());
+        String rating = NotificationPresentation.plainText(rewards.rating());
         String money = NotificationPresentation.plainText(rewards.money());
         int contentWidth = width - 20;
-        float rewardWidth = tokenWidth(font, reputation) + 14 + tokenWidth(font, money);
+        float rewardWidth = tokenWidth(font, rating) + 14 + tokenWidth(font, money);
         boolean stacked = rewardWidth > contentWidth;
         int rewardTop = titleBottom + 10;
         int rewardBottom = rewardTop + (stacked ? 27 : 11);
@@ -82,7 +82,7 @@ final class NotificationHud {
                 (int) ((width - 38) / ITEM_SCALE), 2);
         int itemTop = rewardBottom + 7;
         int height = items.isEmpty() ? rewardBottom + 8 : itemTop + items.size() * 9 + 8;
-        return new Card(titles, titleScale, reputation, money, items, stacked, rewardTop, itemTop, height);
+        return new Card(titles, titleScale, rating, money, items, stacked, rewardTop, itemTop, height);
     }
 
     private static void drawCard(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
@@ -132,11 +132,11 @@ final class NotificationHud {
 
         if (notification.taskRewards() != null) {
             float rewardY = top + layout.rewardTop();
-            float reputationWidth = tokenWidth(font, layout.reputation());
-            float moneyX = layout.stacked() ? left + 10 : left + 10 + reputationWidth + 14;
+            float ratingWidth = tokenWidth(font, layout.rating());
+            float moneyX = layout.stacked() ? left + 10 : left + 10 + ratingWidth + 14;
             float moneyY = rewardY + (layout.stacked() ? 16 : 0);
-            token(graphics, ui, font, layout.reputation(), true, left + 10, rewardY,
-                    layout.stacked() ? width - 20 : reputationWidth, accent, alpha);
+            token(graphics, ui, font, layout.rating(), true, left + 10, rewardY,
+                    layout.stacked() ? width - 20 : ratingWidth, accent, alpha);
             token(graphics, ui, font, layout.money(), false, moneyX, moneyY,
                     right - 10 - moneyX, accent, alpha);
             if (!layout.items().isEmpty()) {
@@ -188,9 +188,9 @@ final class NotificationHud {
     }
 
     private static void token(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
-                               String label, boolean reputation, float x, float y,
+                               String label, boolean rating, float x, float y,
                                float width, int accent, float alpha) {
-        NotificationPresentation.drawRewardIcon(ui, reputation, x, y, 11, color(accent, alpha));
+        NotificationPresentation.drawRewardIcon(ui, rating, x, y, 11, color(accent, alpha));
         String fitted = NotificationPresentation.fit(font, label, (int) ((width - 17) / REWARD_SCALE));
         text(graphics, font, fitted, x + 17, y + 0.5F, color(TEXT, alpha), REWARD_SCALE);
     }
@@ -215,7 +215,7 @@ final class NotificationHud {
         return Math.max(0, Math.min(1, value));
     }
 
-    private record Card(List<String> titles, float titleScale, String reputation, String money,
+    private record Card(List<String> titles, float titleScale, String rating, String money,
                         List<String> items, boolean stacked, int rewardTop, int itemTop, int height) {
     }
 }

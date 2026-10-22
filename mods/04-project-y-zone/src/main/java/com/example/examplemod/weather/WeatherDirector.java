@@ -84,6 +84,7 @@ public final class WeatherDirector {
             ZoneWeather next = roll(overworld.random, data.state());
             enter(overworld, data, next, now, rollDurationTicks(next));
         }
+        holdRainLevel(overworld, data.state());
     }
 
     private static void enter(ServerLevel overworld, ZoneWeatherSavedData data,
@@ -91,15 +92,32 @@ public final class WeatherDirector {
         data.enter(next, now + Math.max(200L, durationTicks));
         if (next.raining()) {
             overworld.setWeatherParameters(0, (int) Math.min(Integer.MAX_VALUE, durationTicks + 200L),
-                    false, false);
-            overworld.setRainLevel(next.rainLevel);
+                    true, false);
         } else {
             overworld.setWeatherParameters(
-                    (int) Math.min(Integer.MAX_VALUE, durationTicks + 200L), 0, true, false);
-            overworld.setRainLevel(0.0F);
+                    (int) Math.min(Integer.MAX_VALUE, durationTicks + 200L), 0, false, false);
         }
         overworld.setThunderLevel(0.0F);
         broadcast(overworld, next);
+    }
+
+    /**
+     * Vanilla {@code advanceWeatherCycle} always ramps {@code rainLevel} by
+     * {@code 0.01F} per tick towards 1.0 while the raining flag is set, so a
+     * steady drizzle/rain level needs a per-tick clamp. Below the target the
+     * level keeps ramping naturally (fade-in); dry states fade out on their
+     * own because the raining flag is off there.
+     */
+    private static void holdRainLevel(ServerLevel overworld, ZoneWeather state) {
+        if (!state.raining()) {
+            return;
+        }
+        float target = state.rainLevel;
+        float current = overworld.getRainLevel(1.0F);
+        if (current <= target) {
+            return;
+        }
+        overworld.setRainLevel(Math.max(target, current - 0.02F));
     }
 
     private static void broadcast(ServerLevel overworld, ZoneWeather state) {

@@ -83,6 +83,8 @@ public final class AnomalyFieldRenderer {
         }
         for (VisibleField item : visible) {
             AnomalyInstance field = item.field;
+            buffers.endBatch();
+            AnomalyRenderTypes.setBrightness(AnomalyRenderTypes.brightness(field.type()));
             double distance = item.distance;
             float fade = item.fade;
             Vec3 origin = item.origin;
@@ -125,6 +127,8 @@ public final class AnomalyFieldRenderer {
                     / trigger.ttlTicks(), 0, 1);
             poses.pushPose();
             poses.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
+            buffers.endBatch();
+            AnomalyRenderTypes.setBrightness(AnomalyRenderTypes.brightness(trigger.type()));
             drawDischarge(buffers, poses, camera.subtract(origin), trigger, age, time);
             if (!trigger.windup() && trigger.type() != AnomalyType.STEAM) {
                 AnomalyDetailMesh.burst(buffers.getBuffer(AnomalyRenderTypes.field()), poses.last().pose(),
@@ -134,6 +138,7 @@ public final class AnomalyFieldRenderer {
             poses.popPose();
         }
         buffers.endBatch();
+        AnomalyRenderTypes.setBrightness(1.0F);
     }
 
     private static List<VisibleField> visibleFields(String dimension, Vec3 camera, AnomalyRenderView view) {

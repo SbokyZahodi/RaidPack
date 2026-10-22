@@ -1,8 +1,0 @@
-# Project Y's distinct attachment is the only weapon flashlight.
-# Native TaCZ lasers keep their original behavior.
-enabled = true
-automaticDetection = false
-remoteDistance = 64.0
-emitters = ["examplemod:weapon_flashlight=laser_illuminated"]
-disabledAttachments = ["tacz:laser_compact", "tacz:laser_peq15", "tacz:laser_peq6", "tacz:laser_nightstick", "tacz:laser_lopro"]
-tacticalBreachingDefaultsApplied = false

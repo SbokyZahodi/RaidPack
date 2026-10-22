@@ -6,7 +6,8 @@ Pipeline per artefact (all 34 registered in ``ArtefactContent``)::
     .mcsa --sc-file--> .obj --normalize--> models/item/artefacts/<id>.obj
     .mcmtl -----------------> models/item/artefacts/<id>.mtl (map_Kd / Kd)
     .ol   --sc-file--> .dds --Pillow--> textures/models/artefacts/<id>[__<mat>].png
-    --> models/item/artefact_<id>.json (loader JSON, parent item/generated)
+    --> models/item/artefacts/<id>.json (world mesh; the item JSON stays a
+        flat icon, selected by the client ArtefactModels wrapper)
 
 Normalisation: uniform scale so the longest bounding-box edge is TARGET_SIZE
 (0.8) and the centre lands on (0.5, 0.5, 0.5), i.e. the model behaves like a
@@ -555,9 +556,11 @@ def write_item_json(dst: Path, arte_id: str) -> None:
 
 
 def write_item_json_multi(dst: Path, arte_id: str, texture_rls: list[str], translucent: bool = False) -> None:
-    """Write forge:obj item JSON for one or more model textures.
+    """Write the forge:obj world-mesh JSON for one or more model textures.
 
-    Single-texture output keeps the legacy layer0/diffuse/particle shape.
+    The flat item JSON (GUI icon) is written by import-artefact-icons.ps1 and
+    is not touched here. Single-texture output keeps the layer0/diffuse/particle
+    shape.
     Multi-texture output adds layer<N> stitch hints for every extra PNG;
     the OBJ geometry itself uses the MTL map_Kd paths.
     """
@@ -682,7 +685,7 @@ def main() -> int:
             # a flat-colour material can never collide with a single real map.
             single_textured = len(kept) <= 1
 
-            obj_json = RES / f"models/item/artefact_{arte_id}.json"
+            obj_json = RES / f"models/item/artefacts/{arte_id}.json"
             if obj_json.exists() and not args.force and obj_json.read_text().find('"loader": "forge:obj"') >= 0:
                 print(f"SKIP {arte_id}: already baked (use --force)")
                 continue
@@ -729,7 +732,7 @@ def main() -> int:
                     # Forge cannot render a texture-less Kd material (see
                     # write_flat_png): bake a flat-colour PNG and drop the Kd so
                     # the colour is applied once. Not added to texture_rls, so
-                    # the item JSON keeps the flat icon for layer0/particle.
+                    # the mesh JSON keeps the flat icon for layer0/particle.
                     rl = texture_rl_for(arte_id, m, single_textured)
                     png = png_path_for(arte_id, m, single_textured)
                     w, h, mode = write_flat_png(png, color)

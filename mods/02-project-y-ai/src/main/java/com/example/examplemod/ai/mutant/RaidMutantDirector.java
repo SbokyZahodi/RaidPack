@@ -30,10 +30,11 @@ public final class RaidMutantDirector {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     /** Tag that marks a {@link MutantEntity} as a quest-pack member. */
     public static final String QUEST_ENTITY_TAG = "project_y_quest_mutant";
+    static final String HOME_KEY = "project_y_mutant_home";
     private static final int PACK_SIZE = 3;
     /** Mid-tier fauna only: the heaviest mutants are too deadly for a quest pack. */
     private static final List<String> PACK_KINDS = List.of(
-            "dog", "flesh", "boar", "pseudodog", "snork");
+            "dog", "flesh", "boar", "pseudodog");
     /** Apex predators issued as a single elite target by the hunter hunt. */
     private static final List<String> ELITE_KINDS = List.of("chimera", "pseudogigant");
     private static final int MEMBER_SPREAD_ATTEMPTS = 8;
@@ -92,7 +93,7 @@ public final class RaidMutantDirector {
 
     /**
      * Spawns one apex predator (chimera or pseudogiant) as the single target of
-     * the hunter-hunt quest. It holds the marked point like a pack member, but
+     * the hunter-hunt quest. It explores near the marked point like a pack member, but
      * is expected to be the only beast the player faces.
      */
     public static RaidSquadDirector.SpawnResult spawnQuestElite(ServerPlayer owner, String taskId,
@@ -164,14 +165,17 @@ public final class RaidMutantDirector {
         member.moveTo(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D,
                 level.random.nextFloat() * 360.0F, 0.0F);
         member.setPersistenceRequired();
-        // Quest beasts must hold the marked point: without this the idle
-        // stroll goal walks them tens of blocks away from the PDA marker
-        // (same rule as quest TACZ squads).
+        // Roam around the quest marker without drifting away between encounters.
+        // The restriction guides idle roaming; pursuit may leave this territory.
+        member.restrictTo(position, 16);
+        member.getPersistentData().putLong(HOME_KEY, position.asLong());
         com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter.configureMovement(member);
         member.addTag(QUEST_ENTITY_TAG);
         member.getPersistentData().putString(ProjectYQuestDirector.QUEST_ENTITY_TASK_KEY, taskId);
         member.getPersistentData().putUUID(ProjectYQuestDirector.QUEST_ENTITY_OWNER_KEY, owner.getUUID());
-        member.setCustomName(Component.literal("ПАК ЗАДАНИЯ // " + (index + 1)));
+        // Immersive name: the mutant kind's own Russian name ("Кабан", "Снорк"),
+        // not the technical "ПАК ЗАДАНИЯ // N" that leaked into death messages.
+        member.setCustomName(Component.translatable(member.getType().getDescriptionId()));
         member.setCustomNameVisible(false);
         if (!level.addFreshEntity(member)) {
             return null;
@@ -193,7 +197,8 @@ public final class RaidMutantDirector {
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos position = new BlockPos(x, y, z);
             if (level.getWorldBorder().isWithinBounds(position)
-                    && ProjectYQuestDirector.isStandableSpawn(level, position)) {
+                    && ProjectYQuestDirector.isStandableSpawn(level, position)
+                    && !com.example.examplemod.anomalies.AnomalyManager.insideHazard(level, position)) {
                 return position;
             }
         }

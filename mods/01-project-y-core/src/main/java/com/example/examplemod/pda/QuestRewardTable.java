@@ -5,13 +5,13 @@ import com.example.examplemod.trade.ProjectYTradeCatalog;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Predicate;
 
 /**
  * Item rewards for board offers, resolved from the trader catalog (guns,
  * ammo, armor, consumables — everything the trader sells).
- * Higher tiers unlock deadlier hardware: tier 1 pays field supplies and
- * sidearms, tier 3 can roll rifles, precision guns and heavy suits, always
- * at low weights.
+ * The quest location controls both category weights and the maximum gear
+ * rank. The character's purchase unlocks never raise that ceiling.
  */
 public final class QuestRewardTable {
     /** One granted stack: a trader-catalog offer id plus stack count. */
@@ -24,9 +24,15 @@ public final class QuestRewardTable {
     private QuestRewardTable() {
     }
 
-    /** Rolls up to {@code count} reward stacks for the given tier. */
-    public static List<RewardItem> roll(Random random, int tier, int count) {
-        List<PoolEntry> pool = poolFor(tier);
+    /** Rolls up to {@code count} reward stacks for the given location. */
+    public static List<RewardItem> roll(Random random, QuestLocation location, int count) {
+        return roll(random, location, count, ProjectYTradeCatalog.Offer::isAvailable);
+    }
+
+    /** Availability is supplied separately so metadata-only checks need no game bootstrap. */
+    static List<RewardItem> roll(Random random, QuestLocation location, int count,
+                                 Predicate<ProjectYTradeCatalog.Offer> available) {
+        List<PoolEntry> pool = poolFor(location.level());
         int total = 0;
         for (PoolEntry entry : pool) {
             total += entry.weight();
@@ -34,13 +40,63 @@ public final class QuestRewardTable {
         List<RewardItem> result = new ArrayList<>();
         List<String> usedIds = new ArrayList<>();
         for (int slot = 0; slot < count; slot++) {
-            String picked = pick(random, pool, total, usedIds);
+            String picked = pick(random, pool, total, usedIds, location, available);
             if (picked != null) {
                 usedIds.add(picked);
                 result.add(new RewardItem(picked, 1));
             }
         }
         return List.copyOf(result);
+    }
+
+    public static boolean allows(ProjectYTradeCatalog.Offer offer, QuestLocation location) {
+        return offer != null && location.allows(offer.minRank());
+    }
+
+    /**
+     * Saved offers may predate location limits. Replace oversized gear with
+     * a deterministic item of the same group (or category) without rerolling
+     * money, rating or stack counts. Display and payout use this same list.
+     */
+    public static List<RewardItem> forLocation(List<RewardItem> items, QuestLocation location) {
+        if (items == null || items.isEmpty()) {
+            return List.of();
+        }
+        List<RewardItem> result = new ArrayList<>();
+        for (RewardItem item : items) {
+            if (item == null) {
+                continue;
+            }
+            ProjectYTradeCatalog.Offer offer = ProjectYTradeCatalog.byId(item.catalogId());
+            if (offer == null) {
+                continue;
+            }
+            if (!allows(offer, location)) {
+                List<ProjectYTradeCatalog.Offer> replacements = candidates(offer.sub(), location);
+                if (replacements.isEmpty()) {
+                    ProjectYTradeCatalog.Category category = offer.category();
+                    boolean gunReward = offer.gunId() != null;
+                    replacements = ProjectYTradeCatalog.all().stream()
+                            .filter(candidate -> candidate.category() == category
+                                    && (!gunReward || candidate.gunId() != null)
+                                    && allows(candidate, location))
+                            .toList();
+                }
+                if (replacements.isEmpty()) {
+                    continue;
+                }
+                offer = replacements.get(Math.floorMod(item.catalogId().hashCode(), replacements.size()));
+            }
+            result.add(new RewardItem(offer.id(), Math.max(1, item.count())));
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<ProjectYTradeCatalog.Offer> candidates(ProjectYTradeCatalog.Sub sub,
+                                                               QuestLocation location) {
+        return ProjectYTradeCatalog.all().stream()
+                .filter(offer -> offer.sub() == sub && allows(offer, location))
+                .toList();
     }
 
     /**
@@ -62,7 +118,8 @@ public final class QuestRewardTable {
         }
     }
 
-    private static String pick(Random random, List<PoolEntry> pool, int total, List<String> usedIds) {
+    private static String pick(Random random, List<PoolEntry> pool, int total, List<String> usedIds,
+                               QuestLocation location, Predicate<ProjectYTradeCatalog.Offer> available) {
         for (int attempt = 0; attempt < 12; attempt++) {
             int dice = random.nextInt(Math.max(1, total));
             ProjectYTradeCatalog.Sub sub = null;
@@ -76,9 +133,11 @@ public final class QuestRewardTable {
             if (sub == null) {
                 sub = ProjectYTradeCatalog.Sub.MEDICINE;
             }
-            List<ProjectYTradeCatalog.Offer> offers = ProjectYTradeCatalog.availableOf(sub);
+            List<ProjectYTradeCatalog.Offer> offers = candidates(sub, location).stream()
+                    .filter(available).toList();
             if (offers.isEmpty()) {
-                offers = ProjectYTradeCatalog.availableOf(ProjectYTradeCatalog.Sub.MEDICINE);
+                offers = candidates(ProjectYTradeCatalog.Sub.MEDICINE, location).stream()
+                        .filter(available).toList();
             }
             if (offers.isEmpty()) {
                 return null;
@@ -103,9 +162,9 @@ public final class QuestRewardTable {
                     new PoolEntry(ProjectYTradeCatalog.Sub.SHOTGUN, 8),
                     new PoolEntry(ProjectYTradeCatalog.Sub.SNIPER, 5),
                     new PoolEntry(ProjectYTradeCatalog.Sub.MG, 3),
-                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_LIGHT, 5),
-                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_MEDIUM, 6),
-                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_HEAVY, 4));
+                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_COMBAT, 6),
+                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_COMBINED, 6),
+                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_SCIENTIFIC, 3));
         }
         if (tier == 2) {
             return List.of(
@@ -116,8 +175,9 @@ public final class QuestRewardTable {
                     new PoolEntry(ProjectYTradeCatalog.Sub.SMG, 6),
                     new PoolEntry(ProjectYTradeCatalog.Sub.RIFLE, 10),
                     new PoolEntry(ProjectYTradeCatalog.Sub.SHOTGUN, 6),
-                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_LIGHT, 5),
-                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_MEDIUM, 5));
+                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_COMBAT, 4),
+                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_COMBINED, 4),
+                    new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_SCIENTIFIC, 2));
         }
         return List.of(
                 new PoolEntry(ProjectYTradeCatalog.Sub.MEDICINE, 30),
@@ -125,6 +185,8 @@ public final class QuestRewardTable {
                 new PoolEntry(ProjectYTradeCatalog.Sub.AMMO, 30),
                 new PoolEntry(ProjectYTradeCatalog.Sub.PISTOL, 8),
                 new PoolEntry(ProjectYTradeCatalog.Sub.SMG, 7),
-                new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_LIGHT, 5));
+                new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_COMBAT, 3),
+                new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_COMBINED, 1),
+                new PoolEntry(ProjectYTradeCatalog.Sub.ARMOR_SCIENTIFIC, 1));
     }
 }

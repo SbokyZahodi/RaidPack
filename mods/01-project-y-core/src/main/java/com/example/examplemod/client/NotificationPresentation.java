@@ -52,7 +52,7 @@ final class NotificationPresentation {
         }
     }
 
-    static void drawRewardIcon(ExtendedGuiGraphics ui, boolean reputation,
+    static void drawRewardIcon(ExtendedGuiGraphics ui, boolean rating,
                                float x, float y, float size, int color) {
         ui.pose().pushPose();
         ui.pose().translate(x, y, 0);
@@ -60,7 +60,7 @@ final class NotificationPresentation {
         ui.setColor(color);
         ui.setStrokeWidth(1.4F);
         try {
-            if (reputation) {
+            if (rating) {
                 float[] star = {12, 2, 15, 9, 22, 9, 16.5F, 14, 18.5F, 22,
                         12, 17.5F, 5.5F, 22, 7.5F, 14, 2, 9, 9, 9, 12, 2};
                 for (int i = 2; i < star.length; i += 2) {

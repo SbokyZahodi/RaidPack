@@ -47,6 +47,28 @@ public final class BlowoutBalance {
     }
 
     /**
+     * Detects a saved timetable the current world can no longer reach. A copy
+     * or partial restore of a save can carry deadlines computed against a much
+     * larger game-time clock, so the director would silently wait for a moment
+     * that play can never arrive (the observed failure: emissions stopped for
+     * days while the deadline sat ~18 real days of ticks into the future).
+     * Two independent markers are used: a "past" event stored beyond the
+     * current clock (last retick point after a rewind), and a next-emission
+     * deadline far past anything the director writes itself (its rolls never
+     * exceed one calm interval; the floor leaves room for the disabled park
+     * and rain holds).
+     */
+    public static boolean timetableUnreachable(long nowGameTime, long nextBlowoutGameTime,
+                                               long lastRetickGameTime, long maxIntervalSec) {
+        if (lastRetickGameTime > nowGameTime) {
+            return true;
+        }
+        long maxCalm = Math.max(1L, maxIntervalSec) * 20L;
+        long horizon = nowGameTime + Math.max(72000L, 2L * maxCalm);
+        return nextBlowoutGameTime > horizon;
+    }
+
+    /**
      * Magic damage of one strike hit outside shelter, escalating with the
      * time already spent in the strike. A full strike on open ground is
      * unsurvivable; the warning phase is the time to hide.
@@ -62,13 +84,13 @@ public final class BlowoutBalance {
     }
 
     /**
-     * Sky intensity per phase: the warning ramps almost all the way to the
-     * strike level, so the transition into the active phase is not a visual
-     * jump. The client uses the same value for the sky tint and fog.
+     * Sky intensity per phase: warning opens visibly and quickly reaches the
+     * strike level while the player still has time to hide. The client uses
+     * the same value for the sky tint and fog.
      */
     public static float intensity(BlowoutPhase phase, long remainingTicks, long totalTicks) {
         return totalTicks <= 0L ? 0.0F
-                : BlowoutPresentation.intensity(phase, BlowoutPresentation.progress(remainingTicks, totalTicks));
+                : BlowoutPresentation.intensity(phase, BlowoutPresentation.progress(remainingTicks, totalTicks), totalTicks);
     }
 
     public static long secondsLeft(long nowTicks, long phaseEndTicks) {

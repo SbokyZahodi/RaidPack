@@ -29,9 +29,35 @@ public final class PdaCommands {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("projecty")
                 .then(Commands.literal("pda")
+                        .then(Commands.literal("rating")
+                                .requires(source -> source.hasPermission(2))
+                                .executes(PdaCommands::rating))
                         .then(Commands.literal("reputation")
                                 .requires(source -> source.hasPermission(2))
-                                .executes(PdaCommands::reputation))
+                                .executes(PdaCommands::rating))
+                        .then(Commands.literal("faction")
+                                .executes(PdaCommands::factionList)
+                                .then(Commands.literal("set")
+                                        .requires(source -> source.hasPermission(2))
+                                        .then(Commands.argument("faction", StringArgumentType.word())
+                                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                                        ProjectYPdaCatalog.FACTIONS.stream()
+                                                                .map(ProjectYPdaCatalog.Faction::id), builder))
+                                                .then(Commands.argument("value",
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType
+                                                                        .integer(0, FactionReputationData.MAX_REPUTATION))
+                                                        .executes(PdaCommands::factionSet))))
+                                .then(Commands.literal("add")
+                                        .requires(source -> source.hasPermission(2))
+                                        .then(Commands.argument("faction", StringArgumentType.word())
+                                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                                        ProjectYPdaCatalog.FACTIONS.stream()
+                                                                .map(ProjectYPdaCatalog.Faction::id), builder))
+                                                .then(Commands.argument("amount",
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType
+                                                                        .integer(-FactionReputationData.MAX_REPUTATION,
+                                                                                FactionReputationData.MAX_REPUTATION))
+                                                        .executes(PdaCommands::factionAdd)))))
                         .then(Commands.literal("task")
                                 .then(Commands.literal("start")
                                         .then(Commands.argument("id", StringArgumentType.word())
@@ -66,18 +92,80 @@ public final class PdaCommands {
                                 .executes(PdaCommands::notification))));
     }
 
-    private static int reputation(CommandContext<CommandSourceStack> context)
+    private static int rating(CommandContext<CommandSourceStack> context)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
-        context.getSource().sendSuccess(() -> Component.literal("[Project Y] Репутация PDA:")
+        int value = ProjectYRating.get(player);
+        RatingProgression.Rank rank = RatingProgression.rankFor(value);
+        context.getSource().sendSuccess(() -> Component.literal("[Project Y] Рейтинг: "
+                + value + " / " + RatingProgression.MAX_RATING + " • ")
+                .append(Component.translatable(rank.titleKey()))
+                .append(" • ×" + rank.moneyMultiplier()), false);
+        return 1;
+    }
+
+    private static int factionList(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        context.getSource().sendSuccess(() -> Component.literal(
+                        "[Project Y] Репутация с группировками (максимум "
+                                + FactionReputationData.MAX_REPUTATION + "):")
                 .withStyle(ChatFormatting.GOLD), false);
-        for (int index = 0; index < ProjectYPdaCatalog.TRADERS.size(); index++) {
-            String traderId = ProjectYPdaCatalog.TRADERS.get(index).id();
-            int value = ProjectYReputation.get(player, index);
+        for (int index = 0; index < ProjectYPdaCatalog.FACTIONS.size(); index++) {
+            String factionId = ProjectYPdaCatalog.factionId(index);
+            int value = ProjectYFactionReputation.get(player, index);
+            int finalIndex = index;
             context.getSource().sendSuccess(() -> Component.literal(
-                    "- " + traderId + ": " + value), false);
+                    "- " + factionId + ": " + value + " / "
+                            + FactionReputationData.MAX_REPUTATION
+                            + "  (заданий в пуле: "
+                            + ProjectYPdaCatalog.typesFor(finalIndex).size() + ")"), false);
         }
         return 1;
+    }
+
+    private static int factionSet(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        int index = factionIndexArgument(context);
+        if (index < 0) {
+            return 0;
+        }
+        int value = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "value");
+        int stored = ProjectYFactionReputation.set(player, index, value);
+        ProjectYRating.sync(player);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Репутация " + ProjectYPdaCatalog.factionId(index)
+                        + " = " + stored + "."), true);
+        return 1;
+    }
+
+    private static int factionAdd(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        int index = factionIndexArgument(context);
+        if (index < 0) {
+            return 0;
+        }
+        int amount = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "amount");
+        int applied = ProjectYFactionReputation.add(player, index, amount);
+        ProjectYRating.sync(player);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[Project Y] Репутация " + ProjectYPdaCatalog.factionId(index)
+                        + ": " + (applied >= 0 ? "+" : "") + applied
+                        + " (итог " + ProjectYFactionReputation.get(player, index) + ")."), true);
+        return 1;
+    }
+
+    /** Resolves the faction argument or reports the failure and returns {@code -1}. */
+    private static int factionIndexArgument(CommandContext<CommandSourceStack> context) {
+        String factionId = StringArgumentType.getString(context, "faction");
+        int index = ProjectYPdaCatalog.factionIndex(factionId);
+        if (index < 0) {
+            context.getSource().sendFailure(Component.literal(
+                    "[Project Y] Неизвестная группировка: " + factionId));
+        }
+        return index;
     }
 
     private static int startTask(CommandContext<CommandSourceStack> context)
@@ -131,12 +219,16 @@ public final class PdaCommands {
                     "[Project Y] Активных заданий нет."), false);
         } else {
             for (ProjectYQuestDirector.Snapshot snapshot : snapshots) {
-                String trader = snapshot.traderIndex() < 0 ? "?"
-                        : ProjectYPdaCatalog.TRADERS.get(snapshot.traderIndex()).id();
+                String faction = snapshot.factionIndex() < 0 ? "?"
+                        : ProjectYPdaCatalog.factionId(snapshot.factionIndex());
                 context.getSource().sendSuccess(() -> Component.literal(
                         "[Project Y] " + snapshot.activeTaskId() + " [" + snapshot.type()
-                                + " от " + trader + "]: "
+                                + " от " + faction
+                                + (snapshot.urgency() != null
+                                && !snapshot.urgency().isBlank()
+                                ? ", " + snapshot.urgency() : "") + "]: "
                                 + snapshot.progress() + "/" + snapshot.required()
+                                + " raids_left=" + snapshot.raidsLeft()
                                 + (snapshot.targetId().isBlank() ? "" : " @ " + snapshot.targetId())), false);
             }
         }
@@ -157,12 +249,13 @@ public final class PdaCommands {
                     "[Project Y] Офферов нет — дождитесь ротации."), false);
         }
         for (ProjectYOfferBoard.Offer offer : offers) {
-            String traderId = ProjectYPdaCatalog.TRADERS.get(offer.traderIndex()).id();
+            String factionId = ProjectYPdaCatalog.factionId(offer.factionIndex());
             int preview = OfferEconomy.moneyFor(offer.baseMoney(),
-                    ProjectYReputation.get(player, offer.traderIndex()));
+                    ProjectYRating.get(player));
             net.minecraft.network.chat.MutableComponent line = Component.literal(
                     "- " + offer.id() + " [" + offer.type() + ", тир " + offer.tier()
-                            + ", " + traderId + "]: +" + offer.repReward()
+                            + ", " + factionId + ", " + offer.urgencyOrRegular() + "]: +"
+                            + offer.ratingReward()
                             + " реп, ~" + preview + " ₽");
             if (!offer.items().isEmpty()) {
                 line.append(Component.literal(", предметы: "));
@@ -187,7 +280,7 @@ public final class PdaCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
         ProjectYOfferBoard.forceRefresh(player);
-        ProjectYReputation.sync(player);
+        ProjectYRating.sync(player);
         context.getSource().sendSuccess(() -> Component.literal(
                 "[Project Y] Доска офферов перетасована принудительно."), false);
         return boardList(context);
@@ -227,9 +320,11 @@ public final class PdaCommands {
         }
         context.getSource().sendSuccess(() -> Component.literal(
                 "[Project Y] Задание " + result.taskId() + " выполнено. "
-                        + result.traderId() + ": +" + result.reputationDelta()
-                        + " (итог " + result.resultingReputation() + "), деньги +"
-                        + result.moneyDelta() + " ₽ (итог " + result.resultingMoney() + ").")
+                        + "Рейтинг +" + result.ratingDelta()
+                        + " (итог " + result.resultingRating() + "), репутация "
+                        + result.factionId() + " +" + result.factionReputationDelta()
+                        + ", деньги +" + result.moneyDelta()
+                        + " ₽ (итог " + result.resultingMoney() + ").")
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
     }

@@ -1,0 +1,19 @@
+{
+  "license": "CC0-1.0",
+  "source": {
+    "file": "plastic-container-522722.mp3",
+    "sha256": "48313697c9ada17176304d077314f6f5c68054f89c29372fd1aa88215ab56caa",
+    "author": "Mendenhall02",
+    "title": "opening and closing plastic container.mp3",
+    "url": "https://freesound.org/people/Mendenhall02/sounds/522722/",
+    "download": "https://cdn.freesound.org/previews/522/522722_10058132-hq.mp3",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "description": "Real recording of a plastic box being opened and shut. Both medkit cues come from this same container."
+  },
+  "cues": {
+    "medkit_open": { "startSeconds": 0.175, "durationSeconds": 0.36, "gainDb": 0 },
+    "medkit_close": { "startSeconds": 1.765, "durationSeconds": 0.28, "gainDb": -4 }
+  },
+  "processing": "_dev/tools/import-medkit-audio.ps1: mono 44.1 kHz Vorbis, 100 Hz high-pass / 10 kHz low-pass, matched peaks and short edge fades. Recorded pitch and natural lid transients are preserved; no synthetic layers.",
+  "timing": "Shared 52-tick application: open at tick 8, tablet at tick 19, swallow at tick 34, close at tick 47. Existing CC0 tablet and swallow recordings are listed in sources.json. All cues are server broadcasts including the using player."
+}

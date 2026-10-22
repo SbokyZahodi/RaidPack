@@ -2,6 +2,10 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.SellFenceItemsPacket;
+import com.example.examplemod.network.SetInventoryGridPositionPacket;
+import com.example.examplemod.inventory.InventoryItemSize;
+import com.example.examplemod.inventory.ProjectYInventoryLayout;
+import net.minecraft.client.Minecraft;
 import com.example.examplemod.trade.ProjectYFenceCatalog;
 import com.example.examplemod.trade.ProjectYFenceMenu;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
@@ -17,6 +21,8 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
 
 /**
  * Fence (Скупщик) sell window.
@@ -27,7 +33,7 @@ import java.util.Locale;
  * grid: only items listed in {@link ProjectYFenceCatalog} are accepted, the
  * staged stacks sum into one large centered payout figure, and the sell
  * button sends an authoritative request that deletes the items and credits
- * the wallet. The right panel is the plain 36-slot backpack grid plus the
+ * the wallet. The right panel is the combined backpack grid plus the
  * fence's scrollable price list. Clicks go through the vanilla container
  * click machinery, so client and server stay in sync without extra
  * packets.</p>
@@ -60,10 +66,12 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private static final int SELL_GRID_TOP = 158;
 
     private static final int BACK_GRID_LEFT = BACK_PANEL_LEFT + (BACK_PANEL_RIGHT
-            - BACK_PANEL_LEFT - (9 * BACK_CELL + 8 * BACK_GAP)) / 2;
+            - BACK_PANEL_LEFT - (ProjectYInventoryLayout.COLUMNS * BACK_CELL
+                    + (ProjectYInventoryLayout.COLUMNS - 1) * BACK_GAP)) / 2;
     private static final int BACK_GRID_TOP = 142;
-    private static final int HOTBAR_TOP = BACK_GRID_TOP + 3 * (BACK_CELL + BACK_GAP) + 12;
-    private static final int PRICE_HEADER_TOP = HOTBAR_TOP + BACK_CELL + 18;
+    private static final int BACK_GRID_BOTTOM = BACK_GRID_TOP
+            + ProjectYInventoryLayout.ROWS * (BACK_CELL + BACK_GAP) - BACK_GAP;
+    private static final int PRICE_HEADER_TOP = BACK_GRID_BOTTOM + 18;
     private static final int PRICE_VIEW_TOP = PRICE_HEADER_TOP + 22;
     private static final int PRICE_VIEW_BOTTOM = PANEL_BOTTOM - 12;
     private static final int PRICE_ROW_HEIGHT = 30;
@@ -96,6 +104,45 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private float originX;
     private float originY;
     private int scrollPixels;
+    private List<BackpackEntry> backpackEntries = List.of();
+
+    private record BackpackEntry(int slot, ItemStack stack, int x, int y, int width, int height) {}
+
+    public static void applyServerLayout(int containerId, Map<Integer, ProjectYInventoryLayout.Placement> layout) {
+        if (Minecraft.getInstance().screen instanceof ProjectYFenceScreen screen
+                && screen.menu.containerId == containerId) {
+            screen.menu.applyLayout(layout);
+            screen.updateBackpackEntries();
+        }
+    }
+
+    private void updateBackpackEntries() {
+        List<Integer> order = new ArrayList<>();
+        Map<Integer, InventoryItemSize> sizes = new HashMap<>();
+        for (int slot = 0; slot < ProjectYFenceMenu.PLAYER_SLOT_COUNT; slot++) {
+            ItemStack stack = menu.slots.get(slot).getItem();
+            if (slot != menu.getActiveInventorySlot() && !stack.isEmpty()) {
+                order.add(slot);
+                sizes.put(slot, InventoryItemSize.resolve(stack));
+            }
+        }
+        var positions = ProjectYInventoryLayout.normalizeLayout(order, sizes, menu.getLayout());
+        List<BackpackEntry> entries = new ArrayList<>();
+        for (int slot : order) {
+            var position = positions.get(slot);
+            var size = sizes.get(slot);
+            if (position != null) entries.add(new BackpackEntry(slot, menu.slots.get(slot).getItem(),
+                    position.x(), position.y(), size.width(), size.height()));
+        }
+        backpackEntries = List.copyOf(entries);
+    }
+
+    private int[] backpackRect(BackpackEntry entry) {
+        int left = BACK_GRID_LEFT + entry.x() * (BACK_CELL + BACK_GAP);
+        int top = BACK_GRID_TOP + entry.y() * (BACK_CELL + BACK_GAP);
+        return new int[]{left, top, left + entry.width() * (BACK_CELL + BACK_GAP) - BACK_GAP,
+                top + entry.height() * (BACK_CELL + BACK_GAP) - BACK_GAP};
+    }
 
     public ProjectYFenceScreen(ProjectYFenceMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -122,6 +169,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         updateLayout();
+        updateBackpackEntries();
         double designMouseX = toDesignX(mouseX);
         double designMouseY = toDesignY(mouseY);
 
@@ -175,6 +223,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         }
         double designX = toDesignX(mouseX);
         double designY = toDesignY(mouseY);
+        updateBackpackEntries();
 
         int[] closeButton = closeButtonRect();
         if (inside(designX, designY, closeButton[0], closeButton[1], closeButton[2], closeButton[3])) {
@@ -191,11 +240,17 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
         int slot = slotAt(designX, designY);
         if (slot >= 0 && minecraft.gameMode != null && minecraft.player != null) {
-            ItemStack carriedBefore = menu.getCarried();
+            ItemStack carriedBefore = menu.getCarried().copy();
             ItemStack slotBefore = menu.slots.get(slot).getItem();
             ClickType clickType = hasShiftDown() ? ClickType.QUICK_MOVE : ClickType.PICKUP;
             minecraft.gameMode.handleInventoryMouseClick(
                     menu.containerId, slot, button, clickType, minecraft.player);
+            if (slot < ProjectYFenceMenu.PLAYER_SLOT_COUNT && !carriedBefore.isEmpty()
+                    && slotBefore.isEmpty() && clickType == ClickType.PICKUP) {
+                int column = (int) ((designX - BACK_GRID_LEFT) / (BACK_CELL + BACK_GAP));
+                int row = (int) ((designY - BACK_GRID_TOP) / (BACK_CELL + BACK_GAP));
+                ModNetworking.sendToServer(new SetInventoryGridPositionPacket(slot, column, row));
+            }
             if (clickType == ClickType.QUICK_MOVE || !carriedBefore.isEmpty()) {
                 ProjectYUiSounds.itemPlace();
             } else if (!slotBefore.isEmpty()) {
@@ -260,19 +315,28 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                 }
             }
         }
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                int left = BACK_GRID_LEFT + col * (BACK_CELL + BACK_GAP);
-                int top = BACK_GRID_TOP + row * (BACK_CELL + BACK_GAP);
-                if (inside(x, y, left, top, left + BACK_CELL, top + BACK_CELL)) {
-                    return 9 + row * 9 + col;
-                }
-            }
+        for (BackpackEntry entry : backpackEntries) {
+            int[] rect = backpackRect(entry);
+            if (inside(x, y, rect[0], rect[1], rect[2], rect[3])) return entry.slot();
         }
-        for (int col = 0; col < 9; col++) {
-            int left = BACK_GRID_LEFT + col * (BACK_CELL + BACK_GAP);
-            if (inside(x, y, left, HOTBAR_TOP, left + BACK_CELL, HOTBAR_TOP + BACK_CELL)) {
-                return col;
+        if (!menu.getCarried().isEmpty() && inside(x, y, BACK_GRID_LEFT, BACK_GRID_TOP,
+                BACK_GRID_LEFT + ProjectYInventoryLayout.COLUMNS * (BACK_CELL + BACK_GAP) - BACK_GAP,
+                BACK_GRID_BOTTOM)) {
+            Map<Integer, ProjectYInventoryLayout.Placement> positions = new HashMap<>();
+            Map<Integer, InventoryItemSize> sizes = new HashMap<>();
+            for (BackpackEntry entry : backpackEntries) {
+                positions.put(entry.slot(), new ProjectYInventoryLayout.Placement(entry.x(), entry.y()));
+                sizes.put(entry.slot(), new InventoryItemSize(entry.width(), entry.height()));
+            }
+            var requested = new ProjectYInventoryLayout.Placement(
+                    (int) ((x - BACK_GRID_LEFT) / (BACK_CELL + BACK_GAP)),
+                    (int) ((y - BACK_GRID_TOP) / (BACK_CELL + BACK_GAP)));
+            if (!ProjectYInventoryLayout.canPlaceAt(positions, sizes, -1, requested,
+                    InventoryItemSize.resolve(menu.getCarried()))) return -1;
+            for (int slot = 0; slot < ProjectYFenceMenu.PLAYER_SLOT_COUNT; slot++) {
+                if (slot != menu.getActiveInventorySlot() && minecraft.player != null
+                        && slot != minecraft.player.getInventory().selected
+                        && menu.slots.get(slot).getItem().isEmpty()) return slot;
             }
         }
         return -1;
@@ -352,16 +416,20 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         drawPanelHeader(graphics, BACK_PANEL_LEFT, BACK_PANEL_RIGHT, PANEL_TOP,
                 Component.translatable("fence.examplemod.backpack").getString());
 
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
+        for (int row = 0; row < ProjectYInventoryLayout.ROWS; row++) {
+            for (int col = 0; col < ProjectYInventoryLayout.COLUMNS; col++) {
                 drawBackCell(graphics, modern, mouseX, mouseY, col,
                         BACK_GRID_TOP + row * (BACK_CELL + BACK_GAP),
-                        menu.slots.get(9 + row * 9 + col).getItem());
+                        ItemStack.EMPTY);
             }
         }
-        for (int col = 0; col < 9; col++) {
-            drawBackCell(graphics, modern, mouseX, mouseY, col, HOTBAR_TOP,
-                    menu.slots.get(col).getItem());
+        for (BackpackEntry entry : backpackEntries) {
+            int[] rect = backpackRect(entry);
+            boolean hovered = inside(mouseX, mouseY, rect[0], rect[1], rect[2], rect[3]);
+            drawFlatCell(modern, rect[0], rect[1], rect[2], rect[3], hovered, true);
+            GlassItemIcons.renderModel(graphics, font, entry.stack(),
+                    (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2,
+                    rect[2] - rect[0] - 10, rect[3] - rect[1] - 10);
         }
 
         drawPriceList(graphics, modern, mouseX, mouseY);

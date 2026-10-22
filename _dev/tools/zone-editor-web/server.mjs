@@ -4,6 +4,7 @@ import { open, readFile, readdir, rm, stat, writeFile, rename, mkdir } from "nod
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync, gunzipSync, inflateSync } from "node:zlib";
+import { parseAnomalyZone } from "./public/anomaly-zones.js";
 
 const PORT = Number(process.env.PROJECT_Y_ZONE_PORT || 8765);
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -941,9 +942,10 @@ function sanitizeObject(object) {
   const type = String(object.type || "").trim().toLowerCase();
   const kind = String(object.kind || "").trim().toLowerCase();
   const dimensionId = String(object.dimensionId || object.dimension || "minecraft:overworld");
-  if (!/^[a-z0-9_-]{1,32}$/.test(id) || !/^[a-z0-9_-]{1,32}$/.test(type)) {
-    throw new Error("Zone ID and type must contain 1-32 lowercase latin characters, numbers, _ or -");
+  if (!/^[a-z0-9_-]{1,32}$/.test(id) || !/^[a-z0-9_-]{1,128}$/.test(type)) {
+    throw new Error("Zone ID: 1-32, type: 1-128 lowercase latin characters, numbers, _ or -");
   }
+  if (type.startsWith("anomaly_zone_") && !parseAnomalyZone(type)) throw new Error("Unknown anomaly in zone profile");
   if (!["region", "point", "marker"].includes(kind)) throw new Error("Unknown zone object kind");
   if (!["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"].includes(dimensionId)) {
     throw new Error("Unsupported dimension");

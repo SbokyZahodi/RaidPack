@@ -205,12 +205,13 @@
             <div class="form-row">
               <div class="form-group">
                 <label for="object-type">КАТЕГОРИЯ</label>
-                <input id="object-type" name="type" type="text" maxlength="32" spellcheck="false" list="zone-types" placeholder="safe">
+                <input id="object-type" name="type" type="text" maxlength="128" spellcheck="false" list="zone-types" placeholder="safe">
                 <datalist id="zone-types">
                   <option value="safe">Безопасная зона</option>
                   <option value="spawn">Точка спавна</option>
                   <option value="extraction">Выход</option>
                   <option value="anomaly">Аномалия</option>
+                  <option value="anomaly_zone_kissel">Аномальное поле</option>
                   <option value="loot">Лут</option>
                   <option value="quest">Задание</option>
                   <option value="raid">Граница рейда</option>
@@ -222,6 +223,20 @@
                 <input id="object-radius" name="radius" type="number" min="0" max="64" value="0">
               </div>
             </div>
+            <section id="anomaly-zone-group" class="position-card" hidden aria-labelledby="anomaly-zone-heading">
+              <div id="anomaly-zone-heading" class="position-heading">СОСТАВ АНОМАЛЬНОГО ПОЛЯ</div>
+              <div id="anomaly-choices" class="anomaly-choices"></div>
+              <label class="anomaly-dense"><input id="anomaly-dense" type="checkbox">Плотное поле — архианомалия</label>
+              <label class="anomaly-tier">Тир заражения
+                <select id="anomaly-tier">
+                  <option value="">1 — обычный</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4 — зарезервирован</option>
+                </select>
+              </label>
+              <div class="field-help">Каждый выбранный тип заполняет весь контур своей популяцией.</div>
+            </section>
             <div id="region-shape-group" class="form-group">
               <label for="region-shape">ФОРМА ЗОНЫ</label>
               <select id="region-shape">

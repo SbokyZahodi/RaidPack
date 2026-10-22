@@ -2,6 +2,7 @@
 
 uniform vec4 ColorModulator;
 uniform float FlowTime;
+uniform float NightBrightness;
 in vec4 vertexColor;
 in vec2 flowCoord;
 out vec4 fragColor;
@@ -27,5 +28,6 @@ void main() {
     vec4 color = vertexColor * ColorModulator;
     color.a *= density;
     color.rgb *= 0.65 + 0.35 * n;
+    color.rgb *= NightBrightness;
     fragColor = color;
 }

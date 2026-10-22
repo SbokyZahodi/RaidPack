@@ -18,16 +18,24 @@ public final class OfferEconomyTest {
         expect(10_000, OfferEconomy.refreshPriceFor(-1), "refreshNegativeCount");
         expect(10_000, OfferEconomy.refreshPriceFor(Integer.MIN_VALUE), "refreshMinCount");
 
-        // Reputation scaling: x1.0 at 0, x1.4 at 500, x1.8 at 1000.
-        expect(6_000, OfferEconomy.moneyFor(6_000, 0), "rep0");
-        expect(8_400, OfferEconomy.moneyFor(6_000, 500), "rep500");
-        expect(10_800, OfferEconomy.moneyFor(6_000, 1_000), "rep1000");
-        expect(5_520, OfferEconomy.moneyFor(6_000, -100), "repMin");
-        // Clamping outside the scale.
-        expect(10_800, OfferEconomy.moneyFor(6_000, 5_000), "repClampHigh");
-        expect(5_520, OfferEconomy.moneyFor(6_000, -5_000), "repClampLow");
+        // Payouts change only at rank boundaries; negative/over-cap inputs clamp.
+        int[] thresholds = {0, 1_000, 2_000, 4_000, 6_000};
+        int[] money = {6_000, 7_500, 9_000, 10_500, 12_000};
+        for (int index = 0; index < thresholds.length; index++) {
+            expect(money[index], OfferEconomy.moneyFor(6_000, thresholds[index]), "rankStart" + index);
+            if (index > 0) {
+                expect(money[index - 1], OfferEconomy.moneyFor(6_000, thresholds[index] - 1),
+                        "beforeRank" + index);
+            }
+        }
+        expect(12_000, OfferEconomy.moneyFor(6_000, 10_000), "ratingCap");
+        expect(12_000, OfferEconomy.moneyFor(6_000, Integer.MAX_VALUE), "ratingClampHigh");
+        expect(6_000, OfferEconomy.moneyFor(6_000, Integer.MIN_VALUE), "ratingClampLow");
+        expect(0, OfferEconomy.moneyFor(-1, 6_000), "negativeMoney");
+        expect(Integer.MAX_VALUE, OfferEconomy.moneyFor(Integer.MAX_VALUE, 6_000), "moneyNoOverflow");
+        expect(626, OfferEconomy.moneyFor(501, 1_000), "roundToRouble");
 
-        // Base amounts per type/tier.
+        // Base amounts.
         expect(5_000, OfferEconomy.moneyBaseFor(0.0F), "moneyMin");
         expect(5_000, OfferEconomy.moneyBaseFor(0.03F), "moneyLow");
         expect(20_000, OfferEconomy.moneyBaseFor(0.999F), "moneyMax");
@@ -60,28 +68,37 @@ public final class OfferEconomyTest {
         expect(2, OfferEconomy.slotsFor(0.75F), "slotsTwo");
         expect(2, OfferEconomy.slotsFor(0.999F), "slotsTwoEdge");
 
-        // Tier distribution boundaries.
-        expect(1, OfferEconomy.tierFor(0.0F), "tier1");
-        expect(1, OfferEconomy.tierFor(0.549F), "tier1Edge");
-        expect(2, OfferEconomy.tierFor(0.55F), "tier2");
-        expect(2, OfferEconomy.tierFor(0.849F), "tier2Edge");
-        expect(3, OfferEconomy.tierFor(0.85F), "tier3");
+        // Levels now belong to the destination instead of a random distribution.
+        expect(1, ProjectYPdaCatalog.QUEST_LOCATION.level(), "agropromLevel");
 
-        // Quest type weighting: first routine type at 0, the elite hunter hunt
-        // only at the top of the roll, nothing outside the enum.
-        expect(Type.TERRITORY_CHECK, OfferEconomy.typeFor(0.0F), "typeFirst");
-        expect(Type.MUTANT_HUNT, OfferEconomy.typeFor(0.95F), "typeRoutineLast");
-        expect(Type.HUNTER_HUNT, OfferEconomy.typeFor(0.999F), "typeElite");
-        for (int step = 0; step < 1_000; step++) {
-            if (OfferEconomy.typeFor(step / 1_000.0F) == null) {
-                throw new AssertionError("typeFor returned null");
+        // Per-faction quest pools: every grouping contact issues only its own
+        // thematic work, and the elite hunter hunt sits at the top of the
+        // MercNET roll instead of dominating the whole board.
+        expect(Type.TERRITORY_CHECK, OfferEconomy.typeFor(0, 0.0F), "stalkerFirst");
+        expect(Type.POTERYASHKA, OfferEconomy.typeFor(0, 0.95F), "stalkerLast");
+        expect(Type.ARTIFACT_DELIVERY, OfferEconomy.typeFor(1, 0.0F), "scientistsFirst");
+        expect(Type.MUTANT_HUNT, OfferEconomy.typeFor(1, 0.95F), "scientistsLast");
+        expect(Type.SQUAD_HUNT, OfferEconomy.typeFor(2, 0.0F), "mercnetFirst");
+        expect(Type.HUNTER_HUNT, OfferEconomy.typeFor(2, 0.95F), "mercnetElite");
+        expect(Type.STASH_RAID, OfferEconomy.typeFor(3, 0.0F), "tradeOnly");
+        expect(Type.STASH_RAID, OfferEconomy.typeFor(3, 0.95F), "tradeOnlyHigh");
+        expect(null, OfferEconomy.typeFor(-1, 0.5F), "unknownFaction");
+        expect(null, OfferEconomy.typeFor(4, 0.5F), "factionOutOfRange");
+        for (int faction = 0; faction < ProjectYPdaCatalog.FACTIONS.size(); faction++) {
+            var pool = ProjectYPdaCatalog.typesFor(faction);
+            for (int step = 0; step < 1_000; step++) {
+                Type type = OfferEconomy.typeFor(faction, step / 1_000.0F);
+                if (type == null || !pool.contains(type)) {
+                    throw new AssertionError("typeFor escaped the faction pool: faction="
+                            + faction + " roll=" + step / 1_000.0F + " type=" + type);
+                }
             }
         }
         checks++;
 
         expect(30L * 60L * 1000L, OfferEconomy.ROTATION_MILLIS, "rotation");
-        if (OfferEconomy.MIN_REP_REWARD != 20 || OfferEconomy.MAX_REP_REWARD != 50) {
-            throw new AssertionError("rep range must be 20..50");
+        if (OfferEconomy.MIN_RATING_REWARD != 20 || OfferEconomy.MAX_RATING_REWARD != 50) {
+            throw new AssertionError("rating reward range must be 20..50");
         }
         checks++;
         System.out.println("Offer economy: " + checks + " checks passed.");

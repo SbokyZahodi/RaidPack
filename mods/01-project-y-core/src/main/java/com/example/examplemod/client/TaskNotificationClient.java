@@ -43,20 +43,20 @@ public final class TaskNotificationClient {
     }
 
     /** Called by the client packet handler after a successful task completion. */
-    public static void showTaskCompleted(String titleKey, int reputationDelta, int moneyDelta,
-                                         List<com.example.examplemod.network.SyncPdaReputationPacket.ItemView> items) {
+    public static void showTaskCompleted(String titleKey, int ratingDelta, int moneyDelta,
+                                         List<com.example.examplemod.network.SyncPdaRatingPacket.ItemView> items) {
         if (titleKey == null || titleKey.isBlank()) {
             return;
         }
 
-        Component reputation = Component.translatable("pda.examplemod.notification.reputation_token",
-                NotificationPresentation.signedNumber(reputationDelta));
+        Component rating = Component.translatable("pda.examplemod.notification.rating_token",
+                NotificationPresentation.signedNumber(ratingDelta));
         Component money = Component.translatable("pda.examplemod.notification.money_token",
                 NotificationPresentation.signedNumber(moneyDelta));
         net.minecraft.network.chat.MutableComponent itemNames = Component.empty();
         if (items != null && !items.isEmpty()) {
             boolean first = true;
-            for (com.example.examplemod.network.SyncPdaReputationPacket.ItemView item : items) {
+            for (com.example.examplemod.network.SyncPdaRatingPacket.ItemView item : items) {
                 if (!first) {
                     itemNames.append(Component.literal(" • "));
                 }
@@ -69,7 +69,7 @@ public final class TaskNotificationClient {
             }
         }
         // Keep the full reward summary in the PDA journal, and structured rows on the HUD.
-        net.minecraft.network.chat.MutableComponent reward = reputation.copy()
+        net.minecraft.network.chat.MutableComponent reward = rating.copy()
                 .append(" // ").append(money);
         if (!itemNames.getString().isBlank()) {
             reward.append(" // ").append(itemNames);
@@ -78,12 +78,12 @@ public final class TaskNotificationClient {
                 Kind.TASK,
                 Component.translatable("pda.examplemod.notification.task_completed"),
                 Component.translatable(titleKey),
-                reward, new TaskRewards(reputation, money, itemNames)));
+                reward, new TaskRewards(rating, money, itemNames)));
     }
 
     /** Called by the client packet handler after a successful task completion. */
-    public static void showTaskCompleted(String titleKey, int reputationDelta, int moneyDelta) {
-        showTaskCompleted(titleKey, reputationDelta, moneyDelta, List.of());
+    public static void showTaskCompleted(String titleKey, int ratingDelta, int moneyDelta) {
+        showTaskCompleted(titleKey, ratingDelta, moneyDelta, List.of());
     }
 
     /** Called by the client packet handler for an operator-triggered message. */
@@ -144,7 +144,7 @@ public final class TaskNotificationClient {
                 Component.translatable("raid.examplemod.summary.outcome." + summary.outcome().name().toLowerCase(java.util.Locale.ROOT)),
                 Component.translatable("raid.examplemod.summary.journal", summary.tasks().size(),
                         NotificationPresentation.signedNumber(summary.totalMoney()),
-                        NotificationPresentation.signedNumber(summary.totalReputation())), null, summary);
+                        NotificationPresentation.signedNumber(summary.totalRating())), null, summary);
         recordHistory(notification);
         playNotificationSound(notification);
         pendingSummary = summary;
@@ -294,7 +294,7 @@ public final class TaskNotificationClient {
         }
     }
 
-    public record TaskRewards(Component reputation, Component money, Component items) {
+    public record TaskRewards(Component rating, Component money, Component items) {
     }
 
     public record ReceivedItem(ItemStack stack, Component detail) {

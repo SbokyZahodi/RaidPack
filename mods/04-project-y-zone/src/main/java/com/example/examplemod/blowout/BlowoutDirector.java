@@ -103,6 +103,15 @@ public final class BlowoutDirector {
     private static void tick(ServerLevel overworld) {
         BlowoutSavedData data = BlowoutSavedData.get(overworld);
         long now = overworld.getGameTime();
+        if (data.phase() != BlowoutPhase.IDLE && frozenPhaseDeadline(data, now)) {
+            // A phase carried over from a rewound world clock would hold its
+            // phase-end game time unreachable, freezing the red sky forever.
+            ExampleMod.LOGGER.info("[Project Y] Blowout phase {} frozen at a rewound clock "
+                    + "(end={}, now={}) — degrading to idle.",
+                    data.phase().id(), data.phaseEndGameTime(), now);
+            resetGap(overworld, data, now);
+            return;
+        }
         if (data.aftermathRainUntil() > 0L && now >= data.aftermathRainUntil()) {
             overworld.setWeatherParameters(12000, 0, false, false);
             data.setAftermathRainUntil(0L);
@@ -115,12 +124,26 @@ public final class BlowoutDirector {
         }
         switch (data.phase()) {
             case IDLE -> tickIdle(overworld, data, now);
-            case PRESSURE -> tickPressure(overworld, data, now);
+            // Old saves can still contain the removed precursor: start the full warning now.
+            case PRESSURE -> enterWarning(overworld, data, now,
+                    (long) Config.blowoutWarningSec * 20L, (long) Config.blowoutStrikeSec * 20L);
             case WARNING -> tickWarning(overworld, data, now);
             case STRIKE -> tickStrike(overworld, data, now);
             case FADING -> tickFading(overworld, data, now);
         }
         tickFertile(overworld, data, now);
+    }
+
+    /**
+     * True when an active phase would outlast everything the director can
+     * write: pressure, warning and strike are each smaller than the calm
+     * interval by design, so a legit deadline never exceeds one full cycle
+     * plus the aftermath rain. Anything far beyond that is a rewound clock.
+     */
+    private static boolean frozenPhaseDeadline(BlowoutSavedData data, long now) {
+        long maxSpan = Math.max((long) Config.blowoutIntervalMaxSec * 20L, 72000L)
+                + (long) Config.blowoutFadingSec * 20L;
+        return data.phaseEndGameTime() > now + maxSpan;
     }
 
     /**
@@ -152,6 +175,18 @@ public final class BlowoutDirector {
                             Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
             return;
         }
+        if (BlowoutBalance.timetableUnreachable(now, data.nextBlowoutGameTime(),
+                data.lastRetickGameTime(), Config.blowoutIntervalMaxSec)) {
+            // A restored or copied world often carries its blowout timetable
+            // from a larger game-time clock; the stored deadline then sits so
+            // far ahead that emissions would never fire again. Re-plan the
+            // calendar from the current tick instead of waiting forever.
+            ExampleMod.LOGGER.info("[Project Y] Blowout timetable unreachable "
+                    + "(next={}, retick={}, now={}) — re-planning the calendar.",
+                    data.nextBlowoutGameTime(), data.lastRetickGameTime(), now);
+            resetGap(overworld, data, now);
+            return;
+        }
         if (!Config.blowoutEnabled) {
             // Parked while disabled; manual commands still work.
             if (data.nextBlowoutGameTime() < now) {
@@ -159,18 +194,12 @@ public final class BlowoutDirector {
             }
             return;
         }
-        if (now >= data.nextBlowoutGameTime() - pressureTicks(data)) {
+        if (now >= data.nextBlowoutGameTime()) {
             if (raining(overworld)) {
-                // The emission never opens over rain: hold the pending event so
-                // the precursor keeps its full lead-in once the sky clears.
-                long lead = pressureTicks(data);
-                data.scheduleNext(BlowoutBalance.holdForRain(now, lead), data.calmTicks());
+                // Wait for dry weather, then open directly with visible effects.
+                data.scheduleNext(BlowoutBalance.holdForRain(now, 0L), data.calmTicks());
                 return;
             }
-            enterPressure(overworld, data, now);
-            return;
-        }
-        if (now >= data.nextBlowoutGameTime()) {
             enterWarning(overworld, data, now,
                     (long) Config.blowoutWarningSec * 20L, (long) Config.blowoutStrikeSec * 20L);
         }
@@ -181,35 +210,23 @@ public final class BlowoutDirector {
         data.scheduleNext(now + calmTicks, calmTicks);
     }
 
-    private static long pressureTicks(BlowoutSavedData data) {
-        long configured = (long) Config.blowoutPressureSec * 20L;
-        // The precursor never swallows the whole calm period: at least half
-        // of it must remain as a real, silent interlude before the hum begins.
-        long calmCap = data.calmTicks() / 2L;
-        return Math.max(0L, Math.min(configured, calmCap));
-    }
-
-    /** Subliminal precursor phase: audio bed and rumours instead of any HUD. */
-    private static void enterPressure(ServerLevel overworld, BlowoutSavedData data, long now) {
-        long end = Math.max(now + 20L, data.nextBlowoutGameTime());
-        data.enter(BlowoutPhase.PRESSURE, end, 0L, 0L);
-        // The emission owns the sky from the precursor on: no rain may begin.
-        clearEmissionWeather(overworld, end - now);
-        ProjectYNotifications.notifyAll(overworld.players(),
-                "Зона затихает. Птицы уходят — растёт давление.");
+    /**
+     * Calendar reset for a stale/rewound world clock: release an active phase,
+     * drop the fertile window and heal a carried aftermath-rain deadline that
+     * would otherwise park the weather director far into the future. The
+     * clients receive one clean IDLE broadcast so any stuck red sky clears.
+     */
+    private static void resetGap(ServerLevel overworld, BlowoutSavedData data, long now) {
+        AnomalyManager.setBlowoutSurge(false);
+        CombatAwareness.setBlowoutHold(false);
+        overworld.setWeatherParameters(12000, 0, false, false);
+        data.setAftermathRainUntil(0L);
+        data.clearFertile();
+        data.setLastRetick(0L);
+        data.enter(BlowoutPhase.IDLE, 0L, 0L, 0L);
+        scheduleCalm(overworld, data, now, BlowoutBalance.rollCalmTicks(new Random(),
+                Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
         broadcast(overworld, data, now);
-    }
-
-    private static void tickPressure(ServerLevel overworld, BlowoutSavedData data, long now) {
-        long remaining = data.phaseEndGameTime() - now;
-        if (remaining <= 0L) {
-            enterWarning(overworld, data, now,
-                    (long) Config.blowoutWarningSec * 20L, (long) Config.blowoutStrikeSec * 20L);
-            return;
-        }
-        if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
-            broadcast(overworld, data, now);
-        }
     }
 
     private static void tickWarning(ServerLevel overworld, BlowoutSavedData data, long now) {
@@ -422,7 +439,6 @@ public final class BlowoutDirector {
         BlowoutPhase phase = data.phase();
         long now = overworld.getGameTime();
         long total = switch (phase) {
-            case PRESSURE -> pressureTicks(data);
             case WARNING -> data.warningTicks();
             case STRIKE -> data.strikeTicks();
             case FADING -> (long) Config.blowoutFadingSec * 20L;

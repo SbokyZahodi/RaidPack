@@ -45,7 +45,7 @@ public class MedicalItem extends Item implements CooldownConsumable {
     private final String animationKey;
     /** Duration of the post-injection regeneration pulse, 0 = instant heal. */
     private final int regenTicks;
-    /** Regeneration amplifier for the regeneration pulse. */
+    /** Treatment mode: 0 = individual, 1 = cocktail, 2 = army, 3 = scientific. */
     private final int regenAmplifier;
 
     public MedicalItem(float healAmount, int useTicks, int radiationCure,
@@ -77,7 +77,37 @@ public class MedicalItem extends Item implements CooldownConsumable {
         return statusKey;
     }
 
-    /** Pose selector: {@code medkit}, {@code bandage}, {@code medcocktail} or {@code tablets}. */
+    /** Instant heal in health points; 0 for items that grant a treatment course. */
+    public float healAmount() {
+        return healAmount;
+    }
+
+    /** Accumulated radiation cleared on a successful use. */
+    public int radiationCure() {
+        return radiationCure;
+    }
+
+    /** Duration of the post-injection regeneration pulse, 0 = instant heal. */
+    public int regenTicks() {
+        return regenTicks;
+    }
+
+    /** Treatment mode: 0 = individual, 1 = cocktail, 2 = army, 3 = scientific. */
+    public int regenAmplifier() {
+        return regenAmplifier;
+    }
+
+    /** Fraction of maximum health restored by the treatment course. */
+    public float healFraction() {
+        return switch (regenAmplifier) {
+            case 1 -> MedicalBalance.MED_COCKTAIL_HEAL_FRACTION;
+            case 2 -> MedicalBalance.ARMY_MEDKIT_HEAL_FRACTION;
+            case 3 -> MedicalBalance.SCI_MEDKIT_HEAL_FRACTION;
+            default -> MedicalBalance.MEDKIT_HEAL_FRACTION;
+        };
+    }
+
+    /** Pose selector: {@code medkit}, {@code medcocktail} or {@code tablets}. */
     public String animationKey() {
         return animationKey;
     }
@@ -111,12 +141,26 @@ public class MedicalItem extends Item implements CooldownConsumable {
         if ("medkit".equals(animationKey)) {
             if (!level.isClientSide) {
                 int elapsed = useTicks - count;
-                if (elapsed == Math.round(useTicks * 0.14F) || elapsed == Math.round(useTicks * 0.86F)) {
-                    entity.playSound(SoundEvents.ARMOR_EQUIP_LEATHER, 0.55F, 1.15F);
-                } else if (useTickSound != null && (elapsed == Math.round(useTicks * 0.36F)
-                        || elapsed == Math.round(useTicks * 0.60F) || elapsed == Math.round(useTicks * 0.72F))) {
-                    entity.playSound(useTickSound, 0.55F, elapsed < useTicks * 0.5F ? 1.2F : 0.9F);
+                MedkitUseSequence.Cue cue = MedkitUseSequence.cueAt(elapsed, useTicks);
+                if (cue != null) {
+                    SoundEvent sound = switch (cue) {
+                        case OPEN -> MedicalSounds.MEDKIT_OPEN.get();
+                        case TAKE -> MedicalSounds.TABLETS_POP.get();
+                        case SWALLOW -> MedicalSounds.TABLETS_SWALLOW.get();
+                        case CLOSE -> MedicalSounds.MEDKIT_CLOSE.get();
+                    };
+                    // Player.playSound excludes the player on the server. A null
+                    // recipient broadcasts to the user too, once, without a client echo.
+                    level.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+                            sound, entity.getSoundSource(), cue == MedkitUseSequence.Cue.SWALLOW ? .85F : .65F, 1.0F);
                 }
+            }
+            return;
+        }
+        if ("medcocktail".equals(animationKey)) {
+            if (!level.isClientSide && useTicks - count == Math.round(useTicks * MedCocktailUseSequence.INSERT_END)) {
+                level.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+                        SoundEvents.HONEY_BLOCK_PLACE, entity.getSoundSource(), .45F, 1.1F);
             }
             return;
         }
@@ -133,13 +177,16 @@ public class MedicalItem extends Item implements CooldownConsumable {
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!level.isClientSide && entity instanceof ServerPlayer serverPlayer) {
             if (regenTicks > 0) {
-                // Stimulators do not patch wounds instantly: they kick off a
-                // short strong regeneration pulse instead. The heal ticks
-                // arrive over the following seconds, spread out one HP at a
-                // time. A full-health use still consumes the item so the
-                // cost stays predictable.
-                serverPlayer.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
-                        regenTicks, regenAmplifier, true, false));
+                // One treatment at a time. Explicit replacement prevents hidden
+                // weaker courses from resuming after a faster injection expires.
+                serverPlayer.removeEffect(MedicalEffects.HEALING.get());
+                serverPlayer.addEffect(new MobEffectInstance(MedicalEffects.HEALING.get(),
+                        regenTicks, regenAmplifier, false, false, true));
+                if (regenAmplifier == 2) {
+                    serverPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                            MedicalBalance.ARMY_MEDKIT_CAFFEINE_TICKS,
+                            MedicalBalance.CAFFEINE_SPEED_AMPLIFIER, false, false, true));
+                }
             } else {
                 // Vanilla heal() clamps to max health; a full-health use still
                 // consumes the item so the cost stays predictable.
@@ -163,46 +210,41 @@ public class MedicalItem extends Item implements CooldownConsumable {
     }
 
     /**
-     * Field medkit: open the case, extract a dressing, compress the wrist
-     * twice, then close and lower the case. Foley follows those phases.
+     * Field medkit: open the case, take one tablet, raise it to the mouth
+     * and swallow, then close and lower the case. Foley follows those phases.
      */
     public static MedicalItem medkit() {
-        return new MedicalItem(MedicalBalance.MEDKIT_HEAL, MedicalBalance.MEDKIT_USE_TICKS,
+        return new MedicalItem(0.0F, MedicalBalance.MEDKIT_USE_TICKS,
                 MedicalBalance.MEDKIT_RADIATION_CURE,
-                SoundEvents.ARMOR_EQUIP_LEATHER, SoundEvents.WOOL_PLACE, SoundEvents.ARMOR_EQUIP_LEATHER,
-                "hud.examplemod.medical.medkit", "medkit", Rarity.UNCOMMON);
+                null, null, null,
+                "hud.examplemod.medical.medkit", "medkit", Rarity.UNCOMMON,
+                MedicalBalance.MEDKIT_HEAL_TICKS, 0);
     }
 
     /**
-     * Army medkit: rigid olive service case with steel latches. Same
-     * application animation as the field medkit, stronger heal and a bigger
-     * radiation flush for the longer channel.
+     * Army medkit: blue molded AI clamshell case. Same
+     * application animation as the individual medkit, followed by a faster
+     * treatment course and thirty seconds of caffeine.
      */
     public static MedicalItem armyMedkit() {
-        return new MedicalItem(MedicalBalance.ARMY_MEDKIT_HEAL, MedicalBalance.ARMY_MEDKIT_USE_TICKS,
+        return new MedicalItem(0.0F, MedicalBalance.ARMY_MEDKIT_USE_TICKS,
                 MedicalBalance.ARMY_MEDKIT_RADIATION_CURE,
-                SoundEvents.ARMOR_EQUIP_LEATHER, SoundEvents.WOOL_PLACE, SoundEvents.ARMOR_EQUIP_LEATHER,
-                "hud.examplemod.medical.army_medkit", "medkit", Rarity.RARE);
+                null, null, null,
+                "hud.examplemod.medical.army_medkit", "medkit", Rarity.RARE,
+                MedicalBalance.ARMY_MEDKIT_HEAL_TICKS, 2);
     }
 
     /**
-     * Scientific medkit: sealed prototype case with a glowing applicator.
-     * Same application animation as the field medkit, strongest heal and
-     * radiation flush, longest channel.
+     * Scientific medkit: yellow molded AI clamshell case.
+     * Same application animation, followed by forty seconds of slow healing
+     * and continuous clearance of all contamination except thermal.
      */
     public static MedicalItem sciMedkit() {
-        return new MedicalItem(MedicalBalance.SCI_MEDKIT_HEAL, MedicalBalance.SCI_MEDKIT_USE_TICKS,
-                MedicalBalance.SCI_MEDKIT_RADIATION_CURE,
-                SoundEvents.ARMOR_EQUIP_LEATHER, SoundEvents.WOOL_PLACE, SoundEvents.ARMOR_EQUIP_LEATHER,
-                "hud.examplemod.medical.sci_medkit", "medkit", Rarity.EPIC);
-    }
-
-    /** Field bandage: wrapped around the limb with soft cloth sounds. */
-    public static MedicalItem bandage() {
-        return new MedicalItem(MedicalBalance.BANDAGE_HEAL, MedicalBalance.BANDAGE_USE_TICKS,
+        return new MedicalItem(0.0F, MedicalBalance.SCI_MEDKIT_USE_TICKS,
                 0,
-                SoundEvents.WOOL_PLACE, SoundEvents.WOOL_PLACE, SoundEvents.WOOL_PLACE,
-                "hud.examplemod.medical.bandage", "bandage", Rarity.COMMON);
+                null, null, null,
+                "hud.examplemod.medical.sci_medkit", "medkit", Rarity.EPIC,
+                MedicalBalance.SCI_MEDKIT_HEAL_TICKS, 3);
     }
 
     /**
@@ -214,9 +256,9 @@ public class MedicalItem extends Item implements CooldownConsumable {
     public static MedicalItem medCocktail() {
         return new MedicalItem(0.0F, MedicalBalance.MED_COCKTAIL_USE_TICKS,
                 0,
-                SoundEvents.HONEY_BLOCK_PLACE, null, null,
+                null, null, null,
                 "hud.examplemod.medical.med_cocktail", "medcocktail", Rarity.UNCOMMON,
                 MedicalBalance.MED_COCKTAIL_REGEN_TICKS,
-                MedicalBalance.MED_COCKTAIL_REGEN_AMPLIFIER);
+                1);
     }
 }

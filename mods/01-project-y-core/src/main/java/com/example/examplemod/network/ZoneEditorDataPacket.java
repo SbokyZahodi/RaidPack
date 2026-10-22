@@ -41,7 +41,7 @@ public record ZoneEditorDataPacket(List<ZoneRegion> regions, List<ZonePoint> poi
                 break;
             }
             buffer.writeUtf(region.id(), 32);
-            buffer.writeUtf(region.type(), 32);
+            buffer.writeUtf(region.type(), ZoneRegion.MAX_TYPE_LENGTH);
             buffer.writeUtf(region.dimensionId(), 128);
             buffer.writeUtf(region.shape().id(), 16);
             writePosition(buffer, region.min());
@@ -71,7 +71,7 @@ public record ZoneEditorDataPacket(List<ZoneRegion> regions, List<ZonePoint> poi
                 break;
             }
             buffer.writeUtf(point.id(), 32);
-            buffer.writeUtf(point.type(), 32);
+            buffer.writeUtf(point.type(), ZoneRegion.MAX_TYPE_LENGTH);
             buffer.writeUtf(point.dimensionId(), 128);
             writePosition(buffer, point.position());
             buffer.writeVarInt(point.radius());
@@ -84,7 +84,7 @@ public record ZoneEditorDataPacket(List<ZoneRegion> regions, List<ZonePoint> poi
                 break;
             }
             buffer.writeUtf(marker.id(), 32);
-            buffer.writeUtf(marker.type(), 32);
+            buffer.writeUtf(marker.type(), ZoneRegion.MAX_TYPE_LENGTH);
             buffer.writeUtf(marker.label(), 96);
             buffer.writeUtf(marker.dimensionId(), 128);
             writePosition(buffer, marker.position());
@@ -96,7 +96,7 @@ public record ZoneEditorDataPacket(List<ZoneRegion> regions, List<ZonePoint> poi
         List<ZoneRegion> regions = new ArrayList<>(regionCount);
         for (int index = 0; index < regionCount; index++) {
             String id = buffer.readUtf(32);
-            String type = buffer.readUtf(32);
+            String type = buffer.readUtf(ZoneRegion.MAX_TYPE_LENGTH);
             String dimensionId = buffer.readUtf(128);
             ZoneRegion.Shape shape = ZoneRegion.Shape.fromId(buffer.readUtf(16));
             BlockPos min = readPosition(buffer);
@@ -124,7 +124,7 @@ public record ZoneEditorDataPacket(List<ZoneRegion> regions, List<ZonePoint> poi
             try {
                 points.add(new ZonePoint(
                         buffer.readUtf(32),
-                        buffer.readUtf(32),
+                        buffer.readUtf(ZoneRegion.MAX_TYPE_LENGTH),
                         buffer.readUtf(128),
                         readPosition(buffer),
                         buffer.readVarInt()));
@@ -139,7 +139,7 @@ public record ZoneEditorDataPacket(List<ZoneRegion> regions, List<ZonePoint> poi
             try {
                 markers.add(new ZoneMarker(
                         buffer.readUtf(32),
-                        buffer.readUtf(32),
+                        buffer.readUtf(ZoneRegion.MAX_TYPE_LENGTH),
                         buffer.readUtf(96),
                         buffer.readUtf(128),
                         readPosition(buffer)));

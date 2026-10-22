@@ -4,17 +4,19 @@ import com.mojang.math.Axis;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 
 /** Monochrome, antialiased field-terminal symbols on a shared 16-unit grid. */
-final class PdaGlyphs {
-    enum Icon {
+public final class PdaGlyphs {
+    public enum Icon {
         MAP, JOURNAL, CONTACT, HISTORY, ARROW, CHECK, TRASH, INFO,
         COIN, CRATE, TOOL, COMPASS, SCOUT, FOG, ACTIVITY, SIGNAL,
-        WEAPON, ARMOR, MEDICAL, FURNITURE
+        WEAPON, ARMOR, MEDICAL, FURNITURE, RANK,
+        TARGET, RADIO, CRYSTAL, CLAWS, HOODED, REFRESH, NOTES,
+        NAVIGATION, EVACUATION
     }
 
     private PdaGlyphs() {
     }
 
-    static void draw(ExtendedGuiGraphics ui, Icon icon, float x, float y, float size, int color) {
+    public static void draw(ExtendedGuiGraphics ui, Icon icon, float x, float y, float size, int color) {
         ui.pose().pushPose();
         ui.pose().translate(x, y, 0);
         ui.pose().scale(size / 16, size / 16, 1);
@@ -38,6 +40,12 @@ final class PdaGlyphs {
                         line(ui, 1, 12, 4, 12);
                     }
                 }
+                case REFRESH -> {
+                    path(ui, 2, 7, 2, 4, 5, 1, 11, 1, 14, 4);
+                    path(ui, 10, 4, 14, 4, 14, 0);
+                    path(ui, 14, 9, 14, 12, 11, 15, 5, 15, 2, 12);
+                    path(ui, 6, 12, 2, 12, 2, 16);
+                }
                 case CONTACT -> {
                     ui.strokeCircle(8, 4.5F, 3);
                     path(ui, 2, 15, 2, 12, 5, 9, 11, 9, 14, 12, 14, 15);
@@ -45,6 +53,17 @@ final class PdaGlyphs {
                 case ARROW -> {
                     line(ui, 1, 8, 15, 8);
                     path(ui, 10, 3, 15, 8, 10, 13);
+                }
+                case NAVIGATION -> {
+                    // North-facing navigation pointer, with a cut-in tail rather than an action arrow.
+                    path(ui, 8, 1, 14, 14, 8, 11, 2, 14, 8, 1);
+                    line(ui, 8, 4, 8, 8);
+                }
+                case EVACUATION -> {
+                    // Door frame and outgoing arrow stay recognizable at small map scales.
+                    path(ui, 9, 4, 9, 1, 2, 1, 2, 15, 9, 15, 9, 12);
+                    line(ui, 6, 8, 15, 8);
+                    path(ui, 12, 5, 15, 8, 12, 11);
                 }
                 case CHECK -> path(ui, 2, 8, 6, 12, 14, 4);
                 case TRASH -> {
@@ -116,6 +135,46 @@ final class PdaGlyphs {
                     line(ui, 3, 9, 13, 9);
                     line(ui, 3, 12, 3, 15);
                     line(ui, 13, 12, 13, 15);
+                }
+                case RANK -> {
+                    path(ui, 8, 1, 13, 4, 13, 12, 8, 15, 3, 12, 3, 4, 8, 1);
+                    path(ui, 5, 9, 8, 6, 11, 9);
+                }
+                case TARGET -> {
+                    ui.strokeCircle(8, 8, 5.6F);
+                    line(ui, 8, 0.9F, 8, 4);
+                    line(ui, 8, 12, 8, 15.1F);
+                    line(ui, 0.9F, 8, 4, 8);
+                    line(ui, 12, 8, 15.1F, 8);
+                    ui.fillCircle(8, 8, 1.1F);
+                }
+                case RADIO -> {
+                    ui.strokeRoundRect(4.5F, 5.5F, 11.5F, 14.5F, 1.2F);
+                    line(ui, 10.5F, 5.5F, 10.5F, 1.5F);
+                    ui.strokeRoundRect(6.5F, 7, 9.5F, 10, 0.5F);
+                    line(ui, 6.5F, 11.5F, 9.5F, 11.5F);
+                    line(ui, 6.5F, 13, 9.5F, 13);
+                }
+                case CRYSTAL -> {
+                    path(ui, 5.5F, 3, 10.5F, 3, 13.5F, 7, 8, 14.5F, 2.5F, 7, 5.5F, 3);
+                    line(ui, 2.5F, 7, 13.5F, 7);
+                    line(ui, 5.5F, 3, 5.5F, 7);
+                    line(ui, 10.5F, 3, 10.5F, 7);
+                }
+                case CLAWS -> {
+                    path(ui, 8, 2, 6.5F, 7.5F, 5, 13.5F);
+                    path(ui, 11.5F, 2, 10, 7.5F, 8.5F, 13.5F);
+                    path(ui, 15, 2, 13.5F, 7.5F, 12, 13.5F);
+                }
+                case HOODED -> {
+                    path(ui, 3, 15, 3.5F, 9.5F, 6.5F, 4.5F, 8, 3, 9.5F, 4.5F, 12.5F, 9.5F, 13, 15);
+                    ui.strokeCircle(8, 9.5F, 2.8F);
+                    ui.fillCircle(8, 9.5F, 0.8F);
+                }
+                case NOTES -> {
+                    path(ui, 3, 1, 10, 1, 10, 4, 13, 4, 13, 15, 3, 15, 3, 1);
+                    line(ui, 5.5F, 8, 10.5F, 8);
+                    line(ui, 5.5F, 11, 9F, 11);
                 }
             }
         } finally {

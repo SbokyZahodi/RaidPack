@@ -1,0 +1,15 @@
+{
+  "bluemap": {
+    "version": "5.29",
+    "file": "bluemap-5.29-cli.jar",
+    "url": "https://github.com/BlueMap-Minecraft/BlueMap/releases/download/v5.29/bluemap-5.29-cli.jar",
+    "sha256": "e830767fa6364b52b9310fb598508ebde7eec5ebe8360a989e240d991af89a3a"
+  },
+  "java": {
+    "version": "25.0.4.1+1",
+    "directory": "jdk-25.0.4.1+1-jre",
+    "file": "OpenJDK25U-jre_x64_windows_hotspot_25.0.4.1_1.zip",
+    "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jre_x64_windows_hotspot_25.0.4.1_1.zip",
+    "sha256": "4c95451cea98556def2c54f7782933f52a26d4a36bd85e1d59f0364464828b07"
+  }
+}

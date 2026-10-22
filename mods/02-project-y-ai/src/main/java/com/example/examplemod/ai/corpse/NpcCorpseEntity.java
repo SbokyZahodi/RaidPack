@@ -1,6 +1,10 @@
 package com.example.examplemod.ai.corpse;
 
 import com.example.examplemod.content.LegacyArmorItem;
+import com.example.examplemod.ai.SquadRank;
+import com.example.examplemod.ai.compat.tacznpcs.RankedNpcCombat;
+import com.example.examplemod.inventory.LootNpcIdentity;
+import com.example.examplemod.simulation.api.FactionMembership;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -9,6 +13,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 /**
  * Lootable physical body of a TACZ: NPCs operator.
@@ -20,8 +25,8 @@ import net.minecraft.world.phys.Vec3;
 public final class NpcCorpseEntity extends CorpseEntity {
     // Texture locations are resolved verbatim: the file, with its extension,
     // must exist at assets/<namespace>/<path>. Operator skins use the same
-    // "examplemod:entity/stalker_raid.png" convention.
-    private static final String DEFAULT_SKIN = "examplemod:entity/stalker_raid.png";
+    // "examplemod:entity/npc/<faction>-hd.png" convention.
+    private static final String DEFAULT_SKIN = "examplemod:entity/npc/stalker-hd.png";
 
     private String skin = DEFAULT_SKIN;
     private String armorSuit = "";
@@ -31,9 +36,22 @@ public final class NpcCorpseEntity extends CorpseEntity {
     private float impulseY;
     private float impulseZ;
     private int seed;
+    private final Vector3f deathDirection = new Vector3f();
+    private LootNpcIdentity identity;
 
     public NpcCorpseEntity(EntityType<? extends NpcCorpseEntity> type, Level level) {
         super(type, level);
+        seed = getUUID().hashCode();
+    }
+
+    void setDeathDirection(Vec3 direction) {
+        deathDirection.set((float) direction.x, 0, (float) direction.z);
+    }
+
+    @Override
+    protected CorpseRig createRig(float yaw, Vector3f velocity) {
+        return new CorpseRig(corpseSkeleton(), corpseScale(), yaw, velocity,
+                new NpcCorpseMotion(seed, yaw, velocity, deathDirection));
     }
 
     @Override
@@ -53,6 +71,9 @@ public final class NpcCorpseEntity extends CorpseEntity {
 
     /** Copies the skin variant from the living operator before it is discarded. */
     public void setup(AutoGunOperator operator, Vec3 impulse, int seed) {
+        SquadRank rank = RankedNpcCombat.rankOf(operator);
+        identity = new LootNpcIdentity(FactionMembership.of(operator),
+                rank == null ? "" : rank.title(), rank == null ? 0 : rank.ordinal() + 1);
         ResourceLocation playerSkin = operator.getPlayerSkin();
         skin = playerSkin == null ? DEFAULT_SKIN : playerSkin.toString();
         ItemStack chestplate = operator.getItemBySlot(EquipmentSlot.CHEST);
@@ -64,6 +85,11 @@ public final class NpcCorpseEntity extends CorpseEntity {
         impulseY = (float) impulse.y;
         impulseZ = (float) impulse.z;
         this.seed = seed;
+    }
+
+    @Override
+    protected LootNpcIdentity lootNpcIdentity() {
+        return identity;
     }
 
     public ResourceLocation getSkin() {

@@ -9,7 +9,7 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** Moves a backpack item directly into a Project Y equipment card. */
+/** Exchanges items between Project Y backpack and equipment slots. */
 public record EquipInventoryItemPacket(int sourceMenuSlot, int targetMenuSlot) {
     public static void encode(EquipInventoryItemPacket packet, FriendlyByteBuf buffer) {
         buffer.writeVarInt(packet.sourceMenuSlot);
@@ -31,7 +31,7 @@ public record EquipInventoryItemPacket(int sourceMenuSlot, int targetMenuSlot) {
                     return;
                 }
                 ModNetworking.sendToPlayer(player,
-                        new SyncInventoryGridLayoutPacket(menu.getLayout()));
+                        new SyncInventoryGridLayoutPacket(menu.containerId, menu.getLayout()));
                 ProjectYArmorSync.syncPlayer(player);
                 WeaponLoadoutSync.syncPlayer(player);
             });

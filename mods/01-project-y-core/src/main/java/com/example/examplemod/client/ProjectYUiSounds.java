@@ -46,10 +46,6 @@ public final class ProjectYUiSounds {
         play(ExampleMod.UI_BACKPACK_OPEN, 1.0F, 0.72F);
     }
 
-    public static void backpackClose() {
-        play(ExampleMod.UI_BACKPACK_CLOSE, 1.0F, 0.68F);
-    }
-
     public static void itemPickup() {
         play(ExampleMod.UI_ITEM_PICKUP, nextPitch(), 0.66F);
     }

@@ -22,6 +22,15 @@ def run(command, data=None):
                           stderr=subprocess.PIPE, check=True).stdout
 
 
+def decode(ffmpeg, source, start, duration, highpass, lowpass):
+    samples = array.array("f")
+    samples.frombytes(run([ffmpeg, "-v", "error", "-i", str(HERE / "sources" / source),
+                          "-af", f"atrim=start={start}:duration={duration},"
+                          f"asetpts=PTS-STARTPTS,highpass=f={highpass},lowpass=f={lowpass}",
+                          "-ac", "1", "-ar", str(RATE), "-f", "f32le", "pipe:1"]))
+    return samples
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clips", nargs="*", help="Only rebuild these clip names; default: all")
@@ -37,11 +46,21 @@ def main():
     for clip in manifest["clips"]:
         if selected and clip["name"] not in selected:
             continue
-        samples = array.array("f")
-        samples.frombytes(run([ffmpeg, "-v", "error", "-i", str(HERE / "sources" / clip["source"]),
-                              "-af", f"atrim=start={clip['start']}:duration={clip['duration']},"
-                              f"asetpts=PTS-STARTPTS,highpass=f={clip.get('highpass', 35)},lowpass=f={clip['lowpass']}",
-                              "-ac", "1", "-ar", str(RATE), "-f", "f32le", "pipe:1"]))
+        samples = decode(ffmpeg, clip["source"], clip["start"], clip["duration"],
+                         clip.get("highpass", 35), clip["lowpass"])
+        for layer in clip.get("layers", []):
+            overlay = decode(ffmpeg, layer["source"], layer["start"], clip["duration"],
+                             layer.get("highpass", 35), layer["lowpass"])
+            if len(overlay) != len(samples):
+                raise ValueError(f"Layer duration mismatch: {layer['source']}")
+            for index, value in enumerate(overlay):
+                samples[index] += value * layer["gain"]
+        if clip.get("filters"):
+            filtered = array.array("f")
+            filtered.frombytes(run([ffmpeg, "-v", "error", "-f", "f32le", "-ar", str(RATE),
+                                    "-ac", "1", "-i", "pipe:0", "-af", clip["filters"],
+                                    "-f", "f32le", "pipe:1"], samples.tobytes()))
+            samples = filtered
         if clip.get("loop"):
             overlap = RATE
             # Start at t=1s. Crossfade the final second into the first second,

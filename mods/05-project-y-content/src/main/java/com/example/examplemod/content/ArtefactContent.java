@@ -16,22 +16,27 @@ import java.util.List;
 /**
  * Artefacts adapted from the StalCraft reference client ({@code stalcraft_pre}).
  *
- * <p>Inventory icons come from {@code stalker/textures/items/artefacts/*.mic}
- * converted to PNG with {@code sc-file} ({@code .mic} is a PNG with a replaced
- * 8-byte signature) and remain in {@code textures/item/artefact/} as flat
- * fallbacks. The 3D sources ({@code stalker/models/artefacts/*.mcsa} +
- * {@code *.ol} textures) are baked by {@code _dev/tools/bake-artefact-obj.py}
- * into {@code forge:obj} item models ({@code models/item/artefact_<id>.json} +
- * {@code models/item/artefacts/<id>.obj/.mtl} +
- * {@code textures/models/artefacts/<id>[__<mat>].png}); all 34 artefacts use
- * 3D models, {@code dist*} refraction shells become translucent glass maps,
- * and texture-less materials stay flat {@code Kd} colours.</p>
+ * <p>The inventory icon of every artefact is a flat PNG in
+ * {@code textures/item/artefact/<id>.png}, taken from the verified icon pack
+ * in {@code _dev/assets-source/artefact-icons/} and applied by
+ * {@code _dev/tools/import-artefact-icons.ps1}. The item models are flat
+ * ({@code minecraft:item/generated} to {@code examplemod:item/artefact/<id>}),
+ * so the pack is what the player sees in the inventory, the creative tab, the
+ * trader and the PDA. The first import assigned icons by anomaly group in
+ * sorted order without checking the images, which shifted them: an artefact
+ * showed the artwork of another one. The pack replaces that provisional
+ * mapping with the verified one.</p>
  *
- * <p>Icon-to-artefact mapping is provisional (the reference {@code .t} configs
- * are encrypted, so numeric icon ids like {@code 11000.mic} cannot be resolved
- * automatically): icons are assigned by anomaly group in sorted order, see
- * {@code _dev/tools/import-artefacts.ps1}. Swapping an icon is just replacing
- * one PNG in {@code textures/item/artefact/}.</p>
+ * <p>In the world the same item uses its baked 3D mesh: the
+ * {@code forge:obj} model from {@code models/item/artefacts/<id>.json} is
+ * selected by {@code client/ArtefactModels} for every display context except
+ * the GUI, so dropped artefacts, item frames and the item in hand keep the
+ * original geometry. The 3D sources ({@code stalker/models/artefacts/*.mcsa} +
+ * {@code *.ol} textures) are baked by {@code _dev/tools/bake-artefact-obj.py}
+ * into {@code models/item/artefacts/<id>.obj/.mtl} and
+ * {@code textures/models/artefacts/<id>[__<mat>].png}; {@code dist*}
+ * refraction shells became translucent glass maps and texture-less materials
+ * stayed flat {@code Kd} colours.</p>
  */
 public final class ArtefactContent {
     public record Definition(String id, Rarity rarity, int price) {

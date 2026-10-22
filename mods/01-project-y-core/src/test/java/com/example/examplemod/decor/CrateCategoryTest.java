@@ -27,12 +27,19 @@ public final class CrateCategoryTest {
         // Safes hold cash and valuables.
         check(CrateCategory.categoryForPath("sfz_baoxiangui") == CrateCategory.SAFE, "safe");
         check(CrateCategory.categoryForPath("zi_liao_xiang_1") == CrateCategory.SAFE, "docs crate");
-        // Supply boxes hold food.
+        check(CrateCategory.categoryForPath("sfz_wenjiangui") == CrateCategory.SAFE, "document cabinet");
+        // Supply boxes hold food; the shelter fridge/freezer and food cabinets join them.
         check(CrateCategory.categoryForPath("wu_zi_xiang_1") == CrateCategory.SUPPLY, "supply crate");
         check(CrateCategory.categoryForPath("wu_liao_he_2") == CrateCategory.SUPPLY, "supply box");
-        // Backpacks and suitcases hold the personal mix.
+        check(CrateCategory.categoryForPath("sfz_bingxiang") == CrateCategory.SUPPLY, "fridge");
+        check(CrateCategory.categoryForPath("sfz_lengdongcang") == CrateCategory.SUPPLY, "cryo chamber");
+        check(CrateCategory.categoryForPath("sfz_shipingui") == CrateCategory.SUPPLY, "food cabinet");
+        check(CrateCategory.categoryForPath("sfz_daxingshipingui") == CrateCategory.SUPPLY, "large food cabinet");
+        check(CrateCategory.categoryForPath("sfz_kongshipingui") == CrateCategory.SUPPLY, "empty food cabinet");
+        // Backpacks and suitcases hold the personal mix; the surprise box joins them.
         check(CrateCategory.categoryForPath("sfz_dengshanbao") == CrateCategory.PERSONAL, "backpack");
         check(CrateCategory.categoryForPath("sfz_xlx_1") == CrateCategory.PERSONAL, "suitcase");
+        check(CrateCategory.categoryForPath("sfz_caidanxiang") == CrateCategory.PERSONAL, "surprise box");
         // Generic fallback for wooden/cardboard boxes and unknown ids.
         check(CrateCategory.categoryForPath("sfz_muxiang") == CrateCategory.GENERIC, "wooden crate is generic");
         check(CrateCategory.categoryForPath("sfz_zhixiang") == CrateCategory.GENERIC, "cardboard is generic");

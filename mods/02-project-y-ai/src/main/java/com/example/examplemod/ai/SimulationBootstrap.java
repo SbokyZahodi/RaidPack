@@ -67,6 +67,10 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
             adapter = new TaczSimulationAdapter(level,
                     pos -> boundary.containsHorizontal(level.dimension().location().toString(), pos),
                     pos -> {
+                        // Keep the insertion point protected even before the player
+                        // teleports there and after the observer walks away from it.
+                        if (com.example.examplemod.world.RaidSpawnSafety.near(pos.getX() + .5, pos.getZ() + .5,
+                                entry.getX() + .5, entry.getZ() + .5)) return true;
                         String dimension = level.dimension().location().toString();
                         for (ZoneRegion zone : protectedZones) {
                             if (zone.containsHorizontal(dimension, pos)) return true;
@@ -158,7 +162,7 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
                     view.id(), view.name(), view.presence().name(), view.generation(),
                     view.behavior(), view.waypoint(), view.position().x(), view.position().y(),
                     view.position().z(), (int) view.living(), view.members().size(),
-                    view.denial().name(), view.tick()));
+                    view.denial().name(), view.tick(), view.denialDetail()));
         }
         ModNetworking.sendToPlayer(player, new SyncSimulationSquadsPacket(
                 level.dimension().location().toString(), squads));

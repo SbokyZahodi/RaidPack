@@ -9,9 +9,6 @@
       "project_y_military",
       "project_y_mutants"
     ],
-    "names": [
-      "Рейдовый стрелок"
-    ],
     "chestplate": "examplemod:legacy_armor_seva",
     "primary": "%tacz:ak47",
     "skin": {
@@ -27,10 +24,6 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Зелёный новичок",
-      "Рейдовый новичок"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:glock_17",
@@ -48,9 +41,6 @@
       "project_y_military",
       "project_y_mutants"
     ],
-    "names": [
-      "Рейдовый боец"
-    ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:hk_mp5a5",
     "skin": {
@@ -66,9 +56,6 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Ветеран рейда"
     ],
     "chestplate": "examplemod:legacy_armor_berill",
     "primary": "%tacz:ak47",
@@ -86,10 +73,6 @@
       "project_y_military",
       "project_y_mutants"
     ],
-    "names": [
-      "Мастер рейда",
-      "Легенда Зоны"
-    ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:hk416d",
     "skin": {
@@ -105,10 +88,6 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Зелёный новичок",
-      "Рейдовый новичок"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:glock_17",
@@ -126,9 +105,6 @@
       "project_y_military",
       "project_y_mutants"
     ],
-    "names": [
-      "Рейдовый боец"
-    ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:hk_mp5a5",
     "skin": {
@@ -144,9 +120,6 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Ветеран рейда"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:ak47",
@@ -164,9 +137,6 @@
       "project_y_military",
       "project_y_mutants"
     ],
-    "names": [
-      "Рейдовый стрелок"
-    ],
     "chestplate": "examplemod:legacy_armor_seva",
     "primary": "%tacz:ak47",
     "skin": {
@@ -182,9 +152,6 @@
       "project_y_military",
       "project_y_mutants",
       "players"
-    ],
-    "names": [
-      "Рейдовый стрелок"
     ],
     "chestplate": "examplemod:legacy_armor_seva",
     "primary": "%tacz:ak47",
@@ -202,10 +169,7 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Рейдовый стрелок"
-    ],
-    "chestplate": "examplemod:legacy_armor_seva",
+    "chestplate": "examplemod:legacy_armor_altyn",
     "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/military-hd.png"
@@ -220,10 +184,6 @@
       "project_y_bandit",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Зелёный новичок",
-      "Рейдовый новичок"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:glock_17",
@@ -241,10 +201,6 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Зелёный новичок",
-      "Рейдовый новичок"
-    ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:glock_17",
     "skin": {
@@ -261,12 +217,8 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Зелёный новичок",
-      "Рейдовый новичок"
-    ],
-    "chestplate": "examplemod:legacy_armor_kyrtka",
-    "primary": "%tacz:glock_17",
+    "chestplate": "examplemod:legacy_armor_altyn",
+    "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/military-hd.png"
     }
@@ -280,9 +232,6 @@
       "project_y_bandit",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Рейдовый боец"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:hk_mp5a5",
@@ -300,9 +249,6 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Рейдовый боец"
-    ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:hk_mp5a5",
     "skin": {
@@ -319,11 +265,8 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Рейдовый боец"
-    ],
-    "chestplate": "examplemod:legacy_armor_bronj",
-    "primary": "%tacz:hk_mp5a5",
+    "chestplate": "examplemod:legacy_armor_altyn",
+    "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/military-hd.png"
     }
@@ -337,9 +280,6 @@
       "project_y_bandit",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Ветеран рейда"
     ],
     "chestplate": "examplemod:legacy_armor_berill",
     "primary": "%tacz:ak47",
@@ -357,9 +297,6 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Ветеран рейда"
-    ],
     "chestplate": "examplemod:legacy_armor_berill",
     "primary": "%tacz:ak47",
     "skin": {
@@ -376,10 +313,7 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Ветеран рейда"
-    ],
-    "chestplate": "examplemod:legacy_armor_berill",
+    "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/military-hd.png"
@@ -394,10 +328,6 @@
       "project_y_bandit",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Мастер рейда",
-      "Легенда Зоны"
     ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:hk416d",
@@ -415,10 +345,6 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Мастер рейда",
-      "Легенда Зоны"
-    ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:hk416d",
     "skin": {
@@ -435,12 +361,8 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Мастер рейда",
-      "Легенда Зоны"
-    ],
     "chestplate": "examplemod:legacy_armor_bulat",
-    "primary": "%tacz:hk416d",
+    "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/military-hd.png"
     }
@@ -454,10 +376,6 @@
       "project_y_bandit",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Зелёный новичок",
-      "Рейдовый новичок"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:glock_17",
@@ -475,10 +393,6 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Зелёный новичок",
-      "Рейдовый новичок"
-    ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:glock_17",
     "skin": {
@@ -495,12 +409,8 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Зелёный новичок",
-      "Рейдовый новичок"
-    ],
-    "chestplate": "examplemod:legacy_armor_bronj",
-    "primary": "%tacz:glock_17",
+    "chestplate": "examplemod:legacy_armor_altyn",
+    "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/military-hd.png"
     }
@@ -514,9 +424,6 @@
       "project_y_bandit",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Рейдовый боец"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:hk_mp5a5",
@@ -534,9 +441,6 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Рейдовый боец"
-    ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:hk_mp5a5",
     "skin": {
@@ -553,11 +457,8 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Рейдовый боец"
-    ],
-    "chestplate": "examplemod:legacy_armor_kyrtka",
-    "primary": "%tacz:hk_mp5a5",
+    "chestplate": "examplemod:legacy_armor_altyn",
+    "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/military-hd.png"
     }
@@ -571,9 +472,6 @@
       "project_y_bandit",
       "project_y_military",
       "project_y_mutants"
-    ],
-    "names": [
-      "Ветеран рейда"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:ak47",
@@ -591,9 +489,6 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Ветеран рейда"
-    ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:ak47",
     "skin": {
@@ -610,10 +505,7 @@
       "project_y_mutants",
       "players"
     ],
-    "names": [
-      "Ветеран рейда"
-    ],
-    "chestplate": "examplemod:legacy_armor_kyrtka",
+    "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/military-hd.png"

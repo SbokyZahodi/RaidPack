@@ -9,7 +9,10 @@ $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $sourceRoot = Join-Path $projectRoot '_dev/assets-source/npc-skins'
 $outputRoot = Join-Path $projectRoot 'mods/02-project-y-ai/src/main/resources/assets/examplemod/entity/npc'
 
-# Source rectangles were measured against the three matching 1254px atlases.
+# Body rectangles were measured against the three matching 1254px atlases.
+# Heads now come from separate 2-column / 3-row square-panel sheets:
+# front, right / back, left / top, underside. Never reuse the old portrait
+# panels: they contain frontal ears as well as a second pair on the sides.
 # Each row: source x/y/w/h, then destination x/y/w/h in standard 64px skin UVs.
 # Outer layers stay empty: helmets and suits are supplied by the armor renderer.
 $faces = @(
@@ -55,24 +58,46 @@ if (-not $VerifyOnly) {
     New-Item -ItemType Directory -Force -Path $outputRoot | Out-Null
     foreach ($faction in @('stalker', 'bandit', 'military')) {
         $source = [Drawing.Bitmap]::new((Join-Path $sourceRoot "$faction-source.png"))
+        $head = [Drawing.Bitmap]::new((Join-Path $sourceRoot "$faction-head-source.png"))
         $skin = [Drawing.Bitmap]::new(1024, 1024, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
         $graphics = [Drawing.Graphics]::FromImage($skin)
         try {
             if ($source.Width -ne 1254 -or $source.Height -ne 1254) {
                 throw "Unexpected source dimensions: $faction"
             }
+            if ($head.Width % 2 -ne 0 -or $head.Height % 3 -ne 0 -or $head.Width / 2 -ne $head.Height / 3) {
+                throw "Expected a 2x3 sheet of square head panels: $faction"
+            }
+            $tile = [int]($head.Width / 2)
+            # The military sheet's side cells were generated in reverse order.
+            # Select by front-edge orientation: right side meets front on its
+            # right edge, left side on its left edge. Do not mirror the face.
+            $rightSideRow = if ($faction -eq 'military') { 1 } else { 0 }
+            $leftSideRow = 1 - $rightSideRow
+            $headFaces = @(
+                @(0, (2 * $tile), $tile, $tile, 8, 0, 8, 8),
+                @($tile, (2 * $tile), $tile, $tile, 16, 0, 8, 8),
+                @($tile, ($rightSideRow * $tile), $tile, $tile, 0, 8, 8, 8),
+                @(0, 0, $tile, $tile, 8, 8, 8, 8),
+                @($tile, ($leftSideRow * $tile), $tile, $tile, 16, 8, 8, 8),
+                @(0, $tile, $tile, $tile, 24, 8, 8, 8)
+            )
             $graphics.Clear([Drawing.Color]::Transparent)
             $graphics.CompositingMode = [Drawing.Drawing2D.CompositingMode]::SourceCopy
             $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
             $graphics.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::Half
-            foreach ($face in $faces) {
+            foreach ($panelSet in @(
+                @{ Image = $source; Faces = $faces[6..35] },
+                @{ Image = $head; Faces = $headFaces }
+            )) {
+              foreach ($face in $panelSet.Faces) {
                 # RGB conversion makes every base face solid; alpha is reserved
                 # for genuinely unused UVs, never for holes in skin geometry.
                 $panel = [Drawing.Bitmap]::new($face[2], $face[3], [Drawing.Imaging.PixelFormat]::Format24bppRgb)
                 $panelGraphics = [Drawing.Graphics]::FromImage($panel)
                 $attributes = [Drawing.Imaging.ImageAttributes]::new()
                 try {
-                    $panelGraphics.DrawImage($source,
+                    $panelGraphics.DrawImage($panelSet.Image,
                         [Drawing.Rectangle]::new(0, 0, $face[2], $face[3]),
                         $face[0], $face[1], $face[2], $face[3], [Drawing.GraphicsUnit]::Pixel)
                     $attributes.SetWrapMode([Drawing.Drawing2D.WrapMode]::TileFlipXY)
@@ -84,12 +109,14 @@ if (-not $VerifyOnly) {
                     $panelGraphics.Dispose()
                     $panel.Dispose()
                 }
+              }
             }
             $skin.Save((Join-Path $outputRoot "$faction-hd.png"), [Drawing.Imaging.ImageFormat]::Png)
             '{"texture":{"blur":true,"clamp":true}}' | Set-Content -Encoding ASCII -LiteralPath (Join-Path $outputRoot "$faction-hd.png.mcmeta")
         } finally {
             $graphics.Dispose()
             $skin.Dispose()
+            $head.Dispose()
             $source.Dispose()
         }
     }

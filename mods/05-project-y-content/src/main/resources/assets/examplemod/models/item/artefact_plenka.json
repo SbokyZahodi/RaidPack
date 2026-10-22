@@ -1,13 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "render_type": "minecraft:translucent",
-  "model": "examplemod:models/item/artefacts/plenka.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/plenka",
-    "diffuse": "examplemod:models/artefacts/plenka",
-    "particle": "examplemod:models/artefacts/plenka"
+    "layer0": "examplemod:item/artefact/plenka"
   }
 }

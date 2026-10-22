@@ -1,6 +1,8 @@
 package com.example.examplemod.ai.corpse;
 
 import com.example.examplemod.inventory.LootSearchHistory;
+import com.example.examplemod.inventory.LootGridLayout;
+import com.example.examplemod.inventory.LootNpcIdentity;
 import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
@@ -57,7 +59,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     private int poseTick;
     private AABB corpseBounds;
     private List<CorpseRig.Box> lastTerrain = List.of();
-    protected static final int LOOT_SLOTS = 9;
+    protected static final int LOOT_SLOTS = LootGridLayout.DEFAULT_CAPACITY;
 
     protected final NonNullList<ItemStack> loot =
             NonNullList.withSize(LOOT_SLOTS, ItemStack.EMPTY);
@@ -89,11 +91,16 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         // facing away from the victim and the fling pushes it backwards
         // into whatever was behind the victim.
         float yaw = -getYRot();
-        rig = new CorpseRig(skeleton, corpseScale(), (float) Math.toRadians(yaw),
+        rig = createRig((float) Math.toRadians(yaw),
                 new Vector3f((float) impulse.x, (float) impulse.y, (float) impulse.z).mul(20));
         currentPose = new CorpsePose(skeleton.bones.length);
         updatePhysicsBounds();
         publishPose();
+    }
+
+    /** Initial velocities use solver units (metres/second); clients only receive poses. */
+    protected CorpseRig createRig(float yaw, Vector3f velocity) {
+        return new CorpseRig(corpseSkeleton(), corpseScale(), yaw, velocity);
     }
 
     @Override
@@ -248,14 +255,15 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         var armor = ProjectYArmorStorage.loadFor(player);
         var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
         Component title = getCustomName() == null
-                ? Component.literal("Тело") : getCustomName();
+                ? Component.literal("Останки") : getCustomName();
         startOpen(player);
         boolean skinning = this instanceof MutantCorpseEntity;
+        LootNpcIdentity identity = lootNpcIdentity();
 
         MenuProvider provider = new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.serverLoot(
                         containerId, inventory, roubles, layout, armor, weaponLoadout,
-                        this, blockPosition(), title, alreadySearched, skinning), title);
+                        this, blockPosition(), title, alreadySearched, skinning, identity), title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
@@ -267,7 +275,12 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
             buffer.writeComponent(title);
             buffer.writeBoolean(alreadySearched);
             buffer.writeBoolean(skinning);
+            LootNpcIdentity.writeOptional(buffer, identity);
         });
+    }
+
+    protected LootNpcIdentity lootNpcIdentity() {
+        return null;
     }
 
     // ---- Container ----

@@ -24,6 +24,17 @@ public final class AnomalyPresentation {
             case BLACKHOLE -> new Profile(0x685477, 0x33233F, 34, 0.06F, 0.55F, 0.80F, -4.0F);
         };
     }
+    public static float daylight(long dayTime, float partialTick) {
+        double phase = (Math.floorMod(dayTime, 24000L) + partialTick - 6000.0) * Math.PI / 12000.0;
+        return (float) Math.max(0.0, Math.min(1.0, Math.cos(phase) * 2.0 + 0.5));
+    }
+
+    /** Smooth dusk/dawn; keep a faint silhouette at night. */
+    public static float nightBrightness(AnomalyType type, float daylight) {
+        if (type == AnomalyType.ELECTRA || type == AnomalyType.KISSEL) return 1.0F;
+        float t = Math.max(0.0F, Math.min(1.0F, daylight));
+        return 0.18F + 0.82F * t * t * (3.0F - 2.0F * t);
+    }
     /** Strong contact, small nearby reaction, zero outside the local impact radius. */
     public static float proximity(double distance, double contactRadius) {
         double radius = Math.max(1.5, contactRadius);

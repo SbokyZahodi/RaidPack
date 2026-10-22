@@ -7,6 +7,8 @@ import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
 import com.example.examplemod.inventory.ProjectYWeaponLoadout;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
@@ -37,7 +40,104 @@ import net.minecraftforge.registries.ForgeRegistries;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class DecorCrateEvents
 {
+    private static final ThreadLocal<BlockPos> PICKUP_PERMISSION = new ThreadLocal<>();
     private DecorCrateEvents() {}
+
+    /**
+     * Технический блок ZCraft, который расставляется вокруг якоря крупных
+     * моделей (холодильник, шкафы, большие ящики) как невидимая часть их
+     * коллизии. Не глобальный класс: резолв идёт через общий NBT block entity,
+     * поэтому ZCraft остаётся опциональным.
+     */
+    private static final ResourceLocation COLLISION_PROXY_ID =
+            new ResourceLocation("zcraft_decorations", "collision_proxy");
+
+    /**
+     * NBT-ключи BlockEntity {@code collision_proxy}: имя якоря и его позиция.
+     * Это реальные ключи сериализации ZCraft ({@code saveAdditional}):
+     * {@code BlockName} (bare path), {@code Origin} (TAG_LONG от
+     * {@link BlockPos#asLong}) и byte {@code Facing}.
+     */
+    static final String PROXY_BLOCK_NAME_KEY = "BlockName";
+    static final String PROXY_ORIGIN_KEY = "Origin";
+
+    /**
+     * Чистая проверка якоря прокси: сегмент принадлежит композиции ZCraft
+     * только когда заявленное имя {@code blockName} совпадает с реальным
+     * блоком на позиции {@code origin} (полный id или bare path) и этот
+     * блок — кликабельный контейнер. Прокси-ячейки, чей якорь пуст или
+     * заменён другим блоком, не должны открывать случайный контейнер.
+     */
+    static boolean proxyAnchorsCrate(String claimedName, boolean originIsLootCrate, String originBlockId)
+    {
+        if (!originIsLootCrate || originBlockId == null || originBlockId.isEmpty())
+            return false;
+        if (claimedName == null || claimedName.isEmpty())
+            return false;
+        int colon = originBlockId.indexOf(':');
+        String path = colon < 0 ? originBlockId : originBlockId.substring(colon + 1);
+        return originBlockId.equals(claimedName) || path.equals(claimedName);
+    }
+
+    /** Описатель якоря внутри {@code collision_proxy}: имя якоря и его позиция. */
+    record ProxyClaim(String blockName, long packedOrigin) {}
+
+    /**
+     * Чистый разбор NBT block entity прокси: полный дескриптор якоря или
+     * null, когда значений нет или они другого типа. Чистая функция для
+     * офлайн-теста; сетевые/уровневые проверки делает storageAnchor.
+     */
+    static ProxyClaim proxyClaim(CompoundTag nbt)
+    {
+        if (!nbt.contains(PROXY_BLOCK_NAME_KEY, Tag.TAG_STRING))
+            return null;
+        String claimed = nbt.getString(PROXY_BLOCK_NAME_KEY);
+        if (claimed.isEmpty() || !nbt.contains(PROXY_ORIGIN_KEY, Tag.TAG_LONG))
+            return null;
+        return new ProxyClaim(claimed, nbt.getLong(PROXY_ORIGIN_KEY));
+    }
+
+    /**
+     * Позиция контейнера, которую открывает клик по этому блоку.
+     *
+     * <p>Обычные ящики возвращают исходную позицию. Составной ZCraft-объект
+     * состоит из якорного блока и невидимых сегментов {@code collision_proxy};
+     * клик по сегменту резолвится в якорь через NBT block entity прокси
+     * ({@code "BlockName"} + {@code "Origin"}), чтобы весь объект открывал
+     * одно и то же хранилище. Прокси без корректного якоря возвращает null —
+     * такой клик не открывает ничего, как и раньше.</p>
+     */
+    private static BlockPos storageAnchor(ServerLevel level, BlockPos pos, BlockState state)
+    {
+        if (isLootCrate(state.getBlock()))
+            return pos;
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        if (id == null || !COLLISION_PROXY_ID.equals(id))
+            return null;
+        BlockEntity proxy = level.getBlockEntity(pos);
+        if (proxy == null)
+            return null;
+        ProxyClaim claim = proxyClaim(proxy.saveWithoutMetadata());        if (claim == null)
+            return null;
+        BlockPos origin = BlockPos.of(claim.packedOrigin());
+        if (origin.equals(pos) || !level.isLoaded(origin))
+            return null;
+        BlockState anchor = level.getBlockState(origin);
+        ResourceLocation anchorId = ForgeRegistries.BLOCKS.getKey(anchor.getBlock());
+        String anchorName = anchorId == null ? "" : anchorId.toString();
+        return proxyAnchorsCrate(claim.blockName(), isLootCrate(anchor.getBlock()), anchorName) ? origin : null;
+    }
+
+    /** Post ordinary protection hooks without spilling loot during a pickup permission query. */
+    public static boolean permitsPickup(ServerPlayer player, BlockPos pos) {
+        PICKUP_PERMISSION.set(pos);
+        try {
+            return !net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new BlockEvent.BreakEvent(
+                    player.serverLevel(), pos, player.serverLevel().getBlockState(pos), player));
+        } finally {
+            PICKUP_PERMISSION.remove();
+        }
+    }
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event)
@@ -50,18 +150,24 @@ public final class DecorCrateEvents
         if (!(event.getEntity() instanceof ServerPlayer player))
             return;
 
-        BlockPos pos = event.getPos();
-        BlockState state = level.getBlockState(pos);
-        if (!isLootCrate(state.getBlock()))
+        BlockPos clickedPos = event.getPos();
+        BlockState clickedState = level.getBlockState(clickedPos);
+        // Клик по любому сегменту составного ZCraft-объекта открывает хранилище его якоря.
+        BlockPos pos = storageAnchor(serverLevel, clickedPos, clickedState);
+        if (pos == null)
             return;
+        BlockState state = serverLevel.getBlockState(pos);
+
+        DecorCrateStorage storage = DecorCrateStorage.get(serverLevel);
+        boolean playerPlaced = storage.isPlayerPlaced(pos);
 
         // Ящики из выгруженных на старте рейда чанков догенерируются здесь:
         // только нетронутые пустые ящики внутри raid_boundary вне safe_zone.
-        RaidCrateLoot.fillIfNeeded(serverLevel, pos);
+        if (!playerPlaced)
+            RaidCrateLoot.fillIfNeeded(serverLevel, pos);
 
-        ItemStackHandler contents = DecorCrateStorage.get(serverLevel).getOrCreate(pos);
-        boolean alreadySearched = DecorCrateStorage.get(serverLevel)
-                .markSearched(pos, player.getUUID());
+        ItemStackHandler contents = storage.getOrCreate(pos);
+        boolean alreadySearched = playerPlaced || storage.markSearched(pos, player.getUUID());
         Component title = crateTitle(state.getBlock());
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
@@ -71,7 +177,9 @@ public final class DecorCrateEvents
         MenuProvider provider = new SimpleMenuProvider(
                 (id, inventory, p) -> ProjectYInventoryMenu.serverLoot(
                         id, inventory, roubles, layout, armor, weaponLoadout,
-                        new DecorCrateInventory(contents), pos, title, alreadySearched),
+                        new DecorCrateInventory(contents, storage::setDirty,
+                                () -> level.getBlockState(pos).is(state.getBlock()) && storage.getIfExists(pos) == contents),
+                        pos, title, alreadySearched),
                 title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
@@ -89,14 +197,39 @@ public final class DecorCrateEvents
     }
 
     @SubscribeEvent
+    public static void onBlockPlace(BlockEvent.EntityPlaceEvent event)
+    {
+        if (event.getLevel().isClientSide())
+            return;
+        if (!(event.getLevel() instanceof ServerLevel serverLevel))
+            return;
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.player.Player))
+            return;
+        if (!isLootCrate(event.getPlacedBlock().getBlock()))
+            return;
+        DecorCrateStorage.get(serverLevel).markPlayerPlaced(event.getPos());
+    }
+
+    @SubscribeEvent
     public static void onBlockBreak(BlockEvent.BreakEvent event)
     {
+        if (event.getPos().equals(PICKUP_PERMISSION.get())) return;
         Level level = (Level) event.getLevel();
         if (level.isClientSide())
             return;
+        BlockPos dropped = event.getPos();
         if (!isLootCrate(event.getState().getBlock()))
-            return;
-        dropContents(level, event.getPos());
+        {
+            // Разборка сегмента составного объекта разбрасывает содержимое
+            // якоря: ZCraft снимает якорь программно, без BreakEvent.
+            if (!(level instanceof ServerLevel serverLevel))
+                return;
+            BlockPos anchor = storageAnchor(serverLevel, event.getPos(), event.getState());
+            if (anchor == null)
+                return;
+            dropped = anchor;
+        }
+        dropContents(level, dropped);
     }
 
     @SubscribeEvent
@@ -118,13 +251,14 @@ public final class DecorCrateEvents
             return;
         DecorCrateStorage storage = DecorCrateStorage.get(serverLevel);
         ItemStackHandler contents = storage.getIfExists(pos);
-        if (contents == null)
-            return;
-        for (int slot = 0; slot < contents.getSlots(); slot++)
+        if (contents != null)
         {
-            ItemStack stack = contents.getStackInSlot(slot);
-            if (!stack.isEmpty())
-                Containers.dropItemStack(serverLevel, pos.getX(), pos.getY(), pos.getZ(), stack);
+            for (int slot = 0; slot < contents.getSlots(); slot++)
+            {
+                ItemStack stack = contents.getStackInSlot(slot);
+                if (!stack.isEmpty())
+                    Containers.dropItemStack(serverLevel, pos.getX(), pos.getY(), pos.getZ(), stack);
+            }
         }
         storage.remove(pos);
     }
@@ -169,7 +303,11 @@ public final class DecorCrateEvents
             "wu_zi_xiang_6", "wu_zi_xiang_7", "wu_zi_xiang_8", "wu_zi_xiang_9", "wu_zi_xiang_10",
             "wu_zi_xiang_11",
             "wu_liao_he_1", "wu_liao_he_2",
-            "yao_xiang_1", "yao_xiang_2", "yao_xiang_3", "yao_xiang_4", "yao_xiang_6");
+            "yao_xiang_1", "yao_xiang_2", "yao_xiang_3", "yao_xiang_4", "yao_xiang_6",
+            "sfz_bingxiang", "sfz_lengdongcang",
+            "sfz_shipingui", "sfz_daxingshipingui", "sfz_kongshipingui",
+            "sfz_ju_zi", "sfz_kong_ju_zi", "sfz_mu_yi_ju_guan",
+            "sfz_wenjiangui", "sfz_caidanxiang");
 
     private static Component crateTitle(Block block)
     {

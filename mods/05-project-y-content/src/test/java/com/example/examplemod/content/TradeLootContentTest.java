@@ -1,5 +1,6 @@
 package com.example.examplemod.content;
 
+import com.example.examplemod.simulation.api.Faction;
 import net.minecraft.world.item.Rarity;
 
 /** Pure catalog checks; does not bootstrap Forge or launch Minecraft. */
@@ -9,27 +10,65 @@ public final class TradeLootContentTest {
 
     public static void main(String[] args) {
         var definitions = TradeLootContent.definitions();
-        check(definitions.size() == 18, "expected 18 trade-loot definitions");
-        check(definitions.stream().filter(value -> value.rarity() == Rarity.COMMON).count() == 10,
-                "expected 10 common items");
-        check(definitions.stream().filter(value -> value.rarity() == Rarity.UNCOMMON).count() == 5,
-                "expected 5 uncommon items");
-        check(definitions.stream().filter(value -> value.rarity() == Rarity.RARE).count() == 3,
-                "expected 3 rare items");
-        check(definitions.stream().mapToInt(TradeLootContent.Definition::weight).sum() == 143,
+        check(definitions.size() == 29, "expected 29 trade-loot definitions");
+        check(definitions.stream().filter(value -> value.rarity() == Rarity.COMMON).count() == 18,
+                "expected 18 common items");
+        check(definitions.stream().filter(value -> value.rarity() == Rarity.UNCOMMON).count() == 7,
+                "expected 7 uncommon items");
+        check(definitions.stream().filter(value -> value.rarity() == Rarity.RARE).count() == 4,
+                "expected 4 rare items");
+        check(definitions.stream().mapToInt(TradeLootContent.Definition::weight).sum() == 230,
                 "unexpected total loot weight");
-        check(TradeLootContent.definitionForTicket(119).rarity() == Rarity.COMMON,
-                "common weight boundary is wrong");
-        check(TradeLootContent.definitionForTicket(120).rarity() == Rarity.UNCOMMON,
-                "uncommon weight boundary is wrong");
-        check(TradeLootContent.definitionForTicket(140).rarity() == Rarity.RARE,
-                "rare weight boundary is wrong");
+        var ticketCounts = new java.util.HashMap<String, Integer>();
+        for (int ticket = 0; ticket < 230; ticket++) {
+            ticketCounts.merge(TradeLootContent.definitionForTicket(ticket).id(), 1, Integer::sum);
+        }
+        for (var definition : definitions) {
+            check(ticketCounts.getOrDefault(definition.id(), 0) == definition.weight(),
+                    "weighted tickets must reach every item exactly: " + definition.id());
+        }
         check(definitions.stream().allMatch(value -> value.price() > 0), "all prices must be positive");
         // Logical loot groups: every grouped id must exist and stay within its rarity band.
         var byId = new java.util.HashMap<String, TradeLootContent.Definition>();
         for (var definition : definitions) {
             byId.put(definition.id(), definition);
         }
+        check(byId.size() == definitions.size(), "loot ids must be unique");
+        var bulkyIds = java.util.Set.of("dead_laptop", "car_alternator", "armor_parts");
+        int ordinaryMax = definitions.stream()
+                .filter(value -> value.rarity() == Rarity.COMMON && !value.bulky())
+                .mapToInt(TradeLootContent.Definition::price).max().orElseThrow();
+        for (var definition : definitions) {
+            check(definition.bulky() == bulkyIds.contains(definition.id()),
+                    "only the three requested salvage items occupy four cells");
+            if (definition.bulky()) {
+                check(definition.price() > ordinaryMax, "bulky junk must sell above ordinary common junk");
+            }
+        }
+        check(byId.get("wedding_ring_box").rarity() == Rarity.RARE, "wedding ring must stay rare");
+        check(TradeLootContent.valuableIds().contains("wedding_ring_box"), "ring must be reachable in safes");
+        check(TradeLootContent.techIds().containsAll(java.util.Set.of("dead_laptop", "car_alternator", "hard_drive")),
+                "technical salvage must be reachable in technical crates");
+        check(TradeLootContent.weaponJunkIds().containsAll(java.util.Set.of("empty_magazine_box", "armor_parts")),
+                "magazines and armor parts must be reachable in weapon crates");
+        check(TradeLootContent.medicalJunkIds().contains("empty_syringe"), "syringe must be reachable in medical crates");
+        check(TradeLootContent.factionIds(Faction.MILITARY).equals(java.util.Set.of("personal_dog_tag", "field_radio")),
+                "military signatures");
+        check(TradeLootContent.factionIds(Faction.BANDIT).equals(java.util.Set.of("gold_chain", "loot_vodka")),
+                "bandit signatures");
+        check(TradeLootContent.factionIds(Faction.STALKER).equals(java.util.Set.of("pocket_dosimeter")),
+                "stalker reuses the existing dosimeter");
+        for (Faction faction : Faction.values()) {
+            check(poolTicketResolves(TradeLootContent.factionIds(faction)), "faction tickets stay in their pool");
+            for (Faction other : Faction.values()) {
+                if (other == faction) continue;
+                for (var definition : TradeLootContent.npcFallbackDefinitions(faction)) {
+                    check(!TradeLootContent.factionIds(other).contains(definition.id()),
+                            "NPC fallback must not leak another faction's signature");
+                }
+            }
+        }
+        check(TradeLootContent.factionIds(null).isEmpty(), "unknown faction has no signatures");
         checkGroupsContainOnly(byId, TradeLootContent.techIds(), "tech");
         checkGroupsContainOnly(byId, TradeLootContent.weaponJunkIds(), "weapon junk");
         checkGroupsContainOnly(byId, TradeLootContent.medicalJunkIds(), "medical junk");

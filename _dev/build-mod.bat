@@ -31,10 +31,16 @@ if not defined PRISM_INSTANCE (
     exit /b 1
 )
 
-rem Install pinned light dependencies and migrate the flashlight key before checks.
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\install-weapon-lighting.ps1" -InstancePath "%PRISM_INSTANCE%"
+rem A running client keeps the mod JAR open. Replacing that file breaks class and
+rem resource lookups in the live session (NoClassDefFoundError, "Missing bundled
+rem ... resource") and crashes the world server on exit. Building is safe, so only
+rem the instance update is blocked; use _dev\gradlew.bat build when the game stays open.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\deploy-mod.ps1" -InstancePath "%PRISM_INSTANCE%" -CheckOnly
 if errorlevel 1 (
-    echo Не удалось подготовить оружейное освещение Open Lights.
+    echo.
+    echo Обновление instance отменено: игра Project Y запущена.
+    echo Закройте игру и повторите _dev\build-mod.bat.
+    echo Только компиляция без копирования: _dev\gradlew.bat build
     pause
     exit /b 1
 )
@@ -43,6 +49,22 @@ call "%~dp0gradlew.bat" build --no-daemon
 if errorlevel 1 (
     echo.
     echo Сборка мода завершилась с ошибкой.
+    pause
+    exit /b 1
+)
+
+rem Original MP4 playback uses the local FFmpeg decoder and an unchanged video cache.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\install-menu-video-runtime.ps1" -InstancePath "%PRISM_INSTANCE%"
+if errorlevel 1 (
+    echo Не удалось подготовить видео главного меню.
+    pause
+    exit /b 1
+)
+
+rem Retire old lighting addons and restore the native flashlight key after a successful build.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\configure-weapon-flashlight.ps1" -InstancePath "%PRISM_INSTANCE%"
+if errorlevel 1 (
+    echo Не удалось подготовить собственный оружейный фонарь Project Y.
     pause
     exit /b 1
 )
@@ -72,16 +94,25 @@ if errorlevel 1 (
     exit /b 1
 )
 
-for %%F in ("%~dp0build\libs\*.jar") do copy /Y "%%~fF" "%PRISM_MODS%\" >nul
+rem Guarded copy: refuses to replace a JAR that a running client still holds, then
+rem verifies the deployed file against the built one by SHA-256.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\deploy-mod.ps1" -InstancePath "%PRISM_INSTANCE%"
+if errorlevel 1 (
+    echo.
+    echo Мод собран, но не скопирован в Prism instance.
+    echo Закройте игру и повторите _dev\build-mod.bat.
+    pause
+    exit /b 1
+)
 for %%F in ("%~dp0modpack\overrides\config\*.json") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
 for %%F in ("%~dp0modpack\overrides\config\*.toml") do copy /Y "%%~fF" "%PRISM_CONFIG%\" >nul
 for %%F in ("%~dp0modpack\overrides\resourcepacks\*.zip") do copy /Y "%%~fF" "%PRISM_RESOURCEPACKS%\" >nul
 for %%F in ("%~dp0modpack\overrides\tacz\*.zip") do copy /Y "%%~fF" "%PRISM_TACZ%\" >nul
 
-rem Modern UI supplies the navigation frame; JourneyMap continues to supply live terrain.
+rem Hide the JourneyMap minimap; only status effects remain in the top-right HUD.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\configure-field-hud.ps1" -InstancePath "%PRISM_INSTANCE%"
 if errorlevel 1 (
-    echo Не удалось применить оформление миникарты Project Y.
+    echo Не удалось отключить миникарту JourneyMap.
     pause
     exit /b 1
 )

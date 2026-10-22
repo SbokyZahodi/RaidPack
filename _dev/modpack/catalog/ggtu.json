@@ -1,0 +1,46 @@
+{
+  "profile": "project-y-ggtu-trial-v1",
+  "minecraft": "1.20.1",
+  "loader": "forge",
+  "instance": "Project Y - TaCZ",
+  "installedOn": "2026-10-13",
+  "gameTested": true,
+  "configuration": {
+    "configVersion": 1,
+    "upscalingEnabled": false,
+    "frameGenMode": "X2",
+    "frameGenHudEnabled": true,
+    "disableShaderAntiAliasing": false,
+    "shaderPresetSync": false
+  },
+  "settingsBackup": "backups/projecty-before-ggtu-20261013-114624",
+  "replacedMod": "super_resolution",
+  "removedModBackup": "backups/projecty-before-ggtu-20261013-114624/super_resolution-forge-1.20.1-0.9.2-alpha.2+opengl.jar.disabled",
+  "forgeEarlyWindowControlRestored": true,
+  "files": [
+    {
+      "name": "ForgeGGTU",
+      "modId": "resolutionscaler",
+      "version": "1.1.0+mc1.20.1",
+      "versionId": "wIQPv6nw",
+      "releaseType": "release",
+      "projectUrl": "https://modrinth.com/mod/ggtu/version/wIQPv6nw",
+      "path": "mods/ForgeGGTU-1.1.0+mc1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/yUGpMO4t/versions/wIQPv6nw/ForgeGGTU-1.1.0%2Bmc1.20.1.jar",
+      "sha512": "eb2f1e37290099e3d5a95c706a6b5a94dfdae17d7e9ed50da8b4374ea4715ce12c2ba26b385c1be8c67aa7325207039c88e46d5ed899314b48753023d55efdf1",
+      "required": false,
+      "side": "client",
+      "dependencies": [
+        "oculus 1.8.0",
+        "embeddium 0.3.31+mc1.20.1",
+        "cloth_config 11.1.136+forge"
+      ],
+      "note": "Cloth Config is required in the JAR metadata, although absent from the Modrinth dependency list"
+    }
+  ],
+  "userTestFeedback": "User reported GGTU works poorly; no specific symptom supplied",
+  "status": "removed from active mods; replaced by FrameGen",
+  "removedOn": "2026-10-14",
+  "removedJarBackup": "backups/projecty-before-framegen-20261014-002344/ForgeGGTU-1.1.0+mc1.20.1.jar.disabled",
+  "removedConfigBackup": "backups/projecty-before-framegen-20261014-002344/config/resolutionscaler.json"
+}

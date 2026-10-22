@@ -10,6 +10,7 @@ package com.example.examplemod.anomalies;
 public final class AnomalyFieldState {
     public enum Phase {
         IDLE,
+        CAPTURING,
         COOLDOWN
     }
 
@@ -22,6 +23,11 @@ public final class AnomalyFieldState {
 
     public int timerTicks() {
         return timerTicks;
+    }
+
+    public void capture(int durationTicks) {
+        this.phase = Phase.CAPTURING;
+        this.timerTicks = Math.max(1, durationTicks);
     }
 
     public void coolDown(int cooldownTicks) {

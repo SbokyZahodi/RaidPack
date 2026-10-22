@@ -1,15 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "render_type": "minecraft:translucent",
-  "model": "examplemod:models/item/artefacts/svetlyak.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/svetlyak__glow",
-    "layer1": "examplemod:models/artefacts/svetlyak__bod2",
-    "layer2": "examplemod:models/artefacts/svetlyak__dist_body",
-    "diffuse": "examplemod:models/artefacts/svetlyak__glow",
-    "particle": "examplemod:models/artefacts/svetlyak__glow"
+    "layer0": "examplemod:item/artefact/svetlyak"
   }
 }

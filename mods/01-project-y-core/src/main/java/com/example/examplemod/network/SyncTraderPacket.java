@@ -8,13 +8,13 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** Balance/reputation refresh for an already open trader screen. */
-public record SyncTraderPacket(String traderId, int reputation, int roubles) {
+/** Balance/rating refresh for an already open trader screen. */
+public record SyncTraderPacket(String traderId, int rating, int roubles) {
     private static final int MAX_TRADER_ID = 32;
 
     public static void encode(SyncTraderPacket packet, FriendlyByteBuf buffer) {
         buffer.writeUtf(packet.traderId(), MAX_TRADER_ID);
-        buffer.writeVarInt(packet.reputation());
+        buffer.writeVarInt(packet.rating());
         buffer.writeVarInt(packet.roubles());
     }
 
@@ -28,7 +28,7 @@ public record SyncTraderPacket(String traderId, int reputation, int roubles) {
         NetworkEvent.Context context = contextSupplier.get();
         context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(
                 Dist.CLIENT, () -> () -> TraderClient.acceptSync(packet.traderId(),
-                        packet.reputation(), packet.roubles())));
+                        packet.rating(), packet.roubles())));
         context.setPacketHandled(true);
     }
 }

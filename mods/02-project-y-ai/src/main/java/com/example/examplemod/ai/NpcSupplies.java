@@ -1,6 +1,7 @@
 package com.example.examplemod.ai;
 
 import com.example.examplemod.simulation.api.Faction;
+import com.example.examplemod.simulation.api.FactionMembership;
 import com.example.examplemod.simulation.api.SimulationTypes.LootTransfer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
@@ -22,7 +23,7 @@ public final class NpcSupplies {
         CompoundTag state = new CompoundTag();
         state.putInt("Version", 1); state.putString("Template", template); state.putString("Faction", faction.id());
         SimpleContainer loot = new SimpleContainer(SLOTS);
-        NpcLootTable.fill(loot, mob, level);
+        NpcLootTable.fill(loot, mob, SquadRank.forTemplate(template), faction, level);
         writeLoot(state, loot); captureEquipment(state, mob);
         return state;
     }
@@ -85,7 +86,7 @@ public final class NpcSupplies {
     public static void dropInto(Mob npc, Container body, ServerLevel level) {
         CompoundTag state = npc.getPersistentData().getCompound(KEY);
         if (state.isEmpty()) {
-            state = prepare(npc, "project_y_raid", Faction.legacy("project_y_raid"), level);
+            state = prepare(npc, "project_y_raid", FactionMembership.of(npc), level);
             npc.getPersistentData().put(KEY, state);
         }
         SimpleContainer inventory = readLoot(state);
@@ -93,7 +94,7 @@ public final class NpcSupplies {
             ItemStack stack = inventory.getItem(i).copy();
             // Supplies were prepared before raid activation. Bind PDA intel only once it becomes lootable;
             // the discovery handler preserves already bound/read metadata and never rerolls the items.
-            com.example.examplemod.discovery.api.RaidIntelEvent.annotate(level, stack);
+            com.example.examplemod.discovery.api.RaidIntelEvent.annotateNpc(level, stack, npc.blockPosition(), npc.getUUID());
             body.setItem(i, stack);
         }
     }

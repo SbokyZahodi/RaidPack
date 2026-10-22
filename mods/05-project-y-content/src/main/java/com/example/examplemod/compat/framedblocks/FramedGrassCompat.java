@@ -18,18 +18,20 @@ import xfacthd.framedblocks.api.block.IFramedBlock;
 import xfacthd.framedblocks.api.block.IFramedDoubleBlockEntity;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Optional FramedBlocks API calls stay here; the renderer guards them with ModList. */
 public final class FramedGrassCompat {
     private record Key(BlockState state, ModelData data) { }
-    private static final Map<Key, GrassSurface> CACHE = new HashMap<>();
+    private static final Map<Key, GrassSurface> CACHE = new ConcurrentHashMap<>();
     private FramedGrassCompat() { }
     public static boolean candidate(BlockState state) { return state.getBlock() instanceof IFramedBlock; }
     public static void clear() { CACHE.clear(); }
 
-    public static GrassSurface surface(ClientLevel level, BlockPos pos, BlockState state) {
+    /** Guarded for grass builder threads: block entities and baked models are queried off-thread. */
+    public static synchronized GrassSurface surface(ClientLevel level, BlockPos pos, BlockState state) {
         if (!(level.getBlockEntity(pos) instanceof FramedBlockEntity entity)) return null;
         // Most frames in buildings have stone camo. Avoid fetching their baked geometry.
         if (!grassy(entity.getCamo().getState()) && !(entity instanceof IFramedDoubleBlockEntity doubled

@@ -71,11 +71,15 @@ public final class FenceDirector {
         MenuProvider provider = new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> ProjectYFenceMenu.server(
                         containerId, inventory, position),
-                Component.literal("СКУПЩИК // ПРИЁМКА"));
+                Component.literal("Скупщик"));
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeDouble(position.x);
             buffer.writeDouble(position.y);
             buffer.writeDouble(position.z);
+            com.example.examplemod.inventory.ProjectYInventoryLayout.write(
+                    com.example.examplemod.inventory.ProjectYInventoryLayout.loadFor(player), buffer);
+            buffer.writeVarInt(com.example.examplemod.inventory.ProjectYWeaponLoadout.loadFor(player)
+                    .getActiveInventorySlot() + 1);
         });
     }
 
@@ -110,7 +114,7 @@ public final class FenceDirector {
         fence.setPersistenceRequired();
         fence.setInvulnerable(true);
         fence.setCanPickUpLoot(false);
-        fence.applyFenceName("Скупщик // Приёмка");
+        fence.applyFenceName("Скупщик");
         return level.addFreshEntity(fence);
     }
 

@@ -2,6 +2,11 @@
   "sources": [
     {
       "type": "minecraft:directory",
+      "source": "models/tools",
+      "prefix": "models/tools/"
+    },
+    {
+      "type": "minecraft:directory",
       "source": "models/artefacts",
       "prefix": "models/artefacts/"
     },

@@ -2,6 +2,7 @@ package com.example.examplemod.network;
 
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
+import com.example.examplemod.trade.ProjectYFenceMenu;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
@@ -26,14 +27,17 @@ public record SetInventoryGridPositionPacket(int menuSlot, int x, int y) {
         ServerPlayer player = context.getSender();
         if (player != null) {
             context.enqueueWork(() -> {
-                if (!(player.containerMenu instanceof ProjectYInventoryMenu menu)) {
+                if (!(player.containerMenu instanceof ProjectYInventoryMenu)
+                        && !(player.containerMenu instanceof ProjectYFenceMenu)) {
                     return;
                 }
                 Map<Integer, ProjectYInventoryLayout.Placement> layout =
                         ProjectYInventoryLayout.place(player, packet.menuSlot, packet.x, packet.y);
-                menu.applyLayout(layout);
-                menu.broadcastChanges();
-                ModNetworking.sendToPlayer(player, new SyncInventoryGridLayoutPacket(layout));
+                if (player.containerMenu instanceof ProjectYInventoryMenu menu) menu.applyLayout(layout);
+                if (player.containerMenu instanceof ProjectYFenceMenu menu) menu.applyLayout(layout);
+                player.containerMenu.broadcastChanges();
+                ModNetworking.sendToPlayer(player,
+                        new SyncInventoryGridLayoutPacket(player.containerMenu.containerId, layout));
             });
         }
         context.setPacketHandled(true);

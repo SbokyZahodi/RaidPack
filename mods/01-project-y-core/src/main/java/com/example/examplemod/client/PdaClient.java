@@ -4,14 +4,15 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.PdaOfferBoardPacket;
 import com.example.examplemod.network.StartPdaTaskPacket;
-import com.example.examplemod.network.SyncPdaReputationPacket;
-import com.example.examplemod.pda.ProjectYPdaCatalog;
+import com.example.examplemod.network.SyncPdaRatingPacket;
+import com.example.examplemod.pda.RatingProgression;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
@@ -28,10 +29,17 @@ public final class PdaClient {
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_P,
             "key.categories.examplemod");
-    private static int[] reputation = new int[ProjectYPdaCatalog.TRADERS.size()];
+    private static final KeyMapping OPEN_MAP = new KeyMapping(
+            "key.examplemod.open_pda_map",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_M,
+            "key.categories.examplemod");
+    private static boolean mapShortcutDown;
+    private static int rating;
+    private static List<Integer> factionReputations = List.of();
     private static Set<String> completedTasks = Set.of();
-    private static List<SyncPdaReputationPacket.TaskSnapshot> activeTasks = List.of();
-    private static List<SyncPdaReputationPacket.OfferSnapshot> offers = List.of();
+    private static List<SyncPdaRatingPacket.TaskSnapshot> activeTasks = List.of();
+    private static List<SyncPdaRatingPacket.OfferSnapshot> offers = List.of();
     private static long nextRotationAt;
     private static long boardRevision;
     private static int refreshPrice = 10_000;
@@ -47,18 +55,73 @@ public final class PdaClient {
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_PDA);
+        event.register(OPEN_MAP);
     }
 
-    /** Opens the PDA from the shared input path used by the other Project Y screens. */
+    /** Use the registered mapping, including rebinding, scan codes and Forge modifiers. */
+    public static boolean matchesOpenKey(int keyCode, int scanCode) {
+        return OPEN_PDA.isActiveAndMatches(InputConstants.getKey(keyCode, scanCode))
+                || matchesMapKey(keyCode, scanCode);
+    }
+
+    public static boolean matchesOpenMouse(int button) {
+        return OPEN_PDA.isActiveAndMatches(InputConstants.Type.MOUSE.getOrCreate(button))
+                || matchesMapMouse(button);
+    }
+
+    public static boolean matchesMapKey(int keyCode, int scanCode) {
+        return OPEN_MAP.isActiveAndMatches(InputConstants.getKey(keyCode, scanCode));
+    }
+
+    static boolean matchesMapMouse(int button) {
+        return OPEN_MAP.isActiveAndMatches(InputConstants.Type.MOUSE.getOrCreate(button));
+    }
+
+    static boolean mapShortcutDown() {
+        return mapShortcutDown;
+    }
+
+    static String closeKeyHint(boolean map) {
+        KeyMapping binding = map ? OPEN_MAP : OPEN_PDA;
+        return binding.isUnbound() ? "Esc" : "Esc / " + binding.getTranslatedKeyMessage().getString();
+    }
+
+    /**
+     * Opens the PDA from its registered key mapping.
+     * {@link PdaDeviceScene#requestOpen()} puts a held item away
+     * first and raises the device once the hands are free.
+     */
     public static void open() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.screen == null) {
-            minecraft.setScreen(new ProjectYPdaScreen());
+            PdaDeviceScene.requestOpen();
         }
     }
 
-    public static int reputationFor(int traderIndex) {
-        return traderIndex >= 0 && traderIndex < reputation.length ? reputation[traderIndex] : 0;
+    public static void openMap() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.screen == null) {
+            PdaDeviceScene.requestOpenMap();
+        }
+    }
+
+    public static int rating() {
+        return rating;
+    }
+
+    /** Reputation with one grouping contact; unknown factions read as zero. */
+    public static int factionReputation(int factionIndex) {
+        return factionIndex >= 0 && factionIndex < factionReputations.size()
+                ? Math.max(0, factionReputations.get(factionIndex)) : 0;
+    }
+
+    public static int factionReputation(String factionId) {
+        return factionReputation(
+                com.example.examplemod.pda.ProjectYPdaCatalog.factionIndex(factionId));
+    }
+
+    public static RatingProgression.Rank rank() {
+        return RatingProgression.rankFor(rating);
     }
 
     public static boolean isTaskCompleted(String taskId) {
@@ -70,32 +133,32 @@ public final class PdaClient {
     }
 
     public static int taskProgress(String taskId) {
-        SyncPdaReputationPacket.TaskSnapshot task = findTask(taskId);
+        SyncPdaRatingPacket.TaskSnapshot task = findTask(taskId);
         return task == null ? 0 : task.progress();
     }
 
     public static int taskRequired(String taskId) {
-        SyncPdaReputationPacket.TaskSnapshot task = findTask(taskId);
+        SyncPdaRatingPacket.TaskSnapshot task = findTask(taskId);
         return task == null ? 0 : task.required();
     }
 
     public static String taskTarget(String taskId) {
-        SyncPdaReputationPacket.TaskSnapshot task = findTask(taskId);
+        SyncPdaRatingPacket.TaskSnapshot task = findTask(taskId);
         return task == null ? "" : task.target();
     }
 
-    public static List<SyncPdaReputationPacket.TaskSnapshot> activeTasks() {
+    public static List<SyncPdaRatingPacket.TaskSnapshot> activeTasks() {
         return activeTasks;
     }
 
-    public static List<SyncPdaReputationPacket.OfferSnapshot> offers() {
+    public static List<SyncPdaRatingPacket.OfferSnapshot> offers() {
         return offers;
     }
 
-    public static List<SyncPdaReputationPacket.OfferSnapshot> offersFor(int traderIndex) {
-        List<SyncPdaReputationPacket.OfferSnapshot> result = new java.util.ArrayList<>();
-        for (SyncPdaReputationPacket.OfferSnapshot offer : offers) {
-            if (offer.traderIndex() == traderIndex) {
+    public static List<SyncPdaRatingPacket.OfferSnapshot> offersFor(int factionIndex) {
+        List<SyncPdaRatingPacket.OfferSnapshot> result = new java.util.ArrayList<>();
+        for (SyncPdaRatingPacket.OfferSnapshot offer : offers) {
+            if (offer.factionIndex() == factionIndex) {
                 result.add(offer);
             }
         }
@@ -134,22 +197,22 @@ public final class PdaClient {
         }
     }
 
-    /** Reputation-scaled money preview for one offer at the current reputation. */
-    public static int predictedMoney(SyncPdaReputationPacket.OfferSnapshot offer) {
+    /** Rank-scaled money preview for one offer at the current rank. */
+    public static int predictedMoney(SyncPdaRatingPacket.OfferSnapshot offer) {
         if (offer == null) {
             return 0;
         }
         return com.example.examplemod.pda.OfferEconomy.moneyFor(
-                offer.baseMoney(), reputationFor(offer.traderIndex()));
+                offer.baseMoney(), rating());
     }
 
-    /** Reputation-scaled money preview for one active quest. */
-    public static int predictedMoney(SyncPdaReputationPacket.TaskSnapshot task) {
+    /** Rank-scaled money preview for one active quest. */
+    public static int predictedMoney(SyncPdaRatingPacket.TaskSnapshot task) {
         if (task == null) {
             return 0;
         }
         return com.example.examplemod.pda.OfferEconomy.moneyFor(
-                task.baseMoney(), reputationFor(task.traderIndex()));
+                task.baseMoney(), rating());
     }
 
     /** Registers a client callback for changes that affect the JourneyMap task area. */
@@ -161,17 +224,18 @@ public final class PdaClient {
         ModNetworking.sendToServer(new StartPdaTaskPacket(taskId));
     }
 
-    public static void acceptSync(int[] values, List<String> completed,
-                                  List<SyncPdaReputationPacket.TaskSnapshot> nextActiveTasks,
-                                  List<SyncPdaReputationPacket.OfferSnapshot> nextOffers,
+    public static void acceptSync(int value, List<Integer> nextFactionReputations,
+                                  List<String> completed,
+                                  List<SyncPdaRatingPacket.TaskSnapshot> nextActiveTasks,
+                                  List<SyncPdaRatingPacket.OfferSnapshot> nextOffers,
                                   long nextRotation, long nextBoardRevision,
                                   int nextRefreshPrice, int nextRoubles, boolean nextRefreshAllowed) {
-        List<SyncPdaReputationPacket.TaskSnapshot> nextTaskStates = nextActiveTasks == null
+        List<SyncPdaRatingPacket.TaskSnapshot> nextTaskStates = nextActiveTasks == null
                 ? List.of() : List.copyOf(nextActiveTasks);
         boolean taskMapChanged = !sameTaskMap(nextTaskStates, activeTasks);
-        int[] nextReputation = new int[ProjectYPdaCatalog.TRADERS.size()];
-        System.arraycopy(values, 0, nextReputation, 0, Math.min(values.length, nextReputation.length));
-        reputation = nextReputation;
+        rating = RatingProgression.clamp(value);
+        factionReputations = nextFactionReputations == null
+                ? List.of() : List.copyOf(nextFactionReputations);
         completedTasks = Set.copyOf(completed);
         activeTasks = nextTaskStates;
         offers = nextOffers == null ? List.of() : List.copyOf(nextOffers);
@@ -179,6 +243,7 @@ public final class PdaClient {
         boardRevision = nextBoardRevision;
         refreshPrice = nextRefreshPrice;
         roubles = nextRoubles;
+        TraderClient.acceptSync(TraderClient.traderId(), rating, roubles);
         refreshAllowed = nextRefreshAllowed;
         refreshPending = false;
         if (taskMapChanged) {
@@ -188,11 +253,11 @@ public final class PdaClient {
         }
     }
 
-    private static SyncPdaReputationPacket.TaskSnapshot findTask(String taskId) {
+    private static SyncPdaRatingPacket.TaskSnapshot findTask(String taskId) {
         if (taskId == null) {
             return null;
         }
-        for (SyncPdaReputationPacket.TaskSnapshot task : activeTasks) {
+        for (SyncPdaRatingPacket.TaskSnapshot task : activeTasks) {
             if (taskId.equals(task.taskId())) {
                 return task;
             }
@@ -200,14 +265,14 @@ public final class PdaClient {
         return null;
     }
 
-    private static boolean sameTaskMap(List<SyncPdaReputationPacket.TaskSnapshot> first,
-                                       List<SyncPdaReputationPacket.TaskSnapshot> second) {
+    private static boolean sameTaskMap(List<SyncPdaRatingPacket.TaskSnapshot> first,
+                                       List<SyncPdaRatingPacket.TaskSnapshot> second) {
         if (first.size() != second.size()) {
             return false;
         }
         for (int index = 0; index < first.size(); index++) {
-            SyncPdaReputationPacket.TaskSnapshot left = first.get(index);
-            SyncPdaReputationPacket.TaskSnapshot right = second.get(index);
+            SyncPdaRatingPacket.TaskSnapshot left = first.get(index);
+            SyncPdaRatingPacket.TaskSnapshot right = second.get(index);
             if (!left.taskId().equals(right.taskId())
                     || left.targetX() != right.targetX()
                     || left.targetY() != right.targetY()
@@ -221,18 +286,30 @@ public final class PdaClient {
     }
 
     @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
-    public static final class ForgeEvents {
-        private ForgeEvents() {
+    public static final class PdaInputEvents {
+        private PdaInputEvents() {
         }
 
-        @SubscribeEvent
-        public static void onClientTick(TickEvent.ClientTickEvent event) {
-            if (event.phase != TickEvent.Phase.END || !OPEN_PDA.consumeClick()) {
-                return;
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onKeyInput(InputEvent.Key event) {
+            // A modifier may be released before the map key itself.
+            if (event.getAction() == GLFW.GLFW_RELEASE && OPEN_MAP.matches(event.getKey(), event.getScanCode())) {
+                mapShortcutDown = false;
             }
+            if (matchesMapKey(event.getKey(), event.getScanCode())) {
+                mapShortcutDown = event.getAction() != GLFW.GLFW_RELEASE;
+                if (event.getAction() == GLFW.GLFW_PRESS) openMap();
+            } else if (event.getAction() == GLFW.GLFW_PRESS
+                    && matchesOpenKey(event.getKey(), event.getScanCode())) {
+                open();
+            }
+        }
 
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.player != null && minecraft.screen == null) {
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onMouseInput(InputEvent.MouseButton.Post event) {
+            if (event.getAction() == GLFW.GLFW_PRESS && matchesMapMouse(event.getButton())) {
+                openMap();
+            } else if (event.getAction() == GLFW.GLFW_PRESS && matchesOpenMouse(event.getButton())) {
                 open();
             }
         }

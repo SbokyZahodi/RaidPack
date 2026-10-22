@@ -9,26 +9,22 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Per-suit chest-armor material: each of the 28 suits carries its own
- * defense/toughness/durability from the balance table instead of sharing one
- * flat value. {@code ProjectYArmorSync} re-applies these numbers from the
- * detached card, so bullets and claws feel different per suit even before the
- * extra split in {@code ArmorProtectionEvents}.
+ * Per-suit chest-armor material: each of the 25 suits carries its own
+ * knockback/durability from the balance table instead of sharing one flat
+ * value. Suits carry no vanilla defense/toughness points — damage reduction
+ * lives solely in the {@code ArmorProtectionEvents} split, so the vanilla
+ * armor bar stays empty.
  */
 public final class LegacyArmorMaterial implements ArmorMaterial {
     /** Fallback for unknown suits (rookie-jacket level). */
-    public static final LegacyArmorMaterial INSTANCE = new LegacyArmorMaterial(2, 0.0F, 0.0F, 250);
+    public static final LegacyArmorMaterial INSTANCE = new LegacyArmorMaterial(0.0F, 250);
 
     private static final Map<String, LegacyArmorMaterial> BY_SUIT = new ConcurrentHashMap<>();
 
-    private final int defense;
-    private final float toughness;
     private final float knockbackResistance;
     private final int durability;
 
-    public LegacyArmorMaterial(int defense, float toughness, float knockbackResistance, int durability) {
-        this.defense = defense;
-        this.toughness = toughness;
+    public LegacyArmorMaterial(float knockbackResistance, int durability) {
         this.knockbackResistance = knockbackResistance;
         this.durability = durability;
     }
@@ -39,8 +35,6 @@ public final class LegacyArmorMaterial implements ArmorMaterial {
             return INSTANCE;
         }
         return BY_SUIT.computeIfAbsent(definition.id(), id -> new LegacyArmorMaterial(
-                definition.stats().defense(),
-                definition.stats().toughness(),
                 definition.stats().knockbackResistance(),
                 definition.stats().durability()));
     }
@@ -52,7 +46,7 @@ public final class LegacyArmorMaterial implements ArmorMaterial {
 
     @Override
     public int getDefenseForType(ArmorItem.Type type) {
-        return type == ArmorItem.Type.CHESTPLATE ? defense : 0;
+        return 0;
     }
 
     @Override
@@ -77,7 +71,7 @@ public final class LegacyArmorMaterial implements ArmorMaterial {
 
     @Override
     public float getToughness() {
-        return toughness;
+        return 0.0F;
     }
 
     @Override

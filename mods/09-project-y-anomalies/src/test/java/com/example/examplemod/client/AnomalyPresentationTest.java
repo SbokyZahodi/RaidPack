@@ -19,6 +19,18 @@ public final class AnomalyPresentationTest {
         }
         require(AnomalyPresentation.proximity(Double.NaN, 1.5) == 0, "Invalid distance leaks into camera");
         for (AnomalyType type : AnomalyType.values()) {
+            boolean emissive = type == AnomalyType.ELECTRA || type == AnomalyType.KISSEL;
+            require(AnomalyPresentation.nightBrightness(type, 1) == 1, "Daylight appearance changed");
+            require(AnomalyPresentation.nightBrightness(type, 0) == (emissive ? 1 : 0.18F),
+                    "Wrong night brightness: " + type);
+            float previousBrightness = AnomalyPresentation.nightBrightness(type, 0);
+            for (int i = 1; i <= 1000; i++) {
+                float brightness = AnomalyPresentation.nightBrightness(type, i / 1000.0F);
+                require(brightness >= previousBrightness && brightness - previousBrightness < 0.002F,
+                        "Abrupt daylight transition: " + type);
+                if (emissive) require(brightness == 1, "Emissive exception dimmed: " + type);
+                previousBrightness = brightness;
+            }
             var p = AnomalyPresentation.profile(type);
             require(p.lifetime() > 0 && p.lifetime() <= type.cooldownTicks(), "Visual outlives cooldown");
             require(p.decay() > 0 && p.decay() <= 1 && Math.abs(p.fov()) <= 4, "Unbounded camera reaction");

@@ -30,7 +30,7 @@ public record DropInventoryItemPacket(int menuSlot) {
                     return;
                 }
                 ModNetworking.sendToPlayer(player,
-                        new SyncInventoryGridLayoutPacket(menu.getLayout()));
+                        new SyncInventoryGridLayoutPacket(menu.containerId, menu.getLayout()));
                 ProjectYArmorSync.syncPlayer(player);
                 WeaponLoadoutSync.syncPlayer(player);
             });

@@ -1,5 +1,6 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.client.menu.ProjectYMenuVideo;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.OptionsScreen;
@@ -9,21 +10,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.gui.ModListScreen;
 import org.lwjgl.glfw.GLFW;
 
-/** Centered title: wordmark over the panorama, one glass card of actions. */
+/** Left-aligned Modern UI navigation over a looping courtyard recording. */
 public final class ProjectYTitleScreen extends Screen {
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
-    private static final int CARD_LEFT = 410;
-    private static final int CARD_TOP = 368;
-    private static final int CARD_RIGHT = 870;
-    private static final int CARD_BOTTOM = 570;
 
     private static final ButtonSpec[] BUTTONS = {
-            new ButtonSpec("ВОЙТИ В ЗОНУ", 426, 384, 428, 66, ButtonAction.SINGLEPLAYER),
-            new ButtonSpec("СЕТЕВАЯ ИГРА", 426, 460, 428, 46, ButtonAction.MULTIPLAYER),
-            new ButtonSpec("НАСТРОЙКИ", 426, 516, 137, 38, ButtonAction.OPTIONS),
-            new ButtonSpec("МОДЫ", 571, 516, 137, 38, ButtonAction.MODS),
-            new ButtonSpec("ВЫХОД", 716, 516, 138, 38, ButtonAction.QUIT),
+            new ButtonSpec("ВОЙТИ В ЗОНУ", 64, 206, 348, 66, ButtonAction.SINGLEPLAYER),
+            new ButtonSpec("СЕТЕВАЯ ИГРА", 64, 284, 348, 66, ButtonAction.MULTIPLAYER),
+            new ButtonSpec("НАСТРОЙКИ", 64, 362, 348, 66, ButtonAction.OPTIONS),
+            new ButtonSpec("МОДЫ", 64, 440, 348, 66, ButtonAction.MODS),
+            new ButtonSpec("ВЫХОД", 64, 594, 260, 42, ButtonAction.QUIT),
     };
 
     private float layoutScale = 1.0F;
@@ -32,6 +29,7 @@ public final class ProjectYTitleScreen extends Screen {
     private int focusedButton;
     private boolean keyboardFocus;
     private long openedAtMillis;
+    private final ProjectYMenuVideo menuVideo = new ProjectYMenuVideo(this);
 
     public ProjectYTitleScreen(Screen vanillaTitleScreen) {
         super(Component.literal("Project Y"));
@@ -56,7 +54,11 @@ public final class ProjectYTitleScreen extends Screen {
         float time = (System.currentTimeMillis() - openedAtMillis) / 1000.0F;
         float parallaxX = mouseX / (float) Math.max(1, width) - 0.5F;
         float parallaxY = mouseY / (float) Math.max(1, height) - 0.5F;
-        ProjectYMenuArt.backgroundAnimated(graphics, width, height, time, parallaxX, parallaxY);
+        if (menuVideo.draw(graphics, width, height)) {
+            graphics.fillGradient(0, 0, width, height, 0x28080D10, 0x60060B0D);
+        } else {
+            ProjectYMenuArt.backgroundAnimated(graphics, width, height, time, parallaxX, parallaxY);
+        }
 
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
@@ -70,50 +72,40 @@ public final class ProjectYTitleScreen extends Screen {
         }
     }
 
+    @Override
+    public void removed() {
+        menuVideo.close();
+        super.removed();
+    }
+
     private void drawHeader(GuiGraphics graphics) {
-        int titleSize = 56;
+        int titleSize = 40;
         String project = "PROJECT";
         String mark = "Y";
         int titleGap = 16;
-        int titleWidth = textWidth(project, titleSize) + titleGap + textWidth(mark, titleSize);
-        int titleLeft = (DESIGN_WIDTH - titleWidth) / 2;
-        int titleY = 122;
+
+        int titleLeft = 64;
+        int titleY = 98;
         drawText(graphics, project, titleLeft, titleY, ProjectYMenuArt.TEXT, titleSize);
         drawText(graphics, mark, titleLeft + textWidth(project, titleSize) + titleGap, titleY,
                 ProjectYMenuArt.AMBER, titleSize);
     }
 
     private void drawMenu(GuiGraphics graphics, ExtendedGuiGraphics modern, double mouseX, double mouseY) {
-        ProjectYMenuArt.menuCard(modern, CARD_LEFT, CARD_TOP, CARD_RIGHT, CARD_BOTTOM);
         int activeIndex = keyboardFocus ? focusedButton : buttonAt(mouseX, mouseY);
         for (int index = 0; index < BUTTONS.length; index++) {
             ButtonSpec button = BUTTONS[index];
             boolean active = index == activeIndex;
-            if (button.action() == ButtonAction.SINGLEPLAYER) {
-                ProjectYMenuArt.primaryButton(modern, button.left(), button.top(),
-                        button.right(), button.bottom(), active, true);
-                drawText(graphics, button.label(), button.left() + 22, button.top() + 14, 0xFF1B241F, 16);
-                drawText(graphics, "ВЫБОР ПЕРСОНАЖА", button.left() + 22, button.top() + 40, 0xFF5A5142, 8);
-                drawText(graphics, "→", button.right() - 36, button.top() + 22, 0xFF1B241F, 16);
-            } else {
-                boolean utility = button.action() != ButtonAction.MULTIPLAYER;
-                ProjectYMenuArt.darkButton(modern, button.left(), button.top(),
-                        button.right(), button.bottom(), active, true);
-                int size = utility ? 10 : 13;
-                int color = active ? ProjectYMenuArt.AMBER : ProjectYMenuArt.TEXT;
-                int x = utility
-                        ? button.left() + (button.width() - textWidth(button.label(), size)) / 2
-                        : button.left() + 22;
-                int y = button.top() + (button.height() - size) / 2 - 1;
-                drawText(graphics, button.label(), x, y, color, size);
-                if (!utility) {
-                    drawText(graphics, "→", button.right() - 36, y - 1,
-                            active ? ProjectYMenuArt.AMBER : ProjectYMenuArt.DIM, 15);
-                }
-            }
+            boolean primary = button.action() == ButtonAction.SINGLEPLAYER;
+            ProjectYMenuArt.navigationButton(modern, button.left(), button.top(),
+                    button.right(), button.bottom(), primary, active);
+            int size = button.action() == ButtonAction.QUIT ? 12 : 18;
+            int color = primary || active ? ProjectYMenuArt.AMBER : ProjectYMenuArt.TEXT;
+            int y = button.top() + (button.height() - size) / 2 - 1;
+            drawText(graphics, button.label(), button.left() + 28, y, color, size);
+            drawText(graphics, "→", button.right() - 38, y, color, size);
         }
     }
-
     private void activate(int index) {
         if (index < 0 || index >= BUTTONS.length) {
             return;

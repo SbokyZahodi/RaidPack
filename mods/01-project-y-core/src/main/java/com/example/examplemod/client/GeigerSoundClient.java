@@ -1,6 +1,7 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.infection.InfectionLevels;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -81,7 +82,7 @@ public final class GeigerSoundClient {
 
     /** Gap before the next click, with jitter; shrinks as the dose grows. */
     private static long nextInterval(int radiation) {
-        float base = Mth.lerp(Mth.clamp(radiation / 100.0F, 0.0F, 1.0F),
+        float base = Mth.lerp(Mth.clamp(radiation / (float) InfectionLevels.MAX_VALUE, 0.0F, 1.0F),
                 CALM_INTERVAL_MS, PANIC_INTERVAL_MS);
         float jitter = 1.0F + (ThreadLocalRandom.current().nextFloat() * 2.0F - 1.0F) * JITTER;
         return Math.max(PANIC_INTERVAL_MS, Math.round(base * jitter));

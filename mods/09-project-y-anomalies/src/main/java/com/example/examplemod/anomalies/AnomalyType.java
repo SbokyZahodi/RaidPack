@@ -6,7 +6,7 @@ import java.util.Locale;
 
 /**
  * Anomaly catalogue for Project Y. Contact damage and physical effects are
- * tuned per hazard; zone contamination is a separate unchanged channel.
+ * tuned per hazard; zone contamination accumulates separately.
  * Textures use the reference client; sounds use Audio Expansion recordings.
  *
  * <p>Traps discharge on contact and then cool down; auras (kissel, steam)
@@ -28,35 +28,35 @@ public enum AnomalyType {
     ELECTRA("electra", "Электра", 14.0F,
             "anomaly_electra", "anomaly_electra_hit", 90, RenderKind.VERTICAL,
             0, 40, 0.0D, 0.0D, false,
-            InfectionType.RADIATION, 2),
+            InfectionType.RADIATION, 5),
     KISSEL("kissel", "Кисель", 4.0F,
             "anomaly_kissel", "anomaly_kissel_hit", 120, RenderKind.POOL,
             0, 20, 0.0D, 0.0D, true,
-            InfectionType.BIO, 2),
+            InfectionType.BIO, 5),
     CAROUSEL("carousel", "Карусель", 6.0F,
             "anomaly_carousel", "anomaly_carousel_hit", 110, RenderKind.SPIN,
             0, 60, 0.18D, 0.12D, false,
-            InfectionType.RADIATION, 1),
+            InfectionType.RADIATION, 3),
     TRAMPOLINE("trampoline", "Батут", 10.0F,
             "anomaly_trampoline", "anomaly_trampoline_hit", 120, RenderKind.POOL_PULSE,
             0, 40, 0.0D, 1.45D, false,
-            InfectionType.RADIATION, 2),
+            InfectionType.RADIATION, 5),
     STEAM("steam", "Пар", 6.0F,
             "anomaly_steam", "anomaly_steam_hit", 80, RenderKind.STEAM,
             0, 20, 0.0D, 0.0D, true,
-            InfectionType.THERMAL, 2),
+            InfectionType.THERMAL, 5),
     FUNNEL("funnel", "Воронка", 16.0F,
             "anomaly_funnel", "anomaly_funnel_hit", 100, RenderKind.EYE,
             0, 60, 0.32D, 0.0D, false,
-            InfectionType.PSI, 2),
+            InfectionType.PSI, 5),
     LIGHTER("lighter", "Жарка", 14.0F,
             "anomaly_lighter", "anomaly_lighter_hit", 70, RenderKind.FIRE,
             0, 70, 0.0D, 0.0D, false,
-            InfectionType.THERMAL, 2),
-    BLACKHOLE("blackhole", "Чёрная дыра", 12.0F,
+            InfectionType.THERMAL, 5),
+    BLACKHOLE("blackhole", "Чёрная дыра", 16.0F,
             "anomaly_blackhole", "anomaly_blackhole_active", 90, RenderKind.BUBBLE,
             0, 100, 0.0D, 0.0D, false,
-            InfectionType.RADIATION, 1);
+            InfectionType.RADIATION, 3);
 
     /** How the client draws the anomaly field. */
     public enum RenderKind {

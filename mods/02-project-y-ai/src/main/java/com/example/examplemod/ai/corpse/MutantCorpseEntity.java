@@ -53,6 +53,11 @@ public final class MutantCorpseEntity extends CorpseEntity {
      */
     @Override
     protected void interact(ServerPlayer player) {
+        MutantSkinning.start(player, this);
+    }
+
+    /** Called by the server action at the knife's contact marker, never from rendering. */
+    void finishCut(ServerPlayer player) {
         boolean cut = false;
         for (int slot = 0; slot < getContainerSize(); slot++) {
             ItemStack part = getItem(slot);

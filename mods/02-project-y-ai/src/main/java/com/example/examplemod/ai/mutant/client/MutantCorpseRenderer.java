@@ -28,9 +28,11 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
         float[] key;
         float scale;
         float[][] posed;
+        int changedTick;
     }
 
     public MutantCorpseRenderer(EntityRendererProvider.Context context) { super(context); shadowRadius = .5F; }
+    static void invalidateAll() { SETTLED.clear(); }
     @Override public ResourceLocation getTextureLocation(MutantCorpseEntity entity) {
         return FALLBACK_TEXTURE;
     }
@@ -51,7 +53,7 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
             model.renderSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY, model.workingPosed(), details);
         } else if (!model.drawPosed(pose, light, OverlayTexture.NO_OVERLAY, posed,
                 System.identityHashCode(posed), details)) {
-            model.renderSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY, posed, details);
+            model.renderSettledSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY, posed, details);
         }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
@@ -77,6 +79,9 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
             CachedCorpse cached = SETTLED.get(entity);
             if (cached != null && cached.scale == scale && cached.key != null
                     && cached.key.length == key.length && java.util.Arrays.equals(cached.key, key)) {
+                // Ordinary and shadow passes can show the same moving pose within one tick.
+                // Admit only bodies unchanged across ticks, otherwise every frame creates a new packet cache.
+                if (entity.tickCount - cached.changedTick < 2) return null;
                 if (cached.posed != null) return cached.posed;
                 model.skinCorpse(frame, scale);
                 cached.posed = model.snapshot();
@@ -86,6 +91,7 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
             entry.key = key;
             entry.scale = scale;
             entry.posed = null;
+            entry.changedTick = entity.tickCount;
             SETTLED.put(entity, entry);
             return null;
         }

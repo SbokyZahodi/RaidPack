@@ -2,6 +2,7 @@
 
 uniform vec4 ColorModulator;
 uniform float FlowTime;
+uniform float NightBrightness;
 in vec4 vertexColor;
 in vec2 flowCoord;
 out vec4 fragColor;
@@ -53,5 +54,5 @@ void main() {
     color += vec3(0.30, 0.22, 0.13) * root;
     // Hot base glows brighter overall; thin tips stay dim red.
     color *= 0.75 + 0.65 * density * vertical + 0.35 * root;
-    fragColor = vec4(color, density * vertexColor.a) * ColorModulator;
+    fragColor = vec4(color * NightBrightness, density * vertexColor.a) * ColorModulator;
 }

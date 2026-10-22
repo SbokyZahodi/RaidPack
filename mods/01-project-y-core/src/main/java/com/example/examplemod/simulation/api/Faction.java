@@ -2,13 +2,17 @@ package com.example.examplemod.simulation.api;
 
 /** Shared human allegiance. The player belongs to the stalkers. */
 public enum Faction {
-    STALKER("stalker", "Сталкеры"), BANDIT("bandit", "Бандиты"),
-    MILITARY("military", "Военные"), NONE("none", "");
+    STALKER("stalker", "Сталкеры", "Сталкер"),
+    BANDIT("bandit", "Бандиты", "Бандит"),
+    MILITARY("military", "Военные", "Военный"),
+    NONE("none", "", "");
 
-    private final String id, title;
-    Faction(String id, String title) { this.id = id; this.title = title; }
+    private final String id, title, member;
+    Faction(String id, String title, String member) { this.id = id; this.title = title; this.member = member; }
     public String id() { return id; }
     public String title() { return title; }
+    /** Singular name of one faction member: "Бандит (Ветеран рейда)". */
+    public String memberTitle() { return member; }
     public boolean hostileTo(Faction other) {
         return this != NONE && other != NONE && this != other;
     }

@@ -3,6 +3,7 @@
 uniform sampler2D Sampler0;
 uniform vec4 ColorModulator;
 uniform float FlowTime;
+uniform float NightBrightness;
 uniform vec2 OutSize;
 uniform float VolumeKind;
 uniform float VolumeStrength;
@@ -167,7 +168,7 @@ void main() {
         if (kind == 4) {
             // Condensation washes visibility with pale vapor, not Minecraft's black blindness fog.
             float mist = VolumeDensity * (0.25 + peripheral * 0.55) * (0.45 + cloud * 0.30);
-            fragColor = vec4(mix(scene, vec3(0.74, 0.80, 0.81), mist), 1.0);
+            fragColor = vec4(mix(scene, vec3(0.74, 0.80, 0.81) * NightBrightness, mist), 1.0);
             return;
         }
         fragColor = vec4(mix(scene, scene * pressureTint, veil), 1.0);
@@ -194,14 +195,14 @@ void main() {
     if (kind == 6) {
         // Transparent refractive air with a restrained glow near the hot floor.
         float groundGlow = (1.0 - smoothstep(0.02, 0.32, localPos.y)) * acc;
-        fragColor = vec4(scene + vec3(0.22, 0.065, 0.01) * groundGlow,
+        fragColor = vec4(scene + vec3(0.22, 0.065, 0.01) * groundGlow * NightBrightness,
                          acc * tint.a);
         return;
     }
     if (kind == 4) {
-        fragColor = vec4(mix(scene, vec3(0.74, 0.80, 0.81), acc * 0.30), acc * tint.a);
+        fragColor = vec4(mix(scene, vec3(0.74, 0.80, 0.81) * NightBrightness, acc * 0.30), acc * tint.a);
         return;
     }
-    vec3 colored = mix(scene, scene * mix(vec3(1.0), tint.rgb, 0.65) + tint.rgb * 0.12, acc * 0.55);
+    vec3 colored = mix(scene, scene * mix(vec3(1.0), tint.rgb, 0.65) + tint.rgb * 0.12 * NightBrightness, acc * 0.55);
     fragColor = vec4(colored, acc * tint.a);
 }

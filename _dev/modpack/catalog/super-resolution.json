@@ -1,0 +1,29 @@
+{
+  "profile": "project-y-super-resolution-trial-v1",
+  "minecraft": "1.20.1",
+  "loader": "forge",
+  "instance": "Project Y - TaCZ",
+  "installedOn": "2026-10-13",
+  "configuration": "defaults; existing Oculus/Hysteria configuration preserved",
+  "gameTested": false,
+  "shaderSettingsBackup": "backups/projecty-super-resolution-before-install-20261013-110641",
+  "files": [
+    {
+      "name": "Super Resolution",
+      "modId": "super_resolution",
+      "version": "0.9.2-alpha.2+opengl",
+      "releaseType": "alpha",
+      "versionId": "DHmoN7RE",
+      "projectUrl": "https://modrinth.com/mod/superresolution/version/DHmoN7RE",
+      "path": "mods/super_resolution-forge-1.20.1-0.9.2-alpha.2+opengl.jar",
+      "url": "https://cdn.modrinth.com/data/Hf3Qz2H3/versions/DHmoN7RE/super_resolution-forge-1.20.1-0.9.2-alpha.2%2Bopengl.jar",
+      "sha512": "5531b8dab836b3630f90738d0b8915250571ee3151a9247b628c4baa64b490f692303b8ea1820391bb2f3fe3504206fd503d90b2622aadc70f18ecc092f3c257",
+      "required": false,
+      "side": "client",
+      "dependencies": []
+    }
+  ],
+  "status": "removed from active mods; replaced by ForgeGGTU",
+  "removedOn": "2026-10-13",
+  "removedJarBackup": "backups/projecty-before-ggtu-20261013-114624/super_resolution-forge-1.20.1-0.9.2-alpha.2+opengl.jar.disabled"
+}

@@ -13,16 +13,15 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FogType;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RegisterShadersEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
@@ -30,44 +29,71 @@ import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
+import java.io.IOException;
+
 /**
- * Blowout lighting: multiply the composed world into dark red tones, then
- * draw a red sky at cleared depth. Runs before GUI rendering.
- *
- * <p>The translucent sky layer is drawn after world composition, including
- * Oculus shader packs. It only passes the depth test at the far plane, where
- * no world geometry was drawn. The world grade also works with shader packs;
- * the HUD is rendered afterwards and keeps its own colors.</p>
+ * Grades the completed world before the HUD, after Oculus composition.
+ * AFTER_LEVEL is still inside the world pipeline and cannot safely receive
+ * these fullscreen framebuffer blend passes.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class BlowoutSkyHandler {
+    private static final ResourceLocation GRADE_SHADER_ID = new ResourceLocation(ExampleMod.MODID, "blowout_grade");
+    private static volatile ShaderInstance gradeShader;
+    private static final ResourceLocation SKY_SHADER_ID = new ResourceLocation(ExampleMod.MODID, "blowout_sky");
+    private static volatile ShaderInstance skyShader;
+
     private BlowoutSkyHandler() {
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            return;
+    @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class GradeShaderRegistration {
+        private GradeShaderRegistration() {
         }
+
+        @SubscribeEvent
+        public static void onRegisterShaders(RegisterShadersEvent event) {
+            gradeShader = null;
+            skyShader = null;
+            try {
+                event.registerShader(new ShaderInstance(event.getResourceProvider(), GRADE_SHADER_ID,
+                        DefaultVertexFormat.POSITION_COLOR), shader -> gradeShader = shader);
+                event.registerShader(new ShaderInstance(event.getResourceProvider(), SKY_SHADER_ID,
+                        DefaultVertexFormat.POSITION_COLOR), shader -> skyShader = shader);
+            } catch (IOException exception) {
+                ExampleMod.LOGGER.warn("Blowout world grade is unavailable; only fog and shake will render", exception);
+            }
+        }
+    }
+
+    /** Called after LevelRenderer returns, before the hand pass clears world depth. */
+    public static void renderCompletedWorld(float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         BlowoutClient.Snapshot snapshot = BlowoutClient.snapshot();
         if (mc.level == null || mc.player == null || !snapshot.active()
                 || !mc.level.dimension().equals(Level.OVERWORLD)
-                || event.getCamera().getFluidInCamera() != FogType.NONE) {
+                || mc.gameRenderer.getMainCamera().getFluidInCamera() != FogType.NONE) {
             return;
         }
-        float intensity = BlowoutClient.visualIntensity(event.getPartialTick());
-        if (intensity <= 0.01F) {
+        float intensity = BlowoutClient.visualIntensity(partialTick);
+        if (intensity + BlowoutOverlay.pulse(partialTick) <= 0.01F) {
+            return;
+        }
+        // A missing or broken grade shader must never fall back to a core
+        // draw inside the Oculus frame: that fallback is what whitewashed
+        // the frame with Hysteria. Skipping keeps fog, shake and sound.
+        ShaderInstance grade = gradeShader;
+        ShaderInstance sky = skyShader;
+        if (grade == null || sky == null) {
             return;
         }
 
-        float alpha = 0.78F * intensity;
+        float pulse = BlowoutOverlay.pulse(partialTick);
+        float alpha = Math.min(0.92F, 0.78F * intensity + 0.20F * pulse);
         int topAlpha = Math.round(alpha * 255.0F);
         int bottomAlpha = Math.round(alpha * 0.72F * 255.0F);
 
-        // Oculus suppresses foreign core-shader writes during world rendering.
-        // AFTER_LEVEL follows its final pass; the main target retains world depth.
-        // Run before late grass/anomaly passes so they can sample the tinted sky.
+        // World composition has returned; the main target retains world depth.
         int drawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int readFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
@@ -101,7 +127,7 @@ public final class BlowoutSkyHandler {
         RenderSystem.defaultBlendFunc();
         RenderSystem.colorMask(true, true, true, true);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        RenderSystem.setShader(() -> grade);
         PoseStack modelView = RenderSystem.getModelViewStack();
         modelView.pushPose();
         modelView.setIdentity();
@@ -115,9 +141,9 @@ public final class BlowoutSkyHandler {
             // Apply after Oculus's final composition so its lighting cannot overwrite it.
             RenderSystem.disableDepthTest();
             RenderSystem.blendFuncSeparate(GL11.GL_DST_COLOR, GL11.GL_ZERO, GL11.GL_ZERO, GL11.GL_ONE);
-            int red = Math.round(255.0F * BlowoutPresentation.lightMultiplier(intensity, 0));
-            int green = Math.round(255.0F * BlowoutPresentation.lightMultiplier(intensity, 1));
-            int blue = Math.round(255.0F * BlowoutPresentation.lightMultiplier(intensity, 2));
+            int red = Math.round(255.0F * BlowoutPresentation.lightMultiplier(Math.min(1.0F, intensity + pulse * 0.45F), 0));
+            int green = Math.round(255.0F * BlowoutPresentation.lightMultiplier(Math.min(1.0F, intensity + pulse * 0.45F), 1));
+            int blue = Math.round(255.0F * BlowoutPresentation.lightMultiplier(Math.min(1.0F, intensity + pulse * 0.45F), 2));
             builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             builder.vertex(pose, -1, 1, 1).color(red, green, blue, 255).endVertex();
             builder.vertex(pose, 1, 1, 1).color(red, green, blue, 255).endVertex();
@@ -126,7 +152,10 @@ public final class BlowoutSkyHandler {
             BufferUploader.drawWithShader(builder.end());
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_EQUAL);
-            RenderSystem.defaultBlendFunc();
+            // ShaderInstance.apply overrides blend state from the shader JSON.
+            // The sky needs its own alpha-blended instance; reusing the grade
+            // instance would multiply again (or replace the frame without a blend block).
+            RenderSystem.setShader(() -> sky);
             builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             vertex(builder, pose, -1.0F, 1.0F, topAlpha);
             vertex(builder, pose, 1.0F, 1.0F, topAlpha);

@@ -1,0 +1,12 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "model": "examplemod:models/item/artefacts/meduza.obj",
+  "textures": {
+    "layer0": "examplemod:models/artefacts/meduza",
+    "diffuse": "examplemod:models/artefacts/meduza",
+    "particle": "examplemod:models/artefacts/meduza"
+  }
+}

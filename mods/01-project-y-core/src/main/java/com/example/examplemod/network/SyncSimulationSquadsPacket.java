@@ -30,6 +30,7 @@ public record SyncSimulationSquadsPacket(String dimension, List<Squad> squads) {
             buffer.writeVarInt(Math.max(0, squad.members()));
             buffer.writeUtf(squad.denial(), 32);
             buffer.writeVarLong(squad.tick());
+            buffer.writeUtf(squad.denialDetail(), 192);
         }
     }
 
@@ -51,7 +52,8 @@ public record SyncSimulationSquadsPacket(String dimension, List<Squad> squads) {
                     Math.max(0, buffer.readVarInt()),
                     Math.max(0, buffer.readVarInt()),
                     buffer.readUtf(32),
-                    Math.max(0, buffer.readVarLong())));
+                    Math.max(0, buffer.readVarLong()),
+                    buffer.readUtf(192)));
         }
         return new SyncSimulationSquadsPacket(dimension, List.copyOf(squads));
     }
@@ -67,6 +69,11 @@ public record SyncSimulationSquadsPacket(String dimension, List<Squad> squads) {
     /** Flat view of a simulation group; presence and denial are enum names for loose coupling. */
     public record Squad(UUID id, String name, String presence, int generation, String behavior,
                         int waypoint, double x, double y, double z, int living, int members,
-                        String denial, long tick) {
+                        String denial, long tick, String denialDetail) {
+        public Squad(UUID id, String name, String presence, int generation, String behavior,
+                     int waypoint, double x, double y, double z, int living, int members,
+                     String denial, long tick) {
+            this(id, name, presence, generation, behavior, waypoint, x, y, z, living, members, denial, tick, "");
+        }
     }
 }

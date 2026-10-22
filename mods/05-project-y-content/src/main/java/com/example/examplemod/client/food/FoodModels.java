@@ -70,7 +70,8 @@ public final class FoodModels {
     @SubscribeEvent
     public static void bake(ModelEvent.ModifyBakingResult event) {
         for (FoodPresentation food : FoodPresentation.values()) {
-            ModelResourceLocation item = new ModelResourceLocation("minecraft", food.vanillaId, "inventory");
+            ModelResourceLocation item = new ModelResourceLocation(food.itemId.getNamespace(),
+                    food.itemId.getPath(), "inventory");
             BakedModel icon = event.getModels().get(item);
             BakedModel mesh = event.getModels().get(food.model(""));
             if (icon != null && mesh != null) event.getModels().put(item, new ContextModel(mesh, icon));

@@ -8,28 +8,17 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 /**
- * Client-side presentation catalog for PDA contacts and task cards.
+ * Client-side presentation catalog for PDA channels and task cards.
  *
- * <p>This is intentionally not gameplay state. Reputation, completion and
- * active objectives are read from the server-synchronised PDA snapshot.</p>
+ * <p>This is intentionally not gameplay state. Rating, reputation,
+ * completion and active objectives are read from the server-synchronised PDA
+ * snapshot; only stable ids, localization keys and channel emblems live here.</p>
  */
 final class ProjectYPdaPrototypeData {
-    static final List<Contact> CONTACTS = List.of(
-            new Contact(ProjectYPdaCatalog.TRADERS.get(0).id(), "pda.examplemod.contact.centa.name",
-                    "pda.examplemod.contact.centa.role", "pda.examplemod.contact.centa.status",
-                    ContactIcon.COIN),
-            new Contact(ProjectYPdaCatalog.TRADERS.get(1).id(), "pda.examplemod.contact.grinch.name",
-                    "pda.examplemod.contact.grinch.role", "pda.examplemod.contact.grinch.status",
-                    ContactIcon.CRATE),
-            new Contact(ProjectYPdaCatalog.TRADERS.get(2).id(), "pda.examplemod.contact.umnik.name",
-                    "pda.examplemod.contact.umnik.role", "pda.examplemod.contact.umnik.status",
-                    ContactIcon.BARS),
-            new Contact(ProjectYPdaCatalog.TRADERS.get(3).id(), "pda.examplemod.contact.skif.name",
-                    "pda.examplemod.contact.skif.role", "pda.examplemod.contact.skif.status",
-                    ContactIcon.COMPASS),
-            new Contact(ProjectYPdaCatalog.TRADERS.get(4).id(), "pda.examplemod.contact.voron.name",
-                    "pda.examplemod.contact.voron.role", "pda.examplemod.contact.voron.status",
-                    ContactIcon.BIRD));
+    /** The four grouping channels in catalog display order, with their own emblems. */
+    static final List<Contact> CONTACTS = ProjectYPdaCatalog.FACTIONS.stream()
+            .map(faction -> new Contact(faction, iconFor(faction.id())))
+            .toList();
 
     static final List<Task> TASKS = List.of(
             new Task(ProjectYPdaCatalog.TASKS.get(0).id(), "pda.examplemod.task.territory_check.title",
@@ -66,30 +55,38 @@ final class ProjectYPdaPrototypeData {
     private ProjectYPdaPrototypeData() {
     }
 
-    record Contact(String traderId, String nameKey, String roleKey, String statusKey, ContactIcon icon) {
-        int traderIndex() {
-            return ProjectYPdaCatalog.traderIndex(traderId);
+    /** Thematic emblem of one grouping channel; unknown channels fall back to the contact glyph. */
+    private static PdaGlyphs.Icon iconFor(String factionId) {
+        return switch (factionId) {
+            case "stalker_channel" -> PdaGlyphs.Icon.RADIO;
+            case "scientists" -> PdaGlyphs.Icon.CRYSTAL;
+            case "mercnet" -> PdaGlyphs.Icon.WEAPON;
+            case "trade_association" -> PdaGlyphs.Icon.COIN;
+            default -> PdaGlyphs.Icon.CONTACT;
+        };
+    }
+
+    /** One grouping channel presented on the Contacts tab. */
+    record Contact(ProjectYPdaCatalog.Faction faction, PdaGlyphs.Icon icon) {
+        String factionId() {
+            return faction.id();
+        }
+
+        int factionIndex() {
+            return ProjectYPdaCatalog.factionIndex(faction.id());
         }
 
         Component name() {
-            return Component.translatable(nameKey);
+            return Component.translatable(faction.nameKey());
         }
 
         Component role() {
-            return Component.translatable(roleKey);
+            return Component.translatable(faction.roleKey());
         }
 
         Component status() {
-            return Component.translatable(statusKey);
+            return Component.translatable(faction.statusKey());
         }
-    }
-
-    enum ContactIcon {
-        COIN,
-        CRATE,
-        BARS,
-        COMPASS,
-        BIRD
     }
 
     record Task(String id, String titleKey, String descriptionKey, String statusKey) {
@@ -105,9 +102,9 @@ final class ProjectYPdaPrototypeData {
             return Component.translatable(statusKey);
         }
 
-        int traderIndex() {
+        int factionIndex() {
             ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(id);
-            return task == null ? -1 : task.traderIndex();
+            return task == null ? -1 : task.factionIndex();
         }
 
         ProjectYPdaCatalog.Type type() {
@@ -115,9 +112,9 @@ final class ProjectYPdaPrototypeData {
             return task == null ? null : task.type();
         }
 
-        int reputationReward() {
+        int ratingReward() {
             ProjectYPdaCatalog.Task task = ProjectYPdaCatalog.task(id);
-            return task == null ? 0 : task.reputationReward();
+            return task == null ? 0 : task.ratingReward();
         }
 
         int moneyReward() {

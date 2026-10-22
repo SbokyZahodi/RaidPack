@@ -3,6 +3,9 @@ package com.example.examplemod.ai.awareness;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.RaidSquadDirector;
 import com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter;
+import com.example.examplemod.ai.compat.tacznpcs.NpcCombatGoals;
+import com.example.examplemod.simulation.api.Faction;
+import com.example.examplemod.simulation.api.FactionMembership;
 import com.example.examplemod.ai.mutant.MutantEntity;
 import com.tacz.guns.api.event.common.GunFireEvent;
 import com.tacz.guns.api.event.server.AmmoHitBlockEvent;
@@ -133,6 +136,8 @@ public final class CombatAwareness {
     public static void onNpcHurt(LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Mob victim) || victim.level().isClientSide) return;
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
+        if (victim instanceof AutoGunOperator operator && isRaidNpc(operator))
+            NpcCombatGoals.noticeThreat(operator, attacker, ThreatSelectionRules.Signal.DIRECT_HIT);
         broadcast(attacker, victim.position(), HURT_RADIUS, victim);
     }
 
@@ -147,14 +152,20 @@ public final class CombatAwareness {
         if (blowoutHold) {
             return;
         }
-        ServerLevel current = level;
-        if (current == null || current != threat.level() || current.isClientSide || !threat.isAlive()) return;
+        if (!(threat.level() instanceof ServerLevel current) || !threat.isAlive()) return;
         UUID threatId = threat.getUUID();
-        UUID contextGroup = context != null ? groupOf(context) : null;
-        hear(current.getEntitiesOfClass(AutoGunOperator.class, box(noise, radius), CombatAwareness::isRaidNpc),
-                threat, threatId, noise, contextGroup, current.getGameTime());
-        hear(current.getEntitiesOfClass(MutantEntity.class, box(noise, radius), CombatAwareness::isSimulationMutant),
-                threat, threatId, noise, contextGroup, current.getGameTime());
+        if (current == level) {
+            hear(current.getEntitiesOfClass(AutoGunOperator.class, box(noise, radius), CombatAwareness::isRaidNpc),
+                    threat, threatId, noise, context, current.getGameTime());
+        }
+        // Mutants own their memory and navigation, including egg/quest creatures.
+        // Never enqueue them in the NPC flinch/search controller as a second mover.
+        for (MutantEntity mutant : current.getEntitiesOfClass(MutantEntity.class, box(noise, radius),
+                mob -> mob.isAlive() && !mob.isNoAi())) {
+            if (mutant == threat || mutant.distanceToSqr(noise) > radius * radius) continue;
+            if (!com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(mutant, threat)) continue;
+            mutant.noticeThreat(threat, ThreatSelectionRules.Signal.GUNSHOT);
+        }
         while (pending.size() > MAX_PENDING) {
             Iterator<UUID> oldest = pending.keySet().iterator();
             oldest.next();
@@ -163,11 +174,22 @@ public final class CombatAwareness {
     }
 
     private static void hear(Iterable<? extends Mob> listeners, LivingEntity threat, UUID threatId,
-                             Vec3 noise, UUID contextGroup, long now) {
+                             Vec3 noise, Mob context, long now) {
         for (Mob npc : listeners) {
             if (npc == threat || !npc.isAlive()) continue;
-            if (npc.getTarget() != null) continue;
             if (!com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) continue;
+            boolean squadmate = alliedVictim(npc, context);
+            // A wounded ally identifies the attacker even when this listener cannot
+            // see them. Existing targets are reassessed rather than blanket-skipped.
+            if (npc instanceof AutoGunOperator operator) {
+                NpcCombatGoals.noticeThreat(operator, threat, context == npc ? ThreatSelectionRules.Signal.DIRECT_HIT
+                        : squadmate ? ThreatSelectionRules.Signal.ALLY_HIT : ThreatSelectionRules.Signal.GUNSHOT);
+            }
+            if (npc.getTarget() != null && npc.getTarget().isAlive()) {
+                pending.remove(npc.getUUID());
+                investigating.remove(npc.getUUID());
+                continue;
+            }
             Investigation running = investigating.get(npc.getUUID());
             if (running != null) {
                 // Automatic fire must keep the search alive without cancelling
@@ -185,8 +207,6 @@ public final class CombatAwareness {
                 continue;
             }
             flinch(npc, noise);
-            UUID npcGroup = groupOf(npc);
-            boolean squadmate = contextGroup != null && contextGroup.equals(npcGroup);
             int delay = AwarenessTiming.movementDelayTicks(Math.sqrt(npc.distanceToSqr(noise)),
                     squadmate, RANDOM.nextInt(64));
             pending.put(npc.getUUID(), new Alert(npc.getUUID(), threatId, noise, now + delay));
@@ -200,10 +220,6 @@ public final class CombatAwareness {
         }
     }
 
-    private static boolean isSimulationMutant(MutantEntity mutant) {
-        return mutant.isAlive() && mutant.getTags().contains(TaczSimulationAdapter.TAG);
-    }
-
     private static boolean isRaidNpc(AutoGunOperator npc) {
         return npc.isAlive() && (npc.getTags().contains(TaczSimulationAdapter.TAG)
                 || RaidSquadDirector.usesCorpseLoot(npc));
@@ -211,6 +227,14 @@ public final class CombatAwareness {
 
     private static UUID groupOf(Mob npc) {
         return TaczSimulationAdapter.identity(npc).map(identity -> identity.group()).orElse(null);
+    }
+
+    private static boolean alliedVictim(Mob npc, Mob victim) {
+        if (victim == null) return false;
+        UUID group = groupOf(npc);
+        if (group != null && group.equals(groupOf(victim))) return true;
+        Faction faction = FactionMembership.of(npc);
+        return victim instanceof AutoGunOperator && faction != Faction.NONE && faction == FactionMembership.of(victim);
     }
 
     private static LivingEntity threatOf(ServerLevel current, UUID threatId) {
@@ -260,8 +284,9 @@ public final class CombatAwareness {
         if (npc.getLastHurtByMob() != null && npc.tickCount - npc.getLastHurtByMobTimestamp() < 200) return;
         if (!com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) return;
         double followRange = npc.getAttributeValue(Attributes.FOLLOW_RANGE);
-        if (npc.distanceTo(threat) <= followRange && npc.getSensing().hasLineOfSight(threat)) {
-            npc.setTarget(threat);
+        if (npc.distanceTo(threat) <= followRange && CombatPerception.visible(npc, threat)) {
+            if (npc instanceof AutoGunOperator operator)
+                NpcCombatGoals.noticeThreat(operator, threat, ThreatSelectionRules.Signal.GUNSHOT);
             return;
         }
         investigating.put(npc.getUUID(), new Investigation(alert.noise(),

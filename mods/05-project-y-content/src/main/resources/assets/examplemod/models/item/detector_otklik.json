@@ -1,0 +1,11 @@
+{
+  "parent": "examplemod:item/detector_pisklya_body",
+  "overrides": [
+    {
+      "predicate": {
+        "examplemod:detector_contact": 1
+      },
+      "model": "examplemod:item/detector_pisklya_contact"
+    }
+  ]
+}

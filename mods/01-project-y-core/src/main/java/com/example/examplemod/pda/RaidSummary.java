@@ -4,24 +4,29 @@ import java.util.List;
 
 /** Immutable presentation snapshot of a settled raid, never a source of rewards. */
 public record RaidSummary(Outcome outcome, String reason, int questMoney, int cashMoney,
-                          int remainingTasks, List<Task> tasks, List<Reputation> reputation) {
+                          int remainingTasks, List<Task> tasks, int ratingBefore, int ratingAfter) {
     public RaidSummary {
         tasks = List.copyOf(tasks);
-        reputation = List.copyOf(reputation);
+        ratingBefore = RatingProgression.clamp(ratingBefore);
+        ratingAfter = RatingProgression.clamp(ratingAfter);
     }
 
     public long totalMoney() {
         return (long) questMoney + cashMoney;
     }
 
-    public int totalReputation() {
-        return reputation.stream().mapToInt(Reputation::delta).sum();
+    public int totalRating() {
+        return ratingAfter - ratingBefore;
     }
 
     public enum Outcome { EXTRACTED, FAILED, ABORTED }
 
-    public record Task(String titleKey, String traderId, int reputationDelta, int moneyDelta,
-                       List<Item> items) {
+    /**
+     * One completed quest: its title, the issuing faction channel and the
+     * rewards actually granted (rating, faction reputation, money, items).
+     */
+    public record Task(String titleKey, String factionId, int reputationDelta, int ratingDelta,
+                       int moneyDelta, List<Item> items) {
         public Task {
             items = List.copyOf(items);
         }
@@ -31,6 +36,4 @@ public record RaidSummary(Outcome outcome, String reason, int questMoney, int ca
     public record Item(String catalogId, int count) {
     }
 
-    public record Reputation(String traderId, int delta) {
-    }
 }

@@ -1,7 +1,12 @@
 package com.example.examplemod.anomalies;
 
+import com.example.examplemod.armor.ArmorStats;
+import com.example.examplemod.infection.InfectionChannel;
+import com.example.examplemod.infection.InfectionDose;
 import com.example.examplemod.infection.InfectionLevels;
+import com.example.examplemod.infection.InfectionTier;
 import com.example.examplemod.infection.InfectionType;
+import com.example.examplemod.content.LegacyArmorBalance;
 import com.example.examplemod.region.ZoneRegion;
 import net.minecraft.core.BlockPos;
 
@@ -9,6 +14,9 @@ import java.util.List;
 
 /** Framework-free regression check for the anomaly contamination balance. */
 public final class AnomalyInfectionTest {
+    /** Suit ladder used by the per-channel exposure budget checks. */
+    private static final String[] LADDER = {"kyrtka", "ao3", "seva"};
+
     private AnomalyInfectionTest() {
     }
 
@@ -17,7 +25,7 @@ public final class AnomalyInfectionTest {
             if (type.infectionType() == null) {
                 throw new AssertionError(type.id() + " has no infection channel");
             }
-            if (type.infectionPerTick() < 1 || type.infectionPerTick() > 2) {
+            if (type.infectionPerTick() < 3 || type.infectionPerTick() > 5) {
                 throw new AssertionError(type.id() + " has an out-of-range rate: "
                         + type.infectionPerTick());
             }
@@ -30,22 +38,8 @@ public final class AnomalyInfectionTest {
                 || AnomalyType.LIGHTER.infectionType() != InfectionType.THERMAL) {
             throw new AssertionError("steam and lighter must contaminate thermal");
         }
-        if (InfectionLevels.MAX_VALUE != 1000
-                || InfectionLevels.damageFor(249) != 0.0F
-                || InfectionLevels.damageFor(250) != 0.5F
-                || InfectionLevels.damageFor(500) != 1.0F
-                || InfectionLevels.damageFor(750) != 2.0F
-                || InfectionLevels.damageFor(900) != 4.0F) {
-            throw new AssertionError("infection scale broke");
-        }
-        InfectionLevels decay = new InfectionLevels(1000, 1000, 1000, 1000)
-                .passiveDecay(true, 4);
-        if (!decay.equals(new InfectionLevels(996, 1000, 996, 996))) {
-            throw new AssertionError("passive decay broke: " + decay);
-        }
-        if (new InfectionLevels(1000, 1000, 0, 0).damagePerPulse() != 6.0F) {
-            throw new AssertionError("infection damage cap broke");
-        }
+        checkTierLadder();
+        checkDoseMerge();
         if (AnomalyType.resolve("anomaly_kissel", "anything") != AnomalyType.KISSEL
                 || AnomalyType.resolve("anomaly_steam", "anything") != AnomalyType.STEAM) {
             throw new AssertionError("anomaly type resolution broke");
@@ -69,5 +63,91 @@ public final class AnomalyInfectionTest {
         }
         System.out.println("Anomaly infection table: "
                 + AnomalyType.values().length + " types carry contamination.");
+    }
+
+    /**
+     * Tier 1 fields hurt a rookie within seconds, but every suit level at or
+     * above the tier shows exactly zero dose. Stricter tiers reopen the leak
+     * for suits that only reach lower levels; below the threshold the old
+     * strict "better suit, smaller dose" ladder still holds.
+     */
+    private static void checkTierLadder() {
+        for (AnomalyType anomaly : AnomalyType.values()) {
+            // Three seconds in a strong tier-1 field must still hurt a rookie.
+            if (anomaly.infectionPerTick() == 5
+                    && doseAfter(anomaly, "kyrtka", 60, InfectionTier.DEFAULT)
+                    < InfectionLevels.DAMAGE_THRESHOLD) {
+                throw new AssertionError(anomaly.id() + ": short-entry budget is wrong");
+            }
+            for (InfectionTier tier : InfectionTier.values()) {
+                checkLadder(anomaly, tier);
+            }
+        }
+        // AO-2 has bio level 1, AO-3 reaches level 2. SEVA's bio and radiation
+        // levels 3 seal tier 3 but leak in tier 4, while its thermal level 2
+        // leaks in tier 3. Thresholds, not raw fractions, gate the dose.
+        if (doseAfter(AnomalyType.KISSEL, "ao2", 200, InfectionTier.DEFAULT) != 0
+                || doseAfter(AnomalyType.KISSEL, "ao2", 200, InfectionTier.TIER_2) == 0
+                || doseAfter(AnomalyType.KISSEL, "ao3", 200, InfectionTier.TIER_2) != 0
+                || doseAfter(AnomalyType.STEAM, "seva", 200, InfectionTier.TIER_3) == 0
+                || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.TIER_3) != 0
+                || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.TIER_4) == 0
+                || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.DEFAULT) != 0) {
+            throw new AssertionError("tier thresholds must gate protection levels");
+        }
+    }
+
+    /** Neutralized suits must be immune; below-threshold suits stay ordered. */
+    private static void checkLadder(AnomalyType anomaly, InfectionTier tier) {
+        int previous = Integer.MAX_VALUE;
+        for (String suit : LADDER) {
+            ArmorStats stats = LegacyArmorBalance.definition(suit).stats();
+            int dose = doseAfter(anomaly, suit, 200, tier);
+            boolean neutralized = stats.neutralizes(anomaly.infectionType(), tier);
+            if (neutralized && dose != 0) {
+                throw new AssertionError(anomaly.id() + "/" + suit + " at " + tier
+                        + ": a sealed suit must show no dose");
+            }
+            if (!neutralized && dose == 0) {
+                throw new AssertionError(anomaly.id() + "/" + suit + " at " + tier
+                        + ": an unsealed suit must leak");
+            }
+            if (!neutralized) {
+                if (previous != Integer.MAX_VALUE && previous <= dose) {
+                    throw new AssertionError(anomaly.id() + " at " + tier
+                            + ": suit progression broke after " + suit);
+                }
+                previous = dose;
+            }
+        }
+    }
+
+    /** Overlapping same-channel sources keep the strongest pressure and tier. */
+    private static void checkDoseMerge() {
+        InfectionDose weak = InfectionDose.of(3);
+        InfectionDose strong = InfectionDose.of(5);
+        InfectionDose strict = new InfectionDose(5, InfectionTier.TIER_3);
+        if (!strong.merge(strict).equals(strict)
+                || !strong.merge(weak).equals(strong)
+                || !weak.merge(strong).equals(strong)) {
+            throw new AssertionError("dose merge must keep the dominant pressure");
+        }
+        if (InfectionDose.of(5).merge(null) == null
+                || InfectionTier.max(InfectionTier.TIER_2, null) != InfectionTier.TIER_2
+                || InfectionTier.max(InfectionTier.TIER_2, InfectionTier.TIER_3) != InfectionTier.TIER_3) {
+            throw new AssertionError("tier merge helpers broke");
+        }
+    }
+
+    private static int doseAfter(AnomalyType anomaly, String suit, int ticks, InfectionTier tier) {
+        ArmorStats stats = LegacyArmorBalance.definition(suit).stats();
+        InfectionType channel = anomaly.infectionType();
+        float multiplier = 1.0F - stats.infectionProtection(channel);
+        int rate = stats.neutralizes(channel, tier) ? 0 : anomaly.infectionPerTick();
+        InfectionChannel state = new InfectionChannel(0, 0);
+        for (int tick = 4; tick <= ticks; tick += 4) {
+            state = state.advance(channel, rate, multiplier, 4, tick);
+        }
+        return state.level();
     }
 }

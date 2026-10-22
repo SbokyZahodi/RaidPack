@@ -44,9 +44,8 @@ public final class AnomalyClientStore {
                 derivedList.add(new AnomalyInstance(region, type));
                 continue;
             }
-            type = AnomalyZoneSpawner.zoneAnomalyType(region.type());
-            if (type != null) {
-                exposureList.add(new AnomalyInstance(region, type));
+            for (AnomalyType zoneType : AnomalyZoneSpawner.zoneAnomalyTypes(region.type())) {
+                exposureList.add(new AnomalyInstance(region, zoneType));
             }
         }
         derived = List.copyOf(derivedList);

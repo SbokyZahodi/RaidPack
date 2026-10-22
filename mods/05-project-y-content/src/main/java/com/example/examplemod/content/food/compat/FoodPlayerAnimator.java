@@ -47,7 +47,8 @@ public final class FoodPlayerAnimator {
             ModifierLayer<IAnimation> layer = layer(player);
             if (layer == null) continue;
             FoodPresentation food = player.isUsingItem() ? FoodPresentation.of(player.getUseItem()) : null;
-            if (food == null || (player == mc.player && mc.options.getCameraType().isFirstPerson())) {
+            // Keep the timeline alive across camera changes; FPM's hand policy hides its duplicate arms.
+            if (food == null) {
                 if (layer.isActive() && FADING.add(player)) layer.replaceAnimationWithFade(
                         AbstractFadeModifier.standardFadeIn(5, Ease.INOUTSINE), null);
                 continue;
@@ -83,27 +84,22 @@ public final class FoodPlayerAnimator {
         KeyframeAnimation.StateCollection holding = right ? builder.rightArm : builder.leftArm;
         KeyframeAnimation.StateCollection helping = right ? builder.leftArm : builder.rightArm;
         holding.pitch.setEnabled(true);
+        holding.yaw.setEnabled(true);
         holding.roll.setEnabled(true);
         if (support && (food == FoodPresentation.STEW || food == FoodPresentation.ENERGY)) {
             helping.pitch.setEnabled(true);
             helping.roll.setEnabled(true);
         }
-        float side = right ? 1 : -1;
-        for (int tick = 0; tick <= food.ticks; tick += 2) {
-            float t = tick / (float) food.ticks;
-            float rise = FoodUseMotion.smooth(tick / 8F) * (1 - FoodUseMotion.finish(t));
-            float mouth = food == FoodPresentation.ENERGY
-                    ? FoodUseMotion.window(t, .32F, .45F, .76F, .87F) : FoodUseMotion.mouth(t);
-            float lift = food == FoodPresentation.STEW && support ? 0 : mouth * .7F;
-            holding.pitch.addKeyFrame(tick, (-1.0F - lift) * rise, Ease.INOUTSINE);
-            holding.roll.addKeyFrame(tick, side * .12F * rise, Ease.INOUTSINE);
-            if (support && food == FoodPresentation.STEW) {
-                helping.pitch.addKeyFrame(tick, (-.9F - mouth * .8F) * rise, Ease.INOUTSINE);
-                helping.roll.addKeyFrame(tick, -side * .30F * rise, Ease.INOUTSINE);
-            } else if (support && food == FoodPresentation.ENERGY) {
-                float reach = FoodUseMotion.window(t, .07F, .14F, .24F, .35F);
-                helping.pitch.addKeyFrame(tick, -1.3F * reach, Ease.INOUTSINE);
-                helping.roll.addKeyFrame(tick, -side * .32F * reach, Ease.INOUTSINE);
+        // Authored smooth curves are sampled once per tick. Re-easing every tiny segment
+        // would stop the arm at each generated key instead of following the continuous motion.
+        for (int tick = 0; tick <= food.ticks; tick++) {
+            var body = FoodUseMotion.body(food.motion, tick, food.ticks, right, support);
+            holding.pitch.addKeyFrame(tick, body.holding().pitch(), Ease.LINEAR);
+            holding.yaw.addKeyFrame(tick, body.holding().yaw(), Ease.LINEAR);
+            holding.roll.addKeyFrame(tick, body.holding().roll(), Ease.LINEAR);
+            if (support && (food == FoodPresentation.STEW || food == FoodPresentation.ENERGY)) {
+                helping.pitch.addKeyFrame(tick, body.helping().pitch(), Ease.LINEAR);
+                helping.roll.addKeyFrame(tick, body.helping().roll(), Ease.LINEAR);
             }
         }
         return builder.build();

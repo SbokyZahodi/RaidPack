@@ -2,6 +2,15 @@ package com.example.examplemod.trade;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.inventory.ProjectYCurrency;
+import com.example.examplemod.inventory.ProjectYBackpackInventory;
+import com.example.examplemod.inventory.ProjectYInventoryMenu;
+import com.example.examplemod.inventory.ProjectYPickupRelay;
+import com.example.examplemod.inventory.ProjectYInventoryLayout;
+import com.example.examplemod.inventory.ProjectYWeaponLoadout;
+import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.SyncInventoryGridLayoutPacket;
+import net.minecraft.server.level.ServerPlayer;
+import java.util.Map;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,14 +23,14 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server-authoritative sell menu of the fence. Slots 0-35 mirror the
- * vanilla player inventory; slots 36-44 form the sell staging area, where
+ * Server-authoritative sell menu of the fence. Player slots mirror the
+ * combined backpack; the next nine slots form the sell staging area, where
  * {@code mayPlace} only accepts items listed in {@link ProjectYFenceCatalog}.
  * The screen owns the responsive layout and maps clicks back to these menu
  * slot ids through the vanilla container-click machinery.
  */
 public final class ProjectYFenceMenu extends AbstractContainerMenu {
-    public static final int PLAYER_SLOT_COUNT = 36;
+    public static final int PLAYER_SLOT_COUNT = ProjectYBackpackInventory.SLOT_COUNT;
     public static final int SELL_SLOT_COUNT = 9;
     public static final int SELL_SLOT_START = PLAYER_SLOT_COUNT;
     /** The buyer must stay within 8 blocks of the fence, squared. */
@@ -31,33 +40,41 @@ public final class ProjectYFenceMenu extends AbstractContainerMenu {
     private final SimpleContainer sellContainer;
     private final Vec3 fencePosition;
     private int clientRoubles;
+    private int activeInventorySlot;
+    private Map<Integer, ProjectYInventoryLayout.Placement> layout;
 
     public ProjectYFenceMenu(int containerId, Inventory playerInventory) {
-        this(containerId, playerInventory, new SimpleContainer(SELL_SLOT_COUNT), null);
+        this(containerId, playerInventory, new SimpleContainer(SELL_SLOT_COUNT),
+                new FenceData(null, Map.of(), -1));
     }
 
     public ProjectYFenceMenu(int containerId, Inventory playerInventory, FriendlyByteBuf data) {
         this(containerId, playerInventory, new SimpleContainer(SELL_SLOT_COUNT),
-                readFencePosition(data));
+                readFenceData(data));
     }
 
     public static ProjectYFenceMenu server(int containerId, Inventory playerInventory,
                                            Vec3 fencePosition) {
         return new ProjectYFenceMenu(containerId, playerInventory,
-                new SimpleContainer(SELL_SLOT_COUNT), fencePosition);
+                new SimpleContainer(SELL_SLOT_COUNT), new FenceData(fencePosition,
+                        ProjectYInventoryLayout.loadFor(playerInventory.player),
+                        ProjectYWeaponLoadout.loadFor(playerInventory.player).getActiveInventorySlot()));
     }
 
     private ProjectYFenceMenu(int containerId, Inventory playerInventory,
-                              SimpleContainer sellContainer, Vec3 fencePosition) {
+                              SimpleContainer sellContainer, FenceData data) {
         super(ExampleMod.FENCE_MENU.get(), containerId);
         this.playerInventory = playerInventory;
         this.sellContainer = sellContainer;
-        this.fencePosition = fencePosition;
+        this.fencePosition = data.position();
+        this.layout = Map.copyOf(data.layout());
+        this.activeInventorySlot = data.activeInventorySlot();
 
         // Positions are intentionally neutral. ProjectYFenceScreen owns the
         // responsive layout and maps clicks back to these menu slot ids.
         for (int slot = 0; slot < PLAYER_SLOT_COUNT; slot++) {
-            addSlot(new Slot(playerInventory, slot, 0, 0));
+            addSlot(new ProjectYInventoryMenu.BackpackSlot(
+                    ProjectYBackpackInventory.of(playerInventory.player), slot));
         }
         for (int slot = 0; slot < SELL_SLOT_COUNT; slot++) {
             addSlot(new SellSlot(sellContainer, slot));
@@ -78,6 +95,32 @@ public final class ProjectYFenceMenu extends AbstractContainerMenu {
                 ProjectYFenceMenu.this.clientRoubles = value;
             }
         });
+        addDataSlot(new DataSlot() {
+            @Override public int get() {
+                return playerInventory.player.level().isClientSide ? activeInventorySlot + 1
+                        : ProjectYWeaponLoadout.loadFor(playerInventory.player).getActiveInventorySlot() + 1;
+            }
+            @Override public void set(int value) { activeInventorySlot = value - 1; }
+        });
+    }
+
+    public Map<Integer, ProjectYInventoryLayout.Placement> getLayout() { return layout; }
+    public void applyLayout(Map<Integer, ProjectYInventoryLayout.Placement> updated) { layout = Map.copyOf(updated); }
+    public int getActiveInventorySlot() { return activeInventorySlot; }
+
+    @Override
+    public void broadcastChanges() {
+        boolean changed = false;
+        if (playerInventory.player instanceof ServerPlayer player) {
+            var updated = ProjectYInventoryLayout.loadFor(player);
+            changed = !layout.equals(updated);
+            applyLayout(updated);
+            activeInventorySlot = ProjectYWeaponLoadout.loadFor(player).getActiveInventorySlot();
+        }
+        super.broadcastChanges();
+        if (changed && playerInventory.player instanceof ServerPlayer player) {
+            ModNetworking.sendToPlayer(player, new SyncInventoryGridLayoutPacket(containerId, layout));
+        }
     }
 
     /** Last rouble balance pushed to this menu (client display value). */
@@ -158,17 +201,25 @@ public final class ProjectYFenceMenu extends AbstractContainerMenu {
         if (!player.level().isClientSide) {
             // Closing without selling hands the staged loot back instead of
             // silently pocketing it.
-            clearContainer(player, sellContainer);
+            for (int slot = 0; slot < SELL_SLOT_COUNT; slot++) {
+                ItemStack remainder = ProjectYPickupRelay.addBackpackFirst(
+                        player.getInventory(), sellContainer.removeItemNoUpdate(slot));
+                if (!remainder.isEmpty()) player.drop(remainder, false);
+            }
         }
         super.removed(player);
     }
 
-    private static Vec3 readFencePosition(FriendlyByteBuf data) {
+    private static FenceData readFenceData(FriendlyByteBuf data) {
         if (!data.isReadable()) {
-            return null;
+            return new FenceData(null, Map.of(), -1);
         }
-        return new Vec3(data.readDouble(), data.readDouble(), data.readDouble());
+        Vec3 position = new Vec3(data.readDouble(), data.readDouble(), data.readDouble());
+        return new FenceData(position, ProjectYInventoryLayout.read(data), data.readVarInt() - 1);
     }
+
+    private record FenceData(Vec3 position, Map<Integer, ProjectYInventoryLayout.Placement> layout,
+                             int activeInventorySlot) {}
 
     private static final class SellSlot extends Slot {
         private SellSlot(Container container, int index) {

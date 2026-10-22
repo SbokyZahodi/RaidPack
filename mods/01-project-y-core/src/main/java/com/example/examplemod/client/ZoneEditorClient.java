@@ -47,8 +47,8 @@ public final class ZoneEditorClient {
     }
 
     @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
-    public static final class ForgeEvents {
-        private ForgeEvents() {
+    public static final class ZoneEditorEvents {
+        private ZoneEditorEvents() {
         }
 
         @SubscribeEvent

@@ -2,6 +2,7 @@
 
 uniform vec4 ColorModulator;
 uniform float FlowTime;
+uniform float NightBrightness;
 in vec4 vertexColor;
 in vec2 flowCoord;
 out vec4 fragColor;
@@ -28,5 +29,5 @@ void main() {
     float edge = 1.0 - smoothstep(0.22, 1.0, radial);
     float vapor = exp(-radial * 1.7) * edge * (0.40 + n * 0.60);
     vec4 tint = vertexColor * ColorModulator;
-    fragColor = vec4(tint.rgb * (0.88 + n * 0.12), tint.a * vapor);
+    fragColor = vec4(tint.rgb * NightBrightness * (0.88 + n * 0.12), tint.a * vapor);
 }

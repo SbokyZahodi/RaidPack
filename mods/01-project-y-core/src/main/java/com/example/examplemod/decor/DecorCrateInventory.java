@@ -12,10 +12,19 @@ import net.minecraftforge.items.ItemStackHandler;
 public class DecorCrateInventory implements Container
 {
     private final ItemStackHandler handler;
+    private final Runnable markDirty;
+    private final java.util.function.BooleanSupplier valid;
 
-    public DecorCrateInventory(ItemStackHandler handler)
+    public DecorCrateInventory(ItemStackHandler handler, Runnable markDirty)
+    {
+        this(handler, markDirty, () -> true);
+    }
+
+    public DecorCrateInventory(ItemStackHandler handler, Runnable markDirty, java.util.function.BooleanSupplier valid)
     {
         this.handler = handler;
+        this.markDirty = markDirty;
+        this.valid = valid;
     }
 
     @Override
@@ -64,13 +73,15 @@ public class DecorCrateInventory implements Container
     @Override
     public void setChanged()
     {
-        // ItemStackHandler already marks the storage dirty in onContentsChanged.
+        // Menu transfers can grow/shrink the existing ItemStack in place;
+        // those mutations never call ItemStackHandler.onContentsChanged.
+        markDirty.run();
     }
 
     @Override
     public boolean stillValid(Player player)
     {
-        return true;
+        return valid.getAsBoolean();
     }
 
     @Override

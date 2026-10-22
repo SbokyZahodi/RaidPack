@@ -1,12 +1,6 @@
 {
-  "loader": "forge:obj",
   "parent": "minecraft:item/generated",
-  "flip_v": true,
-  "automatic_culling": false,
-  "model": "examplemod:models/item/artefacts/lomot_masa.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/lomot_masa",
-    "diffuse": "examplemod:models/artefacts/lomot_masa",
-    "particle": "examplemod:models/artefacts/lomot_masa"
+    "layer0": "examplemod:item/artefact/lomot_masa"
   }
 }

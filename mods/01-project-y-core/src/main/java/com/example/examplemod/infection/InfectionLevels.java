@@ -3,10 +3,8 @@ package com.example.examplemod.infection;
 /** Immutable 0-1000 snapshot of all player contamination channels. */
 public record InfectionLevels(int bio, int thermal, int radiation, int psi) {
     public static final int MAX_VALUE = 1000;
-    /** Passive clearance for bio/radiation/psi, measured in units per tick. */
-    public static final int PASSIVE_DECAY_PER_TICK = 1;
-    /** Thermal contamination burns off quickly once no thermal field is nearby. */
-    public static final int THERMAL_DECAY_PER_TICK = 8;
+    public static final int DAMAGE_THRESHOLD = 200;
+    public static final int CRITICAL_THRESHOLD = 650;
 
     public InfectionLevels {
         bio = clamp(bio);
@@ -53,42 +51,76 @@ public record InfectionLevels(int bio, int thermal, int radiation, int psi) {
         };
     }
 
-    /** Clears contamination during an elapsed server interval. */
-    public InfectionLevels passiveDecay(boolean thermalField, int elapsedTicks) {
-        if (elapsedTicks <= 0) {
-            return this;
-        }
-        int normal = PASSIVE_DECAY_PER_TICK * elapsedTicks;
-        int thermalLoss = thermalField ? 0 : THERMAL_DECAY_PER_TICK * elapsedTicks;
-        return new InfectionLevels(
-                sub(bio, normal),
-                sub(thermal, thermalLoss),
-                sub(radiation, normal),
-                sub(psi, normal));
+    /** Replaces one channel without touching the others. */
+    public InfectionLevels with(InfectionType type, int value) {
+        return switch (type) {
+            case BIO -> new InfectionLevels(value, thermal, radiation, psi);
+            case THERMAL -> new InfectionLevels(bio, value, radiation, psi);
+            case RADIATION -> new InfectionLevels(bio, thermal, value, psi);
+            case PSI -> new InfectionLevels(bio, thermal, radiation, value);
+        };
     }
 
-    /** Damage dealt by one contamination pulse; four steps keep it readable. */
+    /**
+     * Units cleared during an unexposed interval ending at the given server tick.
+     * Counting crossed tick boundaries preserves recovery across short scans:
+     * bio/psi lose 10/s, radiation 5/s, thermal 100/s, regardless of scan size.
+     */
+    public static int clearanceFor(InfectionType type, int elapsedTicks, long endTick) {
+        if (elapsedTicks <= 0) {
+            return 0;
+        }
+        int period = switch (type) {
+            case BIO, PSI -> 2;
+            case RADIATION -> 4;
+            case THERMAL -> 1;
+        };
+        long units = Math.floorDiv(endTick, period)
+                - Math.floorDiv(endTick - elapsedTicks, period);
+        return (int) Math.min(MAX_VALUE, type == InfectionType.THERMAL ? units * 5L : units);
+    }
+
+    /** Damage rate at the reference maximum of 20 HP, after the dose is inside the body. */
     public static float damageFor(int value) {
-        if (value < 250) {
+        if (value < DAMAGE_THRESHOLD) {
             return 0.0F;
         }
-        if (value < 500) {
+        if (value < 400) {
             return 0.5F;
         }
-        if (value < 750) {
-            return 1.0F;
+        if (value < CRITICAL_THRESHOLD) {
+            return 1.25F;
         }
-        if (value < 900) {
-            return 2.0F;
+        if (value < 850) {
+            return 2.5F;
         }
         return 4.0F;
     }
 
-    /** Combined damage per pulse, capped so four channels cannot one-shot a player. */
+    /** Combined reference damage per second, capped at 30% max HP per second. */
     public float damagePerPulse() {
         return Math.min(6.0F,
                 damageFor(bio) + damageFor(thermal)
                         + damageFor(radiation) + damageFor(psi));
+    }
+
+    /** Fractional health loss at 20 TPS; independent of the anomaly scan cadence. */
+    public float damagePerTick(float maxHealth) {
+        return Math.max(0.0F, maxHealth) * damagePerPulse() / 400.0F;
+    }
+
+    public int symptomSeverity() {
+        return Math.max(Math.max(bio, thermal), Math.max(radiation, psi));
+    }
+
+    /** Randomised by the caller; even critical illness leaves room between vocals. */
+    public int symptomIntervalTicks() {
+        int severity = symptomSeverity();
+        if (severity < DAMAGE_THRESHOLD) return 0;
+        if (severity < 400) return 280;
+        if (severity < CRITICAL_THRESHOLD) return 180;
+        if (severity < 850) return 120;
+        return 80;
     }
 
     private static int sub(int current, int amount) {

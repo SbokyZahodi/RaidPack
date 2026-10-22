@@ -16,7 +16,8 @@ foreach ($filePatch in $preset.PSObject.Properties) {
         continue
     }
     # JourneyMap writes JSON with a // comment header. Merge only presentation keys;
-    # retain active preset, map zoom, mapping/radar permissions and every other setting.
+    # retain the active profile, map zoom, mapping/radar permissions and every other setting.
+    # The minimap itself is disabled: the field HUD keeps only status effects top-right.
     $original = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8
     $config = ($original -replace '(?m)^\s*//[^\r\n]*', '') | ConvertFrom-Json
     if ($config.configVersion -ne '6.0.4') {

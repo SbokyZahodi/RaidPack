@@ -12,10 +12,10 @@
 | [MM] Modern Mayhem / `mm` | `1.20.1-2.0.0` | современная военная экипировка, ПНВ/NVG, COTI и анимации; полная совместимость с TaCZ | installed, client & server; requires Curios API and GeckoLib |
 | Curios API / `curios` | `5.14.1+1.20.1` | слоты экипировки для ПНВ Modern Mayhem | installed, dependency |
 | GeckoLib / `geckolib` | `4.8.4` | библиотека анимаций Modern Mayhem | installed, dependency |
-| Ragdollified / `ragdollified` | `1.0.3-RELEASE` | регдолл игрока с камерой смерти, следующей за головой тела; физические регдоллы прочих мобов; `tacznpcs:npc` и собственные мутанты исключены, потому что Project Y создаёт свои лутаемые тела | installed, client & server; required for player ragdoll/death camera, optional for Project Y NPC corpses; Minecraft 1.20.1, Forge 47.4.0+ |
+| Ragdollified / `ragdollified` | `1.1.1-hotfix-RELEASE` | регдолл игрока с камерой смерти, следующей за головой тела; физические регдоллы прочих мобов; `tacznpcs:npc` и собственные мутанты исключены, потому что Project Y создаёт свои лутаемые тела; 1.1.1-hotfix не роняет воркер физики при исчерпании бюджета тел Jolt (32768) — в 1.0.3 `ran out of bodies` отключал регдоллы до перезагрузки мира | installed, client & server; required for player ragdoll/death camera, optional for Project Y NPC corpses; Minecraft 1.20.1, Forge 47.4.0+ |
 | First-person Model | `2.7.2-mc1.20.1` | отображение тела и рук в первом лице, анимации движения | installed, client |
 | Not Enough Animations | `1.12.4-mc1.20.1` | анимационный слой для First-person Model | installed, client dependency |
-| TaCZ First Person Compat | сторонний jar не нужен | адаптация First-person Model к моделям оружия TaCZ; сторонний jar `tacz-firstperson-compat-forge-1.20.1-1.1.4.jar` не установлен — его миксины не проходили загрузку (`missing an @Mixin annotation`). Мост Project Y Core (`compat/firstperson`) через публичный `LogicHandler.addAutoVanillaHandsItem` сохраняет тело и ноги FPM, отдаёт рендер оружия и рук TaCZ и подавляет дублирующиеся руки/оружие тела, включая dynamic hands при взгляде вниз. Предметы оружия восстанавливаются в списке каждый клиентский тик после перезагрузки настроек FPM; тело не отключается через `ActivationHandler` или auto-disable | replaced by Project Y Core bridge |
+| TaCZ First Person Compat | сторонний jar не нужен | адаптация First-person Model к моделям оружия TaCZ; сторонний jar `tacz-firstperson-compat-forge-1.20.1-1.1.4.jar` не установлен — его миксины не проходили загрузку (`missing an @Mixin annotation`). Мост Project Y Core (`compat/firstperson`) через публичный `LogicHandler.addAutoVanillaHandsItem` сохраняет тело и ноги FPM, отдаёт рендер оружия и рук TaCZ и подавляет дублирующиеся руки/оружие тела, включая dynamic hands при взгляде вниз. Предметы оружия восстанавливаются в списке каждый клиентский тик после перезагрузки настроек FPM; тело не отключается через `ActivationHandler` или auto-disable. Слои позы тела TaCZ (`lower`, `loop_upper`, `once_upper`, `rotation`) маскируются только в проходе FPM через модификатор PlayerAnimator: тело и ноги остаются в обычной позе, боковые руки скрываются. Анимации самого оружия и вид от третьего лица сохраняются | replaced by Project Y Core bridge |
 | playerAnimator | `1.0.2-rc1+1.20-forge` | опциональная библиотека анимаций, доступная для TaCZ | installed, optional |
 | Entity Model Features (EMF) | `3.3.2-forge-1.20.1` | движок моделей и анимаций для Fresh Moves | installed, client dependency |
 | Entity Texture Features (ETF) | `7.2.1-forge-1.20.1` | обязательная зависимость EMF/Fresh Moves | installed, client dependency |
@@ -31,6 +31,9 @@
 | ModernFix / `modernfix` | `5.27.85+mc1.20.1` | оптимизация внутренних механизмов Minecraft/Forge, загрузки ресурсов и расхода памяти | installed, optional, client & server; Minecraft 1.20.1, Forge; стандартные настройки, отдельный Java-адаптер не нужен; игровая совместимость требует проверки |
 | FerriteCore / `ferritecore` | `6.0.1` | сокращение расхода памяти на состояния блоков и связанные структуры Minecraft | installed, optional, client & server; Minecraft 1.20.1, Forge; стандартные настройки, отдельный Java-адаптер не нужен; игровая совместимость требует проверки |
 | Oculus | `1.8.0` | shader pipeline для визуала Зоны | installed, client; required for atmosphere profile |
+| Super Resolution / `super_resolution` | `0.9.2-alpha.2+opengl` | DLSS/FSR/XeSS-апскейлинг и интерфейс генерации кадров | removed from active mods; заменён на ForgeGGTU 13 октября 2026; JAR сохранён вне mods для отката, см. `super-resolution.json` |
+| ForgeGGTU / `resolutionscaler` | `1.1.0+mc1.20.1` | генерация кадров и временной апскейлинг для Oculus | removed from active mods; пользователь сообщил, что работает плохо; заменён на FrameGen 14 октября 2026; JAR и конфиг сохранены для отката, см. `ggtu.json` |
+| FrameGen / `framegen` | `1.3` | генерация кадров через перепроекцию изображения и глубины | removed; пользователь сообщил, что тоже работает плохо, и запросил удаление 14 октября 2026; см. `framegen.json` |
 | AmbientSounds / `ambientsounds` | `6.3.8` | ветер, шелест листвы и погодное окружение; тихий профиль Project Y через ресурс-пак | installed, client; requires CreativeCore; no custom Java adapter |
 | CreativeCore / `creativecore` | `2.12.40` | обязательная библиотека AmbientSounds (минимум `2.12.36`) | installed, dependency; no custom adapter |
 | Sound Physics Remastered / `sound_physics_remastered` | `forge-1.20.1-1.5.1` (alpha) | эхо помещений и приглушение за стенами; сигналы Гейгера, уведомления и музыка исключены из обработки | installed, client; no custom Java adapter; TaCZ audio requires in-game verification |
@@ -38,10 +41,8 @@
 | Cloth Config API / `cloth-config` | `11.1.136+forge` | библиотека конфигураций; зависимость Camera Overhaul | installed, dependency |
 | TCT Flashlight / `flashlight` | `5.0` | фонарь, налобный фонарь и динамический свет; тёмные помещения Зоны | installed, client & server; requires TCT Core; игровая совместимость требует проверки |
 | TCT Core / `tctcore` | `2.2` (jar помечен автором как `2.3`) | библиотека TCT Flashlight | installed, dependency |
-| Open Lights / `openlights` | `1.8.3` | рендер оружейного фонаря: мягкий конус, ореол, объёмный луч и тени; отдельные ручные и стационарные фонари библиотеки | installed, required, client & server; Minecraft 1.20.1 / Forge 47.4.10+; совместимость с Hysteria требует проверки |
-| TACZ Open Lights / `taczopenlights` | `1.1.2` | привязка света к анимированной модели нашего `examplemod:weapon_flashlight`, первое/третье лицо и сетевой переключатель | installed, required, client & server; требует Open Lights и TaCZ 1.1.8; только наш обвес разрешён конфигом, штатные лазеры исключены |
 | Falling Leaves / `fallingleaves` | `1.20.1-2.1.2` | падающая листва у деревьев; лёгкий атмосферный слой | installed, client |
-| Particle Rain / `particlerain` | `v4.0.1+1.20.1-forge` | плотный дождь, капли и погодные частицы | installed, client; совместимость с Oculus требует проверки |
+| Particle Rain / `particlerain` | `v4.0.1+1.20.1-forge` | плотный дождь, капли и погодные частицы | removed from active mods; отключён по запросу пользователя 14 октября 2026; jar сохранён с суффиксом `.disabled` для отката, настройки больше не синхронизируются |
 | Spark / `spark` | `1.10.53-forge` | профайлер FPS и тиков сервера для диагностики модпака | installed, diagnostics, client & server |
 | ImmediatelyFast / `immediatelyfast` | `1.2.4+1.20.1` | батчинг рендера GUI, текста и сущностей | not installed, fix pending; крашит запуск: `IrisCompat` не находит `net.coderbot.iris.vertices.ImmediateState` против Oculus `1.8.0`; jar отключён |
 
@@ -55,6 +56,11 @@ SHA-512 сверены, версии, URL и контрольные суммы �
 Jar Camera Overhaul переименован при установке: в оригинальном имени
 `CameraOverhaul-v2.1.2-forge+mc[1.20-1.20.5].jar` квадратные скобки ломают
 скачивание через PowerShell, Forge имя jar не анализирует.
+
+14 октября 2026 Particle Rain убран из активной сборки по запросу пользователя:
+`particlerain-4.0.1+1.20.1-forge.jar` переименован в `.jar.disabled`.
+Его эффекты дождя и стекающих капель отключены со следующего запуска игры;
+настройки Particle Rain исключены из синхронизации атмосферного профиля.
 
 Первый игровой запуск 9 октября 2026 15:33 упал с кодом -1: ImmediatelyFast
 1.2.4 при создании окна принудительно инициализирует Iris-совместимость,
@@ -71,12 +77,13 @@ Jar Camera Overhaul переименован при установке: в ор�
 не выполнялось — проверьте изменения внутри игры. Перезапуск — через проектный
 ярлык, мир — `STALCRAFT Zone`:
 
-1. Проверить загрузку модпака без крашей (в первую очередь Camera Overhaul и
-   Particle Rain рядом с Modern UI и Oculus).
+1. Проверить загрузку модпака без крашей (в первую очередь Camera Overhaul
+   рядом с Modern UI и Oculus).
 2. Ночь или тёмное помещение: фонарь TCT Flashlight — конус света, налобный
    фонарь, динамический свет.
 3. Выстрелы TaCZ, приземления и спринт — тряска камеры Camera Overhaul.
-4. Дождь — частицы Particle Rain и их совместимость с Oculus / Zone Lite.
+4. Дождь — отсутствие дополнительных частиц Particle Rain и стекающих капель
+   с поверхностей после перезапуска игры.
 5. Деревья — падающая листва Falling Leaves.
 6. Профилировка `/spark profiler start` и `stop` для замера FPS/тиков и
    поиска узких мест.
@@ -85,9 +92,10 @@ Jar Camera Overhaul переименован при установке: в ор�
 `CameraOverhaul-v2.1.2-forge-1.20.1.jar`,
 `cloth-config-11.1.136-forge.jar`, `flashlight-5.0-forge-1.20.1.jar`,
 `tctcore-2.3-forge-1.20.1.jar`, `fallingleaves-1.20.1-2.1.2.jar`,
-`particlerain-4.0.1+1.20.1-forge.jar`, `spark-1.10.53-forge.jar`, добавив
-к имени `.disabled`; `ImmediatelyFast-1.2.4+1.20.1.jar` уже отключён
-суффиксом `.disabled` после краша запуска. После отката обновить статусы
+`spark-1.10.53-forge.jar`, добавив к имени `.disabled`;
+`particlerain-4.0.1+1.20.1-forge.jar` уже отключён по запросу пользователя,
+а `ImmediatelyFast-1.2.4+1.20.1.jar` — после краша запуска.
+После отката обновить статусы
 в этой таблице.
 
 ## Оптимизация движка
@@ -121,6 +129,52 @@ Modrinth CDN; контрольные суммы сверены, содержим
 добавив к каждому имени `.disabled`. Это отключает оба мода без удаления
 их файлов; для повторного включения убрать суффикс. После отката обновить
 статус в этом каталоге. Временные файлы скачивания удалены.
+
+## Результат пробных установок генерации кадров
+
+14 октября 2026 FrameGen удалён по запросу пользователя: он сообщил,
+что этот мод тоже работает плохо. В активном `minecraft/mods` нет
+FrameGen, GGTU или Super Resolution. Настройки Oculus/Hysteria сохранены;
+`config/framegen-client.toml` оставлен как пользовательская конфигурация
+и без мода не применяется. Метаданные обновлены в [framegen.json](framegen.json).
+Игровое тестирование агентом не выполнялось; оценки работы модов получены
+от пользователя. Приведённые ниже сведения относятся к завершённой установке.
+
+14 октября 2026 по запросу пользователя GGTU заменён на FrameGen `1.3`
+для Forge `1.20.1`: пользователь сообщил, что GGTU работает плохо.
+Прежний JAR убран из `mods`, конфиг `resolutionscaler.json` убран из активной
+папки конфигурации; оба сохранены в резервной папке. История установок и пути
+отката — [ggtu.json](ggtu.json) и [super-resolution.json](super-resolution.json).
+
+FrameGen скачан с официального CDN CurseForge, file ID `8940742`.
+Все записи JAR проверены на чтение, байткод соответствует Java 17,
+метаданные требуют только Forge `47+` и Minecraft `[1.20.1,1.20.2)`.
+SHA-512 вычислена для скачанного файла и сверена с установленной копией;
+эталонная контрольная сумма от CurseForge не получена. URL, хеш, версия
+и резервная папка — [framegen.json](framegen.json).
+
+Настройки самого FrameGen оставлены стандартными: генерация включена,
+один дополнительный кадр на реальный (примерно ×2), счётчик включён,
+кэширование HUD выключено, режим шейдеров `EXPERIMENTAL`.
+`config/framegen-client.toml` создаётся Forge при первом запуске.
+Настройки Oculus, Hysteria и Forge сохранены без изменений; на момент
+установки Hysteria выбран, но `enableShaders=false`. Не включать шейдеры
+автоматически при синхронизации этого профиля.
+
+Ручной тест: запуск только через `Project Y - TaCZ.lnk`, мир `STALCRAFT Zone`.
+F9 переключает генерацию, F10 открывает настройки FrameGen; проверить
+конфликт назначений в управлении. Начать с ×2 и сравнить плавность камеры,
+прицелы/перезарядку TaCZ, инвентарь/ПДА Modern UI, JourneyMap, фонари,
+аномалии и движение NPC. Затем отдельно проверить с включённым Hysteria.
+Генерируемые кадры оценивать по счётчику FrameGen, а не только F3.
+Метод не восстанавливает независимое движение сущностей и частиц;
+возможны артефакты на вновь открывающихся участках изображения.
+Игровое тестирование не выполнялось.
+
+Отключение при закрытой игре: добавить `.disabled` к имени
+`minecraft/mods/framegen-1.3-forge-1.20.1.jar`. Возврат GGTU требует также
+восстановить его JAR и `config/resolutionscaler.json` из резервной папки.
+После отката обновить каталог; одновременно оба мода не включать.
 
 ## Ресурс-паки
 
@@ -156,13 +210,12 @@ Hysteria Shaders `1.2.1` поставляется с профилем `project-y
 
 ### Оружейное освещение
 
-Оружейный фонарь Nightstick переведён на Open Lights. Версии, официальные
-URL и SHA-512 — [weapon-lighting.json](weapon-lighting.json); установка,
-профиль, миграция клавиши N и игровые проверки —
+Оружейный Nightstick использует собственный серверный фонарь Project Y и
+штатное освещение Minecraft; сторонние Open Lights и TACZ Open Lights удалены.
+`_dev/tools/configure-weapon-flashlight.ps1` удаляет старые jar/конфиги и
+возвращает клавишу N собственному фонарю после успешной сборки.
+Штатный TCT Flashlight сохраняет отдельные предметы. Устройство и проверки —
 [weapon-flashlight.md](../../docs/workflow/weapon-flashlight.md).
-Новые jar устанавливает `_dev/tools/install-weapon-lighting.ps1` при закрытой
-игре; `_dev/build-mod.bat` вызывает его перед сборкой. Штатный TCT Flashlight
-сохраняет свои отдельные предметы. Собственный voxel-рендер Project Y удалён.
 
 ### TaCZ gun packs
 

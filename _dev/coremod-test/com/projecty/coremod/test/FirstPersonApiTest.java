@@ -20,12 +20,21 @@ public final class FirstPersonApiTest {
             ClassNode logic = read(fpm, "dev/tr7zw/firstperson/LogicHandler.class");
             require(hasMethod(logic, "addAutoVanillaHandsItem", "(Lnet/minecraft/world/item/Item;)V", Opcodes.ACC_PUBLIC),
                     "LogicHandler.addAutoVanillaHandsItem(Item)");
+            require(hasField(core, "isRenderingPlayer", "Z", Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC),
+                    "FirstPersonModelCore.isRenderingPlayer");
+            ClassNode partBase = read(fpm, "dev/tr7zw/firstperson/versionless/mixinbase/ModelPartBase.class");
+            require(hasMethod(partBase, "setHidden", "()V", Opcodes.ACC_PUBLIC), "ModelPartBase.setHidden()");
+            require(hasMethod(partBase, "showAgain", "()V", Opcodes.ACC_PUBLIC), "ModelPartBase.showAgain()");
+            require(hasMethod(partBase, "isHidden", "()Z", Opcodes.ACC_PUBLIC), "ModelPartBase.isHidden()");
+            ClassNode modelPartMixin = read(fpm, "dev/tr7zw/firstperson/mixins/ModelPartMixin.class");
+            require(modelPartMixin.interfaces.contains("dev/tr7zw/firstperson/versionless/mixinbase/ModelPartBase"),
+                    "ModelPartMixin must give body model parts the hide/show API");
             ClassNode gun = read(tacz, "com/tacz/guns/api/item/IGun.class");
             require(hasMethod(gun, "getIGunOrNull", "(Lnet/minecraft/world/item/ItemStack;)Lcom/tacz/guns/api/item/IGun;",
                             Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC),
                     "IGun.getIGunOrNull(ItemStack)");
         }
-        System.out.println("First-person Model bridge API passed: FPM auto-vanilla-hands surface and TaCZ IGun lookup present in installed jars (no Minecraft started).");
+        System.out.println("First-person Model bridge API passed: FPM auto-vanilla-hands surface, body-arm hide API, body render flag and TaCZ IGun lookup present in installed jars (no Minecraft started).");
     }
 
     private static ClassNode read(ZipFile jar, String path) throws Exception {

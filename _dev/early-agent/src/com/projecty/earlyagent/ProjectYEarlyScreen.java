@@ -28,7 +28,7 @@ import static org.lwjgl.opengl.GL32C.*;
 
 /**
  * Bytecode template transplanted into RenderElement, never loaded by the agent.
- * The backdrop includes the static branding; the smooth live text is rasterized
+ * The backdrop is text-free; the smooth loading text is rasterized
  * offscreen with Java2D (no native UI window). No Minecraft/Modern UI is loaded.
  */
 final class ProjectYEarlyScreen {
@@ -37,30 +37,10 @@ final class ProjectYEarlyScreen {
     private static int projectYPanelTexture;
     private static String projectYPanelLabel;
     private static int projectYPanelPercent;
-    private static String projectYPanelQuote;
-    private static String[] projectYReports;
     private static ByteBuffer projectYPixels;
+    private static long projectYAnimationStart;
 
     private ProjectYEarlyScreen() {}
-
-    /** Field gossip from previous raids, rotated slowly on the loader panel. */
-    private static String[] projectYReportList() {
-        if (projectYReports == null) {
-            projectYReports = new String[] {
-                    "Идёшь по лесу — тишина. Плохая тишина.",
-                    "Аномалия не прощает. Она просто есть.",
-                    "Гейгер молчит — радуйся. Пока молчит.",
-                    "Выброс пройдёт. Лишь бы успел под крышу.",
-                    "Артефакт нашёл? Запомни, где поднял.",
-                    "Слышать ворон — ничего не слышать.",
-                    "Небо свои цвета перепутало.",
-                    "Не иди в туман без мотки и верёвки.",
-                    "Коты ночью поют. Это не коты.",
-                    "Уйдёшь без рёбра — считай, повезло."
-            };
-        }
-        return projectYReports;
-    }
 
     private static void projectYRender(SimpleFont font, SimpleBufferBuilder buffer,
             DisplayContext context, int frame) {
@@ -70,64 +50,94 @@ final class ProjectYEarlyScreen {
             projectYTexture(buffer, context, projectYBackdropTexture,
                     0, 0, context.width(), context.height(), alpha);
         } else {
-            // A missing/corrupt art resource leaves a readable, branded loader.
+            // A missing/corrupt art resource leaves a readable loading indicator.
             projectYBeginShapes(buffer, context);
             projectYQuad(buffer, 0, 0, context.width(), context.height(), context.scale(),
                     projectYColour(0x080D0E, alpha));
             buffer.draw();
-            projectYText(font, buffer, context, "PROJECT Y", context.width() * 0.074F,
-                    context.height() * 0.38F, 2.2F, projectYColour(0xF4F0E7, alpha));
-            projectYText(font, buffer, context, "EXTRACTION / SURVIVAL", context.width() * 0.074F,
-                    context.height() * 0.46F, 0.7F, projectYColour(0xE7B675, alpha));
+
         }
 
         List<ProgressMeter> meters = StartupNotificationManager.getCurrentProgress();
-        String label = "Инициализация загрузчика";
+        String label = "ЗАГРУЗКА";
         float progress = -1;
         if (!meters.isEmpty()) {
             ProgressMeter meter = meters.get(0);
-            label = meter.label() == null ? meter.name() : meter.label().getText();
             if (meter.steps() > 0 && Float.isFinite(meter.progress())) {
                 progress = Math.max(0, Math.min(1, meter.progress()));
             }
         }
         int percent = progress < 0 ? -1 : Math.round(progress * 100);
-        String quote = projectYReportList()[(int) ((System.currentTimeMillis() / 9000L)
-                % projectYReportList().length)];
         if (projectYPanelTexture == 0 || percent != projectYPanelPercent
-                || !java.util.Objects.equals(label, projectYPanelLabel)
-                || !java.util.Objects.equals(quote, projectYPanelQuote)) {
-            projectYUpdatePanel(label, percent, quote);
+                || !java.util.Objects.equals(label, projectYPanelLabel)) {
+            projectYUpdatePanel(label, percent);
         }
-        float left = context.width() * 0.074F;
-        float width = context.width() * 0.426F;
-        float top = context.height() * 0.586F;
+        float unit = Math.min(context.width() / 960F, context.height() / 540F);
+        float cx = 120 * unit;
+        float cy = context.height() - 100 * unit;
+        float radius = 52 * unit;
+        if (projectYAnimationStart == 0) projectYAnimationStart = System.nanoTime();
+        double seconds = (System.nanoTime() - projectYAnimationStart) / 1_000_000_000.0;
+        double turn = Math.PI * 2;
+        int scale = Math.max(1, context.scale());
+        // One triangle batch: circular glass, track, live arc, then rotating trefoil.
+        // Geometry is sampled by Forge's supersampled framebuffer; no per-frame textures.
+        context.elementShader().updateTextureUniform(0);
+        context.elementShader().updateRenderTypeUniform(ElementShader.RenderType.BAR);
+        buffer.begin(SimpleBufferBuilder.Format.POS_TEX_COLOR, SimpleBufferBuilder.Mode.TRIANGLES);
+        projectYArc(buffer, cx, cy, 0, radius, 0, turn, scale,
+                projectYColour(0x101518, alpha * 9 / 10));
+        projectYArc(buffer, cx, cy, radius - 5 * unit, radius, 0, turn, scale,
+                projectYColour(0x49504D, alpha));
+        double start = progress < 0 ? seconds * 1.5 : 0;
+        double sweep = progress < 0 ? turn * 0.24 : turn * progress;
+        if (sweep > 0) {
+            projectYArc(buffer, cx, cy, radius - 5 * unit, radius,
+                    start, sweep, scale, projectYColour(0xFFAF32, alpha));
+        }
+        double rotation = (seconds % 6) / 6 * turn;
+        for (int blade = 0; blade < 3; blade++) {
+            projectYArc(buffer, cx, cy, 12 * unit, 34 * unit,
+                    rotation + blade * turn / 3, turn / 6, scale,
+                    projectYColour(0xFFAF32, alpha));
+        }
+        projectYArc(buffer, cx, cy, 0, 6 * unit, 0, turn, scale,
+                projectYColour(0xFFAF32, alpha));
+        buffer.draw();
+        float left = cx + radius + 24 * unit;
+        float top = cy - 32 * unit;
         if (projectYPanelTexture > 0) {
             projectYTexture(buffer, context, projectYPanelTexture, left, top,
-                    width, width * 220 / 1440, alpha);
+                    180 * unit, 64 * unit, alpha);
         } else {
-            projectYText(font, buffer, context, "LOADING THE ZONE", left, top + 12,
-                    0.7F, projectYColour(0xF4F0E7, alpha));
+            projectYText(font, buffer, context, "LOADING", left, cy,
+                    0.7F * unit, projectYColour(0xF0EEE6, alpha));
         }
+    }
 
-        projectYBeginShapes(buffer, context);
-        int scale = Math.max(1, context.scale());
-        float barTop = top + context.height() * 0.055F;
-        float barHeight = context.height() * 0.0045F;
-        projectYQuad(buffer, left, barTop, left + width, barTop + barHeight, scale,
-                projectYColour(0x49504D, alpha));
-        float start = progress < 0 ? (1 + (float) Math.sin(frame * 0.045F)) * 0.38F : 0;
-        float end = progress < 0 ? start + 0.24F : progress;
-        if (end > start) {
-            projectYQuad(buffer, left + width * start, barTop,
-                    left + width * end, barTop + barHeight, scale,
-                    projectYColour(0xE7B675, alpha));
-            // A restrained warm edge underneath the moving fill.
-            projectYQuad(buffer, left + width * start, barTop + barHeight,
-                    left + width * end, barTop + barHeight + 1, scale,
-                    projectYColour(0xE7B675, alpha / 5));
+    /** Clockwise annular sector, starting at twelve o'clock (angles in radians). */
+    private static void projectYArc(SimpleBufferBuilder buffer, float cx, float cy,
+            float inner, float outer, double start, double sweep, int scale, int colour) {
+        int segments = Math.max(1, (int) Math.ceil(sweep / (Math.PI * 2) * 192));
+        for (int index = 0; index < segments; index++) {
+            double a = start + sweep * index / segments - Math.PI / 2;
+            double b = start + sweep * (index + 1) / segments - Math.PI / 2;
+            float ax = (float) Math.cos(a), ay = (float) Math.sin(a);
+            float bx = (float) Math.cos(b), by = (float) Math.sin(b);
+            projectYVertex(buffer, cx + inner * ax, cy + inner * ay, scale, colour);
+            projectYVertex(buffer, cx + outer * ax, cy + outer * ay, scale, colour);
+            projectYVertex(buffer, cx + outer * bx, cy + outer * by, scale, colour);
+            if (inner > 0) {
+                projectYVertex(buffer, cx + inner * ax, cy + inner * ay, scale, colour);
+                projectYVertex(buffer, cx + outer * bx, cy + outer * by, scale, colour);
+                projectYVertex(buffer, cx + inner * bx, cy + inner * by, scale, colour);
+            }
         }
-        buffer.draw();
+    }
+
+    private static void projectYVertex(SimpleBufferBuilder buffer, float x, float y,
+            int scale, int colour) {
+        buffer.pos(x * scale, y * scale).tex(0, 0).colour(colour).endVertex();
     }
 
     private static void projectYLoadBackdrop() {
@@ -147,43 +157,24 @@ final class ProjectYEarlyScreen {
         }
     }
 
-    private static void projectYUpdatePanel(String label, int percent, String quote) {
+    private static void projectYUpdatePanel(String label, int percent) {
         try {
-            BufferedImage panel = new BufferedImage(1440, 220, BufferedImage.TYPE_INT_ARGB);
+            BufferedImage panel = new BufferedImage(720, 256, BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = panel.createGraphics();
             try {
                 graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-                graphics.setColor(new Color(0xE7B675));
-                graphics.fillPolygon(new int[] {19, 36, 19, 2}, new int[] {5, 22, 39, 22}, 4);
-                graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 32));
-                graphics.setColor(new Color(0xF4F0E7));
-                projectYSpacedText(graphics, "ПОДГОТОВКА ЗОНЫ", 82, 38, 6);
+                graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 58));
+                graphics.setColor(new Color(0xF0EEE6));
+                projectYSpacedText(graphics, label, 0, 88, 1);
                 if (percent >= 0) {
-                    graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 50));
-                    graphics.setColor(new Color(0xE7B675));
+                    graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 96));
+                    graphics.setColor(new Color(0xFFAF32));
                     String text = percent + "%";
-                    graphics.drawString(text, 1440 - graphics.getFontMetrics().stringWidth(text), 44);
+                    graphics.drawString(text, 0, 202);
                 }
-                // Field report from the ones who went and came back.
-                graphics.setFont(new Font(Font.SANS_SERIF, Font.ITALIC, 30));
-                graphics.setColor(new Color(0x8E968F));
-                String flake = quote == null || quote.isBlank()
-                        ? "Зона умеет ждать." : "«" + quote + "»";
-                graphics.drawString(flake, 84, 132);
-                graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 31));
-                graphics.setColor(new Color(0xAEB9B5));
-                FontMetrics metrics = graphics.getFontMetrics();
-                String text = label == null || label.isBlank() ? "Загрузка ресурсов" : label;
-                text = text.replace('\n', ' ').replace('\r', ' ');
-                if (metrics.stringWidth(text) > 1420) {
-                    while (!text.isEmpty() && metrics.stringWidth(text + "…") > 1420) {
-                        text = text.substring(0, text.length() - 1);
-                    }
-                    text += "…";
-                }
-                graphics.drawString(text, 0, 184);
+
             } finally {
                 graphics.dispose();
             }
@@ -305,6 +296,7 @@ final class ProjectYEarlyScreen {
         projectYPanelTexture = 0;
         projectYPixels = null;
         projectYPanelLabel = null;
+        projectYAnimationStart = 0;
     }
 
     /** Pure sizing rule, copied into DisplayWindow as well as the renderer template. */

@@ -1,0 +1,9 @@
+{
+  "gui_light": "side",
+  "textures": {"shell":"examplemod:item/med_cocktail_shell","grip":"examplemod:item/med_cocktail_grip","needle":"examplemod:item/med_cocktail_needle","chamber":"examplemod:item/med_cocktail_chamber","label":"examplemod:item/med_cocktail_label","particle":"examplemod:item/med_cocktail_shell"},
+  "elements": [
+    {"name":"plunger","from":[12.6,7.6,7.6],"to":[15.1,8.4,8.4],"faces":{"down":{"texture":"#needle","uv":[0,0,16,16]},"up":{"texture":"#needle","uv":[0,0,16,16]},"north":{"texture":"#needle","uv":[0,0,16,16]},"south":{"texture":"#needle","uv":[0,0,16,16]},"west":{"texture":"#needle","uv":[0,0,16,16]},"east":{"texture":"#needle","uv":[0,0,16,16]}}},
+    {"name":"thumb_pad","from":[15.1,6.65,6.65],"to":[15.7,9.35,9.35],"faces":{"down":{"texture":"#shell","uv":[0,0,16,16]},"up":{"texture":"#shell","uv":[0,0,16,16]},"north":{"texture":"#shell","uv":[0,0,16,16]},"south":{"texture":"#shell","uv":[0,0,16,16]},"west":{"texture":"#shell","uv":[0,0,16,16]},"east":{"texture":"#shell","uv":[0,0,16,16]}}},
+    {"name":"thumb_grip","from":[15.7,6.85,6.85],"to":[16,9.15,9.15],"faces":{"down":{"texture":"#grip","uv":[0,0,16,16]},"up":{"texture":"#grip","uv":[0,0,16,16]},"north":{"texture":"#grip","uv":[0,0,16,16]},"south":{"texture":"#grip","uv":[0,0,16,16]},"west":{"texture":"#grip","uv":[0,0,16,16]},"east":{"texture":"#grip","uv":[0,0,16,16]}}}
+  ]
+}

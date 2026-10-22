@@ -1,0 +1,5 @@
+Use case: stylized-concept. Asset type: realistic survival-game inventory loot icon, square PNG with genuine transparent background. Primary request: one small battered Soviet-style gun oil tin with a short narrow capped nozzle, a recognisable weapon-maintenance supply. Dark olive painted metal, worn cream paper label with a simple dark oil-drop symbol, subtle rust and scratches, no readable text, no brand. Three-quarter view, centered, full object visible with 8 percent padding, strong compact silhouette readable at 128x128 pixels. Muted realistic hand-painted 3D item-render style, soft light from upper left, crisp edges, moderate detail like a worn vintage lighter inventory icon. No scene, no floor, no cast shadow outside the object, no other objects, no border or watermark. Transparent background must be actual alpha, not checkerboard.
+
+Generated with the built-in image_gen tool. Source: gun-oil-source.png.
+Runtime icon: 128x128 RGBA, downscaled with bicubic sampling.
+The item keeps examplemod:brass_door_handle for saved-stack compatibility.

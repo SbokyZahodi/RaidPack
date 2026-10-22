@@ -129,7 +129,7 @@ public final class ZoneCommands {
                 String type = normalize(String.valueOf(object.get("type").getAsString()));
                 String dimension = object.has("dimensionId")
                         ? object.get("dimensionId").getAsString() : "minecraft:overworld";
-                if (!ID_PATTERN.matcher(id).matches() || !ID_PATTERN.matcher(type).matches()) {
+                if (!ID_PATTERN.matcher(id).matches() || !ZoneRegion.isValidType(type)) {
                     throw new IllegalArgumentException("invalid id or type");
                 }
                 switch (kind) {
@@ -329,9 +329,9 @@ public final class ZoneCommands {
         String id = normalize(StringArgumentType.getString(context, "id"));
         String type = normalize(StringArgumentType.getString(context, "type"));
 
-        if (!ID_PATTERN.matcher(id).matches() || !ID_PATTERN.matcher(type).matches()) {
+        if (!ID_PATTERN.matcher(id).matches() || !ZoneRegion.isValidType(type)) {
             context.getSource().sendFailure(Component.literal(
-                    "ID и type должны содержать 1–32 символа: a-z, 0-9, _ или -"));
+                    "ID: 1–32, type: 1–128 символов; a-z, 0-9, _ или -"));
             return 0;
         }
 

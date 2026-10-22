@@ -2,6 +2,7 @@
 
 uniform vec4 ColorModulator;
 uniform float FlowTime;
+uniform float NightBrightness;
 in vec4 vertexColor;
 in vec2 flowCoord;
 out vec4 fragColor;
@@ -39,5 +40,5 @@ void main() {
     vec3 color = soot + ember * mix(vec3(0.55, 0.075, 0.01),
                                      vec3(1.0, 0.43, 0.07), heat);
     float opacity = edge * (0.38 + ember * 0.5) * vertexColor.a;
-    fragColor = vec4(color, opacity) * ColorModulator;
+    fragColor = vec4(color * NightBrightness, opacity) * ColorModulator;
 }

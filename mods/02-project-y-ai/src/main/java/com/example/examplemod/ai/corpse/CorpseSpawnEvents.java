@@ -5,6 +5,8 @@ import com.example.examplemod.ai.NpcLootTable;
 import com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.example.examplemod.ai.mutant.MutantContent;
 import com.example.examplemod.ai.mutant.MutantEntity;
+import com.example.examplemod.simulation.api.Faction;
+import com.example.examplemod.simulation.api.FactionMembership;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -39,21 +41,6 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = com.example.examplemod.ExampleMod.MODID,
         bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CorpseSpawnEvents {
-    /** Rolled once on the server when an NPC becomes a lootable body. */
-    private static final List<String> NPC_NICKNAMES = List.of(
-            "Шрам", "Хмурый", "Кедр", "Седой", "Ворон", "Бродяга", "Леший", "Барс",
-            "Клык", "Туман", "Сыч", "Гриф", "Филин", "Крот", "Лис", "Волк",
-            "Дым", "Пепел", "Уголь", "Кремень", "Камень", "Гранит", "Скала", "Шершень",
-            "Овод", "Шмель", "Жук", "Ёж", "Уж", "Бобр", "Рысь", "Медведь",
-            "Тихий", "Молчун", "Угрюмый", "Шустрый", "Лютый", "Рваный", "Косой", "Рыжий",
-            "Борода", "Усатый", "Лысый", "Долговязый", "Хромой", "Щербатый", "Чумазый", "Пыльный",
-            "Сухарь", "Хруст", "Скрип", "Шорох", "Шёпот", "Эхо", "Гром", "Буран",
-            "Иней", "Мороз", "Ветер", "Север", "Закат", "Сумрак", "Мрак", "Призрак",
-            "Следопыт", "Скиталец", "Кочевник", "Проводник", "Охотник", "Егерь", "Рыбак", "Лесник",
-            "Кузнец", "Механик", "Технарь", "Сапёр", "Радист", "Штурман", "Док", "Фельдшер",
-            "Болт", "Гвоздь", "Шуруп", "Патрон", "Гильза", "Фитиль", "Кастет", "Крюк",
-            "Ржавый", "Свист", "Сокол", "Ястреб", "Коршун", "Стриж", "Дятел", "Кабан");
-
     /** Victims already replaced by a corpse; their drops must be suppressed. */
     private static final Set<UUID> REPLACED = new HashSet<>();
 
@@ -74,7 +61,7 @@ public final class CorpseSpawnEvents {
             return;
         }
         if (victim instanceof AutoGunOperator operator && isProjectYNpc(operator)) {
-            if (spawnNpcCorpse(operator, level)) {
+            if (spawnNpcCorpse(operator, level, event.getSource())) {
                 replaceVictim(victim);
             }
         }
@@ -126,7 +113,8 @@ public final class CorpseSpawnEvents {
         corpse.setup(MutantContent.kind(mutant.getType()).id(), mutant.yBodyRot, impulse,
                 level.random.nextInt());
         corpse.launch(impulse);
-        corpse.setCustomName(Component.literal("Тело // " + MutantContent.kind(mutant.getType()).id()));
+        // Russian kind name ("Кабан") instead of the internal id ("boar").
+        corpse.setCustomName(Component.translatable(mutant.getType().getDescriptionId()));
         corpse.addLoot(new ItemStack(MutantContent.part(mutant.getType())));
         if (level.addFreshEntity(corpse)) {
             mutant.markCorpseSpawned();
@@ -137,19 +125,21 @@ public final class CorpseSpawnEvents {
         return false;
     }
 
-    private static boolean spawnNpcCorpse(AutoGunOperator operator, ServerLevel level) {
+    private static boolean spawnNpcCorpse(AutoGunOperator operator, ServerLevel level, DamageSource source) {
         NpcCorpseEntity corpse = CorpseContent.NPC_CORPSE.get().create(level);
         if (corpse == null) {
             return false;
         }
         corpse.moveTo(operator.getX(), operator.getY(), operator.getZ(), operator.yBodyRot, 0.0F);
-        // NPC bodies use one deterministic prone fall. The old kill impulse
-        // launched the whole articulated body across the terrain and made it
-        // look as if corpses were flying instead of settling on the ground.
-        corpse.setup(operator, Vec3.ZERO, level.random.nextInt());
-        corpse.launch(Vec3.ZERO);
-        String nickname = NPC_NICKNAMES.get(level.random.nextInt(NPC_NICKNAMES.size()));
-        corpse.setCustomName(Component.literal("Тело // " + nickname));
+        // The hit steers loss of balance, not translation. The NPC rig limits
+        // inherited movement separately and never adds an upward death fling.
+        Vec3 movement = operator.getDeltaMovement();
+        corpse.setup(operator, movement, level.random.nextInt());
+        corpse.setDeathDirection(npcHitDirection(operator, source));
+        corpse.launch(movement);
+        // The body is labelled by its faction only; personal nicknames were
+        // removed, so the loot header carries just faction and rank.
+        corpse.setCustomName(Component.literal(factionTitle(operator)));
         com.example.examplemod.ai.NpcSupplies.dropInto(operator, corpse, level);
         if (level.addFreshEntity(corpse)) {
             enforceCap(level);
@@ -157,6 +147,27 @@ public final class CorpseSpawnEvents {
         }
         corpse.discard();
         return false;
+    }
+
+    /** Corpse label for a dead operator: the faction member name, no personal nickname. */
+    private static String factionTitle(AutoGunOperator operator) {
+        Faction faction = FactionMembership.of(operator);
+        return faction == Faction.NONE ? "Неизвестный" : faction.memberTitle();
+    }
+
+    private static Vec3 npcHitDirection(LivingEntity victim, DamageSource source) {
+        Entity direct = source.getDirectEntity();
+        if (direct != null && direct != source.getEntity()
+                && direct.getDeltaMovement().horizontalDistanceSqr() > 1e-6D) {
+            return direct.getDeltaMovement();
+        }
+        Vec3 origin = source.getSourcePosition();
+        if (origin != null) {
+            Vec3 direction = victim.position().subtract(origin);
+            if (direction.horizontalDistanceSqr() > 1e-6D) return direction;
+        }
+        Entity attacker = source.getEntity();
+        return attacker == null ? Vec3.ZERO : victim.position().subtract(attacker.position());
     }
 
     /** Death fling: inherited knockback when present, otherwise a push from the attack direction. */

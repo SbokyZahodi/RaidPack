@@ -22,3 +22,15 @@ Style: modern cinematic editorial typography, smooth antialiased text, sophistic
 +Use case: precise-object-edit.
 Edit target: this Project Y loading screen prototype.
 Produce the production static background for the game loader. Preserve the exact 16:9 dimensions, entire industrial sunset landscape, all lighting, dark left gradient, PROJECT Y title, eyebrow EXTRACTION / SURVIVAL, Russian slogan, footer and footer divider. Change only the loading panel area in the lower left (approximately x 7% to 51%, y 58% to 71%): remove the amber diamond, ПОДГОТОВКА ЗОНЫ label, 47% number, complete progress track and fill, and Загрузка ресурсов subtitle. Inpaint that entire small panel cleanly with the same dark vegetation and soft shaded background. Leave quiet dark space there for a real-time UI overlay. No added text, no new objects, no crop, no borders; the rest of the composition must remain identical.
+
+## Redesign 2026-10-16
+
+Built-in ImageGen, using the actual SEVA item icon and diffuse atlas as references.
+Final runtime asset: `_dev/early-agent/resources/assets/projecty/early_loading_background.png`.
+Prompt: Minecraft-style cinematic voxel artwork, olive SEVA stalker with broad visor
+running from two mutant dogs along an abandoned Soviet industrial woodland road;
+character on right, calm left side for loading UI, no text or logos.
+Final edit prompt: preserve composition and subjects; overcast autumn Exclusion Zone,
+cold grey clouds, muted olive and ochre, low mist, damp ground, readable midtones,
+no sunshine, no crushed black shadows, no text or UI.
+The sunny first variant was superseded at the user's request.

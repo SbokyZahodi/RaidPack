@@ -4,11 +4,18 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.armor.ArmorStats;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.SyncInfectionPacket;
+import com.example.examplemod.network.SyncInfectionHealthPacket;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -18,6 +25,8 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class PlayerInfections {
     private static final String ROOT_KEY = "project_y_infections";
+    private static final ResourceKey<DamageType> INFECTION_DAMAGE = ResourceKey.create(
+            Registries.DAMAGE_TYPE, new ResourceLocation(ExampleMod.MODID, "infection"));
 
     private PlayerInfections() {
     }
@@ -35,23 +44,28 @@ public final class PlayerInfections {
     }
 
     public static InfectionLevels add(ServerPlayer player, InfectionType type, int amount) {
+        return add(player, type, amount, InfectionTier.DEFAULT);
+    }
+
+    /** Adds a dose of the given tier; a suit level at or above it blocks the dose. */
+    public static InfectionLevels add(ServerPlayer player, InfectionType type, int amount,
+                                      InfectionTier tier) {
         InfectionLevels current = get(player);
         if (player == null || player.level().isClientSide || type == null || amount <= 0) {
             return current;
         }
-        // Worn suit filters contamination before it accumulates: sealed
-        // science suits barely notice weak fields, vests notice everything.
-        // At least 5% always leaks (ArmorStats.MAX_PROTECTION), and a fully
-        // resisted tick persists nothing.
-        float multiplier = ArmorStats.infectionMultiplier(player, type);
-        int filtered = multiplier >= 1.0F ? amount : Math.max(0, Math.round(amount * multiplier));
-        if (filtered <= 0) {
+        ArmorStats stats = ArmorStats.wornStats(player);
+        if (stats != null && stats.neutralizes(type, tier)) {
+            // The suit level reaches the field tier: nothing enters, and this
+            // channel keeps recovering as if the player stood outside.
             return current;
         }
-        InfectionLevels updated = current.add(type, filtered);
-        if (!updated.equals(current)) {
-            persist(player, updated);
-        }
+        CompoundTag data = player.getPersistentData().getCompound(ROOT_KEY);
+        InfectionChannel channel = channel(data, current, type)
+                .expose(amount, ArmorStats.infectionMultiplier(player, type));
+        storeChannel(data, type, channel);
+        InfectionLevels updated = current.with(type, channel.level());
+        persist(player, data, updated, !updated.equals(current));
         return updated;
     }
 
@@ -69,38 +83,79 @@ public final class PlayerInfections {
     }
 
     /**
-     * Advances passive clearance and the contamination damage pulse. The
+     * Advances passive clearance. The
      * anomaly manager calls this once per scan with the elapsed scan period.
      */
     public static InfectionLevels passiveTick(ServerPlayer player,
-                                               Map<InfectionType, Integer> exposureRates,
+                                               Map<InfectionType, InfectionDose> exposureRates,
                                                int elapsedTicks) {
         InfectionLevels current = get(player);
         if (player == null || player.level().isClientSide || elapsedTicks <= 0) {
             return current;
         }
-        boolean thermalField = exposureRates != null
-                && exposureRates.containsKey(InfectionType.THERMAL);
-        InfectionLevels updated = current.passiveDecay(thermalField, elapsedTicks);
-        if (exposureRates != null) {
-            for (Map.Entry<InfectionType, Integer> entry : exposureRates.entrySet()) {
-                int amount = Math.max(0, entry.getValue()) * elapsedTicks;
-                float multiplier = ArmorStats.infectionMultiplier(player, entry.getKey());
-                int filtered = multiplier >= 1.0F
-                        ? amount : Math.max(0, Math.round(amount * multiplier));
-                updated = updated.add(entry.getKey(), filtered);
+        CompoundTag data = player.getPersistentData().getCompound(ROOT_KEY);
+        InfectionLevels updated = current;
+        long now = player.level().getGameTime();
+        ArmorStats stats = ArmorStats.wornStats(player);
+        boolean changed = false;
+        for (InfectionType type : InfectionType.values()) {
+            InfectionDose dose = exposureRates == null ? null : exposureRates.get(type);
+            int exposure = dose == null ? 0 : dose.perTick();
+            float multiplier = stats == null ? 1.0F : 1.0F - stats.infectionProtection(type);
+            if (exposure > 0 && stats != null && stats.neutralizes(type, dose.tier())) {
+                // Tier reached while standing in the field: the dose cannot
+                // enter, so this channel recovers as if the player left it.
+                exposure = 0;
             }
-        }
-        if (!updated.equals(current)) {
-            persist(player, updated);
-        }
-        if (player.isAlive() && player.level().getGameTime() % 20L == 0L) {
-            float damage = updated.damagePerPulse();
-            if (damage > 0.0F) {
-                player.hurt(player.damageSources().magic(), damage);
+            InfectionChannel previous = channel(data, current, type);
+            InfectionChannel channel = previous.advance(type, exposure, multiplier, elapsedTicks, now);
+            if (!channel.equals(previous)) {
+                storeChannel(data, type, channel);
+                changed = true;
             }
+            updated = updated.with(type, channel.level());
+        }
+        if (changed) {
+            persist(player, data, updated, !updated.equals(current));
         }
         return updated;
+    }
+
+    /** Like gradual healing, drain fractional HP without a vanilla hit every second. */
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
+                || !player.isAlive() || player.isCreative() || player.isSpectator()) {
+            return;
+        }
+        float damage = get(player).damagePerTick(player.getMaxHealth());
+        if (damage <= 0.0F) {
+            return;
+        }
+        var damageType = player.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+                .getHolderOrThrow(INFECTION_DAMAGE);
+        DamageSource source = new DamageSource(damageType);
+        if (player.isInvulnerableTo(source)) {
+            return;
+        }
+        float absorbed = Math.min(player.getAbsorptionAmount(), damage);
+        float healthDamage = damage - absorbed;
+        if (healthDamage >= player.getHealth()) {
+            // Keep Forge death hooks, totems and the infection death message.
+            // Do not mutate hurtTime/invulnerableTime: real combat keeps its feedback.
+            player.hurt(source, damage);
+        } else {
+            player.setAbsorptionAmount(player.getAbsorptionAmount() - absorbed);
+            if (healthDamage > 0.0F) {
+                float before = player.getHealth();
+                player.getCombatTracker().recordDamage(source, healthDamage);
+                player.setHealth(before - healthDamage);
+                // setHealth on the server alone is not silent: vanilla's health packet
+                // calls LocalPlayer.hurtTo and restarts the camera hit on every decrease.
+                ModNetworking.sendToPlayer(player, new SyncInfectionHealthPacket(
+                        player.getId(), before, player.getHealth()));
+            }
+        }
     }
 
     /** Sends the authoritative four-channel snapshot to the client HUD. */
@@ -114,21 +169,48 @@ public final class PlayerInfections {
     }
 
     private static void persist(ServerPlayer player, InfectionLevels updated) {
-        CompoundTag data = new CompoundTag();
+        persist(player, player.getPersistentData().getCompound(ROOT_KEY), updated, true);
+    }
+
+    private static InfectionChannel channel(CompoundTag data, InfectionLevels levels, InfectionType type) {
+        // Legacy recovery delays are ignored so existing saves recover immediately too.
+        return new InfectionChannel(levels.get(type), data.getInt(type.id() + "_dose_remainder"));
+    }
+
+    private static void storeChannel(CompoundTag data, InfectionType type, InfectionChannel channel) {
+        data.putInt(type.id() + "_dose_remainder", channel.doseRemainder());
+        data.remove(type.id() + "_recovery_delay");
+    }
+
+    private static void persist(ServerPlayer player, CompoundTag data, InfectionLevels updated, boolean sync) {
         data.putInt(InfectionType.BIO.id(), updated.bio());
         data.putInt(InfectionType.THERMAL.id(), updated.thermal());
         data.putInt(InfectionType.RADIATION.id(), updated.radiation());
         data.putInt(InfectionType.PSI.id(), updated.psi());
         player.getPersistentData().put(ROOT_KEY, data);
-        sync(player);
+        if (sync) {
+            sync(player);
+        }
     }
 
     @SubscribeEvent
     public static void onClone(PlayerEvent.Clone event) {
+        if (event.isWasDeath()) {
+            // Respawn must not start another lethal contamination loop at base.
+            event.getEntity().getPersistentData().remove(ROOT_KEY);
+            return;
+        }
         CompoundTag source = event.getOriginal().getPersistentData();
         if (source.contains(ROOT_KEY, Tag.TAG_COMPOUND)) {
             event.getEntity().getPersistentData().put(ROOT_KEY,
                     source.getCompound(ROOT_KEY).copy());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
         }
     }
 

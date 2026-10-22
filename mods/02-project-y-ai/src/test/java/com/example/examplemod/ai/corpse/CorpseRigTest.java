@@ -9,6 +9,8 @@ public final class CorpseRigTest {
     private static final List<CorpseRig.Box> FLOOR = List.of(new CorpseRig.Box(-30, -2, -30, 30, 0, 30));
     public static void main(String[] args) {
         checkNpcRendering();
+        checkNpcMotion();
+        checkNpcFalls();
         checkFleshHeadLock();
         simulate("npc", CorpseSkeleton.NPC, 1, FLOOR);
         for (String kind : List.of("boar", "cat", "chimera", "dog", "flesh", "krovosos",
@@ -37,7 +39,108 @@ public final class CorpseRigTest {
         require(CorpseRig.project(new CorpseRig.Box(0, -2, -2, .01F, 2, 2),
                 new Vector3f(-1, 0, 0), new Vector3f(1, 0, 0), correction) && correction.x < -1,
                 "Thin wall tunneling");
-        System.out.println("Articulated corpse checks passed: 11 rigs, stairs, tiled, topple, long fall, thin wall, pose round trip, flesh head lock.");
+        System.out.println("Articulated corpse checks passed: varied NPC falls, 11 rigs, stairs, tiled, topple, long fall, thin wall, pose round trip, flesh head lock.");
+    }
+
+    private static void checkNpcMotion() {
+        Vector3f movement = new Vector3f(80, 30, -60);
+        Vector3f hit = new Vector3f(0, 0, -1);
+        NpcCorpseMotion bounded = new NpcCorpseMotion(41, 0, movement, hit);
+        require(new Vector3f(bounded.velocity).mul(1, 0, 1).length() <= .80001F,
+                "NPC inherited knockback can launch a corpse");
+        require(bounded.velocity.y <= 1.6F, "NPC inherited upward speed is unbounded");
+        require(movement.equals(new Vector3f(80, 30, -60)) && hit.equals(new Vector3f(0, 0, -1)),
+                "NPC motion modified its caller's input");
+        NpcCorpseMotion falling = new NpcCorpseMotion(41, 0, new Vector3f(0, -8, 0), hit);
+        require(falling.velocity.y == -8, "NPC discarded inherited downward speed");
+        for (int seed = 0; seed < 24; seed++) {
+            NpcCorpseMotion still = new NpcCorpseMotion(seed, .7F, new Vector3f(), hit);
+            require(still.velocity.lengthSquared() == 0, "A hit added a translational death fling");
+            require(still.direction.dot(hit) > .9F, "NPC tipped towards its attacker");
+            require(Math.abs(still.direction.length() - 1) < 1e-6F, "Invalid NPC fall direction");
+            NpcCorpseMotion walking = new NpcCorpseMotion(seed, .7F, new Vector3f(2, 0, 0), new Vector3f());
+            require(walking.direction.x > .9F, "Moving NPC ignored its direction of travel");
+        }
+        CorpseRig first = npcRig(41, .7F, new Vector3f(), hit);
+        CorpseRig same = npcRig(41, .7F, new Vector3f(), hit);
+        CorpseRig other = npcRig(42, .7F, new Vector3f(), hit);
+        CorpsePose a = new CorpsePose(6), b = new CorpsePose(6), c = new CorpsePose(6);
+        first.pose(a.positions, a.rotations);
+        other.pose(c.positions, c.rotations);
+        require(java.util.Arrays.equals(a.encode(), c.encode()), "Seed teleported the initial body pose");
+        for (int tick = 0; tick < 80; tick++) {
+            first.tick(FLOOR); same.tick(FLOOR); other.tick(FLOOR);
+            first.pose(a.positions, a.rotations); same.pose(b.positions, b.rotations);
+            require(java.util.Arrays.equals(a.encode(), b.encode()), "NPC seed is not reproducible");
+        }
+        other.pose(c.positions, c.rotations);
+        require(new Vector3f(0, 1, 0).rotate(first.bodies[0].rotation).dot(hit) > .2F,
+                "NPC physics fell towards the attacker despite the selected direction");
+        require(!java.util.Arrays.equals(a.encode(), c.encode()), "Different seeds produced identical falls");
+        require(Math.abs(relativeFrame(a, 0, 2).dot(relativeFrame(c, 0, 2))) < .999F,
+                "NPC variation only rotated the whole body; the arms stayed identical");
+        System.out.println("NPC motion: bounded inheritance, no added fling, hit/travel direction, initial continuity and seeded asymmetry passed.");
+    }
+
+    private static Quaternionf relativeFrame(CorpsePose frame, int parent, int child) {
+        return new Quaternionf(frame.rotations[parent]).conjugate().mul(frame.rotations[child]);
+    }
+
+    private static CorpseRig npcRig(int seed, float yaw, Vector3f movement, Vector3f hit) {
+        return new CorpseRig(CorpseSkeleton.NPC, 1, yaw, movement,
+                new NpcCorpseMotion(seed, yaw, movement, hit));
+    }
+
+    private static void checkNpcFalls() {
+        var tiled = new java.util.ArrayList<CorpseRig.Box>();
+        for (int x = -4; x < 4; x++) for (int z = -4; z < 4; z++)
+            tiled.add(new CorpseRig.Box(x, -2, z, x + 1, 0, z + 1));
+        List<List<CorpseRig.Box>> scenes = List.of(FLOOR, List.copyOf(tiled),
+                List.of(FLOOR.get(0), new CorpseRig.Box(.5F, 0, -2, 2, .5F, 2),
+                        new CorpseRig.Box(1, .5F, -2, 2, 1, 2)),
+                List.of(FLOOR.get(0), new CorpseRig.Box(.65F, 0, -3, 1, 3, 3)));
+        int directions = 0;
+        for (int scene = 0; scene < scenes.size(); scene++) for (int seed = 0; seed < 24; seed++) {
+            float angle = seed * (float) (Math.PI / 12);
+            Vector3f hit = new Vector3f((float) Math.sin(angle), 0, (float) Math.cos(angle));
+            Vector3f movement = seed % 3 == 0 ? new Vector3f(hit).mul(2) : new Vector3f();
+            float yaw = seed * .47F;
+            CorpseRig rig = npcRig(seed, yaw, movement, seed % 4 == 0 ? new Vector3f() : hit);
+            CorpsePose frame = new CorpsePose(6);
+            String label = "NPC scene=" + scene + " seed=" + seed;
+            for (int tick = 0; tick < 600 && !rig.asleep(); tick++) {
+                rig.tick(scenes.get(scene));
+                rig.pose(frame.positions, frame.rotations);
+                for (int bone = 0; bone < 6; bone++) {
+                    require(frame.positions[bone].isFinite() && frame.rotations[bone].isFinite(), label + " nonfinite frame");
+                    require(Math.hypot(frame.positions[bone].x, frame.positions[bone].z) < 3,
+                            label + " body flew away");
+                    int parent = CorpseSkeleton.NPC.bodyParent[bone];
+                    if (parent < 0) continue;
+                    Vector3f anchor = new Vector3f(CorpseSkeleton.NPC.restPosition[bone])
+                            .sub(CorpseSkeleton.NPC.restPosition[parent]).rotate(frame.rotations[parent])
+                            .add(frame.positions[parent]);
+                    require(anchor.distance(frame.positions[bone]) < .05F, label + " separated joint at tick " + tick);
+                }
+                require(top(rig) < (scene == 2 ? 3.1F : 2.15F), label + " body launched upwards");
+            }
+            require(rig.asleep(), label + " never settled");
+            Vector3f corner = new Vector3f();
+            for (var body : rig.bodies) for (int c = 0; c < 8; c++) {
+                corner.set((c & 1) == 0 ? -body.half.x : body.half.x,
+                        (c & 2) == 0 ? -body.half.y : body.half.y,
+                        (c & 4) == 0 ? -body.half.z : body.half.z).rotate(body.rotation).add(body.position);
+                require(corner.y > -.035F, label + " settled under the floor");
+            }
+            if (scene == 0) {
+                require(top(rig) < 1, label + " remained upright");
+                Vector3f up = new Vector3f(0, 1, 0).rotate(rig.bodies[0].rotation);
+                if (Math.abs(up.x) > Math.abs(up.z)) directions |= up.x > 0 ? 1 : 2;
+                else directions |= up.z > 0 ? 4 : 8;
+            }
+        }
+        require(directions == 15, "NPCs did not settle in all four fall directions: " + directions);
+        System.out.println("NPC falls: 96 seeded rigs on floor, block seams, stairs and near a wall; joints, travel, sleep and four resting directions passed.");
     }
     private static void checkFleshHeadLock() {
         CorpseSkeleton skeleton = CorpseSkeleton.mutant("flesh");

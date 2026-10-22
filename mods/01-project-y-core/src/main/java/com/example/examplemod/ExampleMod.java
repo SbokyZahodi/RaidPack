@@ -37,6 +37,7 @@ import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.content.LegacyArmorContent;
 import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.content.ArtefactContent;
+import com.example.examplemod.content.food.EnergyDrinkContent;
 import com.example.examplemod.content.food.FoodSounds;
 import com.example.examplemod.medical.MedicalContent;
 
@@ -106,6 +107,13 @@ public class ExampleMod
             SOUND_EVENTS.register("geiger_click", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "geiger_click")));
 
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> INFECTION_COUGH =
+            SOUND_EVENTS.register("infection_cough", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "infection_cough")));
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> INFECTION_GROAN =
+            SOUND_EVENTS.register("infection_groan", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "infection_groan")));
+
     /** Rustling cloth of rummaging through a container during the search sequence. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> LOOT_SEARCH =
             SOUND_EVENTS.register("loot_search", () -> net.minecraft.sounds.SoundEvent
@@ -138,6 +146,7 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_WEAPON_DRAW = uiSound("ui_weapon_draw");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_QUICKSLOT = uiSound("ui_quickslot");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_CLICK = uiSound("ui_click");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> MENU_VIDEO_RAIN = uiSound("menu_video_rain");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_SORT = uiSound("ui_sort");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_PDA_OPEN = uiSound("ui_pda_open");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_PDA_CLOSE = uiSound("ui_pda_close");
@@ -161,6 +170,7 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_IMPACT = uiSound("blowout_impact");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_OUTRO = uiSound("blowout_outro");
     /** Full emission roar, reserved for the damaging phase and its release. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_WAVE = uiSound("blowout_wave");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_STORM = uiSound("blowout_storm");
 
     /** Continuous pressure underneath the strike. */
@@ -275,11 +285,14 @@ public class ExampleMod
                 output.accept(MedicalContent.MEDKIT.get());
                 output.accept(MedicalContent.ARMY_MEDKIT.get());
                 output.accept(MedicalContent.SCI_MEDKIT.get());
-                output.accept(MedicalContent.BANDAGE.get());
                 output.accept(MedicalContent.MED_COCKTAIL.get());
                 output.accept(MedicalContent.CAFFEINE_TABLETS.get());
+                output.accept(EnergyDrinkContent.ENERGY_DRINK.get());
                 output.accept(LOOT_PDA.get());
                 output.accept(CASH_ROUBLES.get());
+                output.accept(com.example.examplemod.content.ArtefactDetectorContent.OTKLIK.get());
+                output.accept(com.example.examplemod.content.ConstructionTools.SLEDGEHAMMER.get());
+                output.accept(com.example.examplemod.content.ModificationKitContent.KIT.get());
                 TradeLootContent.entries().forEach(entry -> output.accept(entry.item().get()));
                 ArtefactContent.entries().forEach(entry -> output.accept(entry.item().get()));
                 // Harvested mutant parts, sellable to the fence.
@@ -295,10 +308,18 @@ public class ExampleMod
         // item and creative-tab registers are attached to the mod bus.
         LegacyArmorContent.register();
         TradeLootContent.register();
+        com.example.examplemod.content.ModificationKitContent.register();
         ArtefactContent.register();
         ArtefactContent.registerTab();
+        com.example.examplemod.content.ArtefactDetectorContent.register();
+        com.example.examplemod.content.ConstructionTools.register();
         // Register field medicine items on the same shared item register.
         MedicalContent.register();
+        com.example.examplemod.medical.MedicalEffects.register(modEventBus);
+        com.example.examplemod.hideout.HideoutContent.register();
+        com.example.examplemod.content.HideoutFoodContent.register();
+        EnergyDrinkContent.register();
+        com.example.examplemod.medical.HideoutMealEffects.register(modEventBus);
         FoodSounds.register();
         com.example.examplemod.content.WeaponFlashlightContent.register();
         com.example.examplemod.ai.mutant.MutantContent.register(modEventBus);
@@ -309,6 +330,7 @@ public class ExampleMod
         com.example.examplemod.anomalies.AnomalySounds.register(SOUND_EVENTS);
         // Register anomaly field particles on the shared particle register.
         com.example.examplemod.anomalies.AnomalyParticles.register(PARTICLE_TYPES);
+        com.example.examplemod.extraction.ExtractionParticles.register(PARTICLE_TYPES);
 
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
@@ -339,6 +361,7 @@ public class ExampleMod
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         context.registerConfig(ModConfig.Type.CLIENT, com.example.examplemod.content.GrassConfig.SPEC, "projecty-grass-client.toml");
         context.registerConfig(ModConfig.Type.CLIENT, com.example.examplemod.client.hudshader.HudShaderConfig.SPEC, "projecty-hud-shaders-client.toml");
+        context.registerConfig(ModConfig.Type.CLIENT, com.example.examplemod.client.menu.MenuSceneConfig.SPEC, "projecty-menu-scene-client.toml");
     }
 
     private void commonSetup(final FMLCommonSetupEvent event)

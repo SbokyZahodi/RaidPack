@@ -49,6 +49,21 @@ public final class BlowoutLogicTest {
         check(BlowoutBalance.holdForRain(1000L, 0L) > 1000L,
                 "rain never leaves the trigger in the past");
 
+        // Rewound world clock: a copied save can carry a timetable from a
+        // game time far beyond anything play can reach; it must be flagged.
+        check(!BlowoutBalance.timetableUnreachable(185447L, 221447L, 185400L, 1800L),
+                "normal schedule within the horizon is kept");
+        check(!BlowoutBalance.timetableUnreachable(100000L, 136000L, 0L, 1800L),
+                "fresh calm roll is kept");
+        check(BlowoutBalance.timetableUnreachable(185447L, 29158109L, 29139889L, 1800L),
+                "carried deadline from a larger game clock is unreachable");
+        check(BlowoutBalance.timetableUnreachable(185447L, 221447L, 29139889L, 1800L),
+                "past event stored beyond the current clock marks the rewind");
+        check(!BlowoutBalance.timetableUnreachable(185447L, 221447L, 185446L, 1800L),
+                "retick point exactly at the save tick is a normal past");
+        check(!BlowoutBalance.timetableUnreachable(50000L, 225000L, 0L, 7200L),
+                "large configured interval keeps its full horizon");
+
         // Strike damage escalates: the open ground becomes unsurvivable.
         check(BlowoutBalance.strikeDamage(0L) == 4.0F, "opening strike damage");
         check(BlowoutBalance.strikeDamage(199L) == 4.0F, "early strike damage");
@@ -58,9 +73,19 @@ public final class BlowoutLogicTest {
 
         // Overlay intensity stays in readable bands.
         check(BlowoutBalance.intensity(BlowoutPhase.STRIKE, 100L, 1200L) == 1.0F, "strike holds full red");
-        float warnStart = BlowoutBalance.intensity(BlowoutPhase.WARNING, 1800L, 1800L);
-        float warnEnd = BlowoutBalance.intensity(BlowoutPhase.WARNING, 0L, 1800L);
-        check(warnStart >= 0.01F && warnStart <= 0.03F, "warning starts almost clear");
+        float warnStart = BlowoutBalance.intensity(BlowoutPhase.WARNING, 3000L, 3000L);
+        float warnEnd = BlowoutBalance.intensity(BlowoutPhase.WARNING, 0L, 3000L);
+        check(warnStart == 0.0F, "warning opens without an instant red grade");
+        check(Math.abs(BlowoutBalance.intensity(BlowoutPhase.WARNING, 2800L, 3000L) - 0.45F) < 0.001F,
+                "warning is halfway red after ten seconds");
+        check(BlowoutBalance.intensity(BlowoutPhase.WARNING, 2700L, 3000L) < 0.89F,
+                "warning is still reddening after fifteen seconds");
+        check(BlowoutBalance.intensity(BlowoutPhase.WARNING, 2600L, 3000L) >= 0.89F,
+                "warning reaches its red grade after twenty seconds");
+        check(Math.abs(BlowoutBalance.intensity(BlowoutPhase.WARNING, 11800L, 12000L) - 0.45F) < 0.001F,
+                "longer shelter windows keep the twenty-second color ramp");
+        check(BlowoutBalance.intensity(BlowoutPhase.WARNING, 0L, 100L) >= 0.89F,
+                "short operator previews reach red before the strike");
         check(warnEnd >= 0.89F && warnEnd <= 0.91F, "warning nearly reaches strike red");
         check(BlowoutBalance.intensity(BlowoutPhase.FADING, 300L, 300L) == 1.0F, "fading starts at strike brightness");
         check(BlowoutBalance.intensity(BlowoutPhase.FADING, 0L, 300L) == 0.0F, "fading fully releases");
@@ -68,10 +93,11 @@ public final class BlowoutLogicTest {
                 "warning/strike boundary has no color jump");
         check(BlowoutPresentation.trauma(BlowoutPhase.WARNING, 0.80F, false) == 0.0F,
                 "warning has no early camera shake");
-        check(BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.05F, false) < 0.11F,
-                "strike opening has only slight tremors");
-        check(BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.50F, false) > 0.70F,
-                "shake builds towards the strike peak");
+        check(BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.05F, false) >= 0.26F,
+                "strike opens with continuous shake");
+        check(BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.50F, false) >= 0.26F
+                && BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.50F, false) <= 0.35F,
+                "sustained shake stays moderate");
         check(BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.50F, true)
                 < BlowoutPresentation.trauma(BlowoutPhase.STRIKE, 0.50F, false) * 0.4F,
                 "shelter attenuates the peak");
@@ -79,14 +105,14 @@ public final class BlowoutLogicTest {
                 "fading introduces no new camera shake");
         for (int step = 0; step <= 100; step++) {
             float p = step / 100.0F;
-            float warning = BlowoutPresentation.intensity(BlowoutPhase.WARNING, p);
-            float fading = BlowoutPresentation.intensity(BlowoutPhase.FADING, p);
+            float warning = BlowoutPresentation.intensity(BlowoutPhase.WARNING, p, 3000L);
+            float fading = BlowoutPresentation.intensity(BlowoutPhase.FADING, p, 300L);
             check(warning >= 0.0F && warning <= 1.0F && fading >= 0.0F && fading <= 1.0F,
                     "phase curves stay bounded");
             if (step > 0) {
-                check(warning >= BlowoutPresentation.intensity(BlowoutPhase.WARNING, p - 0.01F),
+                check(warning >= BlowoutPresentation.intensity(BlowoutPhase.WARNING, p - 0.01F, 3000L),
                         "warning darkens monotonically");
-                check(fading <= BlowoutPresentation.intensity(BlowoutPhase.FADING, p - 0.01F),
+                check(fading <= BlowoutPresentation.intensity(BlowoutPhase.FADING, p - 0.01F, 300L),
                         "fading clears monotonically");
             }
         }
