@@ -76,16 +76,31 @@ $stagingWorld = Join-Path $staging $worldName
 
 New-Item -ItemType Directory -Force -Path $stagingWorld, $output | Out-Null
 try {
-    $files = @('level.dat')
+    $files = @('level.dat', 'project_y_raid_life.json')
     foreach ($file in $files) {
+        if (-not (Test-Path -LiteralPath (Join-Path $world $file) -PathType Leaf)) { continue }
         Copy-Item -LiteralPath (Join-Path $world $file) -Destination (Join-Path $stagingWorld $file)
     }
 
     $directories = @('region', 'poi', 'datapacks', 'serverconfig')
+    if ($IncludeEntities) { $directories += 'entities' }
     foreach ($directory in $directories) {
         $sourceDirectory = Join-Path $world $directory
         if (Test-Path -LiteralPath $sourceDirectory -PathType Container) {
             Copy-Item -LiteralPath $sourceDirectory -Destination $stagingWorld -Recurse -Force
+        }
+    }
+
+    # Custom NPC definitions belong to the map; personal progress and backups do not.
+    $npcSource = Join-Path $world 'customnpcs'
+    if (Test-Path -LiteralPath $npcSource -PathType Container) {
+        Get-ChildItem -LiteralPath $npcSource -Recurse -File | ForEach-Object {
+            $relative = $_.FullName.Substring($npcSource.Length + 1)
+            if ($relative -match '(^|[\\/])(playerdata|players)([\\/]|$)' -or
+                $_.Name -match '(_old|\.bak)$') { return }
+            $destination = Join-Path (Join-Path $stagingWorld 'customnpcs') $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+            Copy-Item -LiteralPath $_.FullName -Destination $destination
         }
     }
 

@@ -49,7 +49,10 @@ param(
 
     [switch]$Push,
 
-    [string]$ReleaseNotes
+    [string]$ReleaseNotes,
+
+    # Optional display name, independent of the immutable version tag.
+    [string]$ReleaseTitle
 )
 
 $ErrorActionPreference = 'Stop'
@@ -135,13 +138,17 @@ if (-not $releaseExists) {
     git -C $repoRoot rev-parse --is-inside-work-tree > $null
     Assert-NativeExitCode $LASTEXITCODE 'Текущий проект не является git-репозиторием.'
 
-    git -C $repoRoot add maps/
+    $existingStaged = @(git -C $repoRoot diff --cached --name-only)
+    if ($existingStaged.Count -gt 0) {
+        throw 'The Git index must be empty before publishing a map release.'
+    }
+    git -C $repoRoot add -- "maps/$MapId/"
     git -C $repoRoot diff --cached --check
     Assert-NativeExitCode $LASTEXITCODE 'В индексе есть проблемы форматирования.'
 
     $staged = @(git -C $repoRoot diff --cached --name-only)
     if ($staged.Count -gt 0) {
-        git -C $repoRoot commit -m "Map: publish $MapId v$Version snapshot"
+        git -C $repoRoot commit -m "feat: publish $MapId v$Version map snapshot"
         Assert-NativeExitCode $LASTEXITCODE 'Не удалось создать commit.'
     } else {
         Write-Output 'Изменений в maps/ нет — commit пропущен.'
@@ -203,6 +210,7 @@ if (-not $releaseExists) {
             "World: $worldName",
             "Minecraft: $minecraftVersion",
             "Forge: $forgeVersion",
+            "Code and zones commit: $(git -C $repoRoot rev-parse HEAD)",
             "Zones sha256: $zoneHash",
             '',
             "Archive parts ($($parts.Count)):"
@@ -225,7 +233,8 @@ if (-not $releaseExists) {
         $lines | Set-Content -LiteralPath $notesPath -Encoding ascii
 
         $fileArgs = @($parts | ForEach-Object { $_.FullName }) + @($checksumsPath)
-        & gh release create $tag --title "$worldName v$Version" --notes-file $notesPath @fileArgs
+        if ([string]::IsNullOrWhiteSpace($ReleaseTitle)) { $ReleaseTitle = "$worldName v$Version" }
+        & gh release create $tag --title $ReleaseTitle --notes-file $notesPath @fileArgs
         Assert-NativeExitCode $LASTEXITCODE 'gh release create завершился с ошибкой.'
     } finally {
         if (Test-Path -LiteralPath $notesPath) {
