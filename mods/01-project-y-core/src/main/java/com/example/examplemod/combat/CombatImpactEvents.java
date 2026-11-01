@@ -1,6 +1,7 @@
 package com.example.examplemod.combat;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.compat.tacz.TaczPlayerHitZones;
 import com.example.examplemod.armor.ArmorProtectionEvents;
 import com.example.examplemod.armor.ArmorStats;
 import com.example.examplemod.network.CombatImpactPacket;
@@ -8,7 +9,7 @@ import com.example.examplemod.network.ModNetworking;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -23,7 +24,7 @@ public final class CombatImpactEvents {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onHurt(LivingHurtEvent event) {
+    public static void onHurt(LivingDamageEvent event) {
         if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
@@ -47,7 +48,7 @@ public final class CombatImpactEvents {
         }
         boolean armored = CombatImpact.armored(ArmorStats.wornStats(player), kind);
         ModNetworking.sendToPlayer(player, new CombatImpactPacket(
-                kind.ordinal(), amount, dirX, dirZ, armored));
+                kind.ordinal(), amount, dirX, dirZ, armored, TaczPlayerHitZones.zone(event.getSource(), player).ordinal()));
     }
 
     private static Entity attackerOf(DamageSource source) {

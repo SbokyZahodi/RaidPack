@@ -52,7 +52,42 @@ public final class GrassGeometryTest {
         return points;
     }
 
+    private static void meshBoundsRegression() {
+        GrassMeshBounds bounds = new GrassMeshBounds();
+        var empty = bounds.box(-128, -64, 256);
+        require(Double.isFinite(empty.minY + empty.maxY), "Empty mesh bounds must be finite");
+        bounds.root(12);
+        bounds.root(52);
+        var stacked = bounds.box(-128, -64, 256);
+        require(stacked.minY <= -52 && stacked.maxY >= -10, "Bounds lost a stacked grass surface");
+        bounds.clear();
+        bounds.root(5);
+        var box = bounds.box(-128, -64, 256);
+        require(box.maxY - box.minY == 4, "Recycled job retained the previous height window");
+        // Probe all LODs, the tallest blades, tile edges, wet wind and maximum
+        // player pressure. No Minecraft client or OpenGL context is created.
+        for (int i = 0; i < 500; i++) {
+            long seed = GrassGeometry.seed(i, 71, -i);
+            float height = GrassGeometry.height(seed, i % 3);
+            float x = i % 2 == 0 ? 0 : 8, z = i % 3 == 0 ? 0 : 8;
+            GrassGeometry.blade((px, py, pz, t, h, nx, ny, nz, shade, dry) -> {
+                for (int time = 0; time < 20; time++) {
+                    double bend = GrassGeometry.wind(x - 128, z + 256, time, t, h, 1);
+                    double contact = t * t * Math.min(h, .7) * .55;
+                    double wx = -128 + px + .87 * bend;
+                    double wy = -64 + py - Math.abs(bend) * .16 * t - h * t * t * .16;
+                    double wz = 256 + pz + .49 * bend;
+                    require(wx - contact >= box.minX && wx + contact <= box.maxX
+                                    && wz - contact >= box.minZ && wz + contact <= box.maxZ
+                                    && wy >= box.minY && wy <= box.maxY,
+                            "Animated blade escaped frustum bounds");
+                }
+            }, seed, x, 5, z, height, 1 + i % 3);
+        }
+    }
+
     public static void main(String[] args) {
+        meshBoundsRegression();
         GrassAtlasLayoutTest.run();
         var windSamplers = shaderResource("/assets/examplemod/shaders/core/grass_wind.json").getAsJsonArray("samplers");
         require(windSamplers.get(0).getAsJsonObject().get("name").getAsString().equals("RootLight")

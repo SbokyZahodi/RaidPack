@@ -1,6 +1,3 @@
 newmtl Material
-map_Kd examplemod:models/artefacts/slyda__material
+map_Kd examplemod:models/artefacts/slyda
 Kd 1.000000 1.000000 1.000000
-
-newmtl dist_body
-map_Kd examplemod:models/artefacts/slyda__dist_body

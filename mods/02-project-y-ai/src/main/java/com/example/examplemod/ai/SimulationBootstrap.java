@@ -60,9 +60,10 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
         level = player.serverLevel(); owner = player.getUUID();
         try {
             if (!RaidSimulationSavedData.get(level).supported()) return "Неподдерживаемая версия сохранения симуляции.";
-            var loaded = SimulationProfileLoader.load(level, entry);
+            var location = com.example.examplemod.world.RaidLocations.saved(raidType);
+            var loaded = SimulationProfileLoader.load(level, entry, location);
             hash = loaded.hash(); message = loaded.message();
-            var boundary = ZoneRegionStore.get(level).find("raid_boundary").orElseThrow();
+            var boundary = ZoneRegionStore.get(level).find(location.boundaryId()).orElseThrow();
             List<ZoneRegion> protectedZones = protectedZones(level);
             adapter = new TaczSimulationAdapter(level,
                     pos -> boundary.containsHorizontal(level.dimension().location().toString(), pos),
@@ -86,6 +87,7 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
                 checkpoint(); return message;
             }
             checkpoint();
+            com.example.examplemod.ai.events.RaidEventDirector.begin(player, runtime, adapter);
             if (loaded.profile().groups().isEmpty()) player.sendSystemMessage(Component.literal(message));
             return "";
         } catch (Exception error) {
@@ -98,6 +100,8 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
         if (player.getUUID().equals(owner)) close();
     }
     private void close() {
+        com.example.examplemod.ai.boss.BossDirector.finish();
+        com.example.examplemod.ai.events.RaidEventDirector.finish();
         if (runtime != null) { runtime.finish(); checkpoint(); }
         CombatAwareness.unbind();
         clearClientSquads();
@@ -131,6 +135,7 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
         }
         long start = System.nanoTime();
         try {
+            com.example.examplemod.ai.events.RaidEventDirector.tick(player);
             current.runtime.tick(observer);
         } catch (RuntimeException error) {
             current.message = "Симуляция остановлена из-за ошибки: " + error.getMessage();

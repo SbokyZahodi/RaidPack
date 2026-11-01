@@ -34,8 +34,12 @@ public final class NpcCorpseMotion {
         direction.normalize().rotateY((random.nextFloat() - .5F) * .8F);
         Vector3f lean = new Vector3f(direction.z, 0, -direction.x);
         for (int i = 0; i < angularVelocity.length; i++) {
-            float variation = i < 2 ? .25F : i < 4 ? .9F : .45F;
-            angularVelocity[i] = new Vector3f(lean).mul(.8F + random.nextFloat() * .4F)
+            float variation = i < 2 ? .25F : i < 4 ? 2.4F : 1.2F;
+            // The torso loses balance in the hit/travel direction. Released
+            // limbs lag and swing independently, rather than all copying that
+            // same lean (which made both arms and legs fall in parallel).
+            float follow = i < 2 ? 1 : .25F;
+            angularVelocity[i] = new Vector3f(lean).mul(follow * (.8F + random.nextFloat() * .4F))
                     .add(new Vector3f(signed(random), signed(random), signed(random))
                             .mul(variation).rotateY(yaw));
         }

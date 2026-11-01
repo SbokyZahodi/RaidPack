@@ -1,6 +1,7 @@
 package com.example.examplemod.ai.mutant;
 
 import com.example.examplemod.ai.tactics.NpcCombatMovement;
+import com.example.examplemod.ai.compat.tacznpcs.NpcCombatGoals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -38,10 +39,10 @@ public final class MutantMoveControl extends MoveControl {
             this.mob.setXxa(0.0F);
             return;
         }
-        var target = this.mob instanceof MutantEntity ? null : this.mob.getTarget();
+        var target = this.mob instanceof MutantEntity ? null : NpcCombatGoals.knownPosition(this.mob);
         float speed = (float) (this.speedModifier * this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
-        if (target != null && target.isAlive()) {
-            float yaw = (float) (Mth.atan2(target.getZ() - this.mob.getZ(), target.getX() - this.mob.getX())
+        if (target != null) {
+            float yaw = (float) (Mth.atan2(target.z() - this.mob.getZ(), target.x() - this.mob.getX())
                     * (180.0F / Math.PI)) - 90.0F;
             this.mob.setYRot(rotlerp(this.mob.getYRot(), yaw, 30));
             speed *= (float) Math.min(1, Math.hypot(dx, dz) / .8);

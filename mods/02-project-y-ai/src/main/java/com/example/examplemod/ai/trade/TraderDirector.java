@@ -79,6 +79,11 @@ public final class TraderDirector {
         if (player == null || trader == null || !trader.isAlive()) {
             return;
         }
+        if (com.example.examplemod.trade.FieldTrade.isFieldTrader(trader.getTraderId())) {
+            com.example.examplemod.ai.events.RaidEventDirector.openTrade(player, trader);
+            return;
+        }
+        if (HideoutScientist.isScientist(trader)) { HideoutScientist.open(player, trader); return; }
         String traderId = trader.getTraderId();
         if (traderId.isBlank()) {
             // Bodies authored before ids were stored were always the merchant.
@@ -164,7 +169,8 @@ public final class TraderDirector {
         List<TraderEntity> traders = new ArrayList<>();
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof TraderEntity trader && trader.isAlive()) {
+                if (entity instanceof TraderEntity trader && trader.isAlive() && !HideoutScientist.isScientist(trader)
+                        && !com.example.examplemod.trade.FieldTrade.isFieldTrader(trader.getTraderId())) {
                     traders.add(trader);
                 }
             }

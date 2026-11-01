@@ -18,6 +18,7 @@ public final class MutantVertexBatchTest {
     }
 
     static void check() {
+        packetTemplateRegression();
         float[] bind = {0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1};
         int[] indices = {2, 0, 1, 0, 1, 2};
         float[] pose = {4, 5, 6, 0, 0, 1, 5, 5, 6, 0, 0, 1, 4, 6, 6, 0, 0, 1};
@@ -62,6 +63,34 @@ public final class MutantVertexBatchTest {
         cachedTangents(bind, pose, overlay, light, ids);
         MutantStaticMeshTest.check();
         System.out.println("Bulk packets: vertex order, both layouts, light/overlay, material IDs, tangents and shader switching passed.");
+    }
+
+    private static void packetTemplateRegression() {
+        Random random = new Random(23010);
+        float[] bind = new float[24], pose = new float[18];
+        for (int i = 0; i < bind.length; i++) bind[i] = random.nextFloat();
+        int[] indices = {0, 1, 2, 2, 1, 0};
+        var optimized = new MutantVertexBatch(bind, indices);
+        var reference = new MutantVertexBatch(bind, indices, 0);
+        var actual = ByteBuffer.allocate(6 * 56);
+        var expected = ByteBuffer.allocate(6 * 56);
+        for (int draw = 0; draw < 1000; draw++) {
+            for (int i = 0; i < pose.length; i++) pose[i] = random.nextFloat() * 20 - 10;
+            // Reuse a template and then change every entity attribute/layout/order.
+            boolean extended = draw % 7 != 0;
+            var order = draw % 13 == 0 ? ByteOrder.BIG_ENDIAN : ByteOrder.nativeOrder();
+            actual.order(order); expected.order(order);
+            int light = draw / 3, overlay = draw / 5;
+            long ids = draw / 4;
+            optimized.write(actual, pose, overlay, light, extended, ids);
+            reference.write(expected, pose, overlay, light, extended, ids);
+            require(actual.remaining() == expected.remaining(), "Template changed the packet length");
+            for (int i = 0; i < actual.remaining(); i++)
+                require(actual.get(i) == expected.get(i), "Template changed vertex byte " + i + " on draw " + draw);
+            // Another mesh can overwrite the caller's shared staging buffer.
+            java.util.Arrays.fill(actual.array(), (byte) 0x5A);
+        }
+        System.out.println("Mutant packet template: 1000 byte-exact draws, poses, shared staging, attributes and layout/order changes passed.");
     }
 
     private static void cachedTangents(float[] bind, float[] pose, int overlay, int light, long ids) {

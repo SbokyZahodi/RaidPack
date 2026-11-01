@@ -8,13 +8,15 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /** Client request to deploy from the safe zone into the selected raid. */
-public record StartRaidPacket() {
+public record StartRaidPacket(String locationId) {
+    public StartRaidPacket() { this("agroprom"); }
+
     public static void encode(StartRaidPacket packet, FriendlyByteBuf buffer) {
-        // Intentionally empty: the server owns the available raid list.
+        buffer.writeUtf(packet.locationId(), 32);
     }
 
     public static StartRaidPacket decode(FriendlyByteBuf buffer) {
-        return new StartRaidPacket();
+        return new StartRaidPacket(buffer.readUtf(32));
     }
 
     public static void handle(StartRaidPacket packet,
@@ -23,7 +25,7 @@ public record StartRaidPacket() {
         ServerPlayer player = context.getSender();
         if (player != null) {
             context.enqueueWork(() -> {
-                AgropromRaid.StartResult result = AgropromRaid.start(player);
+                AgropromRaid.StartResult result = AgropromRaid.start(player, packet.locationId());
                 if (!result.ok()) {
                     ProjectYNotifications.notify(player, result.message());
                 }

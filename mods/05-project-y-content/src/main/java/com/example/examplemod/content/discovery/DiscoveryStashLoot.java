@@ -1,5 +1,7 @@
 package com.example.examplemod.content.discovery;
 
+import com.example.examplemod.compat.tacz.StashWeaponAttachments;
+import com.example.examplemod.compat.tacz.UniqueWeapons;
 import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.discovery.StashLootRules;
 import com.example.examplemod.medical.MedicalContent;
@@ -21,11 +23,28 @@ import java.util.List;
 public final class DiscoveryStashLoot {
     private static final String BONUS_SESSION = "project_y_discovery_bonus";
     private static final int MAX_REWARD_STACKS = 6;
+    /** Location whose gear rank and medicine define the random crate jackpot. */
+    private static final QuestLocation JACKPOT_LOCATION = QuestLocation.AGROPROM;
 
     private DiscoveryStashLoot() { }
 
+    /** Stash reward of a discovery clue: tagged so an invalidated clue can take it out again. */
     public static boolean add(ItemStackHandler contents, RandomSource random, String session,
                               QuestLocation location) {
+        return fillRewards(contents, random, location, session);
+    }
+
+    /**
+     * Stash-grade bonus of a random crate jackpot. Deliberately untagged: the
+     * items belong to the crate itself and must never be swept away when a
+     * discovery cache is invalidated.
+     */
+    public static boolean addJackpot(ItemStackHandler contents, RandomSource random) {
+        return fillRewards(contents, random, JACKPOT_LOCATION, null);
+    }
+
+    private static boolean fillRewards(ItemStackHandler contents, RandomSource random,
+                                       QuestLocation location, String session) {
         int free = 0;
         for (int slot = 0; slot < contents.getSlots(); slot++) {
             if (contents.getStackInSlot(slot).isEmpty()) free++;
@@ -40,6 +59,7 @@ public final class DiscoveryStashLoot {
         put(contents, TradeLootContent.randomLoot(random), session);
         ItemStack gun = random.nextDouble() < StashLootRules.GUN_CHANCE
                 ? rollGear(random, gearRank, Category.WEAPONS) : ItemStack.EMPTY;
+        StashWeaponAttachments.addRandomAttachments(gun, random);
         put(contents, gun, session);
         put(contents, rollAmmo(random, localRank, gun), session);
         if (random.nextDouble() < StashLootRules.ARMOR_CHANCE) {
@@ -50,6 +70,10 @@ public final class DiscoveryStashLoot {
 
     /** Prefer the rolled rank, falling back only when its content is unavailable. */
     private static ItemStack rollGear(RandomSource random, Rank rank, Category category) {
+        if (category == Category.WEAPONS) {
+            ItemStack unique = UniqueWeapons.rollReward(UniqueWeapons.forRank(rank), random);
+            if (!unique.isEmpty()) return unique;
+        }
         for (int tier = rank.ordinal(); tier >= 0; tier--) {
             List<ProjectYTradeCatalog.Offer> remaining = new ArrayList<>(gearOffers(Rank.values()[tier], category));
             while (!remaining.isEmpty()) {
@@ -101,7 +125,9 @@ public final class DiscoveryStashLoot {
 
     private static void put(ItemStackHandler contents, ItemStack stack, String session) {
         if (stack.isEmpty()) return;
-        stack.getOrCreateTag().putString(BONUS_SESSION, session);
+        if (session != null) {
+            stack.getOrCreateTag().putString(BONUS_SESSION, session);
+        }
         for (int slot = 0; slot < contents.getSlots(); slot++) {
             if (contents.getStackInSlot(slot).isEmpty()) {
                 contents.setStackInSlot(slot, stack);

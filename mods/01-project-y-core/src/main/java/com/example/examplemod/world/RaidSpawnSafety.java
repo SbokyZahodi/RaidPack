@@ -13,8 +13,7 @@ public final class RaidSpawnSafety {
      * Candidate deploy entries. Each raid picks one randomly among the points
      * that exist on the map; the others may be placed later in Zone Studio.
      */
-    public static final List<String> ENTRY_POINT_IDS = List.of(
-            "raid_spawn_north", "raid_spawn_south", "raid_spawn_west", "raid_spawn_east");
+    public static final List<String> ENTRY_POINT_IDS = RaidLocations.AGROPROM.entries();
     public static final double RADIUS = 64;
 
     private RaidSpawnSafety() {}
@@ -26,7 +25,7 @@ public final class RaidSpawnSafety {
     public static boolean protectedEntry(ServerLevel level, BlockPos pos) {
         String dimensionId = level.dimension().location().toString();
         ZoneAnnotationStore annotations = ZoneAnnotationStore.get(level);
-        for (String id : ENTRY_POINT_IDS) {
+        for (String id : RaidLocations.ALL.stream().flatMap(location -> location.entries().stream()).toList()) {
             boolean nearPoint = annotations.findPoint(id)
                     .filter(point -> point.dimensionId().equals(dimensionId))
                     .map(point -> near(pos.getX() + .5, pos.getZ() + .5,

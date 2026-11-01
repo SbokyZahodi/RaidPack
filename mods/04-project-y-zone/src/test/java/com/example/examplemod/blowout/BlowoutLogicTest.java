@@ -1,5 +1,9 @@
 package com.example.examplemod.blowout;
 
+import com.example.examplemod.armor.ArmorStats;
+import com.example.examplemod.infection.InfectionLevels;
+import com.example.examplemod.infection.InfectionTier;
+import com.example.examplemod.infection.InfectionType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -64,12 +68,43 @@ public final class BlowoutLogicTest {
         check(!BlowoutBalance.timetableUnreachable(50000L, 225000L, 0L, 7200L),
                 "large configured interval keeps its full horizon");
 
-        // Strike damage escalates: the open ground becomes unsurvivable.
-        check(BlowoutBalance.strikeDamage(0L) == 4.0F, "opening strike damage");
-        check(BlowoutBalance.strikeDamage(199L) == 4.0F, "early strike damage");
-        check(BlowoutBalance.strikeDamage(200L) == 8.0F, "mid strike damage");
-        check(BlowoutBalance.strikeDamage(499L) == 8.0F, "late-mid strike damage");
-        check(BlowoutBalance.strikeDamage(500L) == 14.0F, "peak strike damage");
+        // The strike contaminates instead of hitting: every tick on open ground
+        // adds a fixed dose, with no ramp and no instant hit.
+        check(BlowoutBalance.RADIATION_PER_TICK == 2,
+                "the emission adds two units of radiation per tick");
+
+        // Trading no suit for a roof: the emission outranks every suit tier,
+        // so the dose always lands and only a shelter stops it.
+        check(BlowoutBalance.RADIATION_TIER == InfectionTier.TIER_4
+                        && ArmorStats.protectionLevel(ArmorStats.MAX_PROTECTION)
+                        < BlowoutBalance.RADIATION_TIER.requiredLevel(),
+                "no suit reaches the emission tier, so radiation always builds outside");
+
+        int openGround = 0;
+        int secondsToHurt = -1;
+        for (int tick = 1; tick <= 60 * 20; tick++) {
+            openGround += BlowoutBalance.RADIATION_PER_TICK;
+            openGround -= InfectionLevels.clearanceFor(InfectionType.RADIATION, 1, tick);
+            openGround = Math.max(0, Math.min(InfectionLevels.MAX_VALUE, openGround));
+            if (secondsToHurt < 0 && openGround >= InfectionLevels.DAMAGE_THRESHOLD) {
+                secondsToHurt = (tick + 19) / 20;
+            }
+        }
+        check(secondsToHurt >= 3 && secondsToHurt <= 10,
+                "open ground starts to hurt within the first seconds, not on the first tick: "
+                        + secondsToHurt);
+        check(openGround >= InfectionLevels.CRITICAL_THRESHOLD,
+                "a full strike on open ground leaves the survivor critical");
+
+        // A sealed suit never collects a dose at all, which keeps late-game gear
+        // meaningful while the roof stays the only hard counter.
+        float sealed = 0.0F;
+        for (int tick = 1; tick <= 60 * 20; tick++) {
+            sealed = Math.max(0.0F, sealed
+                    + BlowoutBalance.RADIATION_PER_TICK * (1.0F - ArmorStats.MAX_PROTECTION)
+                    - InfectionLevels.clearanceFor(InfectionType.RADIATION, 1, tick));
+        }
+        check(sealed == 0.0F, "a fully sealed suit shrugs the emission off");
 
         // Overlay intensity stays in readable bands.
         check(BlowoutBalance.intensity(BlowoutPhase.STRIKE, 100L, 1200L) == 1.0F, "strike holds full red");

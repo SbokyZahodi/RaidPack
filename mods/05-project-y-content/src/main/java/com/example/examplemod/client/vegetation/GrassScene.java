@@ -13,6 +13,9 @@ final class GrassScene implements AutoCloseable {
     private int depthFormat;
     private int sourceDepth = -1, sourceFramebuffer = -1;
 
+    /** The snapshot from the previous capture, reused on throttled frames. */
+    RenderTarget last() { return snapshot; }
+
     RenderTarget capture(RenderTarget world) {
         if (snapshot == null || snapshot.width != world.width || snapshot.height != world.height
                 || snapshot.isStencilEnabled() != world.isStencilEnabled()) {

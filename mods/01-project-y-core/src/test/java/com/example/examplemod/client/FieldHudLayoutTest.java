@@ -36,8 +36,9 @@ public final class FieldHudLayoutTest {
                             "GUI scale changes the physical HUD size");
                 }
                 previousPixelScale = pixelScale;
-                // Effects share the top-right corner with the shelter badge; a
-                // bottom-anchored column must stay visible with many effects.
+                // Effects own the top-right corner (no blowout shelter badge
+                // reserves space there); a bottom-anchored column must stay visible
+                // with many effects.
                 for (int effectTop : new int[]{FieldHudLayout.MARGIN, FieldHudLayout.MARGIN + 32,
                         canvasHeight - 45}) {
                     StatusEffectLayout.Grid grid = StatusEffectLayout.grid(

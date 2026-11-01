@@ -117,6 +117,12 @@ public final class LegacyArmorModel extends Model {
         return group != null && !group.vertices.isEmpty();
     }
 
+    /** True only when the imported suit actually supplies this body part. */
+    public boolean hasBodyGroup(String group) {
+        ParsedModel model = CACHE.computeIfAbsent(modelId, ignored -> loadModel(modelResourcePath));
+        return hasVertices(model.groups.get(group));
+    }
+
     /** End of the sleeve/glove in neutral player space; skin is only exposed beyond it. */
     public float firstPersonSkinStart(HumanoidArm arm) {
         ParsedModel model = CACHE.computeIfAbsent(modelId, ignored -> loadModel(modelResourcePath));
@@ -201,6 +207,13 @@ public final class LegacyArmorModel extends Model {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer consumer, int packedLight,
                                int packedOverlay, float red, float green, float blue, float alpha) {
+        renderToBuffer(poseStack, consumer, packedLight, packedOverlay, red, green, blue, alpha, null);
+    }
+
+    /** Explicit texture override also applies to GPU bakes, whose geometry is shared with living NPCs. */
+    public void renderToBuffer(PoseStack poseStack, VertexConsumer consumer, int packedLight,
+                               int packedOverlay, float red, float green, float blue, float alpha,
+                               ResourceLocation textureOverride) {
         HumanoidModel<?> humanoid = poseSource;
         if (humanoid == null) {
             return;
@@ -211,7 +224,7 @@ public final class LegacyArmorModel extends Model {
             return;
         }
 
-        if (renderBaked(model, humanoid, poseStack, packedLight)) {
+        if (renderBaked(model, humanoid, poseStack, packedLight, textureOverride)) {
             return;
         }
 
@@ -248,7 +261,7 @@ public final class LegacyArmorModel extends Model {
 
     /** Baked GPU path: one draw call per group, zero per-vertex CPU emission. */
     private boolean renderBaked(ParsedModel model, HumanoidModel<?> humanoid,
-                                PoseStack poseStack, int packedLight) {
+                                PoseStack poseStack, int packedLight, ResourceLocation textureOverride) {
         BakedSuit suit = BAKED.computeIfAbsent(modelId, id -> new BakedSuit(id, model));
         if (suit.disabled) {
             return false;
@@ -258,7 +271,8 @@ public final class LegacyArmorModel extends Model {
                 suit.disable();
                 return false;
             }
-            RenderType renderType = suit.renderType();
+            RenderType renderType = textureOverride == null ? suit.renderType()
+                    : RenderType.armorCutoutNoCull(textureOverride);
             if (renderType == null) {
                 suit.disable();
                 return false;

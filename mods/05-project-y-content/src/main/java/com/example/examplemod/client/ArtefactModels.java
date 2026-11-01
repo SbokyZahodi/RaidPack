@@ -1,7 +1,7 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
-import com.example.examplemod.content.ArtefactCatalog;
+import com.example.examplemod.content.ArtefactContent;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
@@ -19,9 +19,9 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.List;
 
 /**
- * Baked 3D artefact meshes for the world and flat pack icons for the GUI.
+ * Baked 3D artefact meshes for the world and flat icons for the GUI.
  *
- * <p>The item model of every artefact stays the flat verified icon
+ * <p>The item model of every artefact stays the flat icon
  * ({@code minecraft:item/generated} to {@code examplemod:item/artefact/<id>}),
  * so the inventory, creative tab, trader and PDA show the correct artwork.
  * The {@code forge:obj} mesh from {@code models/item/artefacts/<id>.json} is
@@ -44,22 +44,23 @@ public final class ArtefactModels {
 
     @SubscribeEvent
     public static void register(ModelEvent.RegisterAdditional event) {
-        for (ArtefactCatalog.Entry entry : ArtefactCatalog.entries()) {
-            event.register(mesh(entry.id()));
+        for (ArtefactContent.Entry entry : ArtefactContent.entries()) {
+            event.register(mesh(entry.definition().id()));
         }
     }
 
     @SubscribeEvent
     public static void bake(ModelEvent.ModifyBakingResult event) {
-        for (ArtefactCatalog.Entry entry : ArtefactCatalog.entries()) {
-            BakedModel icon = event.getModels().get(icon(entry.id()));
-            BakedModel mesh = event.getModels().get(mesh(entry.id()));
+        for (ArtefactContent.Entry entry : ArtefactContent.entries()) {
+            String id = entry.definition().id();
+            BakedModel icon = event.getModels().get(icon(id));
+            BakedModel mesh = event.getModels().get(mesh(id));
             if (icon == null || mesh == null) {
                 ExampleMod.LOGGER.warn("Project Y: artefact model not baked: {} (icon={}, mesh={})",
-                        entry.id(), icon != null, mesh != null);
+                        id, icon != null, mesh != null);
                 continue;
             }
-            event.getModels().put(icon(entry.id()), new ContextModel(mesh, icon));
+            event.getModels().put(icon(id), new ContextModel(mesh, icon));
         }
     }
 

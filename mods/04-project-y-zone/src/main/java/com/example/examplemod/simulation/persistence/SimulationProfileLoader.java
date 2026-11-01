@@ -12,6 +12,7 @@ import com.example.examplemod.simulation.runtime.BehaviorRegistry;
 import com.google.gson.*;
 import net.minecraft.core.BlockPos;
 import com.example.examplemod.world.StandingSurface;
+import com.example.examplemod.world.RaidLocations;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
@@ -23,8 +24,10 @@ import static com.example.examplemod.simulation.api.SimulationTypes.*;
 
 /**
  * World-local authoring profile. Squad spawns are chosen at random inside the
- * raid boundary per raid; routes are not authored. Reading never writes a save
- * or imports/reformats map geometry.
+ * raid boundary per raid; patrol tours are staged here (the group's own points
+ * plus shared points of interest, optionally tuned by {@code patrol.stops}) and
+ * an empty {@code groups} list still means "no background population".
+ * Reading never writes a save or imports/reformats map geometry.
  */
 public final class SimulationProfileLoader {
     public record Loaded(SimulationProfile profile, String hash, String message,
@@ -36,6 +39,9 @@ public final class SimulationProfileLoader {
     private static final double SPAWN_SPACING = 48;
     private static final int SPAWN_CELL = 128;
     private static final int CELL_ATTEMPTS = 12;
+    /** Stops a squad's patrol tour is stretched to when the profile does not say otherwise. */
+    private static final int DEFAULT_PATROL_STOPS = 6;
+    private static final int MAX_PATROL_STOPS = 12;
     private SimulationProfileLoader() {}
     public static Path path(ServerLevel level) {
         return level.getServer().getWorldPath(LevelResource.ROOT).resolve("project_y_raid_life.json");
@@ -44,18 +50,29 @@ public final class SimulationProfileLoader {
         return load(level, null);
     }
     public static Loaded load(ServerLevel level, net.minecraft.core.BlockPos entry) throws Exception {
-        Path file = path(level);
-        if (!Files.exists(file)) return new Loaded(new SimulationProfile(2, 16, 2, 192, 288, 128, List.of()), "none",
+        return load(level, entry, RaidLocations.AGROPROM);
+    }
+    public static Loaded load(ServerLevel level, BlockPos entry, RaidLocations.Location location) throws Exception {
+        Path file = location.equals(RaidLocations.AGROPROM) ? path(level)
+                : path(level).resolveSibling("project_y_raid_life_" + location.id() + ".json");
+        if (!Files.exists(file) && location.equals(RaidLocations.AGROPROM)) return new Loaded(new SimulationProfile(2, 16, 2, 192, 288, 128, List.of()), "none",
                 "Фоновое население не настроено: отсутствует project_y_raid_life.json в папке мира.");
-        if (Files.size(file) > 262144) throw new IllegalArgumentException("Simulation profile exceeds 256 KiB");
-        var selected = SimulationProfileSource.select(Files.readString(file, StandardCharsets.UTF_8));
-        String source = selected.json();
+        if (Files.exists(file) && Files.size(file) > 262144) throw new IllegalArgumentException("Simulation profile exceeds 256 KiB");
+        String source = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8)
+                : SimulationProfileSource.resource("/project_y_raid_life_" + location.id() + ".json");
+        boolean bundledDefault = !Files.exists(file);
+        if (location.equals(RaidLocations.AGROPROM) || location.equals(RaidLocations.SVALKA)) {
+            var selected = location.equals(RaidLocations.AGROPROM) ? SimulationProfileSource.select(source)
+                    : SimulationProfileSource.select(source, "/project_y_raid_life_svalka.json", "/project_y_raid_life_svalka_legacy.json");
+            source = selected.json();
+            bundledDefault = selected.bundledDefault();
+        }
         JsonObject root = JsonParser.parseString(source).getAsJsonObject();
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)));
         String dimension = level.dimension().location().toString();
         if (!root.get("dimension").getAsString().equals(dimension)) throw new IllegalArgumentException("Profile dimension mismatch");
-        var boundary = ZoneRegionStore.get(level).find("raid_boundary")
-                .orElseThrow(() -> new IllegalArgumentException("Missing raid_boundary"));
+        var boundary = ZoneRegionStore.get(level).find(location.boundaryId())
+                .orElseThrow(() -> new IllegalArgumentException("Missing " + location.boundaryId()));
         ResolvedPois resolved = resolvePois(level, root.getAsJsonArray("pois"), boundary, dimension);
         List<Position> pois = resolved.pois();
         double spawnMinDistance = root.has("spawnMinDistance") ? root.get("spawnMinDistance").getAsDouble() : 128;
@@ -69,6 +86,8 @@ public final class SimulationProfileLoader {
         List<Position> spawns = new ArrayList<>();
         List<GroupSpec> groups = new ArrayList<>();
         List<String> skippedRaid = new ArrayList<>();
+        int defaultStops = patrolStops(root.getAsJsonObject("patrol"));
+        List<PendingGroup> pending = new ArrayList<>();
         for (JsonElement element : root.getAsJsonArray("groups")) {
             JsonObject group = element.getAsJsonObject();
             ResolvedPois local = group.has("pois")
@@ -77,7 +96,18 @@ public final class SimulationProfileLoader {
                 throw new IllegalArgumentException("Local POIs on protected ground: "
                         + group.get("id").getAsString() + " / " + String.join(", ", local.skipped()));
             }
-            List<Position> groupPois = local.pois();
+            if (failedChanceRoll(group, random)) { skippedRaid.add(group.get("id").getAsString()); continue; }
+            behaviors.require(group.get("behavior").getAsString());
+            pending.add(new PendingGroup(group, local.pois()));
+        }
+        List<Position> patrolPool = patrolPool(pois, pending);
+        for (PendingGroup entryGroup : pending) {
+            JsonObject group = entryGroup.json();
+            List<Position> groupPois = entryGroup.homes();
+            int stops = group.has("patrol") ? patrolStops(group.getAsJsonObject("patrol")) : defaultStops;
+            // The tour starts at the group's own points and is stretched over the location's
+            // shared points, so a squad patrols a whole area instead of orbiting two anchors.
+            List<Position> route = patrolRoute(groupPois, patrolPool, stops, random);
             double localRadius = PopulationSettings.spawnRadius(group);
             String template = group.get("template").getAsString();
             Faction faction = group.has("faction") ? Faction.parse(group.get("faction").getAsString()) : Faction.legacy(template);
@@ -86,22 +116,21 @@ public final class SimulationProfileLoader {
                 loadouts.require(pool);
                 if (template.startsWith("mutant_")) throw new IllegalArgumentException("Mutants cannot use loadout pools");
             }
-            if (failedChanceRoll(group, random)) { skippedRaid.add(group.get("id").getAsString()); continue; }
-            String behavior = group.get("behavior").getAsString(); behaviors.require(behavior);
+            String behavior = group.get("behavior").getAsString();
             long holdTicks = group.has("holdSeconds") ? holdTicks(group.get("holdSeconds").getAsDouble()) : defaultHold;
             int size = groupSize(group, random);
             List<Position> slots = formation(size);
             double formationRadius = slots.stream().mapToDouble(slot -> Math.hypot(slot.x(), slot.z())).max().orElse(0);
             double anchorMinDistance = spawnMinDistance + formationRadius;
             Position spawn = localRadius > 0
-                    ? localSpawn(level, boundary, noGo, entry, anchorMinDistance, spawns, random, groupPois, localRadius,
+                    ? localSpawn(level, boundary, noGo, entry, anchorMinDistance, spawns, random, route, localRadius,
                             group.get("id").getAsString())
                     : randomSpawn(level, boundary, noGo, entry, anchorMinDistance, spawns, random);
             spawns.add(spawn);
             List<String> memberTemplates = pool.isEmpty() ? Collections.nCopies(size, template) : loadouts.draw(pool, size, random);
             groups.add(new GroupSpec(group.get("id").getAsString(), template, behavior,
                     group.get("blocksPerTick").getAsDouble(), holdTicks, spawn,
-                    slots, groupPois, memberTemplates, faction));
+                    slots, route, memberTemplates, faction));
         }
         SimulationProfile profile = new SimulationProfile(root.get("schemaVersion").getAsInt(),
                 root.get("maxActive").getAsInt(), root.get("maxGroupsPerTick").getAsInt(),
@@ -114,16 +143,63 @@ public final class SimulationProfileLoader {
                 : " Точки в защищённых зонах пропущены: " + String.join(", ", resolved.skipped());
         String raidNote = skippedRaid.isEmpty() ? ""
                 : " Группы не выброшены шансом этого рейда: " + String.join(", ", skippedRaid);
-        String sourceNote = selected.bundledDefault()
-                ? " Использован актуальный стандартный профиль из мода вместо прежнего стандартного профиля мира."
+        String patrolNote = defaultStops == 0 ? "" : " Обход местности: " + patrolPool.size() + " общих точек.";
+        String sourceNote = bundledDefault
+                ? " Источник: актуальный стандартный профиль локации из мода."
                 : " Источник: профиль мира.";
         return new Loaded(profile, hash, "Профиль: " + groups.size() + " групп, "
                 + resolved.pois().size() + " общих точек интереса, "
                 + groups.stream().mapToInt(spec -> spec.slots().size()).sum()
-                + " особей. Спавны отрядов: " + spawnList + "." + skippedNote + raidNote + sourceNote,
+                + " особей. Спавны отрядов: " + spawnList + "." + skippedNote + raidNote + patrolNote + sourceNote,
                 loadouts, questLoadoutPool);
     }
     private record ResolvedPois(List<Position> pois, List<String> skipped) {}
+    private record PendingGroup(JsonObject json, List<Position> homes) {}
+    /**
+     * How many extra stops a patrol is stretched over; {@code 0} keeps the squad on its
+     * own points (the pre-patrol behaviour). Absent {@code patrol} block means the default.
+     */
+    private static int patrolStops(JsonObject patrol) {
+        if (patrol == null || !patrol.has("stops")) return DEFAULT_PATROL_STOPS;
+        int stops = patrol.get("stops").getAsInt();
+        if (stops < 0 || stops > MAX_PATROL_STOPS) {
+            throw new IllegalArgumentException("patrol.stops must be within 0.." + MAX_PATROL_STOPS);
+        }
+        return stops;
+    }
+    /**
+     * Stops every patrol may draw from: the profile's shared points of interest, or, when
+     * a profile only declares per-group points, the union of those points. The union keeps
+     * location-specific profiles (their own shared list) and older profiles working alike.
+     */
+    private static List<Position> patrolPool(List<Position> shared, List<PendingGroup> groups) {
+        LinkedHashSet<Position> pool = new LinkedHashSet<>(shared);
+        if (pool.isEmpty()) for (PendingGroup group : groups) pool.addAll(group.homes());
+        return List.copyOf(pool);
+    }
+    /**
+     * Builds one tour: the group's own points first, then stops picked greedily as far as
+     * possible from everything already on the route. Farthest-point selection is what turns
+     * two local anchors into a circuit across the location instead of a loop in one corner.
+     */
+    private static List<Position> patrolRoute(List<Position> homes, List<Position> pool, int stops, Random random) {
+        List<Position> route = new ArrayList<>(homes);
+        List<Position> candidates = new ArrayList<>(pool);
+        candidates.removeAll(route);
+        Collections.shuffle(candidates, random);
+        for (int picked = 0; picked < stops && !candidates.isEmpty(); picked++) {
+            Position best = null;
+            double bestDistance = -1;
+            for (Position candidate : candidates) {
+                double nearest = Double.MAX_VALUE;
+                for (Position anchor : route) nearest = Math.min(nearest, anchor.distance(candidate));
+                if (nearest > bestDistance) { bestDistance = nearest; best = candidate; }
+            }
+            route.add(best);
+            candidates.remove(best);
+        }
+        return List.copyOf(new LinkedHashSet<>(route));
+    }
     /**
      * Optional per-raid rarity: {@code spawnChance} (percent, 0..100). Groups that
      * fail the roll are left out of this raid entirely — they consume no spawn

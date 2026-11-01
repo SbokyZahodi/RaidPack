@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Survival pacing overrides: no vanilla food regen, slower hunger drain. */
+/** Survival pacing overrides: no vanilla food regen, slower hunger drain, quiet advancements. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class SurvivalMechanics {
     private static final Map<ServerPlayer, Float> LAST_EXHAUSTION = new WeakHashMap<>();
@@ -23,13 +23,16 @@ public final class SurvivalMechanics {
     }
 
     /** {@code naturalRegeneration} only covers vanilla hunger-based healing,
-     * so medkit and stimulant healing in the medical module is unaffected. */
+     * so medkit and stimulant healing in the medical module is unaffected.
+     * Advancement progress is still tracked and stays visible on the {@code L} screen;
+     * only the chat broadcast and toast fanfare are muted. */
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
+        MinecraftServer server = event.getServer();
+        server.getGameRules().getRule(GameRules.RULE_ANNOUNCE_ADVANCEMENTS).set(false, server);
         if (Config.naturalRegenerationEnabled) {
             return;
         }
-        MinecraftServer server = event.getServer();
         server.getGameRules().getRule(GameRules.RULE_NATURAL_REGENERATION).set(false, server);
     }
 

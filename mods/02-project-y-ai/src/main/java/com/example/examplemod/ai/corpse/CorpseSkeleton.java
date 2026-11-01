@@ -87,9 +87,10 @@ public final class CorpseSkeleton {
     // Body, head, right arm, left arm, right leg, left leg. Minecraft model pixels / 16,
     // converted to world axes (-X, -Y, +Z). Clothing and armor use these same six bones.
     // Limits are per-axis radians: X swings the limb forward/back, Y twists it,
-    // Z spreads it sideways. This six-box rig has no elbows or knees, so broad
-    // 90-degree hip/shoulder limits make the whole limb fold through the torso.
-    // Keep the articulation modest and let the root body produce the fall.
+    // Z spreads it sideways. Shoulders can release outward and lag behind the
+    // fall; hips remain narrower because this rig has no elbows or knees.
+    // Keep every swing below a right angle: whole limbs must not fold back
+    // through the torso in this unsplit rig.
     //
     // Mass distribution is tuned for stability, not raw volume: the torso is the
     // heavy root that drags the limbs, the head is light so the neck never stretches.
@@ -98,10 +99,10 @@ public final class CorpseSkeleton {
     public static final CorpseSkeleton NPC = new CorpseSkeleton(new Bone[] {
             bone(-1, 0, 1.501F, 0, 0, -.375F, 0, .25F, .375F, .125F, 0, 0, 0, 2.4F),
             bone(0, 0, 0, 0, 0, .25F, 0, .25F, .25F, .25F, .5F, .35F, .3F, 0.55F),
-            bone(0, .3125F, -.125F, 0, .0625F, -.25F, 0, .125F, .375F, .125F, .75F, .25F, .7F, 1.0F),
-            bone(0, -.3125F, -.125F, 0, -.0625F, -.25F, 0, .125F, .375F, .125F, .75F, .25F, .7F, 1.0F),
-            bone(0, .11875F, -.75F, 0, 0, -.375F, 0, .125F, .375F, .125F, .45F, .18F, .18F, 1.15F),
-            bone(0, -.11875F, -.75F, 0, 0, -.375F, 0, .125F, .375F, .125F, .45F, .18F, .18F, 1.15F)
+            bone(0, .3125F, -.125F, 0, .0625F, -.25F, 0, .125F, .375F, .125F, 1.3F, .3F, 1.1F, 1.0F),
+            bone(0, -.3125F, -.125F, 0, -.0625F, -.25F, 0, .125F, .375F, .125F, 1.3F, .3F, 1.1F, 1.0F),
+            bone(0, .11875F, -.75F, 0, 0, -.375F, 0, .125F, .375F, .125F, .6F, .22F, .35F, 1.15F),
+            bone(0, -.11875F, -.75F, 0, 0, -.375F, 0, .125F, .375F, .125F, .6F, .22F, .35F, 1.15F)
     }, 0, 2.001F);
 
     private static Bone bone(int parent, float x, float y, float z, float cx, float cy, float cz,

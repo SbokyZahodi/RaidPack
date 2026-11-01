@@ -3,6 +3,8 @@ package com.example.examplemod.ai;
 import com.example.examplemod.simulation.api.Faction;
 import com.example.examplemod.simulation.api.FactionMembership;
 import com.example.examplemod.simulation.api.SimulationTypes.LootTransfer;
+import com.example.examplemod.inventory.LootContainerSlot;
+import com.example.examplemod.inventory.LootGridLayout;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.world.Container;
@@ -17,13 +19,18 @@ import net.minecraft.server.level.ServerLevel;
 /** One pre-rolled, finite inventory per identity. SNBT is an opaque versioned adapter payload. */
 public final class NpcSupplies {
     public static final String KEY = "project_y_supplies";
-    public static final int SLOTS = 9;
+    public static final int SLOTS = LootGridLayout.DEFAULT_CAPACITY;
     private NpcSupplies() {}
     public static CompoundTag prepare(Mob mob, String template, Faction faction, ServerLevel level) {
-        CompoundTag state = new CompoundTag();
-        state.putInt("Version", 1); state.putString("Template", template); state.putString("Faction", faction.id());
         SimpleContainer loot = new SimpleContainer(SLOTS);
         NpcLootTable.fill(loot, mob, SquadRank.forTemplate(template), faction, level);
+        return prepare(mob, template, faction, loot);
+    }
+
+    /** Data-driven reward path: the caller owns the finite loot plan. */
+    public static CompoundTag prepare(Mob mob, String template, Faction faction, Container loot) {
+        CompoundTag state = new CompoundTag();
+        state.putInt("Version", 1); state.putString("Template", template); state.putString("Faction", faction.id());
         writeLoot(state, loot); captureEquipment(state, mob);
         return state;
     }
@@ -66,7 +73,7 @@ public final class NpcSupplies {
     public static boolean canTake(Mob npc, Container body) {
         if (!npc.getPersistentData().contains(KEY)) return false;
         SimpleContainer inventory = readLoot(npc.getPersistentData().getCompound(KEY));
-        for (int i = 0; i < body.getContainerSize(); i++) if (!body.getItem(i).isEmpty() && inventory.canAddItem(body.getItem(i))) return true;
+        for (int i = 0; i < body.getContainerSize(); i++) if (canTake(inventory, body.getItem(i))) return true;
         return false;
     }
     public static void take(Mob npc, Container body) {
@@ -74,11 +81,40 @@ public final class NpcSupplies {
         SimpleContainer inventory = readLoot(state);
         take(inventory, body); writeLoot(state, inventory);
     }
-    private static void take(SimpleContainer inventory, Container body) {
+    static boolean canTake(SimpleContainer inventory, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (!existing.isEmpty() && ItemStack.isSameItemSameTags(existing, stack)
+                    && existing.getCount() < Math.min(existing.getMaxStackSize(), inventory.getMaxStackSize())) return true;
+            if (existing.isEmpty() && new LootContainerSlot(inventory, slot).mayPlace(stack)) return true;
+        }
+        return false;
+    }
+
+    static void take(SimpleContainer inventory, Container body) {
         for (int i = 0; i < body.getContainerSize(); i++) {
             ItemStack stack = body.getItem(i);
             if (stack.isEmpty()) continue;
-            ItemStack remainder = inventory.addItem(stack.copy());
+            ItemStack remainder = stack.copy();
+            // Merge first; new stacks must fit the same 30-cell grid as the corpse UI.
+            for (int slot = 0; slot < inventory.getContainerSize() && !remainder.isEmpty(); slot++) {
+                ItemStack existing = inventory.getItem(slot);
+                if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, remainder)) continue;
+                int amount = Math.min(remainder.getCount(),
+                        Math.min(existing.getMaxStackSize(), inventory.getMaxStackSize()) - existing.getCount());
+                if (amount <= 0) continue;
+                existing.grow(amount);
+                remainder.shrink(amount);
+                inventory.setChanged();
+            }
+            for (int slot = 0; slot < inventory.getContainerSize() && !remainder.isEmpty(); slot++) {
+                if (!inventory.getItem(slot).isEmpty()
+                        || !new LootContainerSlot(inventory, slot).mayPlace(remainder)) continue;
+                int amount = Math.min(remainder.getCount(),
+                        Math.min(remainder.getMaxStackSize(), inventory.getMaxStackSize()));
+                inventory.setItem(slot, remainder.split(amount));
+            }
             body.setItem(i, remainder);
         }
     }

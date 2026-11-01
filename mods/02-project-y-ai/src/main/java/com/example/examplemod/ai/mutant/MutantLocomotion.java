@@ -60,6 +60,12 @@ public final class MutantLocomotion {
         return (float) (alignment * alignment * Math.min(1, Math.max(0, distance) / .8));
     }
 
+    /** Same arrival radius as vanilla, measured from the point the path actually steers toward. */
+    public static boolean waypointReached(double dx, double dy, double dz, float width) {
+        double radius = width > .75F ? width / 2.0 : .75 - width / 2.0;
+        return Math.abs(dx) <= radius && Math.abs(dz) <= radius && Math.abs(dy) < 1;
+    }
+
     static float wrapDegrees(float value) {
         float wrapped = value % 360F;
         if (wrapped >= 180F) wrapped -= 360F;

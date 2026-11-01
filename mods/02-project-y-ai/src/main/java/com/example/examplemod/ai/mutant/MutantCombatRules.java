@@ -4,6 +4,13 @@ package com.example.examplemod.ai.mutant;
 public final class MutantCombatRules {
     public static final double PURSUIT_RANGE = 192;
     public static final int THREAT_MEMORY_TICKS = 600;
+    /** A visible threat inside this radius makes prey break and run. */
+    public static final double FEAR_RANGE = 20;
+    /** Panic fades once the danger is far away, or out of sight and no longer close. */
+    public static final double FEAR_BREAK_RANGE = 30;
+    public static final int FEAR_TICKS = 80;
+    /** Kin that can see a stampede break with it. */
+    public static final double PANIC_RADIUS = 24;
     private MutantCombatRules() {}
 
     public static double baseSpeed(String kind) {
@@ -34,6 +41,21 @@ public final class MutantCombatRules {
                                       boolean modeChanged, double targetShiftSqr, boolean collision) {
         return retryCooldown == 0 && (pathDone || modeChanged
                 || refreshCooldown == 0 && (targetShiftSqr >= 1 || collision));
+    }
+
+    /** Prey species never open a fight: their whole answer to a threat is flight. */
+    public static boolean prey(String kind) {
+        return "flesh".equals(kind);
+    }
+
+    /**
+     * A running herd calms down once the danger is far away, or once it got out of
+     * sight and is no longer right on top of the herd. Losing sight at close range
+     * does not stop a stampede: prey keeps running into the treeline.
+     */
+    public static boolean panicEnds(double distanceSqr, boolean visible) {
+        if (distanceSqr > FEAR_BREAK_RANGE * FEAR_BREAK_RANGE) return true;
+        return !visible && distanceSqr > FEAR_RANGE * FEAR_RANGE;
     }
 
     /** Support includes this flesh; losses and sustained wounds can break a small herd. */

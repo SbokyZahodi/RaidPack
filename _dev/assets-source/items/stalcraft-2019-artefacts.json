@@ -1,0 +1,524 @@
+[
+  {
+    "id": "sc2019_11000",
+    "source_id": "11000",
+    "name": "Частотный кристалл",
+    "group": "electra",
+    "model": "krisstal.mcsa",
+    "material": "krisstal_chast.mcxd",
+    "icon": "artefacts/11000"
+  },
+  {
+    "id": "bengal",
+    "source_id": "11001",
+    "name": "Бенгальский огонь",
+    "group": "electra",
+    "model": "electra/art_bengal.mcsa",
+    "material": "electra/art_bengal.mcxd",
+    "icon": "artefacts/11001"
+  },
+  {
+    "id": "vspyshka_electra",
+    "source_id": "11002",
+    "name": "Вспышка",
+    "group": "electra",
+    "model": "electra/art_vspyshka.mcsa",
+    "material": "electra/art_vspyshka.mcxd",
+    "icon": "artefacts/11002"
+  },
+  {
+    "id": "batareyka",
+    "source_id": "11003",
+    "name": "Батарейка",
+    "group": "electra",
+    "model": "electra/art_batareyka.mcsa",
+    "material": "electra/art_batareyka.mcxd",
+    "icon": "artefacts/11003"
+  },
+  {
+    "id": "snejinka",
+    "source_id": "11004",
+    "name": "Снежинка",
+    "group": "electra",
+    "model": "electra/art_snejinka.mcsa",
+    "material": "electra/art_snejinka.mcxd",
+    "icon": "artefacts/11004"
+  },
+  {
+    "id": "sc2019_11005",
+    "source_id": "11005",
+    "name": "Пустышка",
+    "group": "electra",
+    "model": "karusel/art_prujina.mcsa",
+    "material": "electra/art_pustishka.mcxd",
+    "icon": "artefacts/11005"
+  },
+  {
+    "id": "sc2019_11006",
+    "source_id": "11006",
+    "name": "Дезинтегратор",
+    "group": "electra",
+    "model": "electra/art_moonlight.mcsa",
+    "material": "electra/art_dezinegrator.mcxd",
+    "icon": "artefacts/11006"
+  },
+  {
+    "id": "moonlight",
+    "source_id": "11007",
+    "name": "Лунный свет",
+    "group": "electra",
+    "model": "electra/art_moonlight.mcsa",
+    "material": "electra/art_moonlight.mcxd",
+    "icon": "artefacts/11007"
+  },
+  {
+    "id": "sc2019_11008",
+    "source_id": "11008",
+    "name": "Гелий",
+    "group": "electra",
+    "model": "electra/art_moonlight.mcsa",
+    "material": "electra/art_helium.mcxd",
+    "icon": "artefacts/11008"
+  },
+  {
+    "id": "sc2019_11402",
+    "source_id": "11402",
+    "name": "Стеклянный шар",
+    "group": "event_glassphere",
+    "model": "ivent/fintiflyshko_ng1.mcsa",
+    "material": "ivent/fintiflyshko_ng1.mcxd",
+    "icon": "artefacts/newyeargreen"
+  },
+  {
+    "id": "sc2019_11403",
+    "source_id": "11403",
+    "name": "Пустоголовый",
+    "group": "event_halloween",
+    "model": "helewin/ty_kva.mcsa",
+    "material": "helewin/ty_kva.mcxd",
+    "icon": "artefacts/halloween"
+  },
+  {
+    "id": "sc2019_11400",
+    "source_id": "11400",
+    "name": "Зелёный шар",
+    "group": "event_newyear",
+    "model": "newyear/newyear.mcsa",
+    "material": "newyear/newyeargreen.mcxd",
+    "icon": "artefacts/newyeargreen"
+  },
+  {
+    "id": "sc2019_11401",
+    "source_id": "11401",
+    "name": "Красный шар",
+    "group": "event_newyear",
+    "model": "newyear/newyear.mcsa",
+    "material": "newyear/newyearred.mcxd",
+    "icon": "artefacts/newyearred"
+  },
+  {
+    "id": "kristal",
+    "source_id": "11050",
+    "name": "Кристалл",
+    "group": "jarka",
+    "model": "krisstal.mcsa",
+    "material": "krisstal.mcxd",
+    "icon": "artefacts/11050"
+  },
+  {
+    "id": "ogneny_shar",
+    "source_id": "11051",
+    "name": "Огненный шар",
+    "group": "jarka",
+    "model": "jarka/art_ogneny_shar.mcsa",
+    "material": "jarka/art_ogneny_shar.mcxd",
+    "icon": "artefacts/11051"
+  },
+  {
+    "id": "kaplya",
+    "source_id": "11052",
+    "name": "Капля",
+    "group": "jarka",
+    "model": "jarka/art_kaplya.mcsa",
+    "material": "jarka/art_kaplya.mcxd",
+    "icon": "artefacts/11052"
+  },
+  {
+    "id": "vslezy",
+    "source_id": "11053",
+    "name": "Волчьи слёзы",
+    "group": "jarka",
+    "model": "jarka/art_vslezy.mcsa",
+    "material": "jarka/art_vslezy.mcxd",
+    "icon": "artefacts/11053"
+  },
+  {
+    "id": "mamybusi",
+    "source_id": "11054",
+    "name": "Мамины бусы",
+    "group": "jarka",
+    "model": "jarka/art_mamybusi.mcsa",
+    "material": "jarka/art_mamybusi.mcxd",
+    "icon": "artefacts/11054"
+  },
+  {
+    "id": "sc2019_11055",
+    "source_id": "11055",
+    "name": "Глаз",
+    "group": "jarka",
+    "model": "jarka/art_kaplya.mcsa",
+    "material": "jarka/art_glaz.mcxd",
+    "icon": "artefacts/11055"
+  },
+  {
+    "id": "plamya",
+    "source_id": "11056",
+    "name": "Пламя",
+    "group": "jarka",
+    "model": "jarka/art_plamya.mcsa",
+    "material": "jarka/art_plamya.mcxd",
+    "icon": "artefacts/11056"
+  },
+  {
+    "id": "solnce",
+    "source_id": "11057",
+    "name": "Солнце",
+    "group": "jarka",
+    "model": "jarka/art_solnce.mcsa",
+    "material": "jarka/art_solnce.mcxd",
+    "icon": "artefacts/11057"
+  },
+  {
+    "id": "krov_kamnya",
+    "source_id": "11100",
+    "name": "Кровь камня",
+    "group": "karysel",
+    "model": "karusel/art_krov_kamnya.mcsa",
+    "material": "karusel/art_krov_kamnya.mcxd",
+    "icon": "artefacts/11100"
+  },
+  {
+    "id": "lomot_masa",
+    "source_id": "11101",
+    "name": "Ломоть мяса",
+    "group": "karysel",
+    "model": "karusel/art_lomot_masa.mcsa",
+    "material": "karusel/art_lomot_masa.mcxd",
+    "icon": "artefacts/11101"
+  },
+  {
+    "id": "jelch_kamnya",
+    "source_id": "11102",
+    "name": "Желчь камня",
+    "group": "karysel",
+    "model": "karusel/art_jelch_kamnya.mcsa",
+    "material": "karusel/art_jelch_kamnya.mcxd",
+    "icon": "artefacts/11102"
+  },
+  {
+    "id": "gnilec",
+    "source_id": "11103",
+    "name": "Болотный гнилец",
+    "group": "karysel",
+    "model": "karusel/art_gnilec.mcsa",
+    "material": "karusel/art_gnilec.mcxd",
+    "icon": "artefacts/11103"
+  },
+  {
+    "id": "dusha",
+    "source_id": "11104",
+    "name": "Душа",
+    "group": "karysel",
+    "model": "karusel/art_dusha.mcsa",
+    "material": "karusel/art_dusha.mcxd",
+    "icon": "artefacts/11104"
+  },
+  {
+    "id": "prujina",
+    "source_id": "11105",
+    "name": "Пружина",
+    "group": "karysel",
+    "model": "karusel/art_prujina.mcsa",
+    "material": "karusel/art_prujina.mcxd",
+    "icon": "artefacts/11105"
+  },
+  {
+    "id": "sc2019_11150",
+    "source_id": "11150",
+    "name": "Кислый кристалл",
+    "group": "kisel",
+    "model": "krisstal.mcsa",
+    "material": "krisstal_kisly.mcxd",
+    "icon": "artefacts/11150"
+  },
+  {
+    "id": "sc2019_11151",
+    "source_id": "11151",
+    "name": "Кисель",
+    "group": "kisel",
+    "model": "kisel/art_studen.mcsa",
+    "material": "kisel/art_studen.mcxd",
+    "icon": "artefacts/11151"
+  },
+  {
+    "id": "sliz",
+    "source_id": "11152",
+    "name": "Слизь",
+    "group": "kisel",
+    "model": "kisel/art_sliz.mcsa",
+    "material": "kisel/art_sliz.mcxd",
+    "icon": "artefacts/11152"
+  },
+  {
+    "id": "sliznyak",
+    "source_id": "11153",
+    "name": "Слизняк",
+    "group": "kisel",
+    "model": "kisel/art_sliznyak.mcsa",
+    "material": "kisel/art_sliznyak.mcxd",
+    "icon": "artefacts/11153"
+  },
+  {
+    "id": "slyda",
+    "source_id": "11154",
+    "name": "Слюда",
+    "group": "kisel",
+    "model": "kisel/art_slyda.mcsa",
+    "material": "kisel/art_slyda.mcxd",
+    "icon": "artefacts/11154"
+  },
+  {
+    "id": "svetlyak",
+    "source_id": "11155",
+    "name": "Светляк",
+    "group": "kisel",
+    "model": "kisel/art_svetlyak.mcsa",
+    "material": "kisel/art_svetlyak.mcxd",
+    "icon": "artefacts/11155"
+  },
+  {
+    "id": "ulitka",
+    "source_id": "11156",
+    "name": "Улитка",
+    "group": "kisel",
+    "model": "kisel/art_ulitka.mcsa",
+    "material": "kisel/art_ulitka.mcxd",
+    "icon": "artefacts/11156"
+  },
+  {
+    "id": "puzir",
+    "source_id": "11157",
+    "name": "Пузырь",
+    "group": "kisel",
+    "model": "kisel/art_puzir.mcsa",
+    "material": "kisel/art_puzir.mcxd",
+    "icon": "artefacts/11157"
+  },
+  {
+    "id": "plenka",
+    "source_id": "11158",
+    "name": "Плёнка",
+    "group": "kisel",
+    "model": "kisel/art_plenka.mcsa",
+    "material": "kisel/art_plenka.mcxd",
+    "icon": "artefacts/11158"
+  },
+  {
+    "id": "sc2019_25160",
+    "source_id": "25160",
+    "name": "Батин супчик",
+    "group": "perdezh",
+    "model": "karusel/art_krov_kamnya.mcsa",
+    "material": "karusel/art_krov_kamnya.mcxd",
+    "icon": "artefacts/25160"
+  },
+  {
+    "id": "koluchka",
+    "source_id": "11200",
+    "name": "Колючка",
+    "group": "puh",
+    "model": "puh/art_koluchka.mcsa",
+    "material": "puh/art_koluchka.mcxd",
+    "icon": "artefacts/11200"
+  },
+  {
+    "id": "sc2019_11201",
+    "source_id": "11201",
+    "name": "Кристальная колючка",
+    "group": "puh",
+    "model": "puh/art_koluchka.mcsa",
+    "material": "puh/art_kkoluchka.mcxd",
+    "icon": "artefacts/11201"
+  },
+  {
+    "id": "sc2019_11202",
+    "source_id": "11202",
+    "name": "Морской ёж",
+    "group": "puh",
+    "model": "electra/art_snejinka.mcsa",
+    "material": "puh/art_ej.mcxd",
+    "icon": "artefacts/11202"
+  },
+  {
+    "id": "sc2019_11203",
+    "source_id": "11203",
+    "name": "Колобок",
+    "group": "puh",
+    "model": "electra/art_snejinka.mcsa",
+    "material": "puh/art_kolobok.mcxd",
+    "icon": "artefacts/11203"
+  },
+  {
+    "id": "sc2019_11350",
+    "source_id": "11350",
+    "name": "Спираль",
+    "group": "puzir",
+    "model": "puzir/spiral.mcsa",
+    "material": "puzir/spiral.mcxd",
+    "icon": "artefacts/11350"
+  },
+  {
+    "id": "sc2019_11351",
+    "source_id": "11351",
+    "name": "Зеркало",
+    "group": "puzir",
+    "model": "puzir/zerkalo.mcsa",
+    "material": "puzir/zerkalo.mcxd",
+    "icon": "artefacts/11351"
+  },
+  {
+    "id": "sc2019_11352",
+    "source_id": "11352",
+    "name": "Осколок",
+    "group": "puzir",
+    "model": "puzir/oskolok.mcsa",
+    "material": "puzir/oskolok.mcxd",
+    "icon": "artefacts/11352"
+  },
+  {
+    "id": "sc2019_11353",
+    "source_id": "11353",
+    "name": "Призма",
+    "group": "puzir",
+    "model": "puzir/art_prisma.mcsa",
+    "material": "puzir/art_prisma.mcxd",
+    "icon": "artefacts/11353"
+  },
+  {
+    "id": "sc2019_11354",
+    "source_id": "11354",
+    "name": "Атом",
+    "group": "puzir",
+    "model": "puzir/art_atom.mcsa",
+    "material": "puzir/art_atom.mcxd",
+    "icon": "artefacts/11354"
+  },
+  {
+    "id": "kametsvet",
+    "source_id": "11250",
+    "name": "Каменный цветок",
+    "group": "trampoline",
+    "model": "trump/art_kametsvet.mcsa",
+    "material": "trump/art_kametsvet.mcxd",
+    "icon": "artefacts/11250"
+  },
+  {
+    "id": "meduza",
+    "source_id": "11251",
+    "name": "Медуза",
+    "group": "trampoline",
+    "model": "trump/art_meduza.mcsa",
+    "material": "trump/meduza.mcxd",
+    "icon": "artefacts/11251"
+  },
+  {
+    "id": "sc2019_11252",
+    "source_id": "11252",
+    "name": "Тёмная медуза",
+    "group": "trampoline",
+    "model": "trump/art_protomedusa.mcsa",
+    "material": "trump/meduzdark.mcxd",
+    "icon": "artefacts/11252"
+  },
+  {
+    "id": "sc2019_11253",
+    "source_id": "11253",
+    "name": "Жильник",
+    "group": "trampoline",
+    "model": "trump/art_meduza.mcsa",
+    "material": "trump/jilnik.mcxd",
+    "icon": "artefacts/11253"
+  },
+  {
+    "id": "night_star",
+    "source_id": "11254",
+    "name": "Ночная звезда",
+    "group": "trampoline",
+    "model": "trump/art_nigstar.mcsa",
+    "material": "trump/art_nigstar.mcxd",
+    "icon": "artefacts/11254"
+  },
+  {
+    "id": "sc2019_11255",
+    "source_id": "11255",
+    "name": "Протомедуза",
+    "group": "trampoline",
+    "model": "trump/art_meduza.mcsa",
+    "material": "trump/meduzaproto.mcxd",
+    "icon": "artefacts/11255"
+  },
+  {
+    "id": "vivert",
+    "source_id": "11300",
+    "name": "Выверт",
+    "group": "voronka",
+    "model": "voronka/art_vivert.mcsa",
+    "material": "voronka/art_vivert.mcxd",
+    "icon": "artefacts/11300"
+  },
+  {
+    "id": "gravi",
+    "source_id": "11301",
+    "name": "Грави",
+    "group": "voronka",
+    "model": "voronka/art_gravi.mcsa",
+    "material": "voronka/art_gravi.mcxd",
+    "icon": "artefacts/11301"
+  },
+  {
+    "id": "goldfish",
+    "source_id": "11302",
+    "name": "Золотая рыбка",
+    "group": "voronka",
+    "model": "voronka/art_goldfish.mcsa",
+    "material": "voronka/art_goldfish.mcxd",
+    "icon": "artefacts/11302"
+  },
+  {
+    "id": "sc2019_11303",
+    "source_id": "11303",
+    "name": "Золотистый грави",
+    "group": "voronka",
+    "model": "voronka/art_gravi.mcsa",
+    "material": "voronka/art_graviz.mcxd",
+    "icon": "artefacts/11303"
+  },
+  {
+    "id": "yantar",
+    "source_id": "11304",
+    "name": "Янтарник",
+    "group": "voronka",
+    "model": "voronka/art_yantar.mcsa",
+    "material": "voronka/art_yantar.mcxd",
+    "icon": "artefacts/11304"
+  },
+  {
+    "id": "sc2019_11305",
+    "source_id": "11305",
+    "name": "Криоген",
+    "group": "voronka",
+    "model": "voronka/art_yantar.mcsa",
+    "material": "voronka/art_kriogen.mcxd",
+    "icon": "artefacts/11305"
+  }
+]

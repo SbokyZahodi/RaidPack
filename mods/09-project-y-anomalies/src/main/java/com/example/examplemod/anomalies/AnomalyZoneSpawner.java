@@ -421,15 +421,14 @@ public final class AnomalyZoneSpawner {
         }
         int spanX = maxX - minX + 1;
         int spanZ = maxZ - minZ + 1;
-        ZoneRegion boundary = boundaryRegion(level, dimensionId);
-
         for (int attempt = 0; attempt < 4; attempt++) {
             int x = minX + level.random.nextInt(spanX);
             int z = minZ + level.random.nextInt(spanZ);
             BlockPos position = new BlockPos(x, zone.min().getY(), z);
             if (!zone.containsHorizontal(dimensionId, position)
                     || intersectsProtected(protectedRegions, dimensionId, position)
-                    || (boundary != null && !boundary.containsHorizontal(dimensionId, position))
+                    || !insideAnyRaidBoundary(level, dimensionId, position)
+                    || com.example.examplemod.world.RaidSpawnSafety.protectedEntry(level, position)
                     || tooCloseToPlayer(level, x, z)
                     || tooCloseToFields(runtime, x, z)) {
                 continue;
@@ -476,12 +475,29 @@ public final class AnomalyZoneSpawner {
     }
 
     private static ZoneRegion boundaryRegion(ServerLevel level, String dimensionId) {
+        for (ServerPlayer player : level.players()) {
+            if (!player.getPersistentData().getBoolean("project_y_raid_active")) continue;
+            var location = com.example.examplemod.world.RaidLocations.saved(player.getPersistentData()
+                    .getString(com.example.examplemod.world.RaidLocations.RAID_ID_KEY));
+            ZoneRegion selected = ZoneRegionStore.get(level).find(location.boundaryId()).orElse(null);
+            if (selected != null && selected.dimensionId().equals(dimensionId)) return selected;
+        }
         for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
             if (region.type().equals("raid") && region.dimensionId().equals(dimensionId)) {
                 return region;
             }
         }
         return null;
+    }
+
+    private static boolean insideAnyRaidBoundary(ServerLevel level, String dimensionId, BlockPos position) {
+        boolean hasBoundary = false;
+        for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
+            if (!region.type().equals("raid") || !region.dimensionId().equals(dimensionId)) continue;
+            hasBoundary = true;
+            if (region.containsHorizontal(dimensionId, position)) return true;
+        }
+        return !hasBoundary;
     }
 
     private static boolean intersectsProtected(List<ZoneRegion> protectedRegions,

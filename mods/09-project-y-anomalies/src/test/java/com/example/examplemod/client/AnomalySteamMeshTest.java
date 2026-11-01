@@ -19,6 +19,27 @@ public final class AnomalySteamMeshTest {
                 for (int i = 0; i < base.count; i++) {
                     require(Math.abs(raised.y[i] - base.y[i] - .3) < 1e-5, "wisps lost local terrain support");
                 }
+                Recorder acid = new Recorder(), acidRaised = new Recorder(), wrapped = new Recorder();
+                AnomalySteamMesh.kissel(acid, new Matrix4f(), camera, time, 918, 1, (x, z) -> 0);
+                AnomalySteamMesh.kissel(acidRaised, new Matrix4f(), camera.add(0, .3, 0),
+                        time, 918, 1, (x, z) -> .3);
+                AnomalySteamMesh.kissel(wrapped, new Matrix4f(), camera, time + 24000, 918, 1, (x, z) -> 0);
+                require(acid.count > 0 && acid.count <= 18 * 4 && acid.count % 4 == 0,
+                        "unbounded acid vapor mesh");
+                require(acid.count == acidRaised.count && acid.count == wrapped.count,
+                        "acid wisps changed across terrain or clock wrap");
+                for (int i = 0; i < acid.count; i++) {
+                    require(acid.y[i] >= 0 && acid.y[i] < .31, "acid vapor escaped low pool layer");
+                    require(Math.abs(acidRaised.y[i] - acid.y[i] - .3) < 1e-5,
+                            "acid vapor lost terrain support");
+                    require(Math.abs(acid.x[i] - wrapped.x[i]) < 1e-5
+                                    && Math.abs(acid.y[i] - wrapped.y[i]) < 1e-5
+                                    && Math.abs(acid.z[i] - wrapped.z[i]) < 1e-5,
+                            "acid vapor jumps at day-clock wrap");
+                    // Floating-point cycle error can cross an integer alpha boundary (1/255).
+                    require(acid.alpha[i] <= 44 && Math.abs(acid.alpha[i] - wrapped.alpha[i]) <= 1,
+                            "acid vapor opacity exceeds budget or jumps at clock wrap");
+                }
                 Recorder burst = new Recorder();
                 AnomalySteamMesh.burst(burst, new Matrix4f(), camera, .5F, 918);
                 require(burst.count <= 35 * 4 && burst.count % 4 == 0, "unbounded discharge mesh");
@@ -33,20 +54,27 @@ public final class AnomalySteamMeshTest {
         Recorder invisible = new Recorder();
         AnomalySteamMesh.idle(invisible, new Matrix4f(), Vec3.ZERO, 10, 918, 0, (x, z) -> 0);
         require(invisible.count == 0, "fully faded field submits cloud geometry");
-        System.out.println("Steam mesh: camera poles, finite vertices, terrain support, quad budget and clock wrap passed (no game started).");
+        AnomalySteamMesh.kissel(invisible, new Matrix4f(), Vec3.ZERO, 10, 918, 0, (x, z) -> 0);
+        require(invisible.count == 0, "fully faded acid submits vapor geometry");
+        System.out.println("Steam/acid vapor: camera poles, finite vertices, low acid layer, opacity, terrain, quad budget and clock wrap passed (no game started).");
     }
 
     private static final class Recorder implements VertexConsumer {
         int count;
         final double[] y = new double[54 * 4];
+        final double[] x = new double[54 * 4], z = new double[54 * 4];
+        final int[] alpha = new int[54 * 4];
         @Override public VertexConsumer vertex(double x, double y, double z) {
             require(Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z), "invalid cloud vertex");
             require(Math.abs(x) < 2 && Math.abs(y) < 3 && Math.abs(z) < 2, "cloud escaped field");
             this.y[count] = y;
+            this.x[count] = x;
+            this.z[count] = z;
             return this;
         }
         @Override public VertexConsumer color(int r, int g, int b, int a) {
             require(a >= 0 && a <= 65, "opaque smoke blob returned");
+            alpha[count] = a;
             return this;
         }
         @Override public VertexConsumer uv(float u, float v) {

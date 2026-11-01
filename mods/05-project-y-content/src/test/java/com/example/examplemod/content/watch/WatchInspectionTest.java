@@ -1,7 +1,9 @@
 package com.example.examplemod.content.watch;
 
+import com.example.examplemod.client.watch.WatchArmScene;
 import com.example.examplemod.client.watch.WatchMount;
 import com.example.examplemod.client.watch.ArmorWristMount;
+import com.example.examplemod.compat.firstperson.FirstPersonItemUseBridge;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Matrix4f;
@@ -10,10 +12,28 @@ import org.joml.Vector3f;
 import java.util.List;
 import java.util.Map;
 
-/** Offline checks of phase ownership, reversals, fixed-tick sampling and server-time formatting. */
+/** Offline checks of phase ownership, reversals, fixed-tick sampling, wrist attachment and the camera-anchored raised arm. */
 public final class WatchInspectionTest {
+    private static void npcRenderScope() {
+        require(!com.example.examplemod.client.NpcRenderContext.active(), "NPC scope leaked into player render");
+        try (var outer = com.example.examplemod.client.NpcRenderContext.enter()) {
+            try (var inner = com.example.examplemod.client.NpcRenderContext.enter()) {
+                require(com.example.examplemod.client.NpcRenderContext.active(), "Nested NPC scope missing");
+                inner.close();
+            }
+            require(com.example.examplemod.client.NpcRenderContext.active(), "Nested close cleared outer NPC scope");
+        }
+        try (var scope = com.example.examplemod.client.NpcRenderContext.enter()) {
+            throw new IllegalStateException("render failure probe");
+        } catch (IllegalStateException expected) { }
+        require(!com.example.examplemod.client.NpcRenderContext.active(), "Failed NPC render hid the player's watch");
+    }
+
     public static void main(String[] args) {
+        npcRenderScope();
         wristAttachment();
+        raisedArmIsCameraAnchored();
+        firstPersonModelPolicy();
         WatchInspectMotion motion = new WatchInspectMotion();
         require(!motion.isActive(), "Idle must leave both hands alone");
         for (int tick = 0; tick < 160; tick++) {
@@ -47,7 +67,7 @@ public final class WatchInspectionTest {
         require(java.util.Arrays.equals(WatchDisplay.segments(true, Integer.MAX_VALUE),
                 WatchDisplay.segments(true, 99 * 60 + 59)), "Four digit display must clamp oversized durations");
         watchVitals();
-        System.out.println("Watch inspection: final animated wrist attachment, compact case, phase ownership, reversals, render independence, cleanup, MM:SS, vitals strips and their glyphs passed; no game started.");
+        System.out.println("Watch inspection: final animated wrist attachment, camera-anchored raised arm, compact case, phase ownership, reversals, render independence, cleanup, MM:SS, vitals strips passed; no game started.");
     }
 
     /**
@@ -89,21 +109,38 @@ public final class WatchInspectionTest {
         require(degenerate.healthColor() == WatchVitals.HEALTH_CRITICAL_COLOR,
                 "A degenerate maximum must read critical rather than healthy");
 
-        require(iconShape(WatchVitals.HEALTH_ICON, 22), "The health glyph must stay a 22-cell 6x5 heart");
-        require(iconShape(WatchVitals.HUNGER_ICON, 13), "The hunger glyph must stay a 13-cell 5x5 fork");
-        require(WatchVitals.HEALTH_ICON[0].length > WatchVitals.HUNGER_ICON[0].length,
-                "The wider heart glyph must keep the strips aligned on one right edge");
+        smoothIcon("health");
+        smoothIcon("hunger");
     }
 
-    /** Rectangular glyph with a non-empty silhouette; an empty mask would hide the strip's meaning. */
-    private static boolean iconShape(boolean[][] cells, int filled) {
-        if (cells.length == 0 || cells[0].length == 0) return false;
-        int count = 0;
-        for (boolean[] row : cells) {
-            if (row.length != cells[0].length) return false;
-            for (boolean cell : row) if (cell) count++;
+    /** The shipped mask must retain smooth alpha and padding for filtered world rendering. */
+    private static void smoothIcon(String name) {
+        String path = "/assets/examplemod/textures/gui/vitals/" + name + ".png";
+        try (var stream = WatchInspectionTest.class.getResourceAsStream(path)) {
+            require(stream != null, "Missing watch icon: " + path);
+            var image = javax.imageio.ImageIO.read(stream);
+            require(image != null && image.getWidth() == 128 && image.getHeight() == 128,
+                    "Watch icons must ship at 128x128");
+            int opaque = 0;
+            int smooth = 0;
+            for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) {
+                int alpha = image.getRGB(x, y) >>> 24;
+                if (alpha == 255) opaque++;
+                if (alpha > 0 && alpha < 255) smooth++;
+                if (x == 0 || y == 0 || x == 127 || y == 127)
+                    require(alpha == 0, "Filtered icon needs a transparent margin");
+            }
+            require(opaque > 1000 && smooth > 100, "Icon must have a visible silhouette and antialiased edges");
+            try (var metadata = WatchInspectionTest.class.getResourceAsStream(path + ".mcmeta")) {
+                require(metadata != null, "Icon needs filtering metadata");
+                var json = com.google.gson.JsonParser.parseString(new String(metadata.readAllBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("texture");
+                require(json.get("blur").getAsBoolean() && json.get("clamp").getAsBoolean(),
+                        "World icon must use linear filtering and clamped edges");
+            }
+        } catch (java.io.IOException exception) {
+            throw new AssertionError("Cannot read watch icon " + path, exception);
         }
-        return count == filled;
     }
 
     private static void wristAttachment() {
@@ -143,6 +180,87 @@ public final class WatchInspectionTest {
             require(pose.last().pose().transformPosition(new Vector3f()).distance(armorExpected) < .000001F,
                     "Third-person armor attachment must share the imported sleeve's inverse shoulder pivot");
         }
+    }
+
+    /**
+     * The raised arm is drawn from the stack that {@code GameRenderer.renderItemInHand} has already
+     * loaded with its damage tilt and walking sway, and {@code ItemInHandRenderer} then adds the
+     * camera turn lag on top. All of those are view-space transforms, so on an arm about .72 blocks
+     * from the eye they moved it visibly while the world behind it barely shifted: the watch face
+     * swam while the player tried to read it. The raised arm must therefore reach the renderer on a
+     * camera-anchored base, while the lowered native hand keeps the inherited stack untouched.
+     */
+    private static void raisedArmIsCameraAnchored() {
+        Matrix4f[] inherited = {
+                new Matrix4f(),
+                new Matrix4f().translate(.05F, -.1F, 0).rotateZ(.052F).rotateX(.087F),
+                new Matrix4f().rotateZ(14F * (float) Math.PI / 180F).rotateY(.08F),
+                new Matrix4f().rotateX(.01F).rotateY(-.02F)
+        };
+        for (int index = 1; index < inherited.length; index++) {
+            require(!inherited[index].equals(inherited[0], .001F),
+                    "An inherited first-person layer must really move the hand, or this check proves nothing");
+        }
+        for (float lift : new float[]{0, .25F, .5F, .75F, 1}) {
+            for (boolean slim : new boolean[]{false, true}) {
+                for (float breath : new float[]{-.0018F, 0, .0018F}) {
+                    // Same lift, breath and model: only the inherited first-person layer may differ,
+                    // so the two stacks must come out bit-for-bit identical.
+                    Matrix4f anchored = vignette(inherited[0], lift, breath, slim);
+                    for (int index = 1; index < inherited.length; index++) {
+                        require(vignette(inherited[index], lift, breath, slim).equals(anchored),
+                                "Walking sway, damage tilt and camera turn lag must not move the raised watch arm");
+                    }
+                }
+            }
+        }
+        Matrix4f steady = vignette(inherited[0], 1, 0, false);
+        for (float breath : new float[]{-.0018F, .0018F}) {
+            Matrix4f held = vignette(inherited[0], 1, breath, false);
+            require(held.getTranslation(new Vector3f()).sub(steady.getTranslation(new Vector3f()))
+                            .equals(new Vector3f(0, breath, 0), .0000001F),
+                    "Only the settled breathing offset may move the held arm, and only along the camera's vertical");
+            for (Vector3f axis : List.of(new Vector3f(1, 0, 0), new Vector3f(0, 1, 0), new Vector3f(0, 0, 1))) {
+                require(held.transformDirection(new Vector3f(axis))
+                                .equals(steady.transformDirection(new Vector3f(axis)), .0000001F),
+                        "Breathing must not rotate the held arm");
+            }
+        }
+        // Hand-computed settle: roll -12, yaw 180, pitch 4 degrees applied as Rz*Ry*Rx to the arm's axes.
+        require(steady.transformDirection(new Vector3f(1, 0, 0)).equals(new Vector3f(-.978148F, .207912F, 0), .0002F)
+                        && steady.transformDirection(new Vector3f(0, 1, 0)).equals(new Vector3f(.207405F, .975765F, -.069757F), .0002F)
+                        && steady.transformDirection(new Vector3f(0, 0, 1)).equals(new Vector3f(-.014503F, -.068232F, -.997564F), .0002F),
+                "A settled inspect must hold the watch arm at its readable -12/180/4 wrist pose");
+    }
+
+    /**
+     * First-person Model draws the whole player body and only hides its duplicated arms while a
+     * scene registers hand ownership, so the watch scene must claim the hands through that seam.
+     * Without it the player model's bare left arm appeared beside the raised watch arm.
+     */
+    private static void firstPersonModelPolicy() {
+        require(!FirstPersonItemUseBridge.sceneOwnsHands(null),
+                "No scene may claim the first-person hands before client setup registers one");
+        FirstPersonItemUseBridge.registerScene(entity -> true);
+        require(FirstPersonItemUseBridge.sceneOwnsHands(null),
+                "A registered scene must hide the first-person model's duplicate arms and held items");
+        FirstPersonItemUseBridge.registerScene(entity -> false);
+        require(FirstPersonItemUseBridge.sceneOwnsHands(null),
+                "One claiming scene must be enough even when another registered scene declines");
+    }
+
+    /** Run the raised vignette over one first-person hand stack that already carries an inherited layer. */
+    private static Matrix4f vignette(Matrix4f inherited, float lift, float breath, boolean slim) {
+        PoseStack pose = new PoseStack();
+        pose.last().pose().set(inherited);
+        pose.last().normal().rotateX(.3F);
+        WatchArmScene.apply(pose, lift, breath, slim);
+        Matrix4f composed = new Matrix4f(pose.last().pose());
+        for (Vector3f axis : List.of(new Vector3f(1, 0, 0), new Vector3f(0, 1, 0), new Vector3f(0, 0, 1))) {
+            require(axis.mul(pose.last().normal(), new Vector3f()).equals(composed.transformDirection(new Vector3f(axis)), .0000001F),
+                    "The raised arm's normals must follow its own pose instead of the inherited sway");
+        }
+        return composed;
     }
 
     private static void near(float actual, float expected, String message) {

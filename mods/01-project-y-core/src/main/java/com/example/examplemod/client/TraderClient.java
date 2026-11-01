@@ -16,6 +16,21 @@ public final class TraderClient {
     private TraderClient() {
     }
 
+    public static void openField(String id, int balance,
+                                 java.util.List<com.example.examplemod.trade.FieldTrade.Entry> offers) {
+        traderId = id;
+        factionIndex = -1;
+        rating = 0;
+        roubles = balance;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) return;
+        if (minecraft.screen instanceof ProjectYTraderScreen screen && screen.traderId().equals(id)) {
+            screen.onFieldSync(balance, offers);
+        } else {
+            minecraft.setScreen(new ProjectYTraderScreen(id, balance, offers));
+        }
+    }
+
     /** Opens the trader screen from the authoritative server snapshot. */
     public static void open(String nextTraderId, int nextFactionIndex,
                             int nextRating, int nextRoubles) {

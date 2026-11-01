@@ -17,26 +17,34 @@ public final class NpcLootBudgetTest {
 
     public static void main(String[] args) {
         NpcLootBudget baseline = NpcLootBudget.forRank(SquadRank.SKILLED);
-        check(baseline.chanceScale() == 1.0D && baseline.extraRolls() == 0 && baseline.countScale() == 1.0D,
-                "Skilled keeps the historical baseline");
+        check(baseline.chanceScale() == 1.0D && baseline.countScale() == 1.0D,
+                "Skilled keeps the historical supply baseline");
         check(NpcLootBudget.forRank(null).equals(baseline), "Unknown rank falls back to the baseline");
 
-        // More loot with every step up the ladder: chances, stacks and extra entries.
+        // Supply scaling and the total valuables budget grow with rank.
         SquadRank[] ranks = SquadRank.values();
         for (int i = 1; i < ranks.length; i++) {
             NpcLootBudget lower = NpcLootBudget.forRank(ranks[i - 1]);
             NpcLootBudget higher = NpcLootBudget.forRank(ranks[i]);
             check(higher.chanceScale() >= lower.chanceScale(),
                     "chance scale grows with rank: " + ranks[i]);
-            check(higher.extraRolls() >= lower.extraRolls(),
-                    "guaranteed entries grow with rank: " + ranks[i]);
+            check(higher.tradeMin() > lower.tradeMin() && higher.tradeMax() > lower.tradeMax(),
+                    "trade-value range grows with rank: " + ranks[i]);
+            check(higher.rareBonusChance() > lower.rareBonusChance(),
+                    "rare bonus grows with rank: " + ranks[i]);
             check(higher.countScale() >= lower.countScale(),
                     "stack scale grows with rank: " + ranks[i]);
         }
         check(NpcLootBudget.forRank(SquadRank.NOVICE).chanceScale() < 1.0D,
                 "Novice rolls less than the baseline");
-        check(NpcLootBudget.forRank(SquadRank.MASTER).extraRolls() > 0,
-                "Master carries guaranteed extra entries");
+        int[][] ranges = {{2_000, 5_000}, {4_000, 8_000}, {6_000, 11_000}, {8_000, 14_000}};
+        double[] rareChances = {0.005D, 0.010D, 0.020D, 0.030D};
+        for (int i = 0; i < ranks.length; i++) {
+            NpcLootBudget budget = NpcLootBudget.forRank(ranks[i]);
+            check(budget.tradeMin() == ranges[i][0] && budget.tradeMax() == ranges[i][1],
+                    "agreed total fence-value range: " + ranks[i]);
+            check(budget.rareBonusChance() == rareChances[i], "rare bonus chance: " + ranks[i]);
+        }
 
         // Chance scaling stays a probability and keeps rank order for the same base.
         for (double base : new double[]{0.05D, 0.30D, 0.55D, 0.75D, 0.95D}) {

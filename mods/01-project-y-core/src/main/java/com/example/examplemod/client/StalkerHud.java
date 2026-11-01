@@ -68,10 +68,6 @@ public final class StalkerHud {
     private static final int INFECTION_CRITICAL = InfectionLevels.CRITICAL_THRESHOLD;
     private static final int INFECTION_CRITICAL_COLOR = 0xFFFF5030;
     private static final ResourceLocation GUI_ICONS = new ResourceLocation("minecraft", "textures/gui/icons.png");
-    private static final ResourceLocation SHELTER_GREEN_ICON =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/blowout/shelter_green.png");
-    private static final ResourceLocation SHELTER_RED_ICON =
-            new ResourceLocation(ExampleMod.MODID, "textures/gui/blowout/shelter_red.png");
     private static final ResourceLocation[] INFECTION_ICONS = {
             ProtectionVisuals.BIO.icon, ProtectionVisuals.THERMAL.icon,
             ProtectionVisuals.RADIATION.icon, ProtectionVisuals.PSI.icon
@@ -295,44 +291,6 @@ public final class StalkerHud {
         return FieldHudLayout.vitalsTop(screenHeight, showAir);
     }
 
-    private static boolean showShelterIndicator() {
-        return BlowoutClient.snapshot().active();
-    }
-
-    /**
-     * Blowout shelter state in the top-right status column, above the effects.
-     * The badge exists only for an active blowout: green is safe under a roof,
-     * red means the player is exposed.
-     */
-    public static void drawShelterBadge(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                        int badgeRight, int badgeTop) {
-        if (!showShelterIndicator()) {
-            return;
-        }
-
-        BlowoutClient.Snapshot blowout = BlowoutClient.snapshot();
-        boolean sheltered = blowout.sheltered();
-        int badgeSize = 24;
-        int iconSize = 20;
-        int badgeLeft = badgeRight - badgeSize;
-        int badgeBottom = badgeTop + badgeSize;
-        int badgeColor = sheltered ? 0xD914241B : 0xD929191A;
-        int accentColor = sheltered ? 0x9965C178 : 0x99E05A55;
-
-        drawPanel(modern, badgeLeft, badgeTop, badgeRight, badgeBottom, badgeColor);
-        modern.setColor(accentColor);
-        modern.fillRoundRect(badgeLeft + 3, badgeTop + 3,
-                badgeRight - 3, badgeTop + 6, 2.0F);
-
-        ResourceLocation icon = sheltered ? SHELTER_GREEN_ICON : SHELTER_RED_ICON;
-        int iconLeft = badgeLeft + (badgeSize - iconSize) / 2;
-        int iconTop = badgeTop + (badgeSize - iconSize) / 2 + 2;
-        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        graphics.blit(icon, iconLeft, iconTop, iconSize, iconSize,
-                0.0F, 0.0F, 1254, 1254, 1254, 1254);
-        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-    }
-
     private static void drawNotificationText(GuiGraphics graphics, Font font, String text,
                                              float x, float y, int color, float scale) {
         graphics.pose().pushPose();
@@ -376,6 +334,11 @@ public final class StalkerHud {
             }
             int iconX = cellLeft + (cell - 16) / 2;
             int iconY = top + 12;
+            // Keep the vanilla GUI item path: an offscreen capture of a TaCZ gun
+            // (HudItemIconCache) replayed a fully transparent icon without
+            // raising, so both weapon cells lost their art while the flat
+            // sprites stayed visible. GuiGraphics#renderItem draws the same
+            // model the inventory and the vanilla hotbar use.
             graphics.renderItem(weapon, iconX, iconY);
             graphics.renderItemDecorations(font, weapon, iconX, iconY);
         }

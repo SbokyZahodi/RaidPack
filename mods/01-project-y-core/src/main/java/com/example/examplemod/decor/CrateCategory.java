@@ -22,6 +22,7 @@ public enum CrateCategory {
     AMMO,
     TOOL,
     SAFE,
+    ARCHIVE,
     SUPPLY,
     PERSONAL,
     GENERIC;
@@ -54,14 +55,14 @@ public enum CrateCategory {
                 "sfz_duidiepeijianxiang", "sfz_peijianxiang"}) {
             map.put(path, TOOL);
         }
-        // Safes, cabinets and the document box: PDA, valuables, rare artefacts.
+        // Safes and ordinary cabinets: PDA, valuables, rare artefacts.
         for (String path : new String[]{
                 "sfz_baoxiangui", "sfz_baoxianxiang",
-                "sfz_zmguizi", "sfz_zmdaguizi",
-                "sfz_wenjiangui",
-                "zi_liao_xiang_1"}) {
+                "sfz_zmguizi", "sfz_zmdaguizi"}) {
             map.put(path, SAFE);
         }
+        map.put("sfz_wenjiangui", ARCHIVE);
+        map.put("zi_liao_xiang_1", ARCHIVE);
         // Warehouse and supply boxes: food and field supplies. The shelter
         // fridge, cryo chamber and food cabinets belong to the same group.
         for (String path : new String[]{

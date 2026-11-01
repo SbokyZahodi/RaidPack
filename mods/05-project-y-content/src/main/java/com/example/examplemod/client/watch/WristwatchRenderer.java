@@ -1,6 +1,8 @@
 package com.example.examplemod.client.watch;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.client.NpcRenderContext;
+import com.example.examplemod.client.SmoothWorldIcon;
 import com.example.examplemod.client.RaidHudClient;
 import com.example.examplemod.client.ProjectYArmorClient;
 import com.example.examplemod.client.model.LegacyArmorModel;
@@ -39,9 +41,10 @@ public final class WristwatchRenderer {
     private static final float HUNGER_BOTTOM = -.0535F;
     private static final float ABSORPTION_BOTTOM = .0555F;
     private static final float ABSORPTION_HEIGHT = .0035F;
-    /** One cell of a strip glyph; the icons share the digits' luminous pixel language. */
-    private static final float ICON_CELL = .0026F;
-    private static final float ICON_RIGHT = -.112F;
+    private static final float ICON_SIZE = .020F;
+    private static final float ICON_CENTER_X = -.1215F;
+    private static final ResourceLocation HEALTH_ICON = new ResourceLocation(ExampleMod.MODID, "textures/gui/vitals/health.png");
+    private static final ResourceLocation HUNGER_ICON = new ResourceLocation(ExampleMod.MODID, "textures/gui/vitals/hunger.png");
     private static final int BAR_TRACK = 0x22302E;
 
     private WristwatchRenderer() { }
@@ -108,7 +111,7 @@ public final class WristwatchRenderer {
                 box(pose, out, -.003F, .012F, -depth - .048F, .006F, .006F, .003F, color, displayLight);
             }
             // Health and hunger are part of the watch face now; the corner vitals panel is gone.
-            if (local) drawVitals(pose, out, depth, displayLight);
+            if (local) drawVitals(pose, out, buffers, depth, displayLight);
         } finally { pose.popPose(); }
     }
 
@@ -118,7 +121,7 @@ public final class WristwatchRenderer {
      * player's wrist must never show someone else's health, so neither the bars nor
      * their state are read for remote watches.
      */
-    private static void drawVitals(PoseStack pose, VertexConsumer out, float depth, int light) {
+    private static void drawVitals(PoseStack pose, VertexConsumer out, MultiBufferSource buffers, float depth, int light) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) return;
         WatchVitals vitals = WatchVitals.of(minecraft.player.getHealth(), minecraft.player.getMaxHealth(),
@@ -130,24 +133,10 @@ public final class WristwatchRenderer {
                     ABSORPTION_HEIGHT, .003F, WatchVitals.ABSORPTION_COLOR, light);
         }
         strip(pose, out, z, HUNGER_BOTTOM, vitals.hunger(), vitals.hungerColor(), light);
-        icon(pose, out, z, WatchVitals.HEALTH_ICON, vitals.healthColor(), HEALTH_BOTTOM + BAR_HEIGHT / 2F, light);
-        icon(pose, out, z, WatchVitals.HUNGER_ICON, vitals.hungerColor(), HUNGER_BOTTOM + BAR_HEIGHT / 2F, light);
-    }
-
-    /** Glyph made of cells in the strip's own colour, aligned with the strip's centre line. */
-    private static void icon(PoseStack pose, VertexConsumer out, float z, boolean[][] cells, int color,
-                             float centreY, int light) {
-        float width = cells[0].length * ICON_CELL;
-        float height = cells.length * ICON_CELL;
-        float left = ICON_RIGHT - width;
-        float bottom = centreY - height / 2F;
-        for (int row = 0; row < cells.length; row++) {
-            float y = bottom + (cells.length - 1 - row) * ICON_CELL;
-            for (int column = 0; column < cells[row].length; column++) {
-                if (!cells[row][column]) continue;
-                box(pose, out, left + column * ICON_CELL, y, z, ICON_CELL, ICON_CELL, .003F, color, light);
-            }
-        }
+        SmoothWorldIcon.draw(pose, buffers, HEALTH_ICON, ICON_CENTER_X, HEALTH_BOTTOM + BAR_HEIGHT / 2F,
+                z - .002F, ICON_SIZE, ICON_SIZE, vitals.healthColor());
+        SmoothWorldIcon.draw(pose, buffers, HUNGER_ICON, ICON_CENTER_X, HUNGER_BOTTOM + BAR_HEIGHT / 2F,
+                z - .002F, ICON_SIZE, ICON_SIZE, vitals.hungerColor());
     }
 
     /** Dark calibrated track with an emissive fill, the same language as the seven-segment digits. */
@@ -208,6 +197,12 @@ public final class WristwatchRenderer {
         @Override
         public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
                            float swing, float speed, float partial, float age, float yaw, float pitch) {
+            // TaCZ's combat NPC is a synthetic player, without a player watch.
+            // Do not build hundreds of tiny watch faces in main/shadow passes.
+            if (NpcRenderContext.active()) return;
+            // The watch face is invisible at shadow-map resolution; skipping it
+            // here removes a full re-emission of the watch mesh every frame.
+            if (com.example.examplemod.compat.oculus.ShadowPassState.active()) return;
             if (player.isInvisible() || !player.isAlive() || player.isSpectator()) return;
             // FPM hides these arms while the dedicated hand scene owns them.
             if (!getParentModel().leftArm.visible) return;

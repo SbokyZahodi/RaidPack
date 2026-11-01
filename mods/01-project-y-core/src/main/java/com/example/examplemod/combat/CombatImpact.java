@@ -18,10 +18,10 @@ public final class CombatImpact {
     public static final float MIN_AMOUNT = 0.05F;
     public static final float BULLET_TRAUMA_SCALE = 12.0F;
     public static final float MUTANT_TRAUMA_SCALE = 10.0F;
-    public static final float YAW_KICK = 8.0F;
-    public static final float PITCH_KICK = 6.0F;
-    public static final float ROLL_KICK = 5.5F;
-    public static final float FOV_KICK = 4.5F;
+    public static final float YAW_KICK = 2.6F;
+    public static final float PITCH_KICK = 2.2F;
+    public static final float ROLL_KICK = 1.8F;
+    public static final float FOV_KICK = 0.8F;
     public static final float MAX_PUNCH = 1.0F;
 
     private CombatImpact() {

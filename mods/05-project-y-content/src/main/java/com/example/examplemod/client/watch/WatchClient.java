@@ -5,6 +5,7 @@ import com.example.examplemod.client.RaidTransitionClient;
 import com.example.examplemod.content.watch.WatchInspectMotion;
 import com.example.examplemod.content.watch.WatchInspectPacket;
 import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.compat.firstperson.FirstPersonItemUseBridge;
 import com.example.examplemod.compat.tacz.WatchGunCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
@@ -145,6 +146,8 @@ public final class WatchClient {
         @SubscribeEvent
         public static void setup(FMLClientSetupEvent event) {
             event.enqueueWork(() -> {
+                // The raised wrist is drawn here, so FPM must stop drawing the player body's arms.
+                FirstPersonItemUseBridge.registerScene(entity -> entity instanceof LocalPlayer local && ownsHands(local));
                 if (!ModList.get().isLoaded("playeranimator")) return;
                 try {
                     Class.forName("com.example.examplemod.compat.playeranimator.WatchPlayerAnimator")

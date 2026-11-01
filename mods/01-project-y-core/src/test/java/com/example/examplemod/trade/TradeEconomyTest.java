@@ -32,11 +32,6 @@ public final class TradeEconomyTest {
                 require(offer.price() >= 2 * NET_RAID_ROUBLES,
                         "Rifle must cost at least two routine raids: " + offer.id());
             }
-            if (offer.category() == ProjectYTradeCatalog.Category.ARMOR
-                    && offer.minRank() != Rank.NOVICE) {
-                require(offer.price() >= 2 * NET_RAID_ROUBLES,
-                        "Advanced armor must cost at least two routine raids: " + offer.id());
-            }
             if (offer.sub() == ProjectYTradeCatalog.Sub.SHOTGUN) {
                 int cheapestComparableRifle = offers.stream()
                         .filter(candidate -> candidate.sub() == ProjectYTradeCatalog.Sub.RIFLE
@@ -47,11 +42,17 @@ public final class TradeEconomyTest {
             }
         }
 
-        int starter = price("pistol_taurus943") + price("armor_kyrtka")
+        // Mainline combat/combined upgrades still require saving for two raids.
+        // Niche open overalls may cost less: rank gates capability, not a price tax.
+        require(price("armor_bronj") >= 2 * NET_RAID_ROUBLES
+                        && price("armor_zarya") >= 2 * NET_RAID_ROUBLES,
+                "Mainline armor upgrades must require multiple routine raids");
+
+        int starter = price("pistol_glock") + price("armor_kyrtka")
                 + price("ammo_9mm") + price("medkit")
                 + 2 * price("ration_bread");
         require(starter <= STARTING_ROUBLES, "Novice must afford a first-raid kit");
-        require(ProjectYTradeCatalog.byId("pistol_taurus943").isUnlocked(0)
+        require(ProjectYTradeCatalog.byId("pistol_glock").isUnlocked(0)
                 && ProjectYTradeCatalog.byId("armor_kyrtka").isUnlocked(0),
                 "Starter kit must be available to a novice");
 
@@ -60,15 +61,20 @@ public final class TradeEconomyTest {
         require(rifleKit - STARTING_ROUBLES >= 2 * NET_RAID_ROUBLES,
                 "Even with untouched starting money, a rifle kit requires saving multiple raids");
 
-        int previousRifle = 0;
+        // Rank is now an availability tier, not a strict price tier: the plan
+        // allows individual inversions (for example, a cheaper Veteran rifle
+        // next to a more expensive Experienced one). The average still has to
+        // rise, otherwise the rank would stop meaning progression.
+        double previousRifle = 0;
         int previousArmor = 0;
         for (Rank rank : Rank.values()) {
-            int rifle = offers.stream()
+            int[] rifles = offers.stream()
                     .filter(offer -> offer.sub() == ProjectYTradeCatalog.Sub.RIFLE && offer.minRank() == rank)
-                    .mapToInt(ProjectYTradeCatalog.Offer::price).min().orElse(0);
-            if (rifle > 0) {
-                require(rifle > previousRifle, "Rifle price floor must rise with rank: " + rank);
-                previousRifle = rifle;
+                    .mapToInt(ProjectYTradeCatalog.Offer::price).toArray();
+            if (rifles.length > 0) {
+                double average = java.util.Arrays.stream(rifles).average().orElse(0);
+                require(average > previousRifle, "Average rifle price must rise with rank: " + rank);
+                previousRifle = average;
             }
             int armor = offers.stream()
                     .filter(offer -> offer.category() == ProjectYTradeCatalog.Category.ARMOR
@@ -106,8 +112,8 @@ public final class TradeEconomyTest {
         }
         for (LegacyArmorDefinition def : LegacyArmorBalance.DEFINITIONS) {
             String itemId = "examplemod:legacy_armor_" + def.id();
-            require(def.profile().soldByTrader(), "Every suit must remain sold: " + def.id());
-            require(soldSuitIds.contains(itemId), "Suit is missing from the trader: " + def.id());
+            require(soldSuitIds.contains(itemId) == def.profile().soldByTrader(),
+                    "Trader availability must match the suit profile: " + def.id());
         }
         require(ProjectYTradeCatalog.byId("armor_legion").minRank() == Rank.MASTER,
                 "Legion must require Master rank");

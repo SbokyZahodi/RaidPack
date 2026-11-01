@@ -33,8 +33,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Suits carry no vanilla armor points: damage reduction comes only from
  * the fractions above, so the classic armor bar stays empty.</p>
  *
- * <p>All fractions are {@code 0..0.95}: no suit is fully immune, at least 5%
- * of any hit or contamination tick always leaks through. Values are
+ * <p>All fractions are {@code 0..0.95}: direct hits always retain damage.
+ * Contamination at or below the suit's level is neutralized; higher-tier
+ * doses are reduced by the fraction. Values are
  * registered per suit id ({@code kyrtka}, {@code seva}, ...) by the content
  * module; lookup by item parses {@code examplemod:legacy_armor_<id>} without
  * depending on content classes.</p>
@@ -49,7 +50,7 @@ public record ArmorStats(float knockbackResistance, int durability,
     private static final Map<String, ArmorStats> BY_SUIT = new ConcurrentHashMap<>();
 
     public ArmorStats {
-        if (knockbackResistance < 0.0F || knockbackResistance > 1.0F) {
+        if (!Float.isFinite(knockbackResistance) || knockbackResistance < 0.0F || knockbackResistance > 1.0F) {
             throw new IllegalArgumentException("knockback out of range 0..1: " + knockbackResistance);
         }
         if (durability <= 0) {

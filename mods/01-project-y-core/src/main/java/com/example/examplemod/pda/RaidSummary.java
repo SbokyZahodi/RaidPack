@@ -1,10 +1,41 @@
 package com.example.examplemod.pda;
 
 import java.util.List;
+import net.minecraft.network.chat.Component;
 
 /** Immutable presentation snapshot of a settled raid, never a source of rewards. */
 public record RaidSummary(Outcome outcome, String reason, int questMoney, int cashMoney,
-                          int remainingTasks, List<Task> tasks, int ratingBefore, int ratingAfter) {
+                          int remainingTasks, List<Task> tasks, int ratingBefore, int ratingAfter,
+                          String locationId) {
+    public static final int MAX_REASON_LENGTH = 4096;
+    private static final String COMPONENT_REASON_PREFIX = "component:";
+
+    /** Keep translation keys until the client's language is known; old text remains readable. */
+    public static String encodeReason(Component reason) {
+        String encoded = COMPONENT_REASON_PREFIX + Component.Serializer.toJson(reason);
+        if (encoded.length() <= MAX_REASON_LENGTH) return encoded;
+        String plain = reason.getString();
+        return plain.substring(0, Math.min(plain.length(), MAX_REASON_LENGTH));
+    }
+
+    public Component reasonComponent() {
+        if (reason == null || reason.isBlank()) return Component.empty();
+        if (reason.startsWith(COMPONENT_REASON_PREFIX)) {
+            try {
+                Component decoded = Component.Serializer.fromJson(reason.substring(COMPONENT_REASON_PREFIX.length()));
+                if (decoded != null) return decoded;
+            } catch (RuntimeException ignored) {
+                // Corrupt or legacy data must not prevent the archive from opening.
+            }
+        }
+        return Component.literal(reason);
+    }
+
+    public RaidSummary(Outcome outcome, String reason, int questMoney, int cashMoney,
+                       int remainingTasks, List<Task> tasks, int ratingBefore, int ratingAfter) {
+        this(outcome, reason, questMoney, cashMoney, remainingTasks, tasks, ratingBefore, ratingAfter, "agroprom");
+    }
+
     public RaidSummary {
         tasks = List.copyOf(tasks);
         ratingBefore = RatingProgression.clamp(ratingBefore);

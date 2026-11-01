@@ -4,6 +4,7 @@ package com.example.examplemod.ai.tactics;
 public final class NpcCombatTimingTest {
     public static void main(String[] args) {
         NpcCombatMovementTest.run();
+        NpcContactTacticsTest.run();
         for (int jitter = -100; jitter <= 100; jitter++) {
             int reaction = NpcCombatTiming.reactionTicks(jitter);
             check(reaction >= 2 && reaction <= 4, "initial reaction stays within 100-200 ms at 20 TPS");

@@ -11,12 +11,15 @@ public final class SimulationProfileSource {
     private SimulationProfileSource() {}
 
     public static Selected select(String worldJson) throws IOException {
+        return select(worldJson, "/project_y_raid_life.json", "/project_y_raid_life_legacy.json");
+    }
+    public static Selected select(String worldJson, String currentResource, String legacyResource) throws IOException {
         JsonElement world = JsonParser.parseString(worldJson);
-        JsonElement legacy = JsonParser.parseString(resource("/project_y_raid_life_legacy.json"));
+        JsonElement legacy = JsonParser.parseString(resource(legacyResource));
         for (JsonElement stock : legacy.getAsJsonArray()) {
             // Gson equality ignores whitespace and object field order, but keeps every authored value.
             if (world.equals(stock)) {
-                return new Selected(resource("/project_y_raid_life.json"), true);
+                return new Selected(resource(currentResource), true);
             }
         }
         return new Selected(worldJson, false);

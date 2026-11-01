@@ -71,7 +71,7 @@ public final class HideoutService {
         // Move the board first: its old anchor was inside the kitchen work area.
         CompoundTag versions = world.getCompound("EquipmentVersions");
         world.put("EquipmentVersions", versions);
-        for (String kind : List.of("board", "kitchen", "laptop")) {
+        for (String kind : List.of("board", "kitchen", "laptop", "workshop", "radio", "laboratory")) {
             if (!kind.equals("board") && !state(player).getBoolean(kind)) continue;
             int version = kind.equals("board") ? BOARD_VERSION : EQUIPMENT_VERSION;
             if (versions.getInt(kind) >= version) continue;
@@ -101,10 +101,13 @@ public final class HideoutService {
                 if (player.tickCount == 100) ExampleMod.LOGGER.warn("Cannot update shelter equipment {}: {}", kind, error.getMessage());
             }
         }
+        if (state(player).getBoolean("laboratory"))
+            com.example.examplemod.ai.trade.HideoutScientist.ensure(player);
     }
     /** Personal ledger is excluded from templates. Reset recognizable fixed upgrades in a new copy. */
     private static void resetCopiedEquipment(ServerLevel level) {
-        for (String kind : List.of("kitchen", "laptop")) {
+        com.example.examplemod.ai.trade.HideoutScientist.resetCopy(level);
+        for (String kind : HideoutRules.UPGRADES) {
             try {
                 List<Placement> old = legacyInstallation(level, kind);
                 if (!old.isEmpty()) removeEquipment(level, old);
@@ -117,6 +120,7 @@ public final class HideoutService {
     }
     /** Legacy registrations remain loadable until the transactional replacement has succeeded. */
     private static List<Placement> legacyInstallation(ServerLevel level, String kind) {
+        if (!List.of("board", "kitchen", "laptop").contains(kind)) return List.of();
         if (kind.equals("board")) {
             List<Placement> result = new ArrayList<>();
             if (level.getBlockState(HideoutLayout.LEGACY_BOARD).is(HideoutContent.BOARD.get()))
@@ -193,7 +197,7 @@ public final class HideoutService {
                 ? state.setValue(BlockStateProperties.HORIZONTAL_FACING, facing) : state;
     }
     public static String installationError(ServerPlayer player, String id) {
-        if (!id.equals("kitchen") && !id.equals("laptop")) return "Такое улучшение недоступно.";
+        if (!HideoutRules.UPGRADES.contains(id)) return "Такое улучшение недоступно.";
         if (state(player).getBoolean(id)) return "Уже установлено.";
         try { return installationError(player.serverLevel(), id, installation(id), Set.of()); }
         catch (IllegalStateException error) { return error.getMessage(); }
@@ -202,6 +206,7 @@ public final class HideoutService {
         var area = HideoutLayout.site(id);
         Set<BlockPos> required = new LinkedHashSet<>();
         for (Placement p : plan) required.addAll(ZcraftHideoutCompat.occupiedCells(p.state, p.pos));
+        required.addAll(HideoutFootprint.cells(HideoutLayout.occupants(id)));
         // Furniture beside or above the actual model does not obstruct a purchase.
         for (BlockPos pos : required) {
             if (!level.getBlockState(pos).isAir() && !removable.contains(pos))
@@ -210,6 +215,7 @@ public final class HideoutService {
         }
         Set<BlockPos> occupied = new LinkedHashSet<>();
         for (Placement p : plan) {
+            var equipment = HideoutLayout.equipment(id).stream().filter(e -> e.pos().equals(p.pos)).findFirst().orElseThrow();
             var visual = ZcraftHideoutCompat.bounds(p.state, p.pos);
             // JSON quarter-turn rotations can leave tiny floating point residues on cell boundaries.
             var limit = area.bounds().inflate(1.0e-6);
@@ -219,11 +225,24 @@ public final class HideoutService {
             for (BlockPos cell : ZcraftHideoutCompat.cells(p.state, p.pos)) {
                 if (!occupied.add(cell)) return "Пересекаются части оборудования.";
                 BlockPos support = cell.below();
-                if (cell.getY() == p.pos.getY()
+                if (equipment.mount() == HideoutLayout.Mount.FLOOR && cell.getY() == p.pos.getY()
                         && !level.getBlockState(support).isFaceSturdy(level, support, Direction.UP))
                     return "Нет опоры для оборудования.";
             }
+            if (equipment.mount() == HideoutLayout.Mount.TABLE && plan.stream().filter(other -> other != p)
+                    .noneMatch(other -> HideoutSupports.onSurface(ZcraftHideoutCompat.modelBoxes(p.state, p.pos),
+                            ZcraftHideoutCompat.modelBoxes(other.state, other.pos)))) return "Нет столешницы под прибором.";
+            if (equipment.mount() == HideoutLayout.Mount.WALL) {
+                BlockPos wall = p.pos.relative(equipment.facing().getOpposite());
+                if (!level.getBlockState(wall).isFaceSturdy(level, wall, equipment.facing())) return "Нет стены для настенного оборудования.";
+            }
             if (!level.getEntities(null, visual).isEmpty()) return "Отойдите от места установки оборудования.";
+        }
+        for (var occupant : HideoutLayout.occupants(id)) {
+            if (!level.noCollision(occupant) || !level.getEntities(null, occupant).isEmpty())
+                return "Освободите место учёного.";
+            BlockPos floor = BlockPos.containing(occupant.minX + .3, occupant.minY - 1, occupant.minZ + .3);
+            if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) return "Нет опоры для учёного.";
         }
         return "";
     }
@@ -259,6 +278,8 @@ public final class HideoutService {
                 p.state.getBlock().setPlacedBy(level, p.pos, p.state, player, new ItemStack(p.state.getBlock()));
             }
             for (Placement p : plan) if (!level.getBlockState(p.pos).equals(p.state)) throw new IllegalStateException("Equipment anchor changed");
+            if (kind.equals("laboratory") && !com.example.examplemod.ai.trade.HideoutScientist.ensure(player))
+                throw new IllegalStateException("Cannot place scientist");
             record(level, kind, ownedCells(level, plan));
             return true;
         } catch (RuntimeException error) {
@@ -275,28 +296,26 @@ public final class HideoutService {
     public static String purchase(ServerPlayer player, String id) {
         String problem = installationError(player, id);
         if (!problem.isBlank()) return problem;
-        int price = id.equals("kitchen") ? HideoutRules.KITCHEN_PRICE : HideoutRules.LAPTOP_PRICE;
+        int price = HideoutRules.price(id);
         if (ProjectYCurrency.getRoubles(player) < price) return "Недостаточно рублей.";
         if (!assemble(player, id, installation(id), List.of())) return "Не удалось установить оборудование; деньги сохранены.";
         state(player).putBoolean(id, true);
+        if (id.equals("radio")) HideoutRadio.restart(player);
         var data = HideoutData.get(player.serverLevel());
         var versions = data.world().getCompound("EquipmentVersions");
         versions.putInt(id, EQUIPMENT_VERSION); data.world().put("EquipmentVersions", versions);
         ProjectYCurrency.addRoubles(player, -price);
         data.setDirty();
-        ProjectYNotifications.notify(player, id.equals("kitchen") ? "Кухня оборудована." : "Ноутбук установлен.");
+        ProjectYNotifications.notify(player, HideoutRules.title(id) + ": улучшение установлено.");
         return "";
     }
     public static String takeMeal(ServerPlayer player, String meal) {
         CompoundTag state = state(player);
         if (!state.getBoolean("kitchen")) return "Кухня ещё не оборудована.";
         if (state.getLong("KitchenRemaining") > 0) return "Следующая порция ещё готовится.";
-        ItemStack stack = switch (meal) {
-            case "trail" -> new ItemStack(HideoutFoodContent.TRAIL.get());
-            case "hearty" -> new ItemStack(HideoutFoodContent.HEARTY.get());
-            default -> ItemStack.EMPTY;
-        };
-        if (stack.isEmpty()) return "Блюдо недоступно.";
+        HideoutFoodContent.Meal recipe = HideoutFoodContent.Meal.byId(meal);
+        if (recipe == null) return "Блюдо недоступно.";
+        ItemStack stack = recipe.stack();
         ItemStack remainder = ProjectYPickupRelay.addBackpackFirst(player.getInventory(), stack.copy());
         if (!remainder.isEmpty()) return "Нет места в рюкзаке.";
         state.putLong("KitchenRemaining", HideoutRules.MEAL_COOLDOWN);

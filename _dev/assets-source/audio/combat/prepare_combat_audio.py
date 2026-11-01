@@ -35,7 +35,8 @@ def layer(ffmpeg, recipe, length):
     if rms < 0.0001:
         raise ValueError(f"Silent source: {recipe['source']}")
     gain = recipe["rms"] / rms
-    return [value * gain for value in samples]
+    return [value * gain * min(1.0, (len(samples) - 1 - i) / (RATE * 0.025))
+            for i, value in enumerate(samples)]
 
 
 def main():
@@ -50,13 +51,13 @@ def main():
         for recipe in clip["layers"]:
             for index, value in enumerate(layer(ffmpeg, recipe, length)):
                 mixed[index] += value
-        # Softly round off transients; two milliseconds in, 55 ms out.
+        # Softly round off transients; two milliseconds in, 35 ms out.
         for index, value in enumerate(mixed):
-            fade = min(1.0, index / (RATE * 0.002), (length - 1 - index) / (RATE * 0.055))
+            fade = min(1.0, index / (RATE * 0.002), (length - 1 - index) / (RATE * 0.035))
             mixed[index] = 0.8 * math.tanh(value / 0.8) * max(0.0, fade)
         rms = math.sqrt(sum(value * value for value in mixed) / length)
         peak = max(abs(value) for value in mixed)
-        gain = min(0.15 / rms, 0.68 / peak)
+        gain = min(clip.get("target_rms", 0.15) / rms, 0.68 / peak)
         pcm = array.array("f", (value * gain for value in mixed)).tobytes()
         target = OUTPUT / clip["output"]
         run([

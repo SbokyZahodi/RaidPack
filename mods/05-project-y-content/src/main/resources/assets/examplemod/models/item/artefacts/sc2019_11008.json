@@ -1,0 +1,14 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "examplemod:models/item/artefacts/sc2019_11008.obj",
+  "textures": {
+    "layer0": "examplemod:models/artefacts/sc2019_11008__bod2",
+    "layer1": "examplemod:models/artefacts/sc2019_11008__glow",
+    "diffuse": "examplemod:models/artefacts/sc2019_11008__bod2",
+    "particle": "examplemod:models/artefacts/sc2019_11008__bod2"
+  }
+}

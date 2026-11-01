@@ -26,8 +26,8 @@ public final class CrateCategoryTest {
         check(CrateCategory.categoryForPath("sfz_peijianxiang") == CrateCategory.TOOL, "parts crate");
         // Safes hold cash and valuables.
         check(CrateCategory.categoryForPath("sfz_baoxiangui") == CrateCategory.SAFE, "safe");
-        check(CrateCategory.categoryForPath("zi_liao_xiang_1") == CrateCategory.SAFE, "docs crate");
-        check(CrateCategory.categoryForPath("sfz_wenjiangui") == CrateCategory.SAFE, "document cabinet");
+        check(CrateCategory.categoryForPath("zi_liao_xiang_1") == CrateCategory.ARCHIVE, "docs crate");
+        check(CrateCategory.categoryForPath("sfz_wenjiangui") == CrateCategory.ARCHIVE, "document cabinet");
         // Supply boxes hold food; the shelter fridge/freezer and food cabinets join them.
         check(CrateCategory.categoryForPath("wu_zi_xiang_1") == CrateCategory.SUPPLY, "supply crate");
         check(CrateCategory.categoryForPath("wu_liao_he_2") == CrateCategory.SUPPLY, "supply box");

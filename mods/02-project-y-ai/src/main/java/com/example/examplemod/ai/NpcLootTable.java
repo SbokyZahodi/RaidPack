@@ -18,18 +18,10 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>Equipped items and cash never drop: the corpse yields ammo for the
  * calibre the NPC was shooting, field medicine, trade loot and, rarely, a stalker PDA.
- * Military carry guaranteed matching ammo and a military trade item;
- * other factions can roll an empty inventory.
- * Half of successful junk rolls choose that faction's signature items.
- * How much drops scales with the squad rank through {@link NpcLootBudget}: a
- * Novice carries less than a Veteran or Master, whose stacks are larger and
- * who add guaranteed trade-loot entries.
- * Trade loot is never a single guaranteed item for seasoned ranks: Skilled
- * and above always carry at least one junk entry, and further entries keep
- * rolling with a halving chance, so hoards happen but stay rare.
- * Tune the constants below against the traders' prices in
- * {@code ProjectYTradeCatalog}:
- * a 60-round 7.62x39 box costs 5 500 ₽, a medkit 3 000 ₽.</p>
+ * Military carry guaranteed matching ammo. Every rank carries a varied set
+ * of valuables within its total fence-price budget, plus a separate small
+ * chance of a rare trophy. Supplies and PDA rolls remain independent of that
+ * budget; equipment, cash and saved NPC inventories are not regenerated.</p>
  */
 public final class NpcLootTable {
     private static final double AMMO_CHANCE = 0.75D;
@@ -40,9 +32,6 @@ public final class NpcLootTable {
     private static final double MEDS_MEDKIT = 0.65D;
 
     private static final double PDA_CHANCE = 0.05D;
-    private static final double TRADE_LOOT_CHANCE = 0.55D;
-    /** Every extra junk roll past the first halves its success chance. */
-    private static final double JUNK_BONUS_DECAY = 0.5D;
 
     private static final int MILITARY_AMMO_MIN = 24;
     private static final int MILITARY_AMMO_MAX = 48;
@@ -69,29 +58,18 @@ public final class NpcLootTable {
             // Cache identity is assigned when the existing supplies become lootable.
             place(container, new ItemStack(ExampleMod.LOOT_PDA.get()));
         }
-        placeJunk(container, faction, level, budget, rank, military);
+        placeJunk(container, faction, level, rank);
     }
 
-    /**
-     * Guaranteed junk first: military always carry one entry, Veteran/Master
-     * add their {@link NpcLootBudget#extraRolls()}, and Skilled+ non-military
-     * never leave a corpse without loot. On top of the guarantee every NPC
-     * rolls a decaying chain of extra entries: each further roll halves the
-     * chance, so two or three pieces of junk happen, hoards stay rare.
-     */
+    /** Replaces the former independent junk rolls with one total-value plan. */
     private static void placeJunk(net.minecraft.world.Container container, Faction faction, ServerLevel level,
-                                  NpcLootBudget budget, SquadRank rank, boolean military) {
-        int guaranteed = budget.extraRolls() + (military ? 1 : 0);
-        if (guaranteed == 0 && rank != null && rank.ordinal() >= SquadRank.SKILLED.ordinal()) {
-            guaranteed = 1;
+                                  SquadRank rank) {
+        NpcTradeLoot.Roll loot = NpcTradeLoot.roll(rank, faction, level.random::nextInt);
+        for (TradeLootContent.Definition item : loot.base()) {
+            place(container, TradeLootContent.stackFor(item));
         }
-        for (int roll = 0; roll < guaranteed; roll++) {
-            place(container, TradeLootContent.randomFactionLoot(faction, level.random));
-        }
-        double bonus = budget.chance(TRADE_LOOT_CHANCE);
-        while (level.random.nextDouble() < bonus) {
-            place(container, TradeLootContent.randomFactionLoot(faction, level.random));
-            bonus *= JUNK_BONUS_DECAY;
+        if (loot.rareBonus() != null) {
+            place(container, TradeLootContent.stackFor(loot.rareBonus()));
         }
     }
 

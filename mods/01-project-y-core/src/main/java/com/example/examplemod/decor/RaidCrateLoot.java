@@ -6,6 +6,8 @@ import com.example.examplemod.compat.tacz.TaczAttachmentPool;
 import com.example.examplemod.discovery.api.RaidIntelEvent;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.content.TradeLootContent;
+import com.example.examplemod.compat.tacz.GeneratedGunMode;
+import com.example.examplemod.content.discovery.DiscoveryStashLoot;
 import com.example.examplemod.medical.MedicalContent;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
@@ -47,7 +49,10 @@ import java.util.Optional;
  *   medical boxes hold medicine, weapon boxes hold ammo with very rare guns
  *   and common real TaCZ attachments, ammo boxes hold big ammo stacks,
  *   toolboxes hold technical junk, safes hold valuables with a rare-artefact
- *   bonus, supply boxes hold food, backpacks hold a personal mix.</li>
+ *   bonus, supply boxes hold food, backpacks hold a personal mix;</li>
+ *   <li>independently of the category, one 0.5% roll per filled crate adds a
+ *   stash-grade jackpot ({@link CrateJackpotRules}) on top of the ordinary
+ *   contents, using the same reward set as a discovery stash.</li>
  * </ul>
  */
 public final class RaidCrateLoot {
@@ -167,8 +172,12 @@ public final class RaidCrateLoot {
      *         refill), or -1 when {@code raid_boundary} is missing.
      */
     public static int fillOnRaidStart(ServerLevel level) {
+        return fillOnRaidStart(level, RAID_BOUNDARY_ID);
+    }
+
+    public static int fillOnRaidStart(ServerLevel level, String boundaryId) {
         ZoneRegionStore regions = ZoneRegionStore.get(level);
-        Optional<ZoneRegion> boundary = regions.find(RAID_BOUNDARY_ID);
+        Optional<ZoneRegion> boundary = regions.find(boundaryId);
         if (boundary.isEmpty()) {
             LOGGER.warn("[RaidLoot] no region '{}', crates left as is", RAID_BOUNDARY_ID);
             return -1;
@@ -289,7 +298,12 @@ public final class RaidCrateLoot {
     /** A crate takes part in raid loot: inside the boundary, outside safe zone. */
     public static boolean isRaidLootPos(ServerLevel level, BlockPos pos) {
         ZoneRegionStore regions = ZoneRegionStore.get(level);
-        Optional<ZoneRegion> boundary = regions.find(RAID_BOUNDARY_ID);
+        String boundaryId = level.players().stream()
+                .filter(player -> player.getPersistentData().getBoolean("project_y_raid_active"))
+                .findFirst().map(player -> com.example.examplemod.world.RaidLocations.saved(
+                        player.getPersistentData().getString(com.example.examplemod.world.RaidLocations.RAID_ID_KEY))
+                        .boundaryId()).orElse(RAID_BOUNDARY_ID);
+        Optional<ZoneRegion> boundary = regions.find(boundaryId);
         if (boundary.isEmpty()) {
             return false;
         }
@@ -320,9 +334,15 @@ public final class RaidCrateLoot {
         if (category == null) {
             category = CrateCategory.GENERIC;
         }
+        // One roll per filled crate of any category; goes before ordinary loot so
+        // the stash-grade rewards are never crowded out (see DiscoveryStashLoot.addJackpot).
+        if (CrateJackpotRules.hits(random.nextDouble())) {
+            DiscoveryStashLoot.addJackpot(handler, random);
+        }
         // Reserve a slot before ordinary loot so a successful rare roll is never lost.
         if ((category == CrateCategory.TOOL || category == CrateCategory.WEAPON
-                || category == CrateCategory.SAFE) && random.nextDouble() < MODIFICATION_KIT_CHANCE) {
+                || category == CrateCategory.SAFE || category == CrateCategory.ARCHIVE)
+                && random.nextDouble() < MODIFICATION_KIT_CHANCE) {
             placeScatter(handler, new ItemStack(
                     com.example.examplemod.content.ModificationKitContent.KIT.get()), random);
         }
@@ -332,6 +352,7 @@ public final class RaidCrateLoot {
             case AMMO -> fillAmmoCrate(handler, random);
             case TOOL -> fillTool(handler, random);
             case SAFE -> fillSafe(handler, random);
+            case ARCHIVE -> fillArchive(handler, random);
             case SUPPLY -> fillSupply(handler, random);
             case PERSONAL -> fillPersonal(handler, random);
             default -> fillGeneric(handler, random);
@@ -424,6 +445,21 @@ public final class RaidCrateLoot {
         }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomValuableLoot(random), random);
+        }
+    }
+
+    private static void fillArchive(ItemStackHandler handler, RandomSource random) {
+        if (random.nextDouble() < SAFE_VALUABLE_CHANCE) {
+            placeScatter(handler, TradeLootContent.randomArchiveLoot(random), random);
+        }
+        if (random.nextDouble() < SAFE_PDA_CHANCE) {
+            placeScatter(handler, new ItemStack(ExampleMod.LOOT_PDA.get()), random);
+        }
+        if (random.nextDouble() < SAFE_ARTEFACT_CHANCE) {
+            placeScatter(handler, ArtefactContent.randomRareLoot(random), random);
+        }
+        if (isEmpty(handler)) {
+            placeScatter(handler, TradeLootContent.randomArchiveLoot(random), random);
         }
     }
 
@@ -521,7 +557,7 @@ public final class RaidCrateLoot {
             ItemStack gun = GunItemBuilder.create()
                     .setId(new ResourceLocation(gunId))
                     .build();
-            return gun == null ? ItemStack.EMPTY : gun;
+            return GeneratedGunMode.preferAutomatic(gun);
         } catch (Exception e) {
             return ItemStack.EMPTY;
         }

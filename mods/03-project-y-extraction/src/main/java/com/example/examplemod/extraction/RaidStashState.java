@@ -70,4 +70,37 @@ public final class RaidStashState {
         // Completed caches still count: opening one must never replenish the reward budget.
         return caches(state).size() < StashLootRules.MAX_STASHES;
     }
+
+    /** How a fresh clue obtains its stash. */
+    public enum Claim { BODY, NEW, SHARED }
+
+    /**
+     * A clue from a body that already owns a stash reuses it, a clue within the
+     * raid budget earns its own stash, and only an exhausted budget shares an
+     * unsearched one. A stash must never collect several fresh clues.
+     */
+    public static Claim claim(CompoundTag state, String sourceId) {
+        if (!forSource(state, sourceId).isEmpty()) return Claim.BODY;
+        return canAdd(state) ? Claim.NEW : Claim.SHARED;
+    }
+
+    public static int hints(CompoundTag cache) {
+        return cache.getInt("Hints");
+    }
+
+    public static void addHint(CompoundTag cache) {
+        cache.putInt("Hints", hints(cache) + 1);
+    }
+
+    /** The unsearched stash with the fewest clues, so shared clues spread out instead of stacking. */
+    public static CompoundTag leastHinted(CompoundTag state) {
+        ListTag caches = caches(state);
+        CompoundTag best = new CompoundTag();
+        for (int i = 0; i < caches.size(); i++) {
+            CompoundTag cache = caches.getCompound(i);
+            if (cache.getBoolean("Found")) continue;
+            if (best.isEmpty() || hints(cache) < hints(best)) best = cache;
+        }
+        return best;
+    }
 }

@@ -50,7 +50,7 @@ public final class CombatAwareness {
     public static final double GUNSHOT_RADIUS = 160.0;
     public static final double HURT_RADIUS = 64.0;
     public static final double DEATH_RADIUS = 80.0;
-    public static final double VERTICAL_RADIUS = 24.0;
+    public static final double VERTICAL_RADIUS = SquadAlertRules.NOISE_VERTICAL_RADIUS;
     private static final double ARRIVED_SQR = 8 * 8;
     private static final int MAX_PENDING = 256;
     private static final Random RANDOM = new Random();
@@ -96,6 +96,17 @@ public final class CombatAwareness {
 
     public static boolean isInvestigating(Mob mob) {
         return mob != null && (investigating.containsKey(mob.getUUID()) || pending.containsKey(mob.getUUID()));
+    }
+
+    /** Loud neutral events attract idle listeners without falsely identifying the player as a threat. */
+    public static void investigateNoise(ServerLevel current, Vec3 noise, double radius) {
+        if (current != level || blowoutHold) return;
+        for (AutoGunOperator npc : current.getEntitiesOfClass(AutoGunOperator.class, box(noise, radius), CombatAwareness::isRaidNpc)) {
+            if (npc.getTarget() != null || npc.distanceToSqr(noise) > radius * radius) continue;
+            pending.remove(npc.getUUID());
+            investigating.put(npc.getUUID(), new Investigation(noise, current.getGameTime() + 1200,
+                    current.getGameTime(), AwarenessTiming.SEARCH_HOPS));
+        }
     }
 
     public static boolean isAlert(Mob mob) {
@@ -155,8 +166,13 @@ public final class CombatAwareness {
         if (!(threat.level() instanceof ServerLevel current) || !threat.isAlive()) return;
         UUID threatId = threat.getUUID();
         if (current == level) {
-            hear(current.getEntitiesOfClass(AutoGunOperator.class, box(noise, radius), CombatAwareness::isRaidNpc),
-                    threat, threatId, noise, context, current.getGameTime());
+            // Use actual membership for long-range reports, not the entire faction.
+            // Only loaded entities participate; this never loads distant squad chunks.
+            AABB listeners = context == null ? box(noise, radius)
+                    : box(noise, Math.max(radius, SquadAlertRules.SQUAD_RADIUS)).inflate(0,
+                            SquadAlertRules.SQUAD_VERTICAL_RADIUS - VERTICAL_RADIUS, 0);
+            hear(current.getEntitiesOfClass(AutoGunOperator.class, listeners, CombatAwareness::isRaidNpc),
+                    threat, threatId, noise, radius, context, current.getGameTime());
         }
         // Mutants own their memory and navigation, including egg/quest creatures.
         // Never enqueue them in the NPC flinch/search controller as a second mover.
@@ -174,16 +190,18 @@ public final class CombatAwareness {
     }
 
     private static void hear(Iterable<? extends Mob> listeners, LivingEntity threat, UUID threatId,
-                             Vec3 noise, Mob context, long now) {
+                             Vec3 noise, double radius, Mob context, long now) {
         for (Mob npc : listeners) {
             if (npc == threat || !npc.isAlive()) continue;
+            if (!SquadAlertRules.receives(sameSquad(npc, context), npc.distanceToSqr(noise),
+                    npc.getY() - noise.y, radius)) continue;
             if (!com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) continue;
             boolean squadmate = alliedVictim(npc, context);
             // A wounded ally identifies the attacker even when this listener cannot
             // see them. Existing targets are reassessed rather than blanket-skipped.
             if (npc instanceof AutoGunOperator operator) {
                 NpcCombatGoals.noticeThreat(operator, threat, context == npc ? ThreatSelectionRules.Signal.DIRECT_HIT
-                        : squadmate ? ThreatSelectionRules.Signal.ALLY_HIT : ThreatSelectionRules.Signal.GUNSHOT);
+                        : squadmate ? ThreatSelectionRules.Signal.ALLY_HIT : ThreatSelectionRules.Signal.GUNSHOT, noise);
             }
             if (npc.getTarget() != null && npc.getTarget().isAlive()) {
                 pending.remove(npc.getUUID());
@@ -225,14 +243,20 @@ public final class CombatAwareness {
                 || RaidSquadDirector.usesCorpseLoot(npc));
     }
 
-    private static UUID groupOf(Mob npc) {
-        return TaczSimulationAdapter.identity(npc).map(identity -> identity.group()).orElse(null);
+    private static boolean sameSquad(Mob npc, Mob victim) {
+        if (victim == null) return false;
+        var first = TaczSimulationAdapter.identity(npc);
+        var second = TaczSimulationAdapter.identity(victim);
+        if (first.isPresent() && second.isPresent()) {
+            return first.get().session().equals(second.get().session())
+                    && first.get().group().equals(second.get().group());
+        }
+        return RaidSquadDirector.sameSquad(npc, victim);
     }
 
     private static boolean alliedVictim(Mob npc, Mob victim) {
         if (victim == null) return false;
-        UUID group = groupOf(npc);
-        if (group != null && group.equals(groupOf(victim))) return true;
+        if (sameSquad(npc, victim)) return true;
         Faction faction = FactionMembership.of(npc);
         return victim instanceof AutoGunOperator && faction != Faction.NONE && faction == FactionMembership.of(victim);
     }
@@ -284,7 +308,7 @@ public final class CombatAwareness {
         if (npc.getLastHurtByMob() != null && npc.tickCount - npc.getLastHurtByMobTimestamp() < 200) return;
         if (!com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) return;
         double followRange = npc.getAttributeValue(Attributes.FOLLOW_RANGE);
-        if (npc.distanceTo(threat) <= followRange && CombatPerception.visible(npc, threat)) {
+        if (npc.distanceTo(threat) <= followRange && npc.getSensing().hasLineOfSight(threat)) {
             if (npc instanceof AutoGunOperator operator)
                 NpcCombatGoals.noticeThreat(operator, threat, ThreatSelectionRules.Signal.GUNSHOT);
             return;

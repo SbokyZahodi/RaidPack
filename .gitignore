@@ -57,11 +57,16 @@ forge*changelog.txt
 .omo/
 _dev/.mutant-temp/
 _dev/.tmp/
+_dev/tmp/
+_dev/tmp-*
 _dev/perf-backups/
 
 # Build artifacts and local logs
 *.jar
 !_dev/gradle/wrapper/gradle-wrapper.jar
 _dev/logs/
+/logs/
+/spark*.bin
+/00_project_y_ammo_boxes.zip
 # BlueMap's portable runtime, resource copies and generated 3D map.
 _dev/tools/bluemap/.local/

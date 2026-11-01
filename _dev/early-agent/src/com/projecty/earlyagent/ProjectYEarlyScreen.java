@@ -36,7 +36,6 @@ final class ProjectYEarlyScreen {
     private static int projectYBackdropTexture;
     private static int projectYPanelTexture;
     private static String projectYPanelLabel;
-    private static int projectYPanelPercent;
     private static ByteBuffer projectYPixels;
     private static long projectYAnimationStart;
 
@@ -67,10 +66,8 @@ final class ProjectYEarlyScreen {
                 progress = Math.max(0, Math.min(1, meter.progress()));
             }
         }
-        int percent = progress < 0 ? -1 : Math.round(progress * 100);
-        if (projectYPanelTexture == 0 || percent != projectYPanelPercent
-                || !java.util.Objects.equals(label, projectYPanelLabel)) {
-            projectYUpdatePanel(label, percent);
+        if (projectYPanelTexture == 0 || !java.util.Objects.equals(label, projectYPanelLabel)) {
+            projectYUpdatePanel(label);
         }
         float unit = Math.min(context.width() / 960F, context.height() / 540F);
         float cx = 120 * unit;
@@ -157,7 +154,7 @@ final class ProjectYEarlyScreen {
         }
     }
 
-    private static void projectYUpdatePanel(String label, int percent) {
+    private static void projectYUpdatePanel(String label) {
         try {
             BufferedImage panel = new BufferedImage(720, 256, BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = panel.createGraphics();
@@ -168,12 +165,6 @@ final class ProjectYEarlyScreen {
                 graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 58));
                 graphics.setColor(new Color(0xF0EEE6));
                 projectYSpacedText(graphics, label, 0, 88, 1);
-                if (percent >= 0) {
-                    graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 96));
-                    graphics.setColor(new Color(0xFFAF32));
-                    String text = percent + "%";
-                    graphics.drawString(text, 0, 202);
-                }
 
             } finally {
                 graphics.dispose();
@@ -183,9 +174,8 @@ final class ProjectYEarlyScreen {
             projectYPanelTexture = -1;
             System.err.println("[project-y-early] live text unavailable: " + error);
         }
-        // Rebuild only when a label or displayed integer percent changes, not every frame.
+        // Rebuild only when the label changes, not every frame.
         projectYPanelLabel = label;
-        projectYPanelPercent = percent;
     }
 
     private static void projectYSpacedText(Graphics2D graphics, String text, int x, int y, int tracking) {

@@ -81,6 +81,65 @@ public final class SimulationRuntimeTest {
         check(rejected, message);
     }
     public static void main(String[] args) {
+        // An airdrop is a temporary physical destination outside authored patrol POIs.
+        // It must also redirect virtual groups, without bypassing normal placement checks.
+        Fake noiseFake = new Fake();
+        SimulationRuntime noiseSim = runtime(noiseFake, "project_y:roam");
+        noiseSim.prepare(FAR);
+        Position drop = new Position(0, 70, 100);
+        check(noiseSim.attract(drop, 320, 40, 3) == 1, "nearby squad hears the airdrop");
+        double beforeDrop = noiseSim.views().get(0).position().distance(drop);
+        for (int i = 0; i < 10; i++) noiseSim.tick(FAR);
+        check(noiseSim.views().get(0).position().distance(drop) < beforeDrop,
+                "virtual squad walks toward the actual drop rather than a patrol POI");
+        noiseFake.denial = Denial.VISIBLE;
+        noiseSim.tick(ORIGIN);
+        check(noiseFake.entities.isEmpty(), "airdrop lure cannot bypass visible-spawn protection");
+        noiseFake.denial = Denial.NONE;
+        for (int i = 0; i < 101; i++) noiseSim.tick(ORIGIN);
+        check(!noiseFake.entities.isEmpty(), "squad can materialize after the usual safety backoff");
+        check(noiseSim.attract(drop, 320, 40, 3) == 1, "active squad also hears a drop");
+        noiseSim.tick(ORIGIN);
+        check(noiseFake.entities.values().stream().anyMatch(entity -> entity.position().equals(drop)),
+                "active formation is directed toward the drop");
+        for (int i = 0; i < 41; i++) noiseSim.tick(ORIGIN);
+        check(noiseFake.entities.values().stream().noneMatch(entity -> entity.position().equals(drop)),
+                "squad resumes authored behavior when the event detour expires");
+        noiseFake.restrictedGround = p -> p.equals(drop);
+        check(noiseSim.attract(drop, 320, 100, 3) == 0, "protected ground cannot attract squads");
+        noiseFake.restrictedGround = p -> false;
+        check(noiseSim.attract(new Position(5000, 70, 5000), 320, 100, 3) == 0, "distant squads cannot hear the event");
+        noiseSim.attract(drop, 320, 100, 3);
+        noiseSim.clearAttraction(); noiseSim.tick(ORIGIN);
+        check(noiseFake.entities.values().stream().noneMatch(entity -> entity.position().equals(drop)),
+                "looting or ending the event cancels the detour immediately");
+        noiseSim.finish();
+        check(noiseSim.attract(drop, 320, 100, 3) == 0, "finished raids cannot accept a lure");
+
+        List<GroupSpec> crowded = new ArrayList<>();
+        for (int i = 0; i < 6; i++) crowded.add(new GroupSpec("listener_" + i,
+                i == 0 ? "mutant_dog" : "project_y_raid", "project_y:roam", .1, 40,
+                new Position(i * 20, 70, 0), List.of(new Position(0, 0, 0)), POIS));
+        Fake crowdFake = new Fake();
+        SimulationRuntime crowdSim = new SimulationRuntime(new SimulationProfile(2, 6, 6, 192, 288, 0, crowded),
+                crowdFake, new BehaviorRegistry());
+        crowdSim.prepare(FAR);
+        check(crowdSim.attract(drop, 320, 100, 99) == 3, "lure has a hard ceiling of three squads");
+        for (int i = 0; i < 10; i++) crowdSim.tick(FAR);
+        check(Math.abs(crowdSim.views().get(0).position().z()) < 1E-8, "mutants keep their own behavior instead of seeking loot");
+        check(crowdSim.views().get(1).position().z() > 0 && crowdSim.views().get(2).position().z() > 0
+                        && crowdSim.views().get(3).position().z() > 0, "the nearest three human squads investigate");
+        check(Math.abs(crowdSim.views().get(5).position().z()) < 1E-8, "more distant squads keep their patrols");
+        crowdSim.finish();
+
+        Fake blockedNoise = new Fake(); blockedNoise.segmentOk = target -> !target.equals(drop);
+        SimulationRuntime blockedSim = runtime(blockedNoise, "project_y:roam");
+        blockedSim.prepare(FAR); blockedSim.attract(drop, 320, 100, 3);
+        for (int i = 0; i < 10; i++) blockedSim.tick(FAR);
+        check(Math.abs(blockedSim.views().get(0).position().z()) < 1E-8,
+                "a virtual squad cannot cross impassable terrain to reach a drop");
+        blockedSim.finish();
+
         // Height and formation offsets must not bypass deployment protection.
         Fake spawnFake = new Fake();
         SimulationRuntime elevated = new SimulationRuntime(new SimulationProfile(2, 4, 2, 192, 288, 64,
@@ -163,17 +222,30 @@ public final class SimulationRuntimeTest {
         check(fake.entities.size() == 2, "delayed retry creates one group");
         check(sim.views().get(0).denialDetail().isEmpty(), "successful retry clears stale diagnostics");
 
-        // Roaming: arrival immediately becomes an active survey, even in legacy long-hold profiles.
-        fake = new Fake(); sim = runtime(fake, "project_y:roam"); sim.prepare(ORIGIN);
+        // Roaming is a patrol order now: the squad walks onto an authored stop, holds it
+        // for its dwell window and only then rules on. A legacy "stand here for twenty
+        // minutes" hold is clamped, so old profiles keep walking instead of parking.
+        fake = new Fake();
+        sim = new SimulationRuntime(new SimulationProfile(2, 4, 2, 192, 288, 0,
+                List.of(spec("project_y:roam", 24000, POIS, ORIGIN))), fake, new BehaviorRegistry(), new Random(5));
+        sim.prepare(ORIGIN);
         for (int i = 0; i < 590; i++) sim.tick(FAR);
         check(minPoiDistance(sim) < 5, "squad reaches a point of interest");
         check(fake.creates == 0, "distant simulation creates no entities");
         for (int i = 0; i < 30; i++) sim.tick(FAR);
-        check(minPoiDistance(sim) > .5 && minPoiDistance(sim) <= 14,
-                "squad starts inspecting the surroundings instead of holding at the point");
-        Position surveying = sim.views().get(0).position();
-        for (int i = 0; i < 90; i++) sim.tick(FAR);
-        check(sim.views().get(0).position().distance(surveying) > 2, "survey continues moving between local destinations");
+        check(minPoiDistance(sim) < .01, "squad stands on the authored point instead of flipping the waypoint");
+        Position resting = sim.views().get(0).position();
+        for (int i = 0; i < 150; i++) {
+            sim.tick(FAR);
+            check(sim.views().get(0).position().distance(resting) < .01,
+                    "arrival is a dwell on the stop, not a waypoint flip");
+        }
+        double departed = 0;
+        for (int i = 0; i < 1700; i++) {
+            sim.tick(FAR);
+            departed = Math.max(departed, sim.views().get(0).position().distance(resting));
+        }
+        check(departed > 1, "the route resumes after the clamped dwell");
         sim.finish(); Position stopped = sim.views().get(0).position(); sim.tick(FAR);
         check(sim.views().get(0).position().equals(stopped), "no ticking after finish");
 
@@ -191,7 +263,7 @@ public final class SimulationRuntimeTest {
             }
         }
         check(farthestSurvey > 5, "single-anchor groups explore rather than park forever");
-        surveyDecisions();
+        patrolDecisions();
 
         fake = new Fake(); sim = runtime(fake, "project_y:roam"); sim.prepare(ORIGIN); sim.tick(ORIGIN);
         UUID missing = sim.bindings().get(0).entity(); fake.entities.remove(missing);
@@ -343,41 +415,55 @@ public final class SimulationRuntimeTest {
         System.out.println("Simulation protocol: " + checks + " checks passed (no Minecraft started).");
     }
 
-    private static void surveyDecisions() {
-        var registry = new BehaviorRegistry();
-        var behavior = registry.require("project_y:roam");
+    /**
+     * Patrol decisions, driven straight from the behavior: the first intention walks to
+     * the nearest stop, arrival is a clamped dwell on that stop, and the inspections that
+     * follow stay inside the authored survey radius with a bounded deadline so a squad
+     * that can never reach one does not live there.
+     */
+    private static void patrolDecisions() {
+        var behavior = new BehaviorRegistry().require("project_y:patrol");
         var memory = new BehaviorRegistry.Memory(new Random(17));
-        var definition = spec("project_y:roam", 24000, POIS, POI_A);
-        Position position = ORIGIN;
+        var definition = spec("project_y:patrol", 24000, POIS, POI_A);
         UUID id = UUID.randomUUID();
-        int firstAnchor = -1;
-        for (int step = 0; step < 7; step++) {
-            var view = new GroupView(id, "squad", "project_y_raid", Presence.ACTIVE, 1,
-                    "project_y:roam", 0, position, List.of(), List.of(), Denial.NONE, step,
-                    com.example.examplemod.simulation.api.Faction.BANDIT);
-            var intent = behavior.step(view, definition, memory);
-            if (step == 0) firstAnchor = intent.waypoint();
-            if (step >= 1 && step <= 4) {
-                check(intent.waypoint() == firstAnchor, "survey retains the authored anchor identity");
-                double radius = intent.target().distance(POIS.get(firstAnchor));
-                check(radius >= 6 && radius <= 14, "survey chooses a bounded nearby place");
-                check(!intent.target().equals(position), "arrival produces a new destination immediately");
-            }
-            if (step == 5) check(intent.waypoint() != firstAnchor,
-                    "four inspections advance the route despite a legacy twenty-minute hold");
-            position = intent.target(); // Model arrival, not game movement.
-        }
-        // An unreachable local inspection has a bounded deadline and can be skipped.
-        memory = new BehaviorRegistry.Memory(new Random(17));
-        var singleDefinition = spec("project_y:roam", 24000, List.of(POI_A), POI_A);
         var view = new GroupView(id, "squad", "project_y_raid", Presence.ACTIVE, 1,
-                "project_y:roam", 0, POI_A, List.of(), List.of(), Denial.NONE, 0,
+                "project_y:patrol", 0, ORIGIN, List.of(), List.of(), Denial.NONE, 0,
                 com.example.examplemod.simulation.api.Faction.BANDIT);
-        var before = behavior.step(view, singleDefinition, memory);
-        var later = new GroupView(id, "squad", "project_y_raid", Presence.ACTIVE, 1,
-                "project_y:roam", 0, POI_A, List.of(), List.of(), Denial.NONE, 241,
-                com.example.examplemod.simulation.api.Faction.BANDIT);
-        check(!behavior.step(later, singleDefinition, memory).target().equals(before.target()),
-                "unreachable inspection is skipped after twelve seconds");
+        var approach = behavior.step(view, definition, memory);
+        int firstAnchor = approach.waypoint();
+        check(approach.target().equals(POIS.get(firstAnchor)),
+                "the tour starts at the stop nearest to the spawn");
+        // Stand on the stop and let the clock run: the dwell must hold, the legacy
+        // twenty-minute hold must be clamped, and every inspection stays authored.
+        Position lastTarget = null;
+        long lastSince = 0, departedAt = -1;
+        for (long tick = 1; tick <= 1400; tick++) {
+            var standing = new GroupView(id, "squad", "project_y_raid", Presence.ACTIVE, 1,
+                    "project_y:patrol", 0, POI_A, List.of(), List.of(), Denial.NONE, tick,
+                    com.example.examplemod.simulation.api.Faction.BANDIT);
+            var intent = behavior.step(standing, definition, memory);
+            check(intent.waypoint() >= 0 && intent.waypoint() < POIS.size(),
+                    "patrol keeps an authored stop on tick " + tick);
+            check(POIS.get(intent.waypoint()).distance(intent.target()) <= BehaviorRegistry.SURVEY_RADIUS + 1e-6,
+                    "patrol keeps its destinations inside the authored survey radius");
+            if (tick <= 400) {
+                check(intent.waypoint() == firstAnchor && intent.target().equals(POI_A),
+                        "the clamped hold keeps the squad on its stop at tick " + tick);
+            }
+            if (tick > 400 && departedAt < 0 && !intent.target().equals(POI_A)) departedAt = tick;
+            boolean inspection = !POIS.contains(intent.target());
+            if (inspection) {
+                check(intent.target().distance(POIS.get(intent.waypoint())) >= 6,
+                        "an inspection keeps a plausible distance from its own stop");
+            }
+            if (!intent.target().equals(lastTarget)) {
+                lastTarget = intent.target();
+                lastSince = tick;
+            } else if (inspection) {
+                check(tick - lastSince <= 241, "an unreachable inspection has a bounded deadline");
+            }
+        }
+        check(departedAt > 0, "a twenty-minute authored hold is clamped and the squad walks on");
+        check(departedAt <= 1441, "the clamped hold lasts about the dwell window: " + departedAt);
     }
 }

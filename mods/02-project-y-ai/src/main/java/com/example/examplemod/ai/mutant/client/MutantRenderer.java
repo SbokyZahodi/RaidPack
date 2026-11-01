@@ -37,7 +37,6 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
             "dog", 5F,
             "pseudodog", 5.5F,
             "snork", 5F,
-            "krovosos", 5.5F,
             "chimera", 18F,
             "pseudogigant", 12F,
             "tushkan", 2.5F,
@@ -46,7 +45,7 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
     /** Full source run loops can contain several strides (notably flesh and the apexes). */
     private static final Map<String, Float> RUN_STRIDE = Map.of(
             "boar", 4F, "flesh", 18F, "dog", 3.2F, "pseudodog", 3.5F,
-            "snork", 4.5F, "krovosos", 4.8F, "chimera", 20F,
+            "snork", 4.5F, "chimera", 20F,
             "pseudogigant", 24F, "tushkan", 1.8F, "cat", 3.5F);
 
     public MutantRenderer(EntityRendererProvider.Context context) { super(context); shadowRadius = .5F; }
@@ -68,7 +67,10 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         if (entity.isInvisible()) return;
         var kind = MutantContent.kind(entity.getType());
         double distSqr = distSqr(entity);
-        boolean details = distSqr <= LOD_MID_SQR;
+        // Fur tufts do not read at shadow-map resolution; skipping them halves
+        // the shadow-pass skin cost for a mutant standing in the light.
+        boolean details = distSqr <= LOD_MID_SQR
+                && !com.example.examplemod.compat.oculus.ShadowPassState.active();
         shadowRadius = distSqr > LOD_FAR_SQR ? 0 : kind.width() * .5F;
         MutantModel model = MutantModel.obtain(kind.id());
         float speed = entity.motionSpeed(partial);
@@ -123,7 +125,7 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
             float snapped = details ? time : Math.round(time * hz) / hz;
             model.oneShot(state, snapped);
             if (details || !model.drawPosed(pose, light, overlay, model.workingPosed(),
-                    MutantModel.poseKey(state, snapped, hz), details)) {
+                    MutantModel.poseKey(state, snapped, hz), details, -1)) {
                 model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), details);
             }
         }
@@ -141,6 +143,11 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
             // Baked contacts cover this distance during 62% of the cycle.
             // Apply the actual model scale so planted hands/feet do not skate.
             stride = ("run".equals(state) ? .65F : .48F) / .62F
+                    * MutantContent.kind(entity.getType()).height() / (model.groundMaxY - model.groundMinY);
+        } else if ("krovosos".equals(kind)) {
+            // Source toe contacts move about .058/.11 model units per frame.
+            // A full 31-frame loop covers 1.8/3.4 units before entity scaling.
+            stride = ("run".equals(state) ? 3.4F : 1.8F)
                     * MutantContent.kind(entity.getType()).height() / (model.groundMaxY - model.groundMinY);
         }
         return entity.travel(partial) * clip.frames() * clip.rate() / stride;

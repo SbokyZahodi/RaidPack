@@ -5,15 +5,14 @@ import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.awareness.CombatAwareness;
 import com.example.examplemod.anomalies.AnomalyManager;
 import com.example.examplemod.blowout.BlowoutPhase;
+import com.example.examplemod.infection.InfectionType;
+import com.example.examplemod.infection.PlayerInfections;
 import com.example.examplemod.network.ModNetworking;
-import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.network.SyncBlowoutPacket;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -32,9 +31,10 @@ import java.util.UUID;
  *
  * <p>Runs on the overworld game clock only: one state machine per server,
  * synced to every player. The warning sounds give time to hide; the strike
- * is unsurvivable on open ground (see {@link BlowoutBalance}); the aftermath
- * reshuffles anomaly fields and seeds fresh artefacts. The client only
- * renders what this director broadcasts.</p>
+ * floods the open sky with radiation instead of striking directly, so only a
+ * roof over the head keeps the dose out (see {@link BlowoutBalance}); the
+ * aftermath reshuffles anomaly fields and seeds fresh artefacts. The client
+ * only renders what this director broadcasts.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class BlowoutDirector {
@@ -247,7 +247,6 @@ public final class BlowoutDirector {
             enterFading(overworld, data, now);
             return;
         }
-        long elapsed = data.strikeTicks() - remaining;
         if (now % BlowoutBalance.LIGHTNING_INTERVAL_TICKS == 0L) {
             fakeLightning(overworld);
         }
@@ -256,9 +255,7 @@ public final class BlowoutDirector {
             pressureParticles(overworld);
             broadcast(overworld, data, now);
         }
-        if (now % BlowoutBalance.DAMAGE_HIT_INTERVAL_TICKS == 0L) {
-            applyStrikeDamage(overworld, elapsed);
-        }
+        applyStrikeRadiation(overworld);
     }
 
     private static void tickFading(ServerLevel overworld, BlowoutSavedData data, long now) {
@@ -311,8 +308,6 @@ public final class BlowoutDirector {
         AnomalyManager.setBlowoutResidue();
         CombatAwareness.setBlowoutHold(false);
         BlowoutAftermath.onStrikeEnd(overworld);
-        ProjectYNotifications.notifyAll(overworld.players(),
-                "Выброс окончен. Зона изменилась — появились новые артефакты.");
         broadcast(overworld, data, now);
     }
 
@@ -337,32 +332,33 @@ public final class BlowoutDirector {
         }
     }
 
-    private static void applyStrikeDamage(ServerLevel overworld, long strikeElapsedTicks) {
-        float damage = BlowoutBalance.strikeDamage(strikeElapsedTicks);
+    /**
+     * Radiation dose for everyone on open ground, applied every strike tick.
+     * The emission does not hit: it contaminates, so the survivor reads the
+     * growing dose on the HUD and answers it with a roof, not with armour
+     * timing.
+     */
+    private static void applyStrikeRadiation(ServerLevel overworld) {
+        int dose = BlowoutBalance.RADIATION_PER_TICK;
+        if (dose <= 0) {
+            return;
+        }
         for (ServerPlayer player : overworld.players()) {
             if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
                 continue;
             }
-            // Re-check immediately before damage instead of trusting the
-            // once-per-second HUD cache. This prevents a player who just
-            // stepped under a roof from taking the next strike hit because
-            // the cache was one tick behind.
+            // Re-check immediately before the dose instead of trusting the
+            // once-per-second HUD cache. The dose lands on the same tick the
+            // player leaves or reaches a roof, so there is no batched window
+            // in which a sheltered player can still be dosed.
             boolean sheltered = BlowoutShelter.isSheltered(
                     player.serverLevel(), player.blockPosition());
             SHELTER_CACHE.put(player.getUUID(), sheltered);
             if (sheltered) {
                 continue;
             }
-            player.hurt(overworld.damageSources().magic(), damage);
-            int effectTicks = 100;
-            player.addEffect(new MobEffectInstance(
-                    MobEffects.MOVEMENT_SLOWDOWN, effectTicks, 1, true, false));
-            player.addEffect(new MobEffectInstance(
-                    MobEffects.CONFUSION, effectTicks, 0, true, false));
-            if (strikeElapsedTicks >= 200L) {
-                player.addEffect(new MobEffectInstance(
-                        MobEffects.BLINDNESS, 60, 0, true, false));
-            }
+            PlayerInfections.add(player, InfectionType.RADIATION, dose,
+                    BlowoutBalance.RADIATION_TIER);
         }
     }
 

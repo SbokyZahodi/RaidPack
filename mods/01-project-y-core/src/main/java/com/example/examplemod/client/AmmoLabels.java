@@ -28,7 +28,7 @@ public final class AmmoLabels {
             case "tacz:57x28" -> "5.7×28";
             case "tacz:58x42" -> "5.8×42";
             case "tacz:308" -> ".308 WIN";
-            case "tacz:792x57" -> "7.92×57";
+            case "tacz:792x57" -> "8мм Mauser";
             case "tacz:30_06" -> ".30-06";
             case "tacz:45_70" -> ".45-70";
             case "tacz:500mag" -> ".500 MAG";

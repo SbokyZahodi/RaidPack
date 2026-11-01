@@ -29,17 +29,19 @@ footer instructions or unrelated text. Clear alignment and comfortable spacing.
 
 ## Runtime backgrounds
 
-Built-in ImageGen edits of the approved menu concepts. Main-menu edit: remove all
-UI, logo, labels, arrows and panels; seamlessly reconstruct checkpoint; preserve
-SEVA stalker with lowered rifle on right, wet road, overcast autumn and blocky
-style, calm shaded left third. Character-menu edit: remove all UI, text including
-gate sign, all characters and thumbnails; reconstruct checkpoint with open wet
-ground on right for live model and shaded woodland on left for live card grid.
-No baked interface elements. Runtime files:
-- `mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/project_y_title_background.png`
-- `mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/project_y_characters_background.png`
+The earlier ImageGen edits of the approved menu concepts are superseded: both
+derived stills were removed together with the looping courtyard video, because
+the menu now continues the Project Y Forge early-loading screen instead of
+cutting to a different scene. One still serves the main menu, character
+selection and character creation:
 
-Implementation keeps live Modern UI controls, save-backed selection and real
-armor models; the main-menu background contains the decorative armed stalker.
-Character grid uses three columns, scrolling, separate selected model, and all
-existing world actions. Game behavior requires user verification.
+- `mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/project_y_menu_background.png`
+  — byte copy of `_dev/early-agent/resources/assets/projecty/early_loading_background.png`
+  (1672x941), the image the early agent draws behind its progress bar.
+
+It is drawn as a static cover-scaled backdrop; the looping video, its FFmpeg
+runtime, the rain soundtrack and the `projecty-menu-scene-client.toml` config are
+gone. Implementation keeps live Modern UI controls, save-backed selection and
+real armor models over the still. Character grid uses three columns, scrolling,
+separate selected model, and all existing world actions. Game behavior requires
+user verification.

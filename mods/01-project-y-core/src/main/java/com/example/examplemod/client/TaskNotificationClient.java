@@ -68,7 +68,7 @@ public final class TaskNotificationClient {
                 }
             }
         }
-        // Keep the full reward summary in the PDA journal, and structured rows on the HUD.
+        // Keep the full reward summary in the PDA journal, and structured values on the HUD.
         net.minecraft.network.chat.MutableComponent reward = rating.copy()
                 .append(" // ").append(money);
         if (!itemNames.getString().isBlank()) {
@@ -78,7 +78,7 @@ public final class TaskNotificationClient {
                 Kind.TASK,
                 Component.translatable("pda.examplemod.notification.task_completed"),
                 Component.translatable(titleKey),
-                reward, new TaskRewards(rating, money, itemNames)));
+                reward, new TaskRewards(ratingDelta, moneyDelta, itemNames)));
     }
 
     /** Called by the client packet handler after a successful task completion. */
@@ -97,6 +97,37 @@ public final class TaskNotificationClient {
                 Component.translatable("pda.examplemod.notification.message"),
                 Component.literal(text.trim()),
                 Component.empty()));
+    }
+
+    public static void showEvent(String type, String text, String sender, ItemStack item, int amount) {
+        Kind kind;
+        try {
+            kind = Kind.valueOf(type);
+        } catch (IllegalArgumentException ex) {
+            kind = Kind.MESSAGE;
+        }
+        if (kind == Kind.PURCHASE) {
+            if (item == null || item.isEmpty()) return;
+            ItemStack snapshot = item.copy();
+            Component title = Component.translatable("pda.examplemod.notification.purchase", snapshot.getHoverName());
+            Component price = Component.translatable("pda.examplemod.notification.money_token",
+                    NotificationPresentation.signedNumber(-(long) amount));
+            enqueue(new Notification(kind, Component.translatable("pda.examplemod.notification.purchase_label"),
+                    title, price, null, null, new ReceivedItem(snapshot, Component.empty())));
+            return;
+        }
+        if (text == null || text.isBlank()) return;
+        if (kind == Kind.STASH && item != null && !item.isEmpty()) {
+            enqueue(new Notification(kind, Component.translatable("pda.examplemod.notification.message"),
+                    Component.literal(text.trim()), Component.empty(), null, null,
+                    new ReceivedItem(item.copy(), Component.empty())));
+        } else if (kind == Kind.RADIO && sender != null && !sender.isBlank()) {
+            enqueue(new Notification(kind, Component.translatable("pda.examplemod.notification.message"),
+                    Component.literal(sender.trim()), Component.literal(text.trim())));
+        } else {
+            enqueue(new Notification(kind, Component.translatable("pda.examplemod.notification.message"),
+                    Component.literal(text.trim()), Component.empty()));
+        }
     }
 
     /** Amount is supplied by the server after cash has actually been credited. */
@@ -267,6 +298,14 @@ public final class TaskNotificationClient {
     public enum Kind {
         TASK,
         MESSAGE,
+        RADIO,
+        CHECKPOINT,
+        STASH,
+        MAP,
+        DELIVERY,
+        WARNING,
+        BACKPACK,
+        PURCHASE,
         CASH,
         SALE,
         ITEM,
@@ -294,7 +333,12 @@ public final class TaskNotificationClient {
         }
     }
 
-    public record TaskRewards(Component rating, Component money, Component items) {
+    /**
+     * Structured quest payout. Values stay numeric so the HUD can weight them
+     * (rating as the amber value, money and items as the muted context line)
+     * and skip the parts a particular task did not grant.
+     */
+    public record TaskRewards(int rating, int money, Component items) {
     }
 
     public record ReceivedItem(ItemStack stack, Component detail) {

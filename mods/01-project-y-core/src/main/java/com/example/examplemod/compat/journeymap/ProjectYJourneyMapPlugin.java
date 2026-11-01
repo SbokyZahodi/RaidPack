@@ -2,6 +2,7 @@ package com.example.examplemod.compat.journeymap;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.client.MapDevOverlayClient;
+import com.example.examplemod.client.MapMarkerClient;
 import com.example.examplemod.client.PdaClient;
 import com.example.examplemod.client.QuestMapStyle;
 import com.example.examplemod.client.RaidHudClient;
@@ -55,6 +56,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String OVERLAY_GROUP = "Project Y zones";
     private static final String QUEST_OVERLAY_GROUP = "Project Y quests";
+    private static final String BOSS_OVERLAY_GROUP = "Project Y bosses";
     private static final String INTEL_OVERLAY_GROUP = "Project Y discoveries";
     private static final String EXTRACT_OVERLAY_GROUP = "Project Y exits";
     private static final String SQUAD_OVERLAY_GROUP = "Project Y squads";
@@ -80,6 +82,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
         QuestMapLabels.initialize(api);
         ZoneRegionClientCache.addListener(this::refreshOverlays);
         PdaClient.addTaskMapListener(this::refreshOverlays);
+        MapMarkerClient.addListener(this::refreshOverlays);
         RaidHudClient.addListener(this::refreshOverlays);
         RaidIntelClient.addListener(this::refreshOverlays);
         com.example.examplemod.hideout.client.HideoutClient.addMapListener(this::refreshOverlays);
@@ -227,6 +230,27 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
             }
         }
 
+        if (markersAccepted && MapMarkerClient.dimension().equals(dimensionId)) {
+            for (var marker : MapMarkerClient.markers()) {
+                try {
+                    int color = "boss".equals(marker.kind()) ? 0xFF7A6B : 0xD9A657;
+                    MapImage icon = new MapImage(QUEST_ICON, 16, 16)
+                            .setDisplayWidth(ICON_DISPLAY_SIZE).setDisplayHeight(ICON_DISPLAY_SIZE)
+                            .setColor(color).centerAnchors();
+                    MarkerOverlay pin = new MarkerOverlay(ExampleMod.MODID,
+                            new BlockPos(marker.x(), mapY, marker.z()), icon);
+                    pin.setDimension(dimension);
+                    pin.setOverlayGroupName(BOSS_OVERLAY_GROUP);
+                    pin.setTitle(marker.label());
+                    pin.setLabel(marker.label());
+                    pin.setDisplayOrder(220);
+                    journeyMap.show(pin);
+                } catch (Exception exception) {
+                    LOGGER.warn("Unable to show Project Y boss marker in JourneyMap", exception);
+                }
+            }
+        }
+
         var intel = RaidIntelClient.snapshot();
         for (var cache : intel.caches()) {
             if (cache.radius() <= 0 || cache.found() || !intel.dimension().equals(dimensionId)) continue;
@@ -264,18 +288,20 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
             }
         }
 
-        var shipment = com.example.examplemod.hideout.client.HideoutClient.delivery();
+        for (var shipment : List.of(com.example.examplemod.hideout.client.HideoutClient.delivery(),
+                com.example.examplemod.hideout.client.HideoutClient.radio())) {
         if (shipment.active() && shipment.dimension().equals(dimensionId)) {
             try {
                 int color = 0xFFAF32;
-                String title = "Заказ снаряжения";
+                String title = shipment.radio() ? "Радиосхрон" : "Заказ снаряжения";
+                String group = shipment.radio() ? "Project Y radio cache" : "Project Y shipment";
                 if (polygonsAccepted) {
                     MapPolygonWithHoles polygon = new MapPolygonWithHoles(
                             new MapPolygon(createCircle(shipment.pos().getX(), mapY, shipment.pos().getZ(), 24)), List.of());
                     ShapeProperties shape = new ShapeProperties().setStrokeWidth(1.5f)
                             .setStrokeColor(color).setStrokeOpacity(.9f).setFillColor(color).setFillOpacity(.12f);
                     PolygonOverlay area = new PolygonOverlay(ExampleMod.MODID, dimension, shape, polygon);
-                    area.setOverlayGroupName("Project Y shipment"); area.setTitle(title);
+                    area.setOverlayGroupName(group); area.setTitle(title);
                     if (!markersAccepted) area.setLabel(title);
                     journeyMap.show(area);
                 }
@@ -283,11 +309,12 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                     MapImage icon = new MapImage(QUEST_ICON,16,16).setDisplayWidth(ICON_DISPLAY_SIZE)
                             .setDisplayHeight(ICON_DISPLAY_SIZE).setColor(color).centerAnchors();
                     MarkerOverlay pin = new MarkerOverlay(ExampleMod.MODID, shipment.pos(), icon);
-                    pin.setDimension(dimension); pin.setOverlayGroupName("Project Y shipment");
+                    pin.setDimension(dimension); pin.setOverlayGroupName(group);
                     pin.setTitle(title); pin.setLabel(title); pin.setDisplayOrder(230);
                     journeyMap.show(pin);
                 }
             } catch (Exception exception) { LOGGER.warn("Unable to show shipment in JourneyMap", exception); }
+        }
         }
 
         SimulationSquadClient.Snapshot squadSnapshot = SimulationSquadClient.snapshot();

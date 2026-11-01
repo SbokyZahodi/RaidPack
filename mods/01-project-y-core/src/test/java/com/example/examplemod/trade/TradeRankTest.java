@@ -41,7 +41,7 @@ public final class TradeRankTest {
         require(weaponRanks.equals(EnumSet.allOf(Rank.class)), "Every rank needs a weapon unlock");
         require(armorRanks.equals(EnumSet.complementOf(EnumSet.of(Rank.LEGEND))),
                 "Every non-Legend rank needs an armor unlock");
-        require(ProjectYTradeCatalog.byId("pistol_taurus943").isUnlocked(0), "Starter pistol is required");
+        require(ProjectYTradeCatalog.byId("pistol_glock").isUnlocked(0), "Starter pistol is required");
         require(ProjectYTradeCatalog.byId("armor_kyrtka").isUnlocked(0), "Starter suit is required");
         require(!ProjectYTradeCatalog.byId("sniper_m95").isUnlocked(5_999), "M95 is Legend gear");
         require(ProjectYTradeCatalog.byId("armor_legion").minRank() == Rank.MASTER, "Legion is Master gear");

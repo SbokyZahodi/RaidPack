@@ -15,6 +15,8 @@ final class GrassDrawBatch {
     final ShaderInstance shader;
     private final Uniform origin, playerLocal, fade, lightSize, lightOrigin;
     private int boundTexture;
+    private float uploadedFade;
+    private int uploadedLightSize, uploadedLightX, uploadedLightY;
 
     GrassDrawBatch(ShaderInstance shader) {
         this.shader = shader;
@@ -26,6 +28,8 @@ final class GrassDrawBatch {
     }
 
     void begin(int pass, Matrix4f projection, int lightmap) {
+        uploadedFade = Float.NaN;
+        uploadedLightSize = uploadedLightX = uploadedLightY = Integer.MIN_VALUE;
         shader.PROJECTION_MATRIX.set(projection);
         shader.getUniform("EdgePass").set((float) pass);
         shader.setSampler("RootLight", lightmap);
@@ -41,6 +45,7 @@ final class GrassDrawBatch {
     }
 
     void beginNative(Matrix4f projection) {
+        uploadedFade = Float.NaN;
         shader.PROJECTION_MATRIX.set(projection);
         shader.apply();
         HysteriaGrassPipeline.begin();
@@ -51,10 +56,19 @@ final class GrassDrawBatch {
         shader.MODEL_VIEW_MATRIX.set(view); shader.MODEL_VIEW_MATRIX.upload();
         origin.set((float) x, (float) z); origin.upload();
         playerLocal.set((float) (player.x - x), (float) (player.y - y), (float) (player.z - z)); playerLocal.upload();
-        fade.set(arrival); fade.upload();
+        if (arrival != uploadedFade) {
+            fade.set(arrival); fade.upload();
+            uploadedFade = arrival;
+        }
         if (shaderPack) {
-            lightSize.set((float) lighting.size()); lightSize.upload();
-            lightOrigin.set((float) lighting.x(), (float) lighting.y()); lightOrigin.upload();
+            if (uploadedLightSize != lighting.size()) {
+                lightSize.set((float) lighting.size()); lightSize.upload();
+                uploadedLightSize = lighting.size();
+            }
+            if (uploadedLightX != lighting.x() || uploadedLightY != lighting.y()) {
+                lightOrigin.set((float) lighting.x(), (float) lighting.y()); lightOrigin.upload();
+                uploadedLightX = lighting.x(); uploadedLightY = lighting.y();
+            }
             int texture = lighting.texture();
             if (texture != boundTexture) {
                 // RootLight is sampler 0 in grass_wind.json; Sampler2 stays bound on 1.

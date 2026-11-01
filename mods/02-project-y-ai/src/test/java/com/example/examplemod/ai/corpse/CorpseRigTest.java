@@ -10,6 +10,7 @@ public final class CorpseRigTest {
     public static void main(String[] args) {
         checkNpcRendering();
         checkNpcMotion();
+        checkNpcRestingVariety();
         checkNpcFalls();
         checkFleshHeadLock();
         simulate("npc", CorpseSkeleton.NPC, 1, FLOOR);
@@ -84,6 +85,47 @@ public final class CorpseRigTest {
 
     private static Quaternionf relativeFrame(CorpsePose frame, int parent, int child) {
         return new Quaternionf(frame.rotations[parent]).conjugate().mul(frame.rotations[child]);
+    }
+
+    /** A firing line is the common case: same facing, movement, hit and terrain.
+     * Compare limbs in the torso frame so a different root yaw cannot pass. */
+    private static void checkNpcRestingVariety() {
+        var poses = new java.util.ArrayList<CorpsePose>();
+        var distinct = new java.util.ArrayList<CorpsePose>();
+        java.util.Random seeds = new java.util.Random(19843);
+        float armRange = 0, legRange = 0;
+        for (int sample = 0; sample < 32; sample++) {
+            CorpseRig rig = npcRig(seeds.nextInt(), .7F, new Vector3f(), new Vector3f(0, 0, -1));
+            for (int tick = 0; tick < 600 && !rig.asleep(); tick++) rig.tick(FLOOR);
+            require(rig.asleep(), "Firing-line corpse never settled: " + sample);
+            CorpsePose pose = new CorpsePose(6);
+            rig.pose(pose.positions, pose.rotations);
+            for (CorpsePose previous : poses) {
+                for (int bone = 2; bone < 6; bone++) {
+                    float angle = 2 * (float) Math.acos(Math.min(1,
+                            Math.abs(relativeFrame(pose, 0, bone).dot(relativeFrame(previous, 0, bone)))));
+                    if (bone < 4) armRange = Math.max(armRange, angle);
+                    else legRange = Math.max(legRange, angle);
+                }
+            }
+            boolean similar = false;
+            for (CorpsePose previous : distinct) {
+                float squaredAngles = 0;
+                for (int bone = 2; bone < 6; bone++) {
+                    float angle = 2 * (float) Math.acos(Math.min(1,
+                            Math.abs(relativeFrame(pose, 0, bone).dot(relativeFrame(previous, 0, bone)))));
+                    squaredAngles += angle * angle;
+                }
+                if (Math.sqrt(squaredAngles / 4) < Math.toRadians(10)) similar = true;
+            }
+            if (!similar) distinct.add(pose);
+            poses.add(pose);
+        }
+        System.out.printf("NPC firing-line resting variety: arms=%.1f degrees, legs=%.1f degrees, distinct=%d/32%n",
+                Math.toDegrees(armRange), Math.toDegrees(legRange), distinct.size());
+        require(armRange > Math.toRadians(45), "Same-direction deaths left the arms in almost the same pose");
+        require(legRange > Math.toRadians(20), "Same-direction deaths left the legs in almost the same pose");
+        require(distinct.size() >= 6, "Only a few outliers differed; most same-direction corpses shared one pose");
     }
 
     private static CorpseRig npcRig(int seed, float yaw, Vector3f movement, Vector3f hit) {

@@ -95,6 +95,11 @@ public final class ZcraftHideoutCompat {
         }
         return result;
     }
+    public static List<AABB> modelBoxes(BlockState state, BlockPos origin) {
+        var id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        if (id == null || !id.getNamespace().equals("zcraft_decorations")) return List.of(new AABB(origin));
+        return VISUAL.computeIfAbsent(state, s -> visualParts(s, id)).stream().map(b -> b.move(origin)).toList();
+    }
     private static List<AABB> visualParts(BlockState state, ResourceLocation id) {
         Map<String,String> properties = new HashMap<>();
         state.getValues().forEach((key,value) -> properties.put(key.getName(), value.toString().toLowerCase(java.util.Locale.ROOT)));

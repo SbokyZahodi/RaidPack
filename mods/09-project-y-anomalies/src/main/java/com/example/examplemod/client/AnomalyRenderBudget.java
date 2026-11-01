@@ -7,6 +7,13 @@ final class AnomalyRenderBudget {
 
     private AnomalyRenderBudget() { }
 
+    /** Cheap conservative rejection before terrain/collision sampling. Bounds include the last block. */
+    static boolean withinHorizontalRange(double cameraX, double cameraZ, int minX, int minZ, int maxX, int maxZ) {
+        double dx = Math.max(0, Math.max(minX - cameraX, cameraX - (maxX + 1.0)));
+        double dz = Math.max(0, Math.max(minZ - cameraZ, cameraZ - (maxZ + 1.0)));
+        return dx * dx + dz * dz < RANGE * RANGE;
+    }
+
     static float volumeFade(double distance) {
         return (float) Math.max(0.0, Math.min(1.0, (48.0 - distance) / 16.0));
     }

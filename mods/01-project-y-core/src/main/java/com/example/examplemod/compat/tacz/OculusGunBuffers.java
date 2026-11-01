@@ -84,8 +84,10 @@ public final class OculusGunBuffers {
                 if (bufferField == null) throw new IllegalStateException("RenderBuffers source field not found");
             }
             if (npc) {
-                if (npcBuffer == null) npcBuffer = MultiBufferSource.immediate(new BufferBuilder(1 << 18));
-            } else if (gunBuffer == null) gunBuffer = MultiBufferSource.immediate(new BufferBuilder(1 << 18));
+                // TaCZ weapon models with attachments far exceed the default
+                // immediate buffer; an overflow forces per-part flushes.
+                if (npcBuffer == null) npcBuffer = MultiBufferSource.immediate(new BufferBuilder(1 << 21));
+            } else if (gunBuffer == null) gunBuffer = MultiBufferSource.immediate(new BufferBuilder(1 << 21));
             MultiBufferSource.BufferSource replacement = npc ? npcBuffer : gunBuffer;
             return new RenderScope(new GunBufferScope(buffers, bufferField, batchingDepth, replacement), replacement);
         } catch (ReflectiveOperationException | RuntimeException exception) {

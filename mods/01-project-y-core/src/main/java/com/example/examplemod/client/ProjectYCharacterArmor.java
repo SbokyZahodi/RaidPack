@@ -1,6 +1,8 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.world.ProjectYCharacterSpawn;
+import com.example.examplemod.pda.RatingData;
+import com.example.examplemod.pda.RatingProgression;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
@@ -22,7 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 /**
- * Menu-side reader for each character's worn suit. The suit lives in the
+ * Menu-side reader for each character's worn suit and rank. Both live in the
  * player's persistent data ("ForgeData" of the saved player entity) inside
  * the character save: {@code playerdata/<uuid>.dat} is written on every
  * world save and {@code level.dat -> Data.Player} is the singleplayer
@@ -40,20 +42,35 @@ final class ProjectYCharacterArmor {
     /** The starter kit grants this jacket on first login while pending. */
     private static final String STARTER_SUIT_ID = "kyrtka";
 
-    private final Map<String, String> suits = new HashMap<>();
+    private record Preview(String suitId, RatingProgression.Rank rank) {}
+
+    private final Map<String, Preview> previews = new HashMap<>();
     private final Set<String> reading = new HashSet<>();
+    private int generation;
+
+    void refresh() {
+        generation++;
+        previews.clear();
+        reading.clear();
+    }
 
     /** Known suit id for the save shown under this level name, or null. */
     String suitId(String levelName) {
-        String suit = suits.get(levelName);
+        Preview preview = previews.get(levelName);
+        String suit = preview == null ? null : preview.suitId();
         return suit == null || suit.isEmpty() ? null : suit;
+    }
+
+    RatingProgression.Rank rank(String levelName) {
+        Preview preview = previews.get(levelName);
+        return preview == null ? null : preview.rank();
     }
 
     /** Schedules one background scan for every requested save without a result. */
     void request(Minecraft minecraft, List<String> levelNames) {
         Set<String> wanted = new HashSet<>(levelNames);
         wanted.removeIf(name -> name == null || name.isEmpty());
-        wanted.removeAll(suits.keySet());
+        wanted.removeAll(previews.keySet());
         wanted.removeAll(reading);
         if (wanted.isEmpty()) {
             return;
@@ -62,16 +79,21 @@ final class ProjectYCharacterArmor {
         Path saves = minecraft.getLevelSource().getBaseDir();
         UUID playerId = minecraft.getUser().getGameProfile().getId();
         Set<String> batch = wanted;
+        int requestGeneration = generation;
         CompletableFuture.runAsync(() -> {
-            Map<String, String> results = scan(saves, batch, playerId);
+            Map<String, Preview> results = scan(saves, batch, playerId);
             if (!results.isEmpty()) {
-                minecraft.execute(() -> suits.putAll(results));
+                minecraft.execute(() -> {
+                    if (generation == requestGeneration) {
+                        previews.putAll(results);
+                    }
+                });
             }
         });
     }
 
-    private static Map<String, String> scan(Path saves, Set<String> wanted, UUID playerId) {
-        Map<String, String> results = new HashMap<>();
+    private static Map<String, Preview> scan(Path saves, Set<String> wanted, UUID playerId) {
+        Map<String, Preview> results = new HashMap<>();
         Map<String, Path> matches = new HashMap<>();
         Map<String, Long> stamps = new HashMap<>();
         Map<String, CompoundTag> levelData = new HashMap<>();
@@ -107,7 +129,7 @@ final class ProjectYCharacterArmor {
             LOGGER.warn("Could not scan character saves in {}", saves, exception);
         }
         matches.forEach((name, dir) ->
-                results.put(name, readSuitId(dir, levelData.get(name), playerId)));
+                results.put(name, readPreview(dir, levelData.get(name), playerId)));
         return results;
     }
 
@@ -130,20 +152,30 @@ final class ProjectYCharacterArmor {
         return modified(levelFile);
     }
 
-    private static String readSuitId(Path saveDir, CompoundTag levelData, UUID playerId) {
+    private static Preview readPreview(Path saveDir, CompoundTag levelData, UUID playerId) {
         try {
             if (Files.isRegularFile(saveDir.resolve(ProjectYCharacterSpawn.KIT_PENDING_FILE))) {
-                return STARTER_SUIT_ID;
+                return new Preview(STARTER_SUIT_ID, RatingProgression.Rank.NOVICE);
             }
-            String suit = readFromPlayerData(saveDir, playerId);
-            return suit != null ? suit : suitFromPlayer(levelData.getCompound("Player"));
+            CompoundTag player = readFromPlayerData(saveDir, playerId);
+            if (player == null) {
+                player = levelData.getCompound("Player");
+            }
+            String suit = suitFromPlayer(player);
+            if (suit == null) {
+                suit = suitFromPlayer(levelData.getCompound("Player"));
+            }
+            // RatingData also handles legacy reputation. Migrate only the in-memory copy;
+            // opening the character menu must never rewrite a save.
+            int rating = RatingData.get(player.getCompound("ForgeData").copy());
+            return new Preview(suit, RatingProgression.rankFor(rating));
         } catch (Exception exception) {
-            LOGGER.warn("Could not read character suit from {}", saveDir, exception);
-            return null;
+            LOGGER.warn("Could not read character preview from {}", saveDir, exception);
+            return new Preview(null, null);
         }
     }
 
-    private static String readFromPlayerData(Path saveDir, UUID playerId) throws IOException {
+    private static CompoundTag readFromPlayerData(Path saveDir, UUID playerId) throws IOException {
         Path dir = saveDir.resolve("playerdata");
         Path file = dir.resolve(playerId + ".dat");
         if (!Files.isRegularFile(file)) {
@@ -152,7 +184,7 @@ final class ProjectYCharacterArmor {
         if (file == null) {
             return null;
         }
-        return suitFromPlayer(NbtIo.readCompressed(file.toFile()));
+        return NbtIo.readCompressed(file.toFile());
     }
 
     /** LAN guests and account changes: fall back to the newest saved player. */

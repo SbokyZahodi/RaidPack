@@ -15,6 +15,11 @@ public final class MutantVertexBatch {
     private final float[] uv;
     private final Prepared[] prepared;
     private int preparedCursor, preparations;
+    private final int packetBudget;
+    private ByteBuffer packet;
+    private int packetOverlay, packetLight;
+    private long packetIds;
+    private boolean packetAttributed;
     private record Prepared(float[] pose, float[] tangents) {}
 
     public MutantVertexBatch(float[] vertices, int[] indices) {
@@ -26,6 +31,8 @@ public final class MutantVertexBatch {
             throw new IllegalArgumentException("Invalid triangle mesh");
         this.vertices = vertices;
         this.indices = indices;
+        // Keep at most one layout template, bounded independently of mesh size.
+        packetBudget = Math.min(1_000_000, Math.max(0, cacheBytes / 8));
         normals = new int[vertices.length / 8];
         uv = new float[indices.length / 3 * 7];
         int bytes = Math.max(1, vertices.length / 8 * 6 * 4 + indices.length * 4 * 4);
@@ -62,6 +69,7 @@ public final class MutantVertexBatch {
         output.clear().limit(byteSize(extended));
         float inverseScale = extended && posed != null && prepared.length != 0 ? conformalScale(normalMatrix) : 0;
         float[] cached = inverseScale == 0 ? null : tangents(posed);
+        boolean templated = preparePacket(output, overlay, light, extended, entityIds);
         for (int i = 0; i < normals.length; i++) {
             int o = i * 6;
             normals[i] = pack(transformed[o + 3], transformed[o + 4], transformed[o + 5], 0);
@@ -86,13 +94,21 @@ public final class MutantVertexBatch {
             for (int corner = 0; corner < 3; corner++) {
                 int index = indices[triangle + corner], p = index * 6, v = index * 8;
                 int normal = normals[index];
+                if (templated) output.position((triangle + corner) * (extended ? OCULUS_STRIDE : ENTITY_STRIDE));
                 output.putFloat(transformed[p]).putFloat(transformed[p + 1]).putFloat(transformed[p + 2]);
-                output.putInt(-1).putFloat(vertices[v + 6]).putFloat(vertices[v + 7]);
-                output.putInt(overlay).putInt(light).putInt(normal);
+                if (templated) output.position(output.position() + 20);
+                else {
+                    output.putInt(-1).putFloat(vertices[v + 6]).putFloat(vertices[v + 7]);
+                    output.putInt(overlay).putInt(light);
+                }
+                output.putInt(normal);
                 if (extended) {
-                    output.putShort((short) entityIds).putShort((short) (entityIds >>> 16))
-                            .putShort((short) (entityIds >>> 32));
-                    output.putFloat(uv[u + 5]).putFloat(uv[u + 6]);
+                    if (templated) output.position(output.position() + 14);
+                    else {
+                        output.putShort((short) entityIds).putShort((short) (entityIds >>> 16))
+                                .putShort((short) (entityIds >>> 32));
+                        output.putFloat(uv[u + 5]).putFloat(uv[u + 6]);
+                    }
                     int tangent;
                     if (cached == null) tangent = tangent(normal, tx, ty, tz, bx, by, bz);
                     else {
@@ -108,6 +124,34 @@ public final class MutantVertexBatch {
             }
         }
         output.flip();
+    }
+
+    /** UVs, colour, light and material IDs are constant over most draws. Copy
+     * them as one packet; only animated positions/normals/tangents need packing. */
+    private boolean preparePacket(ByteBuffer output, int overlay, int light, boolean extended, long ids) {
+        int size = byteSize(extended), stride = extended ? OCULUS_STRIDE : ENTITY_STRIDE;
+        if (size > packetBudget) return false;
+        if (packet == null || packet.capacity() != size || packet.order() != output.order()) {
+            packet = ByteBuffer.allocate(size).order(output.order());
+            packetAttributed = false;
+            for (int corner = 0; corner < indices.length; corner++) {
+                int o = corner * stride, v = indices[corner] * 8, u = corner / 3 * 7;
+                packet.putInt(o + 12, -1).putFloat(o + 16, vertices[v + 6]).putFloat(o + 20, vertices[v + 7]);
+                if (extended) packet.putFloat(o + 42, uv[u + 5]).putFloat(o + 46, uv[u + 6]);
+            }
+        }
+        if (!packetAttributed || packetOverlay != overlay || packetLight != light || packetIds != ids) {
+            for (int corner = 0; corner < indices.length; corner++) {
+                int o = corner * stride;
+                packet.putInt(o + 24, overlay).putInt(o + 28, light);
+                if (extended) packet.putShort(o + 36, (short) ids).putShort(o + 38, (short) (ids >>> 16))
+                        .putShort(o + 40, (short) (ids >>> 32));
+            }
+            packetOverlay = overlay; packetLight = light; packetIds = ids; packetAttributed = true;
+        }
+        output.put(packet.array());
+        output.position(0);
+        return true;
     }
 
     int preparations() { return preparations; }

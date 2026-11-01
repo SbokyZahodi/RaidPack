@@ -1,5 +1,6 @@
 package com.example.examplemod.ai.corpse;
 
+import com.example.examplemod.inventory.LootContainerKind;
 import com.example.examplemod.inventory.LootSearchHistory;
 import com.example.examplemod.inventory.LootGridLayout;
 import com.example.examplemod.inventory.LootNpcIdentity;
@@ -248,7 +249,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     }
 
     public void openScreenFor(ServerPlayer player) {
-        boolean alreadySearched = LootSearchHistory.checkAndMark(
+        boolean alreadySearched = LootSearchHistory.isSearched(
                 getPersistentData(), player.getUUID());
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
@@ -259,11 +260,14 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         startOpen(player);
         boolean skinning = this instanceof MutantCorpseEntity;
         LootNpcIdentity identity = lootNpcIdentity();
+        LootContainerKind kind = skinning ? LootContainerKind.MUTANT : LootContainerKind.BODY;
 
         MenuProvider provider = new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.serverLoot(
                         containerId, inventory, roubles, layout, armor, weaponLoadout,
-                        this, blockPosition(), title, alreadySearched, skinning, identity), title);
+                        this, blockPosition(), title, alreadySearched, skinning, identity, kind)
+                                .whenLootSearchCompleted(() -> LootSearchHistory.markSearched(
+                                        getPersistentData(), player.getUUID())), title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
@@ -273,9 +277,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
             buffer.writeVarInt(getContainerSize());
             buffer.writeBlockPos(blockPosition());
             buffer.writeComponent(title);
-            buffer.writeBoolean(alreadySearched);
-            buffer.writeBoolean(skinning);
-            LootNpcIdentity.writeOptional(buffer, identity);
+            ProjectYInventoryMenu.writeLootData(buffer, alreadySearched, skinning, identity, kind);
         });
     }
 

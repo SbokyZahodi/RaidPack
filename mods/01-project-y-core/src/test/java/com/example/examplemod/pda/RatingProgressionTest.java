@@ -67,7 +67,46 @@ public final class RatingProgressionTest {
         RatingData.copy(old, postPenalty);
         require(RatingData.get(postPenalty) == 9_990, "Clone retains already-applied raid penalty");
         require(RatingData.get(old.copy()) == 9_990, "Reload of saved NBT preserves rating");
+        fieldRewards();
         System.out.println("Player rating: rank boundaries, limits, migration and persistence passed (no game started).");
+    }
+
+    private static void fieldRewards() {
+        int previous = 0;
+        for (String rank : new String[]{"NOVICE", "SKILLED", "VETERAN", "MASTER"}) {
+            int reward = RaidRatingRewards.npc(rank);
+            require(reward > previous, "Harder NPC ranks grant more rating");
+            previous = reward;
+        }
+        require(RaidRatingRewards.mutant("pseudogigant") > RaidRatingRewards.mutant("dog"),
+                "Dangerous mutants grant more than common pack animals");
+        require(RaidRatingRewards.mutant("unknown") == 0, "Unknown mutant does not pay");
+        CompoundTag source = new CompoundTag();
+        require(RaidRatingRewards.claim(source), "First action claims its reward");
+        require(!RaidRatingRewards.claim(source), "Repeated death/search cannot pay twice");
+        require(!RaidRatingRewards.claim(source.copy()), "Claim persists across save/load");
+
+        CompoundTag character = new CompoundTag();
+        RatingData.change(character, 980);
+        RatingData.beginRaid(character);
+        RatingData.change(character, RaidRatingRewards.npc("MASTER"));
+        require(RatingProgression.rankFor(RatingData.get(character)) == RatingProgression.Rank.EXPERIENCED,
+                "Field kills alone can advance a rank without any contract");
+        RatingData.change(character, RaidRatingRewards.AIRDROP + RaidRatingRewards.ASSISTANCE);
+        require(RatingData.get(character) - RatingData.raidStart(character) == 90,
+                "Raid summary includes kills and encounters from the raid start");
+        CompoundTag respawn = new CompoundTag();
+        RatingData.change(character, -RatingProgression.DEATH_PENALTY);
+        RatingData.copy(character, respawn);
+        require(RatingData.raidStart(respawn) == 980 && RatingData.get(respawn) == 1065,
+                "Death clone preserves earned rating, starting rating and death penalty");
+        RatingData.endRaid(respawn);
+        require(!RatingData.hasRaid(respawn), "Ended raid cannot grant field rewards");
+        RatingData.beginRaid(respawn);
+        require(RatingData.raidStart(respawn) == 1065, "Next raid uses a fresh starting rating");
+        RatingData.change(respawn, 10000);
+        RatingData.change(respawn, RaidRatingRewards.AIRDROP);
+        require(RatingData.get(respawn) == RatingProgression.MAX_RATING, "Field rewards respect rating cap");
     }
 
     private static void require(boolean condition, String message) {

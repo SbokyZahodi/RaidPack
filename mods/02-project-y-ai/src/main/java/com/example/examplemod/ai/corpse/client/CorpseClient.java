@@ -5,6 +5,8 @@ import com.example.examplemod.ai.corpse.CorpseContent;
 import com.example.examplemod.ai.mutant.client.MutantCorpseRenderer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -13,6 +15,11 @@ import net.minecraftforge.fml.common.Mod;
         value = Dist.CLIENT)
 public final class CorpseClient {
     private CorpseClient() {
+    }
+
+    @SubscribeEvent
+    public static void reload(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) manager -> CorpseBloodTextures.invalidateAll());
     }
 
     @SubscribeEvent

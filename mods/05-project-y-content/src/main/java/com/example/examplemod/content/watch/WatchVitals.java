@@ -19,27 +19,6 @@ public record WatchVitals(float health, float absorption, float hunger, int heal
     public static final float CRITICAL_HEALTH = .25F;
     public static final int MAX_FOOD = 20;
 
-    /**
-     * Small glyph drawn beside the health strip so the two scales stay
-     * self-explanatory on the watch face.
-     */
-    public static final boolean[][] HEALTH_ICON = icon(
-            ".##.##",
-            "######",
-            "######",
-            ".####.",
-            "..##..");
-    /**
-     * Fork glyph beside the hunger strip: the same reading as a food bar,
-     * without stray text on the display.
-     */
-    public static final boolean[][] HUNGER_ICON = icon(
-            "#.#.#",
-            "#.#.#",
-            "#####",
-            "..#..",
-            "..#..");
-
     public static WatchVitals of(float health, float maxHealth, float absorption, int foodLevel) {
         float healthRatio = ratio(health, maxHealth);
         return new WatchVitals(healthRatio, ratio(absorption, maxHealth), clamp(foodLevel / (float) MAX_FOOD),
@@ -56,20 +35,4 @@ public record WatchVitals(float health, float absorption, float hunger, int heal
         return max > 0.0F ? clamp(value / max) : 0.0F;
     }
 
-    private static boolean[][] icon(String... rows) {
-        if (rows.length == 0 || rows[0].isEmpty()) {
-            throw new IllegalArgumentException("Icon needs at least one cell.");
-        }
-        int columns = rows[0].length();
-        boolean[][] cells = new boolean[rows.length][columns];
-        for (int row = 0; row < rows.length; row++) {
-            if (rows[row].length() != columns) {
-                throw new IllegalArgumentException("Ragged icon row " + row + ".");
-            }
-            for (int column = 0; column < columns; column++) {
-                cells[row][column] = rows[row].charAt(column) == '#';
-            }
-        }
-        return cells;
-    }
 }

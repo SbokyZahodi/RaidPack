@@ -24,14 +24,14 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server-authoritative sell menu of the fence. Player slots mirror the
- * combined backpack; the next nine slots form the sell staging area, where
+ * combined backpack; the next thirty slots form the sell staging area, where
  * {@code mayPlace} only accepts items listed in {@link ProjectYFenceCatalog}.
  * The screen owns the responsive layout and maps clicks back to these menu
  * slot ids through the vanilla container-click machinery.
  */
 public final class ProjectYFenceMenu extends AbstractContainerMenu {
     public static final int PLAYER_SLOT_COUNT = ProjectYBackpackInventory.SLOT_COUNT;
-    public static final int SELL_SLOT_COUNT = 9;
+    public static final int SELL_SLOT_COUNT = 30;
     public static final int SELL_SLOT_START = PLAYER_SLOT_COUNT;
     /** The buyer must stay within 8 blocks of the fence, squared. */
     private static final double MAX_FENCE_DISTANCE_SQR = 64.0D;
@@ -156,6 +156,20 @@ public final class ProjectYFenceMenu extends AbstractContainerMenu {
         ProjectYCurrency.addRoubles(player, payout);
         broadcastChanges();
         return payout;
+    }
+
+    /** Stages sellable backpack stacks without completing the sale. */
+    @Override
+    public boolean clickMenuButton(Player player, int buttonId) {
+        if (buttonId != 0 || player.level().isClientSide || !stillValid(player)) return false;
+        int activeSlot = ProjectYWeaponLoadout.loadFor(player).getActiveInventorySlot();
+        for (int slot = 0; slot < PLAYER_SLOT_COUNT; slot++) {
+            if (slot != activeSlot && ProjectYFenceCatalog.isSellable(slots.get(slot).getItem())) {
+                quickMoveStack(player, slot);
+            }
+        }
+        broadcastChanges();
+        return true;
     }
 
     @Override

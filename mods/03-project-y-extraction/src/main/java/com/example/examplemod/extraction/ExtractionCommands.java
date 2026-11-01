@@ -5,6 +5,8 @@ import com.example.examplemod.decor.RaidCrateLoot;
 import com.example.examplemod.inventory.ProjectYPickupRelay;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.example.examplemod.world.RaidLocations;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -26,7 +28,14 @@ public final class ExtractionCommands {
         dispatcher.register(Commands.literal("projecty")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("raid")
-                        .then(Commands.literal("start").executes(ExtractionCommands::start))
+                        .then(Commands.literal("start").executes(ExtractionCommands::start)
+                                .then(Commands.argument("location", StringArgumentType.word())
+                                        .suggests((context, builder) -> {
+                                            RaidLocations.ALL.forEach(location -> builder.suggest(location.id()));
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(context -> start(context,
+                                                StringArgumentType.getString(context, "location")))))
                         .then(Commands.literal("status").executes(ExtractionCommands::status))
                         .then(Commands.literal("abort").executes(ExtractionCommands::abort))
                         .then(Commands.literal("extract").executes(ExtractionCommands::extract))
@@ -62,12 +71,17 @@ public final class ExtractionCommands {
 
     private static int start(CommandContext<CommandSourceStack> context)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return start(context, "agroprom");
+    }
+
+    private static int start(CommandContext<CommandSourceStack> context, String locationId)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         CommandSourceStack source = context.getSource();
         ServerPlayer player = source.getPlayerOrException();
-        AgropromRaid.StartResult result = AgropromRaid.start(player);
+        AgropromRaid.StartResult result = AgropromRaid.start(player, locationId);
         if (result.ok()) {
             source.sendSuccess(() -> Component.literal(
-                    "[Project Y] Agroprom raid started.").withStyle(ChatFormatting.GOLD), false);
+                    "[Project Y] Рейд начат: " + locationId).withStyle(ChatFormatting.GOLD), false);
             return 1;
         }
         source.sendFailure(Component.literal("[Project Y] " + result.message()));

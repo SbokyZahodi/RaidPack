@@ -19,6 +19,7 @@ from PIL import Image
 from scfile import Options, formats
 from scfile.content.models import transforms as T
 from snork_gait import bake as bake_snork_gait
+from krovosos_pose import carry_arms as krovosos_carry_arms
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'mods/05-project-y-content/src/main/resources/assets/projecty_mutants'
@@ -54,12 +55,15 @@ def write_clip(output, state, clip, bones, kind, snork_rest=None):
     if kind == 'snork' and state in ('idle', 'walk', 'run'):
         translations, rotations = bake_snork_gait(clip, bones, running=state == 'run',
                                                  idle=state == 'idle', rest=snork_rest)
-    if kind == 'boar':
-        # Legacy boar keys use passive rotations. JOML composes active local
+    if kind in ('boar', 'krovosos'):
+        # These legacy keys use passive rotations. JOML composes active local
         # rotations: invert each quaternion, not just the pelvis orientation.
-        # Without this, planted front hooves move sideways/up through the body.
+        # Keep the original root: a separate 180-degree fix reverses the face
+        # and makes idle/walk disagree with run and moving attacks.
         rotations = rotations.copy()
         rotations[..., :3] *= -1
+    if kind == 'krovosos':
+        rotations = krovosos_carry_arms(translations, rotations, bones, state)
     for frame in range(clip.frames):
         for bone in bones:
             values = np.concatenate((translations[frame, bone.id], rotations[frame, bone.id]))

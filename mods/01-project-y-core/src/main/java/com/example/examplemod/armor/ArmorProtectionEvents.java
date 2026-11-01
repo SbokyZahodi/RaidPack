@@ -45,7 +45,9 @@ public final class ArmorProtectionEvents {
         if (amount <= 0.0F) {
             return;
         }
-        ArmorStats stats = ArmorStats.wornStats(victim);
+        // Module bonuses (reinforced plates) must reach the damage split, so
+        // read the effective numbers instead of the raw suit table.
+        ArmorStats stats = ArmorModifications.effectiveStats(victim);
         if (stats == null) {
             return;
         }

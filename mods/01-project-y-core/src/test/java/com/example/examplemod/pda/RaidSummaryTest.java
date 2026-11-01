@@ -20,9 +20,28 @@ public final class RaidSummaryTest {
         require(summary.totalMoney() == 10949, "Cash and quest money must be included exactly once");
         require(summary.totalRating() == 54, "Global rating is counted once, not per contact");
         roundTrip(summary);
+        roundTrip(new RaidSummary(RaidSummary.Outcome.EXTRACTED, "", 0, 0, 0,
+                List.of(), 0, 0, "svalka"));
         roundTrip(new RaidSummary(RaidSummary.Outcome.EXTRACTED, "", 0, 0, 0, List.of(), 0, 0));
         roundTrip(new RaidSummary(RaidSummary.Outcome.FAILED, "Вы погибли. Снаряжение рейда потеряно.",
                 0, 0, 3, List.of(), 5, 0));
+        var deathMessage = net.minecraft.network.chat.Component.translatable("death.attack.arrow",
+                net.minecraft.network.chat.Component.literal("Stalker"),
+                net.minecraft.network.chat.Component.literal("Bandit"));
+        var death = new RaidSummary(RaidSummary.Outcome.FAILED, RaidSummary.encodeReason(deathMessage),
+                0, 0, 3, List.of(), 52, 0);
+        require(death.reasonComponent().equals(deathMessage),
+                "Death cause must retain translation keys and killer arguments for the client language");
+        roundTrip(death);
+        var archivedDeath = RaidHistoryEntry.load(new RaidHistoryEntry(1234L, 100, death).save());
+        require(archivedDeath != null && archivedDeath.summary().reasonComponent().equals(deathMessage),
+                "Death cause must survive archive persistence and respawn storage");
+        require(new RaidSummary(RaidSummary.Outcome.FAILED, "Old cause", 0, 0, 0, List.of(), 0, 0)
+                        .reasonComponent().getString().equals("Old cause"),
+                "Legacy plain-text reasons must stay readable");
+        String longReason = RaidSummary.encodeReason(net.minecraft.network.chat.Component.literal("x".repeat(5000)));
+        require(longReason.length() <= RaidSummary.MAX_REASON_LENGTH,
+                "A long custom damage message must not overflow the settlement packet");
         roundTrip(new RaidSummary(RaidSummary.Outcome.ABORTED, "Рейд прерван", 0, 0, 1,
                 List.of(), 0, 0));
         var large = new RaidSummary(RaidSummary.Outcome.EXTRACTED, "", Integer.MAX_VALUE,

@@ -42,7 +42,12 @@ final class ProjectYPdaPrototypeData {
                     "pda.examplemod.raid.agroprom.subtitle",
                     "pda.examplemod.raid.agroprom.description",
                     "pda.examplemod.raid.agroprom.territory",
-                    new ResourceLocation(ExampleMod.MODID, "textures/gui/raid/raid_agroprom.png")));
+                    new ResourceLocation(ExampleMod.MODID, "textures/gui/raid/raid_agroprom.png")),
+            new RaidMap("svalka", "pda.examplemod.raid.svalka.name",
+                    "pda.examplemod.raid.svalka.subtitle",
+                    "pda.examplemod.raid.svalka.description",
+                    "pda.examplemod.raid.svalka.territory",
+                    new ResourceLocation(ExampleMod.MODID, "textures/gui/raid/raid_svalka.png")));
 
     static final List<RaidModifier> RAID_MODIFIERS = List.of(
             new RaidModifier("pda.examplemod.raid.mod.fog.title",
@@ -58,9 +63,9 @@ final class ProjectYPdaPrototypeData {
     /** Thematic emblem of one grouping channel; unknown channels fall back to the contact glyph. */
     private static PdaGlyphs.Icon iconFor(String factionId) {
         return switch (factionId) {
-            case "stalker_channel" -> PdaGlyphs.Icon.RADIO;
-            case "scientists" -> PdaGlyphs.Icon.CRYSTAL;
-            case "mercnet" -> PdaGlyphs.Icon.WEAPON;
+            case "stalker_channel" -> PdaGlyphs.Icon.GAS_MASK;
+            case "scientists" -> PdaGlyphs.Icon.ATOM;
+            case "mercnet" -> PdaGlyphs.Icon.EAGLE;
             case "trade_association" -> PdaGlyphs.Icon.COIN;
             default -> PdaGlyphs.Icon.CONTACT;
         };
@@ -132,6 +137,14 @@ final class ProjectYPdaPrototypeData {
         Component subtitle() {
             return Component.translatable(subtitleKey);
         }
+
+        // Stable location briefing, not dynamically measured raid conditions.
+        Component briefing() { return fact("briefing"); }
+        Component threat() { return fact("threat"); }
+        private Component fact(String field) {
+            return Component.translatable("pda.examplemod.raid." + id + "." + field);
+        }
+
 
         Component description() {
             return Component.translatable(descriptionKey);

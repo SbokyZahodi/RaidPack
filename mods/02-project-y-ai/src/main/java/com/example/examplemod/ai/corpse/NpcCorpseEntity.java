@@ -37,6 +37,7 @@ public final class NpcCorpseEntity extends CorpseEntity {
     private float impulseZ;
     private int seed;
     private final Vector3f deathDirection = new Vector3f();
+    private NpcDeathKind deathKind = NpcDeathKind.GENERIC;
     private LootNpcIdentity identity;
 
     public NpcCorpseEntity(EntityType<? extends NpcCorpseEntity> type, Level level) {
@@ -50,8 +51,9 @@ public final class NpcCorpseEntity extends CorpseEntity {
 
     @Override
     protected CorpseRig createRig(float yaw, Vector3f velocity) {
-        return new CorpseRig(corpseSkeleton(), corpseScale(), yaw, velocity,
-                new NpcCorpseMotion(seed, yaw, velocity, deathDirection));
+        NpcCorpseMotion motion = new NpcCorpseMotion(seed, yaw, velocity, deathDirection);
+        return new CorpseRig(corpseSkeleton(), corpseScale(), yaw, velocity, motion,
+                new NpcCollapseDrive(deathKind, seed, yaw, deathDirection, velocity));
     }
 
     @Override
@@ -70,7 +72,7 @@ public final class NpcCorpseEntity extends CorpseEntity {
     }
 
     /** Copies the skin variant from the living operator before it is discarded. */
-    public void setup(AutoGunOperator operator, Vec3 impulse, int seed) {
+    public void setup(AutoGunOperator operator, Vec3 impulse, int seed, NpcDeathKind deathKind) {
         SquadRank rank = RankedNpcCombat.rankOf(operator);
         identity = new LootNpcIdentity(FactionMembership.of(operator),
                 rank == null ? "" : rank.title(), rank == null ? 0 : rank.ordinal() + 1);
@@ -85,6 +87,11 @@ public final class NpcCorpseEntity extends CorpseEntity {
         impulseY = (float) impulse.y;
         impulseZ = (float) impulse.z;
         this.seed = seed;
+        this.deathKind = deathKind;
+    }
+
+    public NpcDeathKind getDeathKind() {
+        return deathKind;
     }
 
     @Override
@@ -136,6 +143,7 @@ public final class NpcCorpseEntity extends CorpseEntity {
         buffer.writeFloat(impulseY);
         buffer.writeFloat(impulseZ);
         buffer.writeInt(seed);
+        buffer.writeUtf(deathKind.id(), 16);
     }
 
     @Override
@@ -148,5 +156,6 @@ public final class NpcCorpseEntity extends CorpseEntity {
         impulseY = buffer.readFloat();
         impulseZ = buffer.readFloat();
         seed = buffer.readInt();
+        deathKind = NpcDeathKind.byId(buffer.readUtf(16));
     }
 }

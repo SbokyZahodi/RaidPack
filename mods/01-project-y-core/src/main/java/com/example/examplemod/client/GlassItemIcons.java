@@ -68,6 +68,12 @@ public final class GlassItemIcons {
                     return size() > GUN_BOUNDS_CACHE_LIMIT;
                 }
             });
+    /** Gun check is per item type, resolved once per item. */
+    private static final Map<net.minecraft.world.item.Item, Boolean> GUN_ITEM_TYPES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    /** TaCZ textures already switched to smooth filtering; keyed by texture object so a reload re-applies. */
+    private static final Map<AbstractTexture, Boolean> SMOOTHED_TEXTURES =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /** The RenderBuffers field holding the buffer source TaCZ actually writes to. */
     private static Field globalBufferSourceField;
@@ -104,8 +110,10 @@ public final class GlassItemIcons {
             return;
         }
         if (scale <= 1.01F) {
-            withSmoothFiltering(graphics, stack,
-                    () -> graphics.renderItem(stack, centerX - 8, centerY - 8));
+            if (!InventoryItemIconCache.draw(graphics, stack, centerX, centerY, 1)) {
+                withSmoothFiltering(graphics, stack,
+                        () -> graphics.renderItem(stack, centerX - 8, centerY - 8));
+            }
             graphics.renderItemDecorations(font, stack, centerX - 8, centerY - 8);
             return;
         }
@@ -172,7 +180,6 @@ public final class GlassItemIcons {
         // Both the visible render and the measurement must pick the same model
         // (high-poly vs LOD), otherwise the cached bounds do not match.
         markGunGuiRender();
-        warmGunModels(stack);
         items.render(stack, ItemDisplayContext.FIXED, false, graphics.pose(),
                 minecraft.renderBuffers().bufferSource(), ITEM_LIGHT,
                 OverlayTexture.NO_OVERLAY, baked);
@@ -386,8 +393,43 @@ public final class GlassItemIcons {
         }
     }
 
+    /**
+     * Draws a whole texture into a square with smooth filtering. A plain GUI
+     * blit binds the texture sampler as it is, so a small custom icon scaled up
+     * on a 2x GUI scale shows hard pixel steps. Blur is enabled for the single
+     * draw only (GUI textures carry no mipmaps to sample) and the previous
+     * state is restored, mirroring {@link #withSmoothFiltering}.
+     */
+    public static void blitSmooth(GuiGraphics graphics, ResourceLocation texture, int x, int y, int size) {
+        if (texture == null || size <= 0) {
+            return;
+        }
+        AbstractTexture image = Minecraft.getInstance().getTextureManager().getTexture(texture);
+        // Flush earlier GUI draws before changing this texture's sampler.
+        graphics.flush();
+        if (image != null) {
+            image.setBlurMipmap(true, false);
+        }
+        // This blit overload does not enable blending, and the glyphs are
+        // transparent PNGs: without it their soft edges composite as black.
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        try {
+            // A 1x1 "sprite" over a 1x1 texture maps the UVs to the whole image,
+            // so the same call works for any texture resolution.
+            graphics.blit(texture, x, y, size, size, 0.0F, 0.0F, 1, 1, 1, 1);
+            graphics.flush();
+        } finally {
+            RenderSystem.disableBlend();
+            if (image != null) {
+                image.restoreLastBlurMipmap();
+            }
+        }
+    }
+
     private static void renderCentered(GuiGraphics graphics, ItemStack stack,
                                        int centerX, int centerY, float scale) {
+        if (InventoryItemIconCache.draw(graphics, stack, centerX, centerY, scale)) return;
         withSmoothFiltering(graphics, stack, () -> {
             graphics.pose().pushPose();
             graphics.pose().translate(centerX, centerY, 0.0F);
@@ -399,7 +441,13 @@ public final class GlassItemIcons {
 
     private static boolean prefersGunModel(ItemStack stack) {
         try {
-            return IGun.getIGunOrNull(stack) != null;
+            return GUN_ITEM_TYPES.computeIfAbsent(stack.getItem(), item -> {
+                try {
+                    return IGun.getIGunOrNull(new ItemStack(item)) != null;
+                } catch (LinkageError | RuntimeException ignored) {
+                    return false;
+                }
+            });
         } catch (LinkageError | RuntimeException ignored) {
             return false;
         }
@@ -449,6 +497,10 @@ public final class GlassItemIcons {
         }
         AbstractTexture texture = textures.getTexture(id);
         if (texture == null) {
+            return;
+        }
+        if (SMOOTHED_TEXTURES.put(texture, Boolean.TRUE) != null) {
+            // Already linear on this texture instance; a reload creates a new one.
             return;
         }
         texture.setFilter(true, false);

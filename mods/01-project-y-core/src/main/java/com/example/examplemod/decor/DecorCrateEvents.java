@@ -1,6 +1,7 @@
 package com.example.examplemod.decor;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.inventory.LootContainerKind;
 import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
@@ -167,7 +168,8 @@ public final class DecorCrateEvents
             RaidCrateLoot.fillIfNeeded(serverLevel, pos);
 
         ItemStackHandler contents = storage.getOrCreate(pos);
-        boolean alreadySearched = playerPlaced || storage.markSearched(pos, player.getUUID());
+        boolean alreadySearched = playerPlaced || storage.isSearched(pos, player.getUUID());
+        storage.markOpened(pos);
         Component title = crateTitle(state.getBlock());
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
@@ -179,7 +181,8 @@ public final class DecorCrateEvents
                         id, inventory, roubles, layout, armor, weaponLoadout,
                         new DecorCrateInventory(contents, storage::setDirty,
                                 () -> level.getBlockState(pos).is(state.getBlock()) && storage.getIfExists(pos) == contents),
-                        pos, title, alreadySearched),
+                        pos, title, alreadySearched).whenLootSearchCompleted(
+                                () -> storage.markSearched(pos, player.getUUID())),
                 title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
@@ -190,7 +193,8 @@ public final class DecorCrateEvents
             buffer.writeVarInt(contents.getSlots());
             buffer.writeBlockPos(pos);
             buffer.writeComponent(title);
-            buffer.writeBoolean(alreadySearched);
+            ProjectYInventoryMenu.writeLootData(buffer, alreadySearched, false, null,
+                    LootContainerKind.CRATE);
         });
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);

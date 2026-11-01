@@ -45,9 +45,12 @@ public final class HideoutStateTest {
         BuiltInRegistries.bootStrap();
         net.minecraftforge.registries.GameData.vanillaSnapshot();
         characterLedger();
+        armorModules();
+        remainingUpgrades();
         shipmentWithdrawal();
+        radioStashWithdrawal();
         packetLimits();
-        System.out.println("Shelter checks passed: disjoint reservations, ZCraft equipment geometry, prices, high-tier gear catalog, character isolation, persisted partial shipments, stale access and packet bounds. No game started.");
+        System.out.println("Shelter checks passed: all five stations, model/table geometry, mutagen recipes, armor NBT/durability, radio timers/ledger/markers, persisted partial shipments, stale access and packet bounds. No game started.");
     }
     private static void orderCatalog() {
         var offers = HideoutOrders.catalog();
@@ -58,7 +61,7 @@ public final class HideoutStateTest {
                 "order_m249", "order_evolys", "order_minigun", "order_m107", "order_m320", "order_rpg7",
                 "order_hk416d", "order_lonetrail")),
                 "Master merchant gear and laptop-exclusive gear remain orderable");
-        for (String excluded : List.of("pistol_taurus943", "pistol_mk23", "pistol_deagle", "rifle_m4a1",
+        for (String excluded : List.of("pistol_mk23", "pistol_deagle", "rifle_m4a1",
                 "armor_kyrtka", "armor_ao2", "armor_bover_balon", "armor_bulat", "armor_ao4",
                 "armor_tonga", "armor_albatros_scout", "ammo_556", "caffeine_tablets",
                 "ration_bread", "detector_otklik", "construction_sledgehammer", "order_40mm", "order_rpg_rocket")) {
@@ -75,6 +78,49 @@ public final class HideoutStateTest {
         }
         for (String ordinary : List.of("ammo_556", "caffeine_tablets", "detector_otklik", "armor_legion"))
             require(ProjectYTradeCatalog.byId(ordinary) != null, "Laptop filtering must preserve ordinary trade: " + ordinary);
+    }
+    private static void remainingUpgrades() {
+        require(HideoutRules.UPGRADES.size() == 5, "All five stations are purchasable");
+        require(HideoutRules.price("radio") == 100_000 && HideoutRules.price("workshop") == 250_000
+                && HideoutRules.price("laboratory") == 500_000, "Remaining station budgets");
+        require(HideoutRules.advanceRadio(20, 40, false) == 0, "Signal cannot overshoot below ready");
+        require(HideoutRules.advanceRadio(20, 40, true) == 20, "Pending intel cannot accumulate another signal");
+        require(HideoutRules.advanceRadio(20, 0, false) == 20, "Offline time does not advance the radio");
+        require(HideoutRules.RADIO_MIN_COOLDOWN == 30 * 60 * 20
+                && HideoutRules.RADIO_MIN_COOLDOWN + HideoutRules.RADIO_COOLDOWN_RANGE == 60 * 60 * 20, "Signal interval is 30 to 60 minutes");
+        var recipes = HideoutLaboratory.RECIPES;
+        require(recipes.size() == 2 && recipes.stream().map(HideoutLaboratory.Recipe::id).distinct().count() == 2, "Two distinct mutagen recipes");
+        for (var recipe : recipes) for (var ingredient : recipe.ingredients()) {
+            require(ingredient.item().startsWith("mutant_part_") && ingredient.count() > 0, "Only harvested mutant parts are consumed");
+        }
+        AABB dose = new AABB(.2, 1, .4, .8, 1.5, .6);
+        require(HideoutSupports.onSurface(List.of(dose), List.of(new AABB(0, .9, 0, 1, 1, 1))), "Planned table can support radio before either exists");
+        require(!HideoutSupports.onSurface(List.of(dose), List.of(new AABB(0, .9, 0, 1, .99, 1))), "Floating device must be rejected");
+        require(!HideoutSupports.onSurface(List.of(dose), List.of(new AABB(.3, .9, 0, 1, 1, 1))), "Overhanging device foot must be rejected");
+    }
+    private static void armorModules() {
+        ItemStack original = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        original.setDamageValue(123);
+        original.getOrCreateTag().putString("CustomOwner", "retained");
+        original.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 2);
+        ItemStack modified = com.example.examplemod.armor.ArmorModifications.install(original, "lightweight");
+        require(com.example.examplemod.armor.ArmorModifications.module(original).isEmpty(), "Preview must not mutate original armor");
+        require(modified.getDamageValue() == 123 && modified.getTag().getString("CustomOwner").equals("retained")
+                && modified.getEnchantmentTags().equals(original.getEnchantmentTags()), "Installation preserves durability, ownership and enchantments");
+        ItemStack replaced = com.example.examplemod.armor.ArmorModifications.install(modified, "life_support");
+        require(com.example.examplemod.armor.ArmorModifications.module(replaced).equals("life_support")
+                && replaced.getDamageValue() == 123, "Module replacement never repairs armor");
+        // A save written before the rework still reads its module after the rename.
+        replaced.getOrCreateTag().putString("project_y_armor_module", "mobility");
+        require(com.example.examplemod.armor.ArmorModifications.module(replaced).equals("lightweight")
+                && com.example.examplemod.armor.ArmorModifications.title(
+                        com.example.examplemod.armor.ArmorModifications.module(replaced))
+                        .equals("Облегчённые материалы"),
+                "Legacy module ids migrate on read");
+        ItemStack restored = ItemStack.of(replaced.save(new CompoundTag()));
+        require(ItemStack.matches(replaced, restored), "Module survives storage/transfer/save with all suit data");
+        expectFailure(() -> com.example.examplemod.armor.ArmorModifications.install(new ItemStack(Items.APPLE), "lightweight"));
+        expectFailure(() -> com.example.examplemod.armor.ArmorModifications.install(original, "unknown"));
     }
     private static void geometryAndPrice() {
         for (var r : HideoutLayout.SITES) {
@@ -109,6 +155,7 @@ public final class HideoutStateTest {
             for (String kind : HideoutLayout.SITES.stream().map(HideoutLayout.Site::id).toList()) {
                 var reservation = HideoutLayout.site(kind).bounds().inflate(.000001);
                 var parts = new ArrayList<AABB>();
+                var modelParts = new HashMap<HideoutLayout.Equipment, List<AABB>>();
                 for (var p : HideoutLayout.equipment(kind)) {
                     require(registered.contains(p.block()), "Planned equipment must be registered by the installed ZCraft, not just have JSON assets: " + p.block());
                     JsonObject model = StaticBlockModelGeometry.describe("zcraft_decorations:" + p.block(),
@@ -122,6 +169,13 @@ public final class HideoutStateTest {
                                 } catch (Exception error) { throw new IllegalArgumentException(error); }
                             }, 2048);
                     require(model.get("known").getAsBoolean(), "Equipment model must resolve: " + p.block());
+                    List<AABB> boxes = new ArrayList<>();
+                    for (var element : model.getAsJsonArray("boxes")) {
+                        var box = element.getAsJsonArray();
+                        boxes.add(new AABB(box.get(0).getAsDouble(), box.get(1).getAsDouble(), box.get(2).getAsDouble(),
+                                box.get(3).getAsDouble(), box.get(4).getAsDouble(), box.get(5).getAsDouble()).move(p.pos()));
+                    }
+                    modelParts.put(p, boxes);
                     var b = model.getAsJsonArray("bounds");
                     AABB bounds = new AABB(b.get(0).getAsDouble(), b.get(1).getAsDouble(), b.get(2).getAsDouble(),
                             b.get(3).getAsDouble(), b.get(4).getAsDouble(), b.get(5).getAsDouble()).move(p.pos());
@@ -144,9 +198,12 @@ public final class HideoutStateTest {
                                 "Planning board must stand on its feet at floor level");
                     }
                 }
+                for (var entry : modelParts.entrySet()) if (entry.getKey().mount() == HideoutLayout.Mount.TABLE)
+                    require(modelParts.entrySet().stream().anyMatch(other -> other.getKey() != entry.getKey()
+                            && HideoutSupports.onSurface(entry.getValue(), other.getValue())), "Radio must rest on a real tabletop, not an air cell");
             }
         }
-        System.out.println("Installed ZCraft shelter equipment models: bounds, separation and wall/floor contact passed");
+        System.out.println("Installed ZCraft shelter equipment models: bounds, separation and wall/floor/table contact passed");
     }
     private static void unavailableModelIsolation() {
         var failures = new ArrayList<String>();
@@ -175,10 +232,20 @@ public final class HideoutStateTest {
         data.player(first).putLong("KitchenRemaining",12345);
         CompoundTag shipment = new CompoundTag(); shipment.putUUID("Id",UUID.randomUUID());
         shipment.putInt("Paid",480000); data.player(first).put("Order",shipment);
+        CompoundTag radio = new CompoundTag(); radio.putUUID("Id", UUID.randomUUID());
+        ListTag loot = new ListTag(); loot.add(new ItemStack(Items.EMERALD, 3).save(new CompoundTag()));
+        radio.put("Items", loot); data.player(first).put("RadioIntel", radio);
+        data.player(first).putBoolean("laboratory", true); data.player(first).putBoolean("workshop", true);
+        data.player(first).putBoolean("radio", true); data.player(first).putLong("RadioRemaining", 54321);
         HideoutData restored = HideoutData.load(data.save(new CompoundTag()));
         require(restored.player(first).getBoolean("kitchen"), "Purchased station persists independently of player entity/death");
         require(restored.player(first).getLong("KitchenRemaining")==12345, "Cooldown persists without an offline-time skip");
         require(restored.player(first).getCompound("Order").getInt("Paid")==480000, "Paid order survives reload");
+        require(restored.player(first).getBoolean("laboratory") && restored.player(first).getBoolean("workshop")
+                && restored.player(first).getBoolean("radio"), "Remaining purchases survive player replacement");
+        require(restored.player(first).getLong("RadioRemaining") == 54321
+                && HideoutOrders.remaining(restored.player(first).getCompound("RadioIntel")).get(0).getCount() == 3,
+                "Radio timer and frozen unclaimed loot survive separately from laptop order");
         require(restored.player(second).isEmpty(), "Different character UUID cannot inherit ledger");
         require(new HideoutData().player(first).isEmpty(), "Same account in a new world has no inherited progress");
     }
@@ -271,6 +338,41 @@ public final class HideoutStateTest {
         valid.set(true); reopened.removeItemNoUpdate(0);
         require(HideoutOrders.remaining(persisted.get()).isEmpty(), "Final withdrawal closes order contents without another payment");
     }
+    private static void radioStashWithdrawal() {
+        int capacity = com.example.examplemod.decor.DecorCrateStorage.CRATE_SLOTS;
+        List<ItemStack> initial = new ArrayList<>(java.util.Collections.nCopies(capacity, ItemStack.EMPTY));
+        for (int slot = 0; slot < 6; slot++) {
+            ItemStack stack = new ItemStack(Items.EMERALD, slot + 1);
+            stack.getOrCreateTag().putInt("RadioEntry", slot);
+            initial.set(slot, stack);
+        }
+        initial.set(capacity - 1, new ItemStack(Items.ARROW, 60));
+        AtomicReference<CompoundTag> persisted = new AtomicReference<>();
+        AtomicBoolean valid = new AtomicBoolean(true);
+        var save = (java.util.function.Consumer<List<ItemStack>>) stacks -> {
+            CompoundTag intel = new CompoundTag(); ListTag items = new ListTag();
+            stacks.stream().filter(stack -> !stack.isEmpty()).forEach(stack -> items.add(stack.save(new CompoundTag())));
+            intel.put("Items", items); persisted.set(intel);
+        };
+        ShipmentContents contents = new ShipmentContents(initial, capacity, save, valid::get);
+        require(contents.getContainerSize() == 30 && contents.getItem(5).getCount() == 6,
+                "Radio uses the standard crate grid and holds more than two reward entries");
+        require(!contents.canPlaceItem(capacity - 1, new ItemStack(Items.DIAMOND)), "Radio cache remains withdrawal-only");
+        contents.removeItemNoUpdate(0);
+        contents.getItem(capacity - 1).shrink(17); contents.setChanged();
+        List<ItemStack> remaining = HideoutOrders.remaining(persisted.get());
+        require(remaining.size() == 6 && remaining.get(5).is(Items.ARROW) && remaining.get(5).getCount() == 43,
+                "All radio rewards and the partial last-slot stack persist without truncation");
+        ShipmentContents reopened = new ShipmentContents(remaining, capacity, save, valid::get);
+        require(reopened.getItem(0).getTag().getInt("RadioEntry") == 1,
+                "Reopening a radio stash preserves item data and cannot regenerate withdrawn rewards");
+        valid.set(false);
+        require(reopened.removeItem(5, 43).isEmpty(), "An expired radio container cannot grant its remaining loot");
+        valid.set(true);
+        for (int slot = 0; slot < reopened.getContainerSize(); slot++) reopened.removeItemNoUpdate(slot);
+        require(HideoutOrders.remaining(persisted.get()).isEmpty(), "Full radio withdrawal leaves no saved rewards");
+        expectFailure(() -> new ShipmentContents(remaining, save, valid::get));
+    }
     private static void packetLimits() {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
@@ -280,6 +382,19 @@ public final class HideoutStateTest {
             buffer.clear(); buffer.writeUUID(UUID.randomUUID()); buffer.writeVarInt(1);
             buffer.writeUtf("order"); buffer.writeUtf(""); buffer.writeVarInt(3);
             expectFailure(() -> HideoutActionPacket.decode(buffer));
+            buffer.clear();
+            CompoundTag details = new CompoundTag(); details.putBoolean("laboratory", true); details.putLong("RadioRemaining", 54321);
+            var snapshot = new HideoutSnapshotPacket(UUID.randomUUID(), 7, "workshop", BlockPos.ZERO, 800000,
+                    true, true, 0, "", "", List.of(), "", false, List.of(), details,
+                    List.of(new HideoutWorkshop.Armor(-1, new ItemStack(Items.DIAMOND_CHESTPLATE))));
+            HideoutSnapshotPacket.encode(snapshot, buffer);
+            var copy = HideoutSnapshotPacket.decode(buffer);
+            require(copy.details().equals(details) && copy.armors().get(0).slot() == -1
+                    && ItemStack.matches(copy.armors().get(0).stack(), snapshot.armors().get(0).stack()), "Station state and detached suit survive snapshot encoding");
+            buffer.clear();
+            var marker = new DeliveryMapPacket(true, "minecraft:overworld", new BlockPos(-5200, 71, 2500), true);
+            DeliveryMapPacket.encode(marker, buffer);
+            require(marker.equals(DeliveryMapPacket.decode(buffer)), "Radio map source cannot be confused with a paid delivery");
         } finally { buffer.release(); }
     }
     private static void require(boolean value,String message) { if(!value) throw new AssertionError(message); }

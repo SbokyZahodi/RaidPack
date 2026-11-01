@@ -2,113 +2,108 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.combat.CombatImpact;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
+import java.util.ArrayList;
+import java.util.List;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
-
-/**
- * Fullscreen combat vignette plus a directional marker so a shot reads as a
- * hit from a side, not just a red flash.
- */
+/** Soft peripheral impact wash; each hit keeps its world direction while the player turns. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class CombatOverlay {
-    private static final int BULLET_RGB = 0x7A1414;
-    private static final int MUTANT_RGB = 0x5A2A16;
-    private static final float DECAY = 0.14F;
-    private static float trauma;
-    private static float previous;
+    private static final List<Hit> HITS = new ArrayList<>();
+    private static final int SEGMENTS = 96;
+    private static final int RINGS = 8;
 
-    private CombatOverlay() {
+    private CombatOverlay() {}
+
+    public static void addHit(float strength, CombatImpact.Kind kind, boolean armored, float x, float z) {
+        if (HITS.size() >= 4) HITS.remove(0);
+        HITS.add(new Hit(strength, kind, armored, x, z));
     }
 
-    public static void addHit(float amount) {
-        trauma = CombatImpact.clamp(trauma + amount);
-    }
-
-    public static void reset() {
-        trauma = 0.0F;
-        previous = 0.0F;
-    }
-
-    public static boolean active() {
-        return trauma > 0.02F || previous > 0.02F;
-    }
+    public static void reset() { HITS.clear(); }
+    public static boolean active() { return !HITS.isEmpty(); }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
+        if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || mc.isPaused()) {
+        if (mc.level == null || mc.player == null || !mc.player.isAlive()) {
             reset();
             return;
         }
-        previous = trauma;
-        trauma = Math.max(0.0F, trauma - DECAY);
+        if (mc.isPaused()) return;
+        for (Hit hit : HITS) {
+            hit.previous = hit.strength;
+            hit.strength *= 0.82F;
+        }
+        HITS.removeIf(hit -> hit.previous < 0.012F);
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
+    @SubscribeEvent
     public static void render(RenderGuiEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || mc.options.hideGui) {
-            return;
+        if (mc.player == null || mc.level == null || mc.options.hideGui || HITS.isEmpty()) return;
+        float w = mc.getWindow().getGuiScaledWidth();
+        float h = mc.getWindow().getGuiScaledHeight();
+        // Flush GUI batches before submitting our smoothly interpolated color mesh.
+        event.getGuiGraphics().flush();
+        Matrix4f pose = event.getGuiGraphics().pose().last().pose();
+        VertexConsumer buffer = event.getGuiGraphics().bufferSource().getBuffer(RenderType.gui());
+        for (Hit hit : HITS) {
+            float amount = Mth.lerp(event.getPartialTick(), hit.previous, hit.strength);
+            float direction = (float) Math.toRadians(CombatImpact.wrapDegrees(hit.worldYaw - mc.player.getYRot()));
+            int rgb = hit.armored ? 0x79685B : hit.kind == CombatImpact.Kind.MUTANT ? 0x702A22 : 0x851C23;
+            // Ellipse reaches beyond the corners; center stays completely clear.
+            for (int ring = 0; ring < RINGS; ring++) {
+                float inner = 0.64F + ring * 0.12F;
+                float outer = inner + 0.12F;
+                for (int segment = 0; segment < SEGMENTS; segment++) {
+                    double a = segment * Math.PI * 2 / SEGMENTS;
+                    double b = (segment + 1) * Math.PI * 2 / SEGMENTS;
+                    vertex(buffer, pose, w, h, inner, a, rgb, amount, direction, hit.directional);
+                    vertex(buffer, pose, w, h, outer, a, rgb, amount, direction, hit.directional);
+                    vertex(buffer, pose, w, h, outer, b, rgb, amount, direction, hit.directional);
+                    vertex(buffer, pose, w, h, inner, b, rgb, amount, direction, hit.directional);
+                }
+            }
         }
-        float amount = (float) Mth.lerp(event.getPartialTick(), previous, trauma);
-        if (amount <= 0.01F) {
-            return;
-        }
-        GuiGraphics graphics = event.getGuiGraphics();
-        int width = mc.getWindow().getGuiScaledWidth();
-        int height = mc.getWindow().getGuiScaledHeight();
-        int rgb = CombatImpactClient.lastKind() == CombatImpact.Kind.MUTANT ? MUTANT_RGB : BULLET_RGB;
-        if (CombatImpactClient.lastArmored() && CombatImpactClient.lastKind() == CombatImpact.Kind.BULLET) {
-            rgb = 0x6A3A32;
-        }
-        drawVignette(graphics, width, height, rgb, amount);
-        drawMarker(graphics, width, height, rgb, amount, CombatImpactClient.lastRelativeYaw());
+        event.getGuiGraphics().flush();
     }
 
-    private static void drawVignette(GuiGraphics graphics, int width, int height, int rgb, float amount) {
-        int edgeX = Math.max(2, width / 7);
-        int edgeY = Math.max(2, height / 6);
-        int alpha = (int) (90 * amount);
-        graphics.fillGradient(0, 0, width, edgeY, alpha << 24 | rgb, rgb);
-        graphics.fillGradient(0, height - edgeY, width, height, rgb, alpha << 24 | rgb);
-        for (int x = 0; x < edgeX; x++) {
-            int a = (int) (alpha * Math.pow(1.0F - x / (float) edgeX, 2));
-            graphics.fill(x, edgeY, x + 1, height - edgeY, a << 24 | rgb);
-            graphics.fill(width - x - 1, edgeY, width - x, height - edgeY, a << 24 | rgb);
-        }
-        if (amount > 0.45F) {
-            int flash = (int) (28 * (amount - 0.45F) / 0.55F);
-            graphics.fill(0, 0, width, height, flash << 24 | rgb);
-        }
+    private static void vertex(VertexConsumer buffer, Matrix4f pose, float w, float h, float radius,
+                               double angle, int rgb, float amount, float direction, boolean directional) {
+        // Angle zero is the top of the screen, positive angles run clockwise.
+        float side = directional ? (float) Math.pow(Math.max(0, Math.cos(angle - direction)), 6) : 0;
+        float edge = Mth.clamp((radius - 0.64F) / 0.65F, 0, 1);
+        int alpha = (int) (amount * edge * edge * (28 + 110 * side));
+        buffer.vertex(pose, w * 0.5F + (float) Math.sin(angle) * w * 0.5F * radius,
+                h * 0.5F - (float) Math.cos(angle) * h * 0.5F * radius, 0)
+                .color(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, alpha).endVertex();
     }
 
-    private static void drawMarker(GuiGraphics graphics, int width, int height, int rgb, float amount, float relativeYaw) {
-        int alpha = (int) (210 * Math.min(1.0F, amount * 1.35F));
-        if (alpha < 8) {
-            return;
+    private static final class Hit {
+        float strength;
+        float previous;
+        final CombatImpact.Kind kind;
+        final boolean armored;
+        final boolean directional;
+        final float worldYaw;
+
+        Hit(float strength, CombatImpact.Kind kind, boolean armored, float x, float z) {
+            this.strength = this.previous = CombatImpact.clamp(strength);
+            this.kind = kind;
+            this.armored = armored;
+            this.directional = x != 0 || z != 0;
+            this.worldYaw = CombatImpact.yawTo(x, z);
         }
-        int radius = Math.round(Math.min(width, height) * 0.28F);
-        int color = alpha << 24 | rgb;
-        int tip = Math.max(12, alpha / 2) << 24 | 0xE8D0C0;
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(width / 2.0F, height / 2.0F, 0.0F);
-        pose.mulPose(Axis.ZP.rotationDegrees(relativeYaw));
-        graphics.fill(-8, -radius - 4, 8, -radius + 6, color);
-        graphics.fill(-4, -radius - 14, 4, -radius - 4, tip);
-        pose.popPose();
     }
 }

@@ -24,6 +24,12 @@ public final class ProjectYBackpackInventory implements Container {
     public static final int SLOT_COUNT = VANILLA_SLOTS + EXTRA_SLOTS;
     private static final String DATA_KEY = "project_y_backpack_extra";
     private static final WeakIdentityCache<Player, SimpleContainer> STORAGE = new WeakIdentityCache<>();
+    /**
+     * Client mirror of the extra cells. TaCZ checks ammunition on both sides
+     * before it sends a reload request, so the client must know what the
+     * server keeps outside the vanilla item handler.
+     */
+    private static final ItemStack[] CLIENT_EXTRA = emptyExtra();
     public final Player player;
     private final Container vanilla;
     private final Container extra;
@@ -36,6 +42,9 @@ public final class ProjectYBackpackInventory implements Container {
 
     public static ProjectYBackpackInventory of(Player player) {
         SimpleContainer extra = STORAGE.getOrCreate(player, currentPlayer -> {
+            if (currentPlayer.level().isClientSide) {
+                return createClientExtra();
+            }
             SimpleContainer created = createExtraStorage();
             readExtra(created, currentPlayer.getPersistentData().getList(DATA_KEY, Tag.TAG_COMPOUND));
             WeakReference<Player> owner = new WeakReference<>(currentPlayer);
@@ -48,6 +57,41 @@ public final class ProjectYBackpackInventory implements Container {
             return created;
         });
         return new ProjectYBackpackInventory(player, player.getInventory(), extra);
+    }
+
+    private static ItemStack[] emptyExtra() {
+        ItemStack[] stacks = new ItemStack[EXTRA_SLOTS];
+        java.util.Arrays.fill(stacks, ItemStack.EMPTY);
+        return stacks;
+    }
+
+    private static SimpleContainer createClientExtra() {
+        SimpleContainer created = createExtraStorage();
+        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
+            created.setItem(slot, CLIENT_EXTRA[slot].copy());
+        }
+        return created;
+    }
+
+    /** Applies the server mirror of the extra cells on the client. */
+    public static void applyClientExtra(Player player, ItemStack[] stacks) {
+        if (player == null || !player.level().isClientSide) {
+            return;
+        }
+        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
+            CLIENT_EXTRA[slot] = slot < stacks.length ? stacks[slot].copy() : ItemStack.EMPTY;
+        }
+        SimpleContainer extra = STORAGE.getOrCreate(player, ignored -> createClientExtra());
+        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
+            extra.setItem(slot, CLIENT_EXTRA[slot].copy());
+        }
+    }
+
+    /** Drops the previous session's mirror before the next login sync. */
+    public static void clearClientExtra() {
+        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
+            CLIENT_EXTRA[slot] = ItemStack.EMPTY;
+        }
     }
 
     static ProjectYBackpackInventory forTest(Container vanilla, Container extra) {

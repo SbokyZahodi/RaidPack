@@ -36,8 +36,8 @@ public final class ArmorWristMountTest {
             ArmorWristMount mount = (ArmorWristMount) wristAccessor.invoke(parsed);
             Map<?, ?> groups = (Map<?, ?>) groupsAccessor.invoke(parsed);
             if (mount == null) {
-                require(!groups.containsKey("arm_l") && !groups.containsKey("servo_l"),
-                        "A real sleeve must provide a wrist fit: " + suit.id());
+                require(!reachesWrist(groups),
+                        "A sleeve reaching the wrist must provide a wrist fit: " + suit.id());
                 skinFallbacks++;
                 continue;
             }
@@ -77,10 +77,34 @@ public final class ArmorWristMountTest {
             require(samples > 0, "No independently sampled wrist surface: " + suit.id());
             sampled += samples;
         }
-        require(sleeves == 24 && skinFallbacks == 1, "Check all 25 suits, including the sleeveless vest");
+        require(sleeves + skinFallbacks == LegacyArmorBalance.DEFINITIONS.size()
+                        && sleeves > 0 && skinFallbacks > 0,
+                "Check every imported suit, including sleeveless vests");
         require(oldClipped > 0, "Regression must reproduce the old skin-sized watch buried in armor");
-        System.out.println("Armor wrist fit: 24 real expanded sleeves and 1 skin fallback; " + sampled
+        System.out.println("Armor wrist fit: " + sleeves + " sleeves and " + skinFallbacks + " skin fallbacks; " + sampled
                 + " sampled surface points clear the strap and compact case; old buried-case regression reproduced. No game/GL started.");
+    }
+
+    /** Independently check whether a short sleeve actually crosses the watch band. */
+    private static boolean reachesWrist(Map<?, ?> groups) throws Exception {
+        Matrix4f transform = new Matrix4f().rotateX((float) Math.PI)
+                .translate(0, -24.2F / 16F, 0).scale(1.015F);
+        float low = ArmorWristMount.WRIST_Y - ArmorWristMount.HALF_HEIGHT;
+        float high = ArmorWristMount.WRIST_Y + ArmorWristMount.HALF_HEIGHT;
+        for (String name : List.of("arm_l", "servo_l")) {
+            Object group = groups.get(name);
+            if (group == null) continue;
+            Field field = group.getClass().getDeclaredField("vertices");
+            field.setAccessible(true);
+            List<?> vertices = (List<?>) field.get(group);
+            for (int i = 0; i < vertices.size(); i += 3) {
+                float a = vertex(vertices.get(i), transform).y;
+                float b = vertex(vertices.get(i + 1), transform).y;
+                float c = vertex(vertices.get(i + 2), transform).y;
+                if (Math.max(a, Math.max(b, c)) >= low && Math.min(a, Math.min(b, c)) <= high) return true;
+            }
+        }
+        return false;
     }
 
     private static Vector3f vertex(Object vertex, Matrix4f transform) throws Exception {

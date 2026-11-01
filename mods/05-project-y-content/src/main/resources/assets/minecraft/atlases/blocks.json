@@ -14,6 +14,13 @@
       "type": "minecraft:directory",
       "source": "models/food",
       "prefix": "models/food/"
+    },
+    {
+      "type": "minecraft:filter",
+      "pattern": {
+        "namespace": "examplemod",
+        "path": "models/artefacts/(puzir__material|sc2019_11350__body)"
+      }
     }
   ]
 }

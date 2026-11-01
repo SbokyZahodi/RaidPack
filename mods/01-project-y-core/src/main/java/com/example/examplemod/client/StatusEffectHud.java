@@ -20,7 +20,7 @@ public final class StatusEffectHud {
     }
 
     public static void draw(GuiGraphics graphics, ExtendedGuiGraphics ui, Minecraft mc,
-                            int width, int height, int preferredTop) {
+                            int width, int height, int preferredTop, float hudScale) {
         List<MobEffectInstance> effects = mc.player.getActiveEffects().stream()
                 .filter(instance -> instance.showIcon()
                         && (instance.isInfiniteDuration() || instance.getDuration() > 0)
@@ -43,8 +43,15 @@ public final class StatusEffectHud {
             int right = grid.right(index);
             int top = grid.top(index);
             float iconLeft = right - timerWidth - StatusEffectLayout.ICON_GAP - StatusEffectLayout.ICON_SIZE;
-            if (!StatusEffectGlyphs.draw(ui, instance.getEffect(), iconLeft, top)) {
-                drawNativeIcon(graphics, mc, instance, iconLeft, top);
+            // The line-symbol glyphs are static art per effect; replay them from
+            // the panel cache and only draw the live countdown text per frame.
+            int glyphColor = StatusEffectGlyphs.color(instance.getEffect());
+            if (glyphColor != 0 && !FieldHudPanelCache.replay(graphics,
+                    glyphKey(instance, glyphColor, Math.round(iconLeft), top), 16, 18, hudScale,
+                    iconLeft, top, painter -> StatusEffectGlyphs.draw(painter, instance.getEffect(), iconLeft, top))) {
+                if (!StatusEffectGlyphs.draw(ui, instance.getEffect(), iconLeft, top)) {
+                    drawNativeIcon(graphics, mc, instance, iconLeft, top);
+                }
             }
 
             String timer = timers.get(index);
@@ -58,6 +65,14 @@ public final class StatusEffectHud {
                 graphics.pose().popPose();
             }
         }
+    }
+
+    /** Cache key of one effect glyph: identity, colour variant and placement. */
+    private static long glyphKey(MobEffectInstance instance, int color, int x, int y) {
+        long key = instance.getEffect().getDescriptionId().hashCode();
+        key = key * 31 + color;
+        key = key * 31 + x;
+        return key * 31 + y;
     }
 
     private static int priority(MobEffectCategory category) {

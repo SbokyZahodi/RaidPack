@@ -74,9 +74,9 @@ public final class RaidSummaryScreen extends Screen {
             text(graphics, label("title"), CONTENT_LEFT, 48, accent, 0.8F);
             text(graphics, label("outcome." + summary.outcome().name().toLowerCase(Locale.ROOT)),
                     CONTENT_LEFT, 65, GlassTheme.TEXT, 1.5F);
-            textRight(graphics, Component.translatable("pda.examplemod.raid.agroprom.name"),
+            textRight(graphics, Component.translatable("pda.examplemod.raid." + summary.locationId() + ".name"),
                     CONTENT_RIGHT, 48, GlassTheme.MUTED, 0.8F);
-            Component reason = summary.reason().isBlank() ? label("returned") : Component.literal(summary.reason());
+            Component reason = summary.reason().isBlank() ? label("returned") : summary.reasonComponent();
             List<String> reasons = NotificationPresentation.lines(font, reason, 830, 2);
             for (int index = 0; index < reasons.size(); index++) {
                 text(graphics, Component.literal(reasons.get(index)), CONTENT_LEFT, 91 + index * 10,

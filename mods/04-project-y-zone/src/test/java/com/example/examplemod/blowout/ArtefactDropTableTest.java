@@ -1,6 +1,7 @@
 package com.example.examplemod.blowout;
 
 import com.example.examplemod.content.ArtefactCatalog;
+import com.example.examplemod.content.Stalcraft2019Artefacts;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -28,9 +29,9 @@ public final class ArtefactDropTableTest {
             check(ArtefactDropTable.totalWeight(pool) > 0, type + " pool has weight");
         }
         check(!ArtefactDropTable.poolFor("unknown-type-xyz").isEmpty(), "fallback pool is not empty");
-        check(ArtefactDropTable.poolFor(null).size() == 34, "global pool covers all 34 artefacts");
+        check(ArtefactDropTable.poolFor(null).size() == 59, "global pool covers all 59 artefacts");
 
-        // All 34 ids are reachable through some pool (no dead catalogue entries).
+        // Every catalogue entry must occur in a real anomaly pool.
         HashSet<String> reachable = new HashSet<>();
         for (String type : new String[]{"electra", "kissel", "carousel", "trampoline",
                 "steam", "funnel", "lighter", "blackhole"}) {
@@ -40,6 +41,22 @@ public final class ArtefactDropTableTest {
         }
         for (String id : new String[]{"batareyka", "koluchka", "kristal", "night_star", "meduza"}) {
             check(reachable.contains(id), id + " is reachable");
+        }
+        for (ArtefactCatalog.Entry entry : ArtefactCatalog.entries()) {
+            check(entry.price() > 0, entry.id() + " has a sell price");
+            check(reachable.contains(entry.id()), entry.id() + " is reachable in an anomaly");
+        }
+        check(ArtefactDropTable.poolFor("electra").stream().anyMatch(d -> d.artefactId().equals("sc2019_11008")), "helium belongs to electra");
+        check(ArtefactDropTable.poolFor("kissel").stream().anyMatch(d -> d.artefactId().equals("sc2019_11151")), "jelly belongs to kissel");
+        check(ArtefactDropTable.poolFor("trampoline").stream().anyMatch(d -> d.artefactId().equals("sc2019_11252")), "dark jellyfish belongs to trampoline");
+        check(ArtefactDropTable.poolFor("funnel").stream().anyMatch(d -> d.artefactId().equals("sc2019_11303")), "golden gravi belongs to funnel");
+        check(ArtefactDropTable.poolFor("blackhole").stream().anyMatch(d -> d.artefactId().equals("sc2019_11354")), "atom uses blackhole until bubble exists");
+        var currentMapReachable = new HashSet<String>();
+        for (String type : new String[]{"electra", "kissel", "carousel", "trampoline", "steam"}) {
+            ArtefactDropTable.poolFor(type).forEach(drop -> currentMapReachable.add(drop.artefactId()));
+        }
+        for (String id : Stalcraft2019Artefacts.IDS) {
+            check(currentMapReachable.contains(id), id + " has a pool in the current map's anomaly types");
         }
 
         // Weighted rolls stay inside the pool and respect rarity: commons dominate.
@@ -53,7 +70,8 @@ public final class ArtefactDropTableTest {
         random = new Random(7L);
         for (int index = 0; index < 2000; index++) {
             String rolled = ArtefactDropTable.rollArtefactId(random, "electra");
-            if (rolled.equals("night_star")) {
+            var tier = ArtefactCatalog.entry(rolled).tier();
+            if (tier == ArtefactCatalog.Tier.RARE || tier == ArtefactCatalog.Tier.EPIC) {
                 rares++;
             } else {
                 commons++;

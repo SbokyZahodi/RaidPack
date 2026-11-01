@@ -17,20 +17,38 @@ import net.minecraft.client.renderer.ShaderInstance;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /** Retains static instrument art (plates, rulers, glyphs) at framebuffer resolution; numbers and meters stay live. */
 final class FieldHudPanelCache {
     private static final BufferBuilder builder = new BufferBuilder(4096);
     private static final MultiBufferSource.BufferSource scratch = MultiBufferSource.immediate(new BufferBuilder(4096));
-    private static TextureTarget target;
-    private static long cachedKey;
-    private static int cachedWidth, cachedHeight;
-    private static ShaderInstance sourceShader;
-    private static boolean valid, failed;
+    private static final int MAX_ENTRIES = 6;
+    private static final Map<Long, Entry> ENTRIES = new LinkedHashMap<>(8, 0.75F, true);
+    private static boolean failed;
     private static final FieldHudRingCache.State STATE = new FieldHudRingCache.State();
 
     private FieldHudPanelCache() { }
+
+    private static final class Entry implements AutoCloseable {
+        final TextureTarget target;
+        final int width, height;
+        final ShaderInstance sourceShader;
+
+        Entry(TextureTarget target, int width, int height, ShaderInstance sourceShader) {
+            this.target = target;
+            this.width = width;
+            this.height = height;
+            this.sourceShader = sourceShader;
+        }
+
+        @Override public void close() {
+            try { target.destroyBuffers(); } catch (RuntimeException ignored) { }
+        }
+    }
 
     /**
      * Replays the static art of one HUD region as a single textured quad, rebuilding the cache when
@@ -53,9 +71,18 @@ final class FieldHudPanelCache {
         graphics.flush();
         FieldHudRingCache.State state = STATE.capture();
         try {
-            if (!valid || key != cachedKey || cachedWidth != width || cachedHeight != height
-                    || sourceShader != GuiRenderType.getShaderRoundRect()) {
-                rebuild(key, width, height, pixelScale, anchorX, anchorY, painter, captureShader);
+            Entry entry = ENTRIES.get(key);
+            if (entry == null || entry.width != width || entry.height != height
+                    || entry.sourceShader != GuiRenderType.getShaderRoundRect()) {
+                if (entry != null) entry.close();
+                entry = rebuild(width, height, pixelScale, anchorX, anchorY, painter, captureShader);
+                ENTRIES.put(key, entry);
+                while (ENTRIES.size() > MAX_ENTRIES) {
+                    Iterator<Map.Entry<Long, Entry>> iterator = ENTRIES.entrySet().iterator();
+                    Map.Entry<Long, Entry> eldest = iterator.next();
+                    eldest.getValue().close();
+                    iterator.remove();
+                }
                 // Replay into the caller's actual framebuffer, including other HUD passes.
                 state.restore();
             }
@@ -68,7 +95,7 @@ final class FieldHudPanelCache {
                     GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
             RenderSystem.setShaderColor(1, 1, 1, 1);
             RenderSystem.setShader(() -> replayShader);
-            RenderSystem.setShaderTexture(0, target.getColorTextureId());
+            RenderSystem.setShaderTexture(0, entry.target.getColorTextureId());
             Matrix4f pose = graphics.pose().last().pose();
             builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
             builder.vertex(pose, anchorX, anchorY, 0).uv(0, 1).endVertex();
@@ -87,11 +114,9 @@ final class FieldHudPanelCache {
         return true;
     }
 
-    private static void rebuild(long key, int width, int height, float scale, float anchorX, float anchorY,
-                                Consumer<ExtendedGuiGraphics> painter, ShaderInstance captureShader) {
-        valid = false;
-        if (target == null) target = new TextureTarget(width, height, false, Minecraft.ON_OSX);
-        else if (target.width != width || target.height != height) target.resize(width, height, Minecraft.ON_OSX);
+    private static Entry rebuild(int width, int height, float scale, float anchorX, float anchorY,
+                                 Consumer<ExtendedGuiGraphics> painter, ShaderInstance captureShader) {
+        TextureTarget target = new TextureTarget(width, height, false, Minecraft.ON_OSX);
         // Fractional HUD scaling must interpolate the SDF's soft edge coverage.
         target.setFilterMode(GL11.GL_LINEAR);
         target.setClearColor(0, 0, 0, 0);
@@ -125,8 +150,6 @@ final class FieldHudPanelCache {
             RenderSystem.applyModelViewMatrix();
             RenderSystem.setProjectionMatrix(projection, sorting);
         }
-        sourceShader = original;
-        cachedKey = key; cachedWidth = width; cachedHeight = height;
-        valid = true;
+        return new Entry(target, width, height, original);
     }
 }

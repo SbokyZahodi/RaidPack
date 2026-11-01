@@ -1,0 +1,160 @@
+[
+  {
+    "id": "ratcatcher",
+    "rank": "NOVICE",
+    "gun": "tacz:hk_mp5a5",
+    "name": "Крысолов",
+    "description": "Компактный инструмент охотника за подземными схронами. Тихая работа на короткой дистанции.",
+    "attachments": {
+      "SCOPE": "tacz:sight_t2",
+      "MUZZLE": "tacz:muzzle_silencer_phantom_s1",
+      "GRIP": "tacz:grip_vertical_military",
+      "STOCK": "tacz:stock_moe",
+      "LASER": "tacz:laser_compact",
+      "EXTENDED_MAG": "tacz:light_extended_mag_2"
+    }
+  },
+  {
+    "id": "watchman",
+    "rank": "NOVICE",
+    "gun": "tacz:m16a4",
+    "name": "Дозорный",
+    "description": "Винтовка караульного с заброшенного блокпоста. Оптика и устойчивая стойка для контроля подходов.",
+    "attachments": {
+      "SCOPE": "tacz:scope_acog_ta31",
+      "MUZZLE": "tacz:muzzle_brake_cyclone_d2",
+      "GRIP": "tacz:grip_vertical_military",
+      "STOCK": "tacz:stock_moe",
+      "LASER": "tacz:laser_peq15",
+      "EXTENDED_MAG": "tacz:extended_mag_2"
+    }
+  },
+  {
+    "id": "quietwalker",
+    "rank": "EXPERIENCED",
+    "gun": "tacz:ump45",
+    "name": "Тихоход",
+    "description": "Тяжёлый тихий пистолет-пулемёт проводника. Для коротких стычек в коридорах и дворах.",
+    "attachments": {
+      "SCOPE": "tacz:sight_552",
+      "MUZZLE": "tacz:muzzle_silencer_ursus",
+      "GRIP": "tacz:grip_rk6",
+      "LASER": "tacz:laser_compact",
+      "EXTENDED_MAG": "tacz:light_extended_mag_3"
+    }
+  },
+  {
+    "id": "pathfinder",
+    "rank": "EXPERIENCED",
+    "gun": "tacz:m4a1",
+    "name": "Проводник",
+    "description": "Походная сборка для долгих маршрутов через Зону. Удобна и в тесном проходе, и на открытом участке.",
+    "attachments": {
+      "SCOPE": "tacz:scope_acog_ta31",
+      "MUZZLE": "tacz:muzzle_silencer_knight_qd",
+      "GRIP": "tacz:grip_magpul_afg_2",
+      "STOCK": "tacz:stock_moe",
+      "LASER": "tacz:laser_peq15",
+      "EXTENDED_MAG": "tacz:extended_mag_2"
+    }
+  },
+  {
+    "id": "blackwood",
+    "rank": "VETERAN",
+    "gun": "tacz:ak47",
+    "name": "Чернолесье",
+    "description": "Автомат лесного засадника. Глушитель, коллиматор и тяжёлый приклад помогают дождаться своего выстрела.",
+    "attachments": {
+      "SCOPE": "tacz:sight_coyote",
+      "MUZZLE": "tacz:muzzle_silencer_ursus",
+      "STOCK": "tacz:oem_stock_heavy",
+      "EXTENDED_MAG": "tacz:extended_mag_3"
+    }
+  },
+  {
+    "id": "boundary",
+    "rank": "VETERAN",
+    "gun": "tacz:fn_fal",
+    "name": "Рубеж",
+    "description": "Тяжёлая винтовка последнего рубежа. Собрана для уверенного огня на средней дистанции.",
+    "attachments": {
+      "SCOPE": "tacz:scope_elcan_4x",
+      "MUZZLE": "tacz:muzzle_brake_trex",
+      "GRIP": "tacz:grip_vertical_ranger",
+      "LASER": "tacz:laser_peq15",
+      "EXTENDED_MAG": "tacz:extended_mag_2"
+    }
+  },
+  {
+    "id": "ghost",
+    "rank": "MASTER",
+    "gun": "tacz:g36k",
+    "name": "Призрак",
+    "description": "Оружие разведчика, оставляющего после себя только гильзы. Подвижная сборка с подавлением звука.",
+    "attachments": {
+      "SCOPE": "tacz:scope_acog_ta31",
+      "MUZZLE": "tacz:muzzle_silencer_knight_qd",
+      "GRIP": "tacz:grip_se_5",
+      "STOCK": "tacz:stock_moe",
+      "LASER": "tacz:laser_peq15",
+      "EXTENDED_MAG": "tacz:extended_mag_3"
+    }
+  },
+  {
+    "id": "verdict",
+    "rank": "MASTER",
+    "gun": "tacz:mk14",
+    "name": "Приговор",
+    "description": "Именная винтовка терпеливого стрелка. Дальнобойная оптика и тяжёлая оснастка для точной работы.",
+    "attachments": {
+      "SCOPE": "tacz:scope_standard_8x",
+      "MUZZLE": "tacz:muzzle_silencer_ursus",
+      "GRIP": "tacz:grip_vertical_talon",
+      "STOCK": "tacz:stock_moe",
+      "LASER": "tacz:laser_peq15",
+      "EXTENDED_MAG": "tacz:extended_mag_3"
+    }
+  },
+  {
+    "id": "last_argument",
+    "rank": "LEGEND",
+    "gun": "tacz:scar_h",
+    "name": "Последний аргумент",
+    "description": "Редкая сборка для тех, кто привык завершать бой одним решительным выходом. Тяжёлый универсальный комплекс.",
+    "attachments": {
+      "SCOPE": "tacz:scope_vudu",
+      "MUZZLE": "tacz:muzzle_silencer_knight_qd",
+      "GRIP": "tacz:grip_cqr",
+      "STOCK": "tacz:stock_moe",
+      "LASER": "tacz:laser_peq15",
+      "EXTENDED_MAG": "tacz:extended_mag_3"
+    }
+  },
+  {
+    "id": "meatgrinder",
+    "rank": "LEGEND",
+    "gun": "tacz:aa12",
+    "name": "Мясорубка",
+    "description": "Штурмовой дробовик для самого тесного боя. Компенсатор и увеличенный магазин превращают проход в огневой коридор.",
+    "attachments": {
+      "SCOPE": "tacz:sight_exp3",
+      "MUZZLE": "tacz:muzzle_brake_mastiff_sg",
+      "GRIP": "tacz:grip_vertical_military",
+      "EXTENDED_MAG": "tacz:extended_mag_3"
+    }
+  },
+  {
+    "id": "prikaz",
+    "rank": "LEGEND",
+    "bossOnly": true,
+    "gun": "tacz:ak47",
+    "name": "Приказ",
+    "description": "Личный АКМ Полковника. Тяжёлая оснастка, оптика и глушитель превращают автомат в инструмент для зачистки целого района.",
+    "attachments": {
+      "SCOPE": "tacz:scope_vudu",
+      "MUZZLE": "tacz:muzzle_silencer_knight_qd",
+      "STOCK": "tacz:oem_stock_heavy",
+      "EXTENDED_MAG": "tacz:extended_mag_3"
+    }
+  }
+]

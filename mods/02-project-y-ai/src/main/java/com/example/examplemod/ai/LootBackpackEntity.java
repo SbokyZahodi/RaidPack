@@ -1,6 +1,7 @@
 package com.example.examplemod.ai;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.inventory.LootContainerKind;
 import com.example.examplemod.inventory.LootSearchHistory;
 import com.example.examplemod.inventory.LootGridLayout;
 import com.example.examplemod.inventory.ProjectYArmorStorage;
@@ -37,6 +38,10 @@ import java.util.UUID;
 public final class LootBackpackEntity extends Entity implements Container {
     private static final EntityDataAccessor<Boolean> STASH_RAID_VISUAL =
             SynchedEntityData.defineId(LootBackpackEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> AIRDROP_VISUAL =
+            SynchedEntityData.defineId(LootBackpackEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Long> AIRDROP_LANDED_AT =
+            SynchedEntityData.defineId(LootBackpackEntity.class, EntityDataSerializers.LONG);
     private static final int SLOT_COUNT = LootGridLayout.DEFAULT_CAPACITY;
     private static final int DESPAWN_TICKS = 10 * 60 * 20;
     private static final String KEY_LIFETIME = "project_y_lifetime";
@@ -49,6 +54,7 @@ public final class LootBackpackEntity extends Entity implements Container {
     private UUID owner;
     private String raidId = "agroprom_demo";
     private String questId = "";
+    private boolean radioStash;
 
     public LootBackpackEntity(EntityType<? extends LootBackpackEntity> type, Level level) {
         super(type, level);
@@ -64,12 +70,14 @@ public final class LootBackpackEntity extends Entity implements Container {
     @Override
     protected void defineSynchedData() {
         entityData.define(STASH_RAID_VISUAL, false);
+        entityData.define(AIRDROP_VISUAL, false);
+        entityData.define(AIRDROP_LANDED_AT, 0L);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && !isQuestBackpack()) {
+        if (!level().isClientSide && !isQuestBackpack() && !radioStash && !isAirdrop()) {
             // Quest stashes are owned by the quest director: they stay
             // lootable for the whole raid and are removed by the raid-end
             // cleanup, never by the short NPC-bag timer.
@@ -82,9 +90,12 @@ public final class LootBackpackEntity extends Entity implements Container {
 
         if (!onGround() && !isNoGravity()) {
             setDeltaMovement(getDeltaMovement().add(0.0D, -0.04D, 0.0D));
+            if (isAirdrop()) setDeltaMovement(0, Math.max(-.18, getDeltaMovement().y), 0);
         }
         move(MoverType.SELF, getDeltaMovement());
         setDeltaMovement(getDeltaMovement().multiply(0.82D, onGround() ? -0.2D : 0.98D, 0.82D));
+        if (!level().isClientSide && isAirdrop() && onGround() && entityData.get(AIRDROP_LANDED_AT) == 0)
+            entityData.set(AIRDROP_LANDED_AT, level().getGameTime());
     }
 
     @Override
@@ -103,7 +114,12 @@ public final class LootBackpackEntity extends Entity implements Container {
     }
 
     public void openScreenFor(ServerPlayer player) {
-        boolean alreadySearched = LootSearchHistory.checkAndMark(
+        if (isAirdrop() && (!onGround() || !com.example.examplemod.ai.events.RaidEventDirector.canLoot(this, player))) return;
+        if (radioStash) {
+            com.example.examplemod.extraction.HideoutDelivery.openRadioBackpack(player, this);
+            return;
+        }
+        boolean alreadySearched = LootSearchHistory.isSearched(
                 getPersistentData(), player.getUUID());
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
@@ -116,7 +132,12 @@ public final class LootBackpackEntity extends Entity implements Container {
         MenuProvider provider = new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.serverLoot(
                         containerId, inventory, roubles, layout, armor, weaponLoadout,
-                        this, blockPosition(), title, alreadySearched), title);
+                        this, blockPosition(), title, alreadySearched, false, null,
+                        LootContainerKind.BACKPACK).whenLootSearchCompleted(
+                                () -> {
+                                    LootSearchHistory.markSearched(getPersistentData(), player.getUUID());
+                                    if (isAirdrop()) com.example.examplemod.ai.events.RaidEventDirector.captureAirdrop(this, player);
+                                }), title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
@@ -126,7 +147,8 @@ public final class LootBackpackEntity extends Entity implements Container {
             buffer.writeVarInt(getContainerSize());
             buffer.writeBlockPos(blockPosition());
             buffer.writeComponent(title);
-            buffer.writeBoolean(alreadySearched);
+            ProjectYInventoryMenu.writeLootData(buffer, alreadySearched, false, null,
+                    LootContainerKind.BACKPACK);
         });
     }
 
@@ -165,6 +187,21 @@ public final class LootBackpackEntity extends Entity implements Container {
         return entityData.get(STASH_RAID_VISUAL);
     }
 
+    public void setRadioStash() {
+        radioStash = true;
+        entityData.set(STASH_RAID_VISUAL, true);
+        setInvulnerable(true);
+    }
+
+    public boolean isRadioStash() { return radioStash; }
+    public void setAirdrop() { entityData.set(AIRDROP_VISUAL, true); setInvulnerable(true); }
+    public boolean isAirdrop() { return entityData.get(AIRDROP_VISUAL); }
+    public float parachuteInflation(float partialTick) {
+        long landed = entityData.get(AIRDROP_LANDED_AT);
+        return landed == 0 ? 1 : net.minecraft.util.Mth.clamp(
+                1 - (level().getGameTime() - landed + partialTick) / 20F, 0, 1);
+    }
+
     public UUID getLootOwner() {
         return owner;
     }
@@ -198,6 +235,9 @@ public final class LootBackpackEntity extends Entity implements Container {
         if (tag.contains(KEY_QUEST)) {
             setQuestId(tag.getString(KEY_QUEST));
         }
+        if (tag.getBoolean("project_y_radio_stash")) setRadioStash();
+        if (tag.getBoolean("project_y_airdrop")) setAirdrop();
+        entityData.set(AIRDROP_LANDED_AT, tag.getLong("project_y_airdrop_landed_at"));
         if (tag.contains("Items")) {
             ContainerHelper.loadAllItems(tag, inventory);
         }
@@ -210,6 +250,9 @@ public final class LootBackpackEntity extends Entity implements Container {
             tag.putUUID(KEY_OWNER, owner);
         }
         tag.putString(KEY_RAID, raidId);
+        if (radioStash) tag.putBoolean("project_y_radio_stash", true);
+        if (isAirdrop()) tag.putBoolean("project_y_airdrop", true);
+        if (isAirdrop()) tag.putLong("project_y_airdrop_landed_at", entityData.get(AIRDROP_LANDED_AT));
         if (!questId.isBlank()) {
             tag.putString(KEY_QUEST, questId);
         }
@@ -274,6 +317,8 @@ public final class LootBackpackEntity extends Entity implements Container {
 
     @Override
     public boolean stillValid(Player player) {
+        if (isAirdrop() && player instanceof ServerPlayer serverPlayer
+                && !com.example.examplemod.ai.events.RaidEventDirector.canLoot(this, serverPlayer)) return false;
         return isAlive() && player.distanceToSqr(position()) <= 64.0D;
     }
 

@@ -49,6 +49,7 @@ public final class ActiveLoadoutSwapTest {
         verifyMovedHandCell();
         verifyRejectedSwap();
         verifyMenuExchanges();
+        verifyExactSplit();
         System.out.println("Active loadout swaps: all 9 slots, repeated swaps, exact counts/NBT, "
                 + "token tracking, moved hand cell, persistence and rejection passed; no game launched.");
     }
@@ -182,6 +183,36 @@ public final class ActiveLoadoutSwapTest {
         require(!menu.equipFromInventory(player, quick, ProjectYInventoryMenu.ARMOR_SLOT),
                 "food cannot replace armor");
         System.out.println("Menu exchanges: armor, weapons, quick stacks, active source/target and rejection passed.");
+    }
+
+    private static void verifyExactSplit() throws Exception {
+        ItemStack packetItem = stack(Items.APPLE, 1, "packet");
+        var packet = new com.example.examplemod.network.SplitInventoryStackPacket(4, 9, 128, 300, packetItem);
+        var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        com.example.examplemod.network.SplitInventoryStackPacket.encode(packet, buffer);
+        var decoded = com.example.examplemod.network.SplitInventoryStackPacket.decode(buffer);
+        require(decoded.containerId() == 4 && decoded.slot() == 9 && decoded.amount() == 128
+                && decoded.expectedCount() == 300 && ItemStack.matches(packetItem, decoded.expected()),
+                "large stack request preserves counts and item tags");
+        buffer.release();
+        FixturePlayer player = fixture();
+        ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);
+        ProjectYBackpackInventory backpack = ProjectYBackpackInventory.of(player);
+        ProjectYInventoryMenu menu = menuFixture(player, loadout, backpack, ProjectYArmorStorage.loadFor(player));
+        ItemStack source = stack(Items.APPLE, 17, "split");
+        backpack.setItem(9, source);
+        ItemStack expected = source.copy();
+        expected.setCount(1);
+        require(!menu.splitBackpackStack(player, 9, 0, 17, expected), "zero split rejected");
+        require(!menu.splitBackpackStack(player, 9, 17, 17, expected), "whole stack split rejected");
+        require(!menu.splitBackpackStack(player, 9, 4, 16, expected), "stale count rejected");
+        require(!menu.splitBackpackStack(player, 9, 4, 17, new ItemStack(Items.BREAD)), "stale item rejected");
+        require(menu.splitBackpackStack(player, 9, 4, 17, expected), "selected amount split");
+        require(backpack.getItem(9).getCount() == 13 && menu.getCarried().getCount() == 4,
+                "split conserves exact counts");
+        require(ItemStack.isSameItemSameTags(expected, menu.getCarried()), "split preserves item tags");
+        require(!menu.splitBackpackStack(player, 9, 1, 13, expected), "occupied cursor rejected");
+        System.out.println("Exact backpack split: counts, tags, stale requests and occupied cursor passed.");
     }
 
     private static ProjectYInventoryMenu menuFixture(FixturePlayer player, ProjectYWeaponLoadout loadout,

@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -134,7 +135,7 @@ public final class CorpseSpawnEvents {
         // The hit steers loss of balance, not translation. The NPC rig limits
         // inherited movement separately and never adds an upward death fling.
         Vec3 movement = operator.getDeltaMovement();
-        corpse.setup(operator, movement, level.random.nextInt());
+        corpse.setup(operator, movement, level.random.nextInt(), npcDeathKind(operator, source));
         corpse.setDeathDirection(npcHitDirection(operator, source));
         corpse.launch(movement);
         // The body is labelled by its faction only; personal nicknames were
@@ -149,8 +150,12 @@ public final class CorpseSpawnEvents {
         return false;
     }
 
-    /** Corpse label for a dead operator: the faction member name, no personal nickname. */
+    /** Corpse label for a dead operator: the boss name or the faction member name. */
     private static String factionTitle(AutoGunOperator operator) {
+        if (operator.getPersistentData().getBoolean(com.example.examplemod.ai.boss.BossDirector.LEADER_KEY)
+                && operator.getCustomName() != null) {
+            return operator.getCustomName().getString();
+        }
         Faction faction = FactionMembership.of(operator);
         return faction == Faction.NONE ? "Неизвестный" : faction.memberTitle();
     }
@@ -168,6 +173,28 @@ public final class CorpseSpawnEvents {
         }
         Entity attacker = source.getEntity();
         return attacker == null ? Vec3.ZERO : victim.position().subtract(attacker.position());
+    }
+
+    /**
+     * How this body collapses, inferred from the damage that killed it.
+     *
+     * <p>TaCZ gunfire arrives as a plain entity damage source with no hit-part
+     * data, so a bullet wound is treated as a torso hit and gets the full
+     * stagger. A physical projectile is its own entity and carries the impact
+     * position: one that struck above the shoulders reads as a headshot, one at
+     * leg height as a hit that takes the support away.</p>
+     */
+    private static NpcDeathKind npcDeathKind(LivingEntity victim, DamageSource source) {
+        if (source.is(DamageTypeTags.IS_EXPLOSION)) return NpcDeathKind.BLAST;
+        if (source.is(DamageTypeTags.IS_FALL)) return NpcDeathKind.FALL;
+        Entity direct = source.getDirectEntity();
+        if (direct != null && direct != source.getEntity()) {
+            float height = (float) (direct.getY() - victim.getY());
+            float tall = victim.getBbHeight();
+            if (height > tall * .78F) return NpcDeathKind.HEADSHOT;
+            if (height < tall * .40F) return NpcDeathKind.LIMB;
+        }
+        return source.getEntity() != null ? NpcDeathKind.TORSO : NpcDeathKind.GENERIC;
     }
 
     /** Death fling: inherited knockback when present, otherwise a push from the attack direction. */

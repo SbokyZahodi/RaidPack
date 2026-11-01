@@ -1,20 +1,37 @@
 package com.example.examplemod.blowout;
 
+import com.example.examplemod.infection.InfectionTier;
 import java.util.Random;
 
 /**
- * Framework-free blowout tuning: phase schedule, damage escalation and
- * calm-interval rolls. Deliberately free of Minecraft types so it is covered
- * by plain {@code main()}-style tests without starting the game.
+ * Framework-free blowout tuning: phase schedule, the radiation pressure of the
+ * strike and calm-interval rolls. Deliberately free of Minecraft types so it is
+ * covered by plain {@code main()}-style tests without starting the game.
  */
 public final class BlowoutBalance {
-    /** Damage is applied on this cadence during the strike. */
-    public static final long DAMAGE_HIT_INTERVAL_TICKS = 40L;
+    /**
+     * Radiation units pushed into an unsheltered body on every tick of the
+     * strike. There is no instant hit and no ramp: the warning is the time to
+     * hide, and on open ground the dose climbs by this much every tick until
+     * the infection system's thresholds do the rest. Applying it per tick
+     * keeps the HUD climbing smoothly and stops the dose on the same tick the
+     * player reaches a roof.
+     */
+    public static final int RADIATION_PER_TICK = 2;
+
+    /**
+     * Tier of the emission cloud. No suit reaches the 100% protection level
+     * that would neutralize it, so radiation always builds on open ground and a
+     * sealed suit only cuts the dose to a fraction. The infection system keeps
+     * clearing about five units a second on its own, so an unprotected body
+     * crosses the damage threshold after about six seconds outside.
+     */
+    public static final InfectionTier RADIATION_TIER = InfectionTier.TIER_4;
     /** Shelter is re-checked on this cadence (also the sync cadence). */
     public static final long STATUS_INTERVAL_TICKS = 20L;
     /** Fake-lightning cadence during the strike. */
     public static final long LIGHTNING_INTERVAL_TICKS = 80L;
-    /** Rain begins only after the damaging phase, then persists into calm for three minutes. */
+    /** Rain begins only after the strike, then persists into calm for three minutes. */
     public static final int AFTERMATH_RAIN_TICKS = 180 * 20;
 
     /** Re-check step used while rain holds back a pending emission, ticks. */
@@ -66,21 +83,6 @@ public final class BlowoutBalance {
         long maxCalm = Math.max(1L, maxIntervalSec) * 20L;
         long horizon = nowGameTime + Math.max(72000L, 2L * maxCalm);
         return nextBlowoutGameTime > horizon;
-    }
-
-    /**
-     * Magic damage of one strike hit outside shelter, escalating with the
-     * time already spent in the strike. A full strike on open ground is
-     * unsurvivable; the warning phase is the time to hide.
-     */
-    public static float strikeDamage(long strikeElapsedTicks) {
-        if (strikeElapsedTicks < 200L) {
-            return 4.0F;
-        }
-        if (strikeElapsedTicks < 500L) {
-            return 8.0F;
-        }
-        return 14.0F;
     }
 
     /**

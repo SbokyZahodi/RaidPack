@@ -106,7 +106,7 @@ public final class FoodUseAnimation {
     }
 
     private Scene authored(float elapsed) {
-        return FoodUseMotion.scene(kind, elapsed, duration, right, support, retainedOpening);
+        return FoodUseMotion.scene(kind, elapsed, duration, right, support, retainedOpening, retainedBites);
     }
 
     /** Cubic residual has the incoming velocity at zero and zero displacement/velocity at its end. */

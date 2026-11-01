@@ -1,6 +1,8 @@
 package com.example.examplemod.pda;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.compat.tacz.StashWeaponAttachments;
+import com.example.examplemod.compat.tacz.UniqueWeapons;
 import com.example.examplemod.compat.tacz.TaczAttachmentPool;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.content.TradeLootContent;
@@ -87,7 +89,9 @@ public final class QuestStashLoot {
             placeFromOne(container, rollGear(random, location, ProjectYTradeCatalog.Category.ARMOR));
         }
         if (random.nextDouble() < GUN_CHANCE) {
-            placeFromOne(container, rollGear(random, location, ProjectYTradeCatalog.Category.WEAPONS));
+            ItemStack gun = rollGear(random, location, ProjectYTradeCatalog.Category.WEAPONS);
+            StashWeaponAttachments.addRandomAttachments(gun, random);
+            placeFromOne(container, gun);
         }
         if (random.nextDouble() < ATTACHMENT_CHANCE) {
             placeFromOne(container, rollAttachment(random));
@@ -121,6 +125,11 @@ public final class QuestStashLoot {
 
     private static ItemStack rollGear(RandomSource random, QuestLocation location,
                                       ProjectYTradeCatalog.Category category) {
+        if (category == ProjectYTradeCatalog.Category.WEAPONS) {
+            var eligible = UniqueWeapons.forRewards().stream().filter(b -> location.allows(b.rank())).toList();
+            ItemStack unique = UniqueWeapons.rollReward(eligible, random);
+            if (!unique.isEmpty()) return unique;
+        }
         List<ProjectYTradeCatalog.Offer> offers = gearOffers(location, category).stream()
                 .filter(ProjectYTradeCatalog.Offer::isAvailable).toList();
         return offers.isEmpty() ? ItemStack.EMPTY

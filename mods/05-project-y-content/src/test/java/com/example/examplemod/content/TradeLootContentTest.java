@@ -10,17 +10,17 @@ public final class TradeLootContentTest {
 
     public static void main(String[] args) {
         var definitions = TradeLootContent.definitions();
-        check(definitions.size() == 29, "expected 29 trade-loot definitions");
-        check(definitions.stream().filter(value -> value.rarity() == Rarity.COMMON).count() == 18,
-                "expected 18 common items");
-        check(definitions.stream().filter(value -> value.rarity() == Rarity.UNCOMMON).count() == 7,
-                "expected 7 uncommon items");
-        check(definitions.stream().filter(value -> value.rarity() == Rarity.RARE).count() == 4,
-                "expected 4 rare items");
-        check(definitions.stream().mapToInt(TradeLootContent.Definition::weight).sum() == 230,
+        check(definitions.size() == 40, "expected 40 trade-loot definitions");
+        check(definitions.stream().filter(value -> value.rarity() == Rarity.COMMON).count() == 24,
+                "expected 24 common items");
+        check(definitions.stream().filter(value -> value.rarity() == Rarity.UNCOMMON).count() == 10,
+                "expected 10 uncommon items");
+        check(definitions.stream().filter(value -> value.rarity() == Rarity.RARE).count() == 6,
+                "expected 6 rare items");
+        check(definitions.stream().mapToInt(TradeLootContent.Definition::weight).sum() == 322,
                 "unexpected total loot weight");
         var ticketCounts = new java.util.HashMap<String, Integer>();
-        for (int ticket = 0; ticket < 230; ticket++) {
+        for (int ticket = 0; ticket < 322; ticket++) {
             ticketCounts.merge(TradeLootContent.definitionForTicket(ticket).id(), 1, Integer::sum);
         }
         for (var definition : definitions) {
@@ -34,27 +34,46 @@ public final class TradeLootContentTest {
             byId.put(definition.id(), definition);
         }
         check(byId.size() == definitions.size(), "loot ids must be unique");
-        var bulkyIds = java.util.Set.of("dead_laptop", "car_alternator", "armor_parts");
+        var archiveItems = java.util.Set.of("tagged_keys", "facility_pass", "technical_blueprints",
+                "audio_cassette", "building_plan", "secret_file", "object_y_folder");
+        check(TradeLootContent.archiveIds().containsAll(archiveItems), "all new items belong to the archive pool");
+        check(TradeLootContent.genericDefinitions().stream().noneMatch(value -> archiveItems.contains(value.id())),
+                "new archive items do not leak into the generic NPC pool");
+        check(poolTicketResolves(TradeLootContent.archiveIds()), "archive tickets resolve in archive pool");
+        var bulkyIds = java.util.Set.of("dead_laptop", "armor_parts");
         int ordinaryMax = definitions.stream()
                 .filter(value -> value.rarity() == Rarity.COMMON && !value.bulky())
                 .mapToInt(TradeLootContent.Definition::price).max().orElseThrow();
         for (var definition : definitions) {
             check(definition.bulky() == bulkyIds.contains(definition.id()),
-                    "only the three requested salvage items occupy four cells");
+                    "only the two requested salvage items occupy four cells");
             if (definition.bulky()) {
                 check(definition.price() > ordinaryMax, "bulky junk must sell above ordinary common junk");
             }
         }
         check(byId.get("wedding_ring_box").rarity() == Rarity.RARE, "wedding ring must stay rare");
         check(TradeLootContent.valuableIds().contains("wedding_ring_box"), "ring must be reachable in safes");
-        check(TradeLootContent.techIds().containsAll(java.util.Set.of("dead_laptop", "car_alternator", "hard_drive")),
+        check(TradeLootContent.techIds().containsAll(java.util.Set.of("dead_laptop", "hard_drive")),
                 "technical salvage must be reachable in technical crates");
         check(TradeLootContent.weaponJunkIds().containsAll(java.util.Set.of("empty_magazine_box", "armor_parts")),
                 "magazines and armor parts must be reachable in weapon crates");
         check(TradeLootContent.medicalJunkIds().contains("empty_syringe"), "syringe must be reachable in medical crates");
+        var fieldSupplies = java.util.Set.of("field_compass", "gas_mask_filter", "water_purification_tablets",
+                "solid_fuel", "army_canteen", "field_binoculars");
+        check(TradeLootContent.commonJunkIds().containsAll(fieldSupplies),
+                "all six field supplies must be reachable in backpacks and common crates");
+        check(TradeLootContent.medicalJunkIds().containsAll(java.util.Set.of(
+                "gas_mask_filter", "water_purification_tablets")), "medical crates include protection supplies");
+        check(TradeLootContent.weaponJunkIds().containsAll(java.util.Set.of(
+                "field_compass", "gas_mask_filter", "field_binoculars")), "weapon crates include field equipment");
+        for (Faction faction : Faction.values()) {
+            var npcIds = TradeLootContent.npcDefinitions(faction).stream()
+                    .map(TradeLootContent.Definition::id).collect(java.util.stream.Collectors.toSet());
+            check(npcIds.containsAll(fieldSupplies), "field supplies are shared across NPC factions");
+        }
         check(TradeLootContent.factionIds(Faction.MILITARY).equals(java.util.Set.of("personal_dog_tag", "field_radio")),
                 "military signatures");
-        check(TradeLootContent.factionIds(Faction.BANDIT).equals(java.util.Set.of("gold_chain", "loot_vodka")),
+        check(TradeLootContent.factionIds(Faction.BANDIT).equals(java.util.Set.of("gold_chain")),
                 "bandit signatures");
         check(TradeLootContent.factionIds(Faction.STALKER).equals(java.util.Set.of("pocket_dosimeter")),
                 "stalker reuses the existing dosimeter");
@@ -80,9 +99,9 @@ public final class TradeLootContentTest {
         // Weighted sub-pools must resolve inside their own pool.
         check(poolTicketResolves(TradeLootContent.techIds()), "tech ticket resolves in pool");
         check(poolTicketResolves(TradeLootContent.valuableIds()), "valuable ticket resolves in pool");
-        // Safe-crate artefact bonus: rare and epic only, at least the 8 known ones.
+        // Safe-crate artefact bonus includes old and imported rare/epic items.
         var rare = ArtefactContent.rareDefinitions();
-        check(rare.size() == 8, "expected 8 rare/epic artefacts, got " + rare.size());
+        check(rare.size() == 27, "expected 27 rare/epic artefacts, got " + rare.size());
         check(rare.stream().allMatch(value ->
                         value.rarity() == Rarity.RARE || value.rarity() == Rarity.EPIC),
                 "rare pool must hold RARE/EPIC only");
@@ -96,7 +115,9 @@ public final class TradeLootContentTest {
                     "safe roll must stay in rare/epic pool");
             counts.merge(selected.id(), 1, Integer::sum);
         }
-        check(counts.size() == 8, "all rare/epic artefacts must remain reachable in safes");
+        check(counts.size() == rare.size(), "all rare/epic artefacts must remain reachable in safes");
+        check(counts.containsKey("sc2019_11008") && counts.containsKey("sc2019_11303"),
+                "imported epic artefacts are reachable in safes");
         check(counts.get("vivert") > counts.get("night_star"), "cheaper rare must appear more often");
         check(counts.get("night_star") > counts.get("kristal"), "epic must be rarer than expensive rare");
         check(counts.get("kristal") * 20 < total, "epic must occupy less than 5% of safe artefact rolls");

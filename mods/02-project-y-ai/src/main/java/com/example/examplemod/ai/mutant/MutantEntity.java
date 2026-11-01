@@ -61,6 +61,9 @@ public final class MutantEntity extends Monster {
     private boolean speedInitialized;
     private java.util.UUID alertedTarget;
     private LivingEntity rememberedThreat;
+    /** Prey only: the danger the herd is currently running from (never a combat target). */
+    private LivingEntity fleeThreat;
+    private int fleeTicks;
     private int threatMemoryTicks;
     private Vec3 lastThreatPosition;
     private boolean threatVisible;
@@ -84,6 +87,9 @@ public final class MutantEntity extends Monster {
     @Override protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new MutantCombatGoal(this));
+        // Prey never fights first, so flight owns the same slot: the two goals are
+        // mutually exclusive (a target means the combat goal already decided).
+        goalSelector.addGoal(1, new MutantFleeGoal(this));
         goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, .8) {
             { setInterval(10); }
             @Override public boolean canUse() {
@@ -105,7 +111,10 @@ public final class MutantEntity extends Monster {
         // goals used to clear communicated targets when their own range/LOS expired.
     }
     @Override public void aiStep() {
-        if (!level().isClientSide && isAlive() && !isNoAi()) tickThreat();
+        if (!level().isClientSide && isAlive() && !isNoAi()) {
+            tickThreat();
+            if (MutantCombatRules.prey(MutantContent.kind(getType()).id())) tickFear();
+        }
         super.aiStep();
         if (level().isClientSide || !isAlive() || isNoAi()) return;
         // Saved entities retain their old base attributes. Apply the species balance
@@ -288,6 +297,55 @@ public final class MutantEntity extends Monster {
     }
     Vec3 pursuitPosition() {
         return lastThreatPosition == null ? position() : lastThreatPosition;
+    }
+    /**
+     * Prey answer is flight, not a fight: {@code EncounterRules} bars them from
+     * attacking a player, so perception alone never gives them a target and a herd
+     * used to stand still while a stalker walked right up to it. A visible danger
+     * therefore starts a panic, and the herd breaks together.
+     */
+    private void tickFear() {
+        if (fleeTicks > 0) fleeTicks--;
+        // A prey that already has a target is defending itself; combat owns that.
+        if (getTarget() != null) {
+            fleeThreat = null;
+            fleeTicks = 0;
+            return;
+        }
+        if (fleeThreat != null && (!fleeThreat.isAlive() || fleeThreat.level() != level()
+                || MutantCombatRules.panicEnds(distanceToSqr(fleeThreat), CombatPerception.visible(this, fleeThreat)))) {
+            fleeThreat = null;
+            fleeTicks = 0;
+        }
+        if (fleeTicks > 0) return;
+        if (Math.floorMod(tickCount + getId(), 4) != 0) return;
+        LivingEntity danger = CombatPerception.nearby(this, MutantCombatRules.FEAR_RANGE,
+                other -> other != this && com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(other, this));
+        if (danger != null) panicFrom(danger);
+    }
+    /** Starts a herd panic; nearby kin break with the stampede they can see. */
+    void panicFrom(LivingEntity danger) {
+        if (danger == null || danger == this || !danger.isAlive()) return;
+        boolean fresh = fleeTicks == 0 || fleeThreat != danger;
+        startFlee(danger);
+        if (!fresh) return;
+        playSound(MutantContent.sound(getType(), "idle"), 1.1F, 1.25F);
+        for (MutantEntity kin : nearbyKin(MutantCombatRules.PANIC_RADIUS)) {
+            // A stampede travels by sight: cover or a hill keeps a herd calm.
+            if (kin == this || !CombatPerception.visible(kin, danger) && !CombatPerception.visible(kin, this)) continue;
+            kin.startFlee(danger);
+        }
+    }
+    private void startFlee(LivingEntity danger) {
+        fleeThreat = danger;
+        fleeTicks = MutantCombatRules.FEAR_TICKS;
+    }
+    /** Prey running from a threat; the raid adapter must not walk or re-gaze the body. */
+    public boolean isFleeing() {
+        return fleeTicks > 0 && fleeThreat != null && getTarget() == null;
+    }
+    LivingEntity fleeThreat() {
+        return isFleeing() ? fleeThreat : null;
     }
     public boolean isRunning() { return entityData.get(DATA_RUNNING); }
     void setRunning(boolean running) { entityData.set(DATA_RUNNING, running); }

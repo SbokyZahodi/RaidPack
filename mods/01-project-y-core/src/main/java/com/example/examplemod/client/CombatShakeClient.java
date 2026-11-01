@@ -37,7 +37,6 @@ public final class CombatShakeClient {
         pitch = CombatImpact.addPunch(pitch, punch.pitch());
         roll = CombatImpact.addPunch(roll, punch.roll());
         fov = CombatImpact.addPunch(fov, punch.trauma());
-        CombatOverlay.addHit(punch.trauma());
     }
 
     public static void reset() {
@@ -57,10 +56,11 @@ public final class CombatShakeClient {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || mc.isPaused()) {
+        if (mc.level == null || mc.player == null) {
             reset();
             return;
         }
+        if (mc.isPaused()) return;
         prevYaw = yaw;
         prevPitch = pitch;
         prevRoll = roll;

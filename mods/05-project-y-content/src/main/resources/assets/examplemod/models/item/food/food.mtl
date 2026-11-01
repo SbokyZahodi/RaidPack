@@ -1,6 +1,42 @@
+newmtl alu
+Kd 1 1 1
+map_Kd examplemod:models/food/alu
+
+newmtl bar_core
+Kd 1 1 1
+map_Kd examplemod:models/food/bar_core
+
+newmtl bar_wrap
+Kd 1 1 1
+map_Kd examplemod:models/food/bar_wrap
+
+newmtl buckwheat
+Kd 1 1 1
+map_Kd examplemod:models/food/buckwheat
+
 newmtl casing
 Kd 1 1 1
 map_Kd examplemod:models/food/casing
+
+newmtl choco
+Kd 1 1 1
+map_Kd examplemod:models/food/choco
+
+newmtl choco_break
+Kd 1 1 1
+map_Kd examplemod:models/food/choco_break
+
+newmtl choco_wrap
+Kd 1 1 1
+map_Kd examplemod:models/food/choco_wrap
+
+newmtl corn_kernel
+Kd 1 1 1
+map_Kd examplemod:models/food/corn_kernel
+
+newmtl corn_label
+Kd 1 1 1
+map_Kd examplemod:models/food/corn_label
 
 newmtl crumb
 Kd 1 1 1
@@ -14,9 +50,49 @@ newmtl dark
 Kd 1 1 1
 map_Kd examplemod:models/food/dark
 
+newmtl deck
+Kd 1 1 1
+map_Kd examplemod:models/food/deck
+
+newmtl enamel
+Kd 1 1 1
+map_Kd examplemod:models/food/enamel
+
 newmtl energy_label
 Kd 1 1 1
 map_Kd examplemod:models/food/energy_label
+
+newmtl galette
+Kd 1 1 1
+map_Kd examplemod:models/food/galette
+
+newmtl irp_band
+Kd 1 1 1
+map_Kd examplemod:models/food/irp_band
+
+newmtl irp_card
+Kd 1 1 1
+map_Kd examplemod:models/food/irp_card
+
+newmtl irp_end
+Kd 1 1 1
+map_Kd examplemod:models/food/irp_end
+
+newmtl irp_end_b
+Kd 1 1 1
+map_Kd examplemod:models/food/irp_end_b
+
+newmtl irp_label
+Kd 1 1 1
+map_Kd examplemod:models/food/irp_label
+
+newmtl irp_liner
+Kd 1 1 1
+map_Kd examplemod:models/food/irp_liner
+
+newmtl irp_tape
+Kd 1 1 1
+map_Kd examplemod:models/food/irp_tape
 
 newmtl meat
 Kd 1 1 1
@@ -25,6 +101,10 @@ map_Kd examplemod:models/food/meat
 newmtl metal
 Kd 1 1 1
 map_Kd examplemod:models/food/metal
+
+newmtl mushroom
+Kd 1 1 1
+map_Kd examplemod:models/food/mushroom
 
 newmtl salami
 Kd 1 1 1
@@ -37,3 +117,19 @@ map_Kd examplemod:models/food/score
 newmtl stew_label
 Kd 1 1 1
 map_Kd examplemod:models/food/stew_label
+
+newmtl stew_meat
+Kd 1 1 1
+map_Kd examplemod:models/food/stew_meat
+
+newmtl tea
+Kd 1 1 1
+map_Kd examplemod:models/food/tea
+
+newmtl tinplate
+Kd 1 1 1
+map_Kd examplemod:models/food/tinplate
+
+newmtl twine
+Kd 1 1 1
+map_Kd examplemod:models/food/twine

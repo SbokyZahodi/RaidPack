@@ -9,6 +9,7 @@ import com.example.examplemod.discovery.RaidIntelRules;
 import com.example.examplemod.medical.CaffeineTabletsItem;
 import com.example.examplemod.medical.MedicalBalance;
 import com.example.examplemod.medical.MedicalItem;
+import com.example.examplemod.trade.ProjectYFenceCatalog;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.IAttachment;
@@ -56,7 +57,24 @@ public final class GlassHoverCard {
     private static final int PROTECTION_PAD = 9;
     private static final int PROTECTION_ICON_SIZE = 14;
     private static final int PROTECTION_VALUE_SIZE = 11;
-    public record Row(String label, String value, int valueColor) {
+    /** Row icon markers: 0 = text only, 1 = suit upgrade chevron. */
+    private static final int ROW_ICON_NONE = 0;
+    private static final int ROW_ICON_UPGRADE = 1;
+    private static final int ROW_ICON_SIZE = 10;
+    private static final int ROW_ICON_GAP = 4;
+    /**
+     * One "label — value" row. {@code icon} is {@link #ROW_ICON_NONE} for plain
+     * text, or {@link #ROW_ICON_UPGRADE} to lead the label with the STALKER
+     * upgrade chevron.
+     */
+    public record Row(String label, String value, int valueColor, int icon) {
+        public Row(String label, String value, int valueColor) {
+            this(label, value, valueColor, ROW_ICON_NONE);
+        }
+
+        public static Row upgrade(String label, String value, int valueColor) {
+            return new Row(label, value, valueColor, ROW_ICON_UPGRADE);
+        }
     }
 
     /** Suit reduction; contamination rows also show their gameplay protection level. */
@@ -133,6 +151,28 @@ public final class GlassHoverCard {
             return;
         }
         ArmorProfile armor = ArmorProfile.get(ArmorStats.suitIdOf(stack));
+        var unique = com.example.examplemod.compat.tacz.UniqueWeapons.of(stack);
+        if (unique != null) {
+            rows.add(new Row("Серия", "Уникальное оружие", AMBER));
+            rows.add(new Row("Ранг", Component.translatable(unique.rank().titleKey()).getString(), AMBER));
+            rows.add(new Row("Обвесы", "Несъёмная комплектация", COLOR_MUTED));
+        }
+        String module = com.example.examplemod.armor.ArmorModifications.module(stack);
+        if (!module.isEmpty()) {
+            rows.add(Row.upgrade("Модификация",
+                    com.example.examplemod.armor.ArmorModifications.title(module), AMBER));
+            rows.add(new Row("Свойство", com.example.examplemod.armor.ArmorModifications.description(module), EFFECT_GREEN));
+        }
+        if (stack.getItem() instanceof com.example.examplemod.content.MutagenContent.MutagenItem mutagen) {
+            rows.add(new Row("Эффект", mutagen.protection() ? "−15% входящего урона" : "+15% скорости", EFFECT_GREEN));
+            rows.add(new Row("Действует", "До конца текущего рейда", AMBER));
+            rows.add(new Row("Применение", "В рейде · заменяет другой мутаген", COLOR_MUTED));
+        }
+        if (stack.getItem() instanceof com.example.examplemod.content.ModificationKitContent.KitItem) {
+            // The kit explains itself through the description; only where it is
+            // opened stays a row, so the card does not read as a spec sheet.
+            rows.add(new Row("Использование", "Мастерская убежища", AMBER));
+        }
         if (armor != null) {
             rows.add(row("ui.examplemod.hover.class",
                     Component.translatable(armor.suitClass().titleKey()).getString(), COLOR_TEXT));
@@ -173,6 +213,12 @@ public final class GlassHoverCard {
             addMedicalEffects(medical, rows);
             rows.add(row("ui.examplemod.hover.use_duration",
                     seconds(trimNumber(medical.getUseDuration(stack) / 20.0F)).getString(), COLOR_MUTED));
+        }
+        // Sale value needs no client state: the same static catalog prices the
+        // fence payout, so the card always matches what the fence would pay.
+        int saleValue = ProjectYFenceCatalog.priceFor(stack);
+        if (saleValue > 0) {
+            rows.add(row("ui.examplemod.hover.sale", roubles(saleValue), GlassTheme.GOLD));
         }
     }
 
@@ -237,6 +283,8 @@ public final class GlassHoverCard {
     }
 
     private static String descriptionOf(ItemStack stack, String category) {
+        var unique = com.example.examplemod.compat.tacz.UniqueWeapons.of(stack);
+        if (unique != null) return unique.description();
         if (category.equals("attachment")) {
             return AttachmentHoverStats.descriptionOf(stack);
         }
@@ -285,25 +333,30 @@ public final class GlassHoverCard {
         int width = Math.min(CARD_WIDTH, availableWidth);
         int textLeft = PAD_X;
         int textRight = width - PAD_X;
-        int headerLeft = content.icon().isEmpty() ? textLeft : textLeft + ICON_SIZE + 10;
+        boolean suit = !content.icon().isEmpty() && ArmorStats.get(ArmorStats.suitIdOf(content.icon())) != null;
+        int iconSize = suit ? 52 : ICON_SIZE;
+        int headerLeft = content.icon().isEmpty() ? textLeft : textLeft + iconSize + 10;
         int headerWidth = textRight - headerLeft;
         List<String> titleLines = wrapText(font, content.title(), headerWidth, TITLE_SIZE);
-        List<String> categoryLines = wrapText(font, content.category().toUpperCase(Locale.ROOT),
+        List<String> categoryLines = wrapText(font, suit ? "" : content.category().toUpperCase(Locale.ROOT),
                 headerWidth, 7);
         List<String> descriptionLines = wrapText(font, content.description(), headerWidth, TEXT_SIZE);
-        int headerHeight = Math.max(content.icon().isEmpty() ? 0 : ICON_SIZE,
+        int headerHeight = Math.max(content.icon().isEmpty() ? 0 : iconSize,
                 titleLines.size() * 13 + categoryLines.size() * 11
                         + (descriptionLines.isEmpty() ? 0 : 6 + descriptionLines.size() * LINE_HEIGHT));
         int innerWidth = textRight - textLeft;
         int labelWidth = 64;
         for (Row row : content.rows()) {
-            labelWidth = Math.max(labelWidth, textWidth(font, row.label(), TEXT_SIZE));
+            labelWidth = Math.max(labelWidth, textWidth(font, row.label(), TEXT_SIZE)
+                    + (row.icon() == ROW_ICON_NONE ? 0 : ROW_ICON_SIZE + ROW_ICON_GAP));
         }
         labelWidth = Math.min(labelWidth, innerWidth / 2);
         int valueMax = innerWidth - labelWidth - 14;
         List<WrappedRow> rows = new ArrayList<>();
         for (Row row : content.rows()) {
-            List<String> labels = wrapText(font, row.label(), labelWidth, TEXT_SIZE);
+            int labelMax = Math.max(18, labelWidth
+                    - (row.icon() == ROW_ICON_NONE ? 0 : ROW_ICON_SIZE + ROW_ICON_GAP));
+            List<String> labels = wrapText(font, row.label(), labelMax, TEXT_SIZE);
             List<String> values = wrapText(font, row.value(), valueMax, TEXT_SIZE);
             rows.add(new WrappedRow(row, labels, values,
                     Math.max(1, Math.max(labels.size(), values.size())) * LINE_HEIGHT + 6));
@@ -344,14 +397,19 @@ public final class GlassHoverCard {
             GlassTheme.fillRoundRect(modern, -1, -1, width + 1, height + 1, COLOR_BORDER, 7.0F);
             GlassTheme.fillRoundRect(modern, 0, 0, width, height, COLOR_BODY, 6.0F);
             if (!content.icon().isEmpty()) {
-                GlassTheme.fillRoundRect(modern, textLeft, PAD_Y, textLeft + ICON_SIZE,
-                        PAD_Y + ICON_SIZE, 0x75445154, 4.0F);
-                GlassTheme.fillRoundRect(modern, textLeft + 1, PAD_Y + 1, textLeft + ICON_SIZE - 1,
-                        PAD_Y + ICON_SIZE - 1, 0xD21B2528, 3.0F);
+                GlassTheme.fillRoundRect(modern, textLeft, PAD_Y, textLeft + iconSize,
+                        PAD_Y + iconSize, 0x75445154, 4.0F);
+                GlassTheme.fillRoundRect(modern, textLeft + 1, PAD_Y + 1, textLeft + iconSize - 1,
+                        PAD_Y + iconSize - 1, 0xD21B2528, 3.0F);
                 GlassItemIcons.renderModel(graphics, font, content.icon(),
-                        textLeft + ICON_SIZE / 2, PAD_Y + ICON_SIZE / 2, ICON_SIZE - 6, ICON_SIZE - 6);
+                        textLeft + iconSize / 2, PAD_Y + iconSize / 2, iconSize - 6, iconSize - 6);
+                if (ArmorUpgradeIcon.hasModule(content.icon())) {
+                    // STALKER mark: the upgraded suit keeps a chevron on its icon.
+                    ArmorUpgradeIcon.drawBadge(graphics, textLeft + iconSize, PAD_Y + 1, 11);
+                }
             }
-            int y = drawLines(graphics, font, titleLines, headerLeft, PAD_Y,
+            int titleTop = suit ? PAD_Y + Math.max(0, (iconSize - titleLines.size() * 13) / 2) : PAD_Y;
+            int y = drawLines(graphics, font, titleLines, headerLeft, titleTop,
                     COLOR_TEXT, TITLE_SIZE, 13);
             y = drawLines(graphics, font, categoryLines, headerLeft, y, accent, 7, 11);
             if (!descriptionLines.isEmpty()) {
@@ -363,7 +421,12 @@ public final class GlassHoverCard {
                 y += 13;
             }
             for (WrappedRow row : rows) {
-                drawLines(graphics, font, row.labels(), textLeft, y,
+                int labelLeft = textLeft;
+                if (row.row().icon() != ROW_ICON_NONE) {
+                    drawRowIcon(graphics, row.row().icon(), textLeft, y);
+                    labelLeft += ROW_ICON_SIZE + ROW_ICON_GAP;
+                }
+                drawLines(graphics, font, row.labels(), labelLeft, y,
                         COLOR_MUTED, TEXT_SIZE, LINE_HEIGHT);
                 int valueY = y;
                 for (String line : row.values()) {
@@ -472,7 +535,10 @@ public final class GlassHoverCard {
     }
 
     private static List<Protection> armorProtections(ItemStack stack) {
-        ArmorStats stats = ArmorStats.get(ArmorStats.suitIdOf(stack));
+        // Show the numbers the suit actually has with its module fitted, not the bare table.
+        ArmorStats stats = com.example.examplemod.armor.ArmorModifications.adjusted(
+                com.example.examplemod.armor.ArmorModifications.module(stack),
+                ArmorStats.get(ArmorStats.suitIdOf(stack)));
         if (stats == null) {
             return List.of();
         }
@@ -563,6 +629,14 @@ public final class GlassHoverCard {
 
     private static int textWidth(Font font, String text, int size) {
         return Math.round(font.width(text) * (size / 9.0F));
+    }
+
+    /** Leading mark for a row; only the suit upgrade chevron exists for now. */
+    private static void drawRowIcon(GuiGraphics graphics, int icon, int x, int y) {
+        if (icon == ROW_ICON_UPGRADE) {
+            // Center the 10 px glyph on the 8 px label line.
+            ArmorUpgradeIcon.draw(graphics, x, y + 1, ROW_ICON_SIZE, AMBER);
+        }
     }
 
     private static void drawText(GuiGraphics graphics, Font font, String text, int x, int y,

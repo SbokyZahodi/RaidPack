@@ -2,6 +2,8 @@ package com.example.examplemod.ai.compat.tacznpcs;
 
 import com.example.examplemod.ai.awareness.CombatPerception;
 import com.example.examplemod.ai.awareness.ThreatSelectionRules;
+import com.example.examplemod.ai.awareness.ThreatMemory;
+import com.example.examplemod.ai.awareness.ThreatPosition;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -11,10 +13,14 @@ import java.util.EnumSet;
 
 /** One owner for operator target memory, point-blank perception and shared alarms. */
 final class NpcThreatGoal extends Goal {
-    private static final int MEMORY_TICKS = 200;
     private final AutoGunOperator npc;
     private LivingEntity remembered;
-    private int memory;
+    private final ThreatMemory memory = new ThreatMemory();
+    private final ThreatPosition position = new ThreatPosition();
+
+    ThreatPosition.Point knownPosition(LivingEntity target) {
+        return position.known(target);
+    }
 
     NpcThreatGoal(AutoGunOperator npc) {
         this.npc = npc;
@@ -36,22 +42,35 @@ final class NpcThreatGoal extends Goal {
         LivingEntity current = valid(npc.getTarget()) ? npc.getTarget() : remembered;
         if (!ThreatSelectionRules.replace(CombatPerception.contact(npc, current, valid(current)),
                 CombatPerception.contact(npc, threat, valid(threat)), current == threat, signal)) return;
+        memory.notice(signal, remembered == threat);
         remembered = threat;
-        memory = MEMORY_TICKS;
+        position.select(threat);
+        if (CombatPerception.visible(npc, threat)) {
+            position.observe(threat, threat.getX(), threat.getY(), threat.getZ());
+        }
         npc.setTarget(threat);
+    }
+
+    void hear(LivingEntity threat, net.minecraft.world.phys.Vec3 noise) {
+        if (remembered == threat && !CombatPerception.visible(npc, threat)) {
+            position.observe(threat, noise.x, noise.y, noise.z);
+            memory.notice(ThreatSelectionRules.Signal.GUNSHOT, true);
+        }
     }
 
     @Override public void tick() {
         LivingEntity current = npc.getTarget();
         if (current != remembered && valid(current)) {
             remembered = current; // Simulation combat and weapon goals may supply a target.
-            memory = MEMORY_TICKS;
+            memory.notice(ThreatSelectionRules.Signal.SIGHT, false);
+            position.select(current);
         }
-        if (!valid(remembered)) { remembered = null; memory = 0; }
+        if (!valid(remembered)) { remembered = null; memory.clear(); }
         boolean visible = remembered != null && CombatPerception.visible(npc, remembered);
+        if (visible) position.observe(remembered, remembered.getX(), remembered.getY(), remembered.getZ());
         if (remembered != null) {
-            memory = visible ? MEMORY_TICKS : Math.max(0, memory - 1);
-            if (memory == 0) remembered = null;
+            memory.tick(visible);
+            if (!memory.active()) remembered = null;
         }
         if (Math.floorMod(npc.tickCount + npc.getId(), 4) == 0) {
             double range = remembered != null && visible ? ThreatSelectionRules.CLOSE_RANGE
@@ -60,7 +79,8 @@ final class NpcThreatGoal extends Goal {
             if (nearest != null) notice(nearest, ThreatSelectionRules.Signal.SIGHT);
         }
         if (npc.getTarget() != remembered) npc.setTarget(remembered);
+        position.select(remembered);
     }
 
-    @Override public void stop() { remembered = null; memory = 0; npc.setTarget(null); }
+    @Override public void stop() { remembered = null; memory.clear(); position.clear(); npc.setTarget(null); }
 }

@@ -3,19 +3,28 @@ package com.example.examplemod.content.food;
 /**
  * Deterministic, tick-based choreography shared by both camera views.
  *
- * <p>The four use recordings are single continuous takes, so the action is cut
+ * <p>The base use recordings are single continuous takes, so the action is cut
  * into the moments the recording actually contains: wrapper, first bite, chew,
  * second bite, lower. Times below are seconds from the start of use and match
  * the runtime OGG files in {@code sounds/food}. The spoon and the drink can use
  * the same markers, which keeps contact geometry, bite models and audio on one
- * clock.</p>
+ * clock. Prepared bowls retain the calibrated spoon contacts; tea uses just the
+ * two swallow windows without the can-opening phase.</p>
  *
  * <p>Motion is authored as keys with Catmull-Rom tangents. A key marked as a
  * stop has zero tangents on both sides, which is used only for real contacts
  * (mouth, lid hold, end of use); free segments keep their incoming speed.</p>
  */
 public final class FoodUseMotion {
-    public enum Kind { BREAD, SAUSAGE, STEW, ENERGY }
+    public enum Kind {
+        BREAD, SAUSAGE, STEW, ENERGY, PORRIDGE, TEA,
+        /** Sweet corn in the same tin as the stew: lid, spoon and can choreography are shared. */
+        CORN,
+        /** Chocolate bar and protein bar eat down from the top on the bread/sausage rhythm. */
+        CHOCOLATE, PROTEIN,
+        /** Field ration carton: tear the top, then take out two galettes. */
+        IRP
+    }
     public static final float SCALE = .75F;
     public static final float RETURN_TICKS = 6, EQUIP_TICKS = 8;
 
@@ -288,6 +297,77 @@ public final class FoodUseMotion {
             new ScalarKey(1.55F, 1, true),
             new ScalarKey(10.0F, 1, true));
 
+    // Open mess tin: no lid phase. The spoon contacts use the established
+    // utensil geometry, while the heavier serving stays at chest height.
+    private static final Track PORRIDGE_ITEM = new Track(
+            stop(0, .43F, -.49F, -.78F, 5, -15, -12),
+            key(.25F, .33F, -.47F, -.63F, 3, -20, -9),
+            stop(.55F, .23F, -.42F, -.49F, 5, -22, -8),
+            key(1.4F, .23F, -.423F, -.492F, 5, -22, -8),
+            key(2.7F, .23F, -.42F, -.49F, 5, -22, -8),
+            stop(3.9F, .23F, -.42F, -.49F, 5, -22, -8),
+            key(4.2F, .31F, -.52F, -.60F, 8, -20, -10),
+            stop(4.5F, .40F, -.67F, -.72F, 5, -16, -12));
+
+    private static Key teaContact(float time, float pitch) {
+        Pose angle = new Pose(0, 0, 0, pitch, -8, -2);
+        Pose rim = angle.anchor(0, .17F, .125F);
+        return new Key(time, angle.offset(MOUTH_X-rim.x(), MOUTH_Y-rim.y(), MOUTH_Z-rim.z()), true);
+    }
+    private static final Track TEA_ITEM = new Track(
+            stop(0, .43F, -.49F, -.78F, 5, -15, -12),
+            key(.30F, .34F, -.43F, -.63F, 3, -18, -10),
+            key(.85F, .20F, -.30F, -.46F, 20, -14, -6),
+            key(1.20F, .12F, -.19F, -.36F, 42, -10, -3),
+            teaContact(1.40F, 55), teaContact(1.64F, 58),
+            key(1.95F, .16F, -.27F, -.42F, 28, -12, -5),
+            key(2.35F, .15F, -.26F, -.41F, 30, -12, -5),
+            teaContact(2.80F, 55), teaContact(3.04F, 60),
+            key(3.30F, .18F, -.29F, -.44F, 28, -14, -7),
+            key(3.60F, .31F, -.52F, -.62F, 10, -18, -10),
+            stop(3.80F, .40F, -.67F, -.72F, 5, -16, -12));
+
+    /** Ration carton: grip the tear band, break it free and fold it back. */
+    private static final Scalar OPEN_IRP = new Scalar(
+            new ScalarKey(0.00F, 0, true),
+            new ScalarKey(0.45F, 0, true),
+            new ScalarKey(0.55F, .18F, true),
+            new ScalarKey(1.05F, 1, true),
+            new ScalarKey(10.0F, 1, true));
+
+    // The box is held by its far bottom corner, so the open top rim rises to the
+    // mouth while the box itself stays in front of the camera (z stays < -.29).
+    private static final Track IRP_SOLO_ITEM = new Track(
+            stop(0.00F, .43F, -.49F, -.78F, 5, -15, -12),
+            key (0.20F, .40F, -.53F, -.76F, 4, -17, -12),
+            key (0.55F, .35F, -.46F, -.66F, 14, -16, -11),
+            stop(0.72F, .31F, -.40F, -.58F, 22, -15, -10),
+            stop(1.05F, .26F, -.32F, -.48F, 30, -13, -10),
+            key (1.30F, .19F, -.24F, -.40F, 36, -11, -10),
+            stop(1.60F, .077F, -.150F, -.292F, 40, -10, -10),
+            stop(1.66F, .079F, -.147F, -.289F, 41, -10, -10),
+            key (1.80F, .12F, -.19F, -.36F, 38, -11, -10),
+            key (2.02F, .15F, -.22F, -.36F, 35, -12, -10),
+            key (2.08F, .13F, -.19F, -.34F, 38, -11, -10),
+            stop(2.18F, .077F, -.150F, -.292F, 40, -10, -10),
+            stop(2.24F, .079F, -.147F, -.289F, 41, -10, -10),
+            key (2.45F, .13F, -.21F, -.37F, 34, -13, -10),
+            key (2.90F, .18F, -.32F, -.50F, 22, -15, -11),
+            key (3.10F, .25F, -.45F, -.60F, 14, -16, -12),
+            stop(3.60F, .40F, -.72F, -.73F, 6, -18, -12));
+
+    // The supporting hand works over the opening while the heavier box stays at chest height.
+    private static final Track IRP_ITEM = new Track(
+            stop(0, .43F, -.49F, -.78F, 5, -15, -12),
+            key(.35F, .34F, -.46F, -.65F, 8, -17, -10),
+            key(.72F, .27F, -.40F, -.55F, 12, -14, -8),
+            key(1.05F, .25F, -.39F, -.53F, 10, -12, -7),
+            key(2.10F, .25F, -.40F, -.53F, 9, -12, -7),
+            key(3.20F, .26F, -.41F, -.54F, 10, -13, -8),
+            key(4.20F, .25F, -.40F, -.53F, 9, -12, -7),
+            key(5.05F, .29F, -.46F, -.58F, 8, -15, -9),
+            stop(5.50F, .40F, -.72F, -.73F, 6, -18, -12));
+
     private static final Scalar OPEN_ENERGY = new Scalar(
             new ScalarKey(0.00F, 0, true),
             new ScalarKey(0.58F, 0, true),
@@ -316,25 +396,32 @@ public final class FoodUseMotion {
 
     public static Scene scene(Kind food, float elapsed, float duration, boolean right, boolean support,
                               float retainedOpening) {
+        return scene(food, elapsed, duration, right, support, retainedOpening, 0);
+    }
+
+    public static Scene scene(Kind food, float elapsed, float duration, boolean right, boolean support,
+                              float retainedOpening, int retainedBites) {
         float end = Math.max(0, duration)/20F;
         float time = Math.min(Math.max(0, elapsed)/20F, end);
         Scene authored = switch (food) {
-            case BREAD -> bread(time);
-            case SAUSAGE -> sausage(time);
-            case STEW -> stew(time, support, retainedOpening);
+            case BREAD -> bar(Kind.BREAD, BREAD_ITEM, time);
+            case SAUSAGE -> bar(Kind.SAUSAGE, SAUSAGE_ITEM, time);
+            case CHOCOLATE -> bar(Kind.CHOCOLATE, BREAD_ITEM, time);
+            case PROTEIN -> bar(Kind.PROTEIN, SAUSAGE_ITEM, time);
+            case STEW -> stew(Kind.STEW, time, support, retainedOpening);
+            case CORN -> stew(Kind.CORN, time, support, retainedOpening);
+            case IRP -> packet(time, support, retainedOpening, retainedBites);
             case ENERGY -> energy(time, support, retainedOpening);
+            case PORRIDGE -> porridge(time, support);
+            case TEA -> new Scene(TEA_ITEM.at(time), idle(true).helper, idle(true).spoon, 0, 0, 0, 0, false);
         };
         return right ? authored : authored.mirror();
     }
 
-    private static Scene bread(float time) {
+    /** A bar eaten down from its top end: only the bite count tells the kinds apart. */
+    private static Scene bar(Kind kind, Track track, float time) {
         Scene rest = idle(true);
-        return new Scene(BREAD_ITEM.at(time), rest.helper, rest.spoon, 0, 0, 0, bites(Kind.BREAD, time), false);
-    }
-
-    private static Scene sausage(float time) {
-        Scene rest = idle(true);
-        return new Scene(SAUSAGE_ITEM.at(time), rest.helper, rest.spoon, 0, 0, 0, bites(Kind.SAUSAGE, time), false);
+        return new Scene(track.at(time), rest.helper, rest.spoon, 0, 0, 0, bites(kind, time), false);
     }
 
     private static Scene energy(float time, boolean support, float retainedOpening) {
@@ -354,7 +441,64 @@ public final class FoodUseMotion {
         return new Scene(item, helper, park, clamp(open), clamp(help), 0, 0, false);
     }
 
-    private static Scene stew(float time, boolean support, float retainedOpening) {
+    /** One hand holds the carton; the other tears the band and takes each galette. */
+    private static Scene packet(float time, boolean support, float retainedOpening, int retainedBites) {
+        float soloTime = time < 2.05F ? time * (1.60F/2.05F)
+                : time < 3.90F ? 1.60F + (time-2.05F) * (.58F/1.85F)
+                : 2.18F + (time-3.90F) * (1.42F/1.60F);
+        Pose item = (support ? IRP_ITEM : IRP_SOLO_ITEM).at(support ? time : soloTime);
+        float open = clamp(Math.max(retainedOpening, OPEN_IRP.at(time)));
+        Pose park = idle(true).helper;
+        Pose helper = park, galette = park;
+        float help = 0, held = 0;
+        int removed = support ? (time >= 3.10F ? 2 : time >= 1.40F ? 1 : 0) : bites(Kind.IRP, time);
+        if (support) {
+            Pose first = galetteInBox(item, -.089F, -.006F);
+            Pose second = galetteInBox(item, .093F, .010F);
+            Pose mouth = new Pose(MOUTH_X, MOUTH_Y, MOUTH_Z-.061F*SCALE, 0, 0, 0);
+            Pose firstGrip = galetteWrist(first), secondGrip = galetteWrist(second);
+            float reach = smooth((time-.44F)/.12F);
+            Pose opener = retainedOpening < .85F ? openingContact(item, Kind.IRP, open) : park;
+            if (time < 1.06F) {
+                help = retainedOpening < .85F ? reach : 0;
+                helper = mix(park, opener, help);
+            } else if (time < 1.40F) {
+                float transfer = smooth((time-1.06F)/.34F);
+                helper = mix(opener, firstGrip, transfer);
+                help = retainedOpening < .85F ? 1 : transfer;
+            } else if (time < 2.10F) {
+                galette = mix(first, mouth, smooth((time-1.40F)/.65F));
+                helper = galetteWrist(galette);
+                held = retainedBites < 1 ? 1 : 0;
+                help = 1;
+            } else if (time < 3.10F) {
+                helper = mix(galetteWrist(mouth), secondGrip, smooth((time-2.10F)/1.0F));
+                help = 1;
+            } else if (time < 3.95F) {
+                galette = mix(second, mouth, smooth((time-3.10F)/.80F));
+                helper = galetteWrist(galette);
+                held = retainedBites < 2 ? 1 : 0;
+                help = 1;
+            } else {
+                float withdraw = smooth((time-3.95F)/.50F);
+                helper = mix(galetteWrist(mouth), park, withdraw);
+                help = 1-withdraw;
+            }
+        }
+        return new Scene(item, helper, galette, open, clamp(help), held, removed, false);
+    }
+
+    private static Pose galetteInBox(Pose box, float x, float z) {
+        Pose centre = box.anchor(x, .0924F, z);
+        return new Pose(centre.x(), centre.y(), centre.z(), box.pitch(), box.yaw(), box.roll());
+    }
+
+    private static Pose galetteWrist(Pose galette) {
+        Pose grip = galette.anchor(0, -.025F, .035F);
+        return new Pose(grip.x(), grip.y(), grip.z(), -18, 0, -28);
+    }
+
+    private static Scene stew(Kind kind, float time, boolean support, float retainedOpening) {
         Pose item = (support ? STEW_ITEM : STEW_SOLO_ITEM).at(time);
         float open = Math.max(clamp(retainedOpening), OPEN_STEW.at(time));
         Pose park = idle(true).helper;
@@ -367,10 +511,10 @@ public final class FoodUseMotion {
             if (!reopened) {
                 if (time < 1.55F) {
                     float reach = smooth((time-.48F)/.16F);
-                    helper = mix(park, openingContact(item, Kind.STEW, open), reach);
+                    helper = mix(park, openingContact(item, kind, open), reach);
                     help = reach;
                 } else if (time < 1.72F) {
-                    Pose released = openingContact(STEW_ITEM.at(1.55F), Kind.STEW, 1);
+                    Pose released = openingContact(STEW_ITEM.at(1.55F), kind, 1);
                     float transfer = smooth((time-1.55F)/.17F);
                     helper = mix(released, grip, transfer);
                     help = 1;
@@ -397,7 +541,7 @@ public final class FoodUseMotion {
             }
         }
         return new Scene(item, helper, spoon, clamp(open), clamp(help), clamp(utensil),
-                bites(Kind.STEW, time), full);
+                bites(kind, time), full);
     }
 
     private static Pose spoonWrist(Pose spoon) {
@@ -408,12 +552,35 @@ public final class FoodUseMotion {
         return new Pose(grip.x(), grip.y(), grip.z(), -12-10*lift, 0, -28-12*lift);
     }
 
+    private static Scene porridge(float time, boolean support) {
+        Pose park = idle(true).helper;
+        Pose item = PORRIDGE_ITEM.at(time);
+        // Reuse the spoon's calibrated mouth contacts at .95, 1.95 and 3.45s.
+        float help = window(time, .20F, .55F, 3.90F, 4.30F);
+        Pose spoon = mix(park, STEW_SPOON.at(time+1.25F), help);
+        Pose helper = spoonWrist(spoon);
+        if (!support) {
+            // With an occupied hand, bring the near rim to the mouth instead.
+            Pose solo = STEW_SOLO_ITEM.at(time+1.25F);
+            float raise = smooth(time/.55F)*(1-smooth((time-3.9F)/.6F));
+            item = mix(item, solo, raise);
+        }
+        return new Scene(item, helper, spoon, 0, support ? help : 0,
+                support ? help : 0, 0, spoonFull(time+1.25F));
+    }
+
+    /** The stew and the canned corn share one tin, so they share the lid hinge and peel. */
+    private static boolean tinned(Kind food) {
+        return food == Kind.STEW || food == Kind.CORN;
+    }
+
     public static Pose openingContact(Pose item, Kind food, float open) {
         // Lid meshes use these same local hinges and rotations in FoodFirstPersonAnimator.
-        double angle = Math.toRadians(food == Kind.STEW ? -112*open : 38*open);
-        float y = food == Kind.STEW ? .145F : .212F;
-        float z = food == Kind.STEW ? -.132F : -.012F;
-        float edge = food == Kind.STEW ? .24F : -.038F;
+        boolean torn = food == Kind.IRP;
+        double angle = Math.toRadians(torn ? -150*open : tinned(food) ? -112*open : 38*open);
+        float y = torn ? .124F : tinned(food) ? .145F : .212F;
+        float z = torn ? -.125F : tinned(food) ? -.132F : -.012F;
+        float edge = torn ? .250F : tinned(food) ? .24F : -.038F;
         Pose at = item.anchor(0, y - (float)Math.sin(angle)*edge, z + (float)Math.cos(angle)*edge);
         // The opener's wrist rolls with the lid instead of staying at a fixed claw angle.
         float lidPitch = (float)Math.toDegrees(angle)*.30F;
@@ -421,15 +588,17 @@ public final class FoodUseMotion {
     }
 
     public static float opening(Kind kind, float time) {
-        return kind == Kind.STEW ? OPEN_STEW.at(time)
-                : kind == Kind.ENERGY ? OPEN_ENERGY.at(time) : 0;
+        return tinned(kind) ? OPEN_STEW.at(time)
+                : kind == Kind.ENERGY ? OPEN_ENERGY.at(time)
+                : kind == Kind.IRP ? OPEN_IRP.at(time) : 0;
     }
 
     public static int bites(Kind kind, float time) {
         return switch (kind) {
-            case BREAD -> time >= 2.22F ? 2 : time >= 1.66F ? 1 : 0;
-            case SAUSAGE -> time >= 3.45F ? 2 : time >= 2.02F ? 1 : 0;
-            case STEW, ENERGY -> 0;
+            case BREAD, CHOCOLATE -> time >= 2.22F ? 2 : time >= 1.66F ? 1 : 0;
+            case IRP -> time >= 3.95F ? 2 : time >= 2.10F ? 1 : 0;
+            case SAUSAGE, PROTEIN -> time >= 3.45F ? 2 : time >= 2.02F ? 1 : 0;
+            case STEW, CORN, ENERGY, PORRIDGE, TEA -> 0;
         };
     }
 
@@ -439,12 +608,19 @@ public final class FoodUseMotion {
                 || time >= 4.25F && time < 4.75F;
     }
 
-    /** Front top rim of the partially eaten loaf; used by the offline contact checks. */
+    /** Front top rim of the partially eaten bar; used by the offline contact checks. */
     static Pose biteRim(Kind kind, Pose item, int bites) {
-        float y = kind == Kind.BREAD
-                ? switch (bites) { case 0 -> .2904F; case 1 -> .2184F; default -> .1464F; }
-                : switch (bites) { case 0 -> .274F; case 1 -> .199F; default -> .124F; };
-        float z = kind == Kind.BREAD ? .0312F : .0753F;
+        float y, z;
+        switch (kind) {
+            case BREAD -> { y = switch (bites) { case 0 -> .2904F; case 1 -> .2184F; default -> .1464F; }; z = .0312F; }
+            // The chocolate slab is thin and the protein bar is a thick block, so only
+            // their depth differs; both lose .075 of height per bite.
+            case CHOCOLATE -> { y = switch (bites) { case 0 -> .2940F; case 1 -> .2190F; default -> .1440F; }; z = .0320F; }
+            case PROTEIN -> { y = switch (bites) { case 0 -> .2940F; case 1 -> .2190F; default -> .1440F; }; z = .0420F; }
+            // The carton is eaten from one opening, so the rim never moves between bites.
+            case IRP -> { y = .1240F; z = .1250F; }
+            default -> { y = switch (bites) { case 0 -> .274F; case 1 -> .199F; default -> .124F; }; z = .0753F; }
+        }
         return item.anchor(0, y, z);
     }
 
@@ -459,8 +635,9 @@ public final class FoodUseMotion {
 
     /** True while the helper hand is expected to sit exactly on the lid edge. */
     static boolean holdsLid(Kind kind, float time) {
-        return kind == Kind.STEW ? time >= .70F && time <= 1.55F
-                : kind == Kind.ENERGY ? time >= .58F && time <= .98F : false;
+        return tinned(kind) ? time >= .70F && time <= 1.55F
+                : kind == Kind.ENERGY ? time >= .58F && time <= .98F
+                : kind == Kind.IRP ? time >= .58F && time <= 1.02F : false;
     }
 
     public static Body body(Kind kind, float elapsed, float duration, boolean right, boolean support) {
@@ -470,16 +647,18 @@ public final class FoodUseMotion {
         float stow = smooth((time-stowStart(kind))/(end-stowStart(kind)));
         float rise = smooth(time/.4F)*(1-stow);
         float hold = hold(kind, time);
-        // The stew can stays at chest level; only the spoon travels to the mouth.
-        float contact = kind == Kind.STEW && support ? 0 : contact(kind, time, support);
+        // The tinned meal stays at chest level; only the spoon travels to the mouth.
+        boolean spoonMeal = tinned(kind) || kind == Kind.PORRIDGE || (kind == Kind.IRP && support);
+        float contact = spoonMeal && support ? 0 : contact(kind, time, support);
         Arm holding = new Arm((-0.20F - 1.05F*hold - .22F*contact)*rise,
                 side*.10F*rise, side*(.12F + .10F*hold)*rise);
         float helpPitch = 0, helpRoll = 0;
-        if (support && (kind == Kind.STEW || kind == Kind.ENERGY)) {
+        if (support && (spoonMeal || kind == Kind.ENERGY || kind == Kind.IRP)) {
             float helping = help(kind, time);
             float open = opening(kind, time);
-            if (kind == Kind.STEW) {
-                float spoon = spoonContact(time);
+            if (spoonMeal) {
+                float spoon = kind == Kind.IRP ? mouth(time, 2.05F, 3.90F)
+                        : spoonContact(time + (kind == Kind.PORRIDGE ? 1.25F : 0));
                 helpPitch = (-.95F - .55F*spoon - .18F*open)*helping*rise;
                 helpRoll = -side*(.30F + .15F*spoon)*helping*rise;
             } else {
@@ -492,28 +671,37 @@ public final class FoodUseMotion {
 
     private static float hold(Kind kind, float time) {
         return switch (kind) {
-            case BREAD -> window(time, 1.25F, 1.55F, 2.55F, 3.10F);
-            case SAUSAGE -> window(time, 1.40F, 1.60F, 3.55F, 3.85F);
+            case BREAD, CHOCOLATE -> window(time, 1.25F, 1.55F, 2.55F, 3.10F);
+            case SAUSAGE, PROTEIN -> window(time, 1.40F, 1.60F, 3.55F, 3.85F);
+            case STEW, CORN -> window(time, .45F, .75F, 5.10F, 5.40F);
+            case IRP -> window(time, .35F, .72F, 4.70F, 5.30F);
             case ENERGY -> window(time, .95F, 1.25F, 4.00F, 4.20F);
-            case STEW -> window(time, .45F, .75F, 5.10F, 5.40F);
+            case PORRIDGE -> window(time, .25F, .55F, 3.90F, 4.30F);
+            case TEA -> window(time, .30F, .85F, 3.10F, 3.65F);
         };
     }
 
     private static float help(Kind kind, float time) {
-        return kind == Kind.STEW
+        if (kind == Kind.PORRIDGE) return window(time, .20F, .55F, 3.90F, 4.30F);
+        if (kind == Kind.IRP) return window(time, .44F, .56F, 3.95F, 4.45F);
+        return tinned(kind)
                 ? window(time, .48F, .70F, 5.15F, 5.40F)
                 : window(time, .45F, .58F, .98F, 1.20F);
     }
 
     private static float contact(Kind kind, float time, boolean support) {
         return switch (kind) {
-            case BREAD -> mouth(time, 1.60F, 2.18F);
-            case SAUSAGE -> mouth(time, 1.96F, 3.38F);
+            case BREAD, CHOCOLATE -> mouth(time, 1.60F, 2.18F);
+            case IRP -> mouth(time, 2.05F, 3.90F);
+            case SAUSAGE, PROTEIN -> mouth(time, 1.96F, 3.38F);
             case ENERGY -> Math.max(window(time, 2.95F, 3.10F, 3.20F, 3.32F),
                     window(time, 3.78F, 3.88F, 3.95F, 4.05F));
-            case STEW -> support ? spoonContact(time)
+            case STEW, CORN -> support ? spoonContact(time)
                     : Math.max(mouth(time, 2.20F, 4.70F),
                     window(time, 3.10F, 3.22F, 3.30F, 3.48F));
+            case PORRIDGE -> spoonContact(time+1.25F);
+            case TEA -> Math.max(window(time, 1.20F, 1.40F, 1.64F, 1.95F),
+                    window(time, 2.50F, 2.80F, 3.04F, 3.30F));
         };
     }
 
@@ -530,7 +718,8 @@ public final class FoodUseMotion {
     }
 
     private static float stowStart(Kind kind) {
-        return switch (kind) { case BREAD -> 3.10F; case SAUSAGE -> 3.55F; case STEW -> 5.15F; case ENERGY -> 3.85F; };
+        return switch (kind) { case BREAD, CHOCOLATE -> 3.10F; case IRP -> 5.05F; case SAUSAGE, PROTEIN -> 3.55F;
+            case STEW, CORN -> 5.15F; case ENERGY -> 3.85F; case PORRIDGE -> 3.90F; case TEA -> 3.30F; };
     }
 
     public static float smooth(float value) {

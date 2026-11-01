@@ -15,7 +15,7 @@ import java.util.List;
 /** Framework-free regression check for the anomaly contamination balance. */
 public final class AnomalyInfectionTest {
     /** Suit ladder used by the per-channel exposure budget checks. */
-    private static final String[] LADDER = {"kyrtka", "ao3", "seva"};
+    private static final String[] LADDER = {"kyrtka", "ao2", "seva", "ao4", "tonga"};
 
     private AnomalyInfectionTest() {
     }
@@ -83,16 +83,21 @@ public final class AnomalyInfectionTest {
                 checkLadder(anomaly, tier);
             }
         }
-        // AO-2 has bio level 1, AO-3 reaches level 2. SEVA's bio and radiation
-        // levels 3 seal tier 3 but leak in tier 4, while its thermal level 2
-        // leaks in tier 3. Thresholds, not raw fractions, gate the dose.
+        // Original ranks stay fixed: Experienced SEVA reaches bio level 2
+        // and thermal level 1. Veteran Tonga reaches bio level 3 and thermal
+        // level 2. Thresholds, not raw fractions, gate the dose.
         if (doseAfter(AnomalyType.KISSEL, "ao2", 200, InfectionTier.DEFAULT) != 0
                 || doseAfter(AnomalyType.KISSEL, "ao2", 200, InfectionTier.TIER_2) == 0
                 || doseAfter(AnomalyType.KISSEL, "ao3", 200, InfectionTier.TIER_2) != 0
-                || doseAfter(AnomalyType.STEAM, "seva", 200, InfectionTier.TIER_3) == 0
-                || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.TIER_3) != 0
+                || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.TIER_2) != 0
+                || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.TIER_3) == 0
+                || doseAfter(AnomalyType.STEAM, "seva", 200, InfectionTier.TIER_1) != 0
+                || doseAfter(AnomalyType.STEAM, "seva", 200, InfectionTier.TIER_2) == 0
                 || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.TIER_4) == 0
-                || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.DEFAULT) != 0) {
+                || doseAfter(AnomalyType.KISSEL, "seva", 200, InfectionTier.DEFAULT) != 0
+                || doseAfter(AnomalyType.KISSEL, "tonga", 200, InfectionTier.TIER_3) != 0
+                || doseAfter(AnomalyType.KISSEL, "tonga", 200, InfectionTier.TIER_4) == 0
+                || doseAfter(AnomalyType.STEAM, "tonga", 200, InfectionTier.TIER_3) == 0) {
             throw new AssertionError("tier thresholds must gate protection levels");
         }
     }

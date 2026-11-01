@@ -7,6 +7,7 @@ if (-not $InstancePath) {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the Prism instance.' }
 }
 $runningGame = Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe' OR Name = 'java.exe'" |
+    Where-Object { $_.CommandLine -notmatch 'org\.gradle|forge_gradle|GradleWrapperMain' } |
     Where-Object { $_.CommandLine -match 'net\.minecraft\.client\.main\.Main|bootstraplauncher|org\.prismlauncher\.EntryPoint' }
 if ($runningGame) { throw 'Close Minecraft before configuring the native weapon flashlight.' }
 $minecraftPath = [IO.Path]::GetFullPath((Join-Path $InstancePath 'minecraft'))

@@ -25,6 +25,47 @@ public final class CoverSearch {
     public record Candidate(double x, double y, double z, double score) {
     }
 
+    public record Shelter(Candidate hidden, Candidate firing) {}
+
+    /** A protected body position paired with a nearby, standable shooting lane. */
+    public static Shelter findShelter(Query query, World world) {
+        Shelter best = null;
+        double bestScore = -Double.MAX_VALUE;
+        int ox = (int) Math.floor(query.x()), oz = (int) Math.floor(query.z());
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+            int x = ox + dx, z = oz + dz, y = world.groundY(x, z);
+            if (y == Integer.MIN_VALUE || Math.abs(y - query.y()) > 2
+                    || world.restricted(x, y, z) || !world.standable(x, y, z)) continue;
+            double hx = x + .5, hz = z + .5;
+            if (!protectedAt(world, hx, y, hz, query)) continue;
+            for (int px = -2; px <= 2; px++) for (int pz = -2; pz <= 2; pz++) {
+                if (px == 0 && pz == 0 || px * px + pz * pz > 4) continue;
+                int fx = x + px, fz = z + pz, fy = world.groundY(fx, fz);
+                if (fy == Integer.MIN_VALUE || Math.abs(fy - y) > 1
+                        || world.restricted(fx, fy, fz) || !world.standable(fx, fy, fz)
+                        || !world.los(fx + .5, fy + 1.5, fz + .5,
+                                query.targetX(), query.targetY() + 1.4, query.targetZ())) continue;
+                double score = -Math.hypot(hx - query.x(), hz - query.z())
+                        - Math.hypot(px, pz) * .5;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = new Shelter(new Candidate(hx, y, hz, score), new Candidate(fx + .5, fy, fz + .5, score));
+                }
+            }
+        }
+        return best;
+    }
+
+    public static boolean protectedAt(World world, double x, double y, double z, Query query) {
+        for (double height : new double[]{.9, 1.6}) {
+            for (double offset : new double[]{-.3, 0, .3}) {
+                if (world.los(x + offset, y + height, z, query.targetX(), query.targetY() + 1.5, query.targetZ())
+                        || world.los(x, y + height, z + offset, query.targetX(), query.targetY() + 1.5, query.targetZ())) return false;
+            }
+        }
+        return true;
+    }
+
     public interface World {
         int groundY(int x, int z);
         boolean standable(int x, int y, int z);

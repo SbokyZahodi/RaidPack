@@ -17,9 +17,9 @@ import java.util.concurrent.CompletionException;
 /** Character creation screen backed by a fresh copy of the base map. */
 public final class ProjectYCharacterCreationScreen extends Screen {
     private static final ResourceLocation BACKGROUND = new ResourceLocation(
-            ExampleMod.MODID, "textures/gui/project_y_title_background.png");
-    private static final int BACKGROUND_WIDTH = 1536;
-    private static final int BACKGROUND_HEIGHT = 1024;
+            ExampleMod.MODID, "textures/gui/project_y_menu_background.png");
+    private static final int BACKGROUND_WIDTH = 1672;
+    private static final int BACKGROUND_HEIGHT = 941;
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
     private static final int PANEL_WIDTH = 620;

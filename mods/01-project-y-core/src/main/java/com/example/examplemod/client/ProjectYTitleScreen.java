@@ -1,7 +1,5 @@
 package com.example.examplemod.client;
 
-import com.example.examplemod.client.menu.ProjectYMenuVideo;
-import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -10,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.gui.ModListScreen;
 import org.lwjgl.glfw.GLFW;
 
-/** Left-aligned Modern UI navigation over a looping courtyard recording. */
+/** Left-aligned navigation over the Project Y backdrop, on frosted glass plates. */
 public final class ProjectYTitleScreen extends Screen {
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
@@ -26,10 +24,10 @@ public final class ProjectYTitleScreen extends Screen {
     private float layoutScale = 1.0F;
     private float originX;
     private float originY;
+    /** The buffer of the frame being drawn: plates and labels run in separate passes. */
+    private GuiGraphics graphics;
     private int focusedButton;
     private boolean keyboardFocus;
-    private long openedAtMillis;
-    private final ProjectYMenuVideo menuVideo = new ProjectYMenuVideo(this);
 
     public ProjectYTitleScreen(Screen vanillaTitleScreen) {
         super(Component.literal("Project Y"));
@@ -43,39 +41,32 @@ public final class ProjectYTitleScreen extends Screen {
         updateLayout();
         focusedButton = 0;
         keyboardFocus = false;
-        if (openedAtMillis == 0L) {
-            openedAtMillis = System.currentTimeMillis();
-        }
+        // The main menu opens long before the character list, so the skin request
+        // starts here and is usually resolved by the time the grid is drawn.
+        ProjectYMenuFigure.preload(minecraft);
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        this.graphics = graphics;
         updateLayout();
-        float time = (System.currentTimeMillis() - openedAtMillis) / 1000.0F;
-        float parallaxX = mouseX / (float) Math.max(1, width) - 0.5F;
-        float parallaxY = mouseY / (float) Math.max(1, height) - 0.5F;
-        if (menuVideo.draw(graphics, width, height)) {
-            graphics.fillGradient(0, 0, width, height, 0x28080D10, 0x60060B0D);
-        } else {
-            ProjectYMenuArt.backgroundAnimated(graphics, width, height, time, parallaxX, parallaxY);
-        }
+        ProjectYMenuArt.background(graphics, width, height);
 
+        int hoveredIndex = buttonAt(toDesignX(mouseX), toDesignY(mouseY));
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
         graphics.pose().scale(layoutScale, layoutScale, 1.0F);
         try {
-            ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
+            for (int index = 0; index < BUTTONS.length; index++) {
+                drawButtonPlate(index, hoveredIndex);
+            }
             drawHeader(graphics);
-            drawMenu(graphics, modern, toDesignX(mouseX), toDesignY(mouseY));
+            for (int index = 0; index < BUTTONS.length; index++) {
+                drawButtonLabel(graphics, index, hoveredIndex);
+            }
         } finally {
             graphics.pose().popPose();
         }
-    }
-
-    @Override
-    public void removed() {
-        menuVideo.close();
-        super.removed();
     }
 
     private void drawHeader(GuiGraphics graphics) {
@@ -91,18 +82,31 @@ public final class ProjectYTitleScreen extends Screen {
                 ProjectYMenuArt.AMBER, titleSize);
     }
 
-    private void drawMenu(GuiGraphics graphics, ExtendedGuiGraphics modern, double mouseX, double mouseY) {
-        int activeIndex = keyboardFocus ? focusedButton : buttonAt(mouseX, mouseY);
-        for (int index = 0; index < BUTTONS.length; index++) {
-            ButtonSpec button = BUTTONS[index];
-            boolean active = index == activeIndex;
-            boolean primary = button.action() == ButtonAction.SINGLEPLAYER;
-            ProjectYMenuArt.navigationButton(modern, button.left(), button.top(),
-                    button.right(), button.bottom(), primary, active);
-            int size = button.action() == ButtonAction.QUIT ? 12 : 18;
-            int color = primary || active ? ProjectYMenuArt.AMBER : ProjectYMenuArt.TEXT;
-            int y = button.top() + (button.height() - size) / 2 - 1;
-            drawText(graphics, button.label(), button.left() + 28, y, color, size);
+    private void drawButtonPlate(int index, int hoveredIndex) {
+        ButtonSpec button = BUTTONS[index];
+        boolean hovered = index == hoveredIndex;
+        boolean focused = keyboardFocus && index == focusedButton;
+        if (button.action() == ButtonAction.SINGLEPLAYER) {
+            ProjectYMenuArt.primaryButton(graphics, button.left(), button.top(),
+                    button.right(), button.bottom(), hovered, focused, true);
+        } else {
+            ProjectYMenuArt.secondaryButton(graphics, button.left(), button.top(),
+                    button.right(), button.bottom(), hovered, focused, true);
+        }
+    }
+
+    private void drawButtonLabel(GuiGraphics graphics, int index, int hoveredIndex) {
+        ButtonSpec button = BUTTONS[index];
+        boolean hovered = index == hoveredIndex;
+        boolean primary = button.action() == ButtonAction.SINGLEPLAYER;
+        boolean quit = button.action() == ButtonAction.QUIT;
+        int size = quit ? 12 : 18;
+        int color = primary ? ProjectYMenuArt.ON_AMBER
+                : hovered ? ProjectYMenuArt.AMBER : ProjectYMenuArt.TEXT;
+        int y = button.top() + (button.height() - size) / 2 - 1;
+        drawText(graphics, button.label(), button.left() + 28, y, color, size);
+        // ВЫХОД is a way out, not a destination: it does not get the arrow.
+        if (!quit) {
             drawText(graphics, "→", button.right() - 38, y, color, size);
         }
     }
@@ -182,10 +186,6 @@ public final class ProjectYTitleScreen extends Screen {
 
     private double toDesignY(double mouseY) {
         return (mouseY - originY) / layoutScale;
-    }
-
-    private void drawCentered(GuiGraphics graphics, String text, int centerX, int y, int color, int size) {
-        drawText(graphics, text, centerX - textWidth(text, size) / 2, y, color, size);
     }
 
     private void drawText(GuiGraphics graphics, String text, int x, int y, int color, int size) {

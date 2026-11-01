@@ -44,6 +44,7 @@ public final class HudShaderSystem {
     static {
         register(new ResourceLocation(ExampleMod.MODID, "hud_rain"), new RainHudEffect());
         register(CONTAMINATION_SHADER, new ContaminationHudEffect());
+        register(new ResourceLocation(ExampleMod.MODID, "hud_head_impact"), new HeadImpactHudEffect());
     }
 
     private HudShaderSystem() { }

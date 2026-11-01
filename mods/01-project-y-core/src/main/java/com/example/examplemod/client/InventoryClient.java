@@ -38,12 +38,13 @@ public final class InventoryClient {
 
     /**
      * Emergency escape hatch: while {@code config/projecty_vanilla_ui.flag}
-     * exists, the vanilla title, world-selection and pause screens are left
-     * untouched. Needed for maintenance actions that only exist in the
-     * vanilla UI (for example "Edit World -> Optimize"). Checked on every
-     * screen opening, so the flag can be added or removed without a restart.
+     * exists, the Project Y title, world-selection, pause and loading screens
+     * as well as the re-skinned stock screens are left untouched. Needed for
+     * maintenance actions that only exist in the vanilla UI (for example
+     * "Edit World -> Optimize"). Checked on every screen opening and frame, so
+     * the flag can be added or removed without a restart.
      */
-    private static boolean vanillaUiRequested() {
+    static boolean vanillaUiRequested() {
         Path flag = FMLPaths.CONFIGDIR.get().resolve("projecty_vanilla_ui.flag");
         return Files.exists(flag);
     }

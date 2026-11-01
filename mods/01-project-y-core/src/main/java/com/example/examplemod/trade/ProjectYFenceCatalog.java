@@ -25,7 +25,8 @@ public final class ProjectYFenceCatalog {
         List<Item> items = new java.util.ArrayList<>();
         items.add(ExampleMod.LOOT_PDA.get());
         TradeLootContent.entries().forEach(entry -> items.add(entry.item().get()));
-        ArtefactContent.entries().forEach(entry -> items.add(entry.item().get()));
+        ArtefactContent.entries().stream().filter(entry -> entry.definition().price() > 0)
+                .forEach(entry -> items.add(entry.item().get()));
         for (com.example.examplemod.ai.mutant.MutantContent.Kind kind
                 : com.example.examplemod.ai.mutant.MutantContent.KINDS) {
             items.add(com.example.examplemod.ai.mutant.MutantContent.part(kind.type().get()));

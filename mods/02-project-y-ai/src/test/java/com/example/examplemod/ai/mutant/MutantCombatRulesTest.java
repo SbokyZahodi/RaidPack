@@ -37,6 +37,24 @@ public final class MutantCombatRulesTest {
         require(MutantCombatRules.related("dog", "pseudodog"), "mixed canine pack shares alarms");
         require(!MutantCombatRules.related("dog", "flesh"), "a dog alarm does not recruit unrelated species");
 
+        // Prey never opens a fight, so flight is the only reaction a herd can show.
+        require(MutantCombatRules.prey("flesh"), "flesh answers a threat by running");
+        require(!MutantCombatRules.prey("dog") && !MutantCombatRules.prey("tushkan")
+                        && !MutantCombatRules.prey("pseudodog"),
+                "predators keep their combat response");
+        require(!MutantCombatRules.panicEnds(20 * 20, true), "a visible danger at the fear edge keeps the herd running");
+        require(!MutantCombatRules.panicEnds(12 * 12, false),
+                "breaking line of sight at close range does not stop a stampede");
+        require(MutantCombatRules.panicEnds(25 * 25, false),
+                "a danger left behind out of sight calms the herd down");
+        require(MutantCombatRules.panicEnds(31 * 31, true), "a herd calms down once the danger is far away");
+        require(MutantCombatRules.FEAR_RANGE < MutantCombatRules.FEAR_BREAK_RANGE,
+                "panic starts closer than it ends, so a fleeing herd does not jitter at the edge");
+        require(MutantCombatRules.FEAR_TICKS >= 40 && MutantCombatRules.FEAR_TICKS <= 200,
+                "a flight lasts a few seconds: long enough to read, short enough to resume roaming");
+        require(MutantCombatRules.FEAR_RANGE < MutantCombatRules.PURSUIT_RANGE,
+                "prey notices a threat long before it would be cornered");
+
         double previousOffset = 0;
         for (double distance = 0; distance <= 30; distance += .25) {
             double offset = MutantCombatRules.approachOffset(distance);
@@ -73,7 +91,7 @@ public final class MutantCombatRulesTest {
         require(!MutantSlopeRules.jump(1.0, 0.2, step, 1.6F, true, true), "a one-block ramp is stepped, not jumped");
         require(MutantSlopeRules.jump(0.2, 0.2, step, 1.6F, true, false), "embedding in a solid block still jumps free");
         require(MutantSlopeRules.jump(2.0, 0.2, step, 1.6F, true, true), "a real ledge above step height is still a jump");
-        System.out.println("Mutant combat scenarios passed: continuous pursuit decisions, threat memory/range, converging pack approaches, herd morale, mixed kin, charge conditions and framed slopes.");
+        System.out.println("Mutant combat scenarios passed: continuous pursuit decisions, threat memory/range, converging pack approaches, herd morale, mixed kin, charge conditions, prey panic thresholds and framed slopes.");
     }
 
     private static void require(boolean condition, String message) {

@@ -1,0 +1,439 @@
+package com.example.examplemod.ai.corpse;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.List;
+
+/**
+ * Offline checks for the NPC death sequence: the tone layer that sits between
+ * the death event and the limp ragdoll.
+ *
+ * <p>The solver plumbing is exercised with a scripted stub drive, so the rig
+ * contract (stance at spawn, steering in the bone's own frame, one clock tick
+ * per physics tick, the buckle drop) is verified independently of the
+ * choreography. {@link NpcCollapseDrive} itself is then checked for the
+ * invariants the game relies on: monotone tone, bounded steering, deterministic
+ * seeds, per-kind windows and a collapse that ends lying on the ground.</p>
+ */
+public final class NpcDeathSequenceTest {
+    private static final List<CorpseRig.Box> FLOOR = List.of(new CorpseRig.Box(-30, -2, -30, 30, 0, 30));
+    private static final List<CorpseRig.Box> VOID = List.of();
+    private static final Vector3f ZERO = new Vector3f();
+    private static final float TAU = (float) (Math.PI * 2);
+
+    public static void main(String[] args) {
+        checkStance();
+        checkSteerFrame();
+        checkClock();
+        checkBuckleDrop();
+        checkDriveBounds();
+        checkDriveKinds();
+        checkDriveDeterminism();
+        checkCollapses();
+        checkProppedCollapse();
+        checkWallSupport();
+        checkCollapseDirections();
+        System.out.println("NPC death sequence checks passed: spawn stance, frame-local steering,"
+                + " one clock tick per tick, buckle drop, tone/steer bounds, per-kind windows,"
+                + " seed determinism, six reference collapses, propped pose, walls and 384 varied collapses.");
+    }
+
+    /** The spawn frame must already show the death stance, not the idle pose. */
+    private static void checkStance() {
+        Stub stub = new Stub(20);
+        stub.stanceBone = 2;
+        stub.stance.rotationX(.44F);   // ≈25 degrees forward: a limb still holding a weapon
+        CorpseRig posed = rig(stub, 0);
+        CorpseRig idle = rig(null, 0);
+        CorpsePose a = new CorpsePose(6), b = new CorpsePose(6);
+        posed.pose(a.positions, a.rotations);
+        idle.pose(b.positions, b.rotations);
+        // A stance rotates a limb about its joint: the shoulder pivot stays put.
+        require(a.positions[2].distance(b.positions[2]) < 1e-3F, "stance moved the shoulder pivot");
+        require(angle(a.rotations[2], b.rotations[2]) > .3F, "stance did not rotate the arm");
+        require(a.positions[0].distance(b.positions[0]) < 1e-3F, "stance moved the torso");
+        require(a.positions[1].distance(b.positions[1]) < 1e-3F, "stance moved the head");
+        require(jointGap(posed) < 1e-3F, "spawn pose has a joint gap: " + jointGap(posed));
+        for (int i = 0; i < 6; i++) {
+            require(posed.bodies[i].omega.length() < 1e-6F,
+                    "the canned per-bone spin survived next to the drive on bone " + i);
+        }
+    }
+
+    /** Steering is authored in the bone's own frame, so it survives the body's facing. */
+    private static void checkSteerFrame() {
+        float yaw = (float) (Math.PI / 2);
+        Stub stub = new Stub(10);
+        stub.steerBone = 0;
+        stub.steer.set(1, 0, 0);
+        CorpseRig rig = rig(stub, yaw);
+        rig.tick(VOID);
+        Vector3f expected = new Vector3f(1, 0, 0).rotate(new Quaternionf().rotationY(yaw));
+        Vector3f omega = new Vector3f(rig.bodies[0].omega).normalize();
+        require(omega.dot(expected.normalize()) > .9F,
+                "steer was not applied in the bone's own frame: " + omega);
+    }
+
+    /** The drive's clock is advanced exactly once per physics tick. */
+    private static void checkClock() {
+        Stub stub = new Stub(6);
+        CorpseRig rig = rig(stub, .4F);
+        for (int i = 0; i < 10; i++) rig.tick(VOID);
+        require(stub.advances == 10, "drive advanced " + stub.advances + " times in ten ticks");
+        require(rig.bodies[0].omega.length() < .6F, "steering continued after the drive went inactive");
+    }
+
+    /** Losing support sinks the trunk faster than free fall, but never launches it. */
+    private static void checkBuckleDrop() {
+        Stub plain = new Stub(20);
+        Stub dropping = new Stub(20);
+        dropping.dropY = -1;
+        dropping.dropTicks = 1;
+        CorpseRig a = rig(plain, 0), b = rig(dropping, 0);
+        for (int i = 0; i < 4; i++) {
+            a.tick(VOID);
+            b.tick(VOID);
+        }
+        float drop = a.bodies[0].position.y - b.bodies[0].position.y;
+        require(drop > .02F && drop < .6F, "buckle drop out of range: " + drop);
+        require(b.bodies[0].position.isFinite(), "buckle drop produced a nonfinite pose");
+    }
+
+    /** Tone falls monotonically, stops within the documented window, stays bounded. */
+    private static void checkDriveBounds() {
+        Vector3f steer = new Vector3f(), drop = new Vector3f();
+        for (NpcDeathKind kind : NpcDeathKind.values()) {
+            NpcCollapseDrive drive = drive(kind, 7);
+            float previous = drive.tone();
+            require(previous > 0 && previous <= 1, kind + " spawns without tone: " + previous);
+            int ticks = 0;
+            while (drive.active()) {
+                drive.advance();
+                ticks++;
+                require(ticks < 60, kind + " drive never stopped");
+                float tone = drive.tone();
+                require(tone <= previous + 1e-6F, kind + " tone rose at tick " + ticks);
+                require(tone >= 0 && tone <= 1, kind + " tone left [0,1] at tick " + ticks);
+                previous = tone;
+                for (int bone = 0; bone < 6; bone++) {
+                    steer.zero();
+                    drive.steer(bone, steer);
+                    require(steer.isFinite(), kind + " nonfinite steer on bone " + bone + " at tick " + ticks);
+                    require(steer.length() <= 10.0001F,
+                            kind + " steer above the reflex bound on bone " + bone + ": " + steer.length());
+                }
+                drop.zero();
+                drive.drop(drop);
+                require(drop.isFinite() && drop.y >= -3.0001F && drop.y <= 0,
+                        kind + " bad buckle drop at tick " + ticks + ": " + drop.y);
+            }
+            require(ticks <= 40, kind + " kept muscle tone for " + ticks + " ticks");
+            require(previous == 0, kind + " stayed tense after going inactive");
+        }
+    }
+
+    /** Each death cause reads differently and the stance only bends the arms. */
+    private static void checkDriveKinds() {
+        require(NpcDeathKind.HEADSHOT.limpTicks() < NpcDeathKind.TORSO.limpTicks(),
+                "a headshot must lose tone faster than a torso wound");
+        require(NpcDeathKind.LIMB.limpTicks() < NpcDeathKind.TORSO.limpTicks(),
+                "a leg hit removes support faster than a torso wound");
+        Quaternionf stance = new Quaternionf();
+        for (NpcDeathKind kind : NpcDeathKind.values()) {
+            NpcCollapseDrive drive = drive(kind, 11);
+            // A body thrown by a blast or already falling is flailing, not
+            // standing guard: only deaths that catch an upright NPC keep the
+            // weapon hold at spawn.
+            boolean standing = kind == NpcDeathKind.HEADSHOT || kind == NpcDeathKind.TORSO
+                    || kind == NpcDeathKind.LIMB || kind == NpcDeathKind.GENERIC;
+            stance.identity();
+            drive.stance(0, stance);
+            require(stance.dot(new Quaternionf()) > .9999F, kind + " tilts the root at spawn");
+            for (int arm = 2; arm <= 3; arm++) {
+                stance.identity();
+                drive.stance(arm, stance);
+                float angle = angle(stance, new Quaternionf());
+                if (standing) {
+                    require(angle > .3F && angle < .75F, kind + " arm stance is not a forward hold: " + angle);
+                } else {
+                    require(angle < .75F, kind + " spawns with a staged weapon hold");
+                }
+            }
+        }
+        require(dropPeak(NpcDeathKind.BLAST) == 0, "a blast death must not push the body into the ground");
+        require(dropPeak(NpcDeathKind.LIMB) > dropPeak(NpcDeathKind.TORSO),
+                "a leg hit must sink the trunk harder than a torso wound");
+        require(headLag(NpcDeathKind.TORSO) > .5F, "torso deaths need head whiplash");
+        require(maxSteer(NpcDeathKind.HEADSHOT) > .5F, "a headshot snaps the head");
+    }
+
+    /** The same seed replays the same death; different seeds read differently. */
+    private static void checkDriveDeterminism() {
+        Vector3f steer = new Vector3f(), other = new Vector3f();
+        for (NpcDeathKind kind : NpcDeathKind.values()) {
+            NpcCollapseDrive first = drive(kind, 3), second = drive(kind, 3), different = drive(kind, 4);
+            boolean differs = false;
+            int ticks = 0;
+            while (first.active()) {
+                first.advance();
+                second.advance();
+                different.advance();
+                ticks++;
+                for (int bone = 0; bone < 6; bone++) {
+                    steer.zero();
+                    other.zero();
+                    first.steer(bone, steer);
+                    second.steer(bone, other);
+                    require(steer.equals(other), kind + " is not deterministic at tick " + ticks);
+                    other.zero();
+                    different.steer(bone, other);
+                    if (steer.distanceSquared(other) > 1e-6F) differs = true;
+                }
+            }
+            require(ticks > 0, kind + " never advanced");
+            require(differs, kind + " ignores the death seed: every body falls the same way");
+        }
+    }
+
+    /** A full collapse ends on the floor with attached joints. */
+    private static void checkCollapses() {
+        for (NpcDeathKind kind : NpcDeathKind.values()) {
+            CorpseRig rig = rig(drive(kind, 5), .4F);
+            Vector3f spawn = new Vector3f(rig.bodies[0].position);
+            float speed = 0;
+            int ticks = 0;
+            while (!rig.asleep() && ticks < 600) {
+                rig.tick(FLOOR);
+                ticks++;
+                for (var body : rig.bodies) {
+                    if (body == null) continue;
+                    require(body.position.isFinite(), kind + " exploded at tick " + ticks);
+                    speed = Math.max(speed, body.position.distance(body.tickPosition));
+                }
+                require(speed < 20, kind + " launched a body part at " + speed + " m/tick");
+            }
+            float lowest = Float.POSITIVE_INFINITY, highest = Float.NEGATIVE_INFINITY;
+            Vector3f point = new Vector3f();
+            for (var body : rig.bodies) {
+                if (body == null) continue;
+                for (int c = 0; c < 8; c++) {
+                    point.set((c & 1) == 0 ? -body.half.x : body.half.x,
+                            (c & 2) == 0 ? -body.half.y : body.half.y,
+                            (c & 4) == 0 ? -body.half.z : body.half.z)
+                            .rotate(body.rotation).add(body.position);
+                    lowest = Math.min(lowest, point.y);
+                    highest = Math.max(highest, point.y);
+                }
+            }
+            float gap = jointGap(rig);
+            float travel = rig.bodies[0].position.distance(spawn);
+            System.out.printf("%s: ticks=%d bottom=%.3f top=%.3f gap=%.4f travel=%.2f%n",
+                    kind, ticks, lowest, highest, gap, travel);
+            require(rig.asleep(), kind + " never settled");
+            require(lowest > -.04F, kind + " sank into the floor: " + lowest);
+            require(gap < .05F, kind + " ended with a detached joint: " + gap);
+            require(highest < 1.15F, kind + " ended still standing upright: " + highest);
+            require(travel < 3.5F, kind + " slid too far: " + travel);
+        }
+    }
+
+    private static NpcCollapseDrive drive(NpcDeathKind kind, int seed) {
+        return new NpcCollapseDrive(kind, seed, .4F, new Vector3f(0, 0, 1), new Vector3f(.4F, 0, .2F));
+    }
+
+    /** A body can lose its momentum with straight legs still carrying the bent trunk. */
+    private static void checkProppedCollapse() {
+        Stub limp = new Stub(0);
+        limp.stances[0] = new Quaternionf().rotationX(.85F);
+        for (int bone = 2; bone < 6; bone++) {
+            limp.stances[bone] = new Quaternionf().rotationX(bone < 4 ? -.85F : -.6F);
+        }
+        CorpseRig rig = rig(limp, 0);
+        float bottom = Float.POSITIVE_INFINITY;
+        Vector3f corner = new Vector3f();
+        for (var body : rig.bodies) for (int c = 0; c < 8; c++) {
+            corner.set((c & 1) == 0 ? -body.half.x : body.half.x,
+                    (c & 2) == 0 ? -body.half.y : body.half.y,
+                    (c & 4) == 0 ? -body.half.z : body.half.z).rotate(body.rotation).add(body.position);
+            bottom = Math.min(bottom, corner.y);
+        }
+        for (var body : rig.bodies) body.position.y += .002F - bottom;
+        for (int tick = 0; tick < 600 && !rig.asleep(); tick++) rig.tick(FLOOR);
+        float up = new Vector3f(0, 1, 0).rotate(rig.bodies[0].rotation).y;
+        require(rig.asleep(), "Propped corpse never settled");
+        require(up < .3F, "Propped corpse froze above the floor: up=" + up);
+        require(rig.bodies[0].position.y < .55F, "Propped corpse kept the torso above the floor");
+    }
+
+    /** Sliding against a vertical surface is not resting on the ground. */
+    private static void checkWallSupport() {
+        List<CorpseRig.Box> shaft = List.of(
+                new CorpseRig.Box(-5, -30, -5, -.249F, 30, 5),
+                new CorpseRig.Box(.249F, -30, -5, 5, 30, 5));
+        CorpseRig rig = rig(new Stub(0), 0);
+        for (int tick = 0; tick < 200; tick++) {
+            rig.tick(shaft);
+            require(!rig.asleep(), "Corpse froze against a wall without ground support at tick " + tick);
+        }
+    }
+
+    /** Real deaths vary the hit, facing, movement and seed together, not just the drive. */
+    private static void checkCollapseDirections() {
+        var slope = new java.util.ArrayList<CorpseRig.Box>();
+        for (int strip = -32; strip <= 32; strip++) {
+            slope.add(new CorpseRig.Box(-20, -20, strip * .5F - .25F,
+                    20, strip * .25F, strip * .5F + .25F));
+        }
+        List<List<CorpseRig.Box>> scenes = List.of(FLOOR, List.copyOf(slope));
+        java.util.Random random = new java.util.Random(240825);
+        for (int scene = 0; scene < scenes.size(); scene++) for (NpcDeathKind kind : NpcDeathKind.values()) {
+            for (int sample = 0; sample < 32; sample++) {
+                int seed = random.nextInt();
+                float yaw = sample * .47F;
+                Vector3f hit = new Vector3f(0, 0, 1).rotateY(sample * TAU / 32);
+                Vector3f movement = sample % 3 == 0 ? new Vector3f(hit).mul(2) : new Vector3f();
+                CorpseRig rig = new CorpseRig(CorpseSkeleton.NPC, 1, yaw, movement,
+                        new NpcCorpseMotion(seed, yaw, movement, hit),
+                        new NpcCollapseDrive(kind, seed, yaw, hit, movement));
+                int ticks = 0;
+                while (!rig.asleep() && ticks < 600) {
+                    rig.tick(scenes.get(scene));
+                    ticks++;
+                }
+                String label = "scene=" + scene + " " + kind + " sample=" + sample + " seed=" + seed;
+                float up = new Vector3f(0, 1, 0).rotate(rig.bodies[0].rotation).y;
+                require(rig.asleep(), label + " never settled: up=" + up + " torsoY=" + rig.bodies[0].position.y);
+                require(up < .65F, label + " froze propped on its limbs: up=" + up);
+                require(jointGap(rig) < .05F, label + " settled with detached joints");
+            }
+        }
+        System.out.println("NPC death directions: 384 seeded collapses on flat ground and a stepped slope passed.");
+    }
+
+    private static CorpseRig rig(CorpseDrive drive, float yaw) {
+        NpcCorpseMotion motion = new NpcCorpseMotion(0, yaw, ZERO, new Vector3f(0, 0, 1));
+        return new CorpseRig(CorpseSkeleton.NPC, 1, yaw, new Vector3f(), motion, drive);
+    }
+
+    private static float dropPeak(NpcDeathKind kind) {
+        NpcCollapseDrive drive = drive(kind, 7);
+        Vector3f drop = new Vector3f();
+        float peak = 0;
+        while (drive.active()) {
+            drive.advance();
+            drop.zero();
+            drive.drop(drop);
+            peak = Math.min(peak, drop.y);
+        }
+        return -peak;
+    }
+
+    private static float headLag(NpcDeathKind kind) {
+        NpcCollapseDrive drive = drive(kind, 7);
+        Vector3f torso = new Vector3f(), head = new Vector3f();
+        float lag = 0;
+        for (int tick = 0; tick < 4 && drive.active(); tick++) {
+            drive.advance();
+            torso.zero();
+            head.zero();
+            drive.steer(0, torso);
+            drive.steer(1, head);
+            lag = Math.max(lag, head.distance(torso));
+        }
+        return lag;
+    }
+
+    private static float maxSteer(NpcDeathKind kind) {
+        NpcCollapseDrive drive = drive(kind, 7);
+        Vector3f steer = new Vector3f();
+        float peak = 0;
+        while (drive.active()) {
+            drive.advance();
+            for (int bone = 0; bone < 6; bone++) {
+                steer.zero();
+                drive.steer(bone, steer);
+                peak = Math.max(peak, steer.length());
+            }
+        }
+        return peak;
+    }
+
+    /** Largest distance between a bone pivot and the anchor its parent carries. */
+    private static float jointGap(CorpseRig rig) {
+        CorpseSkeleton skeleton = rig.skeleton;
+        CorpsePose pose = new CorpsePose(skeleton.bones.length);
+        rig.pose(pose.positions, pose.rotations);
+        Vector3f expected = new Vector3f();
+        float gap = 0;
+        for (int i = 0; i < skeleton.bones.length; i++) {
+            int parent = skeleton.bodyParent[i];
+            if (parent < 0) continue;
+            expected.set(skeleton.restPosition[i]).sub(skeleton.restPosition[parent])
+                    .rotate(new Quaternionf(skeleton.restRotation[parent]).conjugate()).mul(rig.scale)
+                    .rotate(pose.rotations[parent]).add(pose.positions[parent]);
+            gap = Math.max(gap, expected.distance(pose.positions[i]));
+        }
+        return gap;
+    }
+
+    private static float angle(Quaternionf first, Quaternionf second) {
+        return 2 * (float) Math.acos(Math.min(1, Math.abs(first.dot(second))));
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    /** Scripted drive: the rig plumbing must not depend on the choreography. */
+    private static final class Stub implements CorpseDrive {
+        private final int life;
+        private final Vector3f steer = new Vector3f();
+        private final Quaternionf stance = new Quaternionf();
+        private final Quaternionf[] stances = new Quaternionf[6];
+        private int steerBone = -1, stanceBone = -1, dropTicks = -1;
+        private float dropY;
+        private int ticks, advances;
+
+        Stub(int life) {
+            this.life = life;
+        }
+
+        @Override
+        public void stance(int bone, Quaternionf out) {
+            if (stances[bone] != null) out.set(stances[bone]);
+            if (bone == stanceBone) out.set(stance);
+        }
+
+        @Override
+        public void steer(int bone, Vector3f out) {
+            if (bone == steerBone && ticks <= life) out.set(steer);
+        }
+
+        @Override
+        public float brace(int bone, boolean contact) {
+            return 1;
+        }
+
+        @Override
+        public void drop(Vector3f out) {
+            if (ticks <= life && ticks <= dropTicks) out.y = dropY;
+        }
+
+        @Override
+        public float tone() {
+            return ticks <= life ? 1 : 0;
+        }
+
+        @Override
+        public boolean active() {
+            return ticks <= life;
+        }
+
+        @Override
+        public void advance() {
+            ticks++;
+            advances++;
+        }
+    }
+}

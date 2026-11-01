@@ -8,7 +8,12 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
 MODELS = ASSETS / 'models/item/food'
 EXPECTED = {'bread', 'bread_bite1', 'bread_bite2', 'sausage', 'sausage_bite1', 'sausage_bite2',
-            'stew', 'stew_open', 'stew_lid', 'stew_spoon', 'stew_spoon_full', 'energy', 'energy_open', 'energy_lid'}
+            'stew', 'stew_open', 'stew_lid', 'stew_spoon', 'stew_spoon_full', 'energy', 'energy_open', 'energy_lid',
+            'corn', 'corn_open', 'corn_lid', 'corn_spoon', 'corn_spoon_full',
+            'chocolate', 'chocolate_bite1', 'chocolate_bite2',
+            'protein_bar', 'protein_bar_bite1', 'protein_bar_bite2',
+            'irp', 'irp_open', 'irp_lid', 'irp_open_bite1', 'irp_open_bite2', 'irp_galette',
+            'hearty', 'hearty_spoon', 'hearty_spoon_full', 'porridge', 'porridge_spoon', 'porridge_spoon_full', 'tea'}
 assert {p.stem for p in MODELS.glob('*.json')} == EXPECTED
 materials = set()
 for line in (MODELS / 'food.mtl').read_text().splitlines():
@@ -57,7 +62,8 @@ atlas = json.loads((ASSETS.parent / 'minecraft/atlases/blocks.json').read_text(e
 assert {'type': 'minecraft:directory', 'source': 'models/food', 'prefix': 'models/food/'} in atlas['sources']
 core = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/sounds.json'
 sounds = json.loads(core.read_text(encoding='utf-8'))
-for name, clip in (('food_bread', 'bread'), ('food_sausage', 'sausage'), ('food_stew', 'stew'), ('food_energy', 'energy')):
+for name, clip in (('food_bread', 'bread'), ('food_sausage', 'sausage'), ('food_stew', 'stew'),
+                   ('food_energy', 'energy'), ('food_porridge', 'porridge'), ('food_tea', 'tea'), ('food_irp', 'irp')):
     assert sounds[name]['sounds'] == [f'examplemod:food/{clip}']
     ogg = ASSETS / 'sounds/food' / f'{clip}.ogg'
     assert ogg.is_file() and ogg.stat().st_size > 1000
@@ -72,6 +78,18 @@ for locale in ('ru_ru', 'en_us'):
     lang = json.loads((lang_root / f'{locale}.json').read_text(encoding='utf-8'))
     assert lang['item.examplemod.energy_drink']
     assert lang['item.examplemod.energy_drink.description']
+    for item in ('trail_breakfast', 'hearty_stew', 'mushroom_buckwheat', 'berry_tea'):
+        assert lang[f'item.examplemod.{item}'] and lang[f'item.examplemod.{item}.description']
+        model = json.loads((ASSETS / f'models/item/{item}.json').read_text())
+        assert model['textures']['layer0'] == f'examplemod:item/{item}'
+        with Image.open(ASSETS / f'textures/item/{item}.png') as icon:
+            assert icon.size == (128,128) and icon.mode == 'RGBA'
+            assert icon.getchannel('A').getextrema() == (0,255)
+    for effect in ('meal_trail','meal_hearty','meal_endurance','meal_recovery'):
+        assert lang[f'effect.examplemod.{effect}']
+        with Image.open(ASSETS / f'textures/mob_effect/{effect}.png') as icon:
+            assert icon.size == (32,32) and icon.mode == 'RGBA'
+            assert icon.getchannel('A').getextrema() == (0,255)
 presentation = (ROOT / 'mods/05-project-y-content/src/main/java/com/example/examplemod/content/food/'
                 'FoodPresentation.java').read_text(encoding='utf-8')
 assert 'ENERGY("examplemod:energy_drink"' in presentation

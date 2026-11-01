@@ -5,6 +5,7 @@ import com.example.examplemod.ai.mutant.MutantPoseCache;
 import com.example.examplemod.ai.mutant.MutantVertexBatch;
 import com.example.examplemod.ai.mutant.MutantStaticMesh;
 import com.example.examplemod.ai.compat.render.MutantBufferCompat;
+import com.example.examplemod.ai.corpse.client.CorpseBloodTextures;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -380,14 +381,15 @@ final class MutantModel {
         String name = clips.containsKey(state) ? state : "idle";
         Clip clip = clips.get(name);
         var sample = MutantPoseCache.loopSample(seconds, clip.rate, clip.frames, quantHz);
-        return gpu.draw(pose, light, overlay, new LoopKey(name, sample.steps(), sample.step()), details, () -> {
+        return gpu.draw(pose, light, overlay, new LoopKey(name, sample.steps(), sample.step()), details, -1, () -> {
             pose(name, sample.seconds(), true);
             return workingView;
         });
     }
     /** Draws a previously skinned snapshot through the GPU pose cache. */
-    boolean drawPosed(PoseStack pose, int light, int overlay, float[][] posed, long poseKey, boolean details) {
-        return gpu.draw(pose, light, overlay, poseKey, details, () -> posed);
+    boolean drawPosed(PoseStack pose, int light, int overlay, float[][] posed, long poseKey,
+                      boolean details, int bloodVariant) {
+        return gpu.draw(pose, light, overlay, poseKey, details, bloodVariant, () -> posed);
     }
     /**
      * Draws previously skinned vertices (a {@link #loopPose} view or a
@@ -396,12 +398,16 @@ final class MutantModel {
      */
     void renderSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
                         float[][] posed, boolean details) {
-        renderPosed(pose, buffers, light, overlay, posed, details, false);
+        renderPosed(pose, buffers, light, overlay, posed, details, false, -1);
     }
     /** Only immutable corpse snapshots can retain complete packets across render passes. */
     void renderSettledSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
                               float[][] posed, boolean details) {
-        renderPosed(pose, buffers, light, overlay, posed, details, true);
+        renderPosed(pose, buffers, light, overlay, posed, details, true, -1);
+    }
+    void renderCorpseSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                              float[][] posed, boolean details, boolean settled, int bloodVariant) {
+        renderPosed(pose, buffers, light, overlay, posed, details, settled, bloodVariant);
     }
     private StaticSnapshot staticSnapshot(float[][] posed) {
         long now = System.nanoTime();
@@ -427,7 +433,7 @@ final class MutantModel {
         return cached;
     }
     private void renderPosed(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
-                             float[][] posed, boolean details, boolean settled) {
+                             float[][] posed, boolean details, boolean settled, int bloodVariant) {
         Matrix4f poseMatrix = pose.last().pose();
         org.joml.Matrix3f normalMatrix = pose.last().normal();
         for (int m = 0; m < meshes.length; m++) {
@@ -436,7 +442,8 @@ final class MutantModel {
             float[] skin = posed == null ? mesh.posed : posed[m];
             float[] bind = mesh.vertices;
             int[] indices = mesh.indices;
-            VertexConsumer consumer = buffers.getBuffer(type(mesh.texture()));
+            VertexConsumer consumer = buffers.getBuffer(type(CorpseBloodTextures.texture(
+                    mesh.texture(), bloodVariant, false)));
             BufferBuilder builder = MutantBufferCompat.builder(consumer);
             int stride = builder == null ? 0 : MutantBufferCompat.stride(builder);
             long entityIds = stride == MutantVertexBatch.OCULUS_STRIDE ? MutantBufferCompat.entityIds() : 0;
@@ -521,7 +528,7 @@ final class MutantModel {
 
         private Gpu(int limit) { this.limit = limit; }
 
-        boolean draw(PoseStack pose, int light, int overlay, Object poseKey, boolean details,
+        boolean draw(PoseStack pose, int light, int overlay, Object poseKey, boolean details, int bloodVariant,
                      java.util.function.Supplier<float[][]> posed) {
             if (gpuDisabled || MutantBufferCompat.extended() || !RenderSystem.isOnRenderThread()) return false;
             int quantized = quantizeLight(light);
@@ -547,7 +554,7 @@ final class MutantModel {
                 }
             }
             try {
-                submit(pose, buffers, details);
+                submit(pose, buffers, details, bloodVariant);
                 return true;
             } catch (Throwable error) {
                 disable(error);
@@ -594,7 +601,7 @@ final class MutantModel {
             }
         }
 
-        private void submit(PoseStack pose, VertexBuffer[] buffers, boolean details) {
+        private void submit(PoseStack pose, VertexBuffer[] buffers, boolean details, int bloodVariant) {
             Matrix4f base = new Matrix4f(RenderSystem.getModelViewMatrix());
             Matrix4f modelView = new Matrix4f(base).mul(pose.last().pose());
             Matrix3f rotInverse = new Matrix3f(pose.last().normal()).transpose();
@@ -607,7 +614,8 @@ final class MutantModel {
                     Mesh mesh = meshes[m];
                     VertexBuffer vbo = buffers[m];
                     if (vbo == null || (!details && mesh.detail)) continue;
-                    RenderType renderType = type(mesh.texture());
+                    RenderType renderType = type(CorpseBloodTextures.texture(
+                            mesh.texture(), bloodVariant, false));
                     if (renderType != active) {
                         if (active != null) {
                             restoreLights(shader, light0, light1);

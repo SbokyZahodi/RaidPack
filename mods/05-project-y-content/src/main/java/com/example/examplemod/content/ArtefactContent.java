@@ -14,18 +14,12 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Artefacts adapted from the StalCraft reference client ({@code stalcraft_pre}).
+ * Artefacts adapted from the StalCraft reference clients.
  *
  * <p>The inventory icon of every artefact is a flat PNG in
- * {@code textures/item/artefact/<id>.png}, taken from the verified icon pack
- * in {@code _dev/assets-source/artefact-icons/} and applied by
- * {@code _dev/tools/import-artefact-icons.ps1}. The item models are flat
- * ({@code minecraft:item/generated} to {@code examplemod:item/artefact/<id>}),
- * so the pack is what the player sees in the inventory, the creative tab, the
- * trader and the PDA. The first import assigned icons by anomaly group in
- * sorted order without checking the images, which shifted them: an artefact
- * showed the artwork of another one. The pack replaces that provisional
- * mapping with the verified one.</p>
+ * {@code textures/item/artefact/<id>.png}. Icons from the 2019 source are
+ * resolved directly from item definitions. The item models are flat
+ * ({@code minecraft:item/generated} to {@code examplemod:item/artefact/<id>}).</p>
  *
  * <p>In the world the same item uses its baked 3D mesh: the
  * {@code forge:obj} model from {@code models/item/artefacts/<id>.json} is
@@ -34,9 +28,9 @@ import java.util.List;
  * original geometry. The 3D sources ({@code stalker/models/artefacts/*.mcsa} +
  * {@code *.ol} textures) are baked by {@code _dev/tools/bake-artefact-obj.py}
  * into {@code models/item/artefacts/<id>.obj/.mtl} and
- * {@code textures/models/artefacts/<id>[__<mat>].png}; {@code dist*}
- * refraction shells became translucent glass maps and texture-less materials
- * stayed flat {@code Kd} colours.</p>
+ * {@code textures/models/artefacts/<id>[__<mat>].png}. Unsupported {@code dist*}
+ * refraction shells are omitted so they cannot hide the visible core; the
+ * original normal maps help reconstruct colour-only materials.</p>
  */
 public final class ArtefactContent {
     public record Definition(String id, Rarity rarity, int price) {

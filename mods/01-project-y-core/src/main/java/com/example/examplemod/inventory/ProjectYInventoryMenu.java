@@ -53,7 +53,42 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     private final boolean lootAlreadySearched;
     private final boolean lootSkinning;
     private final LootNpcIdentity lootNpcIdentity;
+    private final LootContainerKind lootKind;
     private Map<Integer, ProjectYInventoryLayout.Placement> layout;
+    private boolean initialContentsReceived;
+    private LootSearchSession lootSearchSession;
+    private boolean lootSearchCompletionRequested;
+
+    public ProjectYInventoryMenu whenLootSearchCompleted(Runnable onComplete) {
+        if (hasLootContainer() && !lootAlreadySearched) {
+            int count = 0;
+            for (int slot = 0; slot < lootContainer.getContainerSize(); slot++) {
+                if (!lootContainer.getItem(slot).isEmpty()) count++;
+            }
+            lootSearchSession = new LootSearchSession(
+                    playerInventory.player.level().getGameTime(), lootKind, count, onComplete);
+        }
+        return this;
+    }
+
+    public void completeLootSearch(ServerPlayer player) {
+        if (player.containerMenu == this && stillValid(player) && lootSearchSession != null) {
+            lootSearchCompletionRequested = true;
+            if (lootSearchSession.complete(player.level().getGameTime())) {
+                lootSearchCompletionRequested = false;
+            }
+        }
+    }
+
+    @Override
+    public void initializeContents(int stateId, List<ItemStack> stacks, ItemStack carried) {
+        super.initializeContents(stateId, stacks, carried);
+        initialContentsReceived = true;
+    }
+
+    public boolean hasInitialContents() {
+        return initialContentsReceived;
+    }
 
     public ProjectYInventoryMenu(int containerId, Inventory playerInventory) {
         this(containerId, playerInventory, ProjectYCurrency.getRoubles(playerInventory.player),
@@ -84,6 +119,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         this.lootAlreadySearched = lootData.searched();
         this.lootSkinning = lootData.skinning();
         this.lootNpcIdentity = lootData.identity();
+        this.lootKind = lootData.kind();
         this.layout = Map.copyOf(layout);
 
         // Positions are intentionally neutral. ProjectYInventoryScreen owns
@@ -148,7 +184,8 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
                                                      Container lootContainer, BlockPos lootPosition,
                                                      Component lootTitle, boolean alreadySearched) {
         return serverLoot(containerId, playerInventory, roubles, layout, armorStorage,
-                weaponLoadout, lootContainer, lootPosition, lootTitle, alreadySearched, false);
+                weaponLoadout, lootContainer, lootPosition, lootTitle, alreadySearched,
+                false, null, LootContainerKind.CRATE);
     }
 
     public static ProjectYInventoryMenu serverLoot(int containerId, Inventory playerInventory,
@@ -161,7 +198,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
                                                      boolean skinning) {
         return serverLoot(containerId, playerInventory, roubles, layout, armorStorage,
                 weaponLoadout, lootContainer, lootPosition, lootTitle, alreadySearched,
-                skinning, null);
+                skinning, null, LootContainerKind.derive(skinning, null));
     }
 
     public static ProjectYInventoryMenu serverLoot(int containerId, Inventory playerInventory,
@@ -172,6 +209,20 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
                                                      Container lootContainer, BlockPos lootPosition,
                                                      Component lootTitle, boolean alreadySearched,
                                                      boolean skinning, LootNpcIdentity identity) {
+        return serverLoot(containerId, playerInventory, roubles, layout, armorStorage,
+                weaponLoadout, lootContainer, lootPosition, lootTitle, alreadySearched,
+                skinning, identity, LootContainerKind.derive(skinning, identity));
+    }
+
+    public static ProjectYInventoryMenu serverLoot(int containerId, Inventory playerInventory,
+                                                     int roubles,
+                                                     Map<Integer, ProjectYInventoryLayout.Placement> layout,
+                                                     ProjectYArmorStorage armorStorage,
+                                                     ProjectYWeaponLoadout weaponLoadout,
+                                                     Container lootContainer, BlockPos lootPosition,
+                                                     Component lootTitle, boolean alreadySearched,
+                                                     boolean skinning, LootNpcIdentity identity,
+                                                     LootContainerKind kind) {
         int slotCount = Math.max(0, Math.min(MAX_LOOT_SLOTS, lootContainer.getContainerSize()));
         if (slotCount != lootContainer.getContainerSize()) {
             throw new IllegalArgumentException("Loot container exceeds " + MAX_LOOT_SLOTS + " slots");
@@ -183,7 +234,21 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         return new ProjectYInventoryMenu(containerId, playerInventory, roubles, layout,
                 armorStorage, weaponLoadout, new LootData(lootContainer, lootPosition,
                         lootTitle == null ? Component.literal("КОНТЕЙНЕР") : lootTitle,
-                        alreadySearched, skinning, identity));
+                        alreadySearched, skinning, identity,
+                        kind == null ? LootContainerKind.CRATE : kind));
+    }
+
+    /**
+     * Writes the common loot tail. Keeping this in one place prevents the
+     * optional legacy fields from drifting away from the reader.
+     */
+    public static void writeLootData(FriendlyByteBuf buffer, boolean alreadySearched,
+                                     boolean skinning, LootNpcIdentity identity,
+                                     LootContainerKind kind) {
+        buffer.writeBoolean(alreadySearched);
+        buffer.writeBoolean(skinning);
+        LootNpcIdentity.writeOptional(buffer, identity);
+        buffer.writeVarInt((kind == null ? LootContainerKind.CRATE : kind).wireId());
     }
 
     public int getRoubles() {
@@ -224,6 +289,10 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         return lootNpcIdentity;
     }
 
+    public LootContainerKind getLootKind() {
+        return lootKind;
+    }
+
     /** True when this player already searched the container: no animation. */
     public boolean isLootAlreadySearched() {
         return lootAlreadySearched;
@@ -240,6 +309,9 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
     @Override
     public void broadcastChanges() {
+        if (lootSearchCompletionRequested && playerInventory.player instanceof ServerPlayer player) {
+            completeLootSearch(player);
+        }
         boolean layoutChanged = false;
         if (playerInventory != null && playerInventory.player instanceof ServerPlayer player) {
             Map<Integer, ProjectYInventoryLayout.Placement> updated = ProjectYInventoryLayout.loadFor(player);
@@ -413,6 +485,67 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /**
+     * Moves every stack of the open loot container into the backpack.
+     *
+     * <p>Each stack follows the same shift-click rules as a single click, so
+     * oversized loot and a full backpack behave exactly as they do item by
+     * item. The client only offers this after the search finished; the server
+     * still re-checks the open menu before touching any slot.</p>
+     *
+     * @return number of stacks that left the container
+     */
+    public int takeAllLoot(Player player) {
+        if (!hasLootContainer() || player != playerInventory.player) {
+            return 0;
+        }
+        int moved = 0;
+        for (int slot = 0; slot < getLootSlotCount(); slot++) {
+            int menuSlot = LOOT_SLOT_START + slot;
+            if (slots.get(menuSlot).getItem().isEmpty()) {
+                continue;
+            }
+            if (!quickMoveStack(player, menuSlot).isEmpty()) {
+                moved++;
+            }
+        }
+        if (moved > 0) {
+            broadcastChanges();
+        }
+        return moved;
+    }
+
+    /** Non-empty loot stacks; the screen disables "take all" when this is zero. */
+    public int countLootItems() {
+        if (!hasLootContainer()) {
+            return 0;
+        }
+        int count = 0;
+        for (int slot = 0; slot < getLootSlotCount(); slot++) {
+            if (!slots.get(LOOT_SLOT_START + slot).getItem().isEmpty()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Moves an exact portion to the cursor, preserving raid-loot accounting. */
+    public boolean splitBackpackStack(Player player, int menuSlot, int amount, int expectedCount, ItemStack expected) {
+        if (player != playerInventory.player || !getCarried().isEmpty()
+                || menuSlot < 0 || menuSlot >= PLAYER_SLOT_COUNT
+                || menuSlot == weaponLoadout.getActiveInventorySlot()) return false;
+        Slot slot = slots.get(menuSlot);
+        ItemStack stack = slot.getItem();
+        if (!slot.mayPickup(player) || stack.isEmpty() || stack.getCount() != expectedCount
+                || !ItemStack.isSameItemSameTags(stack, expected)
+                || amount <= 0 || amount >= stack.getCount()) return false;
+        ItemStack portion = slot.remove(amount);
+        if (portion.isEmpty()) return false;
+        slot.setChanged();
+        setCarried(portion);
+        return true;
+    }
+
     /** Removes one owned stack from the menu and spawns it in the world. */
     public boolean dropOwnedItem(Player player, int menuSlot) {
         if (menuSlot < 0 || menuSlot >= MENU_SLOT_COUNT
@@ -531,6 +664,11 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
     @Override
     public void removed(Player player) {
+        if (lootSearchSession != null) {
+            lootSearchSession.cancel();
+            lootSearchSession = null;
+        }
+        lootSearchCompletionRequested = false;
         if (!player.level().isClientSide && player.isAlive() && !getCarried().isEmpty()) {
             // The cursor stack was already owned by the player: putting it back
             // must not turn it into loot of the running raid.
@@ -645,15 +783,21 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         BlockPos position = data.readBlockPos();
         Component title = data.readComponent();
         boolean searched = data.readBoolean();
-        boolean skinning = data.readableBytes() > 0 && data.readBoolean();
+        boolean skinning = data.isReadable() && data.readBoolean();
         LootNpcIdentity identity = LootNpcIdentity.readOptional(data);
-        return new LootData(new SimpleContainer(size), position, title, searched, skinning, identity);
+        LootContainerKind kind = data.isReadable()
+                ? LootContainerKind.fromWire(data.readVarInt())
+                : LootContainerKind.derive(skinning, identity);
+        return new LootData(new SimpleContainer(size), position, title, searched,
+                skinning, identity, kind);
     }
 
     private record LootData(Container container, BlockPos position, Component title,
-                            boolean searched, boolean skinning, LootNpcIdentity identity) {
+                            boolean searched, boolean skinning, LootNpcIdentity identity,
+                            LootContainerKind kind) {
         private static LootData none() {
-            return new LootData(null, null, Component.empty(), false, false, null);
+            return new LootData(null, null, Component.empty(), false, false, null,
+                    LootContainerKind.CRATE);
         }
     }
 }

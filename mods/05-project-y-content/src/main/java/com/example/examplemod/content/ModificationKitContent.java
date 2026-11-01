@@ -5,7 +5,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Physical armor modification supplies; workshop effects are defined separately. */
+/** Raid-found supply consumed by the hideout workshop; the server rolls one armor module. */
 public final class ModificationKitContent {
     public static final RegistryObject<Item> KIT = ExampleMod.ITEMS.register("modification_kit",
             KitItem::new);

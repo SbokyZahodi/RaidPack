@@ -49,12 +49,25 @@ def main():
         samples = decode(ffmpeg, clip["source"], clip["start"], clip["duration"],
                          clip.get("highpass", 35), clip["lowpass"])
         for layer in clip.get("layers", []):
-            overlay = decode(ffmpeg, layer["source"], layer["start"], clip["duration"],
+            # A layer is placed inside the bed: "offset" is its start time on the
+            # timeline, "start" stays a read position in the source recording.
+            length = int(RATE * layer.get("duration", clip["duration"]))
+            offset = int(RATE * layer.get("offset", 0.0))
+            overlay = decode(ffmpeg, layer["source"], layer["start"], length / RATE,
                              layer.get("highpass", 35), layer["lowpass"])
-            if len(overlay) != len(samples):
+            if len(overlay) != length:
                 raise ValueError(f"Layer duration mismatch: {layer['source']}")
+            if offset < 0 or offset + length > len(samples):
+                raise ValueError(f"Layer outside the bed: {layer['source']}")
+            fade_in = int(RATE * layer.get("fade_in", 0.0))
+            fade_out = int(RATE * layer.get("fade_out", 0.0))
             for index, value in enumerate(overlay):
-                samples[index] += value * layer["gain"]
+                fade = 1.0
+                if fade_in > 0:
+                    fade = min(fade, index / fade_in)
+                if fade_out > 0:
+                    fade = min(fade, (length - 1 - index) / fade_out)
+                samples[offset + index] += value * layer["gain"] * max(0.0, fade)
         if clip.get("filters"):
             filtered = array.array("f")
             filtered.frombytes(run([ffmpeg, "-v", "error", "-f", "f32le", "-ar", str(RATE),

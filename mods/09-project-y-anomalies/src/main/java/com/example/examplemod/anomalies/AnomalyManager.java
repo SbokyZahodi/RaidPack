@@ -753,8 +753,8 @@ public final class AnomalyManager {
                 // Pure geometry effect: bolts are procedural meshes, no sprite particles.
             }
             case KISSEL -> {
-                burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 4 : 14, 1.0D, 0.6D, 1.0D, 0.05D);
-                burst(level, AnomalyParticles.TOXIC, x, y, z, windup ? 4 : 16, 1.2D, 0.7D, 1.2D, 0.05D);
+                // Trigger packets drive the acid jets in the late, color-only world pass.
+                // Smoke sprites here interfere with shader-pack depth/atmosphere.
             }
             case CAROUSEL, TRAMPOLINE -> {
                 // Procedural pressure/debris trails carry the discharge without smoke sprites.

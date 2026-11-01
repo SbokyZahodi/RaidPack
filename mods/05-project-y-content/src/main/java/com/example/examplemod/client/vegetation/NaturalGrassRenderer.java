@@ -72,6 +72,7 @@ public final class NaturalGrassRenderer {
     private static final Matrix4f drawProjection = new Matrix4f(), inverseProjection = new Matrix4f();
     private static final Matrix3f normalMatrix = new Matrix3f();
     private static GrassDrawBatch drawBatch;
+    private static boolean lightTick = true;
     private static long scheduledTick = Long.MIN_VALUE;
     private static int scheduledX, scheduledZ;
     private static GrassTileWorker WORKER;
@@ -172,11 +173,13 @@ public final class NaturalGrassRenderer {
         int cx = Math.floorDiv((int) Math.floor(camera.x), TILE_SIZE), cz = Math.floorDiv((int) Math.floor(camera.z), TILE_SIZE);
         // Selection and sorting need only the client tick rate. CPU mesh preparation
         // runs on builder threads; the render thread only validates and uploads.
-        if (scheduledTick != tick || scheduledX != cx || scheduledZ != cz) {
+        // The candidate rebuild hashes ~250 tiles per pass: only do it when the
+        // camera tile moved or the slow refresh window opened.
+        if (scheduledX != cx || scheduledZ != cz || tick - scheduledTick >= 20) {
             schedule(mc, camera, tick, cx, cz);
+            scheduledTick = tick;
         }
         if (pendingJob != null && pendingJob.cancelled) { worker().finish(pendingJob); pendingJob = null; }
-        worker().prune(mc.level, desired);
         GrassWorkBudget budget = new GrassWorkBudget(background ? 200_000 : 1_500_000, background ? 256 : 4096);
         int completed = 0;
         while (completed < 2) {
@@ -240,8 +243,7 @@ public final class NaturalGrassRenderer {
             }
             Tile replacement = new Tile(key, buffer, roots, done.job.rootCount,
                     new GrassLightCache(done.job.cursor.slots()), done.job.lod, done.job.fingerprint, tick + 20, done.job.range,
-                    new AABB(done.job.x0 - 1, done.job.y0 - 1, done.job.z0 - 1,
-                            done.job.x0 + TILE_SIZE + 1, done.job.y0 + 114, done.job.z0 + TILE_SIZE + 1));
+                    done.job.bounds.box(done.job.x0, done.job.y0, done.job.z0));
             replacement.submitted = previous != null && previous.submitted && replacement.buffer != null;
             if (replacement.submitted) replacement.appearedAt = windClock.current();
             if (previous != null) {
@@ -310,6 +312,8 @@ public final class NaturalGrassRenderer {
                         || current.lod != detail(distance, current) || current.nextCheck <= tick)) candidates.add(key);
             }
         }
+        // Membership/chunk checks follow the selection tick, not the frame rate.
+        worker().prune(mc.level, desired);
         Set<TileKey> changed = new HashSet<>();
         var iterator = TILES.entrySet().iterator();
         while (iterator.hasNext()) {
@@ -446,6 +450,36 @@ public final class NaturalGrassRenderer {
     private static void draw(Minecraft mc, Vec3 camera, RenderLevelStageEvent event, boolean nativeGrass) {
         boolean coverageChanged = false;
         ShaderInstance shader = nativeGrass ? GrassShaders.hysteria : GrassShaders.wind;
+        float seconds = windClock.seconds(System.nanoTime(), mc.isPaused());
+        boolean shaderPack = !nativeGrass && OculusGrassCompat.shaderPack();
+        // CPU-only visibility pass first: the expensive GL state save/restore,
+        // the screen snapshot and the light atlas flush run only when at least
+        // one tile is actually visible.
+        visible.clear();
+        for (var entry : TILES.entrySet()) {
+            Tile tile = entry.getValue();
+            if (tile.outgoing != null && !Float.isNaN(tile.appearedAt) && GrassAppearance.arrival(seconds - tile.appearedAt) >= 1) {
+                tile.closeOutgoing();
+                coverageChanged = true;
+            }
+            AABB visibleBounds = tile.outgoing == null ? tile.bounds : tile.bounds.minmax(tile.outgoing.bounds);
+            if (tile.buffer != null && event.getFrustum().isVisible(visibleBounds)) {
+                if (Float.isNaN(tile.appearedAt)) tile.appearedAt = seconds;
+                Matrix4f matrix = renderView.tileMatrix(tile.matrix, entry.getKey().x * TILE_SIZE, tile.range.minY(),
+                        entry.getKey().z * TILE_SIZE, camera.x, camera.y, camera.z);
+                visible.add(tile);
+                if (tile.outgoing != null) tile.outgoing.matrix.set(matrix).translate(0,
+                        tile.outgoing.range.minY() - tile.range.minY(), 0);
+                if (!shaderPack) continue;
+                tile.lighting.queue(tile.roots, tile.rootCount, matrix);
+                if (tile.outgoing != null) tile.outgoing.lighting.queue(tile.outgoing.roots, tile.outgoing.rootCount,
+                        tile.outgoing.matrix);
+            }
+        }
+        if (visible.isEmpty()) {
+            if (coverageChanged) publishCoverage();
+            return;
+        }
         int framebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int readFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
@@ -475,10 +509,12 @@ public final class NaturalGrassRenderer {
             GL11.glDisable(GL11.GL_STENCIL_TEST);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
             mc.getMainRenderTarget().bindWrite(false);
-            boolean shaderPack = !nativeGrass && OculusGrassCompat.shaderPack();
-            // Vanilla has its own complete lightmap. Do not run the shader-pack
-            // screen-lighting prepass or allocate/clear offscreen targets in this path.
-            var scene = shaderPack ? SCENE.capture(mc.getMainRenderTarget()) : null;
+            // The screen-lighting snapshot and root light prepass run at half
+            // rate: world lighting changes slowly and the map update is TAA
+            // smoothed, so 30 Hz is indistinguishable from per frame.
+            lightTick = !lightTick;
+            boolean lightFrame = !shaderPack || lightTick || SCENE.last() == null;
+            var scene = shaderPack && lightFrame ? SCENE.capture(mc.getMainRenderTarget()) : SCENE.last();
             mc.gameRenderer.lightTexture().turnOnLightLayer();
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -486,7 +522,6 @@ public final class NaturalGrassRenderer {
             RenderSystem.disableBlend();
             RenderSystem.disableCull();
             shader.setSampler("Sampler2", RenderSystem.getShaderTexture(2));
-            float seconds = windClock.seconds(System.nanoTime(), mc.isPaused());
             shader.getUniform("WindTime").set(seconds);
             shader.getUniform("ViewportSize").set((float) mc.getMainRenderTarget().width, (float) mc.getMainRenderTarget().height);
             float day = Math.max(0, Math.min(1, 1 - mc.level.getSkyDarken() / 11f));
@@ -514,30 +549,11 @@ public final class NaturalGrassRenderer {
             shader.getUniform("PlayerPressure").set(pressure);
             Matrix4f projection = drawProjection.set(renderView.projection());
             inverseProjection.set(projection).invert();
-            visible.clear();
-            for (var entry : TILES.entrySet()) {
-                Tile tile = entry.getValue();
-                if (tile.outgoing != null && !Float.isNaN(tile.appearedAt) && GrassAppearance.arrival(seconds - tile.appearedAt) >= 1) {
-                    tile.closeOutgoing();
-                    coverageChanged = true;
-                }
-                AABB visibleBounds = tile.outgoing == null ? tile.bounds : tile.bounds.minmax(tile.outgoing.bounds);
-                if (tile.buffer != null && event.getFrustum().isVisible(visibleBounds)) {
-                    if (Float.isNaN(tile.appearedAt)) tile.appearedAt = seconds;
-                    Matrix4f matrix = renderView.tileMatrix(tile.matrix, entry.getKey().x * TILE_SIZE, tile.range.minY(),
-                            entry.getKey().z * TILE_SIZE, camera.x, camera.y, camera.z);
-                    visible.add(tile);
-                    if (tile.outgoing != null) tile.outgoing.matrix.set(matrix).translate(0,
-                            tile.outgoing.range.minY() - tile.range.minY(), 0);
-                    if (!shaderPack) continue;
-                    tile.lighting.queue(tile.roots, tile.rootCount, matrix);
-                    if (tile.outgoing != null) tile.outgoing.lighting.queue(tile.outgoing.roots, tile.outgoing.rootCount,
-                            tile.outgoing.matrix);
-                }
-            }
-            if (shaderPack) GrassLightCache.flush(projection, inverseProjection, renderView.normalMatrix(normalMatrix),
+            if (shaderPack && lightFrame) GrassLightCache.flush(projection, inverseProjection, renderView.normalMatrix(normalMatrix),
                     scene, RenderSystem.getShaderTexture(2), day);
-            visible.sort(Comparator.comparingDouble((Tile tile) -> tile.key.distanceSquared(camera)).reversed());
+            // Hysteria writes opaque material/depth. Only the late alpha fringe
+            // needs back-to-front ordering; sorting opaque tiles wastes CPU.
+            if (!nativeGrass) visible.sort(Comparator.comparingDouble((Tile tile) -> tile.key.distanceSquared(camera)).reversed());
             mc.getMainRenderTarget().bindWrite(true);
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);

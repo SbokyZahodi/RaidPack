@@ -1,5 +1,6 @@
 package com.example.examplemod.inventory;
 
+import com.example.examplemod.network.SyncBackpackExtraPacket;
 import io.netty.buffer.Unpooled;
 import java.io.*;
 import net.minecraft.SharedConstants;
@@ -30,6 +31,7 @@ public final class LargeStackPersistenceTest {
             for (int slot : new int[]{0, 9, 35, 36, 50}) verifyStorage(stack, slot);
             verifyPacket(stack, true);
             verifyPacket(stack, false);
+            verifyBackpackExtraPacket(stack);
         }
         for (int count : new int[]{1, 64, 127}) {
             CompoundTag legacy = new ItemStack(Items.STONE).save(new CompoundTag());
@@ -70,6 +72,23 @@ public final class LargeStackPersistenceTest {
             require(buffer.readItem().isEmpty(), "Empty packet stack");
             require(buffer.readItem().getCount() == 3, "Following packet stack");
             require(buffer.readInt() == 0x12345678 && !buffer.isReadable(), "Packet framing");
+        } finally { buffer.release(); }
+    }
+
+    private static void verifyBackpackExtraPacket(ItemStack stack) {
+        ItemStack[] stacks = new ItemStack[ProjectYBackpackInventory.EXTRA_SLOTS];
+        for (int slot = 0; slot < stacks.length; slot++) stacks[slot] = ItemStack.EMPTY;
+        stacks[4] = stack.copy();
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            SyncBackpackExtraPacket.encode(new SyncBackpackExtraPacket(stacks), buffer);
+            SyncBackpackExtraPacket decoded = SyncBackpackExtraPacket.decode(buffer);
+            require(decoded.stacks().length == stacks.length, "Extra packet slot count");
+            for (int slot = 0; slot < stacks.length; slot++) {
+                require(ItemStack.matches(stacks[slot], decoded.stacks()[slot]),
+                        "Extra packet stack " + slot);
+            }
+            require(!buffer.isReadable(), "Extra packet framing");
         } finally { buffer.release(); }
     }
 

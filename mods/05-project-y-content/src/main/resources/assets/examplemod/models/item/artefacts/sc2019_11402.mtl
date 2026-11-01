@@ -1,0 +1,7 @@
+newmtl podstavka
+map_Kd examplemod:models/artefacts/sc2019_11402__podstavka
+Kd 1.000000 1.000000 1.000000
+
+newmtl glass
+map_Kd examplemod:models/artefacts/sc2019_11402__glass
+Kd 1.000000 1.000000 1.000000

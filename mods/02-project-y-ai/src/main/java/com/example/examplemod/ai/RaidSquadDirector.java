@@ -67,10 +67,18 @@ public final class RaidSquadDirector {
     private RaidSquadDirector() {
     }
 
+    /** Quest squads have their own identity, separate from simulation groups. */
+    public static boolean sameSquad(Mob first, Mob second) {
+        String squad = first.getPersistentData().getString(KEY_ENTITY_SQUAD);
+        return !squad.isBlank() && squad.equals(second.getPersistentData().getString(KEY_ENTITY_SQUAD));
+    }
+
     /** Raid NPCs that use Project Y's physical corpse loot path. */
     public static boolean usesCorpseLoot(Mob member) {
         return member.getTags().contains(ENTITY_TAG)
-                || member.getTags().contains(QUEST_ENTITY_TAG);
+                || member.getTags().contains(com.example.examplemod.ai.events.RaidEventDirector.TAG)
+                || member.getTags().contains(QUEST_ENTITY_TAG)
+                || member.getTags().contains(com.example.examplemod.ai.boss.BossDirector.TAG);
     }
 
     /** Compatibility name for callers from older integrations. */
@@ -303,7 +311,7 @@ public final class RaidSquadDirector {
         for (ServerLevel level : player.getServer().getAllLevels()) {
             for (LootBackpackEntity backpack
                     : level.getEntities(ExampleMod.LOOT_BACKPACK.get(), candidate -> true)) {
-                if (backpack.isQuestBackpack()) {
+                if (backpack.isQuestBackpack() || backpack.isRadioStash()) {
                     continue;
                 }
                 UUID lootOwner = backpack.getLootOwner();
@@ -324,7 +332,7 @@ public final class RaidSquadDirector {
             List<LootBackpackEntity> finished = new ArrayList<>();
             for (LootBackpackEntity backpack
                     : level.getEntities(ExampleMod.LOOT_BACKPACK.get(), candidate -> true)) {
-                if (backpack.isQuestBackpack()) {
+                if (backpack.isQuestBackpack() || backpack.isRadioStash()) {
                     continue;
                 }
                 UUID lootOwner = backpack.getLootOwner();

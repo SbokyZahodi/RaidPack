@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Shared suit roles, breathing equipment and economy; independent of item registration. */
+/** Single source of final stock stats, availability and stat-derived prices for all suits. */
 public record ArmorProfile(String suitId, SuitClass suitClass, Breathing breathing,
-                           Rank rank, int price, boolean soldByTrader) {
+                           Rank rank, ArmorStats stats, boolean soldByTrader) {
     public enum SuitClass {
         COMBAT, COMBINED, SCIENTIFIC, CLOTHING;
 
@@ -27,57 +27,83 @@ public record ArmorProfile(String suitId, SuitClass suitClass, Breathing breathi
         }
     }
 
-    // Single source for class, breathing, rank and price; the trader derives its armor offers from here.
-    private static final List<ArmorProfile> PROFILES = List.of(
-            new ArmorProfile("kyrtka", SuitClass.CLOTHING, Breathing.NONE, Rank.NOVICE, 12_000),
-            new ArmorProfile("gorka", SuitClass.CLOTHING, Breathing.NONE, Rank.NOVICE, 16_000),
-            new ArmorProfile("zarya", SuitClass.COMBINED, Breathing.NONE, Rank.EXPERIENCED, 55_000),
-            new ArmorProfile("bronj", SuitClass.COMBAT, Breathing.NONE, Rank.EXPERIENCED, 50_000),
-            new ArmorProfile("alba_l", SuitClass.COMBINED, Breathing.NONE, Rank.VETERAN, 85_000),
-            new ArmorProfile("berill", SuitClass.COMBAT, Breathing.NONE, Rank.EXPERIENCED, 120_000),
-            new ArmorProfile("alba_m", SuitClass.COMBINED, Breathing.FILTER, Rank.MASTER, 140_000),
-            new ArmorProfile("alba_h", SuitClass.COMBAT, Breathing.FILTER, Rank.MASTER, 225_000),
-            new ArmorProfile("altyn", SuitClass.COMBAT, Breathing.NONE, Rank.VETERAN, 235_000),
-            new ArmorProfile("bulat", SuitClass.COMBAT, Breathing.FILTER, Rank.VETERAN, 320_000),
-            new ArmorProfile("legion", SuitClass.COMBAT, Breathing.FILTER, Rank.MASTER, 360_000),
-            new ArmorProfile("ao1", SuitClass.COMBINED, Breathing.NONE, Rank.EXPERIENCED, 60_000),
-            new ArmorProfile("ao2", SuitClass.COMBINED, Breathing.FILTER, Rank.EXPERIENCED, 80_000),
-            new ArmorProfile("ao3", SuitClass.COMBINED, Breathing.FILTER, Rank.VETERAN, 125_000),
-            new ArmorProfile("ao4", SuitClass.COMBINED, Breathing.FILTER, Rank.VETERAN, 190_000),
-            new ArmorProfile("ao5", SuitClass.COMBINED, Breathing.FILTER, Rank.MASTER, 245_000),
-            new ArmorProfile("atlas", SuitClass.SCIENTIFIC, Breathing.FILTER, Rank.VETERAN, 100_000),
-            new ArmorProfile("albatros_scout", SuitClass.COMBINED, Breathing.CLOSED_CIRCUIT, Rank.VETERAN, 215_000),
-            new ArmorProfile("rigel", SuitClass.COMBINED, Breathing.FILTER, Rank.MASTER, 275_000),
-            new ArmorProfile("zivcas", SuitClass.COMBINED, Breathing.CLOSED_CIRCUIT, Rank.MASTER, 340_000),
-            new ArmorProfile("bover", SuitClass.COMBINED, Breathing.NONE, Rank.EXPERIENCED, 50_000),
-            new ArmorProfile("ozk", SuitClass.SCIENTIFIC, Breathing.FILTER, Rank.EXPERIENCED, 80_000),
-            new ArmorProfile("bover_balon", SuitClass.SCIENTIFIC, Breathing.CLOSED_CIRCUIT, Rank.VETERAN, 130_000),
-            new ArmorProfile("tonga", SuitClass.SCIENTIFIC, Breathing.CLOSED_CIRCUIT, Rank.VETERAN, 200_000),
-            new ArmorProfile("seva", SuitClass.SCIENTIFIC, Breathing.CLOSED_CIRCUIT, Rank.EXPERIENCED, 220_000)
+    private static final List<ArmorProfile> BASE_PROFILES = List.of(
+            base("kyrtka", SuitClass.CLOTHING, Breathing.NONE, Rank.NOVICE),
+            base("gorka", SuitClass.CLOTHING, Breathing.NONE, Rank.NOVICE),
+            base("zarya", SuitClass.COMBINED, Breathing.NONE, Rank.EXPERIENCED),
+            base("bronj", SuitClass.COMBAT, Breathing.NONE, Rank.EXPERIENCED),
+            base("alba_l", SuitClass.COMBINED, Breathing.NONE, Rank.VETERAN),
+            base("berill", SuitClass.COMBAT, Breathing.NONE, Rank.EXPERIENCED),
+            base("alba_m", SuitClass.COMBINED, Breathing.FILTER, Rank.MASTER),
+            base("alba_h", SuitClass.COMBAT, Breathing.FILTER, Rank.MASTER),
+            base("altyn", SuitClass.COMBAT, Breathing.NONE, Rank.VETERAN),
+            base("bulat", SuitClass.COMBAT, Breathing.FILTER, Rank.VETERAN),
+            base("legion", SuitClass.COMBAT, Breathing.FILTER, Rank.MASTER),
+            base("ao1", SuitClass.COMBINED, Breathing.NONE, Rank.EXPERIENCED),
+            base("ao2", SuitClass.COMBINED, Breathing.FILTER, Rank.EXPERIENCED),
+            base("ao3", SuitClass.COMBINED, Breathing.FILTER, Rank.VETERAN),
+            base("ao4", SuitClass.COMBINED, Breathing.FILTER, Rank.VETERAN),
+            base("ao5", SuitClass.COMBINED, Breathing.FILTER, Rank.MASTER),
+            base("atlas", SuitClass.SCIENTIFIC, Breathing.FILTER, Rank.VETERAN),
+            base("albatros_scout", SuitClass.COMBINED, Breathing.CLOSED_CIRCUIT, Rank.VETERAN),
+            base("rigel", SuitClass.COMBINED, Breathing.FILTER, Rank.MASTER),
+            base("zivcas", SuitClass.COMBINED, Breathing.CLOSED_CIRCUIT, Rank.MASTER),
+            base("bover", SuitClass.COMBINED, Breathing.NONE, Rank.EXPERIENCED),
+            base("ozk", SuitClass.SCIENTIFIC, Breathing.FILTER, Rank.EXPERIENCED),
+            base("bover_balon", SuitClass.SCIENTIFIC, Breathing.CLOSED_CIRCUIT, Rank.VETERAN),
+            base("tonga", SuitClass.SCIENTIFIC, Breathing.CLOSED_CIRCUIT, Rank.VETERAN),
+            base("seva", SuitClass.SCIENTIFIC, Breathing.CLOSED_CIRCUIT, Rank.EXPERIENCED)
     );
+    private static final List<ArmorProfile> PROFILES;
     private static final Map<String, ArmorProfile> BY_SUIT;
 
     static {
         Map<String, ArmorProfile> profiles = new LinkedHashMap<>();
-        for (ArmorProfile profile : PROFILES) {
+        for (ArmorProfile profile : BASE_PROFILES) {
             if (profiles.put(profile.suitId(), profile) != null) {
                 throw new IllegalStateException("Duplicate armor profile: " + profile.suitId());
             }
         }
+        for (Stalcraft2019ArmorData.Addition addition : Stalcraft2019ArmorData.ADDITIONS) {
+            ArmorProfile base = Objects.requireNonNull(profiles.get(addition.baseId()),
+                    "Unknown balance reference: " + addition.baseId());
+            Stalcraft2019ArmorSpecs.Row spec = Objects.requireNonNull(
+                    Stalcraft2019ArmorSpecs.row(addition.sourceId()),
+                    "Missing specialization: " + addition.sourceId());
+            SuitClass suitClass = spec.suitClass() != null ? spec.suitClass()
+                    : addition.suitClass() == null ? base.suitClass() : addition.suitClass();
+            Breathing breathing = addition.breathing() == null ? base.breathing() : addition.breathing();
+            Rank rank = spec.rank() != null ? spec.rank() : addition.rank();
+            ArmorStats stats = Stalcraft2019ArmorSpecs.deriveStats(base.stats(),
+                    spec.spec(), breathing, spec.tweak());
+            ArmorProfile profile = new ArmorProfile(addition.id(), suitClass, breathing,
+                    rank, stats, addition.sold());
+            if (profiles.put(profile.suitId(), profile) != null) {
+                throw new IllegalStateException("Duplicate armor profile: " + profile.suitId());
+            }
+        }
+        PROFILES = List.copyOf(profiles.values());
         BY_SUIT = Map.copyOf(profiles);
     }
 
     public ArmorProfile {
-        if (suitId == null || suitId.isBlank() || price <= 0) {
-            throw new IllegalArgumentException("Armor profile needs an id and a positive price");
+        if (suitId == null || suitId.isBlank()) {
+            throw new IllegalArgumentException("Armor profile needs a nonblank id");
         }
         Objects.requireNonNull(suitClass, "suitClass");
         Objects.requireNonNull(breathing, "breathing");
         Objects.requireNonNull(rank, "rank");
+        stats = ArmorBalanceRules.constrain(stats, rank, suitClass, breathing);
     }
 
-    public ArmorProfile(String suitId, SuitClass suitClass, Breathing breathing, Rank rank, int price) {
-        this(suitId, suitClass, breathing, rank, price, true);
+    private static ArmorProfile base(String id, SuitClass role, Breathing breathing, Rank rank) {
+        return new ArmorProfile(id, role, breathing, rank,
+                Objects.requireNonNull(ArmorBalanceData.stats(id), "Unknown reference: " + id), true);
+    }
+
+    /** The same price function applies to original, imported and unsold suits. */
+    public int price() {
+        return ArmorBalanceRules.price(stats);
     }
 
     public static ArmorProfile get(String suitId) {

@@ -59,9 +59,11 @@ public final class ProjectYHotbarGuard {
             ProjectYBackpackInventory.of(player).setChanged();
         }
 
-        // Keep acquired stacks consolidated and their positions persistent
-        // even while the backpack is closed. An open menu does this before
-        // broadcasting its slot contents and placement map together.
+        // Keep the placement map fresh even while the backpack is closed.
+        // Equal stacks are not consolidated on this tick: only an explicit
+        // sort or a deliberate drop onto a compatible stack merges counts. An
+        // open menu does this before broadcasting its slot contents and
+        // placement map together.
         if (!(player.containerMenu instanceof ProjectYInventoryMenu)) {
             ProjectYInventoryLayout.loadFor(player);
         }

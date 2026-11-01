@@ -55,16 +55,24 @@ public final class FoodModels {
     public static void register(ModelEvent.RegisterAdditional event) {
         for (FoodPresentation food : FoodPresentation.values()) {
             event.register(food.model(""));
-            if (food == FoodPresentation.BREAD || food == FoodPresentation.SAUSAGE) {
-                event.register(food.model("_bite1"));
-                event.register(food.model("_bite2"));
-            } else {
+            if (food.hasLid()) {
                 event.register(food.model("_open"));
                 event.register(food.model("_lid"));
+                if (food.usesBites()) {
+                    // A torn carton is eaten after opening, so its opened meshes carry bites.
+                    event.register(food.model("_open_bite1"));
+                    event.register(food.model("_open_bite2"));
+                }
+            } else if (food.usesBites()) {
+                event.register(food.model("_bite1"));
+                event.register(food.model("_bite2"));
             }
+            if (food.usesSpoon()) {
+                event.register(food.model("_spoon"));
+                event.register(food.model("_spoon_full"));
+            }
+            if (food == FoodPresentation.IRP) event.register(food.model("_galette"));
         }
-        event.register(FoodPresentation.STEW.model("_spoon"));
-        event.register(FoodPresentation.STEW.model("_spoon_full"));
     }
 
     @SubscribeEvent

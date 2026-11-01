@@ -19,10 +19,14 @@ import java.util.Random;
 public final class RaidStashTest {
     public static void main(String[] args) {
         checkLootRanks();
+        checkAttachmentOdds();
+        checkUniqueGunOdds();
         checkState();
+        checkHintDistribution();
         checkWire();
-        System.out.println("Raid stashes: loot rank distribution, catalog pools, independent saves, "
-                + "legacy migration, NPC identity and map packets passed (no game started).");
+        System.out.println("Raid stashes: loot rank distribution, attachment slot odds, catalog pools, "
+                + "independent saves, legacy migration, NPC identity, clue distribution and map packets "
+                + "passed (no game started).");
     }
 
     private static void checkLootRanks() {
@@ -64,6 +68,50 @@ public final class RaidStashTest {
                 throw new AssertionError("Invalid loot roll accepted");
             } catch (IllegalArgumentException expected) { }
         }
+    }
+
+    private static void checkUniqueGunOdds() {
+        require(StashLootRules.UNIQUE_GUN_CHANCE == 0.10D, "Unique guns replace 10% of gun rewards");
+        require(StashLootRules.uniqueGunHits(0) && StashLootRules.uniqueGunHits(Math.nextDown(0.10D)),
+                "Unique roll must include the full winning interval");
+        for (double roll : new double[]{0.10D, 0.99D, -0.1D, Double.NaN, Double.POSITIVE_INFINITY}) {
+            require(!StashLootRules.uniqueGunHits(roll), "Invalid or losing unique roll must not win");
+        }
+        Random random = new Random(20261101);
+        int weapons = 0, unique = 0;
+        for (int i = 0; i < 1_000_000; i++) {
+            if (random.nextDouble() < StashLootRules.GUN_CHANCE) {
+                weapons++;
+                if (StashLootRules.uniqueGunHits(random.nextDouble())) unique++;
+            }
+        }
+        require(weapons > 248_000 && weapons < 252_000, "Overall weapon frequency changed");
+        require(unique > 24_000 && unique < 26_000, "Unique frequency must be 2.5% per stash");
+    }
+
+    private static void checkAttachmentOdds() {
+        require(StashLootRules.ATTACHMENT_SLOT_CHANCE == 0.10D,
+                "Every supported attachment slot must keep a 10% chance");
+        require(StashLootRules.attachmentSlotHits(0.0D), "The first roll of the range must win");
+        require(StashLootRules.attachmentSlotHits(0.099999_9D),
+                "The roll just below the threshold must win");
+        require(!StashLootRules.attachmentSlotHits(0.10D), "The threshold itself must already lose");
+        require(!StashLootRules.attachmentSlotHits(0.5D)
+                && !StashLootRules.attachmentSlotHits(0.999_999_9D), "Ordinary rolls must never win");
+        for (double invalid : new double[]{-0.1D, Double.NaN, Double.POSITIVE_INFINITY}) {
+            require(!StashLootRules.attachmentSlotHits(invalid),
+                    "Invalid attachment roll must not win: " + invalid);
+        }
+
+        Random random = new Random(20261031);
+        int rolls = 2_000_000;
+        int wins = 0;
+        for (int i = 0; i < rolls; i++) {
+            if (StashLootRules.attachmentSlotHits(random.nextDouble())) wins++;
+        }
+        // Expected 200 000; the window is about four standard deviations wide.
+        require(wins > 198_000 && wins < 202_000,
+                "Attachment slot rate drifted away from 10%: " + wins + " wins in " + rolls);
     }
 
     private static void checkState() {
@@ -108,6 +156,63 @@ public final class RaidStashTest {
                 && migrated.getBoolean("Revealed"), "Old PDA lost its cache during migration");
         require(RaidStashState.caches(legacy).size() == 1, "Legacy migration duplicated rewards");
         require(RaidStashState.find(legacy, RaidStashState.LEGACY_ID) == migrated, "Old identity changed");
+    }
+
+    private static void checkHintDistribution() {
+        CompoundTag state = new CompoundTag();
+        ListTag caches = RaidStashState.caches(state);
+        for (int i = 0; i < 3; i++) {
+            CompoundTag cache = new CompoundTag();
+            cache.putString("Id", "hint-" + i);
+            cache.putString("SourceId", "npc-" + i);
+            caches.add(cache);
+        }
+        require(RaidStashState.claim(state, "npc-0") == RaidStashState.Claim.BODY,
+                "A body with its own stash must reuse it");
+        require(RaidStashState.claim(state, "") == RaidStashState.Claim.NEW,
+                "A clue within the budget must earn its own stash");
+        var first = RaidStashState.leastHinted(state);
+        require(first.getString("Id").equals("hint-0") && RaidStashState.hints(first) == 0,
+                "The first shared clue must start on a stash without hints");
+        RaidStashState.addHint(first);
+        require(RaidStashState.hints(RaidStashState.find(state, "hint-0")) == 1, "A clue was not counted");
+        require(RaidStashState.leastHinted(state).getString("Id").equals("hint-1"),
+                "A second shared clue must not pile onto the same stash");
+        RaidStashState.addHint(RaidStashState.leastHinted(state));
+        RaidStashState.addHint(RaidStashState.leastHinted(state));
+        RaidStashState.addHint(RaidStashState.leastHinted(state));
+        require(RaidStashState.hints(RaidStashState.find(state, "hint-0")) == 2
+                && RaidStashState.hints(RaidStashState.find(state, "hint-1")) == 1
+                && RaidStashState.hints(RaidStashState.find(state, "hint-2")) == 1,
+                "Shared clues must spread over stashes instead of stacking on one");
+        RaidStashState.find(state, "hint-2").putBoolean("Found", true);
+        require(RaidStashState.leastHinted(state).getString("Id").equals("hint-1"),
+                "A searched stash must not receive new clues");
+        for (int i = 0; i < 3; i++) RaidStashState.find(state, "hint-" + i).putBoolean("Found", true);
+        require(RaidStashState.leastHinted(state).isEmpty(), "A searched stash was offered again");
+        CompoundTag saved = state.copy();
+        require(RaidStashState.hints(RaidStashState.find(saved, "hint-0")) == 2
+                && RaidStashState.hints(RaidStashState.find(saved, "hint-1")) == 1, "Hint counters lost on save");
+        CompoundTag legacy = new CompoundTag();
+        legacy.putBoolean("HasCache", true);
+        legacy.putLong("Cache", 99L);
+        require(RaidStashState.hints(RaidStashState.caches(legacy).getCompound(0)) == 0,
+                "A migrated stash must start without hints");
+        CompoundTag full = new CompoundTag();
+        ListTag fullCaches = RaidStashState.caches(full);
+        for (int i = 0; i < StashLootRules.MAX_STASHES; i++) {
+            CompoundTag cache = new CompoundTag();
+            cache.putString("Id", "full-" + i);
+            cache.putLong("Cache", i);
+            fullCaches.add(cache);
+        }
+        require(RaidStashState.claim(full, "") == RaidStashState.Claim.SHARED,
+                "An exhausted budget must share a stash");
+        require(RaidStashState.claim(full, "npc-new") == RaidStashState.Claim.SHARED,
+                "An exhausted budget must not open a new reward for a new body");
+        RaidStashState.bindSource(full, "npc-duplicate", "full-0");
+        require(RaidStashState.claim(full, "npc-duplicate") == RaidStashState.Claim.BODY,
+                "A repeated clue must reuse its already bound stash");
     }
 
     private static void checkWire() {

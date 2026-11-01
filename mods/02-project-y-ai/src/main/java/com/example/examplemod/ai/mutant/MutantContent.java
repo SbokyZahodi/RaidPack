@@ -52,8 +52,11 @@ public final class MutantContent {
         SOUNDS.register(bus);
     }
     private static void add(String id, float baseWidth, float baseHeight, double hp, double damage, int partPrice) {
-        float width = baseWidth * SIZE_SCALE;
-        float height = baseHeight * SIZE_SCALE;
+        // The humanoid bloodsucker keeps its original 1.9 m height. Scaling it
+        // like the other mutants made its mesh, hitbox and corpse 2.85 m tall.
+        float sizeScale = "krovosos".equals(id) ? 1.0F : SIZE_SCALE;
+        float width = baseWidth * sizeScale;
+        float height = baseHeight * sizeScale;
         var type = ExampleMod.ENTITY_TYPES.register("mutant_" + id, () -> EntityType.Builder
                 .<MutantEntity>of(MutantEntity::new, MobCategory.MONSTER).sized(width, height)
                 .clientTrackingRange(10).updateInterval(3).build("mutant_" + id));

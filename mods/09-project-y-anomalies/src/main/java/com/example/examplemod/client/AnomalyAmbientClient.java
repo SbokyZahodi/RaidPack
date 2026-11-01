@@ -13,8 +13,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Client-side ambient motes around anomaly fields: acid fumes over kissel,
- * embers over lighter and glow over blackhole. Spawned
+ * Client-side ambient motes: embers over lighter and glow over blackhole. Spawned
  * locally every few ticks for fields near the player; discharges themselves
  * still come from the server so every viewer sees the same strike.
  */
@@ -63,21 +62,9 @@ public final class AnomalyAmbientClient {
         double z = center.z + Math.sin(angle) * radius * instance.region().sizeZ() * 0.5;
         double y = AnomalyGround.surface(minecraft.level, x, z, instance.region().min().getY()) + 0.12;
         return switch (instance.type()) {
-            case ELECTRA, CAROUSEL, TRAMPOLINE, STEAM, FUNNEL -> {
+            case ELECTRA, CAROUSEL, TRAMPOLINE, STEAM, FUNNEL, KISSEL -> {
                 // Type-specific procedural geometry carries these fields without smoke sprites.
                 yield 0;
-            }
-            case KISSEL -> {
-                // Toxic fumes: low acid glow drifting up plus a rising vapour wisp.
-                mote(minecraft, AnomalyParticles.GLOW, x, y, z, 0.0D, 0.045D, 0.0D);
-                mote(minecraft, AnomalyParticles.GLOW, x, y + 0.15D, z,
-                        (minecraft.level.random.nextDouble() - 0.5D) * 0.02D, 0.06D,
-                        (minecraft.level.random.nextDouble() - 0.5D) * 0.02D);
-                mote(minecraft, AnomalyParticles.STEAM, x, y + 0.1D, z,
-                        Math.sin(angle) * 0.008, 0.07, Math.cos(angle) * 0.008);
-                mote(minecraft, AnomalyParticles.TOXIC, x, y + 0.15D, z,
-                        Math.sin(angle) * 0.008, 0.055, Math.cos(angle) * 0.008);
-                yield 4;
             }
             case LIGHTER -> {
                 // Stalker Burner at rest: no campfire. Hot air is carried by

@@ -3,7 +3,7 @@
   "pack": "Audio Expansion 1.1.6",
   "author_from_fomod": "Ani HVX - GSC",
   "usage": "Same private-project usage as existing Audio Expansion UI assets; not a separately redistributed asset pack.",
-  "processing": "Mono 44.1 kHz Vorbis, short contact fragments plus gear foley, faded and level matched. Monster vocal tails and silent BulletImpactRemove recordings are not used.",
+  "processing": "Mono 44.1 kHz Vorbis. V2: short dry contact, body-weight low mids and cloth; separate plate transient. Per-layer release, 35 ms final fade, peak capped at 0.68. Silent BulletImpactRemove files excluded.",
   "originals": [
     {
       "file": "attack_hit_0.ogg",
@@ -54,201 +54,208 @@
   "clips": [
     {
       "output": "body_1.ogg",
-      "duration": 0.34,
+      "duration": 0.26,
       "layers": [
         {
           "source": "attack_hit_0.ogg",
           "start": 0.69,
-          "duration": 0.34,
-          "filter": "highpass=f=1800,lowpass=f=8500",
-          "rms": 0.09
+          "duration": 0.13,
+          "filter": "highpass=f=650,lowpass=f=5600",
+          "rms": 0.055
         },
         {
           "source": "inv_slot_armor.ogg",
           "start": 0.14,
           "duration": 0.23,
-          "filter": "highpass=f=55,lowpass=f=520",
-          "rms": 0.13
+          "filter": "highpass=f=65,lowpass=f=700",
+          "rms": 0.19
         },
         {
           "source": "inv_items_cloth_2.ogg",
           "start": 0.06,
-          "duration": 0.3,
-          "filter": "highpass=f=500,lowpass=f=6500",
-          "rms": 0.035
+          "duration": 0.26,
+          "filter": "highpass=f=350,lowpass=f=4400",
+          "rms": 0.05
         }
-      ]
+      ],
+      "target_rms": 0.13
     },
     {
       "output": "body_2.ogg",
-      "duration": 0.34,
+      "duration": 0.26,
       "layers": [
         {
           "source": "attack_hit_2.ogg",
           "start": 0.44,
-          "duration": 0.34,
-          "filter": "highpass=f=1800,lowpass=f=8500",
-          "rms": 0.09
+          "duration": 0.13,
+          "filter": "highpass=f=650,lowpass=f=5600",
+          "rms": 0.055
         },
         {
           "source": "inv_slot_armor.ogg",
           "start": 0.14,
           "duration": 0.23,
-          "filter": "highpass=f=55,lowpass=f=520",
-          "rms": 0.13
+          "filter": "highpass=f=65,lowpass=f=700",
+          "rms": 0.19
         },
         {
           "source": "inv_items_cloth_2.ogg",
           "start": 0.06,
-          "duration": 0.3,
-          "filter": "highpass=f=500,lowpass=f=6500",
-          "rms": 0.035
+          "duration": 0.26,
+          "filter": "highpass=f=350,lowpass=f=4400",
+          "rms": 0.05
         }
-      ]
+      ],
+      "target_rms": 0.13
     },
     {
       "output": "body_3.ogg",
-      "duration": 0.34,
+      "duration": 0.26,
       "layers": [
         {
           "source": "attack_hit_4.ogg",
           "start": 0.6,
-          "duration": 0.34,
-          "filter": "highpass=f=1800,lowpass=f=8500",
-          "rms": 0.09
+          "duration": 0.13,
+          "filter": "highpass=f=650,lowpass=f=5600",
+          "rms": 0.055
         },
         {
           "source": "inv_slot_armor.ogg",
           "start": 0.14,
           "duration": 0.23,
-          "filter": "highpass=f=55,lowpass=f=520",
-          "rms": 0.13
+          "filter": "highpass=f=65,lowpass=f=700",
+          "rms": 0.19
         },
         {
           "source": "inv_items_cloth_2.ogg",
           "start": 0.06,
-          "duration": 0.3,
-          "filter": "highpass=f=500,lowpass=f=6500",
-          "rms": 0.035
+          "duration": 0.26,
+          "filter": "highpass=f=350,lowpass=f=4400",
+          "rms": 0.05
         }
-      ]
+      ],
+      "target_rms": 0.13
     },
     {
       "output": "body_4.ogg",
-      "duration": 0.34,
+      "duration": 0.26,
       "layers": [
         {
           "source": "attack_hit_6.ogg",
           "start": 0.61,
-          "duration": 0.34,
-          "filter": "highpass=f=1800,lowpass=f=8500",
-          "rms": 0.09
+          "duration": 0.13,
+          "filter": "highpass=f=650,lowpass=f=5600",
+          "rms": 0.055
         },
         {
           "source": "inv_slot_armor.ogg",
           "start": 0.14,
           "duration": 0.23,
-          "filter": "highpass=f=55,lowpass=f=520",
-          "rms": 0.13
+          "filter": "highpass=f=65,lowpass=f=700",
+          "rms": 0.19
         },
         {
           "source": "inv_items_cloth_2.ogg",
           "start": 0.06,
-          "duration": 0.3,
-          "filter": "highpass=f=500,lowpass=f=6500",
-          "rms": 0.035
+          "duration": 0.26,
+          "filter": "highpass=f=350,lowpass=f=4400",
+          "rms": 0.05
         }
-      ]
+      ],
+      "target_rms": 0.13
     },
     {
       "output": "mutant_1.ogg",
-      "duration": 0.43,
+      "duration": 0.34,
       "layers": [
         {
           "source": "attack_hit_3.ogg",
           "start": 0.51,
-          "duration": 0.43,
-          "filter": "highpass=f=1900,lowpass=f=7500",
-          "rms": 0.075
+          "duration": 0.21,
+          "filter": "highpass=f=500,lowpass=f=4800",
+          "rms": 0.085
         },
         {
           "source": "inv_slot_armor.ogg",
           "start": 1.27,
-          "duration": 0.4,
-          "filter": "highpass=f=45,lowpass=f=420",
-          "rms": 0.15
+          "duration": 0.34,
+          "filter": "highpass=f=65,lowpass=f=700",
+          "rms": 0.19
         },
         {
           "source": "inv_items_cloth_2.ogg",
           "start": 0.06,
-          "duration": 0.35,
-          "filter": "highpass=f=350,lowpass=f=4800",
-          "rms": 0.045
+          "duration": 0.34,
+          "filter": "highpass=f=350,lowpass=f=4400",
+          "rms": 0.05
         }
-      ]
+      ],
+      "target_rms": 0.14
     },
     {
       "output": "mutant_2.ogg",
-      "duration": 0.43,
+      "duration": 0.34,
       "layers": [
         {
           "source": "attack_hit_5.ogg",
           "start": 0.62,
-          "duration": 0.43,
-          "filter": "highpass=f=1900,lowpass=f=7500",
-          "rms": 0.075
+          "duration": 0.21,
+          "filter": "highpass=f=500,lowpass=f=4800",
+          "rms": 0.085
         },
         {
           "source": "inv_slot_armor.ogg",
           "start": 1.27,
-          "duration": 0.4,
-          "filter": "highpass=f=45,lowpass=f=420",
-          "rms": 0.15
+          "duration": 0.34,
+          "filter": "highpass=f=65,lowpass=f=700",
+          "rms": 0.19
         },
         {
           "source": "inv_items_cloth_2.ogg",
           "start": 0.06,
-          "duration": 0.35,
-          "filter": "highpass=f=350,lowpass=f=4800",
-          "rms": 0.045
+          "duration": 0.34,
+          "filter": "highpass=f=350,lowpass=f=4400",
+          "rms": 0.05
         }
-      ]
+      ],
+      "target_rms": 0.14
     },
     {
       "output": "mutant_3.ogg",
-      "duration": 0.43,
+      "duration": 0.34,
       "layers": [
         {
           "source": "attack_hit_6.ogg",
           "start": 0.61,
-          "duration": 0.43,
-          "filter": "highpass=f=1900,lowpass=f=7500",
-          "rms": 0.075
+          "duration": 0.21,
+          "filter": "highpass=f=500,lowpass=f=4800",
+          "rms": 0.085
         },
         {
           "source": "inv_slot_armor.ogg",
           "start": 1.27,
-          "duration": 0.4,
-          "filter": "highpass=f=45,lowpass=f=420",
-          "rms": 0.15
+          "duration": 0.34,
+          "filter": "highpass=f=65,lowpass=f=700",
+          "rms": 0.19
         },
         {
           "source": "inv_items_cloth_2.ogg",
           "start": 0.06,
-          "duration": 0.35,
-          "filter": "highpass=f=350,lowpass=f=4800",
-          "rms": 0.045
+          "duration": 0.34,
+          "filter": "highpass=f=350,lowpass=f=4400",
+          "rms": 0.05
         }
-      ]
+      ],
+      "target_rms": 0.14
     },
     {
       "output": "armor_1.ogg",
-      "duration": 0.34,
+      "duration": 0.23,
       "layers": [
         {
           "source": "inv_slot_helmet.ogg",
           "start": 0.475,
-          "duration": 0.34,
+          "duration": 0.23,
           "filter": "highpass=f=110,lowpass=f=10000",
           "rms": 0.14
         },
@@ -259,16 +266,17 @@
           "filter": "highpass=f=50,lowpass=f=450",
           "rms": 0.095
         }
-      ]
+      ],
+      "target_rms": 0.12
     },
     {
       "output": "armor_2.ogg",
-      "duration": 0.38,
+      "duration": 0.23,
       "layers": [
         {
           "source": "inv_slot_armor.ogg",
           "start": 1.27,
-          "duration": 0.38,
+          "duration": 0.23,
           "filter": "highpass=f=110,lowpass=f=10000",
           "rms": 0.14
         },
@@ -279,16 +287,17 @@
           "filter": "highpass=f=50,lowpass=f=450",
           "rms": 0.095
         }
-      ]
+      ],
+      "target_rms": 0.12
     },
     {
       "output": "armor_3.ogg",
-      "duration": 0.3,
+      "duration": 0.23,
       "layers": [
         {
           "source": "inv_slot_helmet.ogg",
           "start": 0.64,
-          "duration": 0.3,
+          "duration": 0.23,
           "filter": "highpass=f=110,lowpass=f=10000",
           "rms": 0.14
         },
@@ -299,7 +308,8 @@
           "filter": "highpass=f=50,lowpass=f=450",
           "rms": 0.095
         }
-      ]
+      ],
+      "target_rms": 0.12
     }
   ]
 }

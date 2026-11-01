@@ -1,5 +1,6 @@
 ﻿param(
     [string]$InstancePath,
+    [string]$BuildDirectory,
     [switch]$CheckOnly
 )
 
@@ -24,6 +25,32 @@ function Assert-JarNotHeld {
     } catch {
         throw (("Файл {0} занят другим процессом — вероятно, запущена игра. " +
             "Закройте игру и повторите сборку.") -f [IO.Path]::GetFileName($Path))
+    }
+}
+
+# Forge loads mod bytecode with SRG member names (f_/m_), while the JAR produced by
+# the `jar` task still carries official Mojang names until `reobfJar` rewrites it.
+# A JAR captured before or instead of that rewrite keeps loading its classes but
+# fails on the first vanilla member lookup (NoSuchFieldError: CREATIVE_MODE_TAB,
+# M_* methods and so on). Deploy only bytecode that really is reobfuscated.
+function Test-JarReobfuscated {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $entry = $zip.GetEntry('com/example/examplemod/ExampleMod.class')
+        if ($null -eq $entry) { return $false }
+        $stream = $entry.Open()
+        try {
+            $buffer = New-Object IO.MemoryStream
+            $stream.CopyTo($buffer)
+        } finally {
+            $stream.Dispose()
+        }
+        $text = [Text.Encoding]::ASCII.GetString($buffer.ToArray())
+        return [regex]::IsMatch($text, '[fm]_\d{3,}_')
+    } finally {
+        $zip.Dispose()
     }
 }
 
@@ -71,7 +98,10 @@ if ($CheckOnly) {
     return
 }
 
-$sourceDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'build\libs'
+$buildRoot = if ($BuildDirectory) { [IO.Path]::GetFullPath($BuildDirectory) } else {
+    Join-Path (Split-Path -Parent $PSScriptRoot) 'build'
+}
+$sourceDir = Join-Path $buildRoot 'libs'
 $built = @(Get-ChildItem -LiteralPath $sourceDir -Filter '*.jar' -File -ErrorAction SilentlyContinue)
 if ($built.Count -eq 0) {
     throw "Собранный JAR не найден: $sourceDir"
@@ -82,6 +112,15 @@ if (-not (Test-Path -LiteralPath $modsPath -PathType Container)) {
 }
 
 foreach ($jar in $built) {
+    if (-not (Test-JarReobfuscated $jar.FullName)) {
+        throw (("JAR {0} не реобфусцирован: в его классах остались official-имена Minecraft. " +
+            "Forge загружает мод с SRG-именами, поэтому такой JAR падает при первом обращении " +
+            "к ванильному члену (NoSuchFieldError: CREATIVE_MODE_TAB и подобные). " +
+            "Это промежуточный dev-артефакт build/libs без результата reobfJar — обычно он " +
+            "появляется, когда две сборки пишут в один каталог build, или когда JAR скопирован " +
+            "посреди сборки. Пересоберите мод в одиночку: _dev\build-mod.bat либо " +
+            "_dev\gradlew.bat build, затем повторите установку.") -f $jar.Name)
+    }
     $target = Join-Path $modsPath $jar.Name
     Assert-JarNotHeld $target
     Copy-Item -LiteralPath $jar.FullName -Destination $target -Force
@@ -90,5 +129,5 @@ foreach ($jar in $built) {
     if ($sourceHash -ne $targetHash) {
         throw "Копия $($jar.Name) не совпадает с собранным JAR по SHA-256."
     }
-    Write-Output ("Мод обновлён: {0} ({1:n1} МБ), SHA-256 {2}" -f $jar.Name, ($jar.Length / 1MB), $sourceHash)
+    Write-Output ("Мод обновлён: {0} ({1:n1} МБ, SRG-байткод), SHA-256 {2}" -f $jar.Name, ($jar.Length / 1MB), $sourceHash)
 }

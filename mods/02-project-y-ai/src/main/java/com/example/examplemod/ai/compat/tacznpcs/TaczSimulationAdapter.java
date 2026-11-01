@@ -274,6 +274,10 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     }
     /** Shared with the awareness module so investigations respect protected zones. */
     public boolean isRestricted(BlockPos position) { return restricted.test(position); }
+    public boolean insideRaid(BlockPos position) { return inside.test(position); }
+    public boolean recentlyObserved(BlockPos position) {
+        return visited.keySet().stream().anyMatch(old -> old.distSqr(position) < 48 * 48);
+    }
     @Override public void activate(UUID entity) {
         Mob mob = staged.remove(entity);
         if (mob == null) throw new IllegalStateException("Staged NPC missing");
@@ -297,12 +301,17 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     @Override public boolean canVirtualize(UUID entity) {
         if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()) return false;
         if (mob.getTarget() != null) return false; // Combat owns the body until the fight ends.
+        if (fleeing(mob)) return false; // A panicking herd finishes its flight in the world.
         if (NpcScavengeGoal.busy(mob)) return false;
         if (com.example.examplemod.ai.ambient.NpcAmbientGoal.busy(mob)) return false;
         if (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200) return false;
         if (CombatAwareness.isInvestigating(mob) || CombatAwareness.isAlert(mob)) return false;
         for (var player : level.players()) if (player.distanceToSqr(mob) < 64 * 64) return false;
         return true;
+    }
+    /** Prey in flight owns its own navigation and gaze until the panic subsides. */
+    private static boolean fleeing(Mob mob) {
+        return mob instanceof MutantEntity mutant && mutant.isFleeing();
     }
     /** Liquids and cliff walls block a route; unloaded chunks stay unjudged and count as passable. */
     @Override public boolean segmentPassable(Position from, Position to) {
@@ -322,7 +331,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         return true;
     }
     @Override public void move(UUID entity, Position target) {
-        if (!(level.getEntity(entity) instanceof Mob mob) || mob.getTarget() != null
+        if (!(level.getEntity(entity) instanceof Mob mob) || mob.getTarget() != null || fleeing(mob)
                 || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
         if (CombatAwareness.isInvestigating(mob)) return;
         if (NpcScavengeGoal.busy(mob)) return;
@@ -373,7 +382,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
      */
     @Override public void look(UUID entity, Position target) {
         if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()
-                || mob.getTarget() != null
+                || mob.getTarget() != null || fleeing(mob)
                 || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
         if (CombatAwareness.isInvestigating(mob)) return;
         if (NpcScavengeGoal.busy(mob) || com.example.examplemod.ai.ambient.NpcAmbientGoal.busy(mob)) return;
@@ -453,6 +462,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         AutoGunOperator npc = AutoGunOperator.create(level, NpcFactions.template(loadout, faction));
         if (npc.getTemplate() == null) throw new IllegalArgumentException("Missing faction loadout: " + loadout + " / " + faction.id());
         applyRaidHealth(npc);
+        com.example.examplemod.ai.RankedNpcEquipment.equip(npc, SquadRank.forTemplate(loadout), faction, level);
         CompoundTag state = NpcSupplies.prepare(npc, loadout, faction, level);
         IGun gun = IGun.getIGunOrNull(npc.getMainHandItem());
         float power = gun == null ? 2 : TimelessAPI.getCommonGunIndex(gun.getGunId(npc.getMainHandItem()))
@@ -482,8 +492,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     @Override public void engage(UUID first, UUID second) {
         if (CombatAwareness.holding()) return;
         if (!(level.getEntity(first) instanceof Mob npc) || !(level.getEntity(second) instanceof LivingEntity target)) return;
-        if (npc.getTarget() != null || !NpcFactions.attacks(npc, target)
-                || !com.example.examplemod.ai.awareness.CombatPerception.visible(npc, target)) return;
+        if (npc.getTarget() != null || !NpcFactions.attacks(npc, target) || !npc.getSensing().hasLineOfSight(target)) return;
         npc.setTarget(target);
     }
     @Override public GunfireCadence combatCadence(String template, String payload) {
@@ -538,14 +547,17 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         if (kind != null) {
             var mutant = CorpseContent.MUTANT_CORPSE.get().create(level);
             if (mutant == null) return false;
-            mutant.setup(kind.id(), 0, Vec3.ZERO, body.id().hashCode()); corpse = mutant;
+            mutant.setup(kind.id(), 0, Vec3.ZERO, body.id().hashCode());
+            corpse = mutant;
         } else {
             AutoGunOperator presentation = AutoGunOperator.create(level,
                     NpcFactions.template(state.getString("Template"), body.faction()));
             NpcSupplies.restoreEquipment(state, presentation);
             var human = CorpseContent.NPC_CORPSE.get().create(level);
             if (human == null) return false;
-            human.setup(presentation, Vec3.ZERO, body.id().hashCode()); corpse = human;
+            // A body streamed in from a distant firefight died of gunfire; the
+            // simulation keeps no hit-part data, so it collapses like a torso wound.
+            human.setup(presentation, Vec3.ZERO, body.id().hashCode(), NpcDeathKind.TORSO); corpse = human;
         }
         corpse.setUUID(body.id()); corpse.moveTo(at.x(), at.y(), at.z(), 0, 0); corpse.launch(Vec3.ZERO);
         // Immersive loot-screen titles: "Кабан"/"Снорк" for mutants (translatable),

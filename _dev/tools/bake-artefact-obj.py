@@ -22,10 +22,9 @@ Multi-material handling: each ``newmtl`` in the source ``.mcmtl`` keeps its
 own ``diffuse map``, diffuse tint and opacity (except gloss/specular alpha).
 Transparent textures use the translucent render type. Materials whose diffuse
 basename is ``dist*`` (``dist``, ``dist2`` ...) are refraction shells in the
-source engine: Minecraft cannot do refraction, so they become a flat
-translucent glass ``map_Kd`` (light tint + alpha) instead of being dropped —
-an opaque black shell would hide the core, and dropping the shell leaves only
-a tiny dark core (e.g. slyda). When ``alpha transparency`` is set but the DDS
+source engine. They are excluded because a translucent substitute obscures the
+core in Minecraft; bounds are recalculated from the remaining geometry.
+When ``alpha transparency`` is set but the DDS
 alpha is fully opaque, alpha is derived from luminance so crystal materials
 actually blend. Optional ``normal map`` is baked into diffuse as a simple
 hemisphere light (Forge has no normal maps on OBJ items). Materials without a
@@ -139,7 +138,13 @@ def run_scfile(paths: list[Path], out_dir: Path) -> None:
 
 def parse_mcmtl(mcmtl: Path) -> dict[str, dict]:
     """Read each material's diffuse texture, tint and opacity semantics."""
-    text = mcmtl.read_text(encoding="utf-8", errors="replace")
+    if mcmtl.suffix.lower() == ".mcxd":
+        data = subprocess.check_output(["node", str(REPO_ROOT / "_dev/tools/decode-stalcraft-2019.cjs"), str(mcmtl)])
+        text = data.decode("utf-8", errors="replace")
+        # Some packed resources prefix the first material with a binary path.
+        text = re.sub(r"^.*?(?=newmtl\s)", "", text, count=1, flags=re.DOTALL)
+    else:
+        text = mcmtl.read_text(encoding="utf-8", errors="replace")
     # Split on newmtl; first chunk is header.
     chunks = re.split(r"(?m)^\s*newmtl\s+(\S+)\s*$", text)
     materials: dict[str, dict] = {}
@@ -151,6 +156,8 @@ def parse_mcmtl(mcmtl: Path) -> dict[str, dict]:
         diffuse_map = m.group(1).strip().strip('"') if m else None
         n = re.search(r"(?m)^\s*normal\s+map\s+(\S+)", body)
         normal_map = n.group(1).strip().strip('"') if n else None
+        spec = re.search(r"(?m)^\s*specular\s+map\s+(\S+)", body)
+        specular_map = spec.group(1).strip().strip('"') if spec else None
         c = re.search(
             r"(?m)^\s*diffuse\s+color\s+([0-9eE.+-]+)\s+([0-9eE.+-]+)\s+([0-9eE.+-]+)",
             body,
@@ -162,19 +169,12 @@ def parse_mcmtl(mcmtl: Path) -> dict[str, dict]:
         alpha = flag("alpha transparency") and not (flag("alpha as gloss") or flag("alpha as specular"))
         factor = re.search(r"(?m)^\s*alpha factor\s+([0-9eE.+-]+)", body)
         materials[name] = {"diffuse_map": diffuse_map, "normal_map": normal_map,
+                           "specular_map": specular_map if flag("colourful specular") else None,
+                           "distortion": re.search(r"(?m)^\s*shader\s+hook\s+distortion\s*$", body) is not None,
                            "diffuse_color": color,
                            "opacity": min(1.0, max(0.0, float(factor.group(1)))) if alpha and factor else 1.0,
                            "alpha": alpha, "glass_shell": False}
     return materials
-
-
-GLASS_SHELL_COLOR = (0.78, 0.88, 0.96)
-GLASS_SHELL_OPACITY = 0.28
-
-
-def glass_shell_material() -> dict:
-    return {"diffuse_map": None, "normal_map": None, "diffuse_color": GLASS_SHELL_COLOR,
-            "opacity": GLASS_SHELL_OPACITY, "alpha": True, "glass_shell": True}
 
 
 def sanitize_material(name: str) -> str:
@@ -474,9 +474,10 @@ def bake_normal_lighting(diffuse_rgba, normal_rgb) -> None:
 
 def dds_to_png(src: Path, dst: Path, tiles: tuple[int, int] = (1, 1),
                alpha: bool = False, opacity: float = 1.0,
-               normal_src: Path | None = None) -> tuple[int, int, str]:
+               normal_src: Path | None = None, specular_src: Path | None = None,
+               derive_opaque_alpha: bool = True) -> tuple[int, int, str]:
     try:
-        from PIL import Image
+        from PIL import Image, ImageChops
     except ImportError:
         raise RuntimeError("Pillow is required: py -3 -m pip install Pillow")
     # Gloss/specular alpha is not opacity; transparent glow shells are.
@@ -485,7 +486,7 @@ def dds_to_png(src: Path, dst: Path, tiles: tuple[int, int] = (1, 1),
     if alpha:
         channel = tile.getchannel("A")
         lo, hi = channel.getextrema()
-        if lo == 255 and hi == 255:
+        if lo == 255 and hi == 255 and derive_opaque_alpha:
             # Marked transparent in mcmtl but DDS alpha unused (crystal/mica):
             # derive glass alpha from luminance so translucent blending works.
             gray = tile.convert("L")
@@ -501,6 +502,24 @@ def dds_to_png(src: Path, dst: Path, tiles: tuple[int, int] = (1, 1),
         with Image.open(normal_src) as normal_image:
             bake_normal_lighting(rgba, normal_image)
         tile = rgba.convert("RGB")
+    if specular_src is not None:
+        # The source uses coloured PBR reflections (notably red/green holiday
+        # spheres). Approximate the colour in diffuse; Forge OBJ has no PBR.
+        with Image.open(specular_src) as source_specular:
+            specular = source_specular.convert('RGB').resize(tile.size, Image.Resampling.BILINEAR)
+        original_alpha = tile.getchannel('A') if tile.mode == 'RGBA' else None
+        rgb = tile.convert('RGB')
+        tile = Image.blend(rgb, ImageChops.screen(rgb, specular), 0.55)
+        if original_alpha is not None:
+            tile.putalpha(original_alpha)
+    # Repeated UVs must retain whole tiles, but unbounded repetition can make
+    # one sprite exceed the hardware texture limit and exhaust the block atlas.
+    ratio = min(1.0, 2048 / (tile.width * tiles[0]), 2048 / (tile.height * tiles[1]))
+    if ratio < 1.0:
+        def mip_size(size: int) -> int:
+            scaled = max(1, int(size * ratio))
+            return scaled // 16 * 16 if scaled >= 16 else scaled
+        tile = tile.resize((mip_size(tile.width), mip_size(tile.height)), Image.Resampling.LANCZOS)
     im = Image.new(tile.mode, (tile.width * tiles[0], tile.height * tiles[1]))
     for y in range(tiles[1]):
         for x in range(tiles[0]):
@@ -598,9 +617,16 @@ def main() -> int:
     ap.add_argument("--reference", default=r"C:\Users\sboky\Downloads\stalcraft_pre (1)")
     ap.add_argument("--ids", default=",".join(sorted(ARTEFACTS)))
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--models", type=Path, help="Source models/artefacts directory")
+    ap.add_argument("--manifest", type=Path, help="JSON list with id, model and material paths")
     args = ap.parse_args()
 
-    ref_models = Path(args.reference) / r"stalcraft/modassets/assets/stalker/models/artefacts"
+    if args.manifest:
+        ARTEFACTS.update({row["id"]: (row["model"], row["material"]) for row in json.loads(args.manifest.read_text(encoding="utf-8"))})
+        # The parser default was constructed before the manifest was loaded.
+        if args.ids == ap.get_default("ids"):
+            args.ids = ",".join(row["id"] for row in json.loads(args.manifest.read_text(encoding="utf-8")))
+    ref_models = args.models or Path(args.reference) / r"stalcraft/modassets/assets/stalker/models/artefacts"
     if not ref_models.is_dir():
         print(f"reference models dir not found: {ref_models}")
         return 1
@@ -632,22 +658,19 @@ def main() -> int:
                 print(f"SKIP {arte_id}: no materials in {mcmtl}")
                 continue
 
-            # Distortion shells (dist*) become translucent glass; the rest keep
-            # their diffuse maps. Colour-only materials (no diffuse / "none")
-            # stay as flat Kd PNGs.
+            # Distortion is a screen-space effect in the old engine. A pale
+            # surface over the same core washes out fire and hides jelly.
             kept: list[str] = []
             dropped: list[str] = []
             ol_by_material: dict[str, Path | None] = {}
             normal_ol_by_material: dict[str, Path | None] = {}
+            specular_ol_by_material: dict[str, Path | None] = {}
             ol_needed: dict[str, Path] = {}  # stem -> source .ol
             failed = False
             for mat_name, info in mat_info.items():
                 dmap = info["diffuse_map"]
-                if is_dist_texture(dmap):
-                    mat_info[mat_name] = glass_shell_material()
-                    kept.append(mat_name)
-                    ol_by_material[mat_name] = None
-                    normal_ol_by_material[mat_name] = None
+                if is_dist_texture(dmap) or info["distortion"]:
+                    dropped.append(mat_name)
                     continue
                 kept.append(mat_name)
                 try:
@@ -674,6 +697,15 @@ def main() -> int:
                     elif normal_ol is not None:
                         ol_needed[str(normal_ol.resolve())] = normal_ol
                 normal_ol_by_material[mat_name] = normal_ol
+                specular_ol = None
+                if info.get("specular_map"):
+                    try:
+                        specular_ol = resolve_material_ol(info["specular_map"], mcmtl, ref_models)
+                    except RuntimeError:
+                        specular_ol = None
+                    if specular_ol is not None:
+                        ol_needed[str(specular_ol.resolve())] = specular_ol
+                specular_ol_by_material[mat_name] = specular_ol
             if failed:
                 continue
             if not kept:
@@ -719,23 +751,29 @@ def main() -> int:
                 ol = ol_by_material.get(m)
                 info = mat_info[m]
                 color = info["diffuse_color"]
-                if info.get("glass_shell"):
-                    rl = texture_rl_for(arte_id, m, single_textured)
-                    png = png_path_for(arte_id, m, single_textured)
-                    w, h, mode = write_flat_png(png, color, opacity=info["opacity"])
-                    texture_rls.append(rl)
-                    mtl_entries.append((m, rl, None))
-                    print(f"  glass shell {m}: -> {png.name} tex={w}x{h} {mode} "
-                          f"a={info['opacity']}", flush=True)
-                    continue
                 if ol is None:
-                    # Forge cannot render a texture-less Kd material (see
-                    # write_flat_png): bake a flat-colour PNG and drop the Kd so
-                    # the colour is applied once. Not added to texture_rls, so
-                    # the mesh JSON keeps the flat icon for layer0/particle.
+                    # When the old material has no diffuse image, bake its
+                    # actual colour, normal and coloured-specular maps instead
+                    # of a featureless solid-colour square (notably Kissel).
                     rl = texture_rl_for(arte_id, m, single_textured)
                     png = png_path_for(arte_id, m, single_textured)
-                    w, h, mode = write_flat_png(png, color)
+                    normal_ol = normal_ol_by_material.get(m)
+                    normal_dds = dds_by_stem.get(normal_ol.stem) if normal_ol is not None else None
+                    specular_ol = specular_ol_by_material.get(m)
+                    specular_dds = dds_by_stem.get(specular_ol.stem) if specular_ol is not None else None
+                    if normal_dds is not None:
+                        from PIL import Image
+                        with Image.open(normal_dds) as normal_image:
+                            size = normal_image.size
+                        flat_source = stage / (sanitize_material(m) + '_flat.png')
+                        rgb = color or (1.0, 1.0, 1.0)
+                        pixel = tuple(max(0, min(255, round(c * 0.65 * 255))) for c in rgb)
+                        Image.new('RGB', size, pixel).save(flat_source)
+                        w, h, mode = dds_to_png(flat_source, png, tiles,
+                                                normal_src=normal_dds, specular_src=specular_dds)
+                    else:
+                        w, h, mode = write_flat_png(png, color)
+                    texture_rls.append(rl)
                     mtl_entries.append((m, rl, None))
                     print(f"  color-only material {m}: Kd={color} -> {png.name} "
                           f"tex={w}x{h} {mode}", flush=True)
@@ -746,8 +784,11 @@ def main() -> int:
                 png = png_path_for(arte_id, m, single_textured)
                 normal_ol = normal_ol_by_material.get(m)
                 normal_dds = dds_by_stem.get(normal_ol.stem) if normal_ol is not None else None
+                specular_ol = specular_ol_by_material.get(m)
+                specular_dds = dds_by_stem.get(specular_ol.stem) if specular_ol is not None else None
                 w, h, mode = dds_to_png(dds, png, tiles, info["alpha"], info["opacity"],
-                                        normal_src=normal_dds)
+                                        normal_src=normal_dds, specular_src=specular_dds,
+                                        derive_opaque_alpha=ol.name.lower() not in ('sh_lava1.ol', 'sh_lava2.ol'))
                 mtl_entries.append((m, rl, color))
                 print(f"  {m}: {ol.name} -> {png.name} tex={w}x{h} {mode}"
                       f"{' lit' if normal_dds else ''}", flush=True)

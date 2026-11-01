@@ -1,0 +1,15 @@
+{
+  "generator": "built-in image_gen",
+  "reference": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/precision_screwdriver_set.png",
+  "runtimeSize": [128, 128],
+  "commonPrompt": "Use case: stylized-concept. Asset type: individual inventory item icon for a gritty post-Soviet survival game. Use the provided image only as a reference for the realistic painted game-item style, materials, lighting, viewing angle and framing. One isolated object centered on a genuinely transparent background, fills most of the square frame, readable at 128x128, crisp silhouette, subtly worn but intact. No extra props, no border, no drop shadow outside the object, no watermark or legible text.",
+  "subjects": {
+    "tagged_keys": "a small metal key ring with three distinct old steel keys and two small worn paper inventory tags",
+    "audio_cassette": "a single vintage compact audio cassette with visible tape reels and a cream handwritten label",
+    "building_plan": "a folded aged paper architectural floor plan with visible room outlines, not a rolled blueprint",
+    "object_y_folder": "a thick dark archival dossier folder tied with string, with a large clear letter Y on a small label, secret research atmosphere",
+    "technical_blueprints": "a bundle of rolled engineering blueprints tied together with string, hints of technical line drawings",
+    "secret_file": "a worn brown classified file folder with red confidential stamp-like marks and a few papers peeking out",
+    "facility_pass": "a single worn institutional identity pass card with a small anonymous portrait, official stamp and a lanyard hole"
+  }
+}

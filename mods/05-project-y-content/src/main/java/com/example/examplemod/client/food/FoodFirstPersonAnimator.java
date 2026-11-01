@@ -140,16 +140,26 @@ public final class FoodFirstPersonAnimator {
             transform(pose, frame.item());
             pose.scale(FoodUseMotion.SCALE, FoodUseMotion.SCALE, FoodUseMotion.SCALE);
             String suffix = "";
-            boolean can = food == FoodPresentation.STEW || food == FoodPresentation.ENERGY;
-            if (can && frame.open() > .0001F) suffix = "_open";
-            else if (!can && frame.bites() > 0) suffix = "_bite"+frame.bites();
+            boolean can = food.hasLid();
+            if (can && frame.open() > .0001F) {
+                // A torn carton keeps being eaten after the opening, so its opened meshes
+                // also carry the bite count; tins and cans only swap to "_open".
+                suffix = food.usesBites() && frame.bites() > 0
+                        ? "_open_bite"+frame.bites() : "_open";
+            } else if (!can && frame.bites() > 0) {
+                suffix = "_bite"+frame.bites();
+            }
             model(event, food, suffix);
             if (can && frame.open() > .0001F) {
                 pose.pushPose();
                 try {
-                    boolean stew = food == FoodPresentation.STEW;
-                    pose.translate(0, stew ? .145F : .212F, stew ? -.132F : -.012F);
-                    pose.mulPose(Axis.XP.rotationDegrees(frame.open()*(stew ? -112 : 38)));
+                    FoodUseMotion.Kind kind = food.motion;
+                    boolean tinned = kind == FoodUseMotion.Kind.STEW || kind == FoodUseMotion.Kind.CORN;
+                    boolean torn = kind == FoodUseMotion.Kind.IRP;
+                    // The ration band hinges on the far top edge; tins hinge at the rim.
+                    pose.translate(0, torn ? .124F : tinned ? .145F : .212F,
+                            torn ? -.125F : tinned ? -.132F : -.012F);
+                    pose.mulPose(Axis.XP.rotationDegrees(frame.open()*(torn ? -150 : tinned ? -112 : 38)));
                     model(event, food, "_lid");
                 } finally { pose.popPose(); }
             }
@@ -161,12 +171,20 @@ public final class FoodFirstPersonAnimator {
         arm(event, player, right, new Pose(grip.x(), grip.y(), grip.z(),
                 -17+frame.item().pitch()*.72F, frame.item().yaw()*.55F, side*18+frame.item().roll()*.72F));
         if (!support || frame.help() <= .001F) return;
-        if (food == FoodPresentation.STEW && frame.utensil() > .001F) {
+        if (food.usesSpoon() && frame.utensil() > .001F) {
             pose.pushPose();
             try {
                 transform(pose, frame.spoon());
                 pose.scale(FoodUseMotion.SCALE, FoodUseMotion.SCALE, FoodUseMotion.SCALE);
                 model(event, food, frame.full() ? "_spoon_full" : "_spoon");
+            } finally { pose.popPose(); }
+        }
+        if (food == FoodPresentation.IRP && frame.utensil() > .5F) {
+            pose.pushPose();
+            try {
+                transform(pose, frame.spoon());
+                pose.scale(FoodUseMotion.SCALE, FoodUseMotion.SCALE, FoodUseMotion.SCALE);
+                model(event, food, "_galette");
             } finally { pose.popPose(); }
         }
         arm(event, player, !right, frame.helper());

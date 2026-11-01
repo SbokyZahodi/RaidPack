@@ -395,7 +395,7 @@ public final class AnomalyBoltMesh {
             drawSoftSegment(consumer, pose, camera, from, to, width,
                     150, 255, 60, alpha);
             drawSoftSegment(consumer, pose, camera, from, to, width * 0.45F,
-                    235, 255, 180, Math.min(255, alpha + 40));
+                    200, 226, 126, alpha / 2);
         }
     }
 

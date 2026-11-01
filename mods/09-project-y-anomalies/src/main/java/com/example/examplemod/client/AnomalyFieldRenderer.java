@@ -34,8 +34,17 @@ public final class AnomalyFieldRenderer {
     private static AnomalyRenderView renderView;
     private static ClientLevel viewLevel;
     private static ClientLevel terrainLevel;
+    private static List<AnomalyInstance> terrainSnapshot;
     private static final java.util.Map<com.example.examplemod.region.ZoneRegion, AnomalyTerrainSurface> TERRAIN =
             new java.util.HashMap<>();
+    /** Ground origin of a field, resolved from block collisions at most every 10 ticks. */
+    private static final java.util.Map<AnomalyInstance, long[]> FIELD_ORIGIN_TICK =
+            new java.util.IdentityHashMap<>();
+    private static final java.util.Map<AnomalyInstance, Vec3> FIELD_ORIGIN =
+            new java.util.IdentityHashMap<>();
+    private static long insideTick = Long.MIN_VALUE;
+    private static AnomalyType insideCachedType;
+    private static String insideCachedDimension;
 
     private AnomalyFieldRenderer() { }
 
@@ -68,10 +77,7 @@ public final class AnomalyFieldRenderer {
         double time = (tick % 24000L) + partial;
         AnomalyRenderTypes.setTime((float) (time / 20.0));
         String dimension = mc.level.dimension().location().toString();
-        if (terrainLevel != mc.level) { TERRAIN.clear(); terrainLevel = mc.level; }
-        java.util.Set<com.example.examplemod.region.ZoneRegion> active = new java.util.HashSet<>();
-        for (AnomalyInstance field : AnomalyClientStore.getInstances()) active.add(field.region());
-        TERRAIN.keySet().retainAll(active);
+        syncFields(mc.level);
         List<VisibleField> visible = visibleFields(dimension, camera, view);
         ScreenEffect screen = screenEffect(mc, dimension, partial);
         boolean volume = AnomalyRenderTypes.volumeReady()
@@ -81,10 +87,15 @@ public final class AnomalyFieldRenderer {
         if (volume) {
             drawVolumes(buffers, poses, camera, visible, screen, tick);
         }
+        float brightness = Float.NaN;
         for (VisibleField item : visible) {
             AnomalyInstance field = item.field;
-            buffers.endBatch();
-            AnomalyRenderTypes.setBrightness(AnomalyRenderTypes.brightness(field.type()));
+            float nextBrightness = AnomalyRenderTypes.brightness(field.type());
+            if (brightness != nextBrightness) {
+                buffers.endBatch();
+                AnomalyRenderTypes.setBrightness(nextBrightness);
+                brightness = nextBrightness;
+            }
             double distance = item.distance;
             float fade = item.fade;
             Vec3 origin = item.origin;
@@ -127,8 +138,12 @@ public final class AnomalyFieldRenderer {
                     / trigger.ttlTicks(), 0, 1);
             poses.pushPose();
             poses.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
-            buffers.endBatch();
-            AnomalyRenderTypes.setBrightness(AnomalyRenderTypes.brightness(trigger.type()));
+            float nextBrightness = AnomalyRenderTypes.brightness(trigger.type());
+            if (brightness != nextBrightness) {
+                buffers.endBatch();
+                AnomalyRenderTypes.setBrightness(nextBrightness);
+                brightness = nextBrightness;
+            }
             drawDischarge(buffers, poses, camera.subtract(origin), trigger, age, time);
             if (!trigger.windup() && trigger.type() != AnomalyType.STEAM) {
                 AnomalyDetailMesh.burst(buffers.getBuffer(AnomalyRenderTypes.field()), poses.last().pose(),
@@ -141,10 +156,29 @@ public final class AnomalyFieldRenderer {
         AnomalyRenderTypes.setBrightness(1.0F);
     }
 
+    private static void syncFields(ClientLevel level) {
+        List<AnomalyInstance> snapshot = AnomalyClientStore.getInstances();
+        if (terrainLevel == level && terrainSnapshot == snapshot) return;
+        if (terrainLevel != level) TERRAIN.clear();
+        terrainLevel = level;
+        terrainSnapshot = snapshot;
+        // The store publishes immutable lists. Zone membership only changes on
+        // publication, not on each rendered frame (ZoneRegion.hashCode is deep).
+        java.util.Set<com.example.examplemod.region.ZoneRegion> active = new java.util.HashSet<>();
+        for (AnomalyInstance field : snapshot) active.add(field.region());
+        TERRAIN.keySet().retainAll(active);
+        FIELD_ORIGIN.clear();
+        FIELD_ORIGIN_TICK.clear();
+        insideTick = Long.MIN_VALUE;
+    }
+
     private static List<VisibleField> visibleFields(String dimension, Vec3 camera, AnomalyRenderView view) {
         List<VisibleField> visible = new ArrayList<>();
         for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
             if (!field.dimensionId().equals(dimension)) continue;
+            var region = field.region();
+            if (!AnomalyRenderBudget.withinHorizontalRange(camera.x, camera.z,
+                    region.min().getX(), region.min().getZ(), region.max().getX(), region.max().getZ())) continue;
             VisibleField item = new VisibleField(field, camera);
             if (item.fade <= 0) continue;
             double x = item.origin.x - camera.x, y = item.origin.y - camera.y, z = item.origin.z - camera.z;
@@ -167,10 +201,25 @@ public final class AnomalyFieldRenderer {
         VisibleField(AnomalyInstance field, Vec3 camera) {
             this.field = field;
             Vec3 center = field.center();
-            ClientLevel level = Minecraft.getInstance().level;
-            double base = level == null ? field.region().min().getY()
-                    : AnomalyGround.surface(level, center.x, center.z, field.region().min().getY());
-            origin = new Vec3(center.x, base + 0.035, center.z);
+            // The ground collision search walks 9+ block columns per field;
+            // fields never move, so resolve the base at most every 10 ticks.
+            long tick = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime();
+            Vec3 cachedOrigin = FIELD_ORIGIN.get(field);
+            long[] cachedTick = FIELD_ORIGIN_TICK.get(field);
+            if (cachedOrigin == null || cachedTick == null || cachedTick[0] == Long.MIN_VALUE
+                    || tick - cachedTick[0] >= 10) {
+                ClientLevel level = Minecraft.getInstance().level;
+                double base = level == null ? field.region().min().getY()
+                        : AnomalyGround.surface(level, center.x, center.z, field.region().min().getY());
+                cachedOrigin = new Vec3(center.x, base + 0.035, center.z);
+                if (FIELD_ORIGIN_TICK.size() > 256) {
+                    FIELD_ORIGIN.clear();
+                    FIELD_ORIGIN_TICK.clear();
+                }
+                FIELD_ORIGIN.put(field, cachedOrigin);
+                FIELD_ORIGIN_TICK.put(field, new long[]{tick});
+            }
+            origin = cachedOrigin;
             sx = field.region().sizeX() * 0.5F;
             sy = Math.min(field.region().sizeY(), field.type() == AnomalyType.STEAM ? 3.0F : 5.0F);
             sz = field.region().sizeZ() * 0.5F;
@@ -270,6 +319,12 @@ public final class AnomalyFieldRenderer {
         if (mc.player == null) {
             return null;
         }
+        // The contact test walks block collisions for every field; a player
+        // cannot enter a field mid-tick, so answer from the tick cache.
+        long tick = mc.level == null ? 0 : mc.level.getGameTime();
+        if (dimension.equals(insideCachedDimension) && tick == insideTick) {
+            return insideCachedType;
+        }
         AnomalyType inside = null;
         double best = Double.MAX_VALUE;
         Vec3 player = mc.player.position();
@@ -286,6 +341,9 @@ public final class AnomalyFieldRenderer {
                 inside = field.type();
             }
         }
+        insideTick = tick;
+        insideCachedType = inside;
+        insideCachedDimension = dimension;
         return inside;
     }
 
@@ -310,8 +368,11 @@ public final class AnomalyFieldRenderer {
             return;
         }
         if (type == AnomalyType.ELECTRA) {
-            // Idle: five crackling ground-to-air leaders (halo + white core).
-            for (int i = 0; i < 5; i++) {
+            // Idle: crackling ground-to-air leaders (halo + white core); the
+            // leader count and kink depth thin out with distance.
+            int leaders = steps >= 40 ? 5 : steps >= 16 ? 4 : 3;
+            int depth = steps >= 40 ? 4 : 3;
+            for (int i = 0; i < leaders; i++) {
                 int phase = (int) Math.floorMod(tick + i * 5, 16);
                 if (phase > 8) continue;
                 RandomSource random = RandomSource.create(seed + (tick + i * 5) / 16 * 31 + i);
@@ -321,7 +382,7 @@ public final class AnomalyFieldRenderer {
                         random.nextDouble() * 1.2 - 0.6);
                 float life = 1.0F - phase / 9.0F;
                 electraBolt(mesh, poses, camera, random, from, to, 0.016F,
-                        (int) (200 * fade * life), 4);
+                        (int) (200 * fade * life), depth);
             }
             return;
         }
@@ -334,6 +395,8 @@ public final class AnomalyFieldRenderer {
             AnomalyBoltMesh.drawLiquid(mesh, poses.last().pose(), time, fade, steps, terrainOffset);
             AnomalyBoltMesh.drawKisselFumes(new AnomalyTerrainMesh(mesh, terrainOffset), poses.last().pose(), camera,
                     time, fade, seed, (int) (200 * fade));
+            AnomalySteamMesh.kissel(buffers.getBuffer(AnomalyRenderTypes.steam()), poses.last().pose(),
+                    camera, time, seed, fade, terrainOffset);
             return;
         }
         if (type == AnomalyType.CAROUSEL) {
@@ -341,17 +404,19 @@ public final class AnomalyFieldRenderer {
             return;
         }
         if (type == AnomalyType.TRAMPOLINE) {
-            drawTrampolineIdle(mesh, poses, camera, time, fade, seed);
+            drawTrampolineIdle(mesh, poses, camera, time, fade, seed, steps);
             return;
         }
-        int lanes = 18;
+        // Travelling fragments: lane count scales down with distance, keeping
+        // the near-field silhouette intact while thinning the far vertex load.
+        int lanes = steps >= 40 ? 18 : steps >= 24 ? 13 : steps >= 16 ? 10 : 7;
+        int segments = steps >= 24 ? 8 : 5;
         for (int lane = 0; lane < lanes; lane++) {
             // Short traveling fragments, not complete geometric springs.
             double head = AnomalyMotion.cycle(time, lane);
             double length = 0.07 + 0.035 * Math.sin(lane * 3.7);
             double start = Math.max(0, head - length);
             double end = head;
-            int segments = 8;
             Vec3 previous = point(type, start, time, lane);
             for (int step = 1; step <= segments; step++) {
                 double along = step / (double) segments;
@@ -369,9 +434,10 @@ public final class AnomalyFieldRenderer {
 
     /** The Trampoline lies almost still: uneven dust wisps caught in compressed air. */
     private static void drawTrampolineIdle(VertexConsumer mesh, PoseStack poses, Vec3 camera,
-                                           double time, float fade, long seed) {
+                                           double time, float fade, long seed, int steps) {
         RandomSource random = RandomSource.create(seed);
-        for (int lane = 0; lane < 24; lane++) {
+        int lanes = steps >= 40 ? 24 : steps >= 24 ? 16 : steps >= 16 ? 12 : 8;
+        for (int lane = 0; lane < lanes; lane++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
             double radius = Math.sqrt(random.nextDouble()) * 0.82;
             double phase = random.nextDouble();
@@ -399,8 +465,8 @@ public final class AnomalyFieldRenderer {
      */
     private static void drawCarousel(VertexConsumer mesh, PoseStack poses, Vec3 camera,
                                      double time, float fade, int steps) {
-        int lanes = 20;
-        int segments = steps >= 40 ? 10 : 7;
+        int lanes = steps >= 40 ? 20 : steps >= 24 ? 14 : steps >= 16 ? 11 : 8;
+        int segments = steps >= 40 ? 10 : steps >= 24 ? 7 : 5;
         for (int lane = 0; lane < lanes; lane++) {
             double head = AnomalyMotion.cycle(time + lane * 1.7, lane);
             double length = 0.09 + 0.035 * Math.sin(lane * 2.3);

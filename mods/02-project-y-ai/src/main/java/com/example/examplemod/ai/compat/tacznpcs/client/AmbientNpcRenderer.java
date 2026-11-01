@@ -1,6 +1,7 @@
 package com.example.examplemod.ai.compat.tacznpcs.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.client.NpcRenderContext;
 import com.example.examplemod.ai.ambient.NpcActivity;
 import com.example.examplemod.compat.tacz.OculusGunBuffers;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -43,11 +44,21 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
         combat = new AutoGunOperatorRenderer(context);
         addLayer(new HumanoidArmorLayer<>(this,
                 new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
-                new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), context.getModelManager()));
+                new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), context.getModelManager()) {
+            @Override public void render(PoseStack pose, MultiBufferSource buffers, int light,
+                                         AutoGunOperator npc, float stride, float movement, float partial,
+                                         float age, float yaw, float pitch) {
+                // Legacy armor meshes are invisible at shadow-map resolution.
+                if (com.example.examplemod.compat.oculus.ShadowPassState.active()) return;
+                super.render(pose, buffers, light, npc, stride, movement, partial, age, yaw, pitch);
+            }
+        });
         addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()) {
             @Override public void render(PoseStack pose, MultiBufferSource buffers, int light,
                                          AutoGunOperator npc, float stride, float movement, float partial,
                                          float age, float yaw, float pitch) {
+                // A held gun's shadow at shadow-map resolution is a few pixels.
+                if (com.example.examplemod.compat.oculus.ShadowPassState.active()) return;
                 if (NpcActivityClient.activity(npc) == NpcActivity.LOW_READY)
                     super.render(pose, buffers, light, npc, stride, movement, partial, age, yaw, pitch);
             }
@@ -67,8 +78,12 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
         // TaCZ ignores the layer's supplied source and flushes the global Oculus
         // source for each gun/attachment. Keep those draws out of the world batch
         // in both the main and shadow pass, for combat and stowed weapons alike.
-        try (var scope = OculusGunBuffers.beginNpcRender()) {
-            MultiBufferSource untinted = type -> new NoHurtOverlayConsumer(buffers.getBuffer(type));
+        try (var npcScope = NpcRenderContext.enter(); var scope = OculusGunBuffers.beginNpcRender()) {
+            // The hurt-overlay wrapper is only meaningful while the red flash is
+            // active; otherwise it re-wraps every vertex consumer for nothing.
+            MultiBufferSource untinted = npc.hurtTime > 0
+                    ? type -> new NoHurtOverlayConsumer(buffers.getBuffer(type))
+                    : buffers;
             renderNpc(npc, yaw, partial, pose, untinted, light);
         }
     }
@@ -106,6 +121,8 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
         @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, AutoGunOperator npc,
                                      float stride, float movement, float partial, float age, float yaw, float pitch) {
             if (!NpcActivityClient.activity(npc).stowed() || npc.isInvisible()) return;
+            // Slung weapons are invisible at shadow-map resolution.
+            if (com.example.examplemod.compat.oculus.ShadowPassState.active()) return;
             var weapon = npc.getMainHandItem();
             if (IGun.getIGunOrNull(weapon) == null) return;
             pose.pushPose();
@@ -115,9 +132,13 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
                 pose.mulPose(Axis.ZP.rotationDegrees(180));
                 pose.scale(.65F, .65F, .65F);
             } else {
-                pose.translate(.03, .3, .22);
+                // TaCZ gun models extend along their local Z axis. Turn that axis
+                // into the body's plane before canting the gun across the back;
+                // a Z rotation alone leaves the barrel pointing through the NPC.
+                pose.translate(.03, .3, .36);
                 pose.mulPose(Axis.ZP.rotationDegrees(145));
                 pose.mulPose(Axis.YP.rotationDegrees(180));
+                pose.mulPose(Axis.XP.rotationDegrees(90));
                 pose.scale(.8F, .8F, .8F);
             }
             // GROUND avoids TaCZ's hand-specific transforms/third-person animator for a slung gun.

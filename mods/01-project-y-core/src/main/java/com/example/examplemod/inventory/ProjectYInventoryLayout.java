@@ -31,7 +31,11 @@ public final class ProjectYInventoryLayout {
     public static Map<Integer, Placement> loadFor(Player player) {
         Map<Integer, Placement> stored = readStored(player);
         if (!player.level().isClientSide) {
-            mergeStacks(ProjectYBackpackInventory.of(player), activeInventorySlot(player), stored);
+            // Opening or ticking the backpack must not consolidate stacks:
+            // a split portion would be swallowed back on the very next tick.
+            // Only an explicit sort (or a deliberate drop onto a compatible
+            // stack) merges counts.
+            sanitizeLegacyTags(ProjectYBackpackInventory.of(player));
         }
         Map<Integer, Placement> normalized = normalize(player, stored);
         if (!player.level().isClientSide && !normalized.equals(stored)) {
@@ -153,13 +157,16 @@ public final class ProjectYInventoryLayout {
     /**
      * Server-side backpack sorting: first merges partial stacks of the same
      * item, then repacks the visual grid top-left to bottom-right so equal
-     * items sit together. Vanilla slot contents stay in their slots (only
-     * counts move during the merge); only the placement map is rewritten.
-     * The active weapon's hand cell is excluded like everywhere else.
+     * items sit together. This is the one place where stacks are consolidated
+     * without the player dropping one onto another, so splitting stays usable
+     * between sorts. Vanilla slot contents stay in their slots (only counts
+     * move during the merge); only the placement map is rewritten. The active
+     * weapon's hand cell is excluded like everywhere else.
      */
     public static Map<Integer, Placement> sort(Player player) {
         ProjectYBackpackInventory inventory = ProjectYBackpackInventory.of(player);
         int activeSlot = activeInventorySlot(player);
+        sanitizeLegacyTags(inventory);
         mergeStacks(inventory, activeSlot, readStored(player));
         inventory.setChanged();
 
@@ -260,16 +267,16 @@ public final class ProjectYInventoryLayout {
         return stack.getDescriptionId();
     }
 
+    /**
+     * Explicit sort: consolidate partial stacks of the same item, then repack
+     * the visual grid top-left to bottom-right. Merging lives here only, so
+     * the player's split stacks survive ordinary menu ticks until they ask
+     * for a sort.
+     */
     private static void mergeStacks(ProjectYBackpackInventory inventory, int activeSlot, Map<Integer, Placement> stored) {
         List<Integer> order = new ArrayList<>();
         for (int slot = 0; slot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            // Older quick-slot items retained an empty tag after their active
-            // marker was removed. Restore compatibility with fresh pickups.
-            if (!stack.isEmpty() && stack.getTag() != null && stack.getTag().isEmpty()) {
-                stack.setTag(null);
-                inventory.setChanged();
-            }
             if (slot != activeSlot && !(inventory.player.isUsingItem() && slot == inventory.player.getInventory().selected)
                     && !stack.isEmpty()) {
                 order.add(slot);
@@ -307,6 +314,25 @@ public final class ProjectYInventoryLayout {
                     inventory.setItem(slot, ItemStack.EMPTY);
                 }
             }
+            inventory.setChanged();
+        }
+    }
+
+    /**
+     * Older quick-slot items retained an empty tag after their active marker
+     * was removed. Normalizing them keeps them compatible with fresh pickups
+     * when stacks are merged by hand or by a sort.
+     */
+    private static void sanitizeLegacyTags(ProjectYBackpackInventory inventory) {
+        boolean changed = false;
+        for (int slot = 0; slot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty() && stack.getTag() != null && stack.getTag().isEmpty()) {
+                stack.setTag(null);
+                changed = true;
+            }
+        }
+        if (changed) {
             inventory.setChanged();
         }
     }

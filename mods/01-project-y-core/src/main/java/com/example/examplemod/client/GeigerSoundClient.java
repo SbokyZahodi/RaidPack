@@ -55,6 +55,7 @@ public final class GeigerSoundClient {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.isPaused()) return;
         LocalPlayer player = minecraft.player;
         if (player == null) {
             nextClickMillis = 0L;

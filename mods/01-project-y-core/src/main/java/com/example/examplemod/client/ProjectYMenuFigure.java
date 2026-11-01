@@ -29,6 +29,16 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Standing player figure for the character grid, using the signed-in skin. */
 final class ProjectYMenuFigure {
+    /**
+     * Tallest menu silhouette in blocks, so {@code pixelHeight} is a hard upper bound and
+     * nothing spills past the caller's scissor. The vanilla player model alone spans from
+     * the inflated hat layer at -8.5 px to the feet at +24 px (32.5 px); the legacy suit
+     * models hang their helmet about 2 px higher (the tallest, albatros_scout, reaches
+     * 34.7 px), hence 35 px.
+     */
+    private static final float MODEL_HEIGHT = 35.0F / 16.0F;
+    /** Vanilla models hang 1.5 blocks above their own origin. */
+    private static final float FEET_OFFSET = 1.5F;
     private static PlayerModel<?> wide;
     private static PlayerModel<?> slim;
     private static volatile ResourceLocation skin;
@@ -61,12 +71,14 @@ final class ProjectYMenuFigure {
         try {
             float bob = (float) Math.sin(time * 1.7F) * 1.2F;
             pose.translate(x, feetY + bob, 80.0F);
-            float scale = pixelHeight / 1.8F;
+            // pixelHeight bounds the tallest silhouette, so neither the hat layer nor a suit
+            // helmet can spill past the caller's scissor as the old 1.8-block fit did.
+            float scale = pixelHeight / MODEL_HEIGHT;
             pose.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -scale));
             pose.mulPose(new Quaternionf().rotateZ((float) Math.PI));
             pose.mulPose(new Quaternionf().rotateY((float) Math.toRadians(yawDegrees)));
             pose.scale(-1.0F, -1.0F, 1.0F);
-            pose.translate(0.0F, -1.501F, 0.0F);
+            pose.translate(0.0F, -FEET_OFFSET, 0.0F);
 
             Lighting.setupForEntityInInventory();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
@@ -102,6 +114,15 @@ final class ProjectYMenuFigure {
                 id -> new ResourceLocation(ExampleMod.MODID, definition.textureResourcePath()));
         armor.renderToBuffer(pose, buffer.getBuffer(RenderType.armorCutoutNoCull(texture)),
                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /**
+     * Starts the skin request as early as possible. Nothing else asks for the
+     * signed-in skin while the game sits on the main menu, so without this the
+     * first grid would draw the default Steve/Alex skin until the lookup lands.
+     */
+    static void preload(Minecraft minecraft) {
+        ensureSkin(minecraft);
     }
 
     private static void ensureSkin(Minecraft minecraft) {

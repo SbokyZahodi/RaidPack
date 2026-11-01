@@ -41,6 +41,10 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
     }
 
     private static void buy(ServerPlayer player, String traderId, String offerId) {
+        if (com.example.examplemod.trade.FieldTrade.isFieldTrader(traderId)) {
+            com.example.examplemod.trade.FieldTrade.buy(player, traderId, offerId);
+            return;
+        }
         if (!TraderTrade.isMerchantTrader(traderId)) {
             deny(player, "Торгует только торговый представитель Торговой Ассоциации.");
             return;
@@ -81,8 +85,7 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
         if (!remainder.isEmpty()) {
             player.drop(remainder, false);
         }
-        ProjectYNotifications.notify(player, "Куплено: " + stack.getHoverName().getString()
-                + " — " + offer.price() + " ₽.");
+        ProjectYNotifications.purchase(player, stack, offer.price());
         ModNetworking.sendToPlayer(player, new SyncTraderPacket(traderId, rating,
                 ProjectYCurrency.getRoubles(player)));
     }

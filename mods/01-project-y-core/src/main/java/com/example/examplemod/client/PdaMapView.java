@@ -1,5 +1,6 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.hideout.client.HideoutClient;
 import com.example.examplemod.network.SyncPdaRatingPacket.PointView;
 import com.example.examplemod.network.SyncPdaRatingPacket.TaskSnapshot;
 import com.mojang.logging.LogUtils;
@@ -91,6 +92,17 @@ final class PdaMapView implements AutoCloseable {
             }
         }
         String dimensionId = mc.level.dimension().location().toString();
+        if (MapMarkerClient.dimension().equals(dimensionId)) {
+            for (var marker : MapMarkerClient.markers()) {
+                Component label = Component.literal(marker.label());
+                if ("boss".equals(marker.kind())) {
+                    bossMarker(graphics, ui, marker.x(), marker.z(), marker.radius(), label, mouseX, mouseY);
+                } else {
+                    marker(graphics, ui, marker.x(), marker.z(), marker.radius(),
+                            PdaGlyphs.Icon.TARGET, label, mouseX, mouseY);
+                }
+            }
+        }
         var raid = RaidHudClient.snapshot();
         for (var region : ZoneRegionClientCache.getRegions()) {
             if (!region.dimensionId().equals(dimensionId)) continue;
@@ -111,6 +123,13 @@ final class PdaMapView implements AutoCloseable {
                             Component.translatable("ui.examplemod.intel.map_label", cache.level()), mouseX, mouseY);
                 }
             }
+        }
+        for (var shipment : java.util.List.of(HideoutClient.delivery(), HideoutClient.radio())) {
+            if (!shipment.active() || !shipment.dimension().equals(dimensionId)) continue;
+            marker(graphics, ui, shipment.pos().getX(), shipment.pos().getZ(), 24,
+                    shipment.radio() ? PdaGlyphs.Icon.RADIO : PdaGlyphs.Icon.CRATE,
+                    Component.translatable(shipment.radio() ? "pda.examplemod.map.radio_cache"
+                            : "pda.examplemod.map.shipment"), mouseX, mouseY);
         }
         float x = screenX(mc.player.getX()), y = screenY(mc.player.getZ());
         if (x >= LEFT && x < RIGHT && y >= TOP && y < BOTTOM) {
@@ -162,6 +181,22 @@ final class PdaMapView implements AutoCloseable {
         float glyphSize = exit ? 21 : 16;
         PdaGlyphs.draw(ui, icon, x - glyphSize / 2, y - glyphSize / 2, glyphSize,
                 hovered ? 0xFFFFC566 : GlassTheme.ACCENT);
+        if (hovered) hoveredLabel = label;
+    }
+
+    /** Dangerous live contacts read as a red target medallion, distinct from quest badges. */
+    private void bossMarker(GuiGraphics graphics, ExtendedGuiGraphics ui, double worldX, double worldZ,
+                            int radius, Component label, double mouseX, double mouseY) {
+        float x = screenX(worldX), y = screenY(worldZ);
+        float badgeRadius = 13;
+        if (!markerArea(ui, x, y, radius, badgeRadius)) return;
+        boolean hovered = Math.hypot(mouseX - x, mouseY - y) <= badgeRadius + 2;
+        ui.setColor(0xF0101518);
+        ui.fillCircle(x, y, badgeRadius);
+        ui.setColor(hovered ? 0xFFFF9A8A : 0xFF7A6B);
+        ui.strokeCircle(x, y, badgeRadius);
+        PdaGlyphs.draw(ui, PdaGlyphs.Icon.TARGET, x - 9, y - 9, 18,
+                hovered ? 0xFFFFC566 : 0xFF7A6B);
         if (hovered) hoveredLabel = label;
     }
 

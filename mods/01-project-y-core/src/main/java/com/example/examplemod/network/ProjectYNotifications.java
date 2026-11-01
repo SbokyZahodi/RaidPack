@@ -23,6 +23,14 @@ public final class ProjectYNotifications {
 
     /** Sends one transient HUD notification to a single player. */
     public static void notify(ServerPlayer player, String text) {
+        event(player, ShowNotificationPacket.Kind.MESSAGE, text);
+    }
+
+    public static void event(ServerPlayer player, ShowNotificationPacket.Kind kind, String text) {
+        event(player, kind, text, ItemStack.EMPTY);
+    }
+
+    public static void event(ServerPlayer player, ShowNotificationPacket.Kind kind, String text, ItemStack item) {
         if (player == null || text == null || text.isBlank()) {
             return;
         }
@@ -30,7 +38,25 @@ public final class ProjectYNotifications {
         if (trimmed.length() > MAX_TEXT_LENGTH) {
             trimmed = trimmed.substring(0, MAX_TEXT_LENGTH);
         }
-        ModNetworking.sendToPlayer(player, new ShowNotificationPacket(trimmed));
+        ModNetworking.sendToPlayer(player, new ShowNotificationPacket(kind, trimmed, "", item == null ? ItemStack.EMPTY : item.copy(), 0));
+    }
+
+    /** A named sender is supplied by the actual NPC or radio system. */
+    public static void radio(ServerPlayer player, String sender, String text) {
+        if (player == null || sender == null || sender.isBlank() || text == null || text.isBlank()) return;
+        ModNetworking.sendToPlayer(player, new ShowNotificationPacket(ShowNotificationPacket.Kind.RADIO,
+                bounded(text), bounded(sender), ItemStack.EMPTY, 0));
+    }
+
+    public static void purchase(ServerPlayer player, ItemStack item, int price) {
+        if (player == null || item == null || item.isEmpty() || price < 0) return;
+        ModNetworking.sendToPlayer(player, new ShowNotificationPacket(ShowNotificationPacket.Kind.PURCHASE,
+                "", "", item.copy(), price));
+    }
+
+    private static String bounded(String text) {
+        String trimmed = text.trim();
+        return trimmed.length() > MAX_TEXT_LENGTH ? trimmed.substring(0, MAX_TEXT_LENGTH) : trimmed;
     }
 
     /** Sends one transient HUD notification to every player on the list. */

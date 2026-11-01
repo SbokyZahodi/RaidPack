@@ -13,8 +13,8 @@ import java.util.Optional;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    // ItemStack packet counts now use VarInt on both sides (TaCZ stacks reach 300).
-    private static final String PROTOCOL_VERSION = "50";
+    // Station snapshots include all upgrades, inventory armor choices and separate radio map markers.
+    private static final String PROTOCOL_VERSION = "60";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -27,6 +27,12 @@ public final class ModNetworking {
     }
 
     public static void register() {
+        CHANNEL.registerMessage(nextPacketId++, OpenFieldTradePacket.class,
+                OpenFieldTradePacket::encode, OpenFieldTradePacket::decode, OpenFieldTradePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, CompleteLootSearchPacket.class,
+                CompleteLootSearchPacket::encode, CompleteLootSearchPacket::decode,
+                CompleteLootSearchPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.ai.corpse.SkinningSyncPacket.class,
                 com.example.examplemod.ai.corpse.SkinningSyncPacket::encode,
                 com.example.examplemod.ai.corpse.SkinningSyncPacket::decode,
@@ -124,6 +130,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, TransferInventoryItemPacket.class,
                 TransferInventoryItemPacket::encode, TransferInventoryItemPacket::decode,
                 TransferInventoryItemPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, TakeAllLootPacket.class,
+                TakeAllLootPacket::encode, TakeAllLootPacket::decode,
+                TakeAllLootPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, DropInventoryItemPacket.class,
                 DropInventoryItemPacket::encode, DropInventoryItemPacket::decode,
                 DropInventoryItemPacket::handle);
@@ -180,6 +189,12 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, PdaOfferBoardPacket.class,
                 PdaOfferBoardPacket::encode, PdaOfferBoardPacket::decode,
                 PdaOfferBoardPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, RequestRaidHistoryPacket.class,
+                RequestRaidHistoryPacket::encode, RequestRaidHistoryPacket::decode,
+                RequestRaidHistoryPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, SyncRaidHistoryPacket.class,
+                SyncRaidHistoryPacket::encode, SyncRaidHistoryPacket::decode,
+                SyncRaidHistoryPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, SyncZoneWeatherPacket.class,
                 SyncZoneWeatherPacket::encode, SyncZoneWeatherPacket::decode,
                 SyncZoneWeatherPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
@@ -209,6 +224,15 @@ public final class ModNetworking {
                 com.example.examplemod.content.watch.WatchInspectSyncPacket::decode,
                 com.example.examplemod.content.watch.WatchInspectSyncPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, SplitInventoryStackPacket.class,
+                SplitInventoryStackPacket::encode, SplitInventoryStackPacket::decode,
+                SplitInventoryStackPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, SyncBackpackExtraPacket.class,
+                SyncBackpackExtraPacket::encode, SyncBackpackExtraPacket::decode,
+                SyncBackpackExtraPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, SyncMapMarkersPacket.class,
+                SyncMapMarkersPacket::encode, SyncMapMarkersPacket::decode,
+                SyncMapMarkersPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object packet) {

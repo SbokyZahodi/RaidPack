@@ -142,3 +142,11 @@ Kenney Interface Sounds (`https://kenney.nl/assets/interface-sounds`):
 В игре это `food_bread`, `food_sausage`, `food_stew`, `food_energy`
 (`mfs_use_bread`, `mfs_use_kolbasa`, `conserva_use`, `energy_drink`).
 Лицензионный режим тот же, что у UI-сэмплов Audio Expansion.
+
+## Радиошум радиостанции
+
+Событие `radio_static` использует `radio/receiver_noise.ogg`: первые три секунды
+`Audio Expansion/Selections/Detectors/gamedata/sounds/radio/white_noise/white_noise_light.ogg`
+из Audio Expansion 1.1.6 (Ani HVX — GSC). Сэмпл приведён к mono 44,1 кГц
+Vorbis q5, усиление 0,45, плавное начало 0,12 с и конец 0,4 с. Использование —
+на тех же условиях частного проекта, что и остальные ресурсы Audio Expansion.

@@ -63,10 +63,11 @@ final class StatusEffectGlyphs {
     private StatusEffectGlyphs() {
     }
 
-    static boolean draw(ExtendedGuiGraphics ui, MobEffect effect, float x, float y) {
+    /** Icon colour the glyph would draw with, or 0 when there is no authored symbol. */
+    static int color(MobEffect effect) {
         float[][] paths = paths(effect);
         if (paths == null) {
-            return false;
+            return 0;
         }
         int color = effect.getCategory() == MobEffectCategory.HARMFUL ? HARMFUL : FieldHudArt.TEXT;
         if (effect == MobEffects.MOVEMENT_SLOWDOWN || effect == MobEffects.DIG_SLOWDOWN
@@ -74,6 +75,15 @@ final class StatusEffectGlyphs {
                 || paths == RADIATION) {
             color = FieldHudArt.AMBER;
         }
+        return color;
+    }
+
+    static boolean draw(ExtendedGuiGraphics ui, MobEffect effect, float x, float y) {
+        float[][] paths = paths(effect);
+        if (paths == null) {
+            return false;
+        }
+        int color = color(effect);
         stroke(ui, paths, x + 0.5F, y + 0.5F, 0x80000000);
         stroke(ui, paths, x, y, color);
         if (effect == MobEffects.WEAKNESS || effect == MobEffects.DIG_SLOWDOWN

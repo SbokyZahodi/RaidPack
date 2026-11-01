@@ -39,6 +39,7 @@ final class GrassTileWorker {
         final GrassMeshCursor.Sink bladeSink = this::blade;
         final BlockPos.MutableBlockPos scanPos = new BlockPos.MutableBlockPos();
         final List<Site> sites = new ArrayList<>();
+        final GrassMeshBounds bounds = new GrassMeshBounds();
         GrassMeshCursor cursor;
         NaturalGrassRenderer.TileKey key;
         ClientLevel level;
@@ -75,6 +76,7 @@ final class GrassTileWorker {
             cursor = null; cancelled = false;
             column = 0; rootCount = 0; light = 0; fingerprint = 1; vertexSite = null;
             sites.clear();
+            bounds.clear();
         }
 
         /** One cooperative slice on a builder thread; null means later slices are still needed. */
@@ -109,6 +111,7 @@ final class GrassTileWorker {
         }
 
         private void blade(Site site, long seed, float x, float y, float z, int slot, int segments, GrassSurface.Point normal) {
+            bounds.root(y);
             if (site != vertexSite) {
                 vertexSite = site;
                 red = (site.color() >> 16) & 255;

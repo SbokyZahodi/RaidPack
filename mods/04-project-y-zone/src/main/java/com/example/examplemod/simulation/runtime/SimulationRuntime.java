@@ -39,6 +39,9 @@ public final class SimulationRuntime {
         int generation, waypoint;
         /** Latest route destination, re-applied to every body once per server tick. */
         Position lookTarget;
+        Position attraction;
+        long attractionUntil, attractionCheckedAt;
+        boolean attractionBlocked;
         /** Cached walkability verdict of the current route, keyed by its waypoint. */
         int checkedWaypoint = -1;
         Position checkedDestination;
@@ -47,9 +50,9 @@ public final class SimulationRuntime {
         long lastTick, nextAttempt, quietSince = -1;
         long lootUntil;
         final List<UUID> lootBodies = new ArrayList<>();
-        Group(GroupSpec spec, NpcAdapter adapter, Random routeRandom) {
+        Group(GroupSpec spec, NpcAdapter adapter, Random routeRandom, PatrolLedger patrolLedger) {
             this.spec = spec; position = spec.spawn();
-            memory = new BehaviorRegistry.Memory(routeRandom);
+            memory = new BehaviorRegistry.Memory(routeRandom, patrolLedger);
             for (int i = 0; i < spec.slots().size(); i++) members.add(new Member(shift(spec.spawn(), spec.slots().get(i)),
                     adapter.seed(spec.memberTemplates().get(i), spec.faction())));
         }
@@ -98,6 +101,8 @@ public final class SimulationRuntime {
     private final SimulationProfile profile;
     private final NpcAdapter adapter;
     private final BehaviorRegistry behaviors;
+    /** Shared by every group of this raid: who currently holds which patrol stop. */
+    private final PatrolLedger patrolLedger = new PatrolLedger();
     private final List<Group> groups = new ArrayList<>();
     private int cursor;
     private long tick;
@@ -128,7 +133,7 @@ public final class SimulationRuntime {
             behaviors.require(spec.behavior());
             adapter.requireTemplate(spec.template());
             spec.memberTemplates().forEach(adapter::requireTemplate);
-            groups.add(new Group(spec, adapter, new Random(routeSeeds.nextLong())));
+            groups.add(new Group(spec, adapter, new Random(routeSeeds.nextLong()), patrolLedger));
         }
     }
     public UUID session() { return session; }
@@ -162,6 +167,24 @@ public final class SimulationRuntime {
         return true;
     }
 
+    /** A bounded detour to an actual world event; combat and materialization safety still apply. */
+    public int attract(Position destination, double radius, long duration, int limit) {
+        if (finished || duration <= 0 || limit <= 0 || adapter.restricted(destination)) return 0;
+        var selected = groups.stream().filter(group -> group.presence != Presence.FINISHED)
+                .filter(group -> !group.spec.template().startsWith("mutant_") && group.view().living() > 0)
+                .filter(group -> group.position.distance(destination) <= radius)
+                .sorted(Comparator.comparingDouble(group -> group.position.distance(destination)))
+                .limit(Math.min(limit, 3)).toList();
+        for (Group group : selected) {
+            group.attraction = destination;
+            group.attractionUntil = tick + duration;
+            group.attractionCheckedAt = -200;
+        }
+        return selected.size();
+    }
+    public void clearAttraction() {
+        for (Group group : groups) { group.attraction = null; group.attractionUntil = 0; }
+    }
     public void tick(Position observer) {
         if (finished) return;
         tick++;
@@ -423,6 +446,14 @@ public final class SimulationRuntime {
      * periodically because unloaded terrain counts as passable.
      */
     private BehaviorRegistry.Intent route(Group group) {
+        if (group.attraction != null && tick < group.attractionUntil && !adapter.restricted(group.attraction)) {
+            if (group.presence == Presence.ACTIVE) return new BehaviorRegistry.Intent(group.attraction, group.waypoint);
+            if (tick - group.attractionCheckedAt >= 200) {
+                group.attractionBlocked = !adapter.segmentPassable(group.position, group.attraction);
+                group.attractionCheckedAt = tick;
+            }
+            if (!group.attractionBlocked) return new BehaviorRegistry.Intent(group.attraction, group.waypoint);
+        }
         BehaviorRegistry.Behavior behavior = behaviors.require(group.spec.behavior());
         BehaviorRegistry.Intent intent = behavior.step(group.view(), group.spec, group.memory);
         validateIntent(group, intent);

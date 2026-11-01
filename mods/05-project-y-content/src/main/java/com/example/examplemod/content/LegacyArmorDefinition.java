@@ -2,6 +2,7 @@ package com.example.examplemod.content;
 
 import com.example.examplemod.armor.ArmorProfile;
 import com.example.examplemod.armor.ArmorStats;
+import com.example.examplemod.armor.Stalcraft2019ArmorData;
 
 /**
  * Metadata needed to expose one armor model from the OFT Legacy asset set.
@@ -37,7 +38,8 @@ public record LegacyArmorDefinition(
     }
 
     public String modelResourcePath() {
-        return "models/armor/" + id + "/" + id + ".obj";
+        String model = Stalcraft2019ArmorData.modelId(id);
+        return "models/armor/" + model + "/" + model + ".obj";
     }
 
     public String textureResourcePath() {

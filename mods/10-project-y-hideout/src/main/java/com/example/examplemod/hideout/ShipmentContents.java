@@ -10,15 +10,19 @@ import java.util.function.Consumer;
 
 /** Withdrawal-only shipment. Both slot extraction and in-place menu mutations update the ledger. */
 public final class ShipmentContents implements Container {
-    private final List<ItemStack> items = new ArrayList<>(List.of(ItemStack.EMPTY, ItemStack.EMPTY));
+    private final List<ItemStack> items;
     private final Consumer<List<ItemStack>> save;
     private final BooleanSupplier valid;
     public ShipmentContents(List<ItemStack> initial, Consumer<List<ItemStack>> save, BooleanSupplier valid) {
-        if (initial.size() > HideoutRules.MAX_ORDER_ITEMS) throw new IllegalArgumentException("Shipment exceeds two entries");
+        this(initial, HideoutRules.MAX_ORDER_ITEMS, save, valid);
+    }
+    public ShipmentContents(List<ItemStack> initial, int capacity, Consumer<List<ItemStack>> save, BooleanSupplier valid) {
+        if (capacity < 1 || initial.size() > capacity) throw new IllegalArgumentException("Shipment exceeds its capacity");
+        items = new ArrayList<>(java.util.Collections.nCopies(capacity, ItemStack.EMPTY));
         for (int i = 0; i < initial.size(); i++) items.set(i, initial.get(i).copy());
         this.save = save; this.valid = valid;
     }
-    @Override public int getContainerSize() { return 2; }
+    @Override public int getContainerSize() { return items.size(); }
     @Override public boolean isEmpty() { return items.stream().allMatch(ItemStack::isEmpty); }
     @Override public ItemStack getItem(int slot) { return items.get(slot); }
     @Override public ItemStack removeItem(int slot, int count) {

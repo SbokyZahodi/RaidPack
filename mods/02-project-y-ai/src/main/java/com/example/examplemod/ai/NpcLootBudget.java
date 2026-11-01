@@ -4,21 +4,20 @@ package com.example.examplemod.ai;
  * Rank-scaled loot budget of a squad NPC. Kept free of Minecraft types so the
  * balance table can be checked without starting the game.
  *
- * <p>How much an NPC carries grows with its rank: {@code chanceScale}
- * multiplies every independent loot chance, {@code countScale} widens ammo
- * stacks and {@code extraRolls} adds whole guaranteed entries on top of the
- * base roll. {@link SquadRank#SKILLED} is the historical baseline, so a Novice
- * carries less and Veteran/Master carry noticeably more.</p>
+ * <p>Supply chances and ammo stacks retain their historical rank scaling.
+ * Trade loot has a separate total fence-value budget and a rare-item bonus
+ * chance; it no longer scales by adding independent junk rolls.</p>
  */
-public record NpcLootBudget(double chanceScale, int extraRolls, double countScale) {
+public record NpcLootBudget(double chanceScale, double countScale,
+                            int tradeMin, int tradeMax, double rareBonusChance) {
 
     /** Novice carries least, Master most; unknown ranks fall back to the baseline. */
     public static NpcLootBudget forRank(SquadRank rank) {
         return switch (rank == null ? SquadRank.SKILLED : rank) {
-            case NOVICE -> new NpcLootBudget(0.60D, 0, 0.75D);
-            case SKILLED -> new NpcLootBudget(1.00D, 0, 1.00D);
-            case VETERAN -> new NpcLootBudget(1.35D, 1, 1.25D);
-            case MASTER -> new NpcLootBudget(1.70D, 2, 1.50D);
+            case NOVICE -> new NpcLootBudget(0.60D, 0.75D, 2_000, 5_000, 0.005D);
+            case SKILLED -> new NpcLootBudget(1.00D, 1.00D, 4_000, 8_000, 0.010D);
+            case VETERAN -> new NpcLootBudget(1.35D, 1.25D, 6_000, 11_000, 0.020D);
+            case MASTER -> new NpcLootBudget(1.70D, 1.50D, 8_000, 14_000, 0.030D);
         };
     }
 

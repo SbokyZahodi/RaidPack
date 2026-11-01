@@ -24,6 +24,27 @@ public final class PopulationProfileTest {
     private static JsonArray array(String json) { return JsonParser.parseString(json).getAsJsonArray(); }
 
     public static void main(String[] args) throws Exception {
+        JsonObject svalka = object(SimulationProfileSource.resource("/project_y_raid_life_svalka.json"));
+        var migratedSvalka = SimulationProfileSource.select(
+                array(SimulationProfileSource.resource("/project_y_raid_life_svalka_legacy.json")).get(0).toString(),
+                "/project_y_raid_life_svalka.json", "/project_y_raid_life_svalka_legacy.json");
+        check(migratedSvalka.bundledDefault() && object(migratedSvalka.json()).equals(svalka), "old Svalka default migrates");
+        int svalkaTotal = 0, svalkaSkilled = 0;
+        for (var value : svalka.getAsJsonObject("loadoutPools").getAsJsonArray("svalka_field")) {
+            var entry = value.getAsJsonObject();
+            int weight = entry.get("weight").getAsInt();
+            svalkaTotal += weight;
+            if (entry.get("template").getAsString().equals("project_y_skilled")) svalkaSkilled += weight;
+        }
+        check(svalkaSkilled * 10 == svalkaTotal, "Svalka experienced chance is ten percent");
+        for (var rank : com.example.examplemod.ai.SquadRank.values()) {
+            for (boolean weapon : new boolean[]{true, false}) {
+                var choices = com.example.examplemod.ai.RankedNpcEquipment.candidates(rank, weapon);
+                check(choices.size() > 1, "each rank has varied weapons and armor");
+                for (var offer : choices) check(offer.minRank() == com.example.examplemod.ai.RankedNpcEquipment.catalogRank(rank),
+                        "equipment belongs to exact rank");
+            }
+        }
         var refs = PopulationSettings.poiReferences(array("[\"poi_01\",{\"id\":\"poi_01\",\"offsetX\":26,\"offsetZ\":2}]"));
         check(refs.get(1).at(new Position(-5473, 70, 2178)).equals(new Position(-5447, 70, 2180)),
                 "local offset remains attached to its original map anchor");
@@ -42,9 +63,9 @@ public final class PopulationProfileTest {
 
         JsonObject shared = object("""
                 {"a":[{"template":"pistol","weight":1},
-                       {"template":"rifle_a","weight":10000,"quota":"rifles","maxPerRaid":2}],
+                       {"template":"rifle_a","weight":10000,"quota":"veterans","maxPerRaid":2}],
                  "b":[{"template":"smg","weight":1},
-                       {"template":"rifle_b","weight":10000,"quota":"rifles","maxPerRaid":2}]}
+                       {"template":"rifle_b","weight":10000,"quota":"veterans","maxPerRaid":2}]}
                 """);
         LoadoutPools capped = new LoadoutPools(shared);
         Random forceRare = new Random() { @Override public int nextInt(int bound) { return bound - 1; } };
@@ -67,7 +88,7 @@ public final class PopulationProfileTest {
         JsonObject loadouts = JsonParser.parseString(Files.readString(Path.of(args[3]))).getAsJsonObject();
         check(Files.readString(Path.of(args[0])).equals(Files.readString(Path.of(args[2]))), "bundled default matches canonical profile");
         JsonArray legacy = array(SimulationProfileSource.resource("/project_y_raid_life_legacy.json"));
-        check(legacy.size() == 6, "previous shipped population profiles are recognized, including the squad-interval profile");
+        check(legacy.size() == 7, "previous shipped population profiles are recognized, including the fixed-gear profile");
         for (JsonElement stock : legacy) {
             String original = new GsonBuilder().setPrettyPrinting().create().toJson(stock);
             var selected = SimulationProfileSource.select(original);
@@ -102,6 +123,24 @@ public final class PopulationProfileTest {
         }
         check(boundary != null, "raid has a boundary");
         JsonObject pools = profile.getAsJsonObject("loadoutPools");
+        for (JsonObject definitions : List.of(pools, svalka.getAsJsonObject("loadoutPools"))) {
+            LoadoutPools tierOne = new LoadoutPools(definitions);
+            for (String pool : definitions.keySet()) {
+                Map<String, Integer> outcomes = new HashMap<>();
+                for (int outcome = 0; outcome < 100; outcome++) {
+                    final int value = outcome;
+                    String template = tierOne.draw(pool, new Random() {
+                        @Override public int nextInt(int bound) {
+                            check(bound == 100, "rank weights use a hundred outcomes");
+                            return value;
+                        }
+                    });
+                    outcomes.merge(template, 1, Integer::sum);
+                }
+                check(outcomes.equals(Map.of("project_y_novice",85,"project_y_skilled",10,"project_y_veteran",5)),
+                        "every tier-one pool has exact 85/10/5 weights and no masters");
+            }
+        }
         for (var pool : pools.entrySet()) for (JsonElement value : pool.getValue().getAsJsonArray()) {
             String template = value.getAsJsonObject().get("template").getAsString();
             check(loadouts.has(template), "equipment template exists: " + template);
@@ -182,7 +221,7 @@ public final class PopulationProfileTest {
         check(factions.keySet().equals(Set.of("stalker", "bandit", "military")), "all three human factions exist in population");
         check(peopleMax + mutants <= profile.get("maxActive").getAsInt(), "population fits the active budget");
         check(mutants == 34 && groupIds.size() == 22, "authored population is up to 48 NPCs + 34 mutants in 22 groups");
-        int pistols=0, smgs=0, rifles=0;
+        int novices=0, experienced=0, veterans=0;
         for (int raid = 0; raid < 2000; raid++) {
             LoadoutPools rolls = new LoadoutPools(pools);
             List<String> roster = new ArrayList<>();
@@ -195,19 +234,19 @@ public final class PopulationProfileTest {
                     for (int i = 0; i < rolled; i++) roster.add(rolls.draw(group.get("loadoutPool").getAsString(), random));
                 }
             }
-            check(roster.stream().filter(t -> t.contains("veteran")).count() <= 2, "at most two rifles per raid across both pools");
+
             for (String t : roster) {
-                if(t.contains("novice"))pistols++;
-                else if(t.contains("skilled"))smgs++;
-                else if(t.contains("veteran"))rifles++;
+                if(t.contains("novice"))novices++;
+                else if(t.contains("skilled"))experienced++;
+                else if(t.contains("veteran"))veterans++;
             }
             String questPool = profile.get("questLoadoutPool").getAsString();
-            for (String t : rolls.draw(questPool,3,random)) check(!t.contains("veteran") && !t.contains("master"), "quest targets stay T1 and cannot exceed rare quota");
+            for (String t : rolls.draw(questPool,3,random)) check(!t.contains("master"), "quest targets exclude masters");
         }
-        int total=pistols+smgs+rifles;
-        check(Math.abs(pistols/(double)total-.65) < .03, "pistols remain the majority near 65%");
-        check(Math.abs(smgs/(double)total-.30) < .03, "SMGs remain near 30%");
-        check(rifles/(double)total < .055, "rifles stay rare after quota");
+        int total=novices+experienced+veterans;
+        check(Math.abs(novices/(double)total-.85) < .01, "novices remain the majority");
+        check(Math.abs(experienced/(double)total-.10) < .006, "experienced rank remains near 10%");
+        check(Math.abs(veterans/(double)total-.05) < .006, "veterans remain near 5%");
         System.out.println("Population profile: " + checks + " checks passed; local ground references, finite gear and 2000 raids (no game started).");
     }
 

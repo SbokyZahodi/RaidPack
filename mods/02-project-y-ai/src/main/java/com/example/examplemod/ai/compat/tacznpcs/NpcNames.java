@@ -43,7 +43,8 @@ public final class NpcNames {
         }
     }
 
-    private static SquadRank rank(AutoGunOperator npc) {
+    /** Shared rank lookup for labels and rewards, including quest/legacy supplies. */
+    public static SquadRank rank(AutoGunOperator npc) {
         CompoundTag data = npc.getPersistentData();
         // First choice: the rank persisted at spawn by the staging adapter.
         SquadRank rank = SquadRank.parse(data.getString(RANK_KEY));

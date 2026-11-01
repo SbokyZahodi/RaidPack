@@ -22,7 +22,7 @@ import java.util.UUID;
  * Contents are keyed by block position inside the dimension that owns the
  * crate, so crates keep their loot across save/load without adding block
  * entities to the third-party decor blocks. Per-player search history is
- * stored alongside so the search animation only runs on the first look.
+ * stored alongside so only a completed search skips the animation next time.
  */
 public class DecorCrateStorage extends SavedData
 {
@@ -50,9 +50,24 @@ public class DecorCrateStorage extends SavedData
     }
 
     /**
-     * Returns {@code true} when this player already searched the crate,
-     * otherwise flags it and returns {@code false}.
+     * Reads completion history without marking a newly opened crate.
      */
+    public boolean isSearched(BlockPos pos, UUID playerId)
+    {
+        Set<UUID> players = searchedBy.get(pos.asLong());
+        return players != null && players.contains(playerId);
+    }
+
+    /** Opening prevents loot regeneration, but does not complete anyone's search. */
+    public void markOpened(BlockPos pos)
+    {
+        if (!searchedBy.containsKey(pos.asLong())) {
+            searchedBy.put(pos.asLong(), new HashSet<>());
+            setDirty();
+        }
+    }
+
+    /** Records a fully completed search. */
     public boolean markSearched(BlockPos pos, UUID playerId)
     {
         Set<UUID> players = searchedBy.computeIfAbsent(pos.asLong(), key -> new HashSet<>());
@@ -88,11 +103,10 @@ public class DecorCrateStorage extends SavedData
         return playerPlaced.contains(pos.asLong());
     }
 
-    /** Есть ли история обыска ящика (его уже открывал хоть один игрок). */
+    /** Ящик уже открывали; даже прерванный обыск не должен перебрасывать добычу. */
     public boolean hasHistory(BlockPos pos)
     {
-        Set<UUID> players = searchedBy.get(pos.asLong());
-        return players != null && !players.isEmpty();
+        return searchedBy.containsKey(pos.asLong());
     }
 
     /** Пуст ли ящик (нет записи или все слоты пустые). */
@@ -163,6 +177,7 @@ public class DecorCrateStorage extends SavedData
             handler.deserializeNBT(items);
             long pos = entry.getLong("Pos");
             storage.crates.put(pos, handler);
+            if (entry.getBoolean("Opened")) storage.searchedBy.put(pos, new HashSet<>());
             ListTag searched = entry.getList("SearchedBy", Tag.TAG_COMPOUND);
             if (!searched.isEmpty())
             {
@@ -191,6 +206,7 @@ public class DecorCrateStorage extends SavedData
             CompoundTag entry = new CompoundTag();
             entry.putLong("Pos", item.getKey());
             entry.put("Items", item.getValue().serializeNBT());
+            entry.putBoolean("Opened", searchedBy.containsKey(item.getKey()));
             Set<UUID> players = searchedBy.get(item.getKey());
             if (players != null && !players.isEmpty())
             {

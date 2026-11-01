@@ -15,6 +15,7 @@ public final class FoodUseMotionTest {
         presentations();
         pathsAndContacts();
         audioMarkers();
+        kitchenContacts();
         interruptions();
         inertia();
         System.out.println("Food motion: own energy-drink item, audio-marked bites, spoon and drink contacts, "
@@ -36,13 +37,58 @@ public final class FoodUseMotionTest {
         for (FoodPresentation food : FoodPresentation.values()) {
             require(ids.add(food.itemId.toString()),
                     "food presentation ids must be unique: " + food.itemId);
-            require(food.ticks > 0 && food.motion.name().equals(food.name()),
-                    "presentation metadata must match its authored motion: " + food);
+            require(food.ticks > 0, "presentation must have a positive use duration: " + food);
         }
+        require(FoodPresentation.TRAIL.motion == Kind.STEW && FoodPresentation.TRAIL.hasLid(),
+                "trail breakfast uses the full can-opening scene");
+        require(FoodPresentation.HEARTY.motion == Kind.PORRIDGE && FoodPresentation.HEARTY.usesSpoon()
+                        && !FoodPresentation.HEARTY.hasLid(), "prepared stew is an open bowl with a spoon");
+        require(FoodPresentation.CORN.hasLid() && FoodPresentation.CORN.usesSpoon()
+                        && FoodPresentation.CORN.itemId.toString().equals("examplemod:canned_corn"),
+                "canned corn is a Project Y tin opened and eaten like the stew");
+        require(FoodPresentation.IRP.hasLid() && FoodPresentation.IRP.usesBites()
+                        && !FoodPresentation.IRP.usesSpoon()
+                        && FoodPresentation.IRP.itemId.toString().equals("examplemod:irp"),
+                "field ration is a Project Y box opened and eaten like the tin");
+        require(FoodPresentation.CHOCOLATE.usesBites() && !FoodPresentation.CHOCOLATE.hasLid()
+                        && FoodPresentation.PROTEIN.usesBites() && !FoodPresentation.PROTEIN.hasLid(),
+                "the two bars bite down from the top instead of opening a lid");
+        var meals = com.example.examplemod.content.HideoutFoodContent.Meal.values();
+        require(meals.length == 4, "kitchen provides four meals");
+        java.util.Set<String> effects = new java.util.HashSet<>();
+        for (var meal : meals) {
+            require(effects.add(meal.effectId()), "each meal has its own effect identity");
+            require(com.example.examplemod.content.HideoutFoodContent.Meal.byId(meal.id) == meal,
+                    "server resolves the same meal ids as the menu");
+            require(ids.contains("examplemod:"+meal.itemId), "each kitchen item has an authored presentation");
+        }
+        require(com.example.examplemod.content.HideoutFoodContent.Meal.byId("speed") == null,
+                "unknown meal ids are rejected");
     }
 
     private static float duration(Kind kind) {
-        return switch (kind) { case BREAD -> 72; case SAUSAGE -> 78; case ENERGY -> 82; case STEW -> 110; };
+        return switch (kind) { case BREAD, CHOCOLATE -> 72; case IRP -> 110; case SAUSAGE, PROTEIN -> 78; case ENERGY -> 82;
+            case STEW, CORN -> 110; case PORRIDGE -> 90; case TEA -> 76; };
+    }
+
+    private static void kitchenContacts() {
+        for (float contact : new float[]{.95F, 1.95F, 3.45F}) {
+            Scene bowl = FoodUseMotion.scene(Kind.PORRIDGE, contact*20, 90, true, true);
+            require(distance(FoodUseMotion.spoonBowl(bowl.spoon()),
+                    new Pose(SPOON_X,SPOON_Y,SPOON_Z,0,0,0)) < .035F, "mess-tin spoon reaches mouth");
+            require(distance(bowl.spoon().anchor(0,.14F,0), bowl.helper()) < .00001F,
+                    "spoon remains in the helping hand at each mouth contact");
+            Scene solo = FoodUseMotion.scene(Kind.PORRIDGE, contact*20, 90, true, false);
+            require(distance(FoodUseMotion.stewRim(solo.item()), new Pose(MOUTH_X,MOUTH_Y,MOUTH_Z,0,0,0)) < .035F,
+                    "occupied-hand meal brings near rim to the mouth");
+        }
+        for (float contact : new float[]{1.4F,1.64F,2.8F,3.04F}) {
+            Scene tea = FoodUseMotion.scene(Kind.TEA, contact*20, 76, true, true);
+            require(distance(tea.item().anchor(0,.17F,.125F),
+                    new Pose(MOUTH_X,MOUTH_Y,MOUTH_Z,0,0,0)) < .00001F, "tea rim stays at lips through each sip");
+            require(tea.open() == 0 && tea.utensil() == 0 && tea.help() == 0,
+                    "cup has no imaginary lid, spoon or extra hand");
+        }
     }
 
     private static void pathsAndContacts() {
@@ -65,9 +111,14 @@ public final class FoodUseMotionTest {
                     Pose contact = FoodUseMotion.openingContact(scene.item(), kind, scene.open());
                     require(poseError(scene.helper(), contact) < .00001F, "opener stays on the moving lid");
                 }
-                if (support && kind == Kind.STEW && t*duration/20F >= 1.72F && t*duration/20F <= 5.15F) {
+                boolean tinned = kind == Kind.STEW || kind == Kind.CORN;
+                if (support && tinned && t*duration/20F >= 1.72F && t*duration/20F <= 5.15F) {
                     Pose grip = scene.spoon().anchor(0, .14F, 0);
                     require(distance(grip, scene.helper()) < .00001F, "spoon stays in the helping hand");
+                }
+                if (support && kind == Kind.PORRIDGE && scene.utensil() > .001F) {
+                    require(distance(scene.spoon().anchor(0,.14F,0), scene.helper()) < .00001F,
+                            "open-bowl spoon stays in the hand through draw, eating and stowing");
                 }
                 // Compare the pure anchor to the actual renderer's transform order independently.
                 Vector3f point = new Vector3f(.065F, -.12F, .03F);
@@ -94,6 +145,28 @@ public final class FoodUseMotionTest {
                 && FoodUseMotion.opening(Kind.STEW, 1.55F) > .999F, "stew tab pops, then the lid is peeled open");
         require(FoodUseMotion.opening(Kind.ENERGY, .58F) == 0 && FoodUseMotion.opening(Kind.ENERGY, .68F) > .15F
                 && FoodUseMotion.opening(Kind.ENERGY, .98F) > .999F, "energy tab pops with the can crack");
+        require(FoodUseMotion.opening(Kind.CORN, .68F) == 0 && FoodUseMotion.opening(Kind.CORN, .80F) > .15F
+                && FoodUseMotion.opening(Kind.CORN, 1.55F) > .999F, "corn tin peels its lid on the same tin rhythm");
+        require(FoodUseMotion.opening(Kind.IRP, .45F) == 0 && FoodUseMotion.opening(Kind.IRP, .55F) > .15F
+                && FoodUseMotion.opening(Kind.IRP, 1.05F) > .999F, "ration carton tears its band free");
+        require(FoodUseMotion.bites(Kind.IRP, 2.09F) == 0 && FoodUseMotion.bites(Kind.IRP, 2.10F) == 1
+                && FoodUseMotion.bites(Kind.IRP, 3.95F) == 2, "both galettes reach the mouth in sequence");
+        for (float contact : new float[]{2.05F, 3.90F}) {
+            Scene ration = FoodUseMotion.scene(Kind.IRP, contact*20F, 110, true, true);
+            require(ration.utensil() == 1 && distance(ration.spoon().anchor(0, 0, .061F),
+                    new Pose(MOUTH_X, MOUTH_Y, MOUTH_Z, 0, 0, 0)) < .0001F,
+                    "held galette reaches the mouth at each crunch");
+            require(distance(ration.spoon().anchor(0, -.025F, .035F), ration.helper()) < .0001F,
+                    "helping hand stays on the galette");
+        }
+        require(FoodUseMotion.scene(Kind.IRP, 1.39F*20, 110, true, true).bites() == 0
+                && FoodUseMotion.scene(Kind.IRP, 1.40F*20, 110, true, true).bites() == 1
+                && FoodUseMotion.scene(Kind.IRP, 3.10F*20, 110, true, true).bites() == 2,
+                "each galette leaves the box at the pickup, not at the bite");
+        require(FoodUseMotion.bites(Kind.CHOCOLATE, 1.65F) == 0 && FoodUseMotion.bites(Kind.CHOCOLATE, 1.66F) == 1
+                && FoodUseMotion.bites(Kind.CHOCOLATE, 2.22F) == 2, "chocolate snaps on the bread onsets");
+        require(FoodUseMotion.bites(Kind.PROTEIN, 2.01F) == 0 && FoodUseMotion.bites(Kind.PROTEIN, 2.02F) == 1
+                && FoodUseMotion.bites(Kind.PROTEIN, 3.45F) == 2, "protein bar bites on the sausage onsets");
 
         for (int bites = 0; bites < 2; bites++) {
             Scene bread = FoodUseMotion.scene(Kind.BREAD, (bites == 0 ? 1.60F : 2.18F)*20F, 72, true, true);
@@ -102,6 +175,12 @@ public final class FoodUseMotionTest {
             Scene sausage = FoodUseMotion.scene(Kind.SAUSAGE, (bites == 0 ? 1.96F : 3.38F)*20F, 78, true, true);
             require(distance(FoodUseMotion.biteRim(Kind.SAUSAGE, sausage.item(), bites),
                     new Pose(MOUTH_X, MOUTH_Y, MOUTH_Z, 0, 0, 0)) < .035F, "sausage reaches the mouth for each bite");
+            Scene chocolate = FoodUseMotion.scene(Kind.CHOCOLATE, (bites == 0 ? 1.60F : 2.18F)*20F, 72, true, true);
+            require(distance(FoodUseMotion.biteRim(Kind.CHOCOLATE, chocolate.item(), bites),
+                    new Pose(MOUTH_X, MOUTH_Y, MOUTH_Z, 0, 0, 0)) < .035F, "chocolate bar reaches the mouth for each bite");
+            Scene protein = FoodUseMotion.scene(Kind.PROTEIN, (bites == 0 ? 1.96F : 3.38F)*20F, 78, true, true);
+            require(distance(FoodUseMotion.biteRim(Kind.PROTEIN, protein.item(), bites),
+                    new Pose(MOUTH_X, MOUTH_Y, MOUTH_Z, 0, 0, 0)) < .035F, "protein bar reaches the mouth for each bite");
         }
         for (float sip : new float[]{3.08F, 3.84F}) {
             for (boolean support : new boolean[]{false, true}) {
@@ -118,6 +197,12 @@ public final class FoodUseMotionTest {
             Scene solo = FoodUseMotion.scene(Kind.STEW, mouth*20F, 110, true, false);
             require(distance(FoodUseMotion.stewRim(solo.item()),
                     new Pose(MOUTH_X, MOUTH_Y, MOUTH_Z, 0, 0, 0)) < .035F, "occupied-hand can reaches the mouth");
+            Scene corn = FoodUseMotion.scene(Kind.CORN, mouth*20F, 110, true, true);
+            require(distance(FoodUseMotion.spoonBowl(corn.spoon()),
+                    new Pose(SPOON_X, SPOON_Y, SPOON_Z, 0, 0, 0)) < .035F, "corn tin spoons at the same mouth contacts");
+            Scene cornSolo = FoodUseMotion.scene(Kind.CORN, mouth*20F, 110, true, false);
+            require(distance(FoodUseMotion.stewRim(cornSolo.item()),
+                    new Pose(MOUTH_X, MOUTH_Y, MOUTH_Z, 0, 0, 0)) < .035F, "occupied-hand corn tin reaches the mouth");
         }
     }
 

@@ -89,11 +89,11 @@ public class Config
             .defineInRange("blowoutIntervalMaxSec", 1800, 60, 86400);
 
     private static final ForgeConfigSpec.IntValue BLOWOUT_WARNING_SEC = BUILDER
-            .comment("Time to reach shelter after the abrupt emission onset, in seconds. No damage yet.")
+            .comment("Time to reach shelter after the abrupt emission onset, in seconds. No radiation yet.")
             .defineInRange("blowoutWarningSec", 150, 10, 600);
 
     private static final ForgeConfigSpec.IntValue BLOWOUT_STRIKE_SEC = BUILDER
-            .comment("Strike duration, in seconds. Deadly outside shelter.")
+            .comment("Strike duration, in seconds. Outside shelter radiation builds up fast; a roof stops it.")
             .defineInRange("blowoutStrikeSec", 60, 10, 600);
 
     private static final ForgeConfigSpec.IntValue BLOWOUT_FADING_SEC = BUILDER

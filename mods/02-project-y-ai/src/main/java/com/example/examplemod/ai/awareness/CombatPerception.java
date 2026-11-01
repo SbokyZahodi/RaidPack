@@ -19,21 +19,8 @@ public final class CombatPerception {
             return false;
         Vec3 chest = target.position().add(0, target.getBbHeight() * .55, 0);
         return visible(observer.getEyePosition(), target.getEyePosition(), chest,
-                (from, to) -> clear(observer, from, to));
-    }
-
-    /** The fire goal aims at the eyes: an exposed torso must not authorize a hidden aim point. */
-    public static boolean canFire(Mob observer, LivingEntity target) {
-        return target != null && target.level() == observer.level()
-                && observer.distanceToSqr(target) <= 128 * 128
-                && clear(observer, observer.getEyePosition(), target.getEyePosition());
-    }
-
-    private static boolean clear(Mob observer, Vec3 from, Vec3 to) {
-        return observer.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, observer)).getType() == HitResult.Type.MISS
-                // Mutants retain their existing perception; grass concealment is for armed NPCs.
-                && (observer instanceof MutantEntity || VegetationSight.clear(observer.level(), from, to));
+                (from, to) -> observer.level().clip(new ClipContext(from, to,
+                        ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, observer)).getType() == HitResult.Type.MISS);
     }
 
     static boolean visible(Vec3 source, Vec3 eyes, Vec3 chest, BiPredicate<Vec3, Vec3> clear) {

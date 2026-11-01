@@ -77,6 +77,9 @@ public final class HideoutEvents {
     }
     public static boolean protectedBlock(ServerLevel level, BlockPos pos) {
         if (HideoutService.managed(level, pos)) return true;
+        for (var site : HideoutLayout.SITES) for (var equipment : HideoutLayout.equipment(site.id()))
+            if (equipment.mount() == HideoutLayout.Mount.WALL
+                    && equipment.pos().relative(equipment.facing().getOpposite()).equals(pos)) return true;
         // Protect only supports directly below a planned object's footprint.
         for (var area : HideoutReservations.all()) {
             var cells = area.cells();
@@ -117,6 +120,7 @@ public final class HideoutEvents {
             if (remaining == 1 || player.tickCount % 20 == 0) HideoutData.get(player.serverLevel()).setDirty();
         }
         HideoutSessions.tick(player);
+        HideoutRadio.tick(player);
     }
     private static void syncReservations(ServerPlayer player) {
         ModNetworking.sendToPlayer(player, new HideoutReservationsPacket(HideoutService.applicable(player.serverLevel())));

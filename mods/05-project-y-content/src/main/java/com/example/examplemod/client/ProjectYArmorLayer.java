@@ -33,7 +33,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ProjectYArmorLayer
         extends RenderLayer<net.minecraft.client.player.AbstractClientPlayer,
         PlayerModel<net.minecraft.client.player.AbstractClientPlayer>> {
-    private static final Map<String, LegacyArmorModel> MODELS = new ConcurrentHashMap<>();
     private static final Map<String, ResourceLocation> TEXTURES = new ConcurrentHashMap<>();
 
     public ProjectYArmorLayer(RenderLayerParent<net.minecraft.client.player.AbstractClientPlayer,
@@ -60,18 +59,22 @@ public final class ProjectYArmorLayer
         if (player.isInvisible()) {
             return;
         }
+        // The authored armor mesh is invisible at shadow-map resolution and its
+        // per-frame re-emission in the shadow pass is costly.
+        if (com.example.examplemod.compat.oculus.ShadowPassState.active()) {
+            return;
+        }
         ItemStack armor = ProjectYArmorClient.armorFor(player);
         if (!(armor.getItem() instanceof LegacyArmorItem armorItem)) {
             return;
         }
-        LegacyArmorModel model = MODELS.computeIfAbsent(armorItem.definition().id(), ignored ->
-                new LegacyArmorModel(armorItem.definition().id(),
-                        armorItem.definition().modelResourcePath()));
+        LegacyArmorModel model = ArmorPlayerSkin.model(armorItem);
         // Heavy servo/hose geometry is pointless far away; drop it for LOD.
         model.setDetailGroupsEnabled(player.getEyePosition().distanceToSqr(
                 Minecraft.getInstance().gameRenderer.getMainCamera().getPosition())
                 <= LegacyArmorModel.DETAIL_DISTANCE_SQR);
         model.setPoseSource(getParentModel());
+        ArmorPlayerSkin.renderHands(poseStack, buffer, packedLight, player, getParentModel(), model);
         ResourceLocation texture = TEXTURES.computeIfAbsent(armorItem.definition().id(),
                 id -> new ResourceLocation(ExampleMod.MODID,
                         armorItem.definition().textureResourcePath()));

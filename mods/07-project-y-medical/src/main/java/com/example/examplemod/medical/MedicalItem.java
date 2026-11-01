@@ -72,7 +72,7 @@ public class MedicalItem extends Item implements CooldownConsumable {
         this.regenAmplifier = regenAmplifier;
     }
 
-    /** Translation key for the HUD progress label, e.g. {@code hud.examplemod.medical.medkit}. */
+    /** Translation key of the application status text, e.g. {@code hud.examplemod.medical.medkit}. */
     public String statusKey() {
         return statusKey;
     }

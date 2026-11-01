@@ -1,0 +1,7 @@
+newmtl bod2
+map_Kd examplemod:models/artefacts/sc2019_11202__bod2
+Kd 1.000000 1.000000 0.000000
+
+newmtl glow
+map_Kd examplemod:models/artefacts/sc2019_11202__glow
+Kd 1.000000 1.000000 1.000000

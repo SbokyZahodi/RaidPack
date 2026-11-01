@@ -17,6 +17,12 @@ public final class CorpseRig {
     private static final float H = .05F / SUBSTEPS;
     /** Joints wider than this are visibly detached; the solver welds them hard. */
     private static final float MAX_JOINT_GAP = .05F;
+    /** Steering is a muscle reflex, not a launch: keep it under the omega cap. */
+    private static final float MAX_STEER = 10;
+    /** Losing knee support speeds the trunk up; it must not become a slingshot. */
+    private static final float MAX_DROP = 3.0F;
+    /** A raised trunk may rest on limbs only after falling at least 60 degrees. */
+    private static final float MAX_UNSUPPORTED_NPC_UP = .5F;
     public record Box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
         public boolean contains(Vector3f p) {
             return p.x > minX && p.x < maxX && p.y > minY && p.y < maxY && p.z > minZ && p.z < maxZ;
@@ -28,9 +34,10 @@ public final class CorpseRig {
         final Vector3f old = new Vector3f(), velocity = new Vector3f(), omega = new Vector3f(), inverseInertia;
         final Quaternionf oldRotation = new Quaternionf();
         final Vector3f tickPosition = new Vector3f();
+        final Vector3f wallNormal = new Vector3f();
         final Quaternionf tickRotation = new Quaternionf();
         final float inverseMass;
-        boolean contact;
+        boolean contact, supported;
         Body(CorpseSkeleton.Bone bone, float scale) {
             half = new Vector3f(bone.half()).mul(scale);
             center = new Vector3f(bone.center()).mul(scale);
@@ -52,6 +59,9 @@ public final class CorpseRig {
     private final boolean[][] selfPairs;
     private final float toppleStrength;
     private final Vector3f npcFallDirection;
+    /** Muscle tone and reflexes while the body is still dying; null for mutants. */
+    private final CorpseDrive drive;
+    private final Vector3f steer = new Vector3f(), drop = new Vector3f();
     private final Vector3f a = new Vector3f(), b = new Vector3f(), n = new Vector3f(), r = new Vector3f();
     private final Vector3f torque = new Vector3f(), inertia = new Vector3f(), impulse = new Vector3f();
     private final Vector3f point = new Vector3f(), before = new Vector3f(), correction = new Vector3f();
@@ -61,6 +71,7 @@ public final class CorpseRig {
     private final Vector3f closestA = new Vector3f(), closestB = new Vector3f();
     private int quietTicks;
     private int massRest;
+    private int groundRest, torsoRest;
     private float speedAverage;
     private boolean asleep;
 
@@ -71,8 +82,22 @@ public final class CorpseRig {
 
     public CorpseRig(CorpseSkeleton skeleton, float scale, float yaw, Vector3f velocity,
                      NpcCorpseMotion npcMotion) {
+        this(skeleton, scale, yaw, velocity, npcMotion, null);
+    }
+
+    /**
+     * Humanoids may also carry a collapse drive: the fraction of a second in
+     * which the body still has tone, reacts to the hit and tries to keep
+     * support. Once the drive reports inactivity the corpse is a plain ragdoll
+     * again, so the solver never depends on it.
+     */
+    public CorpseRig(CorpseSkeleton skeleton, float scale, float yaw, Vector3f velocity,
+                     NpcCorpseMotion npcMotion, CorpseDrive drive) {
         if ((skeleton == CorpseSkeleton.NPC) != (npcMotion != null))
             throw new IllegalArgumentException("NPC motion requires the humanoid skeleton");
+        if (drive != null && skeleton != CorpseSkeleton.NPC)
+            throw new IllegalArgumentException("Collapse drive requires the humanoid skeleton");
+        this.drive = drive;
         this.skeleton = skeleton;
         this.scale = scale;
         // NPC direction is chosen once; contacts still determine the resting pose.
@@ -89,23 +114,37 @@ public final class CorpseRig {
             fling.z += Math.sin(yaw + .9F) * 1.7F;
         }
         Quaternionf facing = new Quaternionf().rotationY(yaw);
+        Quaternionf stance = new Quaternionf();
         int root = -1;
         for (int i = 0; i < bodies.length; i++) {
             if (!skeleton.bones[i].active()) continue;
             if (root < 0) root = i;
             Body body = bodies[i] = new Body(skeleton.bones[i], scale);
-            body.rotation.set(facing).mul(skeleton.restRotation[i]);
-            body.position.set(skeleton.restPosition[i]).add(0, -skeleton.minY, 0).mul(scale).rotate(facing);
-            body.position.add(new Vector3f(body.center).rotate(body.rotation));
             body.velocity.set(fling);
+            // A drive replaces the canned per-bone spin with a choreographed hit
+            // reaction; keeping both would double the impulse on the same frames.
             if (npcMotion == null) body.omega.set(fling.z, 0, -fling.x).mul(.25F);
-            else body.omega.set(npcMotion.angularVelocity(i));
+            else if (drive == null) body.omega.set(npcMotion.angularVelocity(i));
+            stance.identity();
+            if (drive != null) drive.stance(i, stance);
             int parent = skeleton.bodyParent[i];
             if (parent >= 0) {
                 parentAnchor[i] = new Vector3f(skeleton.restPosition[i]).sub(skeleton.restPosition[parent])
                         .rotate(new Quaternionf(skeleton.restRotation[parent]).conjugate()).mul(scale)
                         .sub(bodies[parent].center);
                 restRelative[i] = new Quaternionf(skeleton.restRotation[parent]).conjugate().mul(skeleton.restRotation[i]);
+                // Children hang off the posed parent, in the same relation the
+                // joint constraint maintains: a stance that bends a joint must
+                // carry the whole subtree along or the first tick welds shut a
+                // visible gap at the spawn frame.
+                Body p = bodies[parent];
+                body.rotation.set(p.rotation).mul(restRelative[i]).mul(stance).normalize();
+                a.set(parentAnchor[i]).rotate(p.rotation).add(p.position);
+                body.position.set(a).add(n.set(body.center).rotate(body.rotation));
+            } else {
+                body.rotation.set(facing).mul(skeleton.restRotation[i]).mul(stance).normalize();
+                body.position.set(skeleton.restPosition[i]).add(0, -skeleton.minY, 0).mul(scale).rotate(facing);
+                body.position.add(n.set(body.center).rotate(body.rotation));
             }
         }
         if (root < 0) throw new IllegalArgumentException("Skeleton has no bodies");
@@ -126,22 +165,26 @@ public final class CorpseRig {
     }
 
     public boolean asleep() { return asleep; }
-    public void wake() { asleep = false; quietTicks = 0; speedAverage = 0; massRest = 0; }
+    public void wake() { asleep = false; quietTicks = 0; speedAverage = 0; massRest = 0; groundRest = 0; torsoRest = 0; }
 
     public void tick(List<Box> terrain) {
         if (asleep) return;
         float maxSpeed = 0;
         boolean supported = false;
+        boolean groundSupported = false, torsoSupported = false;
         for (Body body : bodies) if (body != null) {
             body.tickPosition.set(body.position);
             body.tickRotation.set(body.rotation);
+            body.wallNormal.zero();
         }
+        applyDrive();
         for (int step = 0; step < SUBSTEPS; step++) {
             for (Body body : bodies) {
                 if (body == null) continue;
                 body.old.set(body.position);
                 body.oldRotation.set(body.rotation);
                 body.contact = false;
+                body.supported = false;
                 body.velocity.y -= 9.81F * H;
                 body.position.fma(H, body.velocity);
                 rotate(body, r.set(body.omega).mul(H));
@@ -199,17 +242,26 @@ public final class CorpseRig {
                     }
                 }
             }
-            for (Body body : bodies) {
+            for (int i = 0; i < bodies.length; i++) {
+                Body body = bodies[i];
                 if (body == null) continue;
                 body.velocity.set(body.position).sub(body.old).div(H);
                 q.set(body.rotation).mul(dq.set(body.oldRotation).conjugate());
                 if (q.w < 0) q.mul(-1);
                 body.omega.set(q.x, q.y, q.z).mul(2 / H);
                 body.velocity.mul(body.contact ? .75F : .999F);
-                body.omega.mul(body.contact ? .7F : .98F);
+                float angularDamping = body.contact ? .7F : npcFallDirection != null ? .995F : .98F;
+                // A limb that still has tone stops where it landed instead of
+                // rolling on: a hand or a knee takes weight for the body. The
+                // drive fades this out with the muscles, so a settled corpse
+                // behaves exactly like the plain ragdoll.
+                if (body.contact && drive != null && drive.active()) angularDamping *= drive.brace(i, true);
+                body.omega.mul(angularDamping);
                 cap(body.velocity, 20);
                 cap(body.omega, 12);
                 supported |= body.contact;
+                groundSupported |= body.supported;
+                if (i == rootBody) torsoSupported |= body.supported;
                 if (!body.position.isFinite() || !body.rotation.isFinite())
                     throw new IllegalStateException("Nonfinite corpse physics");
             }
@@ -220,7 +272,14 @@ public final class CorpseRig {
                 int parent = skeleton.bodyParent[i];
                 if (child == null || parent < 0) continue;
                 Body p = bodies[parent];
-                n.set(child.omega).sub(p.omega).mul(.2F);
+                // At eight substeps, .2 erases almost all relative limb motion
+                // within a tick. Humanoids then land with the same straight
+                // limbs regardless of their death seed. Let free limbs retain
+                // inertia during the fall. Once the torso has support, restore
+                // strong damping so wedged limbs settle instead of chattering.
+                float friction = npcFallDirection != null && !bodies[rootBody].contact && massRest == 0
+                        ? .025F : .2F;
+                n.set(child.omega).sub(p.omega).mul(friction);
                 float share = p.inverseMass / (p.inverseMass + child.inverseMass);
                 p.omega.fma(share, n);
                 child.omega.fma(-(1 - share), n);
@@ -274,11 +333,73 @@ public final class CorpseRig {
             maxGap = Math.max(maxGap, a.distance(b));
         }
         speedAverage += (maxSpeed - speedAverage) * .08F;
-        quietTicks = supported && maxGap < MAX_JOINT_GAP && speedAverage < .01F ? quietTicks + 1 : 0;
+        // Bridge corner-contact flicker, but never treat a wall as a floor.
+        groundRest = groundSupported ? 30 : Math.max(0, groundRest - 1);
+        torsoRest = torsoSupported ? 30 : Math.max(0, torsoRest - 1);
+        n.set(rootUp).rotate(bodies[rootBody].rotation);
+        boolean raisedNpc = npcFallDirection != null && n.y > MAX_UNSUPPORTED_NPC_UP
+                && torsoRest == 0 && !trunkNearGround(terrain);
+        if (raisedNpc && supported && speedAverage < .01F && (drive == null || !drive.active())
+                && (n.y <= .8F || massRest > 0)) {
+            // A limp trunk balanced on stiff limbs must finish falling. Keep
+            // the existing lean; if a wall blocks it, tip along that wall.
+            n.y = 0;
+            if (n.lengthSquared() < .01F) n.set(npcFallDirection);
+            else n.normalize();
+            Vector3f wall = bodies[rootBody].wallNormal;
+            float intoWall = n.dot(wall);
+            if (intoWall < 0) {
+                n.fma(-intoWall, wall);
+                if (n.lengthSquared() < .01F) n.set(-wall.z, 0, wall.x);
+                n.normalize();
+            }
+            bodies[rootBody].omega.add(n.z * toppleStrength, 0, -n.x * toppleStrength);
+        }
+        boolean resting = supported && (npcFallDirection == null || (groundRest > 0 && !raisedNpc));
+        quietTicks = resting && maxGap < MAX_JOINT_GAP && speedAverage < .01F ? quietTicks + 1 : 0;
         if (quietTicks >= 30) asleep = true;
     }
 
     private static void cap(Vector3f v, float max) { if (v.lengthSquared() > max * max) v.normalize(max); }
+
+    /** A trunk bridging a step may rest on its head/limbs without touching a block itself. */
+    private boolean trunkNearGround(List<Box> terrain) {
+        Body trunk = bodies[rootBody];
+        float reach = trunk.half.length() + .03F * scale;
+        for (Box box : terrain) {
+            if (trunk.position.x >= box.minX && trunk.position.x <= box.maxX
+                    && trunk.position.z >= box.minZ && trunk.position.z <= box.maxZ
+                    && box.maxY <= trunk.position.y && trunk.position.y - box.maxY <= reach) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Muscle tone for one tick: the drive advances its own clock, pushes the
+     * root down while the legs still pretend to carry weight and steers every
+     * bone in its own frame. Steering is an angular velocity in rad/s, so it
+     * reads the same whether the body is still upright or already halfway to
+     * the floor; nothing here touches positions, which keeps contacts valid.
+     */
+    private void applyDrive() {
+        if (drive == null) return;
+        drive.advance();
+        if (!drive.active()) return;
+        drop.zero();
+        drive.drop(drop);
+        if (drop.y < 0) {
+            bodies[rootBody].velocity.y += Math.max(drop.y, -MAX_DROP);
+        }
+        for (int i = 0; i < bodies.length; i++) {
+            Body body = bodies[i];
+            if (body == null) continue;
+            steer.zero();
+            drive.steer(i, steer);
+            if (steer.lengthSquared() > MAX_STEER * MAX_STEER) steer.normalize(MAX_STEER);
+            body.omega.add(steer.rotate(body.rotation));
+            cap(body.omega, 12);
+        }
+    }
 
     private Vector3f inverseInertia(Body body, Vector3f value, Vector3f out) {
         return body.rotation.transformInverse(value, out).mul(body.inverseInertia).rotate(body.rotation);
@@ -348,6 +469,8 @@ public final class CorpseRig {
                 impulse.set(n).mul(depth / weight);
                 apply(body, a, impulse);
                 body.contact = true;
+                body.supported |= n.y > .5F;
+                if (Math.abs(n.y) < .5F) body.wallNormal.set(n.x, 0, n.z).normalize();
                 a.set(r).rotate(body.rotation);
                 point.set(a).add(body.position);
             }

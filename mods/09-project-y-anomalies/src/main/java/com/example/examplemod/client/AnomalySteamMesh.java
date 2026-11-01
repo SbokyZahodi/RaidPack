@@ -44,6 +44,28 @@ final class AnomalySteamMesh {
         return value - Math.floor(value);
     }
 
+    /** Low acid vapor, composited after shader packs without touching scene depth. */
+    static void kissel(VertexConsumer mesh, Matrix4f pose, Vec3 camera,
+                       double time, long seed, float fade, DoubleBinaryOperator terrain) {
+        if (fade <= 0) return;
+        double phase = Math.floorMod(seed, 997) * Math.PI * 2 / 997;
+        for (int vent = 0; vent < 6; vent++) {
+            double angle = phase + vent * 2.399963;
+            double radius = 0.22 + (vent % 3) * 0.19;
+            double bx = Math.cos(angle) * radius, bz = Math.sin(angle) * radius;
+            for (int wisp = 0; wisp < 3; wisp++) {
+                double rise = cycle(time, vent, wisp * 3);
+                double sway = time * Math.PI / 120 + angle;
+                double x = bx + Math.sin(sway + rise * 3) * rise * 0.08;
+                double z = bz + Math.cos(sway + rise * 3) * rise * 0.08;
+                double life = Math.pow(Math.sin(Math.PI * rise), 2);
+                cloud(mesh, pose, camera, x, terrain.applyAsDouble(x, z) + 0.07 + rise * 0.16, z,
+                        0.11 + rise * 0.09, 0.045 + rise * 0.025,
+                        (int) (fade * life * 44), vent * 3 + wisp, 126, 160, 62);
+            }
+        }
+    }
+
     static void burst(VertexConsumer mesh, Matrix4f pose, Vec3 camera, float age, long seed) {
         float envelope = (float) Math.sin(Math.PI * Math.max(0, Math.min(1, age)));
         double phase = Math.floorMod(seed, 997) * Math.PI * 2 / 997;
@@ -62,6 +84,12 @@ final class AnomalySteamMesh {
     private static void cloud(VertexConsumer mesh, Matrix4f pose, Vec3 camera,
                               double x, double y, double z, double width, double height,
                               int alpha, int variant) {
+        cloud(mesh, pose, camera, x, y, z, width, height, alpha, variant, 194, 206, 208);
+    }
+
+    private static void cloud(VertexConsumer mesh, Matrix4f pose, Vec3 camera,
+                              double x, double y, double z, double width, double height,
+                              int alpha, int variant, int red, int green, int blue) {
         if (alpha <= 0) return;
         Vec3 toCamera = camera.subtract(x, y, z);
         Vec3 right = new Vec3(toCamera.z, 0, -toCamera.x);
@@ -75,7 +103,7 @@ final class AnomalySteamMesh {
             AnomalyBoltMesh.vertex(mesh, pose, (float) (x + right.x * across + up.x * vertical),
                     (float) (y + right.y * across + up.y * vertical),
                     (float) (z + right.z * across + up.z * vertical),
-                    194, 206, 208, alpha, variant * 2 + u, v);
+                    red, green, blue, alpha, variant * 2 + u, v);
         }
     }
 }

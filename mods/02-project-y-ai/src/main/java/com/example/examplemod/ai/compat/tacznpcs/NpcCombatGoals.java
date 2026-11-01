@@ -3,7 +3,10 @@ package com.example.examplemod.ai.compat.tacznpcs;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import mod.cdv.tnpc.entity.goal.FireAtNearestTargetGoal;
 import com.example.examplemod.ai.tactics.NpcCombatTiming;
+import com.example.examplemod.ai.tactics.CoverMoveGoal;
 import com.example.examplemod.ai.awareness.CombatPerception;
+import com.example.examplemod.ai.awareness.ThreatPosition;
+import net.minecraft.world.entity.Mob;
 import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.entity.ShootResult;
 import com.tacz.guns.api.item.IGun;
@@ -52,9 +55,26 @@ public final class NpcCombatGoals {
                 .findFirst().orElse(null);
     }
 
+    public static ThreatPosition.Point knownPosition(Mob mob) {
+        if (mob instanceof AutoGunOperator npc) {
+            NpcThreatGoal goal = threatGoal(npc);
+            return goal == null ? null : goal.knownPosition(npc.getTarget());
+        }
+        LivingEntity target = mob.getTarget();
+        return target != null && CombatPerception.visible(mob, target)
+                ? new ThreatPosition.Point(target.getX(), target.getY(), target.getZ()) : null;
+    }
+
     public static void noticeThreat(AutoGunOperator npc, LivingEntity threat, ThreatSelectionRules.Signal signal) {
         NpcThreatGoal goal = threatGoal(npc);
         if (goal != null) goal.notice(threat, signal);
+    }
+
+    public static void noticeThreat(AutoGunOperator npc, LivingEntity threat, ThreatSelectionRules.Signal signal,
+                                    net.minecraft.world.phys.Vec3 noise) {
+        noticeThreat(npc, threat, signal);
+        NpcThreatGoal goal = threatGoal(npc);
+        if (goal != null) goal.hear(threat, noise);
     }
 
     /** TaCZ loadouts create empty guns: reload during patrol, before seeing an enemy. */
@@ -105,11 +125,16 @@ public final class NpcCombatGoals {
             attackDelay = NpcCombatTiming.burstPauseTicks(npc.getStateRangedCooldown(), npc.getRandom().nextInt(3));
         }
 
+        @Override public boolean requiresUpdateEveryTick() { return true; }
+
         @Override
         public void tick() {
             LivingEntity target = npc.getTarget();
             if (target == null || !target.isAlive()) return;
-            npc.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            boolean visible = CombatPerception.visible(npc, target);
+            var known = knownPosition(npc);
+            if (visible) npc.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            else if (known != null) npc.getLookControl().setLookAt(known.x(), known.y() + 1.4, known.z(), 30, 30);
             var stack = npc.getMainHandItem();
             IGun gun = IGun.getIGunOrNull(stack);
             if (gun == null) return;
@@ -137,18 +162,19 @@ public final class NpcCombatGoals {
                 }
                 return;
             }
-            npc.aim(npc.distanceToSqr(target) > 10);
+            npc.aim(known != null && npc.distanceToSqr(known.x(), known.y(), known.z()) > 10);
             if (gunState == GunState.LOADED) {
                 if (--attackDelay > 0) return;
                 gunState = GunState.READY_TO_ATTACK;
                 attackBurst = Math.max(1, npc.getStateBurst());
             }
-            if (!CombatPerception.canFire(npc, target)) return;
+            if (!visible || !CoverMoveGoal.canFire(npc)) return;
             lastResult = npc.shoot(() -> npc.getViewXRot(1.0F), () -> npc.getViewYRot(1.0F));
             if (lastResult == ShootResult.NOT_DRAW) npc.draw(npc::getMainHandItem);
             else if (lastResult == ShootResult.NO_AMMO) gunState = GunState.EMPTY;
             else if (lastResult == ShootResult.NEED_BOLT) npc.bolt();
             else if (lastResult == ShootResult.SUCCESS && --attackBurst <= 0) {
+                CoverMoveGoal.burstFinished(npc);
                 attackDelay();
                 gunState = GunState.LOADED;
             }

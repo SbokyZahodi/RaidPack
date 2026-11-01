@@ -1,7 +1,4 @@
 {
-  "menu_video_rain": {
-    "sounds": [{ "name": "examplemod:menu/title_rain", "stream": true }]
-  },
   "infection_cough": {
     "subtitle": "subtitles.examplemod.infection_cough",
     "sounds": ["examplemod:infection/cough_1", "examplemod:infection/cough_2", "examplemod:infection/cough_3"]
@@ -27,10 +24,21 @@
   },
   "geiger_click": {
     "sounds": [
-      "examplemod:geiger/click_1",
-      "examplemod:geiger/click_2",
-      "examplemod:geiger/click_3"
+      "examplemod:contamination/geiger_1",
+      "examplemod:contamination/geiger_2",
+      "examplemod:contamination/geiger_3",
+      "examplemod:contamination/geiger_4",
+      "examplemod:contamination/geiger_5",
+      "examplemod:contamination/geiger_6",
+      "examplemod:contamination/geiger_7",
+      "examplemod:contamination/geiger_8"
     ]
+  },
+  "contamination_bio": {
+    "sounds": ["examplemod:contamination/biological"]
+  },
+  "contamination_psi": {
+    "sounds": ["examplemod:contamination/psy_voices_1", "examplemod:contamination/psy_voices_2"]
   },
   "loot_search": {
     "sounds": [
@@ -249,6 +257,9 @@
   "food_bread": {
     "sounds": ["examplemod:food/bread"]
   },
+  "food_irp": {
+    "sounds": ["examplemod:food/irp"]
+  },
   "food_sausage": {
     "sounds": ["examplemod:food/sausage"]
   },
@@ -257,6 +268,9 @@
   },
   "food_energy": {
     "sounds": ["examplemod:food/energy"]
+  },
+  "combat_ear_ring": {
+    "sounds": ["examplemod:combat/ear_ring"]
   },
   "combat_armor_hit": {
     "sounds": [
@@ -294,5 +308,10 @@
     "category": "music",
     "stream": true,
     "sounds": ["examplemod:ambient/zone_dirty_rain"]
+  },
+  "radio_static": {
+    "sounds": [
+      "examplemod:radio/receiver_noise"
+    ]
   }
 }

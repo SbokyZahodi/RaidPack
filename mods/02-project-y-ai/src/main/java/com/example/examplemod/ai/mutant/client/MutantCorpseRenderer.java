@@ -1,6 +1,7 @@
 package com.example.examplemod.ai.mutant.client;
 
 import com.example.examplemod.ai.corpse.CorpsePose;
+import com.example.examplemod.ai.corpse.CorpseBloodPattern;
 import com.example.examplemod.ai.corpse.MutantCorpseEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -48,12 +49,15 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
         pose.translate(origin.x, origin.y, origin.z);
         pose.scale(scale, scale, scale);
         float[][] posed = settledSnapshot(entity, model, frame, scale);
+        int bloodVariant = Math.floorMod(entity.getUUID().hashCode(), CorpseBloodPattern.VARIANTS);
         if (posed == null) {
             model.skinCorpse(frame, scale);
-            model.renderSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY, model.workingPosed(), details);
+            model.renderCorpseSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY,
+                    model.workingPosed(), details, false, bloodVariant);
         } else if (!model.drawPosed(pose, light, OverlayTexture.NO_OVERLAY, posed,
-                System.identityHashCode(posed), details)) {
-            model.renderSettledSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY, posed, details);
+                System.identityHashCode(posed), details, bloodVariant)) {
+            model.renderCorpseSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY,
+                    posed, details, true, bloodVariant);
         }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
@@ -63,32 +67,45 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
      * Returns the cached snapshot when the interpolated frame matches the
      * stored key exactly, updates the cache when a moving body settles, or
      * null while the body is still moving (caller skins every frame).
+     * The key comparison reads the pose directly without allocating.
      */
     private static float[][] settledSnapshot(MutantCorpseEntity entity, MutantModel model,
                                              CorpsePose frame, float scale) {
         int bones = frame.positions.length;
-        float[] key = new float[bones * 7];
-        for (int i = 0; i < bones; i++) {
-            var pos = frame.positions[i];
-            var rot = frame.rotations[i];
-            int o = i * 7;
-            key[o] = pos.x; key[o + 1] = pos.y; key[o + 2] = pos.z;
-            key[o + 3] = rot.x; key[o + 4] = rot.y; key[o + 5] = rot.z; key[o + 6] = rot.w;
-        }
         synchronized (SETTLED) {
             CachedCorpse cached = SETTLED.get(entity);
             if (cached != null && cached.scale == scale && cached.key != null
-                    && cached.key.length == key.length && java.util.Arrays.equals(cached.key, key)) {
-                // Ordinary and shadow passes can show the same moving pose within one tick.
-                // Admit only bodies unchanged across ticks, otherwise every frame creates a new packet cache.
-                if (entity.tickCount - cached.changedTick < 2) return null;
-                if (cached.posed != null) return cached.posed;
-                model.skinCorpse(frame, scale);
-                cached.posed = model.snapshot();
-                return cached.posed;
+                    && cached.key.length == bones * 7) {
+                float[] key = cached.key;
+                boolean matches = true;
+                for (int i = 0; i < bones && matches; i++) {
+                    var pos = frame.positions[i];
+                    var rot = frame.rotations[i];
+                    int o = i * 7;
+                    matches = key[o] == pos.x && key[o + 1] == pos.y && key[o + 2] == pos.z
+                            && key[o + 3] == rot.x && key[o + 4] == rot.y
+                            && key[o + 5] == rot.z && key[o + 6] == rot.w;
+                }
+                if (matches) {
+                    // Ordinary and shadow passes can show the same moving pose within one tick.
+                    // Admit only bodies unchanged across ticks, otherwise every frame creates a new packet cache.
+                    if (entity.tickCount - cached.changedTick < 2) return null;
+                    if (cached.posed != null) return cached.posed;
+                    model.skinCorpse(frame, scale);
+                    cached.posed = model.snapshot();
+                    return cached.posed;
+                }
             }
             CachedCorpse entry = cached != null ? cached : new CachedCorpse();
-            entry.key = key;
+            if (entry.key == null || entry.key.length != bones * 7) entry.key = new float[bones * 7];
+            for (int i = 0; i < bones; i++) {
+                var pos = frame.positions[i];
+                var rot = frame.rotations[i];
+                int o = i * 7;
+                entry.key[o] = pos.x; entry.key[o + 1] = pos.y; entry.key[o + 2] = pos.z;
+                entry.key[o + 3] = rot.x; entry.key[o + 4] = rot.y; entry.key[o + 5] = rot.z;
+                entry.key[o + 6] = rot.w;
+            }
             entry.scale = scale;
             entry.posed = null;
             entry.changedTick = entity.tickCount;

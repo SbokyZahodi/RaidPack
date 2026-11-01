@@ -58,7 +58,6 @@ public final class TradeLootContent {
             new Definition("prototype_night_optics", Rarity.RARE, 22_000, 1),
             new Definition("sealed_research_container", Rarity.RARE, 28_000, 1),
             new Definition("dead_laptop", Rarity.COMMON, 4_800, 6, true),
-            new Definition("car_alternator", Rarity.COMMON, 5_600, 6, true),
             new Definition("hard_drive", Rarity.COMMON, 1_500, 12),
             new Definition("empty_magazine_box", Rarity.COMMON, 900, 12),
             new Definition("armor_parts", Rarity.COMMON, 6_400, 6, true),
@@ -67,9 +66,26 @@ public final class TradeLootContent {
             new Definition("personal_dog_tag", Rarity.COMMON, 1_800, 12),
             new Definition("field_radio", Rarity.UNCOMMON, 4_200, 4),
             new Definition("gold_chain", Rarity.UNCOMMON, 4_500, 4),
-            new Definition("loot_vodka", Rarity.COMMON, 1_200, 12));
+            new Definition("field_compass", Rarity.COMMON, 1_800, 12),
+            new Definition("gas_mask_filter", Rarity.COMMON, 1_600, 12),
+            new Definition("water_purification_tablets", Rarity.COMMON, 900, 12),
+            new Definition("solid_fuel", Rarity.COMMON, 600, 12),
+            new Definition("army_canteen", Rarity.COMMON, 1_200, 12),
+            new Definition("field_binoculars", Rarity.UNCOMMON, 3_800, 4),
+            new Definition("tagged_keys", Rarity.COMMON, 800, 12),
+            new Definition("facility_pass", Rarity.COMMON, 1_200, 12),
+            new Definition("technical_blueprints", Rarity.COMMON, 1_500, 12),
+            new Definition("audio_cassette", Rarity.UNCOMMON, 3_200, 4),
+            new Definition("building_plan", Rarity.UNCOMMON, 4_500, 4),
+            new Definition("secret_file", Rarity.RARE, 12_000, 1),
+            new Definition("object_y_folder", Rarity.RARE, 20_000, 1));
 
     private static List<Entry> entries = List.of();
+
+    /** Documents and personal traces found in archive containers. */
+    private static final java.util.Set<String> ARCHIVE_IDS = java.util.Set.of(
+            "tagged_keys", "facility_pass", "technical_blueprints", "audio_cassette",
+            "building_plan", "secret_file", "object_y_folder", "encrypted_flash_drive", "hard_drive");
 
     /**
      * Technical junk for toolboxes and spare-part crates: wiring, power,
@@ -80,16 +96,18 @@ public final class TradeLootContent {
             "copper_wire", "battery_pack", "electrical_tape", "spark_plug",
             "precision_screwdriver_set", "army_radio_tube", "optical_lens_set",
             "pocket_dosimeter", "encrypted_flash_drive", "dead_laptop",
-            "car_alternator", "hard_drive");
+            "hard_drive");
 
     /** Weapon-crate salvage: optics, empty magazines and armor parts. */
     private static final java.util.Set<String> WEAPON_JUNK_IDS = java.util.Set.of(
             "optical_lens_set", "army_radio_tube", "prototype_night_optics",
-            "precision_screwdriver_set", "electrical_tape", "empty_magazine_box", "armor_parts");
+            "precision_screwdriver_set", "electrical_tape", "empty_magazine_box", "armor_parts",
+            "field_compass", "gas_mask_filter", "field_binoculars");
 
     /** Medical-flavoured junk for medical crates. */
     private static final java.util.Set<String> MEDICAL_JUNK_IDS = java.util.Set.of(
-            "pocket_dosimeter", "sewing_kit", "optical_lens_set", "empty_syringe");
+            "pocket_dosimeter", "sewing_kit", "optical_lens_set", "empty_syringe",
+            "gas_mask_filter", "water_purification_tablets");
 
     /** High-price valuables for safes: cases, recorders, sealed research goods. */
     private static final java.util.Set<String> VALUABLE_IDS = java.util.Set.of(
@@ -101,19 +119,21 @@ public final class TradeLootContent {
     private static final java.util.Set<String> COMMON_JUNK_IDS = java.util.Set.of(
             "copper_wire", "battery_pack", "lighter", "electrical_tape",
             "spark_plug", "precision_screwdriver_set", "cigarettes",
-            "wristwatch", "sewing_kit", "brass_door_handle", "dead_laptop", "car_alternator",
-            "hard_drive", "empty_magazine_box", "armor_parts", "empty_syringe");
+            "wristwatch", "sewing_kit", "brass_door_handle", "dead_laptop",
+            "hard_drive", "empty_magazine_box", "armor_parts", "empty_syringe",
+            "field_compass", "gas_mask_filter", "water_purification_tablets",
+            "solid_fuel", "army_canteen", "field_binoculars");
 
     /** Military field supplies and electronics; legacy brass_door_handle is gun oil. */
     private static final java.util.Set<String> MILITARY_IDS = java.util.Set.of(
             "battery_pack", "wristwatch", "brass_door_handle", "army_radio_tube",
             "optical_lens_set", "encrypted_flash_drive",
-            "prototype_night_optics");
+            "prototype_night_optics", "field_compass", "gas_mask_filter",
+            "water_purification_tablets", "solid_fuel", "army_canteen", "field_binoculars");
 
     private static final java.util.Set<String> MILITARY_FACTION_IDS = java.util.Set.of(
             "personal_dog_tag", "field_radio");
-    private static final java.util.Set<String> BANDIT_FACTION_IDS = java.util.Set.of(
-            "gold_chain", "loot_vodka");
+    private static final java.util.Set<String> BANDIT_FACTION_IDS = java.util.Set.of("gold_chain");
     private static final java.util.Set<String> STALKER_FACTION_IDS = java.util.Set.of("pocket_dosimeter");
 
     private TradeLootContent() {
@@ -147,6 +167,19 @@ public final class TradeLootContent {
         return 0;
     }
 
+    /** Catalog definition by stable id, independent of item registration. */
+    public static java.util.Optional<Definition> find(String id) {
+        if (id == null || id.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        for (Definition definition : DEFINITIONS) {
+            if (definition.id().equals(id)) {
+                return java.util.Optional.of(definition);
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
     /** Generic junk roll; faction signatures are reserved for their NPCs and themed crates. */
     public static ItemStack randomLoot(RandomSource random) {
         return randomFrom(genericDefinitions(), random);
@@ -172,6 +205,10 @@ public final class TradeLootContent {
         return randomFrom(filterDefinitions(VALUABLE_IDS), random);
     }
 
+    public static ItemStack randomArchiveLoot(RandomSource random) {
+        return randomFrom(filterDefinitions(ARCHIVE_IDS), random);
+    }
+
     /** Weighted roll limited to everyday junk and bulky salvage. */
     public static ItemStack randomCommonLoot(RandomSource random) {
         return randomFrom(filterDefinitions(COMMON_JUNK_IDS), random);
@@ -189,6 +226,28 @@ public final class TradeLootContent {
             return randomFrom(filterDefinitions(signatures), random);
         }
         return randomFrom(npcFallbackDefinitions(faction), random);
+    }
+
+    /** NPC budget planners use the same prices and faction pools as the fence. */
+    public static List<Definition> npcDefinitions(Faction faction) {
+        var signatures = factionIds(faction);
+        var fallback = npcFallbackDefinitions(faction);
+        return DEFINITIONS.stream().filter(definition -> signatures.contains(definition.id())
+                || fallback.contains(definition)).toList();
+    }
+
+    public static boolean isFactionSignature(Definition definition, Faction faction) {
+        return factionIds(faction).contains(definition.id());
+    }
+
+    /** Resolve a planned catalog item only when actual NPC supplies are created. */
+    public static ItemStack stackFor(Definition definition) {
+        for (Entry entry : entries) {
+            if (entry.definition().equals(definition)) {
+                return new ItemStack(entry.item().get());
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     static List<Definition> npcFallbackDefinitions(Faction faction) {
@@ -209,8 +268,13 @@ public final class TradeLootContent {
         return DEFINITIONS.stream().filter(definition ->
                 !MILITARY_FACTION_IDS.contains(definition.id())
                 && !BANDIT_FACTION_IDS.contains(definition.id())
-                && !STALKER_FACTION_IDS.contains(definition.id())).toList();
+                && !STALKER_FACTION_IDS.contains(definition.id())
+                && !ARCHIVE_ONLY_IDS.contains(definition.id())).toList();
     }
+
+    private static final java.util.Set<String> ARCHIVE_ONLY_IDS = java.util.Set.of(
+            "tagged_keys", "facility_pass", "technical_blueprints", "audio_cassette",
+            "building_plan", "secret_file", "object_y_folder");
 
     private static ItemStack randomFrom(List<Definition> pool, RandomSource random) {
         if (pool.isEmpty()) {
@@ -219,12 +283,7 @@ public final class TradeLootContent {
         int totalWeight = pool.stream().mapToInt(Definition::weight).sum();
         int ticket = random.nextInt(totalWeight);
         Definition selected = definitionForTicket(pool, ticket);
-        for (Entry entry : entries) {
-            if (entry.definition() == selected) {
-                return new ItemStack(entry.item().get());
-            }
-        }
-        return ItemStack.EMPTY;
+        return stackFor(selected);
     }
 
     static List<Definition> filterDefinitions(java.util.Set<String> ids) {
@@ -251,6 +310,10 @@ public final class TradeLootContent {
 
     static java.util.Set<String> valuableIds() {
         return VALUABLE_IDS;
+    }
+
+    static java.util.Set<String> archiveIds() {
+        return ARCHIVE_IDS;
     }
 
     static java.util.Set<String> commonJunkIds() {

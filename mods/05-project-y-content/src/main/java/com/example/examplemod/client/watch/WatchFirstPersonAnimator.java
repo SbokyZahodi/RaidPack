@@ -3,14 +3,12 @@ package com.example.examplemod.client.watch;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.compat.tacz.WatchGunCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
@@ -76,14 +74,9 @@ public final class WatchFirstPersonAnimator {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         try {
-            // Raise the forearm from below, settle the wrist, then reverse the same path on release.
-            pose.translate(Mth.lerp(lift, -.38F, -.055F), Mth.lerp(lift, -1.12F, -.16F) + breath,
-                    Mth.lerp(lift, -.85F, -.72F));
-            pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(lift, -32F, -12F)));
-            pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(lift, 110F, 180F)));
-            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(lift, -20F, 4F)));
-            float pivot = ("slim".equals(player.getModelName()) ? 5.5F : 6F) / 16F;
-            pose.translate(-pivot, -10F / 16F, 0);
+            // The inherited first-person stack sways with steps and hits; the raised arm is anchored
+            // to the camera instead, because the watch face is read rather than carried.
+            WatchArmScene.apply(pose, lift, breath, "slim".equals(player.getModelName()));
             // The skin hook mounts the watch after the final limb pose; armor attaches in its own mesh space.
             renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
         } finally { pose.popPose(); }

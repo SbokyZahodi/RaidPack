@@ -1,0 +1,59 @@
+[
+  {
+    "id": "polkovnik",
+    "name": "Полковник",
+    "location": "agroprom",
+    "spawnChance": 0.10,
+    "faction": "MILITARY",
+    "template": "project_y_master__military",
+    "rank": "MASTER",
+    "boss": {
+      "armor": "examplemod:legacy_armor_sc2019_25353",
+      "weapon": "tacz:ak47",
+      "health": 160.0
+    },
+    "guards": {
+      "name": "Гвардеец Полковника",
+      "count": 4,
+      "rank": "VETERAN",
+      "armor": "examplemod:legacy_armor_altyn",
+      "weapon": "tacz:ak47",
+      "health": 50.0
+    },
+    "loot": {
+      "value": 50000,
+      "uniqueWeapon": "prikaz",
+      "items": [
+        {
+          "id": "sealed_research_container",
+          "count": 1
+        },
+        {
+          "id": "prototype_night_optics",
+          "count": 1
+        }
+      ],
+      "ammoId": "tacz:762x39",
+      "ammoCount": 60,
+      "medkits": 2
+    },
+    "announcement": "Сталкеры сообщают о появлении хорошо вооруженного отряда где-то в окрестностях НИИ Агропром, нужно быть осторожным",
+    "markerLabel": "Полковник",
+    "zones": [
+      {
+        "id": "granit",
+        "label": "Комплекс «Гранит»",
+        "x": -5462,
+        "z": 2185,
+        "radius": 20
+      },
+      {
+        "id": "nii",
+        "label": "НИИ «Агропром»",
+        "x": -5103,
+        "z": 2425,
+        "radius": 24
+      }
+    ]
+  }
+]

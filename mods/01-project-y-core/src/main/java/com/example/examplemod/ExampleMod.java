@@ -107,6 +107,13 @@ public class ExampleMod
             SOUND_EVENTS.register("geiger_click", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "geiger_click")));
 
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> CONTAMINATION_BIO =
+            SOUND_EVENTS.register("contamination_bio", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "contamination_bio")));
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> CONTAMINATION_PSI =
+            SOUND_EVENTS.register("contamination_psi", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "contamination_psi")));
+
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> INFECTION_COUGH =
             SOUND_EVENTS.register("infection_cough", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "infection_cough")));
@@ -134,6 +141,11 @@ public class ExampleMod
             SOUND_EVENTS.register("notification_ping", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "notification_ping")));
 
+    /** Radio noise of the hideout receiver catching a stash signal; the station has no screen. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> RADIO_STATIC =
+            SOUND_EVENTS.register("radio_static", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "radio_static")));
+
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> NOTIFICATION_COMPLETE = uiSound("notification_complete");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> NOTIFICATION_ITEM = uiSound("notification_item");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_BACKPACK_OPEN = uiSound("ui_backpack_open");
@@ -146,7 +158,6 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_WEAPON_DRAW = uiSound("ui_weapon_draw");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_QUICKSLOT = uiSound("ui_quickslot");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_CLICK = uiSound("ui_click");
-    public static final RegistryObject<net.minecraft.sounds.SoundEvent> MENU_VIDEO_RAIN = uiSound("menu_video_rain");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_SORT = uiSound("ui_sort");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_PDA_OPEN = uiSound("ui_pda_open");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_PDA_CLOSE = uiSound("ui_pda_close");
@@ -200,6 +211,11 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> COMBAT_MUTANT_HIT =
             SOUND_EVENTS.register("combat_mutant_hit", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "combat_mutant_hit")));
+
+    /** Quiet listener-relative tinnitus; the combat envelope controls fade and lifetime. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> COMBAT_EAR_RING =
+            SOUND_EVENTS.register("combat_ear_ring", () -> net.minecraft.sounds.SoundEvent
+                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "combat_ear_ring")));
 
     /** Short plate impact for bullets stopped by a worn suit. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> COMBAT_ARMOR_HIT =
@@ -288,6 +304,10 @@ public class ExampleMod
                 output.accept(MedicalContent.MED_COCKTAIL.get());
                 output.accept(MedicalContent.CAFFEINE_TABLETS.get());
                 output.accept(EnergyDrinkContent.ENERGY_DRINK.get());
+                output.accept(com.example.examplemod.content.food.FieldFoodContent.CANNED_CORN.get());
+                output.accept(com.example.examplemod.content.food.FieldFoodContent.CHOCOLATE.get());
+                output.accept(com.example.examplemod.content.food.FieldFoodContent.PROTEIN_BAR.get());
+                output.accept(com.example.examplemod.content.food.FieldFoodContent.IRP.get());
                 output.accept(LOOT_PDA.get());
                 output.accept(CASH_ROUBLES.get());
                 output.accept(com.example.examplemod.content.ArtefactDetectorContent.OTKLIK.get());
@@ -315,10 +335,13 @@ public class ExampleMod
         com.example.examplemod.content.ConstructionTools.register();
         // Register field medicine items on the same shared item register.
         MedicalContent.register();
+        com.example.examplemod.content.MutagenContent.register();
         com.example.examplemod.medical.MedicalEffects.register(modEventBus);
+        com.example.examplemod.medical.RaidMutagenEffects.register(modEventBus);
         com.example.examplemod.hideout.HideoutContent.register();
         com.example.examplemod.content.HideoutFoodContent.register();
         EnergyDrinkContent.register();
+        com.example.examplemod.content.food.FieldFoodContent.register();
         com.example.examplemod.medical.HideoutMealEffects.register(modEventBus);
         FoodSounds.register();
         com.example.examplemod.content.WeaponFlashlightContent.register();
@@ -361,7 +384,6 @@ public class ExampleMod
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         context.registerConfig(ModConfig.Type.CLIENT, com.example.examplemod.content.GrassConfig.SPEC, "projecty-grass-client.toml");
         context.registerConfig(ModConfig.Type.CLIENT, com.example.examplemod.client.hudshader.HudShaderConfig.SPEC, "projecty-hud-shaders-client.toml");
-        context.registerConfig(ModConfig.Type.CLIENT, com.example.examplemod.client.menu.MenuSceneConfig.SPEC, "projecty-menu-scene-client.toml");
     }
 
     private void commonSetup(final FMLCommonSetupEvent event)

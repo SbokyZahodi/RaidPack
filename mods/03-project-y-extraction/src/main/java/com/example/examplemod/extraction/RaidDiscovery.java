@@ -94,7 +94,7 @@ public final class RaidDiscovery {
                             pos.distSqr(origin) > 512.0D * 512.0D)
                     .thenComparing(pos -> !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)));
             int chunkLoads = 0;
-            QuestLocation location = QuestLocation.AGROPROM;
+            QuestLocation location = QuestLocation.fromId(AgropromRaid.location(player).id());
             for (BlockPos pos : candidates.subList(0, Math.min(MAX_CANDIDATES, candidates.size()))) {
                 if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
                     if (chunkLoads >= MAX_CHUNK_LOADS) continue;
@@ -142,28 +142,23 @@ public final class RaidDiscovery {
         CompoundTag state = state(player);
         if (RaidIntelData.hasIntel(stack) || PREPARING.contains(player.getUUID())
                 || !RaidIntelData.lootSession(stack).equals(state.getString("Session"))) return;
-        CompoundTag cache = new CompoundTag();
-        if (RaidIntelData.isNpcLoot(stack)) {
-            cache = RaidStashState.forSource(state, RaidIntelData.sourceId(stack));
-            if (cache.isEmpty()) cache = prepareCache(player, RaidIntelData.source(stack), RaidIntelData.sourceId(stack));
+        boolean npc = RaidIntelData.isNpcLoot(stack);
+        String sourceId = RaidIntelData.sourceId(stack);
+        CompoundTag cache;
+        switch (RaidStashState.claim(state, sourceId)) {
+            // Every clue within the budget earns its own stash, so two or three PDAs
+            // from crates never point at the same cache. Only an exhausted budget shares.
+            case BODY -> cache = RaidStashState.forSource(state, sourceId);
+            case NEW -> cache = prepareCache(player,
+                    npc ? RaidIntelData.source(stack) : BlockPos.of(state.getLong("Entry")), sourceId);
+            default -> cache = new CompoundTag();
         }
-        if (cache.isEmpty()) cache = firstAvailable(state);
-        if (cache.isEmpty() && !RaidIntelData.isNpcLoot(stack)) {
-            cache = prepareCache(player, BlockPos.of(state.getLong("Entry")), "");
-        }
+        if (cache.isEmpty()) cache = RaidStashState.leastHinted(state);
         if (!cache.isEmpty()) {
             RaidIntelData.bind(stack, state.getString("Session"), cache.getString("Id"));
-            RaidStashState.bindSource(state, RaidIntelData.sourceId(stack), cache.getString("Id"));
+            RaidStashState.addHint(cache);
+            RaidStashState.bindSource(state, sourceId, cache.getString("Id"));
         }
-    }
-
-    private static CompoundTag firstAvailable(CompoundTag state) {
-        ListTag caches = RaidStashState.caches(state);
-        for (int i = 0; i < caches.size(); i++) {
-            CompoundTag cache = caches.getCompound(i);
-            if (!cache.getBoolean("Found")) return cache;
-        }
-        return new CompoundTag();
     }
 
     @SubscribeEvent
@@ -205,19 +200,19 @@ public final class RaidDiscovery {
                 RaidIntelData.isRead(stack), cache.getBoolean("Found"));
         if (status == RaidIntelRules.Status.EXPIRED || cache.isEmpty()
                 || !state.getString("Dimension").equals(player.serverLevel().dimension().location().toString())) {
-            ProjectYNotifications.notify(player, "Наводка устарела.");
+            ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.MAP, "Наводка устарела.");
             return;
         }
         tick(player);
         if (cache.getBoolean("Found")) {
-            ProjectYNotifications.notify(player, "Этот схрон уже вычищен.");
+            ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.STASH, "Этот схрон уже вычищен.");
             return;
         }
         boolean alreadyKnown = cache.getBoolean("Revealed");
         cache.putBoolean("Revealed", true);
         RaidIntelData.markRead(stack);
         sync(player);
-        ProjectYNotifications.notify(player, alreadyKnown
+        ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.MAP, alreadyKnown
                 ? "Метка уже на карте."
                 : "Наводка отмечена на карте. Схрон — где-то в квадрате.");
     }
@@ -239,7 +234,7 @@ public final class RaidDiscovery {
                 cache.putBoolean("Found", true);
                 changed = true;
                 if (cache.getBoolean("Revealed")) {
-                    ProjectYNotifications.notify(player, destroyed
+                    ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.STASH, destroyed
                             ? "Схрон пропал. Метка снята."
                             : "Схрон вычищен. Метка снята.");
                 }
@@ -280,23 +275,24 @@ public final class RaidDiscovery {
     public static String diagnostic(ServerPlayer player) {
         if (!AgropromRaid.isActive(player)) return "Активного рейда нет.";
         ListTag caches = RaidStashState.caches(state(player));
-        if (caches.isEmpty()) return "Тайников пока нет: найдите ПДА в теле НПС. Нужны известные необысканные ящики вне базы и аномалий, не ближе 96 м к входу.";
+        if (caches.isEmpty()) return "Тайников пока нет: найдите ПДА в теле НПС или в рейдовом ящике. Нужны известные необысканные ящики вне базы и аномалий, не ближе 96 м к входу.";
         List<String> lines = new ArrayList<>();
         for (int i = 0; i < caches.size(); i++) {
             CompoundTag cache = caches.getCompound(i);
             lines.add("#" + (i + 1) + " " + BlockPos.of(cache.getLong("Cache")).toShortString()
-                    + " | уровень: " + cache.getInt("Level") + " | прочитан: " + cache.getBoolean("Revealed")
+                    + " | уровень: " + cache.getInt("Level") + " | наводок: " + RaidStashState.hints(cache)
+                    + " | прочитан: " + cache.getBoolean("Revealed")
                     + " | найден: " + cache.getBoolean("Found"));
         }
         return String.join("; ", lines);
     }
 
-    /** Administrative aid for an existing cache, or the first cache if none exists yet. */
+    /** Administrative aid for the least hinted cache, or a fresh one when the raid has none yet. */
     public static ItemStack diagnosticPda(ServerPlayer player) {
         if (!AgropromRaid.isActive(player)) return ItemStack.EMPTY;
         tick(player);
         CompoundTag state = state(player);
-        CompoundTag cache = firstAvailable(state);
+        CompoundTag cache = RaidStashState.leastHinted(state);
         if (cache.isEmpty() && RaidStashState.caches(state).isEmpty()) {
             cache = prepareCache(player, BlockPos.of(state.getLong("Entry")), "");
         }
@@ -304,6 +300,7 @@ public final class RaidDiscovery {
         ItemStack stack = new ItemStack(ExampleMod.LOOT_PDA.get());
         RaidIntelData.recordLootSession(stack, state.getString("Session"));
         RaidIntelData.bind(stack, state.getString("Session"), cache.getString("Id"));
+        RaidStashState.addHint(cache);
         return stack;
     }
 

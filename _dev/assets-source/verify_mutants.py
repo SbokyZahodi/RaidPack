@@ -99,6 +99,59 @@ def verify_boar_gait(name, poses):
             assert max(pose[bone][1] for pose in poses) < .5, ('boar front hoof above body', bone)
 
 
+def verify_krovosos_gait(name, poses):
+    """Check facing, arm carriage, planted steps and seams of shipped clips."""
+    if name not in ('idle', 'walk', 'run', 'attack', 'attack_move'):
+        return
+    for frame, pose in enumerate(poses):
+        # The two facial tentacle roots lie in front of the head. Using the
+        # face rather than pelvis tilt also covers the upright idle pose.
+        face_z = (pose[15][2] + pose[16][2]) * .5 - pose[14][2]
+        assert face_z > .1, ('krovosos faces backward', name, frame, face_z)
+        if name in ('idle', 'walk', 'run'):
+            # Judge the hands in the torso's forward plane, independent of
+            # its lean/twist. A walking backswing is allowed; both arms must
+            # not trail behind the chest throughout a run or idle loop.
+            lateral = (pose[48][0] - pose[34][0], pose[48][2] - pose[34][2])
+            length = math.hypot(*lateral)
+            forward = (-lateral[1] / length, lateral[0] / length)
+            minimum = {'idle': .03, 'walk': -.14, 'run': -.03}[name]
+            for shoulder, elbow, hand in ((34, 35, 36), (48, 49, 50)):
+                reach = ((pose[hand][0] - pose[shoulder][0]) * forward[0]
+                         + (pose[hand][2] - pose[shoulder][2]) * forward[1])
+                assert reach >= minimum, ('krovosos arm trails behind torso', name, frame, hand, reach)
+                upper = tuple(a - b for a, b in zip(pose[shoulder], pose[elbow]))
+                lower = tuple(a - b for a, b in zip(pose[hand], pose[elbow]))
+                cosine = (sum(a * b for a, b in zip(upper, lower))
+                          / math.dist(pose[shoulder], pose[elbow])
+                          / math.dist(pose[hand], pose[elbow]))
+                angle = math.degrees(math.acos(max(-1, min(1, cosine))))
+                assert 80 <= angle <= 155, ('krovosos elbow overextended or folded', name, frame, elbow, angle)
+    if name == 'idle':
+        for foot in (3, 7):
+            heights = [pose[foot][1] for pose in poses]
+            assert max(heights) - min(heights) < .012, ('krovosos idle foot lifts', foot)
+            assert max(math.dist(poses[0][foot], pose[foot]) for pose in poses) < .035, ('krovosos idle foot drifts', foot)
+        for pose in poses:
+            for shoulder, hand in ((34, 36), (48, 50)):
+                assert pose[hand][1] < pose[shoulder][1] - .3, ('krovosos idle arm twisted', hand)
+    if name in ('walk', 'run'):
+        # Authored stance windows, excluding touchdown and toe-off. Height
+        # percentiles cannot identify these: the toe also passes close to the
+        # floor during recovery, while touchdown briefly has high vertical speed.
+        windows = ({4: ((0, .24), (.90, 1)), 8: ((.44, .74),)} if name == 'walk'
+                   else {4: ((.08, .28),), 8: ((.58, .78),)})
+        for toe, spans in windows.items():
+            support = [f for f in range(len(poses) - 1)
+                       if any(start <= f / (len(poses) - 1) <= end for start, end in spans)]
+            assert len(support) >= 4, ('krovosos has no planted stride', name, toe)
+            for f in support:
+                assert poses[f + 1][toe][2] < poses[f][toe][2] - .015, ('krovosos steps backward', name, toe, f)
+                assert abs(poses[f + 1][toe][1] - poses[f][toe][1]) < .035, ('krovosos support lifts', name, toe, f)
+    if name in ('idle', 'walk', 'run'):
+        assert max(math.dist(a, b) for a, b in zip(poses[0], poses[-1])) < .012, ('krovosos loop seam', name)
+
+
 def verify(path):
     data = io.BytesIO(gzip.decompress(path.read_bytes()))
     def read(fmt):
@@ -130,6 +183,7 @@ def verify(path):
         assert all(0 <= index < vertices for index in read(str(indices) + 'i'))
     clips = set()
     boar_rig = None
+    krovosos_rig = None
     snork = path.stem == 'snork'
     snork_rig = None
     if snork:
@@ -138,12 +192,16 @@ def verify(path):
     if path.stem == 'boar':
         boar_rig = json.loads((ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse/boar.json').read_text())
         assert len(boar_rig['bones']) == bones
+    if path.stem == 'krovosos':
+        krovosos_rig = json.loads((ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse/krovosos.json').read_text())
+        assert len(krovosos_rig['bones']) == bones
     for _ in range(integer()):
         name = string(); clips.add(name)
         frames, rate = read('if'); assert frames > 0 and 0 < rate < 1
         matching, tested = 0, 0
         boar_poses = []
         snork_poses = []
+        krovosos_poses = []
         for frame in range(frames):
             transforms = []
             for bone in range(bones):
@@ -154,8 +212,14 @@ def verify(path):
                     rest = [bind[bone][j] - bind[parents[bone]][j] for j in range(3)]
                     tested += 1
                     matching += math.dist(rest, values[:3]) < .03
-            if boar_rig is not None or snork:
+            if boar_rig is not None or snork or krovosos_rig is not None:
                 positions = world_positions(parents, transforms)
+            if krovosos_rig is not None:
+                krovosos_poses.append(positions)
+                if name == 'idle' and frame == 0:
+                    for bone, values in zip(krovosos_rig['bones'], transforms):
+                        assert math.dist(bone['position'], values[:3]) < 1e-6, 'krovosos corpse position differs'
+                        assert math.dist(bone['rotation'], values[3:]) < 1e-6, 'krovosos corpse orientation differs'
             if snork and name in {'idle', 'walk', 'run'}:
                 snork_poses.append(positions)
                 if name == 'idle' and frame == 0:
@@ -177,6 +241,8 @@ def verify(path):
             verify_boar_gait(name, boar_poses)
         if snork_poses:
             verify_snork_gait(name, snork_poses)
+        if krovosos_poses:
+            verify_krovosos_gait(name, krovosos_poses)
         # Most non-root bones retain their local rest offsets. Adding the bind
         # positions a second time breaks this regression check on legacy clips.
         assert matching > tested * .6, (path.name, name, matching, tested)
@@ -195,4 +261,4 @@ if __name__ == '__main__':
         for sound in event['sounds']:
             namespace, name = sound.split(':')
             assert (ASSETS / namespace / 'sounds' / (name + '.ogg')).read_bytes()[:4] == b'OggS'
-    print('Verified 10 mutant models: bone offsets, weights, clips, textures, eggs and sounds; boar facing, hoof support and corpse alignment; snork gait.')
+    print('Verified 10 mutant models: bone offsets, weights, clips, textures, eggs and sounds; boar facing, hoof support and corpse alignment; snork gait; krovosos facing, arm carriage, elbow limits, planted strides, loop seams and corpse alignment.')

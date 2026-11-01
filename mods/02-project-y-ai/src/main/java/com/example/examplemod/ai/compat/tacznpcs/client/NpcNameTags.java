@@ -21,6 +21,11 @@ public final class NpcNameTags {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void renderName(RenderNameTagEvent event) {
         var entity = event.getEntity();
+        // The raid boss is the one operator whose name must stay readable.
+        if (entity instanceof AutoGunOperator operator
+                && operator.getPersistentData().getBoolean(com.example.examplemod.ai.boss.BossDirector.LEADER_KEY)) {
+            return;
+        }
         if (entity instanceof AutoGunOperator || entity instanceof FakePlayer
                 || entity instanceof TraderEntity || entity instanceof FenceEntity
                 || entity instanceof InformantEntity) {

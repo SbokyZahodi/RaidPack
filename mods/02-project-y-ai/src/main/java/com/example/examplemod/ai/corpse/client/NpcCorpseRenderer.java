@@ -89,16 +89,23 @@ public final class NpcCorpseRenderer extends EntityRenderer<NpcCorpseEntity> {
         // height or torso rotation belongs on the common matrix.
         pose.translate(origin.x, origin.y, origin.z);
         pose.scale(-1.0F, -1.0F, 1.0F);
-        model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(entity.getSkin())),
+        int bloodVariant = Math.floorMod(entity.getUUID().hashCode(),
+                com.example.examplemod.ai.corpse.CorpseBloodPattern.VARIANTS);
+        ResourceLocation skin = CorpseBloodTextures.texture(getTextureLocation(entity), bloodVariant, true);
+        model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(skin)),
                 light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-        renderArmor(entity, model, pose, buffers, light);
+        // The articulated suit mesh is the most expensive corpse detail and its
+        // shadow contribution at shadow-map resolution is negligible.
+        if (!com.example.examplemod.compat.oculus.ShadowPassState.active()) {
+            renderArmor(entity, model, pose, buffers, light, bloodVariant);
+        }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
     }
 
     /** Renders the same custom Legacy suit that the living NPC wore. */
     private static void renderArmor(NpcCorpseEntity entity, PlayerModel<LivingEntity> poseModel,
-                                    PoseStack pose, MultiBufferSource buffers, int light) {
+                                    PoseStack pose, MultiBufferSource buffers, int light, int bloodVariant) {
         LegacyArmorDefinition definition = LegacyArmorContent.definition(entity.getArmorSuit());
         if (definition == null) {
             return;
@@ -107,10 +114,11 @@ public final class NpcCorpseRenderer extends EntityRenderer<NpcCorpseEntity> {
                 new LegacyArmorModel(id, definition.modelResourcePath()));
         armor.setPoseSource(poseModel);
         armor.setDetailGroupsEnabled(true);
-        armor.renderToBuffer(pose, buffers.getBuffer(RenderType.armorCutoutNoCull(
-                        ARMOR_TEXTURES.computeIfAbsent(definition.id(), id ->
-                                new ResourceLocation("examplemod", definition.textureResourcePath())))),
-                light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+        ResourceLocation texture = CorpseBloodTextures.texture(
+                ARMOR_TEXTURES.computeIfAbsent(definition.id(), id ->
+                        new ResourceLocation("examplemod", definition.textureResourcePath())), bloodVariant, false);
+        armor.renderToBuffer(pose, buffers.getBuffer(RenderType.armorCutoutNoCull(texture)),
+                light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F, texture);
     }
 
     private static void reset(PlayerModel<?> model) {

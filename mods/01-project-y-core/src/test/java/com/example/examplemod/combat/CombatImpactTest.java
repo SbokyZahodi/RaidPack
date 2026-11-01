@@ -41,6 +41,13 @@ public final class CombatImpactTest {
         float right = CombatImpact.relativeYaw(-10.0F, 0.0F, 0.0F);
         check(right > 80.0F && right < 100.0F, "west of a south-facing player is the right side");
 
+        check(Math.abs(CombatImpact.relativeYaw(-10.0F, 0.0F, 90.0F)) < 0.01F,
+                "turning toward a right-hand source moves its marker to the front");
+        check(Math.abs(CombatImpact.relativeYaw(0.0F, 10.0F, 90.0F) + 90.0F) < 0.01F,
+                "a fixed frontal source moves to the left when turning right");
+        check(Math.abs(CombatImpact.relativeYaw(0.0F, -10.0F, 179.0F) - 1.0F) < 0.01F,
+                "source direction stays continuous at the yaw wrap");
+
         CombatImpact.Punch front = CombatImpact.punch(0.0F, 10.0F, 0.0F, 1.0F);
         check(Math.abs(front.yaw()) < 0.05F, "a frontal hit must not yaw");
         check(front.pitch() > 0.9F, "a frontal hit ducks the camera");

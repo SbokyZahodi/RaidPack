@@ -5,10 +5,10 @@ import net.minecraft.util.RandomSource;
 
 /**
  * Rank of a squad NPC, rolled once at spawn. The rank owns the TACZ loadout
- * template, so weapon and armor always match the experience tier; Master is
- * deliberately rare.
+ * template. Simulation equipment is independently rolled from the shared
+ * catalog by {@link RankedNpcEquipment}; Master is deliberately rare.
  *
- * <p>Loadout contents (gun, chest armor, skin) live in
+ * <p>Fallback loadout contents and faction skins live in
  * {@code tacznpc_loadouts.json}. The display name is deliberately not part of
  * a loadout any more: identity is faction + rank (see {@link com.example.examplemod.ai.compat.tacznpcs.NpcNames}). Profiles and quest squads request the
  * generic {@link #RANKED_TEMPLATE}, which resolves to a concrete rank

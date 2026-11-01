@@ -6,6 +6,7 @@ import org.joml.Vector4f;
 /** Offline regression for the late Forge render pass; no client or GL context. */
 public final class AnomalyRenderViewTest {
     public static void main(String[] args) {
+        horizontalRangeRegression();
         Matrix4f camera = new Matrix4f().rotateX(0.23F).rotateY(1.12F);
         Matrix4f projection = new Matrix4f().perspective(1.2F, 1.6F, 0.05F, 1000F);
         Matrix4f savedCamera = new Matrix4f(camera);
@@ -40,6 +41,30 @@ public final class AnomalyRenderViewTest {
         AnomalyRenderView turned = new AnomalyRenderView(new Matrix4f().rotateY((float) Math.PI), savedProjection);
         require(turned.visible(-1, -1, 4, 1, 1, 6), "Frustum ignored camera rotation");
         System.out.println("Anomaly render view tests passed");
+    }
+
+    private static void horizontalRangeRegression() {
+        java.util.Random random = new java.util.Random(24596);
+        for (int i = 0; i < 50000; i++) {
+            int minX = random.nextInt(60000000) - 30000000, minZ = random.nextInt(60000000) - 30000000;
+            int width = 1 + random.nextInt(2000), depth = 1 + random.nextInt(2000);
+            int maxX = minX + width - 1, maxZ = minZ + depth - 1;
+            double cameraX = minX - 150 + random.nextDouble() * (width + 300);
+            double cameraZ = minZ - 150 + random.nextDouble() * (depth + 300);
+            // Reference is the existing VisibleField distance, including a terrain-dependent Y.
+            double dx = Math.max(0, Math.abs(cameraX - (minX + width / 2.0)) - width * .5F);
+            double dz = Math.max(0, Math.abs(cameraZ - (minZ + depth / 2.0)) - depth * .5F);
+            double dy = random.nextDouble() * 150;
+            boolean before = Math.sqrt(dx * dx + dy * dy + dz * dz) < AnomalyRenderBudget.RANGE;
+            boolean accepted = AnomalyRenderBudget.withinHorizontalRange(cameraX, cameraZ, minX, minZ, maxX, maxZ);
+            require(!before || accepted, "Early range rejection hid a visible field");
+            require(accepted == (dx * dx + dz * dz < AnomalyRenderBudget.RANGE * AnomalyRenderBudget.RANGE),
+                    "Horizontal rejection changed field bounds");
+        }
+        require(AnomalyRenderBudget.withinHorizontalRange(0, 0, -1000, -1000, 1000, 1000), "Large field containing camera culled");
+        require(!AnomalyRenderBudget.withinHorizontalRange(97, 0, 0, 0, 0, 0), "Zero-fade boundary submitted");
+        require(AnomalyRenderBudget.withinHorizontalRange(96.999, 0, 0, 0, 0, 0), "Last-block edge lost");
+        System.out.println("Anomaly early range: 50,000 reference comparisons, large/negative/world-limit bounds and range edges passed.");
     }
 
     private static void require(boolean condition, String message) {

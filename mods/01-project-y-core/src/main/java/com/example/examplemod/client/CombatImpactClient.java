@@ -2,6 +2,7 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.combat.CombatImpact;
+import com.example.examplemod.combat.PlayerHitZone;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -31,7 +32,7 @@ public final class CombatImpactClient {
     private CombatImpactClient() {
     }
 
-    public static void onHit(int kindOrdinal, float amount, float dirX, float dirZ, boolean armored) {
+    public static void onHit(int kindOrdinal, float amount, float dirX, float dirZ, boolean armored, int zoneOrdinal) {
         CombatImpact.Kind kind = kindOf(kindOrdinal);
         if (kind == null) {
             return;
@@ -50,6 +51,10 @@ public final class CombatImpactClient {
         lastRelativeYaw = CombatImpact.relativeYaw(dirX, dirZ, lookYaw);
         lastArmored = armored;
         CombatShakeClient.addPunch(punch);
+        if (PlayerHitZone.fromOrdinal(zoneOrdinal) == PlayerHitZone.HEAD) {
+            HeadImpactClient.addHit(trauma);
+        }
+        CombatOverlay.addHit(trauma, kind, armored, dirX, dirZ);
         pendingHurtTick = -1L;
         suppressHurtSound = SUPPRESS_TICKS;
         AmbientMusicClient.pulseDanger(0.75F);
@@ -73,6 +78,7 @@ public final class CombatImpactClient {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        if (Minecraft.getInstance().isPaused()) return;
         if (suppressHurtSound > 0) {
             suppressHurtSound--;
         }
@@ -96,6 +102,7 @@ public final class CombatImpactClient {
         lastArmored = false;
         CombatShakeClient.reset();
         CombatOverlay.reset();
+        HeadImpactClient.reset();
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -118,14 +125,14 @@ public final class CombatImpactClient {
 
     private static void playImpactSounds(Minecraft mc, CombatImpact.Kind kind, float trauma, boolean armored) {
         if (armored && kind == CombatImpact.Kind.BULLET) {
-            playLocal(mc, ExampleMod.COMBAT_ARMOR_HIT.get(), 0.7F + 0.2F * trauma, nextPitch(mc));
+            playLocal(mc, ExampleMod.COMBAT_ARMOR_HIT.get(), 0.48F + 0.32F * trauma, nextPitch(mc));
             return;
         }
         SoundEvent impact = kind == CombatImpact.Kind.MUTANT
                 ? ExampleMod.COMBAT_MUTANT_HIT.get() : ExampleMod.COMBAT_FLESH_HIT.get();
-        playLocal(mc, impact, (armored ? 0.55F : 0.65F) + 0.25F * trauma, nextPitch(mc));
+        playLocal(mc, impact, (armored ? 0.38F : 0.48F) + 0.32F * trauma, nextPitch(mc));
         if (armored) {
-            playLocal(mc, ExampleMod.COMBAT_ARMOR_HIT.get(), 0.2F + 0.1F * trauma, nextPitch(mc));
+            playLocal(mc, ExampleMod.COMBAT_ARMOR_HIT.get(), 0.14F + 0.1F * trauma, nextPitch(mc));
         }
     }
 

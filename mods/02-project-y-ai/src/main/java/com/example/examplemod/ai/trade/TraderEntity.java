@@ -102,7 +102,7 @@ public final class TraderEntity extends PathfinderMob implements IEntityAddition
         }
         // Base traders survive reloads and never despawn or wander off.
         setPersistenceRequired();
-        setInvulnerable(true);
+        setInvulnerable(!com.example.examplemod.trade.FieldTrade.isFieldTrader(getTraderId()));
     }
 
     @Override

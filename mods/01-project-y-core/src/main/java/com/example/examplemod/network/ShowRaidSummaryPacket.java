@@ -19,7 +19,7 @@ public record ShowRaidSummaryPacket(RaidSummary summary) {
     public static void encode(ShowRaidSummaryPacket packet, FriendlyByteBuf buffer) {
         RaidSummary summary = packet.summary();
         buffer.writeEnum(summary.outcome());
-        buffer.writeUtf(summary.reason(), 256);
+        buffer.writeUtf(summary.reason(), RaidSummary.MAX_REASON_LENGTH);
         buffer.writeVarInt(summary.questMoney());
         buffer.writeVarInt(summary.cashMoney());
         buffer.writeVarInt(summary.remainingTasks());
@@ -38,11 +38,12 @@ public record ShowRaidSummaryPacket(RaidSummary summary) {
         }
         buffer.writeVarInt(summary.ratingBefore());
         buffer.writeVarInt(summary.ratingAfter());
+        buffer.writeUtf(summary.locationId(), 32);
     }
 
     public static ShowRaidSummaryPacket decode(FriendlyByteBuf buffer) {
         var outcome = buffer.readEnum(RaidSummary.Outcome.class);
-        String reason = buffer.readUtf(256);
+        String reason = buffer.readUtf(RaidSummary.MAX_REASON_LENGTH);
         int questMoney = nonNegative(buffer.readVarInt());
         int cashMoney = nonNegative(buffer.readVarInt());
         int remainingTasks = nonNegative(buffer.readVarInt());
@@ -67,7 +68,7 @@ public record ShowRaidSummaryPacket(RaidSummary summary) {
             tasks.add(new RaidSummary.Task(title, factionId, reputation, rating, money, items));
         }
         return new ShowRaidSummaryPacket(new RaidSummary(outcome, reason, questMoney, cashMoney,
-                remainingTasks, tasks, buffer.readVarInt(), buffer.readVarInt()));
+                remainingTasks, tasks, buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(32)));
     }
 
     private static int nonNegative(int value) {

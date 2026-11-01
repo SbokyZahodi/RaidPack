@@ -200,7 +200,7 @@ public final class ProjectYQuestDirector {
         ServerLevel level = player.serverLevel();
         for (String activeId : activeTaskIds(player)) {
             ActiveMeta meta = metaOf(player, activeId);
-            if (meta == null) {
+            if (meta == null || !meta.location().id().equals(AgropromRaid.location(player).id())) {
                 continue;
             }
 
@@ -401,7 +401,7 @@ public final class ProjectYQuestDirector {
         List<String> completed = new ArrayList<>();
         for (String taskId : activeTaskIds(player)) {
             ActiveMeta meta = metaOf(player, taskId);
-            if (meta == null) {
+            if (meta == null || !meta.location().id().equals(AgropromRaid.location(player).id())) {
                 continue;
             }
 
@@ -432,21 +432,22 @@ public final class ProjectYQuestDirector {
 
     public static void onRaidFailed(ServerPlayer player, boolean notify) {
         migrateLegacySupplyRun(player);
+        List<String> taskIds = activeTaskIds(player).stream().filter(taskId -> {
+            ActiveMeta meta = metaOf(player, taskId);
+            return meta != null && meta.location().id().equals(AgropromRaid.location(player).id());
+        }).toList();
+        if (taskIds.isEmpty()) return;
         // The tasks are gone, so their items must not stay in the gear: a lost
         // raid leaves neither its loot nor its quest cargo behind.
         removeQuestItems(player);
-        List<String> taskIds = activeTaskIds(player);
-        if (taskIds.isEmpty()) {
-            return;
-        }
         for (String taskId : taskIds) {
             cleanupEntities(player, taskState(player, taskId));
+            removeTaskState(player, taskId);
         }
         cleanupEntities(player, player.getPersistentData());
         clearLegacyActive(player.getPersistentData());
-        clearAllTaskStates(player);
         if (notify) {
-            ProjectYNotifications.notify(player, "Рейд сорван. Поручения провалены.");
+            ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.WARNING, "Рейд сорван. Поручения провалены.");
         }
         ProjectYRating.sync(player);
     }
@@ -629,6 +630,14 @@ public final class ProjectYQuestDirector {
         return hasActiveTask(player, taskId);
     }
 
+    /** Only contracts for the deployed destination can be affected by its result. */
+    public static int currentRaidTaskCount(ServerPlayer player) {
+        return (int) activeTaskIds(player).stream().filter(taskId -> {
+            ActiveMeta meta = metaOf(player, taskId);
+            return meta != null && meta.location().id().equals(AgropromRaid.location(player).id());
+        }).count();
+    }
+
     public static Snapshot snapshot(net.minecraft.world.entity.player.Player player) {
         List<Snapshot> snapshots = snapshots(player);
         return snapshots.isEmpty() ? Snapshot.empty() : snapshots.get(0);
@@ -686,7 +695,8 @@ public final class ProjectYQuestDirector {
         boolean changed = boardChanged;
         for (String taskId : activeTaskIds(player)) {
             ActiveMeta meta = metaOf(player, taskId);
-            if (meta != null && tickTask(player, taskId, meta.type())) {
+            if (meta != null && meta.location().id().equals(AgropromRaid.location(player).id())
+                    && tickTask(player, taskId, meta.type())) {
                 changed = true;
             }
         }
@@ -734,7 +744,7 @@ public final class ProjectYQuestDirector {
                 if (progress.checked() > previous.stream().filter(TerritoryCheckRules.Point::checked).count()) {
                     // A transient field-HUD card plus the removed map marker is
                     // the whole feedback: nothing else has to be watched.
-                    ProjectYNotifications.notify(player,
+                    ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.CHECKPOINT,
                             "Точка " + progress.checked() + "/" + points.size() + " засчитана.");
                 }
                 data.putInt(REQUIRED_KEY, points.size());
@@ -774,10 +784,11 @@ public final class ProjectYQuestDirector {
                 }
             }
             case STASH_RAID -> {
-                if (hasQuestItem(player, taskId)) {
+                ItemStack cargo = findQuestItem(player, taskId);
+                if (!cargo.isEmpty()) {
                     if (data.getInt(PROGRESS_KEY) != 1) {
                         data.putInt(PROGRESS_KEY, 1);
-                        ProjectYNotifications.notify(player, "Схрон вскрыт. Груз у вас.");
+                        ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.STASH, "Схрон вскрыт. Груз у вас.", cargo);
                         changed = true;
                     }
                     // The opened stash stays in the world until the raid ends:
@@ -1206,12 +1217,17 @@ public final class ProjectYQuestDirector {
     }
 
     private static boolean hasQuestItem(ServerPlayer player, String taskId) {
+        return !findQuestItem(player, taskId).isEmpty();
+    }
+
+    private static ItemStack findQuestItem(ServerPlayer player, String taskId) {
         for (int slot = 0; slot < ProjectYBackpackInventory.SLOT_COUNT; slot++) {
-            if (isQuestItem(ProjectYBackpackInventory.of(player).getItem(slot), taskId)) {
-                return true;
+            ItemStack stack = ProjectYBackpackInventory.of(player).getItem(slot);
+            if (isQuestItem(stack, taskId)) {
+                return stack;
             }
         }
-        return false;
+        return ItemStack.EMPTY;
     }
 
     private static boolean hasQuestPda(ServerPlayer player, String taskId) {
@@ -1294,7 +1310,9 @@ public final class ProjectYQuestDirector {
      * original name — the hard part is finding it, not identifying it.
      */
     private static ItemStack rollQuestArtefact(ServerLevel level) {
-        List<ArtefactContent.Entry> catalog = ArtefactContent.entries();
+        List<ArtefactContent.Entry> catalog = ArtefactContent.entries().stream()
+                .filter(entry -> entry.definition().price() > 0)
+                .toList();
         if (catalog.isEmpty()) {
             return ItemStack.EMPTY;
         }

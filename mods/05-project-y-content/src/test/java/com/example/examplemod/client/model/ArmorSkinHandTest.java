@@ -52,7 +52,8 @@ public final class ArmorSkinHandTest {
             }
         }
         require(covered > 0 && exposed > 0, "Exercise gloves and short cuffs on real suits");
-        System.out.println("Armor skin regression: all 25 suits, both arms, classic/slim; covered skin removed, exposed hands and original UVs retained. No game/GL started.");
+        System.out.println("Armor skin regression: " + LegacyArmorBalance.DEFINITIONS.size()
+                + " suits, both arms, classic/slim; covered skin removed, exposed hands and original UVs retained. No game/GL started.");
     }
 
     private static void verify(List<?> trimmed, List<?> original, float cuff) throws Exception {

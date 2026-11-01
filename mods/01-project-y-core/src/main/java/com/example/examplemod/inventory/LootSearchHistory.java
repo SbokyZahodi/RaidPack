@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * Tracks which players already searched a container. The search animation
- * only runs on the first open; afterwards the contents are shown instantly.
+ * only stops running after a completed search, never just after opening.
  * The caller owns the backing tag (block entity or entity persistent data),
  * so the state lives and dies with the container itself.
  */
@@ -16,16 +16,14 @@ public final class LootSearchHistory
 
     private LootSearchHistory() {}
 
-    /**
-     * Returns {@code true} when this player already searched the container,
-     * otherwise flags it as searched and returns {@code false}.
-     */
-    public static boolean checkAndMark(CompoundTag data, UUID playerId)
+    /** Reading history must not complete an interrupted search. */
+    public static boolean isSearched(CompoundTag data, UUID playerId)
     {
-        String key = KEY_PREFIX + playerId;
-        if (data.getBoolean(key))
-            return true;
-        data.putBoolean(key, true);
-        return false;
+        return data.getBoolean(KEY_PREFIX + playerId);
+    }
+
+    public static void markSearched(CompoundTag data, UUID playerId)
+    {
+        data.putBoolean(KEY_PREFIX + playerId, true);
     }
 }

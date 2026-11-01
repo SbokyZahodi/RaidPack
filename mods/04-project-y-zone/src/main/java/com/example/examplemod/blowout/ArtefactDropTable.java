@@ -34,13 +34,17 @@ public final class ArtefactDropTable {
     private static final Map<String, List<WeightedDrop>> POOLS = new HashMap<>();
 
     static {
-        // Electra core (common) + one rare jackpot.
+        // Electra core with rare and epic electric artefacts.
         POOLS.put("electra", List.of(
                 weighted("batareyka"),
                 weighted("bengal"),
                 weighted("moonlight"),
                 weighted("snejinka"),
                 weighted("vspyshka_electra"),
+                weighted("sc2019_11000"),
+                weighted("sc2019_11005"),
+                weighted("sc2019_11006"),
+                weighted("sc2019_11008"),
                 weighted("night_star")));
         // Lighter/Burner core (common) + amber splash.
         POOLS.put("lighter", List.of(
@@ -50,6 +54,7 @@ public final class ArtefactDropTable {
                 weighted("plamya"),
                 weighted("solnce"),
                 weighted("vslezy"),
+                weighted("sc2019_11055"),
                 weighted("yantar")));
         // Carousel core (uncommon) + gravity splash.
         POOLS.put("carousel", List.of(
@@ -59,6 +64,9 @@ public final class ArtefactDropTable {
                 weighted("krov_kamnya"),
                 weighted("lomot_masa"),
                 weighted("prujina"),
+                weighted("sc2019_25160"),
+                weighted("sc2019_11350"),
+                weighted("sc2019_11352"),
                 weighted("goldfish")));
         // Kissel core (uncommon) + funnel splash.
         POOLS.put("kissel", List.of(
@@ -70,21 +78,40 @@ public final class ArtefactDropTable {
                 weighted("studen"),
                 weighted("svetlyak"),
                 weighted("ulitka"),
+                weighted("sc2019_11150"),
+                weighted("sc2019_11151"),
                 weighted("vivert")));
-        // Trampoline has no native group: mixed jump/gravity pool.
+        // Trampoline includes its original group and the Puh analogues.
         POOLS.put("trampoline", List.of(
                 weighted("koluchka"),
+                weighted("sc2019_11201"),
+                weighted("sc2019_11202"),
+                weighted("sc2019_11203"),
                 weighted("prujina"),
                 weighted("lomot_masa"),
                 weighted("meduza"),
                 weighted("kametsvet"),
+                weighted("sc2019_11252"),
+                weighted("sc2019_11253"),
+                weighted("sc2019_11255"),
+                weighted("sc2019_11303"),
+                weighted("sc2019_11305"),
+                weighted("sc2019_11351"),
+                weighted("sc2019_11353"),
+                weighted("sc2019_11354"),
                 weighted("night_star")));
+
         // Steam/thermal mix.
         POOLS.put("steam", List.of(
                 weighted("kaplya"),
                 weighted("ogneny_shar"),
                 weighted("plamya"),
                 weighted("solnce"),
+                weighted("sc2019_11055"),
+                weighted("sc2019_11400"),
+                weighted("sc2019_11401"),
+                weighted("sc2019_11402"),
+                weighted("sc2019_11403"),
                 weighted("plenka"),
                 weighted("ulitka")));
         // Funnel/Voronka: cheap gravity finds dominate rare and epic jackpots.
@@ -96,8 +123,11 @@ public final class ArtefactDropTable {
                 weighted("gravi"),
                 weighted("vivert"),
                 weighted("yantar"),
+                weighted("sc2019_11303"),
+                weighted("sc2019_11305"),
                 weighted("kristal")));
-        // Blackhole: cheap gravity finds dominate rare and epic jackpots.
+        // Mirror/bubble and legacy event artefacts also occur in black holes;
+        // compatible existing fields keep them reachable on the current map.
         POOLS.put("blackhole", List.of(
                 weighted("koluchka"),
                 weighted("lomot_masa"),
@@ -105,6 +135,15 @@ public final class ArtefactDropTable {
                 weighted("night_star"),
                 weighted("gravi"),
                 weighted("meduza"),
+                weighted("sc2019_11350"),
+                weighted("sc2019_11351"),
+                weighted("sc2019_11352"),
+                weighted("sc2019_11353"),
+                weighted("sc2019_11354"),
+                weighted("sc2019_11400"),
+                weighted("sc2019_11401"),
+                weighted("sc2019_11402"),
+                weighted("sc2019_11403"),
                 weighted("kristal")));
     }
 

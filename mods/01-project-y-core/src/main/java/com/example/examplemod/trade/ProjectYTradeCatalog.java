@@ -1,6 +1,7 @@
 package com.example.examplemod.trade;
 
 import com.example.examplemod.armor.ArmorProfile;
+import com.example.examplemod.compat.tacz.GeneratedGunMode;
 import com.example.examplemod.pda.RatingProgression;
 import com.example.examplemod.pda.RatingProgression.Rank;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
@@ -50,6 +51,7 @@ public final class ProjectYTradeCatalog {
         SNIPER(Category.WEAPONS),
         MG(Category.WEAPONS),
         AMMO(Category.WEAPONS),
+        ATTACHMENTS(Category.WEAPONS),
         ARMOR_COMBAT(Category.ARMOR),
         ARMOR_COMBINED(Category.ARMOR),
         ARMOR_SCIENTIFIC(Category.ARMOR),
@@ -61,7 +63,8 @@ public final class ProjectYTradeCatalog {
         FURNITURE_STORAGE(Category.FURNITURE),
         FURNITURE_KITCHEN(Category.FURNITURE),
         FURNITURE_WORKSHOP(Category.FURNITURE),
-        DETECTORS(Category.DEVICES);
+        DETECTORS(Category.DEVICES),
+        ARTEFACTS(Category.DEVICES);
 
         public final Category parent;
 
@@ -134,7 +137,7 @@ public final class ProjectYTradeCatalog {
                     ItemStack gun = GunItemBuilder.create()
                             .setId(new ResourceLocation(gunId()))
                             .build();
-                    return gun == null ? ItemStack.EMPTY : gun;
+                    return GeneratedGunMode.preferAutomatic(gun);
                 }
                 if (ammoId() != null) {
                     ItemStack ammo = AmmoItemBuilder.create()
@@ -181,41 +184,42 @@ public final class ProjectYTradeCatalog {
         // Purchases use the character rank; quest gear uses its location's rank ceiling.
         // Ammo, furniture and consumables are always available at Novice.
         // --- Pistols ---
-        // Starter pistols leave room for a jacket and supplies within 30k.
+        // Novice pistols leave room for a jacket and supplies within 30k.
+        // The 30.10.2026 rank plan moves the Taurus to Master; its price stays.
         // Advanced gear costs several successful raids at ~20-25k net per raid.
         // Raw pellet DPS does not determine shotgun prices: at the same rank
         // they remain cheaper than rifles, which cover a broader combat role.
-        add(Offer.gun("pistol_taurus943", "tacz:taurus943", 8_000, Rank.NOVICE, Sub.PISTOL));
+        add(Offer.gun("pistol_taurus943", "tacz:taurus943", 8_000, Rank.MASTER, Sub.PISTOL));
         add(Offer.gun("pistol_glock", "tacz:glock_17", 10_000, Rank.NOVICE, Sub.PISTOL));
         add(Offer.gun("pistol_m9a4", "tacz:m9a4", 11_000, Rank.NOVICE, Sub.PISTOL));
         add(Offer.gun("pistol_mk23", "tacz:hk_mk23", 22_000, Rank.EXPERIENCED, Sub.PISTOL));
-        add(Offer.gun("pistol_rhino357", "tacz:rhino357", 24_000, Rank.EXPERIENCED, Sub.PISTOL));
+        add(Offer.gun("pistol_rhino357", "tacz:rhino357", 24_000, Rank.VETERAN, Sub.PISTOL));
         add(Offer.gun("pistol_b93r", "tacz:b93r", 28_000, Rank.EXPERIENCED, Sub.PISTOL));
         add(Offer.gun("pistol_m1911", "tacz:m1911", 14_000, Rank.NOVICE, Sub.PISTOL));
         add(Offer.gun("pistol_p320", "tacz:p320", 25_000, Rank.EXPERIENCED, Sub.PISTOL));
         add(Offer.gun("pistol_deagle", "tacz:deagle", 40_000, Rank.VETERAN, Sub.PISTOL));
         add(Offer.gun("pistol_cz75", "tacz:cz75", 30_000, Rank.EXPERIENCED, Sub.PISTOL));
-        add(Offer.gun("pistol_deagle_golden", "tacz:deagle_golden", 45_000, Rank.VETERAN, Sub.PISTOL));
-        add(Offer.gun("pistol_timeless50", "tacz:timeless50", 55_000, Rank.MASTER, Sub.PISTOL));
+        add(Offer.gun("pistol_deagle_golden", "tacz:deagle_golden", 45_000, Rank.MASTER, Sub.PISTOL));
+        add(Offer.gun("pistol_timeless50", "tacz:timeless50", 55_000, Rank.LEGEND, Sub.PISTOL));
         add(Offer.gun("pistol_taurus500", "tacz:taurus500", 70_000, Rank.LEGEND, Sub.PISTOL));
         // --- SMGs ---
-        add(Offer.gun("smg_uzi", "tacz:uzi", 45_000, Rank.EXPERIENCED, Sub.SMG));
-        add(Offer.gun("smg_mp5", "tacz:hk_mp5a5", 60_000, Rank.EXPERIENCED, Sub.SMG));
+        add(Offer.gun("smg_uzi", "tacz:uzi", 45_000, Rank.NOVICE, Sub.SMG));
+        add(Offer.gun("smg_mp5", "tacz:hk_mp5a5", 60_000, Rank.NOVICE, Sub.SMG));
         add(Offer.gun("smg_ump45", "tacz:ump45", 65_000, Rank.EXPERIENCED, Sub.SMG));
-        add(Offer.gun("smg_vector", "tacz:vector45", 95_000, Rank.VETERAN, Sub.SMG));
-        add(Offer.gun("smg_p90", "tacz:p90", 130_000, Rank.MASTER, Sub.SMG));
+        add(Offer.gun("smg_vector", "tacz:vector45", 95_000, Rank.MASTER, Sub.SMG));
+        add(Offer.gun("smg_p90", "tacz:p90", 130_000, Rank.VETERAN, Sub.SMG));
         // --- Rifles ---
-        add(Offer.gun("rifle_m16a4", "tacz:m16a4", 80_000, Rank.EXPERIENCED, Sub.RIFLE));
-        add(Offer.gun("rifle_sks", "tacz:sks_tactical", 70_000, Rank.EXPERIENCED, Sub.RIFLE));
+        add(Offer.gun("rifle_m16a4", "tacz:m16a4", 80_000, Rank.NOVICE, Sub.RIFLE));
+        add(Offer.gun("rifle_sks", "tacz:sks_tactical", 70_000, Rank.NOVICE, Sub.RIFLE));
         add(Offer.gun("rifle_m16a1", "tacz:m16a1", 125_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_m4a1", "tacz:m4a1", 135_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_qbz191", "tacz:qbz_191", 175_000, Rank.MASTER, Sub.RIFLE));
+        add(Offer.gun("rifle_m4a1", "tacz:m4a1", 135_000, Rank.EXPERIENCED, Sub.RIFLE));
+        add(Offer.gun("rifle_qbz191", "tacz:qbz_191", 175_000, Rank.VETERAN, Sub.RIFLE));
         add(Offer.gun("rifle_g36k", "tacz:g36k", 180_000, Rank.MASTER, Sub.RIFLE));
         add(Offer.gun("rifle_ak47", "tacz:ak47", 120_000, Rank.VETERAN, Sub.RIFLE));
         add(Offer.gun("rifle_fnfal", "tacz:fn_fal", 145_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_scarl", "tacz:scar_l", 140_000, Rank.VETERAN, Sub.RIFLE));
+        add(Offer.gun("rifle_scarl", "tacz:scar_l", 140_000, Rank.EXPERIENCED, Sub.RIFLE));
         add(Offer.gun("rifle_qbz95", "tacz:qbz_95", 130_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_aug", "tacz:aug", 170_000, Rank.MASTER, Sub.RIFLE));
+        add(Offer.gun("rifle_aug", "tacz:aug", 170_000, Rank.VETERAN, Sub.RIFLE));
         add(Offer.gun("rifle_hkg3", "tacz:hk_g3", 140_000, Rank.VETERAN, Sub.RIFLE));
         add(Offer.gun("rifle_mk14", "tacz:mk14", 190_000, Rank.MASTER, Sub.RIFLE));
         add(Offer.gun("rifle_type81", "tacz:type_81", 125_000, Rank.VETERAN, Sub.RIFLE));
@@ -225,7 +229,7 @@ public final class ProjectYTradeCatalog {
         add(Offer.gun("shotgun_db_short", "tacz:db_short", 30_000, Rank.NOVICE, Sub.SHOTGUN));
         add(Offer.gun("shotgun_db_long", "tacz:db_long", 35_000, Rank.NOVICE, Sub.SHOTGUN));
         add(Offer.gun("shotgun_m870", "tacz:m870", 50_000, Rank.EXPERIENCED, Sub.SHOTGUN));
-        add(Offer.gun("shotgun_m1014", "tacz:m1014", 95_000, Rank.MASTER, Sub.SHOTGUN));
+        add(Offer.gun("shotgun_m1014", "tacz:m1014", 95_000, Rank.VETERAN, Sub.SHOTGUN));
         add(Offer.gun("shotgun_aa12", "tacz:aa12", 150_000, Rank.LEGEND, Sub.SHOTGUN));
         add(Offer.gun("shotgun_spas12", "tacz:spas_12", 110_000, Rank.MASTER, Sub.SHOTGUN));
         // --- Snipers ---
@@ -276,6 +280,18 @@ public final class ProjectYTradeCatalog {
         add(new Offer("ration_beef", Category.CONSUMABLES, Sub.FOOD, "minecraft:cooked_beef", 1, 240, Rank.NOVICE));
         add(new Offer("ration_energy_drink", Category.CONSUMABLES, Sub.FOOD,
                 "examplemod:energy_drink", 1, 300, Rank.NOVICE));
+        add(new Offer("ration_irp", Category.CONSUMABLES, Sub.FOOD, "examplemod:irp", 1, 1_500, Rank.NOVICE));
+        // Field food only: a retextured sausage, the tinned corn and the two
+        // sweets. The prepared kitchen meals are a cooking/buff subsystem and are
+        // deliberately not sold here, only eaten from the kitchen.
+        add(new Offer("ration_sausage", Category.CONSUMABLES, Sub.FOOD,
+                "minecraft:golden_carrot", 1, 180, Rank.NOVICE));
+        add(new Offer("ration_corn", Category.CONSUMABLES, Sub.FOOD,
+                "examplemod:canned_corn", 1, 320, Rank.NOVICE));
+        add(new Offer("ration_chocolate", Category.CONSUMABLES, Sub.FOOD,
+                "examplemod:chocolate", 1, 260, Rank.NOVICE));
+        add(new Offer("ration_protein_bar", Category.CONSUMABLES, Sub.FOOD,
+                "examplemod:protein_bar", 1, 380, Rank.NOVICE));
 
         // Shelter furnishings only: intact indoor furniture and a few workshop
         // props. No wreckage, outdoor machinery, or loot-generating raid crates.
@@ -394,12 +410,17 @@ public final class ProjectYTradeCatalog {
 
     /**
      * Visible offers of one tab, optionally narrowed to a sub-group
-     * ({@code sub == null} keeps the whole tab): registered content only,
-     * rank-locked last.
+     * ({@code sub == null} keeps the whole tab): registered content only.
+     *
+     * <p>Default storefront order follows the filter chips: pistols, SMGs,
+     * rifles, shotguns, snipers, machine guns, ammunition, then the next
+     * category's groups. Inside one group unlocked offers come first, then
+     * rank-locked ones, both cheapest first. The screen starts every group on
+     * a fresh grid row, so the catalogue reads row by row instead of mixing
+     * classes.</p>
      */
     public static List<Offer> visible(Category category, Sub sub, int rating) {
-        List<Offer> unlocked = new ArrayList<>();
-        List<Offer> locked = new ArrayList<>();
+        List<Offer> offers = new ArrayList<>();
         for (Offer offer : OFFERS.values()) {
             if (offer.category() != category || !offer.isAvailable()) {
                 continue;
@@ -407,14 +428,14 @@ public final class ProjectYTradeCatalog {
             if (sub != null && offer.sub() != sub) {
                 continue;
             }
-            if (offer.isUnlocked(rating)) {
-                unlocked.add(offer);
-            } else {
-                locked.add(offer);
-            }
+            offers.add(offer);
         }
-        unlocked.addAll(locked);
-        return Collections.unmodifiableList(unlocked);
+        offers.sort(java.util.Comparator
+                .comparingInt((Offer offer) -> offer.sub().ordinal())
+                .thenComparingInt(offer -> offer.isUnlocked(rating) ? 0 : 1)
+                .thenComparingInt(Offer::price)
+                .thenComparing(Offer::id));
+        return Collections.unmodifiableList(offers);
     }
 
     /** Count of visible offers per tab, for the navigation badges. */

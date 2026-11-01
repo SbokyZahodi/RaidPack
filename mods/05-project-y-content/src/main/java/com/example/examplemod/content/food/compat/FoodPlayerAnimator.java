@@ -86,7 +86,7 @@ public final class FoodPlayerAnimator {
         holding.pitch.setEnabled(true);
         holding.yaw.setEnabled(true);
         holding.roll.setEnabled(true);
-        if (support && (food == FoodPresentation.STEW || food == FoodPresentation.ENERGY)) {
+        if (support && food.usesHelper()) {
             helping.pitch.setEnabled(true);
             helping.roll.setEnabled(true);
         }
@@ -97,7 +97,7 @@ public final class FoodPlayerAnimator {
             holding.pitch.addKeyFrame(tick, body.holding().pitch(), Ease.LINEAR);
             holding.yaw.addKeyFrame(tick, body.holding().yaw(), Ease.LINEAR);
             holding.roll.addKeyFrame(tick, body.holding().roll(), Ease.LINEAR);
-            if (support && (food == FoodPresentation.STEW || food == FoodPresentation.ENERGY)) {
+            if (support && food.usesHelper()) {
                 helping.pitch.addKeyFrame(tick, body.helping().pitch(), Ease.LINEAR);
                 helping.roll.addKeyFrame(tick, body.helping().roll(), Ease.LINEAR);
             }

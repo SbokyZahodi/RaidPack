@@ -304,6 +304,22 @@ public final class RaidLootTracker {
         return removed;
     }
 
+    /** Fence value of the marked units carried out of the current raid. */
+    public static long extractedValue(ServerPlayer player) {
+        if (player == null) return 0L;
+        String session = session(player);
+        if (session.isBlank()) return 0L;
+        long value = 0L;
+        for (GearCell cell : gearCells(player)) {
+            ItemStack stack = cell.get();
+            int count = markedCount(stack, session);
+            if (count > 0) {
+                value += (long) count * com.example.examplemod.trade.ProjectYFenceCatalog.unitPrice(stack.getItem());
+            }
+        }
+        return value;
+    }
+
     /** Drops the mark: the loot of a finished raid stays with the player. */
     public static void release(ServerPlayer player) {
         String session = session(player);

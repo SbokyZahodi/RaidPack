@@ -53,14 +53,6 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem Original MP4 playback uses the local FFmpeg decoder and an unchanged video cache.
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\install-menu-video-runtime.ps1" -InstancePath "%PRISM_INSTANCE%"
-if errorlevel 1 (
-    echo Не удалось подготовить видео главного меню.
-    pause
-    exit /b 1
-)
-
 rem Retire old lighting addons and restore the native flashlight key after a successful build.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\configure-weapon-flashlight.ps1" -InstancePath "%PRISM_INSTANCE%"
 if errorlevel 1 (

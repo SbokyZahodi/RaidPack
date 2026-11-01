@@ -28,20 +28,32 @@ public final class NpcFactionClient {
     }
     @SubscribeEvent public static void login(ClientPlayerNetworkEvent.LoggingIn event) { FACTIONS.clear(); }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { FACTIONS.clear(); }
+    /** Cached aim ray: a 96m clip + entity scan costs more than a HUD card; one per tick is plenty. */
+    private static long raycastTick = Long.MIN_VALUE;
+    private static Faction raycastFaction;
+
     public static void draw(ExtendedGuiGraphics modern, int width, int height, float partialTick) {
+        if (FACTIONS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         var camera = mc.getCameraEntity();
         if (camera == null || mc.level == null || mc.player == null || mc.player.isSpectator()) return;
-        Vec3 start = camera.getEyePosition(partialTick), direction = camera.getViewVector(partialTick);
-        Vec3 end = start.add(direction.scale(96));
-        var block = mc.level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, camera));
-        double distance = start.distanceToSqr(block.getLocation());
-        var hit = ProjectileUtil.getEntityHitResult(camera, start, end,
-                camera.getBoundingBox().expandTowards(direction.scale(96)).inflate(1),
-                entity -> entity instanceof LivingEntity living && living.isAlive() && entity.isPickable(), distance);
-        if (hit == null) return;
-        Faction faction = FACTIONS.get(hit.getEntity().getUUID());
-        if (faction == null) return;
-        FactionHudGlyphs.draw(modern, faction, width / 2F - 10, height / 2F + 20);
+        long tick = mc.level.getGameTime();
+        if (tick != raycastTick) {
+            raycastTick = tick;
+            raycastFaction = Faction.NONE;
+            Vec3 start = camera.getEyePosition(partialTick), direction = camera.getViewVector(partialTick);
+            Vec3 end = start.add(direction.scale(96));
+            var block = mc.level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, camera));
+            double distance = start.distanceToSqr(block.getLocation());
+            var hit = ProjectileUtil.getEntityHitResult(camera, start, end,
+                    camera.getBoundingBox().expandTowards(direction.scale(96)).inflate(1),
+                    entity -> entity instanceof LivingEntity living && living.isAlive() && entity.isPickable(), distance);
+            if (hit != null) {
+                Faction faction = FACTIONS.get(hit.getEntity().getUUID());
+                if (faction != null) raycastFaction = faction;
+            }
+        }
+        if (raycastFaction == null || raycastFaction == Faction.NONE) return;
+        FactionHudGlyphs.draw(modern, raycastFaction, width / 2F - 10, height / 2F + 20);
     }
 }

@@ -83,6 +83,39 @@ public final class PlayerInfections {
     }
 
     /**
+     * Lowers every channel at once, floored at zero (passive ion scrub).
+     *
+     * <p>Batched on purpose: the ion module calls this twice per second, so one
+     * persist and one sync cover all four channels instead of four packets.
+     * Idle players (every channel already zero) exit before building anything.</p>
+     */
+    public static InfectionLevels drainAll(ServerPlayer player, int amount) {
+        if (player == null) {
+            return InfectionLevels.zero();
+        }
+        InfectionLevels current = get(player);
+        if (player.level().isClientSide || amount <= 0) {
+            return current;
+        }
+        InfectionLevels updated = current;
+        for (InfectionType type : InfectionType.values()) {
+            updated = updated.reduce(type, amount);
+        }
+        if (updated.equals(current)) {
+            return updated;
+        }
+        CompoundTag data = player.getPersistentData().getCompound(ROOT_KEY);
+        for (InfectionType type : InfectionType.values()) {
+            if (updated.get(type) == 0) {
+                // A cleared channel keeps no fractional dose, same as passive recovery.
+                data.putInt(type.id() + "_dose_remainder", 0);
+            }
+        }
+        persist(player, data, updated, true);
+        return updated;
+    }
+
+    /**
      * Advances passive clearance. The
      * anomaly manager calls this once per scan with the elapsed scan period.
      */

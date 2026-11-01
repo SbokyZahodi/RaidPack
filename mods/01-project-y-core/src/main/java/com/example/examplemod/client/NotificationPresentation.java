@@ -14,6 +14,13 @@ final class NotificationPresentation {
     private NotificationPresentation() {
     }
 
+    /**
+     * Draws the symbol that sits inside the notification icon slot.
+     *
+     * <p>The slot itself is drawn by {@link NotificationHud}, so every kind only
+     * contributes a frameless mark on the same 24-unit grid instead of its own
+     * framed badge.</p>
+     */
     static void drawIcon(ExtendedGuiGraphics ui, TaskNotificationClient.Kind kind,
                          float x, float y, float size, int color) {
         ui.pose().pushPose();
@@ -25,16 +32,39 @@ final class NotificationPresentation {
             if (kind == TaskNotificationClient.Kind.ITEM) {
                 PdaGlyphs.draw(ui, PdaGlyphs.Icon.CRATE, 0, 0, 24, color);
             } else if (kind == TaskNotificationClient.Kind.TASK) {
-                ui.strokeRoundRect(3, 3, 21, 21, 2.5F);
-                line(ui, 7, 12, 10.5F, 15.5F);
-                line(ui, 10.5F, 15.5F, 17, 8.5F);
-            } else if (kind == TaskNotificationClient.Kind.CASH || kind == TaskNotificationClient.Kind.SALE) {
+                // A heavier bare checkmark reads as "done" without a checkbox frame.
+                ui.setStrokeWidth(2.2F);
+                line(ui, 4, 12.5F, 9.5F, 18);
+                line(ui, 9.5F, 18, 20, 6);
+            } else if (kind == TaskNotificationClient.Kind.CASH) {
+                drawCoins(ui);
+            } else if (kind == TaskNotificationClient.Kind.SALE) {
                 ui.strokeRoundRect(2, 6, 22, 21, 2.5F);
                 line(ui, 4, 6, 4, 3);
                 line(ui, 4, 3, 18, 3);
                 line(ui, 18, 3, 20, 6);
                 ui.strokeRoundRect(15, 11, 23, 16, 1.5F);
                 ui.fillCircle(18, 13.5F, 0.7F);
+            } else if (kind == TaskNotificationClient.Kind.CHECKPOINT) {
+                line(ui, 7, 3, 7, 21); line(ui, 7, 3, 18, 5);
+                line(ui, 18, 5, 7, 11); line(ui, 3, 21, 15, 21);
+            } else if (kind == TaskNotificationClient.Kind.STASH || kind == TaskNotificationClient.Kind.DELIVERY) {
+                PdaGlyphs.draw(ui, PdaGlyphs.Icon.CRATE, 0, 0, 24, color);
+            } else if (kind == TaskNotificationClient.Kind.MAP) {
+                ui.strokeRoundRect(4, 5, 20, 21, 2); ui.strokeCircle(12, 8, 3);
+                line(ui, 12, 11, 12, 16);
+            } else if (kind == TaskNotificationClient.Kind.WARNING) {
+                line(ui, 12, 2, 23, 21); line(ui, 23, 21, 1, 21);
+                line(ui, 1, 21, 12, 2); line(ui, 12, 8, 12, 14); ui.fillCircle(12, 18, 1);
+            } else if (kind == TaskNotificationClient.Kind.BACKPACK) {
+                ui.strokeRoundRect(4, 7, 20, 22, 3); ui.strokeRoundRect(8, 2, 16, 8, 2);
+                ui.strokeRoundRect(7, 14, 17, 20, 2);
+            } else if (kind == TaskNotificationClient.Kind.RADIO) {
+                ui.fillCircle(12, 17, 1.5F);
+                line(ui, 8, 14, 6, 11); line(ui, 6, 11, 8, 8);
+                line(ui, 16, 14, 18, 11); line(ui, 18, 11, 16, 8);
+                line(ui, 5, 17, 2, 11); line(ui, 2, 11, 5, 5);
+                line(ui, 19, 17, 22, 11); line(ui, 22, 11, 19, 5);
             } else if (kind == TaskNotificationClient.Kind.RAID) {
                 ui.strokeRoundRect(4, 2, 20, 22, 2);
                 line(ui, 8, 7, 16, 7);
@@ -68,19 +98,24 @@ final class NotificationPresentation {
                 }
             } else {
                 // Three stacked coin rims, built from the same antialiased strokes.
-                ui.strokeRoundRect(6, 2, 22, 8, 3);
-                line(ui, 6, 5, 6, 10);
-                line(ui, 22, 5, 22, 10);
-                ui.strokeRoundRect(6, 7, 22, 13, 3);
-                ui.strokeRoundRect(2, 12, 18, 18, 3);
-                line(ui, 2, 15, 2, 20);
-                line(ui, 18, 15, 18, 20);
-                ui.strokeRoundRect(2, 17, 18, 23, 3);
+                drawCoins(ui);
             }
         } finally {
             ui.setStrokeWidth(1);
             ui.pose().popPose();
         }
+    }
+
+    /** Money mark shared by the cash card slot and the amber reward token. */
+    private static void drawCoins(ExtendedGuiGraphics ui) {
+        ui.strokeRoundRect(6, 2, 22, 8, 3);
+        line(ui, 6, 5, 6, 10);
+        line(ui, 22, 5, 22, 10);
+        ui.strokeRoundRect(6, 7, 22, 13, 3);
+        ui.strokeRoundRect(2, 12, 18, 18, 3);
+        line(ui, 2, 15, 2, 20);
+        line(ui, 18, 15, 18, 20);
+        ui.strokeRoundRect(2, 17, 18, 23, 3);
     }
 
     /** Fixed grouping spaces keep amounts readable in every client language. */

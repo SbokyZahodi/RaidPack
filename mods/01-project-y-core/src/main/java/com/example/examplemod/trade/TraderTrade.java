@@ -61,6 +61,8 @@ public final class TraderTrade {
      * back to a plain "Торговец".
      */
     public static Component displayName(String traderId) {
+        if (FieldTrade.isFieldTrader(traderId)) return Component.translatable(
+                traderId.startsWith(FieldTrade.ROAMER) ? "trader.examplemod.field_roamer" : "trader.examplemod.field_lucky");
         int factionIndex = ProjectYPdaCatalog.factionIndexForTrader(traderId);
         if (factionIndex < 0) {
             return Component.literal(UNKNOWN_TRADER_NAME);
@@ -94,6 +96,8 @@ public final class TraderTrade {
      * and the channel role for a leftover trader.
      */
     public static Component roleName(String traderId) {
+        if (FieldTrade.isFieldTrader(traderId)) return Component.translatable(
+                traderId.startsWith(FieldTrade.ROAMER) ? "trader.examplemod.field_roamer_role" : "trader.examplemod.field_lucky_role");
         int factionIndex = ProjectYPdaCatalog.factionIndexForTrader(traderId);
         if (factionIndex < 0) {
             return Component.empty();
@@ -132,6 +136,8 @@ public final class TraderTrade {
         if (traderId == null) {
             return DEFAULT_SUIT_ID;
         }
+        if (traderId.startsWith(FieldTrade.LUCKY)) return "zarya";
+        if (traderId.startsWith(FieldTrade.ROAMER)) return "seva";
         return switch (traderId) {
             // Legacy named bodies keep their original suits.
             case "grinch" -> "berill";
@@ -143,6 +149,7 @@ public final class TraderTrade {
             // bodies that the cleanup command discards.
             case "stalker_channel" -> "gorka";
             case "scientists" -> "zarya";
+            case "hideout_scientist" -> "seva";
             case "mercnet" -> "albatros_scout";
             // "centa", "trade_association" and unknown ids all wear the
             // merchant suit.
