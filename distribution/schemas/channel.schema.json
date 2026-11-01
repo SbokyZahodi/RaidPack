@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Project Y signed channel payload",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "channel", "sequence", "releaseUrl", "releaseSha256", "expires"],
+  "properties": {
+    "schema": { "const": 1 }, "channel": { "enum": ["alpha", "stable"] },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "releaseUrl": { "type": "string", "pattern": "^https://" },
+    "releaseSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "expires": { "type": "string", "format": "date-time" }
+  }
+}

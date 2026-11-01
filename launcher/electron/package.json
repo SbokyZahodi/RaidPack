@@ -1,0 +1,18 @@
+{
+  "name": "project-y-launcher",
+  "version": "0.2.0",
+  "description": "Project Y desktop launcher",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "test:core": "node scripts/check-core.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.0.0",
+    "@electron/packager": "20.3.0"
+  }
+}
