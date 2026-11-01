@@ -71,7 +71,7 @@ if (-not $running) {
     if ($ForceRender) { $arguments += '-f' }
     $process = Start-Process -FilePath $javaExecutable -ArgumentList $arguments -WorkingDirectory $localDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $localDirectory 'service.log') -RedirectStandardError (Join-Path $localDirectory 'service-errors.log')
     @{ processId = $process.Id; startedAt = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding UTF8
-    Write-Host "BlueMap started (PID $($process.Id)). Only the Agroprom area is rendered and watched."
+    Write-Host "BlueMap started (PID $($process.Id)). Only the configured raid areas are rendered and watched."
 } else {
     Export-BlueMapMarkers
     Write-Host 'BlueMap is already running. Markers refreshed.'

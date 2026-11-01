@@ -91,7 +91,9 @@ class LootPlan(Bunker):
         return self
 
 
-def run(apply=False, *, plan_factory=LootPlan, backup_prefix=PREFIX):
+def run(apply=False, *, plan_factory=LootPlan, backup_prefix=PREFIX,
+        validation='Plan-specific placement checks; model elements, support, wall contacts, '
+                   'cached collisions; 0.8x1.9 routes to existing/new targets; exact NBT; unchanged metadata/cells/BE/chunks'):
     import msvcrt
     with (WORLD/'session.lock').open('r+b') as lock:
         msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
@@ -119,8 +121,7 @@ def run(apply=False, *, plan_factory=LootPlan, backup_prefix=PREFIX):
                                  features=dict(plan.features),cells=len(journal),
                                  geometry_chunks=len(geometry),lighting_halo_chunks=len(halo-geometry),
                                  furniture_cards=plan.cards,routes=plan.routes,rooms=plan.rooms,trucks=plan.trucks,
-                                 validation='Plan-specific placement checks; model elements, support, wall contacts, '
-                                 'cached collisions; 0.8x1.9 routes to existing/new targets; exact NBT; unchanged metadata/cells/BE/chunks')
+                                 validation=validation)
                     brief={k:v for k,v in summary.items() if k not in ('furniture_cards','routes','rooms','trucks')}
                     if not apply:print('DRY_RUN_VERIFIED',json.dumps(brief));return
                     original=world_hashes(WORLD);template=world_hashes(INSTANCE/'projecty/projecty-world')

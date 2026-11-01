@@ -2,8 +2,134 @@
   "format": "project-y-zone-studio",
   "version": 1,
   "worldName": "smooth",
-  "updatedAt": "2026-10-21T05:48:27.771Z",
+  "updatedAt": "2026-10-23T00:50:28.180Z",
   "objects": [
+    {
+      "kind": "region",
+      "id": "svalka_carousel_dense",
+      "type": "anomaly_zone_carousel_dense",
+      "label": "Свалка — аномальная зона: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -4353,
+          "y": -64,
+          "z": 2479
+        },
+        {
+          "x": -4321,
+          "y": -64,
+          "z": 2479
+        },
+        {
+          "x": -4317,
+          "y": -64,
+          "z": 2493
+        },
+        {
+          "x": -4296,
+          "y": -64,
+          "z": 2495
+        },
+        {
+          "x": -4277,
+          "y": -64,
+          "z": 2504
+        },
+        {
+          "x": -4251,
+          "y": -64,
+          "z": 2511
+        },
+        {
+          "x": -4231,
+          "y": -64,
+          "z": 2523
+        },
+        {
+          "x": -4212,
+          "y": -64,
+          "z": 2535
+        },
+        {
+          "x": -4200,
+          "y": -64,
+          "z": 2553
+        },
+        {
+          "x": -4199,
+          "y": -64,
+          "z": 2572
+        },
+        {
+          "x": -4206,
+          "y": -64,
+          "z": 2581
+        },
+        {
+          "x": -4224,
+          "y": -64,
+          "z": 2584
+        },
+        {
+          "x": -4252,
+          "y": -64,
+          "z": 2583
+        },
+        {
+          "x": -4280,
+          "y": -64,
+          "z": 2579
+        },
+        {
+          "x": -4304,
+          "y": -64,
+          "z": 2572
+        },
+        {
+          "x": -4321,
+          "y": -64,
+          "z": 2560
+        },
+        {
+          "x": -4352,
+          "y": -64,
+          "z": 2556
+        },
+        {
+          "x": -4352,
+          "y": -64,
+          "z": 2540
+        },
+        {
+          "x": -4369,
+          "y": -64,
+          "z": 2528
+        },
+        {
+          "x": -4367,
+          "y": -64,
+          "z": 2518
+        },
+        {
+          "x": -4356,
+          "y": -64,
+          "z": 2512
+        }
+      ],
+      "min": {
+        "x": -4369,
+        "y": -64,
+        "z": 2479
+      },
+      "max": {
+        "x": -4199,
+        "y": 120,
+        "z": 2584
+      },
+      "chunks": []
+    },
     {
       "kind": "region",
       "id": "safe_zone",
@@ -44,14 +170,14 @@
       "dimensionId": "minecraft:overworld",
       "shape": "box",
       "min": {
-        "x": -5384,
+        "x": -5360,
         "y": -64,
-        "z": 2428
+        "z": 2442
       },
       "max": {
-        "x": -5320,
+        "x": -5344,
         "y": 320,
-        "z": 2470
+        "z": 2458
       },
       "chunks": []
     },
@@ -63,14 +189,14 @@
       "dimensionId": "minecraft:overworld",
       "shape": "box",
       "min": {
-        "x": -5580,
+        "x": -5558,
         "y": -64,
-        "z": 2680
+        "z": 2712
       },
       "max": {
-        "x": -5520,
+        "x": -5542,
         "y": 320,
-        "z": 2760
+        "z": 2728
       },
       "chunks": []
     },
@@ -82,14 +208,14 @@
       "dimensionId": "minecraft:overworld",
       "shape": "box",
       "min": {
-        "x": -5488,
+        "x": -5480,
         "y": -64,
-        "z": 2150
+        "z": 2162
       },
       "max": {
-        "x": -5456,
+        "x": -5464,
         "y": 320,
-        "z": 2190
+        "z": 2178
       },
       "chunks": []
     },
@@ -101,14 +227,14 @@
       "dimensionId": "minecraft:overworld",
       "shape": "box",
       "min": {
-        "x": -4926,
+        "x": -4918,
         "y": -64,
-        "z": 2309
+        "z": 2317
       },
       "max": {
-        "x": -4894,
+        "x": -4902,
         "y": 320,
-        "z": 2341
+        "z": 2333
       },
       "chunks": []
     },
@@ -120,14 +246,14 @@
       "dimensionId": "minecraft:overworld",
       "shape": "box",
       "min": {
-        "x": -5202,
+        "x": -5194,
         "y": -64,
-        "z": 2346
+        "z": 2354
       },
       "max": {
-        "x": -5170,
+        "x": -5178,
         "y": 320,
-        "z": 2378
+        "z": 2370
       },
       "chunks": []
     },
@@ -139,14 +265,14 @@
       "dimensionId": "minecraft:overworld",
       "shape": "box",
       "min": {
-        "x": -5173,
+        "x": -5165,
         "y": -64,
-        "z": 2443
+        "z": 2451
       },
       "max": {
-        "x": -5141,
+        "x": -5149,
         "y": 320,
-        "z": 2475
+        "z": 2467
       },
       "chunks": []
     },
@@ -158,14 +284,14 @@
       "dimensionId": "minecraft:overworld",
       "shape": "box",
       "min": {
-        "x": -5237,
+        "x": -5229,
         "y": -64,
-        "z": 2600
+        "z": 2608
       },
       "max": {
-        "x": -5205,
+        "x": -5213,
         "y": 320,
-        "z": 2632
+        "z": 2624
       },
       "chunks": []
     },
@@ -1820,6 +1946,528 @@
           "z": 2367
         }
       ]
+    },
+    {
+      "kind": "region",
+      "id": "svalka_boundary",
+      "type": "raid",
+      "label": "Рейд: Свалка",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "min": {
+        "x": -4649,
+        "y": -64,
+        "z": 1855
+      },
+      "max": {
+        "x": -3559,
+        "y": 320,
+        "z": 2705
+      },
+      "chunks": [],
+      "points": [
+        {
+          "x": -4647,
+          "y": -64,
+          "z": 2303
+        },
+        {
+          "x": -4615,
+          "y": -64,
+          "z": 2215
+        },
+        {
+          "x": -4607,
+          "y": -64,
+          "z": 2171
+        },
+        {
+          "x": -4563,
+          "y": -64,
+          "z": 2071
+        },
+        {
+          "x": -4515,
+          "y": -64,
+          "z": 1979
+        },
+        {
+          "x": -4465,
+          "y": -64,
+          "z": 1929
+        },
+        {
+          "x": -4409,
+          "y": -64,
+          "z": 1889
+        },
+        {
+          "x": -4351,
+          "y": -64,
+          "z": 1881
+        },
+        {
+          "x": -4277,
+          "y": -64,
+          "z": 1885
+        },
+        {
+          "x": -4219,
+          "y": -64,
+          "z": 1915
+        },
+        {
+          "x": -4169,
+          "y": -64,
+          "z": 1925
+        },
+        {
+          "x": -4119,
+          "y": -64,
+          "z": 1907
+        },
+        {
+          "x": -4079,
+          "y": -64,
+          "z": 1881
+        },
+        {
+          "x": -4047,
+          "y": -64,
+          "z": 1855
+        },
+        {
+          "x": -3977,
+          "y": -64,
+          "z": 1861
+        },
+        {
+          "x": -3903,
+          "y": -64,
+          "z": 1869
+        },
+        {
+          "x": -3839,
+          "y": -64,
+          "z": 1879
+        },
+        {
+          "x": -3805,
+          "y": -64,
+          "z": 1943
+        },
+        {
+          "x": -3777,
+          "y": -64,
+          "z": 1983
+        },
+        {
+          "x": -3745,
+          "y": -64,
+          "z": 2019
+        },
+        {
+          "x": -3721,
+          "y": -64,
+          "z": 2041
+        },
+        {
+          "x": -3675,
+          "y": -64,
+          "z": 2035
+        },
+        {
+          "x": -3631,
+          "y": -64,
+          "z": 2037
+        },
+        {
+          "x": -3581,
+          "y": -64,
+          "z": 2053
+        },
+        {
+          "x": -3559,
+          "y": -64,
+          "z": 2073
+        },
+        {
+          "x": -3561,
+          "y": -64,
+          "z": 2109
+        },
+        {
+          "x": -3581,
+          "y": -64,
+          "z": 2147
+        },
+        {
+          "x": -3617,
+          "y": -64,
+          "z": 2177
+        },
+        {
+          "x": -3667,
+          "y": -64,
+          "z": 2179
+        },
+        {
+          "x": -3721,
+          "y": -64,
+          "z": 2173
+        },
+        {
+          "x": -3747,
+          "y": -64,
+          "z": 2187
+        },
+        {
+          "x": -3749,
+          "y": -64,
+          "z": 2269
+        },
+        {
+          "x": -3743,
+          "y": -64,
+          "z": 2315
+        },
+        {
+          "x": -3721,
+          "y": -64,
+          "z": 2375
+        },
+        {
+          "x": -3711,
+          "y": -64,
+          "z": 2423
+        },
+        {
+          "x": -3711,
+          "y": -64,
+          "z": 2491
+        },
+        {
+          "x": -3723,
+          "y": -64,
+          "z": 2555
+        },
+        {
+          "x": -3753,
+          "y": -64,
+          "z": 2623
+        },
+        {
+          "x": -3787,
+          "y": -64,
+          "z": 2669
+        },
+        {
+          "x": -3819,
+          "y": -64,
+          "z": 2689
+        },
+        {
+          "x": -3867,
+          "y": -64,
+          "z": 2703
+        },
+        {
+          "x": -3935,
+          "y": -64,
+          "z": 2703
+        },
+        {
+          "x": -4005,
+          "y": -64,
+          "z": 2705
+        },
+        {
+          "x": -4077,
+          "y": -64,
+          "z": 2695
+        },
+        {
+          "x": -4149,
+          "y": -64,
+          "z": 2683
+        },
+        {
+          "x": -4227,
+          "y": -64,
+          "z": 2663
+        },
+        {
+          "x": -4299,
+          "y": -64,
+          "z": 2645
+        },
+        {
+          "x": -4371,
+          "y": -64,
+          "z": 2621
+        },
+        {
+          "x": -4439,
+          "y": -64,
+          "z": 2591
+        },
+        {
+          "x": -4499,
+          "y": -64,
+          "z": 2557
+        },
+        {
+          "x": -4557,
+          "y": -64,
+          "z": 2511
+        },
+        {
+          "x": -4601,
+          "y": -64,
+          "z": 2467
+        },
+        {
+          "x": -4625,
+          "y": -64,
+          "z": 2425
+        },
+        {
+          "x": -4641,
+          "y": -64,
+          "z": 2383
+        },
+        {
+          "x": -4649,
+          "y": -64,
+          "z": 2343
+        }
+      ]
+    },
+    {
+      "kind": "point",
+      "id": "svalka_spawn_west",
+      "type": "spawn",
+      "label": "Свалка — заброска: запад",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4487,
+        "y": 72,
+        "z": 2273
+      },
+      "radius": 4
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_spawn_west_marker",
+      "type": "spawn",
+      "label": "Свалка — заброска: запад",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4487,
+        "y": 72,
+        "z": 2273
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "svalka_spawn_south",
+      "type": "spawn",
+      "label": "Свалка — заброска: юг",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4067,
+        "y": 77,
+        "z": 2611
+      },
+      "radius": 4
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_spawn_south_marker",
+      "type": "spawn",
+      "label": "Свалка — заброска: юг",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4067,
+        "y": 77,
+        "z": 2611
+      },
+      "radius": 0
+    },
+    {
+      "kind": "region",
+      "id": "svalka_exfil_west",
+      "type": "extraction",
+      "label": "Свалка — выход: запад",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4615,
+        "y": -64,
+        "z": 2295
+      },
+      "max": {
+        "x": -4599,
+        "y": 320,
+        "z": 2311
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_exfil_west_marker",
+      "type": "extraction",
+      "label": "Свалка — выход: запад",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4607,
+        "y": 70,
+        "z": 2303
+      },
+      "radius": 0
+    },
+    {
+      "kind": "region",
+      "id": "svalka_exfil_north",
+      "type": "extraction",
+      "label": "Свалка — выход: север",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4205,
+        "y": -64,
+        "z": 1953
+      },
+      "max": {
+        "x": -4189,
+        "y": 320,
+        "z": 1969
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_exfil_north_marker",
+      "type": "extraction",
+      "label": "Свалка — выход: север",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4197,
+        "y": 69,
+        "z": 1961
+      },
+      "radius": 0
+    },
+    {
+      "kind": "region",
+      "id": "svalka_exfil_east",
+      "type": "extraction",
+      "label": "Свалка — выход: восток",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -3657,
+        "y": -64,
+        "z": 2097
+      },
+      "max": {
+        "x": -3641,
+        "y": 320,
+        "z": 2113
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_exfil_east_marker",
+      "type": "extraction",
+      "label": "Свалка — выход: восток",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3649,
+        "y": 71,
+        "z": 2105
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_hangar",
+      "type": "poi",
+      "label": "Свалка — Ангар и ремонтная площадка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4287,
+        "y": 72,
+        "z": 2295
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_camp",
+      "type": "poi",
+      "label": "Свалка — Северная барахолка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4391,
+        "y": 72,
+        "z": 1979
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_scrap",
+      "type": "poi",
+      "label": "Свалка — Груды металлолома",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4273,
+        "y": 70,
+        "z": 2527
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_tanks",
+      "type": "poi",
+      "label": "Свалка — Старые цистерны",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4033,
+        "y": 88,
+        "z": 2063
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_vehicles",
+      "type": "poi",
+      "label": "Свалка — Кладбище техники",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3777,
+        "y": 62,
+        "z": 2431
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_junction",
+      "type": "poi",
+      "label": "Свалка — Южная развилка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4073,
+        "y": 76,
+        "z": 2617
+      },
+      "radius": 12
     }
   ]
 }

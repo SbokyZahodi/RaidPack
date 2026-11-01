@@ -40,9 +40,20 @@ const zonesFile = path.join(world, 'project_y_zones.json');
 const zones = JSON.parse(await readFile(zonesFile, 'utf8'));
 if (zones.format !== 'project-y-zone-studio' || zones.version !== 1) throw new Error('Unsupported zone format.');
 const objects = zones.objects.filter(object => object.dimensionId === 'minecraft:overworld');
-const raid = objects.find(object => object.id === 'raid_boundary');
-if (!raid?.min || !raid?.max) throw new Error('Missing raid boundary.');
-const center = { x: Math.round((raid.min.x + raid.max.x) / 2), z: Math.round((raid.min.z + raid.max.z) / 2) };
+const renderAreas = ['raid_boundary', 'svalka_boundary'].map(id => {
+  const area = objects.find(object => object.id === id);
+  if (!area?.min || !area?.max) throw new Error(`Missing render boundary: ${id}`);
+  return {
+    'min-x': area.min.x - 128, 'max-x': area.max.x + 128,
+    'min-z': area.min.z - 128, 'max-z': area.max.z + 128,
+  };
+});
+const center = {
+  x: Math.round((Math.min(...renderAreas.map(area => area['min-x']))
+    + Math.max(...renderAreas.map(area => area['max-x']))) / 2),
+  z: Math.round((Math.min(...renderAreas.map(area => area['min-z']))
+    + Math.max(...renderAreas.map(area => area['max-z']))) / 2),
+};
 const markerSets = buildZoneMarkerSets(objects);
 markerSets['static-anomalies'] = await buildAnomalyMarkers(world, objects);
 await writeAnomalyIcons(path.join(local, 'web'));
@@ -69,11 +80,10 @@ const common = {
   'enable-hires': true, storage: 'file', 'ignore-missing-light-data': false, 'marker-sets': markerSets,
 };
 await writeConfig('maps/smooth-agroprom.conf', {
-  ...common, name: 'projecty-world — Агропром', sorting: 0,
-  'render-mask': [{ type: 'box', 'min-x': raid.min.x - 128, 'max-x': raid.max.x + 128,
-    'min-z': raid.min.z - 128, 'max-z': raid.max.z + 128 }],
+  ...common, name: 'projecty-world — Агропром и Свалка', sorting: 0,
+  'render-mask': renderAreas.map(area => ({ type: 'box', ...area })),
 });
-// Preserve old configurations and caches; only Agroprom is rendered now.
+// Preserve old configurations and caches; render only the two raid areas now.
 for (const filename of ['agroprom.conf', 'stalcraft-zone.conf', 'smooth.conf']) {
   const filenamePath = path.join(config, 'maps', filename);
   try {
