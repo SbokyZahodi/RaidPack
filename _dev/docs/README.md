@@ -18,7 +18,6 @@
   свита, лут, метка на карте и «Полковник» на Агропроме.
 
 - [Карта доменов](architecture/module-map.md) — ответственность и границы;
-- [Самостоятельный лаунчер](architecture/standalone-launcher.md) — обследование, требования и архитектура установки/обновления;
 - [Экономика](architecture/economy.md) — деньги, баланс рейда и цены;
 - [Развитие убежища](architecture/hideout-progression.md) — учёный, мастерская, кухня, радио, заказ снаряжения и резервирование мест;
 - [Симуляция рейда](architecture/raid-life-simulation.md) и
@@ -32,8 +31,6 @@
 ## Рабочие инструкции
 
 - [Prism Launcher](workflow/prism-launcher.md) — окружение и запуск;
-- [План самостоятельного лаунчера](workflow/standalone-launcher-plan.md) — этапы реализации, критерии готовности и проверки;
-- [Реализация лаунчера](../../launcher/README.md) и [доставка выпусков](../../distribution/README.md) — локальная alpha, сборка, хранение, подписанные обновления и карта;
 - [BlueMap](../tools/bluemap/README.md) — локальный просмотр мира в 3D;
 - [Оружейный фонарь TaCZ](workflow/weapon-flashlight.md) — обвес, управление и проверки;
 - [Создание персонажа](workflow/character-creation.md) — защищённый шаблон мира;
