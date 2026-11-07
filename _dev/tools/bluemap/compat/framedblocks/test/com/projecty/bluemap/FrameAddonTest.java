@@ -10,6 +10,8 @@ import de.bluecolored.bluenbt.NBTWriter;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Field;
+import java.nio.file.Path;
+import de.bluecolored.bluemap.core.resources.BlockPropertiesConfig;
 
 public final class FrameAddonTest {
     private static void close(float actual,float expected) {
@@ -17,6 +19,23 @@ public final class FrameAddonTest {
     }
     public static void main(String[] args) throws Exception {
         new FramedBlocksAddon().run();
+        // Thin vertical panels must not hide the entire grass face beneath
+        // their otherwise empty cell. Exercise the actual packaged mapping.
+        assert args.length == 1 : "Pass the packaged blockProperties.json path";
+        BlockPropertiesConfig baseline = new BlockPropertiesConfig();
+        BlockPropertiesConfig configured = new BlockPropertiesConfig();
+        configured.load(Path.of(args[0]));
+        for (String direction : new String[]{"south", "east", "up"}) {
+            var properties = configured.getBlockProperties(BlockState.fromString(
+                    "framedblocks:framed_collapsible_block[face=" + direction + ",solid=true,waterlogged=false]"));
+            assert !properties.isCulling() : "Thin fence must retain adjacent ground faces";
+            assert !properties.isOccluding() : "Thin fence must not shade as a full cube";
+        }
+        for (String unaffected : new String[]{"framedblocks:framed_collapsible_block[face=down]", "minecraft:grass_block"}) {
+            BlockState block = BlockState.fromString(unaffected);
+            assert configured.getBlockProperties(block).toString().equals(baseline.getBlockProperties(block).toString())
+                    : "Unrelated block culling changed";
+        }
         // Payload taken from smooth near the user's screenshot; decode through BlueMap's resolver.
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         try(NBTWriter writer=new NBTWriter(bytes)) {

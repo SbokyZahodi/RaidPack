@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildAnomalyMarkers, writeAnomalyIcons } from './anomaly-markers.mjs';
 import { buildZoneMarkerSets, managedMarkerGroups } from './zone-markers.mjs';
+import { syncRaidMaps } from './raid-maps.mjs';
 
 const local = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '.local'));
 const setup = JSON.parse(await readFile(path.join(local, 'setup.json'), 'utf8'));
@@ -17,4 +18,5 @@ Object.assign(config['marker-sets'], buildZoneMarkerSets(objects));
 config['marker-sets']['static-anomalies'] = set;
 await writeAnomalyIcons(path.join(local, 'web'));
 await writeFile(filename, `${JSON.stringify(config, null, 2)}\n`);
+await syncRaidMaps(local, setup, objects);
 console.log(`Updated ${Object.keys(set.markers).length} static anomaly markers from ${setup.world}`);

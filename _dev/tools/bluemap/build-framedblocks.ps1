@@ -28,15 +28,28 @@ try {
     $testFiles = @(Get-ChildItem (Join-Path $sourceDirectory 'test') -Recurse -Filter '*.java' | ForEach-Object FullName)
     & $javaExecutable -jar $compilerJar -25 -encoding UTF-8 -proc:none -warn:none -classpath "$blueMapJar;$classesDirectory" -d $testsDirectory @testFiles
     if ($LASTEXITCODE -ne 0) { throw 'FramedBlocks addon test compilation failed.' }
-    & $javaExecutable -ea -classpath "$blueMapJar;$classesDirectory;$testsDirectory" com.projecty.bluemap.FrameAddonTest
-    if ($LASTEXITCODE -ne 0) { throw 'FramedBlocks addon tests failed.' }
     Copy-Item -Path (Join-Path $sourceDirectory 'resources/*') -Destination $classesDirectory -Recurse
     $packDirectory = Join-Path $runtimeDirectory 'config/packs'
     New-Item -ItemType Directory -Path $packDirectory -Force | Out-Null
     $outputJar = Join-Path $packDirectory '90-project-y-framedblocks.jar'
     $stagedJar = Join-Path $buildDirectory 'addon.jar'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::CreateFromDirectory($classesDirectory, $stagedJar)
+    Add-Type -AssemblyName System.IO.Compression
+    # JAR local headers and central-directory names must both use '/'.
+    # CreateFromDirectory on Windows can otherwise write backslashes into
+    # local entry headers, which Java's class loader cannot resolve.
+    $archive = [IO.Compression.ZipFile]::Open($stagedJar, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $entryRoot = [IO.Path]::GetFullPath($classesDirectory).TrimEnd('\') + '\'
+        foreach ($file in Get-ChildItem -LiteralPath $classesDirectory -Recurse -File) {
+            $entryName = $file.FullName.Substring($entryRoot.Length).Replace('\', '/')
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryName, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    } finally { $archive.Dispose() }
+    # Run against the actual packaged JAR, so a successful source compile
+    # cannot conceal a broken addon archive.
+    & $javaExecutable -ea -classpath "$blueMapJar;$stagedJar;$testsDirectory" com.projecty.bluemap.FrameAddonTest (Join-Path $sourceDirectory 'resources/assets/framedblocks/blockProperties.json')
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged FramedBlocks addon tests failed.' }
     Copy-Item -LiteralPath $stagedJar -Destination $outputJar -Force
     Write-Host "Built and installed FramedBlocks BlueMap addon: $outputJar"
 } finally {

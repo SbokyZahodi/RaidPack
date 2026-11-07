@@ -1,0 +1,23 @@
+#projecty-locations {
+  position: fixed; top: 16px; right: 16px; z-index: 100;
+  font: 14px/1.4 system-ui, sans-serif; color: #f0eee6;
+}
+#projecty-locations button {
+  display: block; width: 100%; padding: 11px 16px; cursor: pointer;
+  color: #f0eee6; font: inherit; text-align: left;
+  background: #182023ed; border: 1px solid #626a6c99; border-radius: 5px;
+}
+#projecty-locations > button { color: #ffaf32; }
+#projecty-location-list {
+  min-width: 190px; margin-top: 8px; padding: 6px; border-radius: 6px;
+  background: #101518ed; border: 1px solid #626a6c99; backdrop-filter: blur(12px);
+}
+#projecty-location-list[hidden] { display: none; }
+#projecty-location-list button { border-color: transparent; }
+#projecty-locations button:hover { background: #2c3536; }
+#projecty-locations button:focus-visible { outline: 2px solid #ffc566; outline-offset: 2px; }
+#projecty-locations button[aria-current="true"] { color: #ffaf32; background: #352b19; }
+#projecty-locations button:disabled { opacity: .45; cursor: default; }
+#projecty-location-list [role="status"]:empty { display: none; }
+#projecty-location-list [role="status"] { max-width: 230px; padding: 6px 10px; color: #c96b5d; }
+@media (max-width: 600px) { #projecty-locations { top: 64px; right: 10px; } }

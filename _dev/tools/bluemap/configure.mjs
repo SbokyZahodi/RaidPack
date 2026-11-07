@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { buildAnomalyMarkers, writeAnomalyIcons } from './anomaly-markers.mjs';
 import { buildZoneMarkerSets } from './zone-markers.mjs';
+import { syncRaidMaps } from './raid-maps.mjs';
 
 const [local, instance, project] = process.argv.slice(2).map(value => path.resolve(value));
 if (!local || !instance || !project) throw new Error('Expected local, instance and project directories.');
@@ -83,7 +84,7 @@ await writeConfig('maps/smooth-agroprom.conf', {
   ...common, name: 'projecty-world — Агропром и Свалка', sorting: 0,
   'render-mask': renderAreas.map(area => ({ type: 'box', ...area })),
 });
-// Preserve old configurations and caches; render only the two raid areas now.
+// Preserve old configurations and caches; render only raid areas.
 for (const filename of ['agroprom.conf', 'stalcraft-zone.conf', 'smooth.conf']) {
   const filenamePath = path.join(config, 'maps', filename);
   try {
@@ -110,3 +111,4 @@ await writeFile(path.join(local, 'setup.json'), `${JSON.stringify({
 }, null, 2)}\n`);
 console.log(`Configured ${objects.length} markers, ${installedMods.length} mods and ${packManifest.length} active resource packs.`);
 console.log(`World: ${world}`);
+await syncRaidMaps(local, JSON.parse(await readFile(path.join(local, 'setup.json'), 'utf8')), objects);

@@ -71,9 +71,11 @@ public final class FrameRenderer implements BlockRenderer {
         @Override public boolean isRemoveIfCave() { return source.isRemoveIfCave(); }
         @Override public ExtendedBlock getNeighborBlock(int x, int y, int z) {
             ExtendedBlock neighbor = source.getNeighborBlock(x, y, z);
-            if (!neighbor.getBlockState().getId().getNamespace().equals("framedblocks")) return neighbor;
-            // A saved framed block's static cube does not describe its deformed occlusion.
-            // Keep faces beside frames; ordinary solid neighbors still use BlueMap culling.
+            // Cull only after accounting for the actual deformed geometry.
+            // A full neighboring cube can hide the source cube face even
+            // though the deformed roof/panel is separated from that neighbor.
+            // Retain the material's faces before deformation; depth testing
+            // still hides faces that really remain inside solid neighbors.
             if (Math.abs(x)>1 || Math.abs(y)>1 || Math.abs(z)>1) return neighbor;
             int index = (x+1)*9+(y+1)*3+z+1;
             if (neighbors[index] == null) neighbors[index] = new Neighbor(neighbor);

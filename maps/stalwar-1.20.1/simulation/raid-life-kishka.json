@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "dimension": "minecraft:overworld",
+  "maxGroupsPerTick": 2,
+  "activationRadius": 192,
+  "releaseRadius": 288,
+  "spawnMinDistance": 128,
+  "poiHoldSeconds": 90,
+  "maxActive": 24,
+  "pois": [
+    "kishka_poi_west",
+    "kishka_poi_hollow",
+    "kishka_poi_north",
+    "kishka_poi_south"
+  ],
+  "groups": [
+    {
+      "id": "kishka_bandits",
+      "faction": "bandit",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 3
+    },
+    {
+      "id": "kishka_stalkers",
+      "faction": "stalker",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 3
+    },
+    {
+      "id": "kishka_dogs",
+      "template": "mutant_dog",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "size": 4
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "framedblocks:framed_collapsible_block[face=up]": {
+    "culling": false,
+    "occluding": false
+  },
+  "framedblocks:framed_collapsible_block[face=south]": {
+    "culling": false,
+    "occluding": false
+  },
+  "framedblocks:framed_collapsible_block[face=east]": {
+    "culling": false,
+    "occluding": false
+  }
+}

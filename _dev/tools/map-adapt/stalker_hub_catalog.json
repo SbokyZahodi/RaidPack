@@ -1,0 +1,133 @@
+{
+  "id": "stalker_channel",
+  "faction": 0,
+  "title": "hub.examplemod.stalker_channel",
+  "bounds": {
+    "minX": -4012,
+    "minY": 68,
+    "minZ": 570,
+    "maxX": -3838,
+    "maxY": 110,
+    "maxZ": 716
+  },
+  "arrival": {
+    "x": -3929.5,
+    "y": 82,
+    "z": 646.5,
+    "yaw": -90
+  },
+  "stations": [
+    {
+      "id": "stk_commander",
+      "name": "Седой",
+      "role": "commander",
+      "suit": "bulat",
+      "position": {"x": -3895.5, "y": 83, "z": 657.5, "yaw": 0}
+    },
+    {
+      "id": "stk_deputy",
+      "name": "Вьюга",
+      "role": "deputy",
+      "suit": "altyn",
+      "position": {"x": -3897.5, "y": 83, "z": 678.5, "yaw": -90}
+    },
+    {
+      "id": "stk_medic",
+      "name": "Пилюля",
+      "role": "medic",
+      "suit": "seva",
+      "position": {"x": -3902.5, "y": 83, "z": 669.5, "yaw": -90}
+    },
+    {
+      "id": "stk_technician",
+      "name": "Шплинт",
+      "role": "technician",
+      "suit": "ozk",
+      "position": {"x": -3882.5, "y": 82, "z": 660.5, "yaw": -90}
+    },
+    {
+      "id": "stk_quartermaster",
+      "name": "Запас",
+      "role": "quartermaster",
+      "suit": "berill",
+      "position": {"x": -3875.5, "y": 82, "z": 678.5, "yaw": -90}
+    },
+    {
+      "id": "stk_cook",
+      "name": "Казан",
+      "role": "cook",
+      "suit": "kyrtka",
+      "position": {"x": -3952.5, "y": 82, "z": 688.5, "yaw": 0}
+    },
+    {
+      "id": "stk_scout",
+      "name": "Выдра",
+      "role": "scout",
+      "suit": "albatros_scout",
+      "position": {"x": -3928.5, "y": 95, "z": 619.5, "yaw": 180}
+    },
+    {
+      "id": "stk_guard_gate",
+      "name": "Шлагбаум",
+      "role": "guard",
+      "suit": "gorka",
+      "position": {"x": -3918.5, "y": 83, "z": 611.5, "yaw": 180}
+    },
+    {
+      "id": "stk_guard_north",
+      "name": "Свисток",
+      "role": "guard",
+      "suit": "bover",
+      "position": {"x": -3919.5, "y": 83, "z": 592.5, "yaw": 180}
+    },
+    {
+      "id": "stk_guard_barracks",
+      "name": "Кремень",
+      "role": "guard",
+      "suit": "zarya",
+      "position": {"x": -3906.5, "y": 82, "z": 634.5, "yaw": 0}
+    },
+    {
+      "id": "stk_resident_barrack",
+      "name": "Рыжий",
+      "role": "resident",
+      "suit": "sc2019_25003",
+      "position": {"x": -3910.5, "y": 83, "z": 672.5, "yaw": 90}
+    },
+    {
+      "id": "stk_resident_briefing",
+      "name": "Компас",
+      "role": "resident",
+      "suit": "tonga",
+      "position": {"x": -3894.5, "y": 83, "z": 680.5, "yaw": 180}
+    },
+    {
+      "id": "stk_resident_shelter",
+      "name": "Кедр",
+      "role": "resident",
+      "suit": "sc2019_25031",
+      "position": {"x": -3955.5, "y": 82, "z": 687.5, "yaw": 0}
+    },
+    {
+      "id": "stk_resident_store",
+      "name": "Клещ",
+      "role": "resident",
+      "suit": "sc2019_25046",
+      "position": {"x": -3882.5, "y": 82, "z": 674.5, "yaw": 90}
+    },
+    {
+      "id": "stk_resident_bedwest",
+      "name": "Лежень",
+      "role": "resident",
+      "suit": "sc2019_25051",
+      "position": {"x": -3905.5, "y": 82, "z": 636.5, "yaw": 0}
+    },
+    {
+      "id": "stk_resident_fire",
+      "name": "Тихий",
+      "role": "resident",
+      "suit": "sc2019_25004",
+      "position": {"x": -3964.5, "y": 82, "z": 684.5, "yaw": 0}
+    }
+  ]
+}

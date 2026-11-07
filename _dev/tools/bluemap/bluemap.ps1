@@ -42,12 +42,14 @@ if ($Action -eq 'Stop') {
 if ($Action -in @('Start', 'RenderFocus', 'RefreshMarkers')) {
     & node (Join-Path $PSScriptRoot 'update-markers.mjs') $localDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Static anomaly marker update failed.' }
+    $setup = Get-Content -LiteralPath $setupFile -Raw -Encoding UTF8 | ConvertFrom-Json
 }
+$raidMapIds = $setup.maps -join ','
 function Export-BlueMapMarkers {
     # This CLI operation writes only marker files; no terrain render or game launch.
     Push-Location $localDirectory
     try {
-        & $javaExecutable '-Xmx4G' '-jar' $jar '-c' 'config' '-m' 'smooth_agroprom' '--markers'
+        & $javaExecutable '-Xmx4G' '-jar' $jar '-c' 'config' '-m' $raidMapIds '--markers' '-s'
         if ($LASTEXITCODE -ne 0) { throw "BlueMap marker export failed (exit $LASTEXITCODE)." }
     } finally { Pop-Location }
 }
@@ -59,7 +61,7 @@ if ($Action -eq 'RenderFocus') {
     if ($running) { throw 'Stop BlueMap before running the initial focused render.' }
     Push-Location $localDirectory
     try {
-        & $javaExecutable '-Xmx4G' '-jar' $jar '-c' 'config' '-v' '1.20.1' '-n' $setup.mods '-m' 'smooth_agroprom' '-r' '-g' '-s' '--markers'
+        & $javaExecutable '-Xmx4G' '-jar' $jar '-c' 'config' '-v' '1.20.1' '-n' $setup.mods '-m' $raidMapIds '-r' '-g' '-s' '--markers'
         if ($LASTEXITCODE -ne 0) { throw "BlueMap render failed (exit $LASTEXITCODE)." }
     } finally { Pop-Location }
     return
@@ -67,7 +69,7 @@ if ($Action -eq 'RenderFocus') {
 if (-not $running) {
     $listener = Get-NetTCPConnection -State Listen -LocalPort 8100 -ErrorAction SilentlyContinue
     if ($listener) { throw "Port 8100 is already in use by PID $($listener.OwningProcess)." }
-    $arguments = @('-Xmx4G', '-jar', ('"' + $jar + '"'), '-c', 'config', '-v', '1.20.1', '-n', ('"' + $setup.mods + '"'), '-m', 'smooth_agroprom', '-r', '-u', '-w', '-g', '-s', '--markers')
+    $arguments = @('-Xmx4G', '-jar', ('"' + $jar + '"'), '-c', 'config', '-v', '1.20.1', '-n', ('"' + $setup.mods + '"'), '-m', $raidMapIds, '-r', '-u', '-w', '-g', '-s', '--markers')
     if ($ForceRender) { $arguments += '-f' }
     $process = Start-Process -FilePath $javaExecutable -ArgumentList $arguments -WorkingDirectory $localDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $localDirectory 'service.log') -RedirectStandardError (Join-Path $localDirectory 'service-errors.log')
     @{ processId = $process.Id; startedAt = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding UTF8

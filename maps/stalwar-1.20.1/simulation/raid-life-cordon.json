@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 2,
+  "dimension": "minecraft:overworld",
+  "maxGroupsPerTick": 2,
+  "activationRadius": 192,
+  "releaseRadius": 288,
+  "spawnMinDistance": 128,
+  "poiHoldSeconds": 90,
+  "maxActive": 24,
+  "pois": [
+    "cordon_poi_village",
+    "cordon_poi_mill",
+    "cordon_poi_farm",
+    "cordon_poi_factory",
+    "cordon_poi_crossroads"
+  ],
+  "groups": [
+    {
+      "id": "cordon_stalkers",
+      "template": "project_y_novice",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        "cordon_poi_village",
+        "cordon_poi_mill"
+      ],
+      "faction": "stalker"
+    },
+    {
+      "id": "cordon_bandits",
+      "template": "project_y_novice",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        "cordon_poi_farm",
+        "cordon_poi_crossroads"
+      ],
+      "faction": "bandit"
+    },
+    {
+      "id": "cordon_guards",
+      "template": "project_y_skilled",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        "cordon_poi_factory",
+        "cordon_poi_crossroads"
+      ],
+      "faction": "military"
+    },
+    {
+      "id": "cordon_dogs",
+      "template": "mutant_dog",
+      "size": 4,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        "cordon_poi_mill",
+        "cordon_poi_farm"
+      ]
+    },
+    {
+      "id": "cordon_flesh",
+      "template": "mutant_flesh",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        "cordon_poi_village",
+        "cordon_poi_crossroads"
+      ]
+    }
+  ]
+}

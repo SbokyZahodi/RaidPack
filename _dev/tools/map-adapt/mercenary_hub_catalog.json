@@ -1,0 +1,213 @@
+{
+  "id": "mercnet",
+  "faction": 2,
+  "title": "hub.examplemod.mercnet",
+  "bounds": {
+    "minX": -3215,
+    "minY": 72,
+    "minZ": 2395,
+    "maxX": -3105,
+    "maxY": 101,
+    "maxZ": 2475
+  },
+  "arrival": {
+    "x": -3182.5,
+    "y": 74.0,
+    "z": 2438.5,
+    "yaw": -90.0
+  },
+  "stations": [
+    {
+      "id": "merc_commander",
+      "name": "Коршун",
+      "role": "commander",
+      "suit": "sc2019_25105",
+      "position": {
+        "x": -3162.5,
+        "y": 74.0,
+        "z": 2446.0,
+        "yaw": -90.0
+      }
+    },
+    {
+      "id": "merc_deputy",
+      "name": "Сокол",
+      "role": "deputy",
+      "suit": "sc2019_25106",
+      "position": {
+        "x": -3153.5,
+        "y": 74.0,
+        "z": 2420.5,
+        "yaw": 90.0
+      }
+    },
+    {
+      "id": "merc_radio",
+      "name": "Эфир",
+      "role": "radio",
+      "suit": "sc2019_25104",
+      "position": {
+        "x": -3166.0,
+        "y": 74.0,
+        "z": 2447.0,
+        "yaw": 90.0
+      }
+    },
+    {
+      "id": "merc_medic",
+      "name": "Пластырь",
+      "role": "medic",
+      "suit": "sc2019_25104",
+      "position": {
+        "x": -3148.0,
+        "y": 74.0,
+        "z": 2452.5,
+        "yaw": 90.0
+      }
+    },
+    {
+      "id": "merc_technician",
+      "name": "Штифт",
+      "role": "technician",
+      "suit": "sc2019_25107",
+      "position": {
+        "x": -3165.0,
+        "y": 74.0,
+        "z": 2457.5,
+        "yaw": 180.0
+      }
+    },
+    {
+      "id": "merc_quartermaster",
+      "name": "Барс",
+      "role": "quartermaster",
+      "suit": "sc2019_25103",
+      "position": {
+        "x": -3150.5,
+        "y": 74.0,
+        "z": 2446.0,
+        "yaw": 0.0
+      }
+    },
+    {
+      "id": "merc_armorer",
+      "name": "Кузнец",
+      "role": "armorer",
+      "suit": "sc2019_25106",
+      "position": {
+        "x": -3161.5,
+        "y": 74.0,
+        "z": 2422.0,
+        "yaw": -90.0
+      }
+    },
+    {
+      "id": "merc_barrack_1",
+      "name": "Беркут",
+      "role": "resident",
+      "suit": "sc2019_25100",
+      "position": {
+        "x": -3157.5,
+        "y": 74.0,
+        "z": 2417.0,
+        "yaw": 180.0
+      }
+    },
+    {
+      "id": "merc_barrack_2",
+      "name": "Сосна",
+      "role": "resident",
+      "suit": "sc2019_25101",
+      "position": {
+        "x": -3155.5,
+        "y": 74.0,
+        "z": 2417.0,
+        "yaw": 180.0
+      }
+    },
+    {
+      "id": "merc_barrack_3",
+      "name": "Тайга",
+      "role": "resident",
+      "suit": "sc2019_25102",
+      "position": {
+        "x": -3153.5,
+        "y": 74.0,
+        "z": 2417.0,
+        "yaw": 180.0
+      }
+    },
+    {
+      "id": "merc_cook",
+      "name": "Кашевар",
+      "role": "resident",
+      "suit": "sc2019_25100",
+      "position": {
+        "x": -3149.5,
+        "y": 74.0,
+        "z": 2419.5,
+        "yaw": -90.0
+      }
+    },
+    {
+      "id": "merc_gate_guard",
+      "name": "Рубеж",
+      "role": "guard",
+      "suit": "sc2019_25103",
+      "position": {
+        "x": -3184.5,
+        "y": 74.0,
+        "z": 2437.0,
+        "yaw": 90.0
+      }
+    },
+    {
+      "id": "merc_yard_guard",
+      "name": "Ворон",
+      "role": "guard",
+      "suit": "sc2019_25100",
+      "position": {
+        "x": -3155.5,
+        "y": 74.0,
+        "z": 2436.5,
+        "yaw": 0.0
+      }
+    },
+    {
+      "id": "merc_hatch_guard",
+      "name": "Штык",
+      "role": "guard",
+      "suit": "sc2019_25137",
+      "position": {
+        "x": -3178.5,
+        "y": 74.0,
+        "z": 2444.5,
+        "yaw": -90.0
+      }
+    },
+    {
+      "id": "merc_patrol",
+      "name": "Дозор",
+      "role": "guard",
+      "suit": "sc2019_25102",
+      "position": {
+        "x": -3160.5,
+        "y": 74.0,
+        "z": 2439.5,
+        "yaw": 90.0
+      }
+    },
+    {
+      "id": "merc_scout",
+      "name": "Ласка",
+      "role": "scout",
+      "suit": "sc2019_25134",
+      "position": {
+        "x": -3186.5,
+        "y": 74.0,
+        "z": 2442.5,
+        "yaw": 0.0
+      }
+    }
+  ]
+}
