@@ -2468,6 +2468,875 @@
         "z": 2617
       },
       "radius": 12
+    },
+    {
+      "kind": "region",
+      "id": "kishka_boundary",
+      "type": "raid",
+      "label": "Рейд: Кишка зоны",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -2907,
+          "y": -64,
+          "z": 3271
+        },
+        {
+          "x": -2885,
+          "y": -64,
+          "z": 3213
+        },
+        {
+          "x": -2847,
+          "y": -64,
+          "z": 3189
+        },
+        {
+          "x": -2795,
+          "y": -64,
+          "z": 3179
+        },
+        {
+          "x": -2739,
+          "y": -64,
+          "z": 3197
+        },
+        {
+          "x": -2657,
+          "y": -64,
+          "z": 3223
+        },
+        {
+          "x": -2621,
+          "y": -64,
+          "z": 3253
+        },
+        {
+          "x": -2607,
+          "y": -64,
+          "z": 3297
+        },
+        {
+          "x": -2607,
+          "y": -64,
+          "z": 3357
+        },
+        {
+          "x": -2637,
+          "y": -64,
+          "z": 3429
+        },
+        {
+          "x": -2641,
+          "y": -64,
+          "z": 3477
+        },
+        {
+          "x": -2619,
+          "y": -64,
+          "z": 3557
+        },
+        {
+          "x": -2601,
+          "y": -64,
+          "z": 3633
+        },
+        {
+          "x": -2579,
+          "y": -64,
+          "z": 3683
+        },
+        {
+          "x": -2577,
+          "y": -64,
+          "z": 3759
+        },
+        {
+          "x": -2587,
+          "y": -64,
+          "z": 3841
+        },
+        {
+          "x": -2611,
+          "y": -64,
+          "z": 3915
+        },
+        {
+          "x": -2647,
+          "y": -64,
+          "z": 3973
+        },
+        {
+          "x": -2687,
+          "y": -64,
+          "z": 4009
+        },
+        {
+          "x": -2761,
+          "y": -64,
+          "z": 4049
+        },
+        {
+          "x": -2815,
+          "y": -64,
+          "z": 4065
+        },
+        {
+          "x": -2853,
+          "y": -64,
+          "z": 4031
+        },
+        {
+          "x": -2905,
+          "y": -64,
+          "z": 3999
+        },
+        {
+          "x": -2983,
+          "y": -64,
+          "z": 3973
+        },
+        {
+          "x": -3073,
+          "y": -64,
+          "z": 3947
+        },
+        {
+          "x": -3159,
+          "y": -64,
+          "z": 3931
+        },
+        {
+          "x": -3239,
+          "y": -64,
+          "z": 3903
+        },
+        {
+          "x": -3317,
+          "y": -64,
+          "z": 3881
+        },
+        {
+          "x": -3385,
+          "y": -64,
+          "z": 3861
+        },
+        {
+          "x": -3439,
+          "y": -64,
+          "z": 3841
+        },
+        {
+          "x": -3475,
+          "y": -64,
+          "z": 3819
+        },
+        {
+          "x": -3485,
+          "y": -64,
+          "z": 3791
+        },
+        {
+          "x": -3483,
+          "y": -64,
+          "z": 3745
+        },
+        {
+          "x": -3471,
+          "y": -64,
+          "z": 3693
+        },
+        {
+          "x": -3443,
+          "y": -64,
+          "z": 3647
+        },
+        {
+          "x": -3419,
+          "y": -64,
+          "z": 3591
+        },
+        {
+          "x": -3393,
+          "y": -64,
+          "z": 3549
+        },
+        {
+          "x": -3343,
+          "y": -64,
+          "z": 3515
+        },
+        {
+          "x": -3293,
+          "y": -64,
+          "z": 3489
+        },
+        {
+          "x": -3245,
+          "y": -64,
+          "z": 3477
+        },
+        {
+          "x": -3157,
+          "y": -64,
+          "z": 3477
+        },
+        {
+          "x": -3071,
+          "y": -64,
+          "z": 3477
+        },
+        {
+          "x": -2987,
+          "y": -64,
+          "z": 3477
+        },
+        {
+          "x": -2913,
+          "y": -64,
+          "z": 3473
+        },
+        {
+          "x": -2847,
+          "y": -64,
+          "z": 3465
+        },
+        {
+          "x": -2813,
+          "y": -64,
+          "z": 3449
+        },
+        {
+          "x": -2791,
+          "y": -64,
+          "z": 3423
+        },
+        {
+          "x": -2789,
+          "y": -64,
+          "z": 3389
+        },
+        {
+          "x": -2805,
+          "y": -64,
+          "z": 3353
+        },
+        {
+          "x": -2841,
+          "y": -64,
+          "z": 3323
+        },
+        {
+          "x": -2871,
+          "y": -64,
+          "z": 3295
+        }
+      ],
+      "min": {
+        "x": -3485,
+        "y": -64,
+        "z": 3179
+      },
+      "max": {
+        "x": -2577,
+        "y": 320,
+        "z": 4065
+      },
+      "chunks": []
+    },
+    {
+      "kind": "point",
+      "id": "kishka_spawn_west",
+      "type": "spawn",
+      "label": "Кишка зоны — западный вход",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3400,
+        "y": 58,
+        "z": 3780
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "kishka_spawn_south",
+      "type": "spawn",
+      "label": "Кишка зоны — южный вход",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -2790,
+        "y": 58,
+        "z": 3960
+      },
+      "radius": 0
+    },
+    {
+      "kind": "region",
+      "id": "kishka_exfil_west",
+      "shape": "box",
+      "type": "extraction",
+      "label": "Западный проход",
+      "dimensionId": "minecraft:overworld",
+      "min": {
+        "x": -3436,
+        "y": 54,
+        "z": 3759
+      },
+      "max": {
+        "x": -3424,
+        "y": 72,
+        "z": 3771
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "kishka_exfil_west_marker",
+      "type": "extraction",
+      "label": "Западный проход",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3430,
+        "y": 61,
+        "z": 3765
+      }
+    },
+    {
+      "kind": "region",
+      "id": "kishka_exfil_south",
+      "shape": "box",
+      "type": "extraction",
+      "label": "Южная дорога",
+      "dimensionId": "minecraft:overworld",
+      "min": {
+        "x": -2786,
+        "y": 51,
+        "z": 3969
+      },
+      "max": {
+        "x": -2774,
+        "y": 69,
+        "z": 3981
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "kishka_exfil_south_marker",
+      "type": "extraction",
+      "label": "Южная дорога",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -2780,
+        "y": 58,
+        "z": 3975
+      }
+    },
+    {
+      "kind": "point",
+      "id": "kishka_poi_west",
+      "type": "poi",
+      "label": "Кишка зоны — Западная низина",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3280,
+        "y": 58,
+        "z": 3620
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "kishka_poi_hollow",
+      "type": "poi",
+      "label": "Кишка зоны — Заросшая котловина",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -2940,
+        "y": 58,
+        "z": 3660
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "kishka_poi_north",
+      "type": "poi",
+      "label": "Кишка зоны — Северный поворот",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -2730,
+        "y": 56,
+        "z": 3435
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "kishka_poi_south",
+      "type": "poi",
+      "label": "Кишка зоны — Южная петля",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -2800,
+        "y": 58,
+        "z": 3800
+      },
+      "radius": 12
+    },
+    {
+      "kind": "region",
+      "id": "cordon_boundary",
+      "type": "raid",
+      "label": "Рейд: Кордон",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -4451,
+          "y": -64,
+          "z": 3046
+        },
+        {
+          "x": -4409,
+          "y": -64,
+          "z": 2994
+        },
+        {
+          "x": -4323,
+          "y": -64,
+          "z": 2962
+        },
+        {
+          "x": -4219,
+          "y": -64,
+          "z": 2962
+        },
+        {
+          "x": -4127,
+          "y": -64,
+          "z": 2992
+        },
+        {
+          "x": -4067,
+          "y": -64,
+          "z": 3056
+        },
+        {
+          "x": -4035,
+          "y": -64,
+          "z": 3126
+        },
+        {
+          "x": -4085,
+          "y": -64,
+          "z": 3212
+        },
+        {
+          "x": -4025,
+          "y": -64,
+          "z": 3156
+        },
+        {
+          "x": -3939,
+          "y": -64,
+          "z": 3130
+        },
+        {
+          "x": -3841,
+          "y": -64,
+          "z": 3128
+        },
+        {
+          "x": -3773,
+          "y": -64,
+          "z": 3152
+        },
+        {
+          "x": -3729,
+          "y": -64,
+          "z": 3208
+        },
+        {
+          "x": -3685,
+          "y": -64,
+          "z": 3300
+        },
+        {
+          "x": -3641,
+          "y": -64,
+          "z": 3362
+        },
+        {
+          "x": -3619,
+          "y": -64,
+          "z": 3418
+        },
+        {
+          "x": -3633,
+          "y": -64,
+          "z": 3492
+        },
+        {
+          "x": -3661,
+          "y": -64,
+          "z": 3558
+        },
+        {
+          "x": -3701,
+          "y": -64,
+          "z": 3634
+        },
+        {
+          "x": -3747,
+          "y": -64,
+          "z": 3696
+        },
+        {
+          "x": -3827,
+          "y": -64,
+          "z": 3730
+        },
+        {
+          "x": -3895,
+          "y": -64,
+          "z": 3756
+        },
+        {
+          "x": -3949,
+          "y": -64,
+          "z": 3780
+        },
+        {
+          "x": -3969,
+          "y": -64,
+          "z": 3814
+        },
+        {
+          "x": -3947,
+          "y": -64,
+          "z": 3852
+        },
+        {
+          "x": -3949,
+          "y": -64,
+          "z": 3870
+        },
+        {
+          "x": -4023,
+          "y": -64,
+          "z": 3868
+        },
+        {
+          "x": -4089,
+          "y": -64,
+          "z": 3910
+        },
+        {
+          "x": -4131,
+          "y": -64,
+          "z": 3984
+        },
+        {
+          "x": -4169,
+          "y": -64,
+          "z": 4080
+        },
+        {
+          "x": -4199,
+          "y": -64,
+          "z": 4166
+        },
+        {
+          "x": -4299,
+          "y": -64,
+          "z": 4176
+        },
+        {
+          "x": -4425,
+          "y": -64,
+          "z": 4166
+        },
+        {
+          "x": -4439,
+          "y": -64,
+          "z": 4092
+        },
+        {
+          "x": -4435,
+          "y": -64,
+          "z": 4010
+        },
+        {
+          "x": -4461,
+          "y": -64,
+          "z": 3918
+        },
+        {
+          "x": -4473,
+          "y": -64,
+          "z": 3834
+        },
+        {
+          "x": -4471,
+          "y": -64,
+          "z": 3746
+        },
+        {
+          "x": -4453,
+          "y": -64,
+          "z": 3666
+        },
+        {
+          "x": -4453,
+          "y": -64,
+          "z": 3592
+        },
+        {
+          "x": -4467,
+          "y": -64,
+          "z": 3558
+        },
+        {
+          "x": -4453,
+          "y": -64,
+          "z": 3530
+        },
+        {
+          "x": -4429,
+          "y": -64,
+          "z": 3492
+        },
+        {
+          "x": -4435,
+          "y": -64,
+          "z": 3410
+        },
+        {
+          "x": -4449,
+          "y": -64,
+          "z": 3332
+        },
+        {
+          "x": -4447,
+          "y": -64,
+          "z": 3252
+        }
+      ],
+      "min": {
+        "x": -4473,
+        "y": -64,
+        "z": 2962
+      },
+      "max": {
+        "x": -3619,
+        "y": 320,
+        "z": 4176
+      },
+      "chunks": []
+    },
+    {
+      "kind": "point",
+      "id": "cordon_spawn_west",
+      "type": "spawn",
+      "label": "Кордон — Западный подход",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4400,
+        "y": 87,
+        "z": 3450
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "cordon_spawn_west_marker",
+      "type": "spawn",
+      "label": "Кордон — Западный подход",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4400,
+        "y": 87,
+        "z": 3450
+      }
+    },
+    {
+      "kind": "point",
+      "id": "cordon_spawn_east",
+      "type": "spawn",
+      "label": "Кордон — Восточный подход",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3715,
+        "y": 83,
+        "z": 3380
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "cordon_spawn_east_marker",
+      "type": "spawn",
+      "label": "Кордон — Восточный подход",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3715,
+        "y": 83,
+        "z": 3380
+      }
+    },
+    {
+      "kind": "point",
+      "id": "cordon_spawn_south",
+      "type": "spawn",
+      "label": "Кордон — Южная дорога",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4335,
+        "y": 75,
+        "z": 3970
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "cordon_spawn_south_marker",
+      "type": "spawn",
+      "label": "Кордон — Южная дорога",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4335,
+        "y": 75,
+        "z": 3970
+      }
+    },
+    {
+      "kind": "region",
+      "id": "cordon_exfil_north",
+      "type": "extraction",
+      "label": "Кордон — Северная дорога",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4293,
+        "y": 78,
+        "z": 2987
+      },
+      "max": {
+        "x": -4277,
+        "y": 98,
+        "z": 3003
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "cordon_exfil_north_marker",
+      "type": "extraction",
+      "label": "Кордон — Северная дорога",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4285,
+        "y": 86,
+        "z": 2995
+      }
+    },
+    {
+      "kind": "region",
+      "id": "cordon_exfil_south",
+      "type": "extraction",
+      "label": "Кордон — Южный кордон",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4343,
+        "y": 67,
+        "z": 4112
+      },
+      "max": {
+        "x": -4327,
+        "y": 87,
+        "z": 4128
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "cordon_exfil_south_marker",
+      "type": "extraction",
+      "label": "Кордон — Южный кордон",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4335,
+        "y": 75,
+        "z": 4120
+      }
+    },
+    {
+      "kind": "point",
+      "id": "cordon_poi_village",
+      "type": "poi",
+      "label": "Кордон — Деревня новичков",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4385,
+        "y": 70,
+        "z": 3820
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "cordon_poi_mill",
+      "type": "poi",
+      "label": "Кордон — Мельница",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4150,
+        "y": 76,
+        "z": 3500
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "cordon_poi_farm",
+      "type": "poi",
+      "label": "Кордон — Старая ферма",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3995,
+        "y": 72,
+        "z": 3660
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "cordon_poi_factory",
+      "type": "poi",
+      "label": "Кордон — Северный двор",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4300,
+        "y": 86,
+        "z": 3100
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "cordon_poi_crossroads",
+      "type": "poi",
+      "label": "Кордон — Развилка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4220,
+        "y": 87,
+        "z": 3470
+      },
+      "radius": 12
     }
   ]
 }
