@@ -46,7 +46,6 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
             return;
         }
         if (!TraderTrade.isMerchantTrader(traderId)) {
-            deny(player, "Торгует только торговый представитель Торговой Ассоциации.");
             return;
         }
         if (TraderTrade.findNearby(player, traderId).isEmpty()) {
@@ -58,21 +57,12 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
         }
         int rating = ProjectYRating.get(player);
         if (!offer.isUnlocked(rating)) {
-            String requiredRank = switch (offer.minRank()) {
-                case NOVICE -> "Новичок";
-                case EXPERIENCED -> "Опытный";
-                case VETERAN -> "Ветеран";
-                case MASTER -> "Мастер";
-                case LEGEND -> "Легенда";
-            };
-            deny(player, "Требуется ранг: " + requiredRank + ".");
             ModNetworking.sendToPlayer(player, new SyncTraderPacket(traderId, rating,
                     ProjectYCurrency.getRoubles(player)));
             return;
         }
         int balance = ProjectYCurrency.getRoubles(player);
         if (balance < offer.price()) {
-            deny(player, "Не хватает рублей: нужно " + offer.price() + " ₽.");
             return;
         }
         ItemStack stack = offer.createStack();
@@ -85,12 +75,7 @@ public record BuyTraderOfferPacket(String traderId, String offerId) {
         if (!remainder.isEmpty()) {
             player.drop(remainder, false);
         }
-        ProjectYNotifications.purchase(player, stack, offer.price());
         ModNetworking.sendToPlayer(player, new SyncTraderPacket(traderId, rating,
                 ProjectYCurrency.getRoubles(player)));
-    }
-
-    private static void deny(ServerPlayer player, String reason) {
-        ProjectYNotifications.notify(player, reason);
     }
 }

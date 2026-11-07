@@ -6,7 +6,6 @@ import com.example.examplemod.content.WeaponFlashlightContent;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -68,8 +67,6 @@ public final class WeaponFlashlight {
         player.getInventory().setChanged();
         player.inventoryMenu.broadcastChanges();
         if (player.containerMenu != player.inventoryMenu) player.containerMenu.broadcastChanges();
-        player.displayClientMessage(Component.translatable(on ? "message.examplemod.weapon_flashlight.on"
-                : "message.examplemod.weapon_flashlight.off"), true);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, .25F, on ? 1.1F : .8F);
     }
 

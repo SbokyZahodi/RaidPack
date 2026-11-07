@@ -31,6 +31,36 @@ public final class BlowoutOverlay {
         return (float) Mth.lerp(partialTick, previousPulse, pulse);
     }
 
+    /** Pitch, yaw and roll offsets the camera pose receives this frame, in degrees. */
+    public record Shudder(float pitch, float yaw, float roll) {
+        static final Shudder NONE = new Shudder(0.0F, 0.0F, 0.0F);
+
+        public boolean present() {
+            return pitch != 0.0F || yaw != 0.0F || roll != 0.0F;
+        }
+    }
+
+    /**
+     * The exact offsets this handler adds through {@code ComputeCameraAngles}.
+     * The world pose receives them, but Forge stores only yaw/pitch into the
+     * camera and its up/left/look vectors stay pre-shake, so renderers that
+     * rebuild the view from the camera (the stretched blowout sky) must apply
+     * this shudder themselves to move with the eye instead of against it.
+     */
+    public static Shudder shudder(double partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        float amount = (float) Mth.lerp(partialTick, previous, trauma);
+        float shudder = amount * amount + pulse(partialTick) * 0.12F;
+        if (mc.level == null || shudder <= 0.001F) {
+            return Shudder.NONE;
+        }
+        double time = mc.level.getGameTime() + partialTick;
+        return new Shudder(
+                shudder * 6.0F * (float) Math.sin(time * 1.13D),
+                shudder * 5.0F * (float) Math.cos(time * 0.87D),
+                shudder * 7.0F * (float) Math.sin(time * 1.37D + 0.7D));
+    }
+
     private BlowoutOverlay() {
     }
 
@@ -64,18 +94,12 @@ public final class BlowoutOverlay {
 
     @SubscribeEvent
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        float amount = (float) Mth.lerp(event.getPartialTick(), previous, trauma);
-        if (amount + pulse(event.getPartialTick()) <= 0.001F) {
+        Shudder shudder = shudder(event.getPartialTick());
+        if (!shudder.present()) {
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            return;
-        }
-        float shudder = amount * amount + pulse(event.getPartialTick()) * 0.12F;
-        double time = mc.level.getGameTime() + event.getPartialTick();
-        event.setPitch(event.getPitch() + shudder * 6.0F * (float) Math.sin(time * 1.13D));
-        event.setYaw(event.getYaw() + shudder * 5.0F * (float) Math.cos(time * 0.87D));
-        event.setRoll(event.getRoll() + shudder * 7.0F * (float) Math.sin(time * 1.37D + 0.7D));
+        event.setPitch(event.getPitch() + shudder.pitch());
+        event.setYaw(event.getYaw() + shudder.yaw());
+        event.setRoll(event.getRoll() + shudder.roll());
     }
 }

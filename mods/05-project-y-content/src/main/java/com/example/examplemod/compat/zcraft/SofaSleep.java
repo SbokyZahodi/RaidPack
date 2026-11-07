@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -20,6 +21,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 /** Optional ZCraft sofa integration; vanilla owns sleep checks, pose, time and respawn. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class SofaSleep {
+    private static final double CAMERA_CLEARANCE = 0.2;
+
     private SofaSleep() { }
 
     /** Quarter turns from the model's facing to its longitudinal sleeping axis; -1 is not a sofa. */
@@ -29,6 +32,22 @@ public final class SofaSleep {
             case "zcraft_decorations:sha_fa_1" -> 1;
             default -> -1;
         };
+    }
+
+    /**
+     * Extra first-person camera height while sleeping on a sofa. Vanilla already lifts a sleeping
+     * camera 0.3 above the sleeping eye; over this furniture that leaves the camera at 1.34375
+     * above the block base, while the backrest top is 23.5/16 = 1.46875. The player then looks
+     * straight into the backrest cap and reads it as being under the sofa. Raise only the camera
+     * so the body still rests on the seat; the coremod applies this offset after vanilla's one.
+     */
+    public static double cameraLift(Entity entity, boolean detached) {
+        if (detached || !(entity instanceof LivingEntity sleeper) || !sleeper.isSleeping()) return 0.0;
+        BlockPos pos = sleeper.getSleepingPos().orElse(null);
+        if (pos == null) return 0.0;
+        var level = sleeper.level();
+        if (!level.hasChunkAt(pos) || !isSofa(level.getBlockState(pos))) return 0.0;
+        return CAMERA_CLEARANCE;
     }
 
     /** Called by the ZCraft block's injected Forge isBed hook on both logical sides. */

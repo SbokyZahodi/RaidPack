@@ -62,38 +62,6 @@ newmtl energy_label
 Kd 1 1 1
 map_Kd examplemod:models/food/energy_label
 
-newmtl galette
-Kd 1 1 1
-map_Kd examplemod:models/food/galette
-
-newmtl irp_band
-Kd 1 1 1
-map_Kd examplemod:models/food/irp_band
-
-newmtl irp_card
-Kd 1 1 1
-map_Kd examplemod:models/food/irp_card
-
-newmtl irp_end
-Kd 1 1 1
-map_Kd examplemod:models/food/irp_end
-
-newmtl irp_end_b
-Kd 1 1 1
-map_Kd examplemod:models/food/irp_end_b
-
-newmtl irp_label
-Kd 1 1 1
-map_Kd examplemod:models/food/irp_label
-
-newmtl irp_liner
-Kd 1 1 1
-map_Kd examplemod:models/food/irp_liner
-
-newmtl irp_tape
-Kd 1 1 1
-map_Kd examplemod:models/food/irp_tape
-
 newmtl meat
 Kd 1 1 1
 map_Kd examplemod:models/food/meat

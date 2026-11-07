@@ -40,7 +40,7 @@ public final class NpcTradeLoot {
     }
 
     public static Roll roll(SquadRank rank, Faction faction, IntUnaryOperator nextInt) {
-        NpcLootBudget budget = NpcLootBudget.forRank(rank);
+        NpcLootBudget budget = NpcLootBudget.forFaction(rank, faction);
         Pool pool = POOLS.get(faction == null ? Faction.NONE : faction);
         int target = budget.tradeMin() + nextInt.applyAsInt(budget.tradeMax() - budget.tradeMin() + 1);
         int sum = pool.nearestReachable(target, budget.tradeMin(), budget.tradeMax(), nextInt);

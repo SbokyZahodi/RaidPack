@@ -9,24 +9,24 @@ public final class MedicalBalance {
     public static final float MEDKIT_HEAL_FRACTION = 0.70F;
     public static final int MEDKIT_HEAL_TICKS = 20 * 20;
     public static final int MEDKIT_USE_TICKS = 52;
-    /** Field medkit flushes this much accumulated radiation per use. */
-    public static final int MEDKIT_RADIATION_CURE = 80;
+    /** Individual medkit eases radiation slowly while its 20 s course runs. */
+    public static final int MEDKIT_RADIATION_CURE_PER_SECOND = 2;
 
-    /** Army medkit: stronger treatment with the same case/tablet choreography. */
+    /** Army medkit: stronger treatment with the same case/tablet choreography, no radiation relief. */
     public static final float ARMY_MEDKIT_HEAL_FRACTION = 1.0F;
     public static final int ARMY_MEDKIT_HEAL_TICKS = 20 * 20;
     public static final int ARMY_MEDKIT_CAFFEINE_TICKS = 30 * 20;
     public static final int ARMY_MEDKIT_USE_TICKS = MEDKIT_USE_TICKS;
-    public static final int ARMY_MEDKIT_RADIATION_CURE = 140;
 
     /** Scientific medkit: strongest treatment with the same case/tablet choreography. */
     public static final float SCI_MEDKIT_HEAL_FRACTION = 1.0F;
     public static final int SCI_MEDKIT_HEAL_TICKS = 40 * 20;
     /** Every second pass eases bio, radiation and psi by this much, never thermal. */
     public static final int SCI_MEDKIT_CURE_PER_SECOND = 5;
-    /** Server ticks between the passive detox pulses. */
-    public static final int SCI_MEDKIT_CURE_PERIOD_TICKS = 20;
     public static final int SCI_MEDKIT_USE_TICKS = MEDKIT_USE_TICKS;
+
+    /** Server ticks between the passive detox pulses of a treatment course. */
+    public static final int TREATMENT_CURE_PERIOD_TICKS = 20;
 
     /**
      * Med cocktail: fast stimulator injection (1.25 seconds channel). The
@@ -44,6 +44,19 @@ public final class MedicalBalance {
             case 2 -> ARMY_MEDKIT_HEAL_FRACTION / ARMY_MEDKIT_HEAL_TICKS;
             case 3 -> SCI_MEDKIT_HEAL_FRACTION / SCI_MEDKIT_HEAL_TICKS;
             default -> MEDKIT_HEAL_FRACTION / MEDKIT_HEAL_TICKS;
+        };
+    }
+
+    /**
+     * Radiation units removed per second by a treatment course. The
+     * individual kit clears a thin trickle, the scientific kit a strong one;
+     * the army kit and the med cocktail clear none at all.
+     */
+    public static int treatmentRadiationPerSecond(int mode) {
+        return switch (mode) {
+            case 0 -> MEDKIT_RADIATION_CURE_PER_SECOND;
+            case 3 -> SCI_MEDKIT_CURE_PER_SECOND;
+            default -> 0;
         };
     }
 

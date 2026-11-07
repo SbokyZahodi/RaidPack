@@ -1,9 +1,6 @@
 package com.example.examplemod.medical;
 
 import com.example.examplemod.ExampleMod;
-import com.example.examplemod.extraction.AgropromRaid;
-import com.example.examplemod.infection.InfectionType;
-import com.example.examplemod.infection.PlayerInfections;
 import com.example.examplemod.item.CooldownConsumable;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -37,7 +34,6 @@ import net.minecraft.world.level.Level;
 public class MedicalItem extends Item implements CooldownConsumable {
     private final float healAmount;
     private final int useTicks;
-    private final int radiationCure;
     private final SoundEvent startSound;
     private final SoundEvent useTickSound;
     private final SoundEvent endSound;
@@ -48,21 +44,20 @@ public class MedicalItem extends Item implements CooldownConsumable {
     /** Treatment mode: 0 = individual, 1 = cocktail, 2 = army, 3 = scientific. */
     private final int regenAmplifier;
 
-    public MedicalItem(float healAmount, int useTicks, int radiationCure,
+    public MedicalItem(float healAmount, int useTicks,
                        SoundEvent startSound, SoundEvent useTickSound, SoundEvent endSound,
                        String statusKey, String animationKey, Rarity rarity) {
-        this(healAmount, useTicks, radiationCure, startSound, useTickSound, endSound,
+        this(healAmount, useTicks, startSound, useTickSound, endSound,
                 statusKey, animationKey, rarity, 0, 0);
     }
 
-    public MedicalItem(float healAmount, int useTicks, int radiationCure,
+    public MedicalItem(float healAmount, int useTicks,
                        SoundEvent startSound, SoundEvent useTickSound, SoundEvent endSound,
                        String statusKey, String animationKey, Rarity rarity,
                        int regenTicks, int regenAmplifier) {
         super(new Item.Properties().stacksTo(MedicalBalance.STACK_SIZE).rarity(rarity));
         this.healAmount = healAmount;
         this.useTicks = useTicks;
-        this.radiationCure = radiationCure;
         this.startSound = startSound;
         this.useTickSound = useTickSound;
         this.endSound = endSound;
@@ -80,11 +75,6 @@ public class MedicalItem extends Item implements CooldownConsumable {
     /** Instant heal in health points; 0 for items that grant a treatment course. */
     public float healAmount() {
         return healAmount;
-    }
-
-    /** Accumulated radiation cleared on a successful use. */
-    public int radiationCure() {
-        return radiationCure;
     }
 
     /** Duration of the post-injection regeneration pulse, 0 = instant heal. */
@@ -192,12 +182,6 @@ public class MedicalItem extends Item implements CooldownConsumable {
                 // consumes the item so the cost stays predictable.
                 serverPlayer.heal(healAmount);
             }
-            if (radiationCure > 0) {
-                PlayerInfections.reduce(serverPlayer, InfectionType.RADIATION, radiationCure);
-                // Raid ticks re-sync the HUD every second, but at base no
-                // tick runs, so push the fresh values immediately.
-                AgropromRaid.refreshHud(serverPlayer);
-            }
             if (endSound != null) {
                 level.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                         endSound, serverPlayer.getSoundSource(), 0.6F, 1.0F);
@@ -212,10 +196,10 @@ public class MedicalItem extends Item implements CooldownConsumable {
     /**
      * Field medkit: open the case, take one tablet, raise it to the mouth
      * and swallow, then close and lower the case. Foley follows those phases.
+     * The treatment course also eases radiation slowly.
      */
     public static MedicalItem medkit() {
         return new MedicalItem(0.0F, MedicalBalance.MEDKIT_USE_TICKS,
-                MedicalBalance.MEDKIT_RADIATION_CURE,
                 null, null, null,
                 "hud.examplemod.medical.medkit", "medkit", Rarity.UNCOMMON,
                 MedicalBalance.MEDKIT_HEAL_TICKS, 0);
@@ -224,11 +208,11 @@ public class MedicalItem extends Item implements CooldownConsumable {
     /**
      * Army medkit: blue molded AI clamshell case. Same
      * application animation as the individual medkit, followed by a faster
-     * treatment course and thirty seconds of caffeine.
+     * treatment course and thirty seconds of caffeine. It does not clear
+     * radiation at all.
      */
     public static MedicalItem armyMedkit() {
         return new MedicalItem(0.0F, MedicalBalance.ARMY_MEDKIT_USE_TICKS,
-                MedicalBalance.ARMY_MEDKIT_RADIATION_CURE,
                 null, null, null,
                 "hud.examplemod.medical.army_medkit", "medkit", Rarity.RARE,
                 MedicalBalance.ARMY_MEDKIT_HEAL_TICKS, 2);
@@ -241,7 +225,6 @@ public class MedicalItem extends Item implements CooldownConsumable {
      */
     public static MedicalItem sciMedkit() {
         return new MedicalItem(0.0F, MedicalBalance.SCI_MEDKIT_USE_TICKS,
-                0,
                 null, null, null,
                 "hud.examplemod.medical.sci_medkit", "medkit", Rarity.EPIC,
                 MedicalBalance.SCI_MEDKIT_HEAL_TICKS, 3);
@@ -255,7 +238,6 @@ public class MedicalItem extends Item implements CooldownConsumable {
      */
     public static MedicalItem medCocktail() {
         return new MedicalItem(0.0F, MedicalBalance.MED_COCKTAIL_USE_TICKS,
-                0,
                 null, null, null,
                 "hud.examplemod.medical.med_cocktail", "medcocktail", Rarity.UNCOMMON,
                 MedicalBalance.MED_COCKTAIL_REGEN_TICKS,

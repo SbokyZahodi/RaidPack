@@ -1,5 +1,6 @@
 package com.example.examplemod.network;
 
+import com.example.examplemod.pda.RatingProgression;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -7,16 +8,21 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Server-side entry point for the core field-notification stack.
  *
- * <p>Gameplay code must use this helper instead of
- * {@code player.sendSystemMessage(...)} so raid, quest and editor feedback
- * is rendered as a transient HUD card (see {@code TaskNotificationClient} /
+ * <p>Gameplay code uses this helper instead of
+ * {@code player.sendSystemMessage(...)} so asynchronous raid, quest and world
+ * events are rendered as a transient HUD card (see {@code TaskNotificationClient} /
  * {@code StalkerHud}) rather than a chat line. Command responses
- * ({@code sendSuccess} / {@code sendFailure}) intentionally stay in chat:
- * they answer a Brigadier command instead of signalling a live world
- * event.</p>
+ * ({@code sendSuccess} / {@code sendFailure}) and editor tool feedback stay in
+ * chat or the editor's status: they answer an open screen instead of signalling
+ * a live world event.</p>
+ *
+ * <p>Before adding a call, check
+ * {@code _dev/docs/architecture/notification-guidelines.md}: a HUD card is
+ * reserved for an asynchronous event with a consequence, not for confirming
+ * a visible action or answering an open screen.</p>
  */
 public final class ProjectYNotifications {
-    private static final int MAX_TEXT_LENGTH = 256;
+    private static final int MAX_TEXT_LENGTH = 4096;
 
     private ProjectYNotifications() {
     }
@@ -48,12 +54,6 @@ public final class ProjectYNotifications {
                 bounded(text), bounded(sender), ItemStack.EMPTY, 0));
     }
 
-    public static void purchase(ServerPlayer player, ItemStack item, int price) {
-        if (player == null || item == null || item.isEmpty() || price < 0) return;
-        ModNetworking.sendToPlayer(player, new ShowNotificationPacket(ShowNotificationPacket.Kind.PURCHASE,
-                "", "", item.copy(), price));
-    }
-
     private static String bounded(String text) {
         String trimmed = text.trim();
         return trimmed.length() > MAX_TEXT_LENGTH ? trimmed.substring(0, MAX_TEXT_LENGTH) : trimmed;
@@ -73,6 +73,14 @@ public final class ProjectYNotifications {
     public static void cashConverted(ServerPlayer player, int amount) {
         if (player != null && amount > 0) {
             ModNetworking.sendToPlayer(player, new ShowCashConvertedPacket(amount));
+        }
+    }
+
+    /** Server-confirmed rank crossing; the client localizes rank and multiplier. */
+    public static void rankChanged(ServerPlayer player, RatingProgression.Rank rank,
+                                   int rating, boolean promoted) {
+        if (player != null && rank != null) {
+            ModNetworking.sendToPlayer(player, new ShowRankChangedPacket(rank, rating, promoted));
         }
     }
 

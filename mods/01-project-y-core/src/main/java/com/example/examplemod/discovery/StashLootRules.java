@@ -8,6 +8,8 @@ public final class StashLootRules {
     public static final int MAX_STASHES = 4;
     public static final double GUN_CHANCE = 0.25D;
     public static final double ARMOR_CHANCE = 0.20D;
+    /** One can, independent of ordinary food rolls, in quest/discovery caches. */
+    public static final double SYNTHETIC_CHANCE = 0.02D;
     /** Replaces an already successful gun reward, never adds an extra weapon roll. */
     public static final double UNIQUE_GUN_CHANCE = 0.10D;
     /** Independent roll for every attachment slot a stash or jackpot weapon supports. */
@@ -23,7 +25,14 @@ public final class StashLootRules {
         return result;
     }
 
-    /** 80% local gear, 18% one rank above, 2% two ranks above. */
+    /** Level-one caches have a hard location ceiling; higher levels retain bonus ranks. */
+    public static Rank gearRank(QuestLocation location, double roll) {
+        Rank local = locationRank(location);
+        Rank rolled = gearRank(local, roll);
+        return location.level() == 1 ? local : rolled;
+    }
+
+    /** 80% local gear, 18% one rank above, 2% two ranks above, before location limits. */
     public static Rank gearRank(Rank localRank, double roll) {
         if (!Double.isFinite(roll) || roll < 0 || roll >= 1) {
             throw new IllegalArgumentException("Loot roll must be in [0, 1)");

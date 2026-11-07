@@ -1,6 +1,7 @@
 package com.example.examplemod.ai.compat.tacznpcs;
 
 import com.example.examplemod.ai.SquadRank;
+import com.example.examplemod.ai.FactionTraits;
 import com.example.examplemod.ai.NpcSupplies;
 import com.example.examplemod.ai.NpcScavengeGoal;
 import com.example.examplemod.ai.corpse.*;
@@ -217,6 +218,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         for (EquipmentSlot equipmentSlot : EquipmentSlot.values()) {
             npc.setDropChance(equipmentSlot, 0.0F);
         }
+        applyFactionMovement(npc, faction);
         configureMovement(npc);
         npc.addTag(TAG);
         CompoundTag data = npc.getPersistentData();
@@ -363,6 +365,7 @@ public final class TaczSimulationAdapter implements NpcAdapter {
                 && mob.position().distanceToSqr(path.getEndNode().asVec3()) > 9) return;
         long hash = mob.getUUID().getLeastSignificantBits();
         double pace = mob instanceof AutoGunOperator ? .77 + Math.floorMod(hash, 5L) * .035 : .85;
+        pace = FactionTraits.walkingPace(FactionMembership.of(mob), pace);
         boolean found = walkTo(mob, dest, pace, stalled);
         if (found) state.planned = dest;
         nextMove.put(entity, now + (found ? 6 : 10));
@@ -408,12 +411,30 @@ public final class TaczSimulationAdapter implements NpcAdapter {
                 .forEach(mob.goalSelector::removeGoal);
         NpcCombatGoals.install(operator);
         com.example.examplemod.ai.ambient.NpcAmbient.install(mob);
-        if (mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof NpcScavengeGoal))
+        Faction faction = FactionMembership.of(mob);
+        if (FactionTraits.scavenges(faction)
+                && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof NpcScavengeGoal))
             mob.goalSelector.addGoal(3, new NpcScavengeGoal(mob));
         boolean hasCover = mob.goalSelector.getAvailableGoals().stream()
                 .anyMatch(goal -> goal.getGoal() instanceof CoverMoveGoal);
-        if (!hasCover) {
+        if (FactionTraits.takesCover(faction) && !hasCover) {
             mob.goalSelector.addGoal(2, new CoverMoveGoal(mob));
+        }
+    }
+
+    /**
+     * Rank-rolled speed and perception, adjusted by faction. Applied once at creation;
+     * the attributes persist with the entity across chunk reloads and virtualization.
+     */
+    public static void applyFactionMovement(Mob mob, Faction faction) {
+        double speed = FactionTraits.movementSpeedMultiplier(faction);
+        var speedAttribute = mob.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speedAttribute != null && speed < 1.0D) {
+            speedAttribute.setBaseValue(speedAttribute.getBaseValue() * speed);
+        }
+        var followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
+        if (followRange != null) {
+            followRange.setBaseValue(FactionTraits.followRange(faction, followRange.getBaseValue()));
         }
     }
     private boolean walkTo(Mob mob, Vec3 destination, double speed, boolean stalled) {
@@ -473,6 +494,8 @@ public final class TaczSimulationAdapter implements NpcAdapter {
             case VETERAN -> 1.2F;
             case MASTER -> 1.4F;
         };
+        // The infected spray rounds instead of aiming; the virtual fight uses the same penalty.
+        power *= (float) FactionTraits.damageMultiplier(faction);
         return new MemberSeed(npc.getMaxHealth(), power, 1 + npc.getArmorValue() * .06F, state.toString());
     }
     @Override public LootTransfer loot(String recipient, String body) { return NpcSupplies.transfer(recipient, body); }
@@ -582,6 +605,8 @@ public final class TaczSimulationAdapter implements NpcAdapter {
             case STALKER -> "Сталкер";
             case BANDIT -> "Бандит";
             case MILITARY -> "Военный";
+            case MERCENARY -> "Наёмник";
+            case ZOMBIFIED -> "Зомбированный";
             default -> "Неизвестный";
         };
     }

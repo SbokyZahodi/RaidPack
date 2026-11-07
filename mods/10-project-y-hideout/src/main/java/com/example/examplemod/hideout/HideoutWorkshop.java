@@ -5,7 +5,6 @@ import com.example.examplemod.content.ModificationKitContent;
 import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYArmorSync;
 import com.example.examplemod.inventory.ProjectYBackpackInventory;
-import com.example.examplemod.network.ProjectYNotifications;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
@@ -63,8 +62,6 @@ public final class HideoutWorkshop {
         if (slot == WORN) { worn.setItem(0, result); ProjectYArmorSync.syncPlayer(player); }
         else inventory.setItem(slot, result);
         inventory.setChanged(); player.inventoryMenu.broadcastChanges();
-        ProjectYNotifications.notify(player, "Вскрыт набор: " + ArmorModifications.title(rolled)
-                + " — " + ArmorModifications.description(rolled));
         return "";
     }
 }

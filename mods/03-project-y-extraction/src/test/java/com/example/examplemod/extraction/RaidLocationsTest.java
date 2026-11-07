@@ -20,6 +20,10 @@ public final class RaidLocationsTest {
         check(RaidLocations.saved("").equals(RaidLocations.AGROPROM), "old saves retain Agroprom");
         check(RaidLocations.saved("agroprom_demo").equals(RaidLocations.AGROPROM), "legacy raid type retained");
         check(RaidLocations.saved("svalka").equals(RaidLocations.SVALKA), "Svalka survives saving");
+        check(RaidLocations.saved("kishka").equals(RaidLocations.KISHKA), "Kishka survives saving");
+        check(RaidLocations.saved("cordon").equals(RaidLocations.CORDON), "Cordon survives saving");
+        check(RaidLocations.CORDON.entries().size() == 3 && RaidLocations.CORDON.exits().size() == 2,
+                "Cordon offers three deployment approaches and two extractions");
         check(RaidLocations.find("unknown").isEmpty(), "unknown client destination rejected");
         Map<String, JsonObject> objects = new HashMap<>();
         for (JsonElement element : JsonParser.parseString(Files.readString(Path.of(args[0]))).getAsJsonObject()
@@ -44,7 +48,7 @@ public final class RaidLocationsTest {
                 JsonObject exit = Objects.requireNonNull(objects.get(location.exitRegion(direction)));
                 check(exit.get("type").getAsString().equals("extraction"), "valid extraction region");
                 check(objects.containsKey(location.exitRegion(direction) + "_marker"), "exit marker exists");
-                if (!location.equals(RaidLocations.SVALKA)) continue;
+                if (location.equals(RaidLocations.AGROPROM)) continue;
                 for (String x : List.of("min", "max")) for (String z : List.of("min", "max")) {
                     JsonObject corner = new JsonObject();
                     corner.add("x", exit.getAsJsonObject(x).get("x"));
@@ -67,10 +71,41 @@ public final class RaidLocationsTest {
         int total = 0;
         for (JsonElement element : profile.getAsJsonArray("groups")) {
             JsonObject group = element.getAsJsonObject();
-            total += group.get("size").getAsInt();
+            int size = group.has("size") ? group.get("size").getAsInt()
+                    : group.get("sizeMax").getAsInt();
+            total += size;
             check(group.get("behavior").getAsString().equals("project_y:roam"), "supported population behavior");
         }
         check(total <= profile.get("maxActive").getAsInt(), "whole finite population fits active budget");
+        JsonObject cordon = objects.get(RaidLocations.CORDON.boundaryId());
+        JsonObject cordonProfile = JsonParser.parseString(Files.readString(Path.of(args[3]))).getAsJsonObject();
+        check(Files.readString(Path.of(args[3])).equals(Files.readString(Path.of(args[4]))),
+                "Cordon authored and bundled populations match");
+        Set<String> cordonPois = new HashSet<>();
+        for (JsonElement value : cordonProfile.getAsJsonArray("pois")) {
+            String id = value.getAsString();
+            cordonPois.add(id);
+            check(id.startsWith("cordon_poi_") && inside(cordon, objects.get(id).getAsJsonObject("position")),
+                    "Cordon population stays on its own territory");
+        }
+        int cordonTotal = 0;
+        for (JsonElement value : cordonProfile.getAsJsonArray("groups")) {
+            JsonObject group = value.getAsJsonObject();
+            cordonTotal += group.get("size").getAsInt();
+            for (JsonElement poi : group.getAsJsonArray("pois")) {
+                check(cordonPois.contains(poi.getAsString()), "Cordon group references a local patrol point");
+            }
+        }
+        check(cordonTotal <= cordonProfile.get("maxActive").getAsInt(), "Cordon population fits active budget");
+        for (var other : RaidLocations.ALL) {
+            if (other.equals(RaidLocations.CORDON)) continue;
+            JsonObject otherBoundary = objects.get(other.boundaryId());
+            for (JsonElement point : cordon.getAsJsonArray("points")) {
+                check(!inside(otherBoundary, point.getAsJsonObject()), "Cordon does not enter another raid");
+            }
+        }
+        check(com.example.examplemod.pda.QuestLocation.fromId("cordon")
+                == com.example.examplemod.pda.QuestLocation.CORDON, "Cordon loot resolves its own destination");
         System.out.println("RaidLocationsTest: " + checks + " checks passed");
     }
 

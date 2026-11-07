@@ -77,6 +77,10 @@ public final class TradeLootContentTest {
                 "bandit signatures");
         check(TradeLootContent.factionIds(Faction.STALKER).equals(java.util.Set.of("pocket_dosimeter")),
                 "stalker reuses the existing dosimeter");
+        check(TradeLootContent.factionIds(Faction.MERCENARY).isEmpty(),
+                "mercenaries carry generic valuables without a signature trinket");
+        check(TradeLootContent.factionIds(Faction.ZOMBIFIED).isEmpty(),
+                "the infected carry no signature loot");
         for (Faction faction : Faction.values()) {
             check(poolTicketResolves(TradeLootContent.factionIds(faction)), "faction tickets stay in their pool");
             for (Faction other : Faction.values()) {

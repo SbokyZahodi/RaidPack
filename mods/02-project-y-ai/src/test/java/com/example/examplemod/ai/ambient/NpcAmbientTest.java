@@ -44,6 +44,12 @@ public final class NpcAmbientTest {
         float[] walkA = NpcPose.sample(NpcActivity.RELAXED, 0, 0, 1, .8F).angles();
         float[] walkB = NpcPose.sample(NpcActivity.RELAXED, 1, 0, 1, .8F).angles();
         check(walkA[6] != walkB[6] && walkA[12] != walkB[12], "individual arm swing and stride");
+        float[] shamble = NpcPose.sample(NpcActivity.SHAMBLE, 0, 0, 1, .8F).angles();
+        check(shamble[0] > .15F, "the infected lean forward");
+        check(shamble[6] != walkA[6] && shamble[12] != walkA[12],
+                "the shambling gait differs from a normal march");
+        check(NpcActivity.SHAMBLE.stowed() && !NpcActivity.SHAMBLE.seated(),
+                "the infected drag their weapon instead of holding it ready");
         for (NpcActivity activity : new NpcActivity[]{NpcActivity.STRETCH, NpcActivity.CHECK_GEAR,
                 NpcActivity.TALK, NpcActivity.WARM_HANDS, NpcActivity.LIGHT_FIRE, NpcActivity.SEARCH}) {
             check(!java.util.Arrays.equals(NpcPose.sample(activity, 5, 0, 0, 0).angles(),

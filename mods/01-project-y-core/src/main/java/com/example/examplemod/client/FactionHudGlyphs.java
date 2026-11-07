@@ -10,8 +10,12 @@ final class FactionHudGlyphs {
     private FactionHudGlyphs() {}
 
     static void draw(ExtendedGuiGraphics ui, Faction faction, float x, float y) {
-        draw(ui, faction, x, y,
-                faction == Faction.STALKER ? 0xFF79C9BB : FieldHudArt.AMBER);
+        draw(ui, faction, x, y, switch (faction) {
+            case STALKER -> 0xFF79C9BB;
+            case MERCENARY -> 0xFF9CC7E8;
+            case ZOMBIFIED -> 0xFF9BC27A;
+            default -> FieldHudArt.AMBER;
+        });
     }
 
     /** Inventory uses one amber palette while the field HUD keeps its faction colors. */
@@ -23,6 +27,10 @@ final class FactionHudGlyphs {
         try {
             if (faction == Faction.BANDIT) {
                 skull(ui, color);
+            } else if (faction == Faction.MERCENARY) {
+                mercenary(ui, color);
+            } else if (faction == Faction.ZOMBIFIED) {
+                shambler(ui, color);
             } else {
                 emblem(ui, faction, 2.8F, OUTLINE);
                 emblem(ui, faction, 1.2F, color);
@@ -80,5 +88,43 @@ final class FactionHudGlyphs {
         ui.fillCircle(8, 9.5F, 0.9F);
         FieldHudArt.line(ui, 6.5F, 12, 6.5F, 14.5F, 1, OUTLINE);
         FieldHudArt.line(ui, 9.5F, 12, 9.5F, 14.5F, 1, OUTLINE);
+    }
+
+    /** Contractor mark: a diamond reticle, distinct from every field faction. */
+    private static void mercenary(ExtendedGuiGraphics ui, int color) {
+        FieldHudArt.line(ui, 8, 1.4F, 14.6F, 8, 2.2F, OUTLINE);
+        FieldHudArt.line(ui, 14.6F, 8, 8, 14.6F, 2.2F, OUTLINE);
+        FieldHudArt.line(ui, 8, 14.6F, 1.4F, 8, 2.2F, OUTLINE);
+        FieldHudArt.line(ui, 1.4F, 8, 8, 1.4F, 2.2F, OUTLINE);
+        FieldHudArt.line(ui, 8, 2.4F, 13.6F, 8, 1.2F, color);
+        FieldHudArt.line(ui, 13.6F, 8, 8, 13.6F, 1.2F, color);
+        FieldHudArt.line(ui, 8, 13.6F, 2.4F, 8, 1.2F, color);
+        FieldHudArt.line(ui, 2.4F, 8, 8, 2.4F, 1.2F, color);
+        ui.setColor(color);
+        ui.fillCircle(8, 8, 1.8F);
+        FieldHudArt.line(ui, 8, 0.6F, 8, 2.6F, 1.4F, color);
+        FieldHudArt.line(ui, 8, 13.4F, 8, 15.4F, 1.4F, color);
+        FieldHudArt.line(ui, 0.6F, 8, 2.6F, 8, 1.4F, color);
+        FieldHudArt.line(ui, 13.4F, 8, 15.4F, 8, 1.4F, color);
+    }
+
+    /** A leaning walker with outstretched arms: the infected are read at a glance. */
+    private static void shambler(ExtendedGuiGraphics ui, int color) {
+        ui.setColor(OUTLINE);
+        ui.fillCircle(8, 3.6F, 3.1F);
+        ui.setColor(color);
+        ui.fillCircle(8, 3.6F, 2.3F);
+        FieldHudArt.line(ui, 8, 6, 6.2F, 10.6F, 2.6F, OUTLINE);
+        FieldHudArt.line(ui, 6.2F, 10.6F, 3.2F, 14.6F, 2.4F, OUTLINE);
+        FieldHudArt.line(ui, 6.2F, 10.6F, 9.8F, 14.6F, 2.4F, OUTLINE);
+        FieldHudArt.line(ui, 6.8F, 8.2F, 2.2F, 9.8F, 2.2F, OUTLINE);
+        FieldHudArt.line(ui, 7.4F, 8.8F, 12.4F, 10.6F, 2.2F, OUTLINE);
+        ui.setColor(color);
+        ui.fillCircle(8, 3.6F, 1.5F);
+        FieldHudArt.line(ui, 8, 6, 6.2F, 10.6F, 1.5F, color);
+        FieldHudArt.line(ui, 6.2F, 10.6F, 3.2F, 14.6F, 1.3F, color);
+        FieldHudArt.line(ui, 6.2F, 10.6F, 9.8F, 14.6F, 1.3F, color);
+        FieldHudArt.line(ui, 6.8F, 8.2F, 2.2F, 9.8F, 1.1F, color);
+        FieldHudArt.line(ui, 7.4F, 8.8F, 12.4F, 10.6F, 1.1F, color);
     }
 }

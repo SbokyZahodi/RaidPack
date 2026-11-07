@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 /** Oral stimulant using the shared medical channel and consumption rules. */
 public final class CaffeineTabletsItem extends MedicalItem {
     public CaffeineTabletsItem() {
-        super(0.0F, MedicalBalance.CAFFEINE_USE_TICKS, 0,
+        super(0.0F, MedicalBalance.CAFFEINE_USE_TICKS,
                 null, null, null,
                 "hud.examplemod.medical.caffeine_tablets", "tablets", Rarity.UNCOMMON);
     }

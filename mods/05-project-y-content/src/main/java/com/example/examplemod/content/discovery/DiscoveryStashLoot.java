@@ -3,6 +3,7 @@ package com.example.examplemod.content.discovery;
 import com.example.examplemod.compat.tacz.StashWeaponAttachments;
 import com.example.examplemod.compat.tacz.UniqueWeapons;
 import com.example.examplemod.content.TradeLootContent;
+import com.example.examplemod.content.food.SyntheticDrinkContent;
 import com.example.examplemod.discovery.StashLootRules;
 import com.example.examplemod.medical.MedicalContent;
 import com.example.examplemod.pda.QuestLocation;
@@ -31,7 +32,7 @@ public final class DiscoveryStashLoot {
     /** Stash reward of a discovery clue: tagged so an invalidated clue can take it out again. */
     public static boolean add(ItemStackHandler contents, RandomSource random, String session,
                               QuestLocation location) {
-        return fillRewards(contents, random, location, session);
+        return fillRewards(contents, random, location, session, true);
     }
 
     /**
@@ -40,32 +41,66 @@ public final class DiscoveryStashLoot {
      * discovery cache is invalidated.
      */
     public static boolean addJackpot(ItemStackHandler contents, RandomSource random) {
-        return fillRewards(contents, random, JACKPOT_LOCATION, null);
+        return fillRewards(contents, random, JACKPOT_LOCATION, null, false);
+    }
+
+    /** Radio rewards are permanent, but have the same guaranteed gear as a PDA cache. */
+    public static boolean addRadioCache(ItemStackHandler contents, RandomSource random) {
+        return fillRewards(contents, random, JACKPOT_LOCATION, null, true);
     }
 
     private static boolean fillRewards(ItemStackHandler contents, RandomSource random,
-                                       QuestLocation location, String session) {
+                                       QuestLocation location, String session, boolean guaranteedGear) {
+        // Ordinary crate loot is retained. Do not turn a crate with higher-tier
+        // equipment into a T1 stash, even when its bonus would obey the ceiling.
+        if (guaranteedGear && location.level() == 1) {
+            for (int slot = 0; slot < contents.getSlots(); slot++) {
+                ItemStack stack = contents.getStackInSlot(slot);
+                if (stack.isEmpty()) continue;
+                var gun = com.tacz.guns.api.item.IGun.getIGunOrNull(stack);
+                ResourceLocation gunId = gun == null ? null : gun.getGunId(stack);
+                ResourceLocation itemId = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
+                if (existingGearExceedsCeiling(location, gunId == null ? null : gunId.toString(),
+                        itemId == null ? null : itemId.toString())) return false;
+            }
+        }
         int free = 0;
         for (int slot = 0; slot < contents.getSlots(); slot++) {
             if (contents.getStackInSlot(slot).isEmpty()) free++;
         }
-        // Reserve room for every roll before touching the ordinary crate loot.
-        if (free < MAX_REWARD_STACKS) return false;
+        // Keep the existing six-slot budget for ordinary rewards. Only a
+        // successful stimulant roll reserves a seventh slot.
+        boolean synthetic = random.nextDouble() < StashLootRules.SYNTHETIC_CHANCE;
+        if (free < MAX_REWARD_STACKS + (synthetic ? 1 : 0)) return false;
         Rank localRank = StashLootRules.locationRank(location);
-        Rank gearRank = StashLootRules.gearRank(localRank, random.nextDouble());
+        Rank gearRank = StashLootRules.gearRank(location, random.nextDouble());
+        ItemStack gun = guaranteedGear || random.nextDouble() < StashLootRules.GUN_CHANCE
+                ? rollGear(random, gearRank, Category.WEAPONS) : ItemStack.EMPTY;
+        ItemStack armor = guaranteedGear || random.nextDouble() < StashLootRules.ARMOR_CHANCE
+                ? rollGear(random, gearRank, Category.ARMOR) : ItemStack.EMPTY;
+        ItemStack ammunition = rollAmmo(random, localRank, gun);
+        // Fail before touching the crate if installed content cannot supply the promised kit.
+        if (guaranteedGear && (gun.isEmpty() || armor.isEmpty() || ammunition.isEmpty())) return false;
+        StashWeaponAttachments.addRandomAttachments(gun, random);
+        put(contents, gun, session);
+        put(contents, armor, session);
+        put(contents, ammunition, session);
         put(contents, new ItemStack(location.level() > 1
                 ? MedicalContent.ARMY_MEDKIT.get() : MedicalContent.MEDKIT.get()), session);
         put(contents, TradeLootContent.randomValuableLoot(random), session);
         put(contents, TradeLootContent.randomLoot(random), session);
-        ItemStack gun = random.nextDouble() < StashLootRules.GUN_CHANCE
-                ? rollGear(random, gearRank, Category.WEAPONS) : ItemStack.EMPTY;
-        StashWeaponAttachments.addRandomAttachments(gun, random);
-        put(contents, gun, session);
-        put(contents, rollAmmo(random, localRank, gun), session);
-        if (random.nextDouble() < StashLootRules.ARMOR_CHANCE) {
-            put(contents, rollGear(random, gearRank, Category.ARMOR), session);
+        if (synthetic) {
+            put(contents, new ItemStack(SyntheticDrinkContent.SYNTHETIC.get()), session);
         }
         return true;
+    }
+
+    /** Catalog-only check, including gear already present before a crate becomes a stash. */
+    public static boolean existingGearExceedsCeiling(QuestLocation location, String gunId, String itemId) {
+        if (location.level() != 1) return false;
+        return ProjectYTradeCatalog.all().stream().anyMatch(offer -> !location.allows(offer.minRank())
+                && ((offer.gunId() != null && offer.gunId().equals(gunId))
+                || (offer.category() == Category.ARMOR && offer.itemId().equals(itemId))));
     }
 
     /** Prefer the rolled rank, falling back only when its content is unavailable. */

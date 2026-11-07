@@ -374,8 +374,16 @@ public final class SimulationRuntimeTest {
         rejects(() -> new GroupSpec("bad", "x", "project_y:roam", 0.1, 40, ORIGIN,
                 List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
                         new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
-                        new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6)),
-                POIS), "nine slots rejected");
+                        new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6),
+                        new Position(0, 0, 8), new Position(2, 0, 8)),
+                POIS), "eleven slots rejected");
+        GroupSpec ten = new GroupSpec("ten", "x", "project_y:roam", 0.1, 40, ORIGIN,
+                List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                        new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                        new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6),
+                        new Position(0, 0, 8)),
+                POIS);
+        check(ten.slots().size() == 10, "ten slots accepted for an infected horde");
         GroupSpec eight = new GroupSpec("eight", "x", "project_y:roam", 0.1, 40, ORIGIN,
                 List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
                         new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),

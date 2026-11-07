@@ -55,6 +55,13 @@ sourceSets {
     }
 }
 
+tasks.register('factionHubTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.hub.FactionHubTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('factionHubTest') }
+
 tasks.register('attachmentStatsTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -238,6 +245,13 @@ tasks.register('raidEventRulesTest', JavaExec) {
     mainClass = 'com.example.examplemod.ai.events.RaidEventRulesTest'
 }
 tasks.named('check').configure { dependsOn tasks.named('raidEventRulesTest') }
+
+tasks.register('anomalousEventTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.events.AnomalousEventTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('anomalousEventTest') }
 tasks.register('standingSurfaceTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -296,6 +310,12 @@ tasks.register('rankedNpcEquipmentTest', JavaExec) {
     mainClass = 'com.example.examplemod.ai.RankedNpcEquipmentTest'
 }
 tasks.named('check').configure { dependsOn tasks.named('rankedNpcEquipmentTest') }
+tasks.register('factionTraitsTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.FactionTraitsTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('factionTraitsTest') }
 tasks.register('awarenessTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -1216,6 +1236,14 @@ tasks.register('blowoutShaderBlendTest', JavaExec) {
 
 tasks.named('check').configure { dependsOn 'blowoutShaderBlendTest' }
 
+tasks.register('blowoutSkyCurveTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.client.BlowoutSkyCurveTest'
+}
+
+tasks.named('check').configure { dependsOn 'blowoutSkyCurveTest' }
+
 tasks.register('npcNameEncodingTest', JavaExec) {
     dependsOn 'testClasses'
     classpath = sourceSets.test.runtimeClasspath
@@ -1453,7 +1481,9 @@ tasks.register('raidLocationsTest', JavaExec) {
     mainClass = 'com.example.examplemod.extraction.RaidLocationsTest'
     args file('../maps/stalwar-1.20.1/zones/project_y_zones.json').absolutePath,
             file('../maps/stalwar-1.20.1/simulation/raid-life-svalka.json').absolutePath,
-            file('../mods/01-project-y-core/src/main/resources/project_y_raid_life_svalka.json').absolutePath
+            file('../mods/01-project-y-core/src/main/resources/project_y_raid_life_svalka.json').absolutePath,
+            file('../maps/stalwar-1.20.1/simulation/raid-life-cordon.json').absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/project_y_raid_life_cordon.json').absolutePath
 }
 tasks.named('check').configure { dependsOn 'raidLocationsTest' }
 
@@ -1492,3 +1522,18 @@ tasks.register('taczPlayerHitZonesTest', JavaExec) {
     args taczJar.absolutePath, file('../mods/01-project-y-core/src/main/resources/coremods/tacz_player_hit_zones.js').absolutePath
 }
 tasks.named('check').configure { dependsOn 'playerHitZoneTest', 'taczPlayerHitZonesTest' }
+
+// Notification history is checked offline; no Minecraft client is launched.
+tasks.register('notificationJournalTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.client.NotificationJournalTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('notificationJournalTest') }
+
+tasks.register('notificationTimelineTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.client.NotificationTimelineTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('notificationTimelineTest') }

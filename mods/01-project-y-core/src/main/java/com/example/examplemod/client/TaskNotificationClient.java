@@ -2,6 +2,7 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.pda.RaidSummary;
+import com.example.examplemod.pda.RatingProgression;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -13,27 +14,19 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
-/**
- * Client-only stack for short field notifications sent by the authoritative
- * server. The stack is intentionally transient: notifications are feedback
- * for a live event, not persistent quest state.
- *
- * <p>Every shown notification is also appended to a session-long history
- * journal ({@link #history()}) which the PDA "History" tab renders as a
- * read-only log. The journal lives until the player leaves the world.</p>
- */
+/** Client presentation queue and persistent, per-world notification archive for the PDA. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class TaskNotificationClient {
-    public static final int DISPLAY_TICKS = 140;
+    public static final int DISPLAY_TICKS = 240;
     public static final int FADE_TICKS = 10;
 
-    private static final int MAX_NOTIFICATIONS = 4;
+    static final int MUTANT_PART_TICKS = 100;
+    private static final java.util.Map<String, Long> RECENT = new java.util.LinkedHashMap<>();
     /** Newest entries sit at the end of the log; the cap trims the oldest. */
-    private static final int MAX_HISTORY = 50;
-    private static final List<ActiveNotification> NOTIFICATIONS = new ArrayList<>();
+    private static final int MAX_HISTORY = 500;
+    private static final NotificationTimeline<Notification> NOTIFICATIONS = new NotificationTimeline<>();
     private static final List<HistoryEntry> HISTORY = new ArrayList<>();
     private static int unreadCount;
     private static long nextSoundAtMillis;
@@ -106,16 +99,7 @@ public final class TaskNotificationClient {
         } catch (IllegalArgumentException ex) {
             kind = Kind.MESSAGE;
         }
-        if (kind == Kind.PURCHASE) {
-            if (item == null || item.isEmpty()) return;
-            ItemStack snapshot = item.copy();
-            Component title = Component.translatable("pda.examplemod.notification.purchase", snapshot.getHoverName());
-            Component price = Component.translatable("pda.examplemod.notification.money_token",
-                    NotificationPresentation.signedNumber(-(long) amount));
-            enqueue(new Notification(kind, Component.translatable("pda.examplemod.notification.purchase_label"),
-                    title, price, null, null, new ReceivedItem(snapshot, Component.empty())));
-            return;
-        }
+        if (kind == Kind.PURCHASE) return;
         if (text == null || text.isBlank()) return;
         if (kind == Kind.STASH && item != null && !item.isEmpty()) {
             enqueue(new Notification(kind, Component.translatable("pda.examplemod.notification.message"),
@@ -139,6 +123,22 @@ public final class TaskNotificationClient {
                 Component.translatable("pda.examplemod.notification.cash_converted"),
                 Component.translatable("pda.examplemod.notification.money_token",
                         NotificationPresentation.signedNumber(amount)), Component.empty()));
+    }
+
+    /** A rank crossing names the new rank, the exact rating and its payout multiplier. */
+    public static void showRankChanged(RatingProgression.Rank rank, int rating, boolean promoted) {
+        if (rank == null) {
+            return;
+        }
+        Component label = Component.translatable(promoted
+                ? "pda.examplemod.notification.rank_up"
+                : "pda.examplemod.notification.rank_down");
+        Component rankName = Component.translatable(rank.titleKey());
+        Component context = Component.translatable("pda.examplemod.notification.rank_context",
+                NotificationPresentation.groupedNumber(rating),
+                NotificationPresentation.shortDecimal(rank.moneyMultiplier()));
+        enqueue(new Notification(promoted ? Kind.RANK_UP : Kind.RANK_DOWN,
+                label, rankName, context));
     }
 
     public static void showReceivedItem(ItemStack stack, Component detail) {
@@ -182,12 +182,20 @@ public final class TaskNotificationClient {
     }
 
     private static void enqueue(Notification notification) {
-        if (NOTIFICATIONS.size() >= MAX_NOTIFICATIONS) {
-            // Keep the newest feedback visible when a burst is larger than the
-            // available stack instead of allowing an unbounded HUD overlay.
-            NOTIFICATIONS.remove(0);
+        long now = net.minecraft.Util.getMillis();
+        RECENT.entrySet().removeIf(entry -> now - entry.getValue() >= 30_000L);
+        String key = notification.kind() + ":" + Component.Serializer.toJson(notification.completedLabel())
+                + ":" + Component.Serializer.toJson(notification.title())
+                + ":" + Component.Serializer.toJson(notification.rewardLabel())
+                + (notification.receivedItem() == null ? "" : notification.receivedItem().stack()
+                        .save(new net.minecraft.nbt.CompoundTag()).toString());
+        // Separate item receipts are real events even when their payloads match.
+        if (notification.kind() != Kind.ITEM) {
+            if (RECENT.containsKey(key)) return;
+            if (RECENT.size() >= 512) RECENT.remove(RECENT.keySet().iterator().next());
+            RECENT.put(key, now);
         }
-        NOTIFICATIONS.add(new ActiveNotification(notification, DISPLAY_TICKS));
+        NOTIFICATIONS.add(notification, notification.kind() == Kind.WARNING);
         recordHistory(notification);
         playNotificationSound(notification);
     }
@@ -197,7 +205,8 @@ public final class TaskNotificationClient {
         if (HISTORY.size() > MAX_HISTORY) {
             HISTORY.remove(0);
         }
-        unreadCount++;
+        unreadCount = Math.min(HISTORY.size(), unreadCount + 1);
+        NotificationJournal.save(HISTORY, unreadCount);
     }
 
     /** A quiet UI cue keeps the notification noticeable without competing with the field audio. */
@@ -209,23 +218,22 @@ public final class TaskNotificationClient {
         nextSoundAtMillis = now + 500L;
         Minecraft minecraft = Minecraft.getInstance();
         var sound = notification.kind() == Kind.ITEM ? ExampleMod.NOTIFICATION_ITEM
-                : notification.kind() == Kind.TASK || (notification.raidSummary() != null
+                : notification.kind() == Kind.TASK || notification.kind() == Kind.RANK_UP
+                || (notification.raidSummary() != null
                 && notification.raidSummary().outcome() == RaidSummary.Outcome.EXTRACTED)
                 ? ExampleMod.NOTIFICATION_COMPLETE : ExampleMod.NOTIFICATION_PING;
+        // A demotion keeps the same cue but drops the pitch so it reads as a warning.
+        float pitch = notification.kind() == Kind.RANK_DOWN ? 0.8F : 1.0F;
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
-                sound.get(), 1.0F, notification.kind() == Kind.ITEM ? 0.28F : 0.34F));
+                sound.get(), pitch, notification.kind() == Kind.ITEM ? 0.28F : 0.34F));
     }
 
-    /** Returns the current stack from oldest (top) to newest (bottom). */
-    public static List<DisplayedNotification> notifications() {
-        List<DisplayedNotification> result = new ArrayList<>(NOTIFICATIONS.size());
-        for (ActiveNotification entry : NOTIFICATIONS) {
-            result.add(new DisplayedNotification(entry.notification(), entry.remainingTicks()));
-        }
-        return List.copyOf(result);
+    /** Newest first, with warnings prioritised; each drawn card consumes its own reading time. */
+    public static List<Notification> notifications() {
+        return NOTIFICATIONS.entries();
     }
 
-    /** Newest-first snapshot of the session notification log for the PDA. */
+    /** Newest-first snapshot of the persistent notification log for the PDA. */
     public static List<HistoryEntry> history() {
         List<HistoryEntry> result = new ArrayList<>(HISTORY.size());
         for (int index = HISTORY.size() - 1; index >= 0; index--) {
@@ -242,16 +250,19 @@ public final class TaskNotificationClient {
     /** Clears the unread badge once the PDA history tab has been viewed. */
     public static void markHistoryRead() {
         unreadCount = 0;
+        NotificationJournal.save(HISTORY, unreadCount);
     }
 
-    /** Wipes the session notification journal (PDA "clear" button). */
+    /** Wipes the notification journal (PDA "clear" button). */
     public static void clearHistory() {
         HISTORY.clear();
         unreadCount = 0;
+        NotificationJournal.save(HISTORY, unreadCount);
     }
 
     public static void clear() {
         NOTIFICATIONS.clear();
+        RECENT.clear();
         nextSoundAtMillis = 0L;
         pendingSummary = null;
     }
@@ -273,25 +284,35 @@ public final class TaskNotificationClient {
             }
         }
 
-        Iterator<ActiveNotification> iterator = NOTIFICATIONS.iterator();
-        while (iterator.hasNext()) {
-            ActiveNotification entry = iterator.next();
-            entry.tick();
-            if (entry.remainingTicks() <= 0) {
-                iterator.remove();
-            }
-        }
+        NOTIFICATIONS.tick(Minecraft.getInstance().isPaused());
+    }
+
+    static int visibleTicks(Notification notification) { return NOTIFICATIONS.elapsed(notification); }
+
+    static void showing(Notification notification, int duration) {
+        NOTIFICATIONS.showing(notification, isMutantPart(notification) ? Math.min(duration, MUTANT_PART_TICKS) : duration);
+    }
+
+    static boolean isMutantPart(Notification notification) {
+        if (notification.kind() != Kind.ITEM || notification.receivedItem() == null) return false;
+        var id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(notification.receivedItem().stack().getItem());
+        return id != null && ExampleMod.MODID.equals(id.getNamespace()) && id.getPath().startsWith("mutant_part_");
     }
 
     @SubscribeEvent
     public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
         clear();
+        HISTORY.clear();
+        unreadCount = NotificationJournal.load(HISTORY);
     }
 
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         clear();
-        clearHistory();
+        NotificationJournal.save(HISTORY, unreadCount);
+        HISTORY.clear();
+        unreadCount = 0;
+        NotificationJournal.close();
     }
 
     /** Category of a notification; drives the accent color on HUD and PDA. */
@@ -309,7 +330,9 @@ public final class TaskNotificationClient {
         CASH,
         SALE,
         ITEM,
-        RAID
+        RAID,
+        RANK_UP,
+        RANK_DOWN
     }
 
     public record Notification(Kind kind, Component completedLabel, Component title,
@@ -344,32 +367,8 @@ public final class TaskNotificationClient {
     public record ReceivedItem(ItemStack stack, Component detail) {
     }
 
-    public record DisplayedNotification(Notification notification, int remainingTicks) {
-    }
-
     /** One immutable log row: what was shown and when (wall clock). */
     public record HistoryEntry(Notification notification, long createdAtMillis) {
     }
 
-    private static final class ActiveNotification {
-        private final Notification notification;
-        private int remainingTicks;
-
-        private ActiveNotification(Notification notification, int remainingTicks) {
-            this.notification = notification;
-            this.remainingTicks = remainingTicks;
-        }
-
-        private Notification notification() {
-            return notification;
-        }
-
-        private int remainingTicks() {
-            return remainingTicks;
-        }
-
-        private void tick() {
-            remainingTicks--;
-        }
-    }
 }

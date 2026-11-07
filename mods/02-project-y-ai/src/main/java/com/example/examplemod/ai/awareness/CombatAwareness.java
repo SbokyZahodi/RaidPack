@@ -1,6 +1,7 @@
 package com.example.examplemod.ai.awareness;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.FactionTraits;
 import com.example.examplemod.ai.RaidSquadDirector;
 import com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.example.examplemod.ai.compat.tacznpcs.NpcCombatGoals;
@@ -103,6 +104,7 @@ public final class CombatAwareness {
         if (current != level || blowoutHold) return;
         for (AutoGunOperator npc : current.getEntitiesOfClass(AutoGunOperator.class, box(noise, radius), CombatAwareness::isRaidNpc)) {
             if (npc.getTarget() != null || npc.distanceToSqr(noise) > radius * radius) continue;
+            if (!FactionTraits.hearsDistantNoise(FactionMembership.of(npc))) continue;
             pending.remove(npc.getUUID());
             investigating.put(npc.getUUID(), new Investigation(noise, current.getGameTime() + 1200,
                     current.getGameTime(), AwarenessTiming.SEARCH_HOPS));
@@ -193,6 +195,8 @@ public final class CombatAwareness {
                              Vec3 noise, double radius, Mob context, long now) {
         for (Mob npc : listeners) {
             if (npc == threat || !npc.isAlive()) continue;
+            // The infected ignore distant reports: only a threat they can see matters.
+            if (!FactionTraits.hearsDistantNoise(FactionMembership.of(npc))) continue;
             if (!SquadAlertRules.receives(sameSquad(npc, context), npc.distanceToSqr(noise),
                     npc.getY() - noise.y, radius)) continue;
             if (!com.example.examplemod.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) continue;

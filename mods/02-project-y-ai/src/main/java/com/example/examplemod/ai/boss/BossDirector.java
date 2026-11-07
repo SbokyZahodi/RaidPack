@@ -297,7 +297,7 @@ public final class BossDirector {
     private void sendMarkers(ServerPlayer player) {
         String dimension = level.dimension().location().toString();
         if (!markerLive) {
-            ModNetworking.sendToPlayer(player, new SyncMapMarkersPacket(dimension, List.of()));
+            ModNetworking.sendToPlayer(player, new SyncMapMarkersPacket("boss", dimension, List.of()));
             return;
         }
         Vec3 point = new Vec3(zone.x() + 0.5D, markerY(), zone.z() + 0.5D);
@@ -308,7 +308,7 @@ public final class BossDirector {
         SyncMapMarkersPacket.Marker marker = new SyncMapMarkersPacket.Marker(
                 definition.id(), "boss", definition.markerLabel(),
                 (int) Math.floor(point.x), (int) Math.floor(point.y), (int) Math.floor(point.z), 0);
-        ModNetworking.sendToPlayer(player, new SyncMapMarkersPacket(dimension, List.of(marker)));
+        ModNetworking.sendToPlayer(player, new SyncMapMarkersPacket("boss", dimension, List.of(marker)));
     }
 
     private int markerY() {
@@ -332,7 +332,7 @@ public final class BossDirector {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(owner);
             if (player != null) {
                 ModNetworking.sendToPlayer(player,
-                        new SyncMapMarkersPacket(level.dimension().location().toString(), List.of()));
+                        new SyncMapMarkersPacket("boss", level.dimension().location().toString(), List.of()));
             }
         }
     }

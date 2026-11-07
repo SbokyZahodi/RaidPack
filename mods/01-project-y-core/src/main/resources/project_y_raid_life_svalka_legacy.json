@@ -1,122 +1,226 @@
 [
-{
-  "schemaVersion": 2,
-  "dimension": "minecraft:overworld",
-  "maxGroupsPerTick": 4,
-  "activationRadius": 192,
-  "releaseRadius": 288,
-  "spawnMinDistance": 128,
-  "poiHoldSeconds": 120,
-  "maxActive": 64,
-  "pois": [
-    "svalka_poi_hangar",
-    "svalka_poi_camp",
-    "svalka_poi_scrap",
-    "svalka_poi_tanks",
-    "svalka_poi_vehicles",
-    "svalka_poi_junction"
-  ],
-  "loadoutPools": {
-    "svalka_field": [
+  {
+    "schemaVersion": 2,
+    "dimension": "minecraft:overworld",
+    "maxGroupsPerTick": 4,
+    "activationRadius": 192,
+    "releaseRadius": 288,
+    "spawnMinDistance": 128,
+    "poiHoldSeconds": 120,
+    "maxActive": 64,
+    "pois": [
+      "svalka_poi_hangar",
+      "svalka_poi_camp",
+      "svalka_poi_scrap",
+      "svalka_poi_tanks",
+      "svalka_poi_vehicles",
+      "svalka_poi_junction"
+    ],
+    "loadoutPools": {
+      "svalka_field": [
+        {
+          "template": "project_y_novice",
+          "weight": 57
+        },
+        {
+          "template": "project_y_novice_armored",
+          "weight": 10
+        },
+        {
+          "template": "project_y_skilled_light",
+          "weight": 25
+        },
+        {
+          "template": "project_y_skilled",
+          "weight": 5
+        },
+        {
+          "template": "project_y_veteran_light",
+          "weight": 2,
+          "quota": "svalka_rifles",
+          "maxPerRaid": 2
+        },
+        {
+          "template": "project_y_veteran",
+          "weight": 1,
+          "quota": "svalka_rifles",
+          "maxPerRaid": 2
+        }
+      ]
+    },
+    "groups": [
       {
+        "id": "svalka_scrappers",
+        "faction": "bandit",
         "template": "project_y_novice",
-        "weight": 57
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 4,
+        "loadoutPool": "svalka_field"
       },
       {
-        "template": "project_y_novice_armored",
-        "weight": 10
+        "id": "svalka_hangar",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "loadoutPool": "svalka_field"
       },
       {
-        "template": "project_y_skilled_light",
-        "weight": 25
+        "id": "svalka_road",
+        "faction": "bandit",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "loadoutPool": "svalka_field"
       },
       {
-        "template": "project_y_skilled",
-        "weight": 5
+        "id": "svalka_scouts",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "loadoutPool": "svalka_field"
       },
       {
-        "template": "project_y_veteran_light",
-        "weight": 2,
-        "quota": "svalka_rifles",
-        "maxPerRaid": 2
+        "id": "svalka_dogs_west",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 5,
+        "spawnChance": 100
       },
       {
-        "template": "project_y_veteran",
-        "weight": 1,
-        "quota": "svalka_rifles",
-        "maxPerRaid": 2
+        "id": "svalka_dogs_east",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 4,
+        "spawnChance": 100
+      },
+      {
+        "id": "svalka_boars",
+        "template": "mutant_boar",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "spawnChance": 75
+      },
+      {
+        "id": "svalka_flesh",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 4,
+        "spawnChance": 100
       }
     ]
   },
-  "groups": [
-    {
-      "id": "svalka_scrappers",
-      "faction": "bandit",
-      "template": "project_y_novice",
-      "behavior": "project_y:roam",
-      "blocksPerTick": 0.08,
-      "size": 4,
-      "loadoutPool": "svalka_field"
+  {
+    "schemaVersion": 2,
+    "dimension": "minecraft:overworld",
+    "maxGroupsPerTick": 4,
+    "activationRadius": 192,
+    "releaseRadius": 288,
+    "spawnMinDistance": 128,
+    "poiHoldSeconds": 120,
+    "maxActive": 64,
+    "pois": [
+      "svalka_poi_hangar",
+      "svalka_poi_camp",
+      "svalka_poi_scrap",
+      "svalka_poi_tanks",
+      "svalka_poi_vehicles",
+      "svalka_poi_junction"
+    ],
+    "loadoutPools": {
+      "svalka_field": [
+        {
+          "template": "project_y_novice",
+          "weight": 85
+        },
+        {
+          "template": "project_y_skilled",
+          "weight": 10
+        },
+        {
+          "template": "project_y_veteran",
+          "weight": 5
+        }
+      ]
     },
-    {
-      "id": "svalka_hangar",
-      "faction": "stalker",
-      "template": "project_y_novice",
-      "behavior": "project_y:roam",
-      "blocksPerTick": 0.08,
-      "size": 3,
-      "loadoutPool": "svalka_field"
-    },
-    {
-      "id": "svalka_road",
-      "faction": "bandit",
-      "template": "project_y_novice",
-      "behavior": "project_y:roam",
-      "blocksPerTick": 0.08,
-      "size": 3,
-      "loadoutPool": "svalka_field"
-    },
-    {
-      "id": "svalka_scouts",
-      "faction": "stalker",
-      "template": "project_y_novice",
-      "behavior": "project_y:roam",
-      "blocksPerTick": 0.08,
-      "size": 3,
-      "loadoutPool": "svalka_field"
-    },
-    {
-      "id": "svalka_dogs_west",
-      "template": "mutant_dog",
-      "behavior": "project_y:roam",
-      "blocksPerTick": 0.08,
-      "size": 5,
-      "spawnChance": 100
-    },
-    {
-      "id": "svalka_dogs_east",
-      "template": "mutant_dog",
-      "behavior": "project_y:roam",
-      "blocksPerTick": 0.08,
-      "size": 4,
-      "spawnChance": 100
-    },
-    {
-      "id": "svalka_boars",
-      "template": "mutant_boar",
-      "behavior": "project_y:roam",
-      "blocksPerTick": 0.08,
-      "size": 3,
-      "spawnChance": 75
-    },
-    {
-      "id": "svalka_flesh",
-      "template": "mutant_flesh",
-      "behavior": "project_y:roam",
-      "blocksPerTick": 0.08,
-      "size": 4,
-      "spawnChance": 100
-    }
-  ]
-}
+    "groups": [
+      {
+        "id": "svalka_scrappers",
+        "faction": "bandit",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 4,
+        "loadoutPool": "svalka_field"
+      },
+      {
+        "id": "svalka_hangar",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "loadoutPool": "svalka_field"
+      },
+      {
+        "id": "svalka_road",
+        "faction": "bandit",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "loadoutPool": "svalka_field"
+      },
+      {
+        "id": "svalka_scouts",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "loadoutPool": "svalka_field"
+      },
+      {
+        "id": "svalka_dogs_west",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 5,
+        "spawnChance": 100
+      },
+      {
+        "id": "svalka_dogs_east",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 4,
+        "spawnChance": 100
+      },
+      {
+        "id": "svalka_boars",
+        "template": "mutant_boar",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "spawnChance": 75
+      },
+      {
+        "id": "svalka_flesh",
+        "template": "mutant_flesh",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 4,
+        "spawnChance": 100
+      }
+    ]
+  }
 ]

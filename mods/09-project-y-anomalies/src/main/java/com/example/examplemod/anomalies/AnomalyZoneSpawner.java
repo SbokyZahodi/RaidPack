@@ -617,6 +617,12 @@ public final class AnomalyZoneSpawner {
                         field.region.max().getX(), field.region.max().getY(), field.region.max().getZ()));
             }
         }
+        for (AnomalyInstance instance : EventAnomalyFields.all()) {
+            ZoneRegion bounds = instance.region();
+            data.add(new AnomalyFieldSyncPacket.FieldData(instance.type().id(), bounds.dimensionId(),
+                    bounds.min().getX(), bounds.min().getY(), bounds.min().getZ(),
+                    bounds.max().getX(), bounds.max().getY(), bounds.max().getZ()));
+        }
         return data;
     }
 

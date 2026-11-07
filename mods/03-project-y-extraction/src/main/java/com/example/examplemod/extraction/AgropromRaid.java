@@ -135,6 +135,18 @@ public final class AgropromRaid {
     private AgropromRaid() {
     }
 
+    @SubscribeEvent
+    public static void checkHubTravel(com.example.examplemod.hub.HubTravelCheckEvent event) {
+        ServerPlayer player = event.player;
+        ZoneRegion safe = ZoneRegionStore.get(player.serverLevel()).find(SAFE_ZONE_ID).orElse(null);
+        // A visit may return even if its visitor stepped outside the yard. Raid state always wins.
+        event.error = com.example.examplemod.hub.HubTravelRules.error(isActive(player),
+                PENDING_DEPLOYS.containsKey(player.getUUID()), player.getPersistentData().getBoolean(KEY_PENDING_RETURN),
+                com.example.examplemod.hub.HubVisitData.active(player.getPersistentData()),
+                com.example.examplemod.hub.HubTravel.atHub(player),
+                safe != null && safe.contains(dimensionId(player.serverLevel()), player.blockPosition()));
+    }
+
     public static StartResult start(ServerPlayer player) {
         return start(player, RaidLocations.AGROPROM.id());
     }

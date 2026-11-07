@@ -17,6 +17,15 @@ public final class RatingProgressionTest {
             }
         }
         require(RatingProgression.rankFor(10_000) == RatingProgression.Rank.LEGEND, "Cap rank");
+        require(RatingProgression.rankDirection(999, 1_000) == 1, "Crossing a threshold promotes");
+        require(RatingProgression.rankDirection(1_000, 999) == -1, "Dropping below a threshold demotes");
+        require(RatingProgression.rankDirection(1_000, 1_999) == 0, "Same rank has no direction");
+        require(RatingProgression.rankDirection(0, RatingProgression.MAX_RATING) == 1,
+                "Large reward can cross several ranks");
+        require(RatingProgression.rankDirection(RatingProgression.MAX_RATING, 0) == -1,
+                "Large penalty can cross several ranks");
+        require(RatingProgression.rankDirection(10_000, Integer.MAX_VALUE) == 0,
+                "Capped reward cannot change rank");
         require(RatingProgression.changed(9_995, 50) == 10_000, "Capped reward");
         require(RatingProgression.changed(5, -10) == 0, "Penalty floors at zero");
         require(RatingProgression.failedQuestsPenalty(20, 30, 50) == 50,

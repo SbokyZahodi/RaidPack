@@ -140,9 +140,9 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         }
         float stride = ("run".equals(state) ? RUN_STRIDE : WALK_STRIDE).getOrDefault(kind, 2F);
         if ("snork".equals(kind)) {
-            // Baked contacts cover this distance during 62% of the cycle.
-            // Apply the actual model scale so planted hands/feet do not skate.
-            stride = ("run".equals(state) ? .65F : .48F) / .62F
+            // Authored 2019 loops: 40 walk / 30 run intervals. Low hand
+            // contacts travel about .034 / .052 model units per interval.
+            stride = ("run".equals(state) ? 1.56F : 1.36F)
                     * MutantContent.kind(entity.getType()).height() / (model.groundMaxY - model.groundMinY);
         } else if ("krovosos".equals(kind)) {
             // Source toe contacts move about .058/.11 model units per frame.

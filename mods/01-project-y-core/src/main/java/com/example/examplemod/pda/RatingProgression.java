@@ -57,6 +57,11 @@ public final class RatingProgression {
         return result;
     }
 
+    /** {@code +1} on promotion, {@code -1} on demotion, {@code 0} while the rank is unchanged. */
+    public static int rankDirection(int before, int after) {
+        return Integer.compare(rankFor(after).ordinal(), rankFor(before).ordinal());
+    }
+
     /** Preserve earned points from each old contact, without negative reputation debt. */
     public static int fromLegacy(int... reputations) {
         long total = 0;

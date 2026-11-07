@@ -48,7 +48,7 @@ public final class HideoutSessions {
             case "modify" -> error = session.kind.equals("workshop") ? HideoutWorkshop.install(player, packet.argument(), session.armors) : "Подойдите к мастерской.";
             default -> error = "Неизвестное действие.";
         }
-        sync(player, session, error.isBlank() ? "Готово." : error, false);
+        sync(player, session, error, false);
     }
     private static void sync(ServerPlayer player, Session s, String message, boolean catalog) {
         var state = HideoutService.state(player);

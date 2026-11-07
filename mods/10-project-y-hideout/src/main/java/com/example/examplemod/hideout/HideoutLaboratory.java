@@ -3,7 +3,6 @@ package com.example.examplemod.hideout;
 import com.example.examplemod.content.MutagenContent;
 import com.example.examplemod.inventory.ProjectYBackpackInventory;
 import com.example.examplemod.inventory.ProjectYPickupRelay;
-import com.example.examplemod.network.ProjectYNotifications;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -51,7 +50,6 @@ public final class HideoutLaboratory {
             inventory.setChanged(); return "Нет места для мутагена. Ингредиенты сохранены.";
         }
         inventory.setChanged(); player.inventoryMenu.broadcastChanges();
-        ProjectYNotifications.itemReceived(player, output, net.minecraft.network.chat.Component.literal("Лаборатория"));
         return "";
     }
 }

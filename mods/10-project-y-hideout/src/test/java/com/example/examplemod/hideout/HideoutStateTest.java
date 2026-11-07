@@ -86,8 +86,8 @@ public final class HideoutStateTest {
         require(HideoutRules.advanceRadio(20, 40, false) == 0, "Signal cannot overshoot below ready");
         require(HideoutRules.advanceRadio(20, 40, true) == 20, "Pending intel cannot accumulate another signal");
         require(HideoutRules.advanceRadio(20, 0, false) == 20, "Offline time does not advance the radio");
-        require(HideoutRules.RADIO_MIN_COOLDOWN == 30 * 60 * 20
-                && HideoutRules.RADIO_MIN_COOLDOWN + HideoutRules.RADIO_COOLDOWN_RANGE == 60 * 60 * 20, "Signal interval is 30 to 60 minutes");
+        require(HideoutRules.RADIO_MIN_COOLDOWN == 60 * 60 * 20
+                && HideoutRules.RADIO_MIN_COOLDOWN + HideoutRules.RADIO_COOLDOWN_RANGE == 120 * 60 * 20, "Signal interval is 60 to 120 minutes");
         var recipes = HideoutLaboratory.RECIPES;
         require(recipes.size() == 2 && recipes.stream().map(HideoutLaboratory.Recipe::id).distinct().count() == 2, "Two distinct mutagen recipes");
         for (var recipe : recipes) for (var ingredient : recipe.ingredients()) {

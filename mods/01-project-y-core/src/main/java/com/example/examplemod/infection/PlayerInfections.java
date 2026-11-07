@@ -25,6 +25,7 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class PlayerInfections {
     private static final String ROOT_KEY = "project_y_infections";
+    private static final String LAST_EXTERNAL_RADIATION = "radiation_external_tick";
     private static final ResourceKey<DamageType> INFECTION_DAMAGE = ResourceKey.create(
             Registries.DAMAGE_TYPE, new ResourceLocation(ExampleMod.MODID, "infection"));
 
@@ -50,6 +51,16 @@ public final class PlayerInfections {
     /** Adds a dose of the given tier; a suit level at or above it blocks the dose. */
     public static InfectionLevels add(ServerPlayer player, InfectionType type, int amount,
                                       InfectionTier tier) {
+        return addExposure(player, type, amount, tier, 1.0F);
+    }
+
+    /** Called once per tick by a continuous source; preserves doses below one unit/tick. */
+    public static InfectionLevels addPerSecond(ServerPlayer player, InfectionType type, int rate, InfectionTier tier) {
+        return addExposure(player, type, rate, tier, 1.0F / 20.0F);
+    }
+
+    private static InfectionLevels addExposure(ServerPlayer player, InfectionType type, int amount,
+                                               InfectionTier tier, float timeScale) {
         InfectionLevels current = get(player);
         if (player == null || player.level().isClientSide || type == null || amount <= 0) {
             return current;
@@ -61,8 +72,11 @@ public final class PlayerInfections {
             return current;
         }
         CompoundTag data = player.getPersistentData().getCompound(ROOT_KEY);
+        if (type == InfectionType.RADIATION) {
+            data.putLong(LAST_EXTERNAL_RADIATION, player.level().getGameTime());
+        }
         InfectionChannel channel = channel(data, current, type)
-                .expose(amount, ArmorStats.infectionMultiplier(player, type));
+                .expose(amount, ArmorStats.infectionMultiplier(player, type) * timeScale);
         storeChannel(data, type, channel);
         InfectionLevels updated = current.with(type, channel.level());
         persist(player, data, updated, !updated.equals(current));
@@ -141,6 +155,14 @@ public final class PlayerInfections {
                 exposure = 0;
             }
             InfectionChannel previous = channel(data, current, type);
+            if (type == InfectionType.RADIATION && exposure <= 0
+                    && data.contains(LAST_EXTERNAL_RADIATION, Tag.TAG_LONG)
+                    && data.getLong(LAST_EXTERNAL_RADIATION) >= now - elapsedTicks
+                    && data.getLong(LAST_EXTERNAL_RADIATION) <= now) {
+                // A separate source already applied this interval's dose.
+                // Do not clear its fractional remainder as passive recovery.
+                continue;
+            }
             InfectionChannel channel = previous.advance(type, exposure, multiplier, elapsedTicks, now);
             if (!channel.equals(previous)) {
                 storeChannel(data, type, channel);

@@ -5,6 +5,7 @@ import java.util.Arrays;
 /** Offline texture checks: cutout alpha, repeatable stains, skin UV coverage, and detail retention. */
 public final class CorpseBloodPatternTest {
     public static void main(String[] args) {
+        CorpseTextureCacheTest.main(args);
         for (boolean skin : new boolean[]{false, true}) {
             for (int[] size : new int[][]{{64, 64}, {128, 128}, {64, 32}, {256, 128}}) {
                 byte[] previous = null;

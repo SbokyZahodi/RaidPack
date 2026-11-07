@@ -38,13 +38,18 @@ public final class MedicalEffects {
         public void applyEffectTick(LivingEntity entity, int amplifier) {
             if (!entity.level().isClientSide) {
                 entity.heal(MedicalBalance.treatmentHealPerTick(entity.getMaxHealth(), amplifier));
-                if (amplifier == 3 && entity instanceof ServerPlayer player
-                        && entity.tickCount % MedicalBalance.SCI_MEDKIT_CURE_PERIOD_TICKS == 0) {
+                if (entity instanceof ServerPlayer player
+                        && entity.tickCount % MedicalBalance.TREATMENT_CURE_PERIOD_TICKS == 0) {
                     // Passive trickle, not an instant cleanse: the dose must
                     // still outrun this thin per-second drain to matter.
-                    PlayerInfections.reduce(player, InfectionType.BIO, MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND);
-                    PlayerInfections.reduce(player, InfectionType.RADIATION, MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND);
-                    PlayerInfections.reduce(player, InfectionType.PSI, MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND);
+                    int radiation = MedicalBalance.treatmentRadiationPerSecond(amplifier);
+                    if (radiation > 0) {
+                        PlayerInfections.reduce(player, InfectionType.RADIATION, radiation);
+                    }
+                    if (amplifier == 3) {
+                        PlayerInfections.reduce(player, InfectionType.BIO, MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND);
+                        PlayerInfections.reduce(player, InfectionType.PSI, MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND);
+                    }
                 }
             }
         }

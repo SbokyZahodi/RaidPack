@@ -40,6 +40,21 @@ public final class RankedNpcEquipmentTest {
                         .anyMatch(offer -> "tacz:ak47".equals(offer.gunId())),
                 "issued rifle stays available in the trade catalog: tacz:ak47");
 
+        for (SquadRank rank : SquadRank.values()) {
+            for (String suit : RankedNpcEquipment.zombifiedSuits(rank)) {
+                ArmorProfile profile = ArmorProfile.get(suit);
+                check(profile != null, "infected suit has an armor profile: " + suit);
+                check(profile.suitClass() == ArmorProfile.SuitClass.COMBAT,
+                        "an infected raider still wears combat armor, never clothing: " + suit);
+                String itemId = "examplemod:legacy_armor_" + suit;
+                check(ProjectYTradeCatalog.all().stream()
+                                .anyMatch(offer -> offer.itemId().equals(itemId)),
+                        "infected suit stays purchasable: " + itemId);
+            }
+        }
+        check(!RankedNpcEquipment.zombifiedSuits(SquadRank.SKILLED).contains("kyrtka"),
+                "infected never wear a civilian jacket");
+
         System.out.println("Military issue kit: " + checks + " checks passed (no game started).");
     }
 

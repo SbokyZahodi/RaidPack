@@ -9,16 +9,17 @@ import argparse
 import gzip
 import io
 import json
+import re
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import sys
 
 import numpy as np
 from PIL import Image
 from scfile import Options, formats
 from scfile.content.models import transforms as T
-from snork_gait import bake as bake_snork_gait
 from krovosos_pose import carry_arms as krovosos_carry_arms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,14 +48,11 @@ def select_clips(scene, kind):
     return selected
 
 
-def write_clip(output, state, clip, bones, kind, snork_rest=None):
+def write_clip(output, state, clip, bones, kind):
     raw = state.encode('utf-8')
     output.write(struct.pack('>H', len(raw)) + raw)
     output.write(struct.pack('>if', clip.frames, clip.rate))
     translations, rotations = clip.translations, clip.rotations
-    if kind == 'snork' and state in ('idle', 'walk', 'run'):
-        translations, rotations = bake_snork_gait(clip, bones, running=state == 'run',
-                                                 idle=state == 'idle', rest=snork_rest)
     if kind in ('boar', 'krovosos'):
         # These legacy keys use passive rotations. JOML composes active local
         # rotations: invert each quaternion, not just the pelvis orientation.
@@ -105,7 +103,7 @@ def update_locomotion(kind, scene, all_clips=False):
              if all_clips or state in ('run', 'attack_move')}
     for state, clip in added.items():
         output = io.BytesIO()
-        write_clip(output, state, clip, scene.skeleton.bones, kind, snork_rest=selected['idle'])
+        write_clip(output, state, clip, scene.skeleton.bones, kind)
         existing[state] = output.getvalue()
     path.write_bytes(gzip.compress(prefix + struct.pack('>i', len(existing))
                                    + b''.join(existing.values()), mtime=0))
@@ -116,9 +114,17 @@ def import_model(source, kind, filename, locomotion_only=False, animations_only=
     folder = source / 'models' / kind
     with formats.mcsa.McsaDecoder(folder / (filename + '.mcsa'),
                                   options=Options(skeleton=True, animation=True)) as decoder:
-        # These v7 clips store absolute LOCAL translations (the calf's translation
-        # equals its bind offset), unlike newer MCSA clips marked DELTA by sc-file.
+        # Convert the bind skeleton to local coordinates. The earlier export
+        # uses absolute local keys; the 2019 snork uses deltas (handled below).
         scene = T.skeleton_to_local(decoder.decode().scene)
+    if kind == 'snork' and all(np.median(np.linalg.norm(c.translations[:, 1:], axis=-1)) < 1e-6
+                               for c in scene.animation.clips):
+        # The 2019 snork stores translation DELTAS, including the pelvis.
+        # The older export stored absolute local offsets. Restore the bind
+        # offsets once; keep the source rotations and authored motion intact.
+        offsets = np.array([b.position for b in scene.skeleton.bones])
+        for clip in scene.animation.clips:
+            clip.translations = clip.translations + offsets
     if locomotion_only or animations_only:
         update_locomotion(kind, scene, all_clips=animations_only)
         return
@@ -126,7 +132,15 @@ def import_model(source, kind, filename, locomotion_only=False, animations_only=
     assert bones and all(b.parent_id < b.id for b in bones)
     materials = {}
     material_file = {'dog': 'brown', 'cat': 'gray'}.get(kind, filename)
-    for line in (folder / (material_file + '.mcmtl')).read_text().splitlines():
+    material_path = folder / (material_file + '.mcmtl')
+    if material_path.exists():
+        material_text = material_path.read_text(encoding='utf-8')
+    else:
+        material_text = subprocess.check_output([
+            'node', str(ROOT / '_dev/tools/decode-stalcraft-2019.cjs'),
+            str(folder / (material_file + '.mcxd'))]).decode('utf-8')
+        material_text = re.sub(r'^.*?(?=newmtl\s)', '', material_text, count=1, flags=re.S)
+    for line in material_text.splitlines():
         if line.startswith('newmtl '):
             material = line[7:]
         if line.startswith('diffuse map '):
@@ -170,7 +184,7 @@ def import_model(source, kind, filename, locomotion_only=False, animations_only=
     selected = select_clips(scene, kind)
     pack('i', len(selected))
     for state, clip in selected.items():
-        write_clip(output, state, clip, bones, kind, snork_rest=selected['idle'])
+        write_clip(output, state, clip, bones, kind)
     path = OUT / 'models' / (kind + '.pymt')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(gzip.compress(output.getvalue(), mtime=0))
@@ -186,11 +200,9 @@ if __name__ == '__main__':
     mode.add_argument('--locomotion-only', action='store_true')
     mode.add_argument('--animations-only', action='store_true')
     args = parser.parse_args()
-    if args.kind and not (args.locomotion_only or args.animations_only):
-        parser.error('--kind requires --locomotion-only or --animations-only')
     source = args.source.resolve()
     models = {args.kind: MODELS[args.kind]} if args.kind else MODELS
-    if args.locomotion_only or args.animations_only:
+    if args.kind or args.locomotion_only or args.animations_only:
         for kind, filename in models.items():
             import_model(source, kind, filename, locomotion_only=args.locomotion_only,
                          animations_only=args.animations_only)

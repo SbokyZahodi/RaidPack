@@ -47,7 +47,17 @@ final class ProjectYPdaPrototypeData {
                     "pda.examplemod.raid.svalka.subtitle",
                     "pda.examplemod.raid.svalka.description",
                     "pda.examplemod.raid.svalka.territory",
-                    new ResourceLocation(ExampleMod.MODID, "textures/gui/raid/raid_svalka.png")));
+                    new ResourceLocation(ExampleMod.MODID, "textures/gui/raid/raid_svalka.png")),
+            new RaidMap("kishka", "pda.examplemod.raid.kishka.name",
+                    "pda.examplemod.raid.kishka.subtitle",
+                    "pda.examplemod.raid.kishka.description",
+                    "pda.examplemod.raid.kishka.territory",
+                    new ResourceLocation(ExampleMod.MODID, "textures/gui/raid/raid_kishka.png")),
+            new RaidMap("cordon", "pda.examplemod.raid.cordon.name",
+                    "pda.examplemod.raid.cordon.subtitle",
+                    "pda.examplemod.raid.cordon.description",
+                    "pda.examplemod.raid.cordon.territory",
+                    null)); // Cordon uses its authored vector overview in the raid panel.
 
     static final List<RaidModifier> RAID_MODIFIERS = List.of(
             new RaidModifier("pda.examplemod.raid.mod.fog.title",

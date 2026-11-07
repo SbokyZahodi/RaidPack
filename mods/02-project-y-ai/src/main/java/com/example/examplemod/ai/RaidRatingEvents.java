@@ -26,16 +26,13 @@ public final class RaidRatingEvents {
                 || event.getEntity().level() != player.level()) return;
         var victim = event.getEntity();
         int points;
-        String reason;
         if (victim instanceof MutantEntity) {
             points = RaidRatingRewards.mutant(MutantContent.kind(victim.getType()).id());
-            reason = "Убийство мутанта";
         } else if (victim instanceof AutoGunOperator npc
                 && FactionMembership.of(victim).hostileTo(FactionMembership.of(player))) {
             points = RaidRatingRewards.npc(NpcNames.rank(npc).name());
-            reason = "Убийство противника";
         } else return;
         if (points > 0 && RaidRatingRewards.claim(victim.getPersistentData()))
-            RaidRatingRewards.award(player, points, reason);
+            RaidRatingRewards.award(player, points);
     }
 }

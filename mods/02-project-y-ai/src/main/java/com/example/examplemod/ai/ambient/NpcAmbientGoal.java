@@ -1,10 +1,12 @@
 package com.example.examplemod.ai.ambient;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.FactionTraits;
 import com.example.examplemod.ai.NpcScavengeGoal;
 import com.example.examplemod.ai.awareness.CombatAwareness;
 import com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.example.examplemod.ai.compat.tacznpcs.NpcFactions;
+import com.example.examplemod.simulation.api.FactionMembership;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -85,6 +87,8 @@ public final class NpcAmbientGoal extends Goal {
     @Override public boolean canUse() {
         long now = npc.level().getGameTime();
         if (!calm() || now < nextRest) return false;
+        // The infected never rest by a fire, talk or check gear; they keep shambling.
+        if (FactionTraits.shambles(FactionMembership.of(npc))) return false;
         nextRest = now + 80 + npc.getRandom().nextInt(120);
         boolean simulation = npc.getTags().contains(TaczSimulationAdapter.TAG);
         if (simulation ? now > offeredUntil : !npc.getNavigation().isDone()) return false;

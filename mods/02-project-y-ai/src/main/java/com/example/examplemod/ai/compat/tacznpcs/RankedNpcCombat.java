@@ -1,8 +1,11 @@
 package com.example.examplemod.ai.compat.tacznpcs;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.FactionTraits;
 import com.example.examplemod.ai.SquadRank;
 import com.example.examplemod.ai.tactics.NpcAim;
+import com.example.examplemod.simulation.api.Faction;
+import com.example.examplemod.simulation.api.FactionMembership;
 import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
 import com.tacz.guns.entity.EntityKineticBullet;
 import mod.cdv.tnpc.data.TemplateDataManager;
@@ -18,7 +21,7 @@ import net.minecraftforge.fml.LogicalSide;
 public final class RankedNpcCombat {
     private static final String RANK_KEY = "project_y_squad_rank";
     private static final String AIM_APPLIED_KEY = "project_y_rank_aim_applied";
-    private static final float BULLET_DAMAGE_MULTIPLIER = 0.48F;
+    private static final float BULLET_DAMAGE_MULTIPLIER = 0.65F;
 
     private RankedNpcCombat() {}
 
@@ -41,7 +44,9 @@ public final class RankedNpcCombat {
         if (rank == null) return;
         // TaCZ computes weapon spread before inserting the bullet into the world.
         Vec3 motion = bullet.getDeltaMovement();
-        double[] scattered = NpcAim.scatter(motion.x, motion.y, motion.z, rank.aimDeviationDegrees(),
+        Faction faction = FactionMembership.of(npc);
+        double deviation = FactionTraits.aimDeviationDegrees(faction, rank.aimDeviationDegrees());
+        double[] scattered = NpcAim.scatter(motion.x, motion.y, motion.z, deviation,
                 npc.getRandom().nextGaussian(), npc.getRandom().nextGaussian());
         bullet.setDeltaMovement(scattered[0], scattered[1], scattered[2]);
         Vec3 direction = bullet.getDeltaMovement();

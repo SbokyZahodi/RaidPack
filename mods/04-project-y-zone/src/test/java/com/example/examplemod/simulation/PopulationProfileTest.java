@@ -28,15 +28,27 @@ public final class PopulationProfileTest {
         var migratedSvalka = SimulationProfileSource.select(
                 array(SimulationProfileSource.resource("/project_y_raid_life_svalka_legacy.json")).get(0).toString(),
                 "/project_y_raid_life_svalka.json", "/project_y_raid_life_svalka_legacy.json");
-        check(migratedSvalka.bundledDefault() && object(migratedSvalka.json()).equals(svalka), "old Svalka default migrates");
-        int svalkaTotal = 0, svalkaSkilled = 0;
-        for (var value : svalka.getAsJsonObject("loadoutPools").getAsJsonArray("svalka_field")) {
-            var entry = value.getAsJsonObject();
-            int weight = entry.get("weight").getAsInt();
-            svalkaTotal += weight;
-            if (entry.get("template").getAsString().equals("project_y_skilled")) svalkaSkilled += weight;
+        check(migratedSvalka.bundledDefault(), "old Svalka default is recognized");
+        var migratedSvalkaT2 = SimulationProfileSource.select(
+                array(SimulationProfileSource.resource("/project_y_raid_life_svalka_legacy.json")).get(1).toString(),
+                "/project_y_raid_life_svalka.json", "/project_y_raid_life_svalka_legacy.json");
+        check(migratedSvalkaT2.bundledDefault(), "tier-one Svalka default migrates to tier two");
+        Map<String, Map<String, Integer>> svalkaPools = Map.of(
+                "svalka_field", Map.of("project_y_skilled", 55, "project_y_veteran", 35, "project_y_master", 10),
+                "svalka_mercs", Map.of("project_y_skilled", 10, "project_y_veteran", 55, "project_y_master", 35));
+        for (var pool : svalkaPools.entrySet()) {
+            JsonArray entries = svalka.getAsJsonObject("loadoutPools").getAsJsonArray(pool.getKey());
+            Map<String, Integer> weights = new HashMap<>();
+            for (var value : entries) {
+                var entry = value.getAsJsonObject();
+                weights.put(entry.get("template").getAsString(), entry.get("weight").getAsInt());
+            }
+            check(weights.equals(pool.getValue()), "Svalka tier-two pool has only experienced ranks: " + pool.getKey());
+            check(weights.keySet().stream().noneMatch(template -> template.contains("novice")),
+                    "Svalka enemies never roll a novice: " + pool.getKey());
+            check(weights.values().stream().mapToInt(Integer::intValue).sum() == 100,
+                    "Svalka rank weights use one hundred outcomes");
         }
-        check(svalkaSkilled * 10 == svalkaTotal, "Svalka experienced chance is ten percent");
         for (var rank : com.example.examplemod.ai.SquadRank.values()) {
             for (boolean weapon : new boolean[]{true, false}) {
                 var choices = com.example.examplemod.ai.RankedNpcEquipment.candidates(rank, weapon);
@@ -123,7 +135,7 @@ public final class PopulationProfileTest {
         }
         check(boundary != null, "raid has a boundary");
         JsonObject pools = profile.getAsJsonObject("loadoutPools");
-        for (JsonObject definitions : List.of(pools, svalka.getAsJsonObject("loadoutPools"))) {
+        for (JsonObject definitions : List.of(pools)) {
             LoadoutPools tierOne = new LoadoutPools(definitions);
             for (String pool : definitions.keySet()) {
                 Map<String, Integer> outcomes = new HashMap<>();
@@ -138,7 +150,7 @@ public final class PopulationProfileTest {
                     outcomes.merge(template, 1, Integer::sum);
                 }
                 check(outcomes.equals(Map.of("project_y_novice",85,"project_y_skilled",10,"project_y_veteran",5)),
-                        "every tier-one pool has exact 85/10/5 weights and no masters");
+                        "every Agroprom tier-one pool has exact 85/10/5 weights and no masters");
             }
         }
         for (var pool : pools.entrySet()) for (JsonElement value : pool.getValue().getAsJsonArray()) {
@@ -221,6 +233,56 @@ public final class PopulationProfileTest {
         check(factions.keySet().equals(Set.of("stalker", "bandit", "military")), "all three human factions exist in population");
         check(peopleMax + mutants <= profile.get("maxActive").getAsInt(), "population fits the active budget");
         check(mutants == 34 && groupIds.size() == 22, "authored population is up to 48 NPCs + 34 mutants in 22 groups");
+
+        int svalkaWorst = 0, zombies = 0, mercs = 0, bloodsuckers = 0, elites = 0;
+        Set<String> svalkaIds = new HashSet<>();
+        for (JsonElement value : svalka.getAsJsonArray("groups")) {
+            JsonObject group = value.getAsJsonObject();
+            String id = group.get("id").getAsString();
+            check(svalkaIds.add(id), "unique Svalka group id: " + id);
+            int sizeMin = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : group.get("size").getAsInt();
+            int sizeMax = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : sizeMin;
+            check(sizeMin >= 1 && sizeMin <= sizeMax && sizeMax <= 10,
+                    "Svalka group interval within 1..10: " + id);
+            svalkaWorst += sizeMax;
+            String template = group.get("template").getAsString();
+            if (template.startsWith("mutant_")) {
+                if (template.equals("mutant_krovosos")) {
+                    check(sizeMin >= 2 && sizeMax <= 3, "bloodsuckers patrol in twos or threes: " + id);
+                    bloodsuckers += sizeMax;
+                } else if (template.equals("mutant_chimera") || template.equals("mutant_pseudogigant")) {
+                    check(sizeMin == 1 && sizeMax == 1, "apex mutants are lone animals: " + id);
+                    elites += sizeMax;
+                } else {
+                    check(sizeMin >= 4 && sizeMax <= 6, "tier-two mutant packs are four to six strong: " + id);
+                    check(Set.of("mutant_dog", "mutant_pseudodog", "mutant_snork", "mutant_boar").contains(template),
+                            "tier-two mutant species: " + template);
+                }
+            } else {
+                String faction = group.get("faction").getAsString();
+                check(Set.of("stalker", "bandit", "mercenary", "zombified").contains(faction),
+                        "Svalka human faction: " + faction);
+                check(group.has("loadoutPool"), "Svalka humans use an explicit loadout pool: " + id);
+                if (faction.equals("mercenary")) {
+                    check(sizeMin >= 2 && sizeMax <= 3, "mercenary teams are two or three strong: " + id);
+                    mercs += sizeMax;
+                } else if (faction.equals("zombified")) {
+                    check(sizeMin >= 7 && sizeMax <= 10, "infected hordes are seven to ten strong: " + id);
+                    zombies += sizeMax;
+                }
+                String pool = group.get("loadoutPool").getAsString();
+                for (JsonElement option : svalka.getAsJsonObject("loadoutPools").getAsJsonArray(pool)) {
+                    String base = option.getAsJsonObject().get("template").getAsString();
+                    check(loadouts.has(base + "__" + faction),
+                            "Svalka faction retains its TACZ variant: " + base + "__" + faction);
+                }
+            }
+        }
+        check(mercs > 0 && zombies > 0 && bloodsuckers > 0 && elites > 0,
+                "tier-two population includes mercenaries, infected, bloodsuckers and apex mutants");
+        check(svalkaWorst <= svalka.get("maxActive").getAsInt(), "tier-two population fits the active budget");
+        check(svalkaIds.size() == 18, "Svalka fields eighteen authored groups");
+
         int novices=0, experienced=0, veterans=0;
         for (int raid = 0; raid < 2000; raid++) {
             LoadoutPools rolls = new LoadoutPools(pools);

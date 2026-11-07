@@ -1,0 +1,6 @@
+{
+  "parent": "examplemod:item/rift_artefact_case",
+  "textures": {
+    "lamp": "minecraft:block/lime_concrete"
+  }
+}

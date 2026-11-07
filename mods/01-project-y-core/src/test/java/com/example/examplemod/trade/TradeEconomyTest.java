@@ -17,6 +17,10 @@ public final class TradeEconomyTest {
 
     public static void main(String[] args) {
         List<ProjectYTradeCatalog.Offer> offers = ProjectYTradeCatalog.all();
+        var synthetic = ProjectYTradeCatalog.byId("ration_synthetic");
+        require(synthetic != null && synthetic.price() == 3_000 && synthetic.count() == 1
+                        && synthetic.itemId().equals("examplemod:synthetic") && synthetic.isUnlocked(0),
+                "Synthetic must sell one bottle for 3,000 roubles from novice rank");
         var detector = ProjectYTradeCatalog.byId("detector_otklik");
         require(detector != null && detector.price() == 15_000, "Otklik must cost 15,000 roubles");
         require(detector.count() == 1 && detector.itemId().equals("examplemod:detector_otklik"),

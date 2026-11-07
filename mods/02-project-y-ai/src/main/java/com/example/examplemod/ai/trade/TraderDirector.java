@@ -79,6 +79,10 @@ public final class TraderDirector {
         if (player == null || trader == null || !trader.isAlive()) {
             return;
         }
+        if (com.example.examplemod.ai.hub.HubNpcDirector.isWorker(trader)) {
+            com.example.examplemod.ai.hub.HubNpcDirector.open(player, trader);
+            return;
+        }
         if (com.example.examplemod.trade.FieldTrade.isFieldTrader(trader.getTraderId())) {
             com.example.examplemod.ai.events.RaidEventDirector.openTrade(player, trader);
             return;
@@ -170,6 +174,7 @@ public final class TraderDirector {
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
                 if (entity instanceof TraderEntity trader && trader.isAlive() && !HideoutScientist.isScientist(trader)
+                        && !com.example.examplemod.ai.hub.HubNpcDirector.isWorker(trader)
                         && !com.example.examplemod.trade.FieldTrade.isFieldTrader(trader.getTraderId())) {
                     traders.add(trader);
                 }

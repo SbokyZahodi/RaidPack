@@ -12,11 +12,11 @@ EXPECTED = {'bread', 'bread_bite1', 'bread_bite2', 'sausage', 'sausage_bite1', '
             'corn', 'corn_open', 'corn_lid', 'corn_spoon', 'corn_spoon_full',
             'chocolate', 'chocolate_bite1', 'chocolate_bite2',
             'protein_bar', 'protein_bar_bite1', 'protein_bar_bite2',
-            'irp', 'irp_open', 'irp_lid', 'irp_open_bite1', 'irp_open_bite2', 'irp_galette',
-            'hearty', 'hearty_spoon', 'hearty_spoon_full', 'porridge', 'porridge_spoon', 'porridge_spoon_full', 'tea'}
+            'hearty', 'hearty_spoon', 'hearty_spoon_full', 'porridge', 'porridge_spoon', 'porridge_spoon_full', 'tea',
+            'synthetic', 'synthetic_open', 'synthetic_lid'}
 assert {p.stem for p in MODELS.glob('*.json')} == EXPECTED
 materials = set()
-for line in (MODELS / 'food.mtl').read_text().splitlines():
+for line in '\n'.join(path.read_text() for path in MODELS.glob('*.mtl')).splitlines():
     if line.startswith('newmtl '): materials.add(line.split()[1])
     if line.startswith('map_Kd '):
         namespace, resource = line.split()[1].split(':')
@@ -63,7 +63,8 @@ assert {'type': 'minecraft:directory', 'source': 'models/food', 'prefix': 'model
 core = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/sounds.json'
 sounds = json.loads(core.read_text(encoding='utf-8'))
 for name, clip in (('food_bread', 'bread'), ('food_sausage', 'sausage'), ('food_stew', 'stew'),
-                   ('food_energy', 'energy'), ('food_porridge', 'porridge'), ('food_tea', 'tea'), ('food_irp', 'irp')):
+                   ('food_energy', 'energy'), ('food_synthetic', 'synthetic'),
+                   ('food_porridge', 'porridge'), ('food_tea', 'tea')):
     assert sounds[name]['sounds'] == [f'examplemod:food/{clip}']
     ogg = ASSETS / 'sounds/food' / f'{clip}.ogg'
     assert ogg.is_file() and ogg.stat().st_size > 1000
@@ -78,6 +79,8 @@ for locale in ('ru_ru', 'en_us'):
     lang = json.loads((lang_root / f'{locale}.json').read_text(encoding='utf-8'))
     assert lang['item.examplemod.energy_drink']
     assert lang['item.examplemod.energy_drink.description']
+    assert lang['item.examplemod.synthetic'] and lang['item.examplemod.synthetic.description']
+    assert lang['item.examplemod.synthetic.free_hand']
     for item in ('trail_breakfast', 'hearty_stew', 'mushroom_buckwheat', 'berry_tea'):
         assert lang[f'item.examplemod.{item}'] and lang[f'item.examplemod.{item}.description']
         model = json.loads((ASSETS / f'models/item/{item}.json').read_text())
@@ -94,5 +97,22 @@ presentation = (ROOT / 'mods/05-project-y-content/src/main/java/com/example/exam
                 'FoodPresentation.java').read_text(encoding='utf-8')
 assert 'ENERGY("examplemod:energy_drink"' in presentation
 assert 'MILK_BUCKET' not in presentation and 'milk_bucket' not in presentation
+assert 'SYNTHETIC("examplemod:synthetic", "synthetic", 108, FoodUseMotion.Kind.SYNTHETIC)' in presentation
+synthetic_icon = json.loads((ASSETS / 'models/item/synthetic.json').read_text())
+assert synthetic_icon['textures']['layer0'] == 'examplemod:item/synthetic'
+with Image.open(ASSETS / 'textures/item/synthetic.png') as icon:
+    assert icon.size == (256,256) and icon.mode == 'RGBA'
+    assert icon.getchannel('A').getextrema() == (0,255)
+# The open bottle has no cap material, and the closed bottle contains the
+# exact cap mesh translated to the shared screw-seat anchor.
+assert 'usemtl synthetic_cap' not in (MODELS / 'synthetic_open.obj').read_text()
+assert 'usemtl synthetic_cap' in (MODELS / 'synthetic.obj').read_text()
+def bounds(name):
+    return [tuple(map(float,line.split()[1:])) for line in (MODELS / f'{name}.obj').read_text().splitlines()
+            if line.startswith('v ')]
+cap = bounds('synthetic_lid')
+assert abs(min(v[1] for v in cap)-.5) < 1e-6
+assert abs(max(v[1] for v in cap)-.541) < 1e-6
+assert abs(max(v[1] for v in bounds('synthetic_open'))-.740) < 1e-6
 print(f'Food assets OK: {len(EXPECTED)} models, {len(materials)} materials, {faces} faces; '
       'UVs, normals and references valid; energy can is its own item.')

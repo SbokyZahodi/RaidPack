@@ -12,7 +12,13 @@ public final class RaidLocations {
     public static final Location SVALKA = new Location("svalka", "svalka", "svalka_boundary",
             List.of("svalka_spawn_west", "svalka_spawn_south"),
             List.of("north", "west", "east"), "svalka_");
-    public static final List<Location> ALL = List.of(AGROPROM, SVALKA);
+    public static final Location KISHKA = new Location("kishka", "kishka", "kishka_boundary",
+            List.of("kishka_spawn_west", "kishka_spawn_south"),
+            List.of("west", "south"), "kishka_");
+    public static final Location CORDON = new Location("cordon", "cordon", "cordon_boundary",
+            List.of("cordon_spawn_west", "cordon_spawn_east", "cordon_spawn_south"),
+            List.of("north", "south"), "cordon_");
+    public static final List<Location> ALL = List.of(AGROPROM, SVALKA, KISHKA, CORDON);
 
     private RaidLocations() { }
 

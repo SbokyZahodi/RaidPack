@@ -47,6 +47,25 @@ public final class NpcPose {
             case SEARCH -> { a[0] = .3F; a[3] = .5F;
                 a[6] = -.95F + sin(phase * .22F) * .18F;
                 a[9] = -.8F - sin(phase * .22F) * .12F; }
+            case SHAMBLE -> {
+                // The infected walk with a forward lean, a dragging leg and slowly
+                // swinging arms that never fall into the normal march rhythm.
+                float drag = cos(stride * .38F) * Math.min(1, movement);
+                float sway = sin(stride * .19F) * Math.min(1, movement);
+                a[0] = .22F + sway * .05F;
+                a[1] = sway * .07F;
+                a[2] = sway * .10F;
+                a[3] = .16F + sin(phase * .05F) * .06F;
+                a[4] = sin(phase * .08F) * .10F;
+                a[6] = -.30F + drag * .10F;
+                a[9] = -.42F - drag * .08F;
+                a[7] = .12F; a[10] = -.12F;
+                a[8] = .18F; a[11] = -.24F;
+                a[12] = drag * .45F + .10F;
+                a[15] = -drag * .35F - .02F;
+                a[13] = .08F; a[16] = .04F;
+                a[14] = -.06F; a[17] = .10F;
+            }
             default -> { }
         }
         return new Frame(height, a);

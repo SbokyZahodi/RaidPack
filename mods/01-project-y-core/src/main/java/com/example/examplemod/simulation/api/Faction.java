@@ -5,6 +5,8 @@ public enum Faction {
     STALKER("stalker", "Сталкеры", "Сталкер"),
     BANDIT("bandit", "Бандиты", "Бандит"),
     MILITARY("military", "Военные", "Военный"),
+    MERCENARY("mercenary", "Наёмники", "Наёмник"),
+    ZOMBIFIED("zombified", "Зомбированные", "Зомбированный"),
     NONE("none", "", "");
 
     private final String id, title, member;

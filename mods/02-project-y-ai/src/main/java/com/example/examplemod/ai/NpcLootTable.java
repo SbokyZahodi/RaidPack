@@ -31,7 +31,7 @@ public final class NpcLootTable {
     private static final double MEDS_CHANCE = 0.30D;
     private static final double MEDS_MEDKIT = 0.65D;
 
-    private static final double PDA_CHANCE = 0.05D;
+    private static final double PDA_CHANCE = 0.025D;
 
     private static final int MILITARY_AMMO_MIN = 24;
     private static final int MILITARY_AMMO_MAX = 48;
@@ -44,15 +44,16 @@ public final class NpcLootTable {
     /** Rolls every entry for the NPC's rank and places what dropped into free container slots. */
     public static void fill(net.minecraft.world.Container container, Mob member, SquadRank rank,
                             Faction faction, ServerLevel level) {
-        boolean military = faction == Faction.MILITARY;
-        NpcLootBudget budget = NpcLootBudget.forRank(rank);
-        if (military || level.random.nextDouble() < budget.chance(AMMO_CHANCE)) {
+        // Mercenaries field the same professional supply discipline as soldiers.
+        boolean professional = faction == Faction.MILITARY || faction == Faction.MERCENARY;
+        NpcLootBudget budget = NpcLootBudget.forFaction(rank, faction);
+        if (professional || level.random.nextDouble() < budget.chance(AMMO_CHANCE)) {
             place(container, rollAmmo(member, level,
-                    budget.count(military ? MILITARY_AMMO_MIN : AMMO_MIN),
-                    budget.count(military ? MILITARY_AMMO_MAX : AMMO_MAX)));
+                    budget.count(professional ? MILITARY_AMMO_MIN : AMMO_MIN),
+                    budget.count(professional ? MILITARY_AMMO_MAX : AMMO_MAX)));
         }
-        if (level.random.nextDouble() < budget.chance(military ? MILITARY_MEDS_CHANCE : MEDS_CHANCE)) {
-            place(container, rollMeds(level, military ? MILITARY_MEDS_MEDKIT : MEDS_MEDKIT));
+        if (level.random.nextDouble() < budget.chance(professional ? MILITARY_MEDS_CHANCE : MEDS_CHANCE)) {
+            place(container, rollMeds(level, professional ? MILITARY_MEDS_MEDKIT : MEDS_MEDKIT));
         }
         if (level.random.nextDouble() < budget.chance(PDA_CHANCE)) {
             // Cache identity is assigned when the existing supplies become lootable.

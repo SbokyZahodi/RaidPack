@@ -102,4 +102,19 @@ final class RaidEventLoot {
     static List<ItemStack> reward(ServerLevel level) {
         return List.of(artefactStack(artefact(level)), artefactStack(artefact(level)));
     }
+    static List<ItemStack> eventArtefacts(ServerLevel level, boolean unstable) {
+        List<ItemStack> result = new ArrayList<>();
+        for (int i = 0; i < (unstable ? 1 : AnomalousEventRules.CASE_SLOTS); i++) {
+            if (!unstable) result.add(artefactStack(artefact(level)));
+            else {
+                var tier = AnomalousEventRules.epicUnstableReward(level.random.nextInt(100))
+                        ? ArtefactCatalog.Tier.EPIC : ArtefactCatalog.Tier.RARE;
+                var pool = ArtefactCatalog.entries().stream().filter(e -> e.tier() == tier)
+                        .filter(e -> !artefactStack(e).isEmpty()).toList();
+                if (pool.isEmpty()) throw new IllegalStateException("Missing event artefact tier " + tier);
+                result.add(artefactStack(pool.get(level.random.nextInt(pool.size()))));
+            }
+        }
+        return result;
+    }
 }

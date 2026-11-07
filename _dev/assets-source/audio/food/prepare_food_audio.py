@@ -38,18 +38,6 @@ RECIPES = {
 # Each segment is trimmed at its own onset, so the shake of the recording keeps
 # its internal shape while the whole cluster moves onto the authored contact.
 MONTAKES = {
-    # The two separated crunches leave time to take each galette out by hand.
-    "irp.ogg": ("mfs_use_bread.ogg", 5.65, (2.05, 3.90),
-                "[0:a]asplit=4[lead][one][two][tail];"
-                "[lead]atrim=start=0:end=0.50,asetpts=PTS-STARTPTS,volume=-4dB,"
-                "afade=t=in:d=0.03,afade=t=out:st=0.44:d=0.06,adelay=450:all=1[l1];"
-                "[one]atrim=start=0.68:end=1.10,asetpts=PTS-STARTPTS,afade=t=in:d=0.008,"
-                "afade=t=out:st=0.34:d=0.08,adelay=2030:all=1[o1];"
-                "[two]atrim=start=1.63:end=2.25,asetpts=PTS-STARTPTS,afade=t=out:st=0.54:d=0.08,"
-                "adelay=3880:all=1[t1];"
-                "[tail]atrim=start=2.25:end=3.20,asetpts=PTS-STARTPTS,volume=-6dB,afade=t=in:d=0.05,"
-                "afade=t=out:st=0.65:d=0.30,adelay=4500:all=1[x1];"
-                "[l1][o1][t1][x1]amix=inputs=4:normalize=0,apad=whole_dur=5.65[out]"),
     "bread.ogg": ("mfs_use_bread.ogg", 3.75, BREAD_CONTACTS,
                   "[0:a]asplit=4[lead][one][two][tail];"
                   # Soft handling lead-in: the source's own quiet opening, 4 dB down.

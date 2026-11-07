@@ -1,5 +1,7 @@
 package com.example.examplemod.ai;
 
+import com.example.examplemod.simulation.api.Faction;
+
 import java.util.function.ToDoubleFunction;
 
 /**
@@ -80,6 +82,25 @@ public final class NpcLootBudgetTest {
                 "Skilled keeps the historical 24-48 military range");
         check(NpcLootBudget.forRank(SquadRank.NOVICE).count(1) == 1,
                 "scaling never rounds a stack down to nothing");
+
+        // Faction overrides: mercenaries use the rank table, the infected carry much less.
+        check(NpcLootBudget.forFaction(SquadRank.VETERAN, Faction.MERCENARY)
+                        .equals(NpcLootBudget.forRank(SquadRank.VETERAN)),
+                "mercenaries use the normal rank budget");
+        NpcLootBudget infected = NpcLootBudget.forFaction(SquadRank.SKILLED, Faction.ZOMBIFIED);
+        NpcLootBudget baselineSkilled = NpcLootBudget.forRank(SquadRank.SKILLED);
+        check(infected.tradeMax() < baselineSkilled.tradeMax() / 2,
+                "infected hordes carry far less loot than their rank");
+        check(infected.rareBonusChance() == 0, "infected never carry a rare trophy");
+        check(infected.chanceScale() < baselineSkilled.chanceScale()
+                        && infected.countScale() < baselineSkilled.countScale(),
+                "infected supplies are sparser and smaller");
+        check(NpcLootBudget.forFaction(SquadRank.VETERAN, Faction.ZOMBIFIED).tradeMin()
+                        > NpcLootBudget.forFaction(SquadRank.SKILLED, Faction.ZOMBIFIED).tradeMin(),
+                "infected loot still scales with rank");
+        check(NpcLootBudget.forFaction(SquadRank.MASTER, Faction.ZOMBIFIED).tradeMin() % 50 == 0
+                        && NpcLootBudget.forFaction(SquadRank.MASTER, Faction.ZOMBIFIED).tradeMax() % 50 == 0,
+                "infected budget stays on the fence-price grid");
 
         System.out.println("NPC rank loot budget: " + checks + " checks passed (no Minecraft started).");
     }

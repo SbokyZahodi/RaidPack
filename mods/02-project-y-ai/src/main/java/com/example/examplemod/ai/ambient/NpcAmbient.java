@@ -1,9 +1,11 @@
 package com.example.examplemod.ai.ambient;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.ai.FactionTraits;
 import com.example.examplemod.ai.NpcScavengeGoal;
 import com.example.examplemod.ai.awareness.CombatAwareness;
 import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.simulation.api.FactionMembership;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
@@ -54,6 +56,10 @@ public final class NpcAmbient {
         if (threatened(npc) || !npc.isAlive() || npc.isNoAi()) {
             NpcAmbientGoal.interrupt(npc);
             set(npc, NpcActivity.READY);
+        } else if (FactionTraits.shambles(FactionMembership.of(npc))) {
+            // A calm infected raider never rests, talks or checks gear: it shambles on.
+            NpcAmbientGoal.interrupt(npc);
+            set(npc, NpcActivity.SHAMBLE);
         } else if (NpcScavengeGoal.busy(npc)) {
             set(npc, npc.getNavigation().isDone() ? NpcActivity.SEARCH : NpcActivity.RELAXED);
         } else if (!NpcAmbientGoal.busy(npc)) {

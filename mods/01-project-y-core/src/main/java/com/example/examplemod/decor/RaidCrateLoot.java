@@ -75,7 +75,7 @@ public final class RaidCrateLoot {
     private static final int AMMO_MAX = 36;
 
     /** Valuable loot-PDA chance for generic crates. */
-    private static final double PDA_CHANCE = 0.04D;
+    private static final double PDA_CHANCE = 0.02D;
 
     /** Generic food bonus chance. */
     private static final double GENERIC_FOOD_CHANCE = 0.15D;
@@ -112,18 +112,18 @@ public final class RaidCrateLoot {
 
     /** Safes: valuables, PDA and a rare-artefact bonus. No ammo, meds or cash. */
     private static final double SAFE_VALUABLE_CHANCE = 0.80D;
-    private static final double SAFE_PDA_CHANCE = 0.15D;
+    private static final double SAFE_PDA_CHANCE = 0.075D;
     private static final double SAFE_ARTEFACT_CHANCE = 0.04D;
 
     /** Supply crates: food guaranteed plus common junk. */
     private static final double SUPPLY_SECOND_FOOD_CHANCE = 0.60D;
     private static final double SUPPLY_JUNK_CHANCE = 0.40D;
-    private static final double SUPPLY_PDA_CHANCE = 0.02D;
+    private static final double SUPPLY_PDA_CHANCE = 0.01D;
 
     /** Backpacks and suitcases: personal mix of food/junk, rare PDA. */
     private static final double PERSONAL_FOOD_CHANCE = 0.45D;
     private static final double PERSONAL_JUNK_CHANCE = 0.50D;
-    private static final double PERSONAL_PDA_CHANCE = 0.04D;
+    private static final double PERSONAL_PDA_CHANCE = 0.02D;
     private static final double PERSONAL_MEDS_CHANCE = 0.05D;
 
     /**

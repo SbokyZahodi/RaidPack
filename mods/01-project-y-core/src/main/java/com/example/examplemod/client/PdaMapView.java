@@ -92,15 +92,13 @@ final class PdaMapView implements AutoCloseable {
             }
         }
         String dimensionId = mc.level.dimension().location().toString();
-        if (MapMarkerClient.dimension().equals(dimensionId)) {
-            for (var marker : MapMarkerClient.markers()) {
-                Component label = Component.literal(marker.label());
-                if ("boss".equals(marker.kind())) {
-                    bossMarker(graphics, ui, marker.x(), marker.z(), marker.radius(), label, mouseX, mouseY);
-                } else {
-                    marker(graphics, ui, marker.x(), marker.z(), marker.radius(),
-                            PdaGlyphs.Icon.TARGET, label, mouseX, mouseY);
-                }
+        for (var marker : MapMarkerClient.markers(dimensionId)) {
+            Component label = Component.literal(marker.label());
+            if ("boss".equals(marker.kind())) {
+                bossMarker(graphics, ui, marker.x(), marker.z(), marker.radius(), label, mouseX, mouseY);
+            } else {
+                marker(graphics, ui, marker.x(), marker.z(), marker.radius(),
+                        PdaGlyphs.Icon.TARGET, label, mouseX, mouseY);
             }
         }
         var raid = RaidHudClient.snapshot();

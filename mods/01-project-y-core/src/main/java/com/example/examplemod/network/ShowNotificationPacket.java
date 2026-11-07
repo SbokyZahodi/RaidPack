@@ -9,9 +9,12 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 import net.minecraft.world.item.ItemStack;
 
-/** One-shot server signal for an operator-triggered field notification. */
+/**
+ * One-shot server signal for a field HUD card. Use it only for asynchronous
+ * events with a consequence; see {@code _dev/docs/architecture/notification-guidelines.md}.
+ */
 public record ShowNotificationPacket(Kind kind, String text, String sender, ItemStack item, int amount) {
-    private static final int MAX_TEXT_LENGTH = 256;
+    private static final int MAX_TEXT_LENGTH = 4096;
 
     public enum Kind { MESSAGE, RADIO, CHECKPOINT, STASH, MAP, DELIVERY, WARNING, BACKPACK, PURCHASE }
 

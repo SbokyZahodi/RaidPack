@@ -7,8 +7,8 @@ public final class HideoutRules {
     public static final int WORKSHOP_PRICE = 250_000;
     public static final int RADIO_PRICE = 100_000;
     public static final int LABORATORY_PRICE = 500_000;
-    public static final long RADIO_MIN_COOLDOWN = 30L * 60 * 20;
-    public static final int RADIO_COOLDOWN_RANGE = 30 * 60 * 20;
+    public static final long RADIO_MIN_COOLDOWN = 60L * 60 * 20;
+    public static final int RADIO_COOLDOWN_RANGE = 60 * 60 * 20;
     public static final java.util.List<String> UPGRADES = java.util.List.of("kitchen", "laptop", "workshop", "radio", "laboratory");
     public static final long MEAL_COOLDOWN = 60L * 60L * 20L;
     public static final int MAX_ORDER_ITEMS = 2;

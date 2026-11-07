@@ -85,8 +85,6 @@ public final class MutantCorpseEntity extends CorpseEntity {
         if (cut) {
             player.serverLevel().playSound(null, blockPosition(), ExampleMod.LOOT_SKIN.get(),
                     SoundSource.PLAYERS, 1.0F, 0.85F + random.nextFloat() * 0.3F);
-        } else {
-            ProjectYNotifications.notify(player, "С мутанта больше нечего срезать.");
         }
     }
 

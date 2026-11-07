@@ -1,6 +1,7 @@
 package com.example.examplemod.ai.corpse.client;
 
 import com.example.examplemod.ai.corpse.CorpseBloodPattern;
+import com.example.examplemod.ai.corpse.CorpseTextureCache;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
@@ -13,32 +14,35 @@ import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
-import java.util.Iterator;
-import java.util.Map;
 
 /** Reuses baked blood textures across bodies without adding another geometry pass. */
 @Mod.EventBusSubscriber(modid = "examplemod", value = Dist.CLIENT)
 public final class CorpseBloodTextures {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final long MAX_BYTES = 128L * 1024 * 1024;
+    private static final int MAX_DIMENSION = 1024;
     private record Key(ResourceLocation source, int variant, boolean playerSkin) { }
     private record Entry(ResourceLocation location, long size) { }
-    private static final Map<Key, Entry> CACHE = new LinkedHashMap<>(16, 0.75F, true);
-    private static long bytes;
+    private static final CorpseTextureCache<Key, Entry> CACHE = new CorpseTextureCache<>(
+            MAX_BYTES, (long) MAX_DIMENSION * MAX_DIMENSION * 4, Entry::size,
+            entry -> {
+                if (entry.size() != 0) Minecraft.getInstance().getTextureManager().release(entry.location());
+            });
 
     private CorpseBloodTextures() { }
 
     public static ResourceLocation texture(ResourceLocation source, int variant, boolean playerSkin) {
         if (variant < 0) return source; // Living meshes always retain their original texture.
-        return CACHE.computeIfAbsent(new Key(source, Math.floorMod(variant, CorpseBloodPattern.VARIANTS),
-                playerSkin), CorpseBloodTextures::bake).location();
+        Key key = new Key(source, Math.floorMod(variant, CorpseBloodPattern.VARIANTS), playerSkin);
+        Entry entry = CACHE.getOrCreate(key, () -> bake(key));
+        return entry == null ? source : entry.location();
     }
 
     private static Entry bake(Key key) {
         var minecraft = Minecraft.getInstance();
         try (var stream = minecraft.getResourceManager().open(key.source);
-             NativeImage image = NativeImage.read(stream)) {
+             NativeImage decoded = NativeImage.read(stream);
+             NativeImage image = corpseCopy(decoded)) {
             long size = (long) image.getWidth() * image.getHeight() * 4;
             byte[] mask = CorpseBloodPattern.mask(image.getWidth(), image.getHeight(),
                     key.variant, key.playerSkin);
@@ -56,11 +60,26 @@ public final class CorpseBloodTextures {
                     + (key.playerSkin ? "skin/" : "mesh/") + key.variant + "/"
                     + key.source.getNamespace() + "/" + key.source.getPath());
             minecraft.getTextureManager().register(location, new DynamicTexture(copy));
-            bytes += size;
             return new Entry(location, size);
         } catch (IOException | RuntimeException error) {
             LOGGER.warn("Could not prepare corpse blood texture for {}", key.source, error);
             return new Entry(key.source, 0);
+        }
+    }
+
+    /** Bound corpse-only copies; living models and source assets keep their full resolution. */
+    private static NativeImage corpseCopy(NativeImage source) {
+        double scale = Math.min(1.0, (double) MAX_DIMENSION / Math.max(source.getWidth(), source.getHeight()));
+        int width = Math.max(1, (int) (source.getWidth() * scale));
+        int height = Math.max(1, (int) (source.getHeight() * scale));
+        NativeImage copy = new NativeImage(width, height, false);
+        try {
+            if (scale == 1.0) copy.copyFrom(source);
+            else source.resizeSubRectTo(0, 0, source.getWidth(), source.getHeight(), copy);
+            return copy;
+        } catch (RuntimeException | Error error) {
+            copy.close();
+            throw error;
         }
     }
 
@@ -71,25 +90,10 @@ public final class CorpseBloodTextures {
     }
 
     public static void trimAfterFrame() {
-        if (bytes <= MAX_BYTES) return;
-        var textures = Minecraft.getInstance().getTextureManager();
-        Iterator<Entry> entries = CACHE.values().iterator();
-        while (bytes > MAX_BYTES && entries.hasNext()) {
-            Entry entry = entries.next();
-            entries.remove();
-            if (entry.size() != 0) {
-                textures.release(entry.location());
-                bytes -= entry.size();
-            }
-        }
+        CACHE.endFrame();
     }
 
     public static void invalidateAll() {
-        var textures = Minecraft.getInstance().getTextureManager();
-        CACHE.forEach((key, entry) -> {
-            if (entry.size() != 0) textures.release(entry.location());
-        });
         CACHE.clear();
-        bytes = 0;
     }
 }

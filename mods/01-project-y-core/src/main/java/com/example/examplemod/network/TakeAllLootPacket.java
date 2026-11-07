@@ -26,13 +26,7 @@ public record TakeAllLootPacket(int containerId) {
                 if (player.containerMenu instanceof ProjectYInventoryMenu menu
                         && menu.containerId == packet.containerId()
                         && menu.stillValid(player)) {
-                    int moved = menu.takeAllLoot(player);
-                    // The screen only enables the button after the search has
-                    // finished, so an empty result means the backpack had no
-                    // room left for the remaining stacks.
-                    if (moved == 0 && menu.countLootItems() > 0) {
-                        ProjectYNotifications.event(player, ShowNotificationPacket.Kind.BACKPACK, "Рюкзак полон");
-                    }
+                    menu.takeAllLoot(player);
                 }
             });
         }

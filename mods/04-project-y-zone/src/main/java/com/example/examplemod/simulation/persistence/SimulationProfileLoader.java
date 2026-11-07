@@ -354,12 +354,19 @@ public final class SimulationProfileLoader {
             case 8 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
                     new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
                     new Position(0, 0, 6), new Position(2, 0, 6));
+            case 9 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                    new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6));
+            case 10 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                    new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6),
+                    new Position(0, 0, 8));
             default -> throw new IllegalArgumentException("Invalid group size: " + size);
         };
     }
     /** Smallest/largest pack a single group may roll; singles (1) cover the apex mutants. */
     private static final int MIN_GROUP_SIZE = 1;
-    private static final int MAX_GROUP_SIZE = 8;
+    private static final int MAX_GROUP_SIZE = 10;
     /**
      * Resolves a group's member count. Fixed profiles keep the exact {@code size};
      * packs may instead declare {@code sizeMin}/{@code sizeMax} (inclusive) and roll

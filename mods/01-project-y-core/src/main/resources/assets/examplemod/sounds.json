@@ -1,4 +1,7 @@
 {
+  "food_synthetic": {
+    "sounds": ["examplemod:food/synthetic"]
+  },
   "infection_cough": {
     "subtitle": "subtitles.examplemod.infection_cough",
     "sounds": ["examplemod:infection/cough_1", "examplemod:infection/cough_2", "examplemod:infection/cough_3"]
@@ -256,9 +259,6 @@
   },
   "food_bread": {
     "sounds": ["examplemod:food/bread"]
-  },
-  "food_irp": {
-    "sounds": ["examplemod:food/irp"]
   },
   "food_sausage": {
     "sounds": ["examplemod:food/sausage"]

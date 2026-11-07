@@ -1,0 +1,404 @@
+[
+  {
+    "id": "stalker_channel",
+    "faction": 0,
+    "title": "hub.examplemod.stalker_channel",
+    "bounds": {
+      "minX": -4012,
+      "minY": 68,
+      "minZ": 570,
+      "maxX": -3838,
+      "maxY": 110,
+      "maxZ": 716
+    },
+    "arrival": {
+      "x": -3929.5,
+      "y": 82,
+      "z": 646.5,
+      "yaw": -90
+    },
+    "stations": [
+      {
+        "id": "stk_commander",
+        "name": "Седой",
+        "role": "commander",
+        "suit": "bulat",
+        "position": {
+          "x": -3895.5,
+          "y": 83,
+          "z": 657.5,
+          "yaw": 0
+        }
+      },
+      {
+        "id": "stk_deputy",
+        "name": "Вьюга",
+        "role": "deputy",
+        "suit": "altyn",
+        "position": {
+          "x": -3897.5,
+          "y": 83,
+          "z": 678.5,
+          "yaw": -90
+        }
+      },
+      {
+        "id": "stk_medic",
+        "name": "Пилюля",
+        "role": "medic",
+        "suit": "seva",
+        "position": {
+          "x": -3902.5,
+          "y": 83,
+          "z": 669.5,
+          "yaw": -90
+        }
+      },
+      {
+        "id": "stk_technician",
+        "name": "Шплинт",
+        "role": "technician",
+        "suit": "ozk",
+        "position": {
+          "x": -3882.5,
+          "y": 82,
+          "z": 660.5,
+          "yaw": -90
+        }
+      },
+      {
+        "id": "stk_quartermaster",
+        "name": "Запас",
+        "role": "quartermaster",
+        "suit": "berill",
+        "position": {
+          "x": -3875.5,
+          "y": 82,
+          "z": 678.5,
+          "yaw": -90
+        }
+      },
+      {
+        "id": "stk_cook",
+        "name": "Казан",
+        "role": "cook",
+        "suit": "kyrtka",
+        "position": {
+          "x": -3952.5,
+          "y": 82,
+          "z": 688.5,
+          "yaw": 0
+        }
+      },
+      {
+        "id": "stk_scout",
+        "name": "Выдра",
+        "role": "scout",
+        "suit": "albatros_scout",
+        "position": {
+          "x": -3928.5,
+          "y": 95,
+          "z": 619.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "stk_guard_gate",
+        "name": "Шлагбаум",
+        "role": "guard",
+        "suit": "gorka",
+        "position": {
+          "x": -3918.5,
+          "y": 83,
+          "z": 611.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "stk_guard_north",
+        "name": "Свисток",
+        "role": "guard",
+        "suit": "bover",
+        "position": {
+          "x": -3919.5,
+          "y": 83,
+          "z": 592.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "stk_guard_barracks",
+        "name": "Кремень",
+        "role": "guard",
+        "suit": "zarya",
+        "position": {
+          "x": -3906.5,
+          "y": 82,
+          "z": 634.5,
+          "yaw": 0
+        }
+      },
+      {
+        "id": "stk_resident_barrack",
+        "name": "Рыжий",
+        "role": "resident",
+        "suit": "sc2019_25003",
+        "position": {
+          "x": -3910.5,
+          "y": 83,
+          "z": 672.5,
+          "yaw": 90
+        }
+      },
+      {
+        "id": "stk_resident_briefing",
+        "name": "Компас",
+        "role": "resident",
+        "suit": "tonga",
+        "position": {
+          "x": -3894.5,
+          "y": 83,
+          "z": 680.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "stk_resident_shelter",
+        "name": "Кедр",
+        "role": "resident",
+        "suit": "sc2019_25031",
+        "position": {
+          "x": -3955.5,
+          "y": 82,
+          "z": 687.5,
+          "yaw": 0
+        }
+      },
+      {
+        "id": "stk_resident_store",
+        "name": "Клещ",
+        "role": "resident",
+        "suit": "sc2019_25046",
+        "position": {
+          "x": -3882.5,
+          "y": 82,
+          "z": 674.5,
+          "yaw": 90
+        }
+      },
+      {
+        "id": "stk_resident_bedwest",
+        "name": "Лежень",
+        "role": "resident",
+        "suit": "sc2019_25051",
+        "position": {
+          "x": -3905.5,
+          "y": 82,
+          "z": 636.5,
+          "yaw": 0
+        }
+      },
+      {
+        "id": "stk_resident_fire",
+        "name": "Тихий",
+        "role": "resident",
+        "suit": "sc2019_25004",
+        "position": {
+          "x": -3964.5,
+          "y": 82,
+          "z": 684.5,
+          "yaw": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "scientists",
+    "faction": 1,
+    "title": "hub.examplemod.scientists",
+    "bounds": {
+      "minX": -5201,
+      "minY": 66,
+      "minZ": 1648,
+      "maxX": -5151,
+      "maxY": 74,
+      "maxZ": 1688
+    },
+    "arrival": {
+      "x": -5176.5,
+      "y": 67,
+      "z": 1684.5,
+      "yaw": 180
+    },
+    "stations": [
+      {
+        "id": "sci_commander",
+        "name": "Профессор Виктор Сахаров",
+        "role": "commander",
+        "suit": "sc2019_25060",
+        "position": {
+          "x": -5168.5,
+          "y": 68,
+          "z": 1672.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "sci_deputy",
+        "name": "Доцент Ирина Верещагина",
+        "role": "deputy",
+        "suit": "sc2019_25062",
+        "position": {
+          "x": -5172.5,
+          "y": 67,
+          "z": 1651.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "sci_researcher_physics",
+        "name": "Доктор Аркадий Круглов",
+        "role": "researcher",
+        "suit": "sc2019_25054",
+        "position": {
+          "x": -5180.5,
+          "y": 67,
+          "z": 1650.5,
+          "yaw": 0
+        }
+      },
+      {
+        "id": "sci_researcher_biology",
+        "name": "Биолог Ольга Лебедева",
+        "role": "researcher",
+        "suit": "sc2019_25055",
+        "position": {
+          "x": -5176.5,
+          "y": 67,
+          "z": 1650.5,
+          "yaw": 0
+        }
+      },
+      {
+        "id": "sci_laborant_chem",
+        "name": "Лаборант-химик Пётр Жуков",
+        "role": "laborant",
+        "suit": "sc2019_25061",
+        "position": {
+          "x": -5175.5,
+          "y": 68,
+          "z": 1661.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "sci_laborant_spectrometry",
+        "name": "Лаборант-спектрометрист Мария Ким",
+        "role": "laborant",
+        "suit": "sc2019_25361",
+        "position": {
+          "x": -5167.5,
+          "y": 68,
+          "z": 1662.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "sci_medic",
+        "name": "Врач Елена Орлова",
+        "role": "medic",
+        "suit": "sc2019_25063",
+        "position": {
+          "x": -5195.5,
+          "y": 68,
+          "z": 1671.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "sci_technician",
+        "name": "Инженер-механик Семён Громов",
+        "role": "technician",
+        "suit": "sc2019_25360",
+        "position": {
+          "x": -5194.5,
+          "y": 67,
+          "z": 1683.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "sci_quartermaster",
+        "name": "Кладовщик-снабженец Борис Тарасов",
+        "role": "quartermaster",
+        "suit": "sc2019_25054",
+        "position": {
+          "x": -5159.5,
+          "y": 67,
+          "z": 1665.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "sci_guard_gate",
+        "name": "Старший поста Алексей Рубин",
+        "role": "guard",
+        "suit": "sc2019_25154",
+        "position": {
+          "x": -5182.5,
+          "y": 67,
+          "z": 1684.5,
+          "yaw": 0
+        }
+      },
+      {
+        "id": "sci_guard_bunker",
+        "name": "Стрелок Павел Зотов",
+        "role": "guard",
+        "suit": "sc2019_25154",
+        "position": {
+          "x": -5175.5,
+          "y": 67,
+          "z": 1679.5,
+          "yaw": 180
+        }
+      },
+      {
+        "id": "sci_resident_bunk",
+        "name": "Научный сотрудник Нина Полякова",
+        "role": "resident",
+        "suit": "sc2019_25062",
+        "position": {
+          "x": -5177.5,
+          "y": 68,
+          "z": 1663.5,
+          "yaw": 90
+        }
+      },
+      {
+        "id": "sci_resident_house",
+        "name": "Техник-лаборант Алина Северова",
+        "role": "resident",
+        "suit": "sc2019_25061",
+        "position": {
+          "x": -5195.5,
+          "y": 68,
+          "z": 1666.5,
+          "yaw": 90
+        }
+      },
+      {
+        "id": "sci_resident_tent",
+        "name": "Стажёр-исследователь Кирилл Егоров",
+        "role": "resident",
+        "suit": "sc2019_25360",
+        "position": {
+          "x": -5162.5,
+          "y": 67,
+          "z": 1657.5,
+          "yaw": 270
+        }
+      }
+    ]
+  }
+]

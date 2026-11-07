@@ -5,7 +5,6 @@ import com.example.examplemod.extraction.AgropromRaid;
 import com.example.examplemod.extraction.HideoutDelivery;
 import com.example.examplemod.hideout.compat.ZcraftHideoutCompat;
 import com.example.examplemod.network.ModNetworking;
-import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.content.discovery.DiscoveryStashLoot;
 import com.example.examplemod.decor.CrateCategory;
 import com.example.examplemod.decor.DecorCrateStorage;
@@ -74,7 +73,7 @@ public final class HideoutRadio {
         // The same medical crate contents and level-1 Agroprom stash rewards as a normal cache.
         ItemStackHandler loot = new ItemStackHandler(DecorCrateStorage.CRATE_SLOTS);
         RaidCrateLoot.fill(loot, player.getRandom(), CrateCategory.MEDICAL);
-        DiscoveryStashLoot.addJackpot(loot, player.getRandom());
+        if (!DiscoveryStashLoot.addRadioCache(loot, player.getRandom())) return;
         ListTag items = new ListTag();
         for (int slot = 0; slot < loot.getSlots(); slot++) {
             if (!loot.getStackInSlot(slot).isEmpty()) items.add(loot.getStackInSlot(slot).save(new CompoundTag()));
@@ -82,7 +81,6 @@ public final class HideoutRadio {
         intel.put("Items", items); state.put("RadioIntel", intel);
         state.putBoolean("RadioAnnounced", true); HideoutData.get(player.serverLevel()).setDirty();
         syncMap(player);
-        ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.MAP, "Координаты тайника получены");
     }
     /** Restore accepted intel independently of the temporary crate's raid lifecycle. */
     public static void syncMap(ServerPlayer player) {

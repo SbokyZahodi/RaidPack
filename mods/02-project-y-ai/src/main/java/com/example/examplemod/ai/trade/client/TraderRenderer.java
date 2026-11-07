@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -79,6 +80,20 @@ public final class TraderRenderer extends EntityRenderer<TraderEntity> {
         VertexConsumer consumer = buffers.getBuffer(RenderType.armorCutoutNoCull(texture(definition)));
         model.renderToBuffer(pose, consumer, packedLight, OverlayTexture.NO_OVERLAY,
                 1.0F, 1.0F, 1.0F, 1.0F);
+        pose.popPose();
+    }
+
+    /**
+     * The full-body suit models are taller and bulkier than the player hitbox,
+     * so the vanilla name tag can sit inside a helmet. Raise it above the
+     * authored silhouette while keeping the same font and background.
+     */
+    @Override
+    protected void renderNameTag(TraderEntity entity, Component displayName, PoseStack pose,
+                                 MultiBufferSource buffers, int packedLight) {
+        pose.pushPose();
+        pose.translate(0.0D, 0.4D, 0.0D);
+        super.renderNameTag(entity, displayName, pose, buffers, packedLight);
         pose.popPose();
     }
 

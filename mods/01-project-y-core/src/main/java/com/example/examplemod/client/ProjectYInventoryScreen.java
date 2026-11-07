@@ -115,15 +115,28 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int ICON_EMPTY_SECONDARY_HEIGHT = 341;
     private static final int ICON_EMPTY_ARMOR_WIDTH = 512;
     private static final int ICON_EMPTY_ARMOR_HEIGHT = 512;
-    // Loot mode replaces the equipment panel with a container panel of the
-    // same frame height and gives the backpack panel the remaining width, so
-    // both grids read as two halves of one screen.
+    // The container wraps a compact header, its full grid and one action.
+    // Backpack toolbar spacing does not reserve empty space in this panel.
     private static final int LOOT_PANEL_RIGHT = 356;
     private static final int LOOT_BACKPACK_PANEL_LEFT = 372;
-    private static final int LOOT_TOP = GRID_TOP;
+    private static final int LOOT_TOP = EQUIPMENT_TOP + 60;
     private static final int LOOT_GRID_BOTTOM = 440;
     private static final int LOOT_MAX_CELL = 54;
     private static final int LOOT_MIN_CELL = 36;
+
+    // Container header: one emblem, one large name and one live status row.
+    // The scan meter belongs to that row and is the only progress readout.
+    private static final int LOOT_HEADER_EMBLEM_SIZE = 24;
+    private static final int LOOT_HEADER_EMBLEM_LEFT = EQUIPMENT_LEFT + 16;
+    private static final int LOOT_HEADER_EMBLEM_TOP = EQUIPMENT_TOP + 18;
+    private static final int LOOT_HEADER_TEXT_LEFT =
+            LOOT_HEADER_EMBLEM_LEFT + LOOT_HEADER_EMBLEM_SIZE + 10;
+    private static final int LOOT_HEADER_TITLE_TOP = EQUIPMENT_TOP + 16;
+    private static final float LOOT_HEADER_TITLE_SCALE = 1.2F;
+    private static final int LOOT_HEADER_META_TOP = EQUIPMENT_TOP + 36;
+    private static final float LOOT_HEADER_META_SCALE = 1.0F;
+    private static final int LOOT_HEADER_METER_TOP = EQUIPMENT_TOP + 48;
+    private static final int LOOT_HEADER_METER_HEIGHT = 3;
 
     // Searching a container runs one profile pass; each stack becomes usable
     // as soon as its cell is reached. Items are already synced by the menu;
@@ -505,6 +518,13 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != 0 && button != 1) {
+            return true;
+        }
+
+        if (button == 0 && menu.hasLootContainer()
+                && isInsideRect(mouseX, mouseY, lootCloseButtonRect())) {
+            ProjectYUiSounds.click();
+            onClose();
             return true;
         }
 
@@ -1127,11 +1147,11 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private void drawLootContainer(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                    int mouseX, int mouseY) {
         int slotCount = menu.getLootSlotCount();
-        drawPanel(modern, EQUIPMENT_LEFT, EQUIPMENT_TOP, LOOT_PANEL_RIGHT, EQUIPMENT_BOTTOM);
-        drawLootHeader(graphics, modern);
+        drawPanel(modern, EQUIPMENT_LEFT, EQUIPMENT_TOP, LOOT_PANEL_RIGHT,
+                takeAllButtonRect()[3] + 16);
+        drawLootHeader(graphics, modern, mouseX, mouseY);
 
         boolean searching = lootSearchPhase == LootSearchPhase.SEARCHING;
-        boolean interactive = lootSearchPhase == LootSearchPhase.DONE;
 
         graphics.enableScissor((int) Math.floor(originX + lootGridLeft() * layoutScale),
                 (int) Math.floor(originY + LOOT_TOP * layoutScale),
@@ -1148,16 +1168,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                     if (top + size <= LOOT_TOP || top >= lootGridBottom()) {
                         continue;
                     }
-                    boolean hovered = interactive
-                            && isInside(mouseX, mouseY, left, top, left + size, top + size);
-                    if (hovered) {
-                        roundRect(modern, left, top, left + size, top + size,
-                                COLOR_ACCENT_SOFT, 4.0F);
-                        roundRect(modern, left + 1, top + 1, left + size - 1, top + size - 1,
-                                COLOR_CELL_HOVER, 3.0F);
-                    } else {
-                        drawEmptyCell(modern, left, top, left + size, top + size, searching);
-                    }
+                    drawEmptyCell(modern, left, top, left + size, top + size, searching);
                 }
             }
 
@@ -1197,64 +1208,170 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         return clamp01((lootSearchTicks + animPartialTick) / Math.max(1, lootSearchDuration));
     }
 
-    private void drawLootHeader(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        String subtitle = menu.getLootTitle().getString().trim();
+    private void drawLootHeader(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                int mouseX, int mouseY) {
+        String title = menu.getLootTitle().getString().trim();
         // Bodies created before this change can still carry the old prefix.
-        if (subtitle.startsWith("Тело // ")) {
-            subtitle = subtitle.substring("Тело // ".length()).trim();
+        if (title.startsWith("Тело // ")) {
+            title = title.substring("Тело // ".length()).trim();
         }
         LootNpcIdentity identity = menu.getLootNpcIdentity();
-        if (identity == null) {
-            subtitle = fitText(subtitle, LOOT_PANEL_RIGHT - EQUIPMENT_LEFT - 32);
-            if (!subtitle.isEmpty() && !subtitle.equalsIgnoreCase("КОНТЕЙНЕР")) {
-                drawPanelHeader(graphics, EQUIPMENT_LEFT, LOOT_PANEL_RIGHT, EQUIPMENT_TOP, subtitle);
+        int accent = identity == null ? menu.getLootKind().accent() : COLOR_ACCENT;
+
+        drawLootEmblem(graphics, modern, identity, accent);
+        drawLootCloseButton(modern, mouseX, mouseY);
+
+        int textLeft = LOOT_HEADER_TEXT_LEFT;
+        int textRight = LOOT_PANEL_RIGHT - 16;
+        String heading = identity == null ? lootHeading(title) : factionTitle(identity.faction());
+        int headingWidth = (int) Math.floor(
+                (lootCloseButtonRect()[0] - 8 - textLeft) / LOOT_HEADER_TITLE_SCALE);
+        drawScaledLootText(graphics, fitText(heading, headingWidth),
+                textLeft, LOOT_HEADER_TITLE_TOP, LOOT_HEADER_TITLE_SCALE, COLOR_TEXT);
+
+        boolean searching = lootSearchPhase == LootSearchPhase.SEARCHING;
+        if (searching) {
+            drawScaledLootText(graphics, "Обыск", textLeft, LOOT_HEADER_META_TOP,
+                    LOOT_HEADER_META_SCALE, accent);
+            String percent = Math.round(lootProgress() * 100.0F) + "%";
+            int percentWidth = (int) Math.ceil(font.width(percent) * LOOT_HEADER_META_SCALE);
+            drawScaledLootText(graphics, percent, textRight - percentWidth,
+                    LOOT_HEADER_META_TOP, LOOT_HEADER_META_SCALE, COLOR_MUTED);
+            drawLootSearchMeter(modern, textLeft, textRight, accent);
+        } else if (identity == null) {
+            drawScaledLootText(graphics, itemCountLabel(menu.countLootItems()),
+                    textLeft, LOOT_HEADER_META_TOP, LOOT_HEADER_META_SCALE, COLOR_MUTED);
+        } else {
+            // Identity and rank stay in one quiet line; the item count shares
+            // the right edge instead of competing with the name.
+            int rankX = textLeft;
+            int chevrons = identity.rankTier();
+            if (chevrons > 0) {
+                rankX += drawRankChevrons(modern, textLeft, LOOT_HEADER_META_TOP + 4,
+                        chevrons, accent) + 6;
+            }
+            String rank = "РАНГ: " + (identity.rankTitle().isEmpty() ? "—"
+                    : identity.rankTitle().toUpperCase(java.util.Locale.ROOT));
+            String count = itemCountLabel(menu.countLootItems());
+            int countWidth = (int) Math.ceil(font.width(count) * LOOT_HEADER_META_SCALE);
+            int rankMax = (int) Math.floor(
+                    (textRight - countWidth - 12 - rankX) / LOOT_HEADER_META_SCALE);
+            drawScaledLootText(graphics, fitText(rank, rankMax), rankX,
+                    LOOT_HEADER_META_TOP, LOOT_HEADER_META_SCALE, COLOR_MUTED);
+            drawScaledLootText(graphics, count, textRight - countWidth,
+                    LOOT_HEADER_META_TOP, LOOT_HEADER_META_SCALE, COLOR_MUTED);
+        }
+    }
+
+    /** A single emblem carries the container kind or the dead NPC's faction. */
+    private void drawLootEmblem(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                LootNpcIdentity identity, int accent) {
+        int left = LOOT_HEADER_EMBLEM_LEFT;
+        int top = LOOT_HEADER_EMBLEM_TOP;
+        if (identity != null) {
+            if (identity.faction() == Faction.NONE) {
+                drawScaledLootText(graphics, "?", left + 8, top + 6, 1.2F, COLOR_MUTED);
+            } else {
+                FactionHudGlyphs.draw(modern, identity.faction(), left + 2, top + 2, accent);
             }
             return;
         }
+        PdaGlyphs.draw(modern, lootKindIcon(), left, top, LOOT_HEADER_EMBLEM_SIZE, accent);
+    }
 
-        int emblemLeft = EQUIPMENT_LEFT + 16;
-        // No personal nickname line any more: the emblem, faction and rank form
-        // one vertically centred identity row.
-        int rowCenter = EQUIPMENT_TOP + 30;
-        int emblemTop = rowCenter - 16;
-        roundRect(modern, emblemLeft, emblemTop, emblemLeft + 32, emblemTop + 32,
-                COLOR_ACCENT_SOFT, 4.0F);
-        roundRect(modern, emblemLeft + 1, emblemTop + 1, emblemLeft + 31, emblemTop + 31,
-                COLOR_CHIP, 3.0F);
-        if (identity.faction() == Faction.NONE) {
-            drawText(graphics, "?", emblemLeft + (32 - font.width("?")) / 2,
-                    emblemTop + 12, COLOR_MUTED);
+    private int[] lootCloseButtonRect() {
+        int right = LOOT_PANEL_RIGHT - 12;
+        int top = EQUIPMENT_TOP + 10;
+        return new int[]{right - 24, top, right, top + 24};
+    }
+
+    private void drawLootCloseButton(ExtendedGuiGraphics modern, int mouseX, int mouseY) {
+        int[] rect = lootCloseButtonRect();
+        boolean hovered = isInsideRect(mouseX, mouseY, rect);
+        if (hovered) {
+            roundRect(modern, rect[0], rect[1], rect[2], rect[3], COLOR_CELL_HOVER, 3.0F);
+        }
+        int color = hovered ? COLOR_ACCENT : COLOR_MUTED;
+        FieldHudArt.line(modern, rect[0] + 7, rect[1] + 7,
+                rect[2] - 7, rect[3] - 7, 1.4F, color);
+        FieldHudArt.line(modern, rect[2] - 7, rect[1] + 7,
+                rect[0] + 7, rect[3] - 7, 1.4F, color);
+    }
+
+    private PdaGlyphs.Icon lootKindIcon() {
+        return switch (menu.getLootKind()) {
+            case BACKPACK -> PdaGlyphs.Icon.ALL_ITEMS;
+            case BODY -> PdaGlyphs.Icon.HOODED;
+            case SAFE -> PdaGlyphs.Icon.TARGET;
+            case MUTANT -> PdaGlyphs.Icon.CLAWS;
+            default -> PdaGlyphs.Icon.CRATE;
+        };
+    }
+
+    private String lootHeading(String title) {
+        if (title.isEmpty() || title.equalsIgnoreCase("КОНТЕЙНЕР")) {
+            return switch (menu.getLootKind()) {
+                case BACKPACK -> "РЮКЗАК";
+                case BODY -> "ТЕЛО";
+                case SAFE -> "СЕЙФ";
+                case MUTANT -> "ОСТАНКИ";
+                default -> "КОНТЕЙНЕР";
+            };
+        }
+        return title;
+    }
+
+    private static String factionTitle(Faction faction) {
+        if (faction == Faction.STALKER) {
+            return "ОДИНОЧКИ";
+        }
+        if (faction == Faction.NONE) {
+            return "НЕИЗВЕСТНО";
+        }
+        return faction.title().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /** One scan readout only: a compact meter under the header status row. */
+    private void drawLootSearchMeter(ExtendedGuiGraphics modern, int left, int right, int accent) {
+        int top = LOOT_HEADER_METER_TOP;
+        modern.setColor(COLOR_CELL_BORDER);
+        modern.fillRoundRect(left, top, right, top + LOOT_HEADER_METER_HEIGHT,
+                LOOT_HEADER_METER_HEIGHT / 2.0F);
+        int width = right - left;
+        int filled = Math.round(width * lootProgress());
+        if (filled > 0) {
+            modern.setColor(accent);
+            modern.fillRoundRect(left, top, left + Math.max(LOOT_HEADER_METER_HEIGHT, filled),
+                    top + LOOT_HEADER_METER_HEIGHT, LOOT_HEADER_METER_HEIGHT / 2.0F);
+        }
+    }
+
+    private int drawRankChevrons(ExtendedGuiGraphics modern, int left, int centerY,
+                                 int count, int color) {
+        for (int index = 0; index < count; index++) {
+            float x = left + index * 7;
+            FieldHudArt.line(modern, x, centerY + 2, x + 3, centerY - 2, 1.0F, color);
+            FieldHudArt.line(modern, x + 3, centerY - 2, x + 6, centerY + 2, 1.0F, color);
+        }
+        return count * 7;
+    }
+
+    /** Russian plural form, because a fixed "предметов" reads badly at 1 and 3. */
+    private static String itemCountLabel(int count) {
+        if (count <= 0) {
+            return "Пусто";
+        }
+        int lastTwo = count % 100;
+        int last = count % 10;
+        String word;
+        if (last == 1 && lastTwo != 11) {
+            word = "предмет";
+        } else if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) {
+            word = "предмета";
         } else {
-            FactionHudGlyphs.draw(modern, identity.faction(), emblemLeft + 6, emblemTop + 6,
-                    COLOR_ACCENT);
+            word = "предметов";
         }
-
-        int textLeft = emblemLeft + 40;
-        String faction = identity.faction() == Faction.STALKER ? "ОДИНОЧКИ"
-                : identity.faction() == Faction.NONE ? "НЕИЗВЕСТНО"
-                : identity.faction().title().toUpperCase(java.util.Locale.ROOT);
-        float rankScale = 0.78F;
-        String rank = "РАНГ: " + (identity.rankTitle().isEmpty() ? "—"
-                : identity.rankTitle().toUpperCase(java.util.Locale.ROOT));
-        int rankRight = LOOT_PANEL_RIGHT - 16;
-        int rankWidth = (int) Math.ceil(font.width(rank) * rankScale) + 26;
-        int rankLeft = rankRight - rankWidth;
-        int rankTop = rowCenter - 9;
-        roundRect(modern, rankLeft, rankTop, rankRight, rankTop + 18, COLOR_ACCENT_SOFT, 3.0F);
-        roundRect(modern, rankLeft + 1, rankTop + 1, rankRight - 1, rankTop + 17, COLOR_CHIP, 2.0F);
-        int chevrons = identity.rankTier();
-        for (int index = 0; index < chevrons; index++) {
-            float y = rankTop + 9 - (chevrons - 1) * 1.5F + index * 3;
-            FieldHudArt.line(modern, rankLeft + 6, y - 2, rankLeft + 10, y,
-                    1.0F, COLOR_ACCENT);
-            FieldHudArt.line(modern, rankLeft + 10, y, rankLeft + 14, y - 2,
-                    1.0F, COLOR_ACCENT);
-        }
-        drawScaledLootText(graphics, rank, rankLeft + 20, rankTop + 6, rankScale, COLOR_MUTED);
-
-        int factionWidth = (int) Math.floor((rankLeft - textLeft - 12) / 0.9F);
-        drawScaledLootText(graphics, fitText(faction, factionWidth), textLeft,
-                rowCenter - 4, 0.9F, COLOR_ACCENT);
+        return count + " " + word;
     }
 
     private void drawScaledLootText(GuiGraphics graphics, String text, int x, int y,
@@ -1295,7 +1412,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
         roundRect(modern, left, top, right, bottom,
                 hovered ? COLOR_ACCENT
-                        : settling ? menu.getLootKind().accent() : COLOR_PANEL_BORDER, 4.0F);
+                        : settling ? menu.getLootKind().accent() : COLOR_ACCENT_SOFT, 4.0F);
         roundRect(modern, left + 1, top + 1, right - 1, bottom - 1,
                 hovered ? COLOR_CELL_HOVER : COLOR_ITEM_CARD, 3.0F);
 
@@ -1498,28 +1615,29 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     }
 
     private static final String TAKE_ALL_KEY = "X";
-    private static final String TAKE_ALL_LABEL = "ЗАБРАТЬ ВСЁ";
+    private static final String TAKE_ALL_LABEL = "Забрать всё";
 
     private int[] takeAllButtonRect() {
-        return new int[]{EQUIPMENT_LEFT + 16, LOOT_GRID_BOTTOM + 6,
-                LOOT_PANEL_RIGHT - 16, LOOT_GRID_BOTTOM + 34};
+        int top = lootGridBottom() + 12;
+        return new int[]{lootGridLeft(), top, lootGridLeft() + lootGridWidth(), top + 32};
     }
 
     /**
      * One action for the whole container. While the search runs the button
-     * stays dimmed and ignores clicks, so the lock is visible without a
-     * caption.
+     * stays dimmed and ignores clicks; the single scan meter lives in the
+     * header, so the action itself never repeats that progress.
      */
     private void drawTakeAllButton(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                    int mouseX, int mouseY) {
         int[] rect = takeAllButtonRect();
-        boolean ready = lootSearchStarted && lootSearchPhase == LootSearchPhase.DONE && lootHasItems();
+        boolean ready = lootSearchStarted && lootSearchPhase == LootSearchPhase.DONE && lootHasItems()
+                && heldMenuSlot < 0 && menu.getCarried().isEmpty() && contextMenuSlot < 0;
         boolean hovered = ready && isInsideRect(mouseX, mouseY, rect);
-        roundRect(modern, rect[0], rect[1], rect[2], rect[3],
-                hovered ? COLOR_ACCENT_SOFT : COLOR_CELL_BORDER, 4.0F);
+        int outer = hovered ? COLOR_ACCENT : ready ? COLOR_ACCENT_SOFT : COLOR_CELL_BORDER;
+        roundRect(modern, rect[0], rect[1], rect[2], rect[3], outer, 5.0F);
         roundRect(modern, rect[0] + 1, rect[1] + 1, rect[2] - 1, rect[3] - 1,
-                hovered ? COLOR_CELL_HOVER : COLOR_CELL, 3.0F);
-        int keyWidth = font.width(TAKE_ALL_KEY) + 6;
+                hovered ? 0xE845361F : ready ? 0xDE352B19 : COLOR_CELL, 4.0F);
+        int keyWidth = Math.max(20, font.width(TAKE_ALL_KEY) + 10);
         int textY = rect[1] + (rect[3] - rect[1] - 9) / 2;
         int groupWidth = keyWidth + 10 + font.width(TAKE_ALL_LABEL);
         int startX = rect[0] + (rect[2] - rect[0] - groupWidth) / 2;
@@ -1527,18 +1645,10 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 ready ? COLOR_ACCENT_SOFT : COLOR_CELL_BORDER, 2.0F);
         roundRect(modern, startX + 1, rect[1] + 7, startX + keyWidth - 1, rect[3] - 7,
                 COLOR_CHIP, 1.0F);
-        drawText(graphics, TAKE_ALL_KEY, startX + 3, textY,
-                ready ? COLOR_ACCENT : COLOR_DIM);
+        drawText(graphics, TAKE_ALL_KEY, startX + (keyWidth - font.width(TAKE_ALL_KEY)) / 2, textY,
+                ready ? COLOR_TEXT : COLOR_DIM);
         drawText(graphics, TAKE_ALL_LABEL, startX + keyWidth + 10, textY,
-                !ready ? COLOR_DIM : hovered ? COLOR_TEXT : COLOR_MUTED);
-        if (lootSearchPhase == LootSearchPhase.SEARCHING) {
-            int width = rect[2] - rect[0] - 2;
-            int filled = Math.round(width * lootProgress());
-            if (filled > 0) {
-                graphics.fill(rect[0] + 1, rect[3] - 3, rect[0] + 1 + filled, rect[3] - 1,
-                        withAlpha(menu.getLootKind().accent(), 0x66));
-            }
-        }
+                !ready ? COLOR_DIM : COLOR_TEXT);
     }
 
     private boolean lootHasItems() {

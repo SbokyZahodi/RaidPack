@@ -7,12 +7,50 @@
       "players",
       "project_y_stalker",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_seva",
     "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_raid__mercenary": {
+    "aligned": [
+      "project_y_mercenary"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_zombified"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/mercenary-hd.png"
+    }
+  },
+  "project_y_raid__zombified": {
+    "aligned": [
+      "project_y_zombified"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_mercenary"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/zombified-hd.png"
     }
   },
   "project_y_novice": {
@@ -23,12 +61,50 @@
       "players",
       "project_y_stalker",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:glock_17",
     "skin": {
       "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_novice__mercenary": {
+    "aligned": [
+      "project_y_mercenary"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_zombified"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/mercenary-hd.png"
+    }
+  },
+  "project_y_novice__zombified": {
+    "aligned": [
+      "project_y_zombified"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_mercenary"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/zombified-hd.png"
     }
   },
   "project_y_skilled": {
@@ -39,12 +115,50 @@
       "players",
       "project_y_stalker",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:hk_mp5a5",
     "skin": {
       "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_skilled__mercenary": {
+    "aligned": [
+      "project_y_mercenary"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_zombified"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/mercenary-hd.png"
+    }
+  },
+  "project_y_skilled__zombified": {
+    "aligned": [
+      "project_y_zombified"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_mercenary"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/zombified-hd.png"
     }
   },
   "project_y_veteran": {
@@ -55,12 +169,50 @@
       "players",
       "project_y_stalker",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_berill",
     "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_veteran__mercenary": {
+    "aligned": [
+      "project_y_mercenary"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_zombified"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/mercenary-hd.png"
+    }
+  },
+  "project_y_veteran__zombified": {
+    "aligned": [
+      "project_y_zombified"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_mercenary"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/zombified-hd.png"
     }
   },
   "project_y_master": {
@@ -71,12 +223,50 @@
       "players",
       "project_y_stalker",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:hk416d",
     "skin": {
       "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_master__mercenary": {
+    "aligned": [
+      "project_y_mercenary"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_zombified"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/mercenary-hd.png"
+    }
+  },
+  "project_y_master__zombified": {
+    "aligned": [
+      "project_y_zombified"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_mercenary"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/zombified-hd.png"
     }
   },
   "project_y_novice_armored": {
@@ -87,12 +277,50 @@
       "players",
       "project_y_stalker",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:glock_17",
     "skin": {
       "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_novice_armored__mercenary": {
+    "aligned": [
+      "project_y_mercenary"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_zombified"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/mercenary-hd.png"
+    }
+  },
+  "project_y_novice_armored__zombified": {
+    "aligned": [
+      "project_y_zombified"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_mercenary"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/zombified-hd.png"
     }
   },
   "project_y_skilled_light": {
@@ -103,12 +331,50 @@
       "players",
       "project_y_stalker",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:hk_mp5a5",
     "skin": {
       "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_skilled_light__mercenary": {
+    "aligned": [
+      "project_y_mercenary"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_zombified"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/mercenary-hd.png"
+    }
+  },
+  "project_y_skilled_light__zombified": {
+    "aligned": [
+      "project_y_zombified"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_mercenary"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/zombified-hd.png"
     }
   },
   "project_y_veteran_light": {
@@ -119,12 +385,50 @@
       "players",
       "project_y_stalker",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:ak47",
     "skin": {
       "id": "examplemod:entity/npc/bandit-hd.png"
+    }
+  },
+  "project_y_veteran_light__mercenary": {
+    "aligned": [
+      "project_y_mercenary"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_zombified"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/mercenary-hd.png"
+    }
+  },
+  "project_y_veteran_light__zombified": {
+    "aligned": [
+      "project_y_zombified"
+    ],
+    "opposed": [
+      "players",
+      "project_y_stalker",
+      "project_y_bandit",
+      "project_y_military",
+      "project_y_mutants",
+      "project_y_mercenary"
+    ],
+    "chestplate": "examplemod:legacy_armor_berill",
+    "primary": "%tacz:ak47",
+    "skin": {
+      "id": "examplemod:entity/npc/zombified-hd.png"
     }
   },
   "project_y_raid__stalker": {
@@ -135,7 +439,9 @@
     "opposed": [
       "project_y_bandit",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_seva",
     "primary": "%tacz:ak47",
@@ -151,7 +457,9 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_seva",
     "primary": "%tacz:ak47",
@@ -167,7 +475,9 @@
       "project_y_stalker",
       "project_y_bandit",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_altyn",
     "primary": "%tacz:ak47",
@@ -183,7 +493,9 @@
     "opposed": [
       "project_y_bandit",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:glock_17",
@@ -199,7 +511,9 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:glock_17",
@@ -215,7 +529,9 @@
       "project_y_stalker",
       "project_y_bandit",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_altyn",
     "primary": "%tacz:ak47",
@@ -231,7 +547,9 @@
     "opposed": [
       "project_y_bandit",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:hk_mp5a5",
@@ -247,7 +565,9 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:hk_mp5a5",
@@ -263,7 +583,9 @@
       "project_y_stalker",
       "project_y_bandit",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_altyn",
     "primary": "%tacz:ak47",
@@ -279,7 +601,9 @@
     "opposed": [
       "project_y_bandit",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_berill",
     "primary": "%tacz:ak47",
@@ -295,7 +619,9 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_berill",
     "primary": "%tacz:ak47",
@@ -311,7 +637,9 @@
       "project_y_stalker",
       "project_y_bandit",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:ak47",
@@ -327,7 +655,9 @@
     "opposed": [
       "project_y_bandit",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:hk416d",
@@ -343,7 +673,9 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:hk416d",
@@ -359,7 +691,9 @@
       "project_y_stalker",
       "project_y_bandit",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:ak47",
@@ -375,7 +709,9 @@
     "opposed": [
       "project_y_bandit",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:glock_17",
@@ -391,7 +727,9 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bronj",
     "primary": "%tacz:glock_17",
@@ -407,7 +745,9 @@
       "project_y_stalker",
       "project_y_bandit",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_altyn",
     "primary": "%tacz:ak47",
@@ -423,7 +763,9 @@
     "opposed": [
       "project_y_bandit",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:hk_mp5a5",
@@ -439,7 +781,9 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:hk_mp5a5",
@@ -455,7 +799,9 @@
       "project_y_stalker",
       "project_y_bandit",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_altyn",
     "primary": "%tacz:ak47",
@@ -471,7 +817,9 @@
     "opposed": [
       "project_y_bandit",
       "project_y_military",
-      "project_y_mutants"
+      "project_y_mutants",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:ak47",
@@ -487,7 +835,9 @@
       "project_y_stalker",
       "project_y_military",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_kyrtka",
     "primary": "%tacz:ak47",
@@ -503,7 +853,9 @@
       "project_y_stalker",
       "project_y_bandit",
       "project_y_mutants",
-      "players"
+      "players",
+      "project_y_mercenary",
+      "project_y_zombified"
     ],
     "chestplate": "examplemod:legacy_armor_bulat",
     "primary": "%tacz:ak47",

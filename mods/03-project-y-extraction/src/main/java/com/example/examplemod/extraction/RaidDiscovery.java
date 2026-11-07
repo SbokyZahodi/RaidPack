@@ -212,9 +212,10 @@ public final class RaidDiscovery {
         cache.putBoolean("Revealed", true);
         RaidIntelData.markRead(stack);
         sync(player);
-        ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.MAP, alreadyKnown
-                ? "Метка уже на карте."
-                : "Наводка отмечена на карте. Схрон — где-то в квадрате.");
+        if (!alreadyKnown) {
+            ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.MAP,
+                    "Наводка отмечена на карте. Схрон — где-то в квадрате.");
+        }
     }
 
     public static void tick(ServerPlayer player) {

@@ -146,6 +146,7 @@ public final class AnomalyManager {
     public static List<ZoneRegion> hazardRegions(ServerLevel level) {
         String dimensionId = level.dimension().location().toString();
         List<ZoneRegion> hazards = new ArrayList<>();
+        for (AnomalyInstance instance : EventAnomalyFields.inDimension(dimensionId)) hazards.add(instance.region());
         for (AnomalyInstance instance : AnomalyPlacementStore.get(level).inDimension(dimensionId)) {
             hazards.add(instance.region());
         }
@@ -184,6 +185,7 @@ public final class AnomalyManager {
         Set<String> litSeen = new HashSet<>();
         List<AnomalyInstance> instances = new ArrayList<>(
                 AnomalyPlacementStore.get(level).inDimension(dimensionId));
+        instances.addAll(EventAnomalyFields.inDimension(dimensionId));
         List<ZoneRegion> zones = new ArrayList<>();
         for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
             if (!region.dimensionId().equals(dimensionId)) {

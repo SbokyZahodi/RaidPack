@@ -12,11 +12,13 @@ import java.util.function.Supplier;
 
 /**
  * Server-authoritative temporary world markers for the PDA and JourneyMap.
- * Bosses are the first producer; future events can publish their own kinds
- * without changing the quest snapshot.
+ * Every producer owns its own feed identified by {@code source}; an empty
+ * marker list clears only that feed, so a boss marker and a rare-contact
+ * marker can be visible at the same time.
  */
-public record SyncMapMarkersPacket(String dimension, List<Marker> markers) {
+public record SyncMapMarkersPacket(String source, String dimension, List<Marker> markers) {
     private static final int MAX_MARKERS = 32;
+    private static final int MAX_SOURCE_CHARS = 64;
     private static final int MAX_ID_CHARS = 64;
     private static final int MAX_KIND_CHARS = 32;
     private static final int MAX_LABEL_CHARS = 120;
@@ -32,11 +34,13 @@ public record SyncMapMarkersPacket(String dimension, List<Marker> markers) {
     }
 
     public SyncMapMarkersPacket {
+        source = source == null ? "" : source;
         dimension = dimension == null ? "" : dimension;
         markers = List.copyOf(markers == null ? List.of() : markers);
     }
 
     public static void encode(SyncMapMarkersPacket packet, FriendlyByteBuf buffer) {
+        buffer.writeUtf(packet.source(), MAX_SOURCE_CHARS);
         buffer.writeUtf(packet.dimension(), MAX_DIMENSION_CHARS);
         int count = Math.min(MAX_MARKERS, packet.markers().size());
         buffer.writeVarInt(count);
@@ -53,6 +57,7 @@ public record SyncMapMarkersPacket(String dimension, List<Marker> markers) {
     }
 
     public static SyncMapMarkersPacket decode(FriendlyByteBuf buffer) {
+        String source = buffer.readUtf(MAX_SOURCE_CHARS);
         String dimension = buffer.readUtf(MAX_DIMENSION_CHARS);
         int count = Math.max(0, Math.min(MAX_MARKERS, buffer.readVarInt()));
         List<Marker> markers = new ArrayList<>(count);
@@ -61,14 +66,14 @@ public record SyncMapMarkersPacket(String dimension, List<Marker> markers) {
                     buffer.readUtf(MAX_LABEL_CHARS), buffer.readInt(), buffer.readInt(),
                     buffer.readInt(), Math.max(0, Math.min(256, buffer.readVarInt()))));
         }
-        return new SyncMapMarkersPacket(dimension, markers);
+        return new SyncMapMarkersPacket(source, dimension, markers);
     }
 
     public static void handle(SyncMapMarkersPacket packet,
                               Supplier<NetworkEvent.Context> contextSupplier) {
         NetworkEvent.Context context = contextSupplier.get();
         context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> MapMarkerClient.accept(packet.dimension(), packet.markers())));
+                () -> () -> MapMarkerClient.accept(packet.source(), packet.dimension(), packet.markers())));
         context.setPacketHandled(true);
     }
 }

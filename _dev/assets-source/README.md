@@ -12,9 +12,19 @@
 - `ui/`, `ui-concepts/`, `loading/` — визуальные концепты и промпты;
 - `npc-skins/` — исходники скинов NPC;
 - `atmosphere/`, `zone-lite/` — исходники атмосферного пака и шейдера;
+- `blowout-sky/` — панорама неба выброса из StalCraft 2019 и заметки о преобразовании;
 - Runtime-копии ассетов находятся в `mods/*/src/main/resources/assets/`.
 - Папки `_dev/build/`, `_dev/.gradle/` и `_dev/run/` генерируются автоматически и
   не редактируются вручную.
+
+## Небо выброса
+
+Кубмапа `gloomycore:sky/world0/test_ejection.ol` из StalCraft 2019 преобразована
+в эквиректангулярную панораму 2048×1024 и лежит в runtime-ресурсах
+`01-project-y-core`. Шейдер `blowout_skybox` сэмплирует её по направлению
+камеры; источник, преобразование и проверки описаны в
+[`blowout-sky/README.md`](blowout-sky/README.md) и
+[`blowout.md`](../docs/workflow/blowout.md).
 
 ## Звуки выброса
 

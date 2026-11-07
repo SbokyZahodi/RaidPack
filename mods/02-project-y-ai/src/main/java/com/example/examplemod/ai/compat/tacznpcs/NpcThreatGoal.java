@@ -1,9 +1,12 @@
 package com.example.examplemod.ai.compat.tacznpcs;
 
+import com.example.examplemod.ai.FactionTraits;
 import com.example.examplemod.ai.awareness.CombatPerception;
 import com.example.examplemod.ai.awareness.ThreatSelectionRules;
 import com.example.examplemod.ai.awareness.ThreatMemory;
 import com.example.examplemod.ai.awareness.ThreatPosition;
+import com.example.examplemod.simulation.api.Faction;
+import com.example.examplemod.simulation.api.FactionMembership;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -72,7 +75,8 @@ final class NpcThreatGoal extends Goal {
             memory.tick(visible);
             if (!memory.active()) remembered = null;
         }
-        if (Math.floorMod(npc.tickCount + npc.getId(), 4) == 0) {
+        if (Math.floorMod(npc.tickCount + npc.getId(),
+                FactionTraits.threatScanInterval(FactionMembership.of(npc))) == 0) {
             double range = remembered != null && visible ? ThreatSelectionRules.CLOSE_RANGE
                     : Math.min(128, npc.getAttributeValue(Attributes.FOLLOW_RANGE));
             LivingEntity nearest = CombatPerception.nearby(npc, range, this::valid);

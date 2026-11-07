@@ -955,14 +955,8 @@ public final class ProjectYQuestDirector {
         }
         if (data.getInt(RAIDS_LEFT_KEY) <= 0) {
             removeTaskState(player, taskId);
-            ProjectYNotifications.notify(player, urgency
-                    == ProjectYPdaCatalog.Urgency.URGENT
-                    ? "Срочное задание сорвано: на него давался только один рейд."
-                    : "Несрочное задание сорвано: три рейда на выполнение истекли.");
             return false;
         }
-        ProjectYNotifications.notify(player,
-                "Задание не завершено. Срок: осталось рейдов " + data.getInt(RAIDS_LEFT_KEY) + ".");
         return true;
     }
 

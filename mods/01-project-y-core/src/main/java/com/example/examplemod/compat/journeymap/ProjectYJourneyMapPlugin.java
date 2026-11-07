@@ -230,8 +230,8 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
             }
         }
 
-        if (markersAccepted && MapMarkerClient.dimension().equals(dimensionId)) {
-            for (var marker : MapMarkerClient.markers()) {
+        if (markersAccepted) {
+            for (var marker : MapMarkerClient.markers(dimensionId)) {
                 try {
                     int color = "boss".equals(marker.kind()) ? 0xFF7A6B : 0xD9A657;
                     MapImage icon = new MapImage(QUEST_ICON, 16, 16)
@@ -246,7 +246,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                     pin.setDisplayOrder(220);
                     journeyMap.show(pin);
                 } catch (Exception exception) {
-                    LOGGER.warn("Unable to show Project Y boss marker in JourneyMap", exception);
+                    LOGGER.warn("Unable to show Project Y world marker in JourneyMap", exception);
                 }
             }
         }

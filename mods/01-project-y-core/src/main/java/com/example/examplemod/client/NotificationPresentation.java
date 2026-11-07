@@ -4,6 +4,8 @@ import com.mojang.math.Axis;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -17,11 +19,10 @@ final class NotificationPresentation {
     /**
      * Draws the symbol that sits inside the notification icon slot.
      *
-     * <p>The slot itself is drawn by {@link NotificationHud}, so every kind only
-     * contributes a frameless mark on the same 24-unit grid instead of its own
-     * framed badge.</p>
+     * <p>{@link NotificationHud} reserves the icon space without a background;
+     * every kind contributes a frameless mark on the same 24-unit grid.</p>
      */
-    static void drawIcon(ExtendedGuiGraphics ui, TaskNotificationClient.Kind kind,
+    static void drawIcon(GuiGraphics graphics, ExtendedGuiGraphics ui, TaskNotificationClient.Kind kind,
                          float x, float y, float size, int color) {
         ui.pose().pushPose();
         ui.pose().translate(x, y, 0);
@@ -46,9 +47,15 @@ final class NotificationPresentation {
                 ui.strokeRoundRect(15, 11, 23, 16, 1.5F);
                 ui.fillCircle(18, 13.5F, 0.7F);
             } else if (kind == TaskNotificationClient.Kind.CHECKPOINT) {
-                line(ui, 7, 3, 7, 21); line(ui, 7, 3, 18, 5);
-                line(ui, 18, 5, 7, 11); line(ui, 3, 21, 15, 21);
-            } else if (kind == TaskNotificationClient.Kind.STASH || kind == TaskNotificationClient.Kind.DELIVERY) {
+                PdaGlyphs.draw(ui, PdaGlyphs.Icon.SCOUT, 0, 0, 24, color);
+            } else if (kind == TaskNotificationClient.Kind.STASH) {
+                // Shadow of Chernobyl's stash marker: three upright triangles in a circle.
+                ui.strokeCircle(12, 12, 10);
+                triangle(graphics, 12, 5, 8.5F, 11, 15.5F, 11, color);
+                triangle(graphics, 7.5F, 12, 4, 18, 11, 18, color);
+                triangle(graphics, 16.5F, 12, 13, 18, 20, 18, color);
+                graphics.flush();
+            } else if (kind == TaskNotificationClient.Kind.DELIVERY) {
                 PdaGlyphs.draw(ui, PdaGlyphs.Icon.CRATE, 0, 0, 24, color);
             } else if (kind == TaskNotificationClient.Kind.MAP) {
                 ui.strokeRoundRect(4, 5, 20, 21, 2); ui.strokeCircle(12, 8, 3);
@@ -59,12 +66,24 @@ final class NotificationPresentation {
             } else if (kind == TaskNotificationClient.Kind.BACKPACK) {
                 ui.strokeRoundRect(4, 7, 20, 22, 3); ui.strokeRoundRect(8, 2, 16, 8, 2);
                 ui.strokeRoundRect(7, 14, 17, 20, 2);
-            } else if (kind == TaskNotificationClient.Kind.RADIO) {
+            } else if (kind == TaskNotificationClient.Kind.RADIO
+                    || kind == TaskNotificationClient.Kind.MESSAGE) {
                 ui.fillCircle(12, 17, 1.5F);
                 line(ui, 8, 14, 6, 11); line(ui, 6, 11, 8, 8);
                 line(ui, 16, 14, 18, 11); line(ui, 18, 11, 16, 8);
                 line(ui, 5, 17, 2, 11); line(ui, 2, 11, 5, 5);
                 line(ui, 19, 17, 22, 11); line(ui, 22, 11, 19, 5);
+            } else if (kind == TaskNotificationClient.Kind.RANK_UP
+                    || kind == TaskNotificationClient.Kind.RANK_DOWN) {
+                // Two chevrons: the direction is readable at the 18 px slot size.
+                ui.setStrokeWidth(2.1F);
+                if (kind == TaskNotificationClient.Kind.RANK_UP) {
+                    line(ui, 5, 13.5F, 12, 6.5F); line(ui, 12, 6.5F, 19, 13.5F);
+                    line(ui, 5, 20.5F, 12, 13.5F); line(ui, 12, 13.5F, 19, 20.5F);
+                } else {
+                    line(ui, 5, 3.5F, 12, 10.5F); line(ui, 12, 10.5F, 19, 3.5F);
+                    line(ui, 5, 10.5F, 12, 17.5F); line(ui, 12, 17.5F, 19, 10.5F);
+                }
             } else if (kind == TaskNotificationClient.Kind.RAID) {
                 ui.strokeRoundRect(4, 2, 20, 22, 2);
                 line(ui, 8, 7, 16, 7);
@@ -80,6 +99,18 @@ final class NotificationPresentation {
             ui.setStrokeWidth(1);
             ui.pose().popPose();
         }
+    }
+
+    private static void triangle(GuiGraphics graphics, float x1, float y1, float x2, float y2,
+                                 float x3, float y3, int color) {
+        var matrix = graphics.pose().last().pose();
+        var vertices = graphics.bufferSource().getBuffer(RenderType.gui());
+        int red = color >> 16 & 255, green = color >> 8 & 255, blue = color & 255, alpha = color >>> 24;
+        // GUI batches use quads; repeating the last vertex leaves one filled triangle.
+        vertices.vertex(matrix, x1, y1, 0).color(red, green, blue, alpha).endVertex();
+        vertices.vertex(matrix, x2, y2, 0).color(red, green, blue, alpha).endVertex();
+        vertices.vertex(matrix, x3, y3, 0).color(red, green, blue, alpha).endVertex();
+        vertices.vertex(matrix, x3, y3, 0).color(red, green, blue, alpha).endVertex();
     }
 
     static void drawRewardIcon(ExtendedGuiGraphics ui, boolean rating,
@@ -120,8 +151,24 @@ final class NotificationPresentation {
 
     /** Fixed grouping spaces keep amounts readable in every client language. */
     static String signedNumber(long value) {
-        return (value >= 0 ? "+" : "")
-                + String.format(java.util.Locale.ROOT, "%,d", value).replace(',', ' ');
+        return (value >= 0 ? "+" : "") + groupedNumber(value);
+    }
+
+    /** Unsigned grouped value for absolute numbers such as the current rating. */
+    static String groupedNumber(long value) {
+        return String.format(java.util.Locale.ROOT, "%,d", value).replace(',', ' ');
+    }
+
+    /** Compact multiplier: 1, 1.25, 1.5, 2. */
+    static String shortDecimal(double value) {
+        String text = String.format(java.util.Locale.ROOT, "%.2f", value);
+        while (text.endsWith("0")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        if (text.endsWith(".")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        return text;
     }
 
     private static void line(ExtendedGuiGraphics ui, float x1, float y1, float x2, float y2) {
@@ -157,6 +204,18 @@ final class NotificationPresentation {
             int end = space > 0 ? space : prefix.length();
             result.add(remaining.substring(0, end).stripTrailing());
             remaining = remaining.substring(end).stripLeading();
+        }
+        return List.copyOf(result);
+    }
+
+    /** Keep authored paragraph breaks in full notification messages. */
+    static List<String> paragraphs(Font font, Component text, int width) {
+        String value = plainText(text).trim();
+        if (value.isEmpty()) return List.of();
+        List<String> result = new ArrayList<>();
+        for (String paragraph : value.split("\\R", -1)) {
+            if (paragraph.isBlank()) result.add("");
+            else result.addAll(lines(font, Component.literal(paragraph), width, Integer.MAX_VALUE));
         }
         return List.copyOf(result);
     }

@@ -25,7 +25,20 @@ public final class ProjectYRating {
     }
 
     public static int change(ServerPlayer player, int delta) {
-        return player == null ? 0 : RatingData.change(player.getPersistentData(), delta);
+        if (player == null) {
+            return 0;
+        }
+        int before = get(player);
+        int after = RatingData.change(player.getPersistentData(), delta);
+        int direction = RatingProgression.rankDirection(before, after);
+        if (direction != 0) {
+            // Every rating change funnels through here, so a rank crossing is
+            // announced once even when several systems award or penalize in a
+            // row. The client renders the localized rank card.
+            ProjectYNotifications.rankChanged(player, RatingProgression.rankFor(after), after,
+                    direction > 0);
+        }
+        return after;
     }
 
     public static void applyFailedRaid(ServerPlayer player) {

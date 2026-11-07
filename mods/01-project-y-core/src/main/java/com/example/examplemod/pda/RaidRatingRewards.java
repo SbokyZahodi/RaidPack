@@ -1,6 +1,5 @@
 package com.example.examplemod.pda;
 
-import com.example.examplemod.network.ProjectYNotifications;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -49,12 +48,11 @@ public final class RaidRatingRewards {
         return true;
     }
 
-    public static void award(ServerPlayer player, int points, String reason) {
+    /** Field points update the PDA silently; the raid summary reports the total. */
+    public static void award(ServerPlayer player, int points) {
         if (!eligible(player) || points <= 0) return;
         int before = ProjectYRating.get(player);
-        int gained = ProjectYRating.change(player, points) - before;
-        if (gained <= 0) return;
-        ProjectYNotifications.notify(player, reason + ": +" + gained + " рейтинга.");
+        if (ProjectYRating.change(player, points) <= before) return;
         ProjectYRating.sync(player);
     }
 }

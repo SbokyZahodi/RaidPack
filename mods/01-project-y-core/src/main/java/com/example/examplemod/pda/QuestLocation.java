@@ -5,7 +5,10 @@ import com.example.examplemod.pda.RatingProgression.Rank;
 /** Quest level and equipment ceiling belong to the destination, not the player or a random roll. */
 public enum QuestLocation {
     AGROPROM("agroprom", 1, Rank.EXPERIENCED),
-    SVALKA("svalka", 1, Rank.EXPERIENCED);
+    /** Second-level location: experienced crews, heavy mutants and better reward ceilings. */
+    SVALKA("svalka", 2, Rank.VETERAN),
+    KISHKA("kishka", 2, Rank.VETERAN),
+    CORDON("cordon", 1, Rank.EXPERIENCED);
 
     private final String id;
     private final int level;

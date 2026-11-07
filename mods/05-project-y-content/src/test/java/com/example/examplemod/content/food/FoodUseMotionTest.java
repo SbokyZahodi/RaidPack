@@ -16,6 +16,7 @@ public final class FoodUseMotionTest {
         pathsAndContacts();
         audioMarkers();
         kitchenContacts();
+        syntheticContacts();
         interruptions();
         inertia();
         System.out.println("Food motion: own energy-drink item, audio-marked bites, spoon and drink contacts, "
@@ -46,10 +47,6 @@ public final class FoodUseMotionTest {
         require(FoodPresentation.CORN.hasLid() && FoodPresentation.CORN.usesSpoon()
                         && FoodPresentation.CORN.itemId.toString().equals("examplemod:canned_corn"),
                 "canned corn is a Project Y tin opened and eaten like the stew");
-        require(FoodPresentation.IRP.hasLid() && FoodPresentation.IRP.usesBites()
-                        && !FoodPresentation.IRP.usesSpoon()
-                        && FoodPresentation.IRP.itemId.toString().equals("examplemod:irp"),
-                "field ration is a Project Y box opened and eaten like the tin");
         require(FoodPresentation.CHOCOLATE.usesBites() && !FoodPresentation.CHOCOLATE.hasLid()
                         && FoodPresentation.PROTEIN.usesBites() && !FoodPresentation.PROTEIN.hasLid(),
                 "the two bars bite down from the top instead of opening a lid");
@@ -67,7 +64,8 @@ public final class FoodUseMotionTest {
     }
 
     private static float duration(Kind kind) {
-        return switch (kind) { case BREAD, CHOCOLATE -> 72; case IRP -> 110; case SAUSAGE, PROTEIN -> 78; case ENERGY -> 82;
+        return switch (kind) { case BREAD, CHOCOLATE -> 72; case SAUSAGE, PROTEIN -> 78; case ENERGY -> 82;
+            case SYNTHETIC -> 108;
             case STEW, CORN -> 110; case PORRIDGE -> 90; case TEA -> 76; };
     }
 
@@ -93,6 +91,8 @@ public final class FoodUseMotionTest {
 
     private static void pathsAndContacts() {
         for (Kind kind : Kind.values()) for (boolean support : new boolean[]{false, true}) {
+            // A screw-top bottle explicitly refuses use with an occupied helper hand.
+            if (kind == Kind.SYNTHETIC && !support) continue;
             float duration = duration(kind);
             Scene previous = FoodUseMotion.scene(kind, 0, duration, true, support);
             for (int i = 0; i <= 2000; i++) {
@@ -134,6 +134,54 @@ public final class FoodUseMotionTest {
         }
     }
 
+    private static void syntheticContacts() {
+        require(SyntheticDrinkContent.SPEED_TICKS == 6000
+                        && SyntheticDrinkContent.SPEED_AMPLIFIER == 0,
+                "synthetic gives five minutes of Speed I, matching caffeine strength");
+        require(FoodPresentation.SYNTHETIC.motion == Kind.SYNTHETIC
+                && FoodPresentation.SYNTHETIC.hasLid() && FoodPresentation.SYNTHETIC.usesHelper(),
+                "synthetic uses a distinct screw-cap scene");
+        for (float sip : new float[]{2.8F,3.02F,3.75F,3.97F}) {
+            Scene frame = FoodUseMotion.scene(Kind.SYNTHETIC,sip*20,108,true,true);
+            require(distance(frame.item().anchor(0,SyntheticUseSequence.MOUTH_Y,.020F),
+                    new Pose(MOUTH_X,MOUTH_Y,MOUTH_Z,0,0,0)) < .00001F,
+                    "bottle neck reaches lips at every liquid contact");
+            require(frame.open() == 1 && distance(frame.spoon(),frame.item()) > .3F,
+                    "cap is fully detached before drinking");
+        }
+        for (float time=.65F;time<=1.45F;time+=.005F) {
+            Scene frame = SyntheticUseSequence.scene(time,0);
+            Pose seat = frame.item().anchor(0,SyntheticUseSequence.CAP_Y
+                    +SyntheticUseSequence.threadLift(frame.open()),0);
+            require(distance(seat,frame.spoon()) < .00001F,
+                    "cap stays on the thread axis during both turns");
+        }
+        float last = 0;
+        for (int i=0;i<=1080;i++) {
+            Scene frame = SyntheticUseSequence.scene(i/200F,0);
+            require(frame.open() >= last && frame.open() <= 1,"cap never reverses or reseals");
+            last = frame.open();
+            if (i/200F >= 1.85F) require(distance(frame.helper(),frame.spoon()) < .09F,
+                    "removed cap remains in the carrying hand");
+        }
+        for (float time=1.45F;time<=1.85F;time+=.001F) {
+            Scene frame = SyntheticUseSequence.scene(time,0);
+            Pose p = frame.item(), cap = frame.spoon();
+            Vector3f local = new Matrix4f().translation(p.x(),p.y(),p.z())
+                    .rotateY((float)Math.toRadians(p.yaw())).rotateX((float)Math.toRadians(p.pitch()))
+                    .rotateZ((float)Math.toRadians(p.roll())).scale(FoodUseMotion.SCALE).invert()
+                    .transformPosition(new Vector3f(cap.x(),cap.y(),cap.z()));
+            float radius = (float)Math.hypot(local.x,local.z);
+            if (SyntheticUseSequence.detached(frame.open()) > 0) {
+                require(local.y-.010F > SyntheticUseSequence.MOUTH_Y
+                                || radius > (local.y < .19F ? .14F : .09F),
+                        "cap clears the mouth before moving sideways past neck and shoulder");
+            }
+        }
+        Scene reused = FoodUseMotion.scene(Kind.SYNTHETIC,0,108,true,true,1);
+        require(reused.open() == 1,"rapid reuse does not conjure a sealed bottle");
+    }
+
     private static void audioMarkers() {
         require(FoodUseMotion.bites(Kind.BREAD, 1.65F) == 0 && FoodUseMotion.bites(Kind.BREAD, 1.66F) == 1
                 && FoodUseMotion.bites(Kind.BREAD, 2.21F) == 1 && FoodUseMotion.bites(Kind.BREAD, 2.22F) == 2,
@@ -147,22 +195,6 @@ public final class FoodUseMotionTest {
                 && FoodUseMotion.opening(Kind.ENERGY, .98F) > .999F, "energy tab pops with the can crack");
         require(FoodUseMotion.opening(Kind.CORN, .68F) == 0 && FoodUseMotion.opening(Kind.CORN, .80F) > .15F
                 && FoodUseMotion.opening(Kind.CORN, 1.55F) > .999F, "corn tin peels its lid on the same tin rhythm");
-        require(FoodUseMotion.opening(Kind.IRP, .45F) == 0 && FoodUseMotion.opening(Kind.IRP, .55F) > .15F
-                && FoodUseMotion.opening(Kind.IRP, 1.05F) > .999F, "ration carton tears its band free");
-        require(FoodUseMotion.bites(Kind.IRP, 2.09F) == 0 && FoodUseMotion.bites(Kind.IRP, 2.10F) == 1
-                && FoodUseMotion.bites(Kind.IRP, 3.95F) == 2, "both galettes reach the mouth in sequence");
-        for (float contact : new float[]{2.05F, 3.90F}) {
-            Scene ration = FoodUseMotion.scene(Kind.IRP, contact*20F, 110, true, true);
-            require(ration.utensil() == 1 && distance(ration.spoon().anchor(0, 0, .061F),
-                    new Pose(MOUTH_X, MOUTH_Y, MOUTH_Z, 0, 0, 0)) < .0001F,
-                    "held galette reaches the mouth at each crunch");
-            require(distance(ration.spoon().anchor(0, -.025F, .035F), ration.helper()) < .0001F,
-                    "helping hand stays on the galette");
-        }
-        require(FoodUseMotion.scene(Kind.IRP, 1.39F*20, 110, true, true).bites() == 0
-                && FoodUseMotion.scene(Kind.IRP, 1.40F*20, 110, true, true).bites() == 1
-                && FoodUseMotion.scene(Kind.IRP, 3.10F*20, 110, true, true).bites() == 2,
-                "each galette leaves the box at the pickup, not at the bite");
         require(FoodUseMotion.bites(Kind.CHOCOLATE, 1.65F) == 0 && FoodUseMotion.bites(Kind.CHOCOLATE, 1.66F) == 1
                 && FoodUseMotion.bites(Kind.CHOCOLATE, 2.22F) == 2, "chocolate snaps on the bread onsets");
         require(FoodUseMotion.bites(Kind.PROTEIN, 2.01F) == 0 && FoodUseMotion.bites(Kind.PROTEIN, 2.02F) == 1

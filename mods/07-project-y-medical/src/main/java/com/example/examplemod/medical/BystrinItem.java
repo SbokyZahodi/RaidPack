@@ -20,7 +20,7 @@ import net.minecraft.world.level.Level;
  */
 public final class BystrinItem extends MedicalItem {
     public BystrinItem() {
-        super(0.0F, MedicalBalance.BYSTRIN_USE_TICKS, 0,
+        super(0.0F, MedicalBalance.BYSTRIN_USE_TICKS,
                 null, null, null,
                 "hud.examplemod.medical.bystrin", "medcocktail", Rarity.UNCOMMON);
     }

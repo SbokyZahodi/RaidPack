@@ -66,7 +66,7 @@ public final class BossRulesTest {
         check(BossSpawnRules.chooseZone(boss, bound -> 1).id().equals("nii"),
                 "second zone selected deterministically");
 
-        SyncMapMarkersPacket markerPacket = new SyncMapMarkersPacket("minecraft:overworld",
+        SyncMapMarkersPacket markerPacket = new SyncMapMarkersPacket("boss", "minecraft:overworld",
                 List.of(new SyncMapMarkersPacket.Marker("polkovnik", "boss", "Полковник",
                         -5103, 70, 2425, 0)));
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());

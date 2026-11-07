@@ -138,6 +138,10 @@ public final class TraderTrade {
         }
         if (traderId.startsWith(FieldTrade.LUCKY)) return "zarya";
         if (traderId.startsWith(FieldTrade.ROAMER)) return "seva";
+        if (traderId.startsWith("hub:")) {
+            var station = com.example.examplemod.hub.FactionHubs.station(traderId.substring(4));
+            return station == null ? DEFAULT_SUIT_ID : station.suit();
+        }
         return switch (traderId) {
             // Legacy named bodies keep their original suits.
             case "grinch" -> "berill";

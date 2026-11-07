@@ -15,10 +15,12 @@ import java.util.List;
  * Independent rank-exact rolls, performed before supplies and equipment are persisted.
  *
  * <p>Stalkers and bandits draw weapon and suit randomly from the rank-exact slice of the trade
- * catalog, so a novice may end up in civilian clothing. Soldiers are never rolled that way: the
- * military detachments are issued combat suits and an AK-47 in every case. Novices and skilled
- * soldiers wear either the Altyn or the Berill; veterans and masters wear the Bulat. See
- * {@code raid-simulation.md}, "Ранги бойцов".</p>
+ * catalog, so a novice may end up in civilian clothing. Soldiers and mercenaries are never rolled
+ * that way: the military detachments are issued combat suits and an AK-47 in every case, and a
+ * mercenary team gets the same professional kit. Novices and skilled soldiers wear either the Altyn
+ * or the Berill; veterans and masters wear the Bulat. Zombified raiders keep rank weapons but are
+ * guaranteed a combat suit (Berill, then Altyn or Bulat), never civilian clothing. See
+ * {@code raid-simulation.md}, "Ранги бойцов" and "Наёмники и зомбированные".</p>
  */
 public final class RankedNpcEquipment {
     /** Issue suits of the lower ranks ({@code ArmorProfile} ids), picked evenly per soldier. */
@@ -48,9 +50,16 @@ public final class RankedNpcEquipment {
     }
 
     public static void equip(Mob npc, SquadRank rank, Faction faction, ServerLevel level) {
-        if (faction == Faction.MILITARY) {
+        if (faction == Faction.MILITARY || faction == Faction.MERCENARY) {
+            // Both field a professional issue kit: a rifle and a combat suit in every rank.
             npc.setItemSlot(EquipmentSlot.MAINHAND, issueRifle());
             npc.setItemSlot(EquipmentSlot.CHEST, issueSuit(rank, level));
+            return;
+        }
+        if (faction == Faction.ZOMBIFIED) {
+            // The infected still wear serviceable armor, but it is worn and mismatched.
+            npc.setItemSlot(EquipmentSlot.MAINHAND, roll(rank, true, level));
+            npc.setItemSlot(EquipmentSlot.CHEST, zombifiedSuit(rank, level));
             return;
         }
         npc.setItemSlot(EquipmentSlot.MAINHAND, roll(rank, true, level));
@@ -76,6 +85,27 @@ public final class RankedNpcEquipment {
                 .filter(stack -> !stack.isEmpty())
                 .toList();
         if (available.isEmpty()) throw new IllegalStateException("Missing issue armor for " + rank);
+        return available.get(level.random.nextInt(available.size()));
+    }
+
+    /**
+     * Armor of a zombified raider. The infection does not strip a combat suit, so
+     * the lowest rank still wears the Berill, but the kit is never civilian clothing.
+     */
+    public static List<String> zombifiedSuits(SquadRank rank) {
+        return switch (rank) {
+            case NOVICE, SKILLED -> List.of("berill");
+            case VETERAN -> List.of("berill", "altyn");
+            case MASTER -> List.of("altyn", "bulat");
+        };
+    }
+
+    private static ItemStack zombifiedSuit(SquadRank rank, ServerLevel level) {
+        List<ItemStack> available = zombifiedSuits(rank).stream()
+                .map(RankedNpcEquipment::issueStack)
+                .filter(stack -> !stack.isEmpty())
+                .toList();
+        if (available.isEmpty()) throw new IllegalStateException("Missing zombified armor for " + rank);
         return available.get(level.random.nextInt(available.size()));
     }
 

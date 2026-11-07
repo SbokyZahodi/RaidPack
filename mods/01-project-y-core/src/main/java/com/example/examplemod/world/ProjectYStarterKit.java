@@ -73,8 +73,6 @@ public final class ProjectYStarterKit {
         com.example.examplemod.inventory.WeaponLoadoutSync.syncPlayer(player);
 
         player.getPersistentData().putBoolean(GRANTED_KEY, true);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                "[Project Y] Стартовый комплект выдан: Glock 17, 9x19, куртка и медицина."));
     }
 
     private static ItemStack stackFromOffer(String offerId) {

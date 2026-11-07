@@ -53,7 +53,13 @@ public final class HideoutScreen extends Screen {
     }
     public UUID session() { return state.session(); }
     public void accept(HideoutSnapshotPacket packet) {
-        if (state != null && state.revision() != packet.revision()) confirmation = "";
+        if (state != null && state.revision() != packet.revision()) {
+            confirmation = "";
+            waiting = false;
+            // A successful action no longer carries a "done" line: clear the
+            // previous status so a stale error does not outlive the action.
+            feedback = "";
+        }
         state = packet;
         hits.clear();
         if (packet.includeCatalog()) catalog = packet.catalog();

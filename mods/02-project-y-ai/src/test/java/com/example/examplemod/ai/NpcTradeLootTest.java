@@ -24,7 +24,7 @@ public final class NpcTradeLootTest {
                     / rare.stream().mapToInt(Definition::weight).sum();
             double previousMean = 0;
             for (SquadRank rank : SquadRank.values()) {
-                NpcLootBudget budget = NpcLootBudget.forRank(rank);
+                NpcLootBudget budget = NpcLootBudget.forFaction(rank, faction);
                 Random random = new Random(4_921L + faction.ordinal() * 97L + rank.ordinal());
                 long baseSum = 0;
                 long totalSum = 0;
@@ -63,12 +63,18 @@ public final class NpcTradeLootTest {
                 check(Math.abs(baseMean - midpoint) < 120, "base mean stays close to the rank midpoint");
                 check(Math.abs(mean - (midpoint + rareMean * budget.rareBonusChance())) < 220,
                         "expected income includes the rare bonus, not just the base budget");
-                double expected = samples * budget.rareBonusChance();
-                double deviation = Math.sqrt(expected * (1 - budget.rareBonusChance()));
-                check(Math.abs(bonuses - expected) < 6 * deviation, "rare frequency matches rank chance");
+                if (budget.rareBonusChance() > 0) {
+                    double expected = samples * budget.rareBonusChance();
+                    double deviation = Math.sqrt(expected * (1 - budget.rareBonusChance()));
+                    check(Math.abs(bonuses - expected) < 6 * deviation, "rare frequency matches rank chance");
+                }
                 check(mean > previousMean, "income grows with rank for every faction");
                 check(seenCounts.size() >= 2 && seenBase.size() >= 5, "loot varies in count and composition");
-                check(seenRare.size() == rare.size(), "every faction-compatible rare trophy is reachable");
+                if (budget.rareBonusChance() > 0) {
+                    check(seenRare.size() == rare.size(), "every faction-compatible rare trophy is reachable");
+                } else {
+                    check(seenRare.isEmpty() && bonuses == 0, "a zero rare chance never yields a trophy");
+                }
                 previousMean = mean;
                 System.out.printf(Locale.ROOT, "%s %s: base %.0f, with rare bonus %.0f roubles, rare %.2f%%%n",
                         faction, rank, baseMean, mean, 100.0D * bonuses / samples);
@@ -80,13 +86,18 @@ public final class NpcTradeLootTest {
                         "lowest random tickets stay in budget");
                 check(high.baseValue() >= budget.tradeMin() && high.baseValue() <= budget.tradeMax(),
                         "highest random tickets stay in budget");
-                check(low.rareBonus() != null && high.rareBonus() == null, "rare-roll boundary tickets");
+                if (budget.rareBonusChance() > 0) {
+                    check(low.rareBonus() != null && high.rareBonus() == null, "rare-roll boundary tickets");
+                } else {
+                    check(low.rareBonus() == null && high.rareBonus() == null,
+                            "no rare boundary tickets without a rare chance");
+                }
             }
         }
         var unknown = NpcTradeLoot.roll(null, null, new Random(73)::nextInt);
         check(unknown.baseValue() >= 4_000 && unknown.baseValue() <= 8_000,
                 "unknown rank and faction use the experienced generic budget");
-        System.out.println("NPC trade loot: " + checks + " checks passed; 320000 catalog rolls, no game started.");
+        System.out.println("NPC trade loot: " + checks + " checks passed; 480000 catalog rolls, no game started.");
     }
 
     private static void check(boolean condition, String message) {

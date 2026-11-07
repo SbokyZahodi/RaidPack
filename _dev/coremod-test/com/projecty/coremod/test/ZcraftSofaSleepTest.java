@@ -16,6 +16,8 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 /** Checks the optional ZCraft Forge hooks against installed bytecode without loading Minecraft. */
 public final class ZcraftSofaSleepTest {
     private static final String BRIDGE = "com/example/examplemod/compat/zcraft/SofaSleep";
+    private static final String CAMERA_SETUP_DESC =
+            "(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V";
     private static final Object SOFA = new Object();
 
     public static boolean isSofa(Object state) { return state == SOFA; }
@@ -54,10 +56,29 @@ public final class ZcraftSofaSleepTest {
                 script.invokeFunction("sofaSleepDirections", node);
                 require(directionCalls(node) == calls, "Vanilla direction patch must be idempotent");
             }
+
+            ClassNode camera = new ClassNode();
+            var cameraEntry = minecraft.getEntry("net/minecraft/client/Camera.class");
+            require(cameraEntry != null, "Minecraft camera bytecode must be available");
+            new ClassReader(minecraft.getInputStream(cameraEntry).readAllBytes()).accept(camera, 0);
+            require(cameraLiftCalls(camera) == 0, "Camera must start without the sofa clearance");
+            script.invokeFunction("sofaCameraLift", camera);
+            require(cameraLiftCalls(camera) == 1, "Camera setup must receive exactly one sofa clearance call");
+            require(followedByCameraMove(camera), "Sofa clearance must be applied through Camera.move");
+            MethodNode cameraSetup = camera.methods.stream()
+                    .filter(m -> m.desc.equals(CAMERA_SETUP_DESC)).findFirst().orElseThrow();
+            new Analyzer<>(new BasicVerifier()).analyze(camera.name, cameraSetup);
+            script.invokeFunction("sofaCameraLift", camera);
+            require(cameraLiftCalls(camera) == 1, "Camera clearance must be idempotent");
+            require(followedByCameraMove(camera), "Camera clearance must stay adjacent to its move");
         }
 
         ClassNode bridge = new ClassNode();
         new ClassReader(Files.readAllBytes(Path.of(args[2]).resolve(BRIDGE + ".class"))).accept(bridge, 0);
+        require(bridge.methods.stream().anyMatch(m -> m.name.equals("cameraLift")
+                        && m.desc.equals("(Lnet/minecraft/world/entity/Entity;Z)D")
+                        && (m.access & Opcodes.ACC_STATIC) != 0),
+                "Compiled camera clearance callback must exist");
         ClassNode fixture = new ClassNode();
         fixture.version = Opcodes.V17;
         fixture.access = Opcodes.ACC_PUBLIC;
@@ -109,7 +130,7 @@ public final class ZcraftSofaSleepTest {
         require((int) axis.invoke(null, "zcraft_decorations:sfz_changshafa") == 0, "Original sofa must retain its axis");
         for (String other : new String[]{"zcraft_decorations:sha_fa_2", "zcraft_decorations:sha_fan_1", "other:sha_fa_1", "minecraft:red_bed"})
             require((int) axis.invoke(null, other) == -1, "Chairs and other namespaces must not become sofas: " + other);
-        System.out.println("ZCraft sofa hooks passed: both sofa IDs and model axes, real Minecraft sleep/wake bytecode, verifier, callback linkage, idempotence, bed dispatch and occupancy without block-state mutation; no game started.");
+        System.out.println("ZCraft sofa hooks passed: both sofa IDs and model axes, real Minecraft sleep/wake bytecode, camera clearance, verifier, callback linkage, idempotence, bed dispatch and occupancy without block-state mutation; no game started.");
     }
 
     private static int directionCalls(ClassNode node) {
@@ -117,6 +138,31 @@ public final class ZcraftSofaSleepTest {
         for (var method : node.methods) for (var instruction : method.instructions)
             if (instruction instanceof MethodInsnNode call && call.owner.equals(BRIDGE) && call.name.equals("sleepDirection")) count++;
         return count;
+    }
+
+    private static int cameraLiftCalls(ClassNode node) {
+        int count = 0;
+        for (var method : node.methods) for (var instruction : method.instructions)
+            if (instruction instanceof MethodInsnNode call && call.owner.equals(BRIDGE) && call.name.equals("cameraLift")) count++;
+        return count;
+    }
+
+    private static boolean followedByCameraMove(ClassNode node) {
+        for (var method : node.methods) for (var instruction : method.instructions) {
+            if (!(instruction instanceof MethodInsnNode call) || !call.owner.equals(BRIDGE)
+                    || !call.name.equals("cameraLift")) continue;
+            AbstractInsnNode next = nextReal(instruction.getNext());
+            if (next != null && next.getOpcode() == Opcodes.DCONST_0) next = nextReal(next.getNext());
+            return next instanceof MethodInsnNode move && move.getOpcode() == Opcodes.INVOKEVIRTUAL
+                    && move.owner.equals("net/minecraft/client/Camera")
+                    && move.name.equals("m_90568_") && move.desc.equals("(DDD)V");
+        }
+        return false;
+    }
+
+    private static AbstractInsnNode nextReal(AbstractInsnNode insn) {
+        while (insn != null && insn.getOpcode() == -1) insn = insn.getNext();
+        return insn;
     }
 
     private static void require(boolean value, String message) {

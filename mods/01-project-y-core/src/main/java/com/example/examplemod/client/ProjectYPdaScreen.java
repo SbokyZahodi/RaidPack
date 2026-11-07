@@ -74,7 +74,7 @@ public final class ProjectYPdaScreen extends Screen {
     private static final int CONTACT_OFFERS_SURFACE_TOP = CONTENT_TOP + 90;
     private static final int CONTACT_OFFERS_HEADER_Y = CONTACT_OFFERS_SURFACE_TOP + 16;
     private static final int CONTACT_OFFERS_TOP = CONTENT_TOP + 130;
-    private static final int CONTACT_OFFERS_BOTTOM = CONTENT_BOTTOM - 12;
+    private static final int CONTACT_OFFERS_BOTTOM = CONTENT_BOTTOM - 84;
     private static final int OFFER_ROW_HEIGHT = 48;
     private static final int RAID_SPLIT_X = 632;
 
@@ -169,6 +169,7 @@ public final class ProjectYPdaScreen extends Screen {
     private int notesSection;
     private int notesFaction;
     private int notesScroll;
+    private int notificationScroll;
     private boolean playedOpenSound;
     private int boardSyncTicks;
     /** True while the stow animation carries the interface off-screen. */
@@ -192,6 +193,7 @@ public final class ProjectYPdaScreen extends Screen {
         if (mapView == null) mapView = new PdaMapView();
         if (mapMode) mapView.tick();
         PdaClient.requestBoardSync();
+        HubClient.refresh();
         RaidHistoryClient.requestSync();
         if (!playedOpenSound) {
             playedOpenSound = true;
@@ -255,6 +257,7 @@ public final class ProjectYPdaScreen extends Screen {
                         case TASKS -> drawTasks(graphics, modern, designMouseX, designMouseY);
                         case RAID -> drawRaid(graphics, modern, designMouseX, designMouseY);
                         case HISTORY -> drawHistory(graphics, modern, designMouseX, designMouseY);
+                        case NOTIFICATIONS -> drawNotifications(graphics, modern);
                         case NOTES -> drawNotes(graphics, modern, designMouseX, designMouseY);
                     }
                     drawFooter(graphics, modern);
@@ -324,6 +327,14 @@ public final class ProjectYPdaScreen extends Screen {
         }
 
         if (activeTab == Tab.CONTACTS) {
+            if (inside(x, y, CONTACT_SPLIT_X + 28, ACTION_TOP, CONTENT_RIGHT, ACTION_BOTTOM)) {
+                if (!HubClient.current.isEmpty() && x >= CONTENT_RIGHT - 142) {
+                    if (!HubClient.pending() && HubClient.unavailable.isEmpty()) HubClient.travel(-1);
+                } else {
+                    visitSelectedHub();
+                }
+                return true;
+            }
             int contact = contactAt(x, y);
             if (contact >= 0 && contact != selectedContact) {
                 selectedContact = contact;
@@ -440,6 +451,10 @@ public final class ProjectYPdaScreen extends Screen {
             deployToRaid();
             return true;
         }
+        if (keyCode == GLFW.GLFW_KEY_ENTER && activeTab == Tab.CONTACTS) {
+            visitSelectedHub();
+            return true;
+        }
         if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
             int direction = keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1;
             int current = Math.max(0, VISIBLE_TABS.indexOf(activeTab));
@@ -496,6 +511,13 @@ public final class ProjectYPdaScreen extends Screen {
             }
             return true;
         }
+        if (activeTab == Tab.NOTIFICATIONS && delta != 0.0D) {
+            if (inside(mouse.x, mouse.y, CONTENT_LEFT, CONTENT_TOP + 40, CONTENT_RIGHT, CONTENT_BOTTOM)) {
+                notificationScroll = Math.max(0, Math.min(notificationMaxScroll(),
+                        notificationScroll - (int) Math.signum(delta) * 36));
+            }
+            return true;
+        }
         if (activeTab == Tab.CONTACTS && delta != 0.0D
                 && inside(mouse.x, mouse.y, CONTACT_SPLIT_X + 16,
                 CONTACT_OFFERS_TOP, CONTENT_RIGHT, CONTACT_OFFERS_BOTTOM)) {
@@ -539,6 +561,7 @@ public final class ProjectYPdaScreen extends Screen {
             ProjectYUiSounds.pdaTab();
         }
         activeTab = tab;
+        if (tab == Tab.NOTIFICATIONS) TaskNotificationClient.markHistoryRead();
         if (tab == Tab.HISTORY) {
             RaidHistoryClient.onOpen();
         }
@@ -676,7 +699,8 @@ public final class ProjectYPdaScreen extends Screen {
                 modern.setColor(COLOR_ACCENT);
                 modern.fillRoundRect(left + 14, 77, right - 14, 78.5F, .75F);
             }
-            if (tab == Tab.HISTORY && RaidHistoryClient.unseenCount() > 0) {
+            if ((tab == Tab.HISTORY && RaidHistoryClient.unseenCount() > 0)
+                    || (tab == Tab.NOTIFICATIONS && TaskNotificationClient.unreadCount() > 0)) {
                 modern.setColor(COLOR_ACCENT);
                 modern.fillCircle(right - 7, 54, 2);
             }
@@ -893,6 +917,42 @@ public final class ProjectYPdaScreen extends Screen {
             drawScrollbar(modern, right - 6, CONTACT_OFFERS_TOP, CONTACT_OFFERS_BOTTOM,
                     contactOffersScroll, contactOffersMaxScroll(contactOffers.size()));
         }
+        boolean visitsEnabled = com.example.examplemod.hub.HubTravelRules.VISITS_ENABLED;
+        if (!visitsEnabled && HubClient.current.isEmpty()) return;
+        var hub = com.example.examplemod.hub.FactionHubs.forFaction(factionIndex);
+        if (visitsEnabled) drawTextTruncated(graphics, Component.translatable(hub == null ? "hub.examplemod.no_hub" : hub.title()).getString(),
+                left + 12, right - 12, CONTENT_BOTTOM - 72, COLOR_MUTED, 8);
+        String status = !HubClient.message.isEmpty() ? HubClient.message : HubClient.unavailable;
+        if (!status.isEmpty()) drawTextTruncated(graphics, Component.translatable(status).getString(),
+                left + 12, right - 12, CONTENT_BOTTOM - 55, COLOR_MUTED, 7);
+        int visitRight = HubClient.current.isEmpty() ? right : right - 150;
+        boolean here = hub != null && hub.id().equals(HubClient.current);
+        boolean enabled = hub != null && !here && HubClient.unavailable.isEmpty() && !HubClient.pending();
+        if (visitsEnabled && hub != null) drawActionButton(modern, graphics, left + 12, ACTION_TOP, visitRight, ACTION_BOTTOM,
+                inside(mouseX, mouseY, left + 12, ACTION_TOP, visitRight, ACTION_BOTTOM), enabled, false,
+                Component.translatable(HubClient.pending() ? "hub.examplemod.loading" : here ? "hub.examplemod.here" : "hub.examplemod.visit"),
+                null, COLOR_ACCENT, ActionGlyph.PLAY);
+        if (!HubClient.current.isEmpty()) drawActionButton(modern, graphics, right - 142, ACTION_TOP, right, ACTION_BOTTOM,
+                inside(mouseX, mouseY, right - 142, ACTION_TOP, right, ACTION_BOTTOM),
+                HubClient.unavailable.isEmpty() && !HubClient.pending(), false,
+                Component.translatable("hub.examplemod.return"), null, COLOR_ACCENT, null);
+    }
+
+    private void visitSelectedHub() {
+        if (!com.example.examplemod.hub.HubTravelRules.VISITS_ENABLED) return;
+        var contact = ProjectYPdaPrototypeData.CONTACTS.get(clampContact(selectedContact));
+        var hub = com.example.examplemod.hub.FactionHubs.forFaction(contact.factionIndex());
+        if (hub != null && !hub.id().equals(HubClient.current) && HubClient.unavailable.isEmpty() && !HubClient.pending()) {
+            HubClient.travel(contact.factionIndex());
+            ProjectYUiSounds.click();
+        }
+    }
+
+    /** Physical faction representatives open the same authoritative contact board. */
+    public void showHubContact(int faction) {
+        mapMode = false;
+        selectedContact = clampContact(faction);
+        setActiveTab(Tab.CONTACTS);
     }
 
     private int contactOffersMaxScroll(int size) {
@@ -1307,6 +1367,10 @@ public final class ProjectYPdaScreen extends Screen {
     /** Crop the photograph to fill the viewport without stretching its proportions. */
     private void drawRaidPreview(GuiGraphics graphics, ProjectYPdaPrototypeData.RaidMap map,
                                  int left, int top, int right, int bottom) {
+        if (map.id().equals("cordon")) {
+            drawCordonOverview(graphics, left, top, right, bottom);
+            return;
+        }
         int imageWidth = Math.max(right - left, Math.round((bottom - top) * 16.0F / 9.0F));
         int imageHeight = Math.round(imageWidth * 9.0F / 16.0F);
         int imageLeft = left + (right - left - imageWidth) / 2;
@@ -1316,6 +1380,34 @@ public final class ProjectYPdaScreen extends Screen {
                 0, 0, 16, 9, 16, 9);
         graphics.fill(left, top, right, bottom, 0x14101518);
         graphics.disableScissor();
+    }
+
+    /** Terrain dossier drawn from Cordon's authored roads and building groups. */
+    private void drawCordonOverview(GuiGraphics graphics, int left, int top, int right, int bottom) {
+        graphics.fill(left, top, right, bottom, 0xFF1C2923);
+        int width = right - left, height = bottom - top;
+        for (int z = 0; z < 14; z++) for (int x = 0; x < 18; x++) {
+            if ((x * 7 + z * 11) % 5 < 3) {
+                int px = left + x * width / 18, py = top + z * height / 14;
+                graphics.fill(px, py, Math.min(right, px + width / 24), Math.min(bottom, py + height / 21), 0xFF24392B);
+            }
+        }
+        int[][][] roads = {{{-4285,2995},{-4280,3440},{-4380,3790},{-4335,4120}},
+                            {{-4450,3450},{-4140,3480},{-3680,3365}}};
+        for (int[][] road : roads) for (int i = 1; i < road.length; i++) {
+            int steps = Math.max(Math.abs(road[i][0]-road[i-1][0]), Math.abs(road[i][1]-road[i-1][1]));
+            for (int step = 0; step <= steps; step += 3) {
+                double t = step / (double) steps;
+                int x = left + (int) ((road[i-1][0] + t*(road[i][0]-road[i-1][0]) + 4500) / 950 * width);
+                int y = top + (int) ((road[i-1][1] + t*(road[i][1]-road[i-1][1]) - 2880) / 1400 * height);
+                graphics.fill(x-2,y-2,x+3,y+3,0xFF77776A);
+            }
+        }
+        for (int[] site : new int[][]{{-4385,3828},{-4150,3515},{-4000,3655},{-4290,3100}}) {
+            int x = left + (site[0]+4500)*width/950, y = top+(site[1]-2880)*height/1400;
+            graphics.fill(x-9,y-5,x+10,y+6,0xFFB2A48B);
+            graphics.fill(x-5,y+1,x+5,y+3,0xFF423F36);
+        }
     }
 
     private int raidAt(double mouseX, double mouseY) {
@@ -1552,6 +1644,52 @@ public final class ProjectYPdaScreen extends Screen {
                 .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT));
     }
 
+
+    // ---- notification archive ----
+
+    private static final int NOTIFICATION_WIDTH = 460;
+
+    private int notificationMaxScroll() {
+        int height = 0;
+        for (var entry : TaskNotificationClient.history()) {
+            height += 20 + NotificationHud.cardHeight(font, entry.notification(), NOTIFICATION_WIDTH) + 14;
+        }
+        return Math.max(0, height - (CONTENT_BOTTOM - CONTENT_TOP - 40));
+    }
+
+    private void drawNotifications(GuiGraphics graphics, ExtendedGuiGraphics modern) {
+        drawText(graphics, Component.translatable("pda.examplemod.nav.notifications"),
+                CONTENT_LEFT, CONTENT_TOP + 4, COLOR_TEXT, 13);
+        var entries = TaskNotificationClient.history();
+        if (TaskNotificationClient.unreadCount() > 0) TaskNotificationClient.markHistoryRead();
+        if (entries.isEmpty()) {
+            drawText(graphics, Component.translatable("pda.examplemod.notifications.empty"),
+                    CONTENT_LEFT, CONTENT_TOP + 52, COLOR_MUTED, 9);
+            return;
+        }
+        int left = (CONTENT_LEFT + CONTENT_RIGHT - NOTIFICATION_WIDTH) / 2;
+        int top = CONTENT_TOP + 40;
+        int maxScroll = notificationMaxScroll();
+        notificationScroll = Math.min(notificationScroll, maxScroll);
+        int y = top - notificationScroll;
+        enableDesignScissor(graphics, CONTENT_LEFT, top, CONTENT_RIGHT - 8, CONTENT_BOTTOM);
+        try {
+            for (var entry : entries) {
+                int height = NotificationHud.cardHeight(font, entry.notification(), NOTIFICATION_WIDTH);
+                if (y + height + 20 > top && y < CONTENT_BOTTOM) {
+                    String time = Instant.ofEpochMilli(entry.createdAtMillis()).atZone(ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern("dd.MM.yyyy  HH:mm"));
+                    drawText(graphics, time, left + 2, y + 2, COLOR_MUTED, 8);
+                    NotificationHud.drawHistoryCard(graphics, modern, font, entry.notification(), left, y + 20,
+                            NOTIFICATION_WIDTH);
+                }
+                y += height + 34;
+            }
+        } finally {
+            graphics.disableScissor();
+        }
+        drawScrollbar(modern, CONTENT_RIGHT - 3, top, CONTENT_BOTTOM, notificationScroll, maxScroll);
+    }
 
     // ---- notes ----
 
@@ -2190,6 +2328,7 @@ public final class ProjectYPdaScreen extends Screen {
         TASKS("pda.examplemod.nav.tasks", true),
         CONTACTS("pda.examplemod.nav.contacts", true),
         HISTORY("pda.examplemod.nav.history", true),
+        NOTIFICATIONS("pda.examplemod.nav.notifications", true),
         /** Hidden for now: the notes data, layout and texts stay, the section is simply not shown. */
         NOTES("pda.examplemod.nav.notes", false);
 

@@ -2,7 +2,6 @@ package com.example.examplemod.ai.corpse;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.network.ModNetworking;
-import com.example.examplemod.network.ProjectYNotifications;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
@@ -28,10 +27,7 @@ public final class MutantSkinning {
         if (CUTS.containsKey(player.getUUID()) || !valid(player, corpse) || player.isUsingItem()
                 || player.level().getGameTime() < RETURN_UNTIL.getOrDefault(player.getUUID(), Long.MIN_VALUE)) return;
         RETURN_UNTIL.remove(player.getUUID());
-        if (corpse.isEmpty()) {
-            ProjectYNotifications.notify(player, "С мутанта больше нечего срезать.");
-            return;
-        }
+        if (corpse.isEmpty()) return;
         if (CUTS.values().stream().anyMatch(c -> c.corpse == corpse)) return;
         long start = player.level().getGameTime();
         CUTS.put(player.getUUID(), new Cut(player, corpse, start, player.getInventory().selected,

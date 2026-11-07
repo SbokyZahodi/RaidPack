@@ -140,13 +140,14 @@ def effect(name, kind):
     im.resize((128,128), Image.Resampling.LANCZOS).save(GUI_EFFECTS / f'effect_{name}.png')
 
 
-for mesh, item in [('stew','trail_breakfast'),('hearty','hearty_stew'),
-                   ('porridge','mushroom_buckwheat'),('tea','berry_tea'),
-                   ('corn','canned_corn'),('chocolate','chocolate'),
-                   ('protein_bar','protein_bar'),('irp','irp')]:
-    render_mesh(mesh, item)
-for name, glyph in [('meal_trail','boot'),('meal_hearty','shield'),
-                    ('meal_endurance','heart'),('meal_recovery','cup')]:
-    effect(name, glyph)
-print('Kitchen icons: 7 mesh-derived inventory images, 4 HUD effect glyphs '
-      'and 4 GUI glyph copies.')
+if __name__ == '__main__':
+    for mesh, item in [('stew','trail_breakfast'),('hearty','hearty_stew'),
+                       ('porridge','mushroom_buckwheat'),('tea','berry_tea'),
+                       ('corn','canned_corn'),('chocolate','chocolate'),
+                       ('protein_bar','protein_bar'),('synthetic','synthetic')]:
+        render_mesh(mesh, item)
+    for name, glyph in [('meal_trail','boot'),('meal_hearty','shield'),
+                        ('meal_endurance','heart'),('meal_recovery','cup')]:
+        effect(name, glyph)
+    print('Kitchen icons: 8 mesh-derived inventory images, 4 HUD effect glyphs '
+          'and 4 GUI glyph copies.')

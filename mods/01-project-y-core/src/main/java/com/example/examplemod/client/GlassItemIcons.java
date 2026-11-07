@@ -86,6 +86,12 @@ public final class GlassItemIcons {
 
     public static void renderModel(GuiGraphics graphics, Font font, ItemStack stack,
                                    int centerX, int centerY, int maxWidth, int maxHeight) {
+        renderModel(graphics, font, stack, centerX, centerY, maxWidth, maxHeight, SLOT_FILL);
+    }
+
+    /** Explicit fill for frameless HUD art; inventory callers retain their usual inset. */
+    public static void renderModel(GuiGraphics graphics, Font font, ItemStack stack,
+                                   int centerX, int centerY, int maxWidth, int maxHeight, float fill) {
         if (stack.isEmpty()) {
             return;
         }
@@ -93,7 +99,7 @@ public final class GlassItemIcons {
             renderGun(graphics, font, stack, centerX, centerY, maxWidth, maxHeight);
             return;
         }
-        float scale = Math.min(maxWidth, maxHeight) / 16.0F * SLOT_FILL;
+        float scale = Math.min(maxWidth, maxHeight) / 16.0F * fill;
         renderCentered(graphics, stack, centerX, centerY, scale);
         graphics.renderItemDecorations(font, stack, centerX - 8, centerY - 8);
     }

@@ -32,6 +32,41 @@ public final class RaidStashTest {
     private static void checkLootRanks() {
         Rank local = StashLootRules.locationRank(QuestLocation.AGROPROM);
         require(local == Rank.EXPERIENCED, "Stashes must follow Agroprom's gear rank");
+        for (QuestLocation location : List.of(QuestLocation.AGROPROM, QuestLocation.CORDON)) {
+            require(DiscoveryStashLoot.existingGearExceedsCeiling(location, "tacz:ak47", null),
+                    "A veteran gun in ordinary crate loot must not bypass the T1 stash ceiling");
+            require(!DiscoveryStashLoot.existingGearExceedsCeiling(location, "tacz:m870", null),
+                    "Experienced crate weapons must remain eligible for T1 stashes");
+            for (var offer : com.example.examplemod.trade.ProjectYTradeCatalog.all()) {
+                if (offer.category() == Category.ARMOR && offer.minRank().ordinal() > local.ordinal()) {
+                    require(DiscoveryStashLoot.existingGearExceedsCeiling(location, null, offer.itemId()),
+                            "Higher-tier armor in ordinary crate loot bypassed the T1 ceiling");
+                }
+            }
+        }
+        require(!DiscoveryStashLoot.existingGearExceedsCeiling(QuestLocation.SVALKA, "tacz:ak47", null),
+                "Higher-level crate selection must remain unchanged");
+        for (QuestLocation location : QuestLocation.values()) {
+            Random rolls = new Random(20261103);
+            for (int i = 0; i < 100_000; i++) {
+                double roll = rolls.nextDouble();
+                Rank result = StashLootRules.gearRank(location, roll);
+                if (location.level() == 1) {
+                    require(result.ordinal() <= Rank.EXPERIENCED.ordinal(),
+                            "Level-one stash rolled veteran/master gear: " + location);
+                } else {
+                    require(result == StashLootRules.gearRank(StashLootRules.locationRank(location), roll),
+                            "Higher-level stash balance changed: " + location);
+                }
+            }
+            for (double roll : new double[]{0, Math.nextDown(0.02D), 0.02D,
+                    Math.nextDown(0.20D), 0.20D, Math.nextDown(1.0D)}) {
+                if (location.level() == 1) {
+                    require(StashLootRules.gearRank(location, roll) == Rank.EXPERIENCED,
+                            "Level-one ceiling failed at bonus boundary: " + location);
+                }
+            }
+        }
         int[] counts = new int[Rank.values().length];
         Random random = new Random(20261013);
         for (int i = 0; i < 100_000; i++) counts[StashLootRules.gearRank(local, random.nextDouble()).ordinal()]++;

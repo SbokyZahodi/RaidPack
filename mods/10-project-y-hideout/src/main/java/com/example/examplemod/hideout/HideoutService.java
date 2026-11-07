@@ -6,7 +6,6 @@ import com.example.examplemod.extraction.AgropromRaid;
 import com.example.examplemod.hideout.compat.ZcraftHideoutCompat;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYPickupRelay;
-import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.region.ZoneRegionStore;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -90,7 +89,8 @@ public final class HideoutService {
                 String error = installationError(level, kind, plan, removable);
                 if (!error.isBlank()) {
                     if (kind.equals("board") && !previous.isEmpty() && player.tickCount < 100)
-                        ProjectYNotifications.notify(player, "Обновление доски: " + error);
+                        ExampleMod.LOGGER.warn("Cannot update shelter board for {}: {}",
+                                player.getName().getString(), error);
                     continue; // A personal furnishing is never displaced for migration.
                 }
                 if (!assemble(player, kind, plan, previous)) continue;
@@ -306,7 +306,6 @@ public final class HideoutService {
         versions.putInt(id, EQUIPMENT_VERSION); data.world().put("EquipmentVersions", versions);
         ProjectYCurrency.addRoubles(player, -price);
         data.setDirty();
-        ProjectYNotifications.notify(player, HideoutRules.title(id) + ": улучшение установлено.");
         return "";
     }
     public static String takeMeal(ServerPlayer player, String meal) {
@@ -321,7 +320,6 @@ public final class HideoutService {
         state.putLong("KitchenRemaining", HideoutRules.MEAL_COOLDOWN);
         HideoutData.get(player.serverLevel()).setDirty();
         player.inventoryMenu.broadcastChanges();
-        ProjectYNotifications.itemReceived(player, stack, net.minecraft.network.chat.Component.literal("Кухня"));
         return "";
     }
 }

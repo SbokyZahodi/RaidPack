@@ -10,6 +10,9 @@ function initializeCoreMod() {
     }, 'project_y_sofa_wake_direction': {
         'target': { 'type': 'CLASS', 'name': 'net.minecraft.world.entity.LivingEntity' },
         'transformer': sofaSleepDirections
+    }, 'project_y_zcraft_sofa_camera': {
+        'target': { 'type': 'CLASS', 'name': 'net.minecraft.client.Camera' },
+        'transformer': sofaCameraLift
     } };
 }
 
@@ -91,6 +94,48 @@ function sofaSleepDirections(node) {
             method.instructions.remove(cast);
             field = replacement;
         }
+    }
+    return node;
+}
+
+// Vanilla lifts a sleeping camera 0.3 above the sleeping eye, which leaves a sofa sleeper just
+// under the 23.5/16 backrest cap. Apply the extra clearance after the vanilla camera setup;
+// SofaSleep.cameraLift returns zero for beds, detached cameras and non-sofa sleepers.
+function sofaCameraLift(node) {
+    var O = Java.type('org.objectweb.asm.Opcodes');
+    var InsnNode = Java.type('org.objectweb.asm.tree.InsnNode');
+    var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
+    var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
+    var setupDesc = '(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V';
+    for (var m = 0; m < node.methods.size(); m++) {
+        var method = node.methods.get(m);
+        if (method.desc !== setupDesc) continue;
+        var injected = false;
+        for (var insn = method.instructions.getFirst(); insn !== null; insn = insn.getNext()) {
+            if (insn.getOpcode() === O.INVOKESTATIC
+                    && insn.owner === 'com/example/examplemod/compat/zcraft/SofaSleep'
+                    && insn.name === 'cameraLift') injected = true;
+        }
+        // The transformer may run twice for the same class; never stack the lift.
+        if (injected) return node;
+        var returns = [];
+        for (var insn = method.instructions.getFirst(); insn !== null; insn = insn.getNext()) {
+            if (insn.getOpcode() === O.RETURN) returns.push(insn);
+        }
+        for (var r = 0; r < returns.length; r++) {
+            var at = returns[r];
+            method.instructions.insertBefore(at, new VarInsnNode(O.ALOAD, 0));
+            method.instructions.insertBefore(at, new InsnNode(O.DCONST_0));
+            method.instructions.insertBefore(at, new VarInsnNode(O.ALOAD, 2));
+            method.instructions.insertBefore(at, new VarInsnNode(O.ILOAD, 3));
+            method.instructions.insertBefore(at, new MethodInsnNode(O.INVOKESTATIC,
+                'com/example/examplemod/compat/zcraft/SofaSleep', 'cameraLift',
+                '(Lnet/minecraft/world/entity/Entity;Z)D', false));
+            method.instructions.insertBefore(at, new InsnNode(O.DCONST_0));
+            method.instructions.insertBefore(at, new MethodInsnNode(O.INVOKEVIRTUAL,
+                'net/minecraft/client/Camera', 'm_90568_', '(DDD)V', false));
+        }
+        return node;
     }
     return node;
 }

@@ -14,7 +14,7 @@ import java.util.Optional;
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
     // Station snapshots include all upgrades, inventory armor choices and separate radio map markers.
-    private static final String PROTOCOL_VERSION = "60";
+    private static final String PROTOCOL_VERSION = "63";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -27,6 +27,18 @@ public final class ModNetworking {
     }
 
     public static void register() {
+        CHANNEL.registerMessage(nextPacketId++, HubNpcStatePacket.class,
+                HubNpcStatePacket::encode, HubNpcStatePacket::decode, HubNpcStatePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, HubNpcActionPacket.class,
+                HubNpcActionPacket::encode, HubNpcActionPacket::decode, HubNpcActionPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, HubTravelPacket.class,
+                HubTravelPacket::encode, HubTravelPacket::decode, HubTravelPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextPacketId++, HubStatePacket.class,
+                HubStatePacket::encode, HubStatePacket::decode, HubStatePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, OpenFieldTradePacket.class,
                 OpenFieldTradePacket::encode, OpenFieldTradePacket::decode, OpenFieldTradePacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
@@ -201,6 +213,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, ShowReceivedItemPacket.class,
                 ShowReceivedItemPacket::encode, ShowReceivedItemPacket::decode,
                 ShowReceivedItemPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, ShowRankChangedPacket.class,
+                ShowRankChangedPacket::encode, ShowRankChangedPacket::decode,
+                ShowRankChangedPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, ShowSaleCompletedPacket.class,
                 ShowSaleCompletedPacket::encode, ShowSaleCompletedPacket::decode,
                 ShowSaleCompletedPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));

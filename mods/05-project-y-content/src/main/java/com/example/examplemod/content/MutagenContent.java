@@ -24,7 +24,7 @@ public final class MutagenContent {
     public static final class MutagenItem extends MedicalItem {
         private final boolean protection;
         MutagenItem(boolean protection) {
-            super(0, MedicalBalance.MED_COCKTAIL_USE_TICKS, 0, null, null, null,
+            super(0, MedicalBalance.MED_COCKTAIL_USE_TICKS, null, null, null,
                     "hud.examplemod.medical.mutagen", "medcocktail", Rarity.RARE);
             this.protection = protection;
         }

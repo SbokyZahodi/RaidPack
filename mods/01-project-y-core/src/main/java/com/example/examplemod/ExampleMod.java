@@ -38,6 +38,7 @@ import com.example.examplemod.content.LegacyArmorContent;
 import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.content.food.EnergyDrinkContent;
+import com.example.examplemod.content.food.SyntheticDrinkContent;
 import com.example.examplemod.content.food.FoodSounds;
 import com.example.examplemod.medical.MedicalContent;
 
@@ -304,10 +305,10 @@ public class ExampleMod
                 output.accept(MedicalContent.MED_COCKTAIL.get());
                 output.accept(MedicalContent.CAFFEINE_TABLETS.get());
                 output.accept(EnergyDrinkContent.ENERGY_DRINK.get());
+                output.accept(SyntheticDrinkContent.SYNTHETIC.get());
                 output.accept(com.example.examplemod.content.food.FieldFoodContent.CANNED_CORN.get());
                 output.accept(com.example.examplemod.content.food.FieldFoodContent.CHOCOLATE.get());
                 output.accept(com.example.examplemod.content.food.FieldFoodContent.PROTEIN_BAR.get());
-                output.accept(com.example.examplemod.content.food.FieldFoodContent.IRP.get());
                 output.accept(LOOT_PDA.get());
                 output.accept(CASH_ROUBLES.get());
                 output.accept(com.example.examplemod.content.ArtefactDetectorContent.OTKLIK.get());
@@ -328,6 +329,7 @@ public class ExampleMod
         // item and creative-tab registers are attached to the mod bus.
         LegacyArmorContent.register();
         TradeLootContent.register();
+        com.example.examplemod.ai.events.AnomalousEventContent.register();
         com.example.examplemod.content.ModificationKitContent.register();
         ArtefactContent.register();
         ArtefactContent.registerTab();
@@ -341,6 +343,7 @@ public class ExampleMod
         com.example.examplemod.hideout.HideoutContent.register();
         com.example.examplemod.content.HideoutFoodContent.register();
         EnergyDrinkContent.register();
+        SyntheticDrinkContent.register();
         com.example.examplemod.content.food.FieldFoodContent.register();
         com.example.examplemod.medical.HideoutMealEffects.register(modEventBus);
         FoodSounds.register();

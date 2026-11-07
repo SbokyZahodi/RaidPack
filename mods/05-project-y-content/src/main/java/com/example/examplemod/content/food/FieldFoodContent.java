@@ -7,8 +7,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * Project Y field foods: a second tin can (sweet corn), a chocolate bar, a
- * protein bar and the individual field ration box.
+ * Project Y field foods: a second tin can (sweet corn), a chocolate bar and a
+ * protein bar.
  *
  * <p>All three use authored Project Y meshes from {@link FoodPresentation} and
  * the shared use scenes in {@link FoodUseMotion}. The corn tin is the stew can
@@ -28,13 +28,8 @@ public final class FieldFoodContent {
     /** The protein bar is the most filling of the three sweets. */
     public static final int PROTEIN_NUTRITION = 7;
     public static final float PROTEIN_SATURATION = 0.55F;
-    /** The ration box is a whole day of food: it fills the whole hunger bar. */
-    public static final int IRP_NUTRITION = 20;
-    public static final float IRP_SATURATION = 1.0F;
     /** Field food stacks like bottles, not like prepared meals. */
     public static final int STACK_SIZE = 16;
-    /** One ration box is a single-issue kit: it is carried one at a time. */
-    public static final int IRP_STACK_SIZE = 1;
 
     public static final RegistryObject<Item> CANNED_CORN = ExampleMod.ITEMS.register(
             FoodPresentation.CORN.itemId.getPath(), () -> new FieldFood(
@@ -45,10 +40,6 @@ public final class FieldFoodContent {
     public static final RegistryObject<Item> PROTEIN_BAR = ExampleMod.ITEMS.register(
             FoodPresentation.PROTEIN.itemId.getPath(), () -> new FieldFood(
                     PROTEIN_NUTRITION, PROTEIN_SATURATION, FoodPresentation.PROTEIN.ticks));
-    public static final RegistryObject<Item> IRP = ExampleMod.ITEMS.register(
-            FoodPresentation.IRP.itemId.getPath(), () -> new FieldFood(
-                    IRP_NUTRITION, IRP_SATURATION, FoodPresentation.IRP.ticks, IRP_STACK_SIZE,
-                    false));
 
     public static void register() { }
 
@@ -57,32 +48,11 @@ public final class FieldFoodContent {
         private final int useTicks;
 
         public FieldFood(int nutrition, float saturation, int useTicks) {
-            this(nutrition, saturation, useTicks, STACK_SIZE, true);
-        }
-
-        public FieldFood(int nutrition, float saturation, int useTicks, int stackSize) {
-            this(nutrition, saturation, useTicks, stackSize, true);
-        }
-
-        /**
-         * @param alwaysEat whether the item may also be used on a full hunger bar;
-         *                  the ration box fills the whole bar, so it is only
-         *                  started when the player is actually hungry
-         */
-        public FieldFood(int nutrition, float saturation, int useTicks, int stackSize,
-                         boolean alwaysEat) {
-            super(new Item.Properties().stacksTo(stackSize).food(
-                    food(nutrition, saturation, alwaysEat)));
+            super(new Item.Properties().stacksTo(STACK_SIZE).food(
+                    new FoodProperties.Builder()
+                            .nutrition(nutrition).saturationMod(saturation).alwaysEat()
+                            .build()));
             this.useTicks = useTicks;
-        }
-
-        private static FoodProperties food(int nutrition, float saturation, boolean alwaysEat) {
-            FoodProperties.Builder builder = new FoodProperties.Builder()
-                    .nutrition(nutrition).saturationMod(saturation);
-            if (alwaysEat) {
-                builder.alwaysEat();
-            }
-            return builder.build();
         }
 
         @Override

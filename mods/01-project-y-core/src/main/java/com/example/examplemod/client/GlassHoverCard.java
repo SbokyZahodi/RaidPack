@@ -5,6 +5,7 @@ import com.example.examplemod.armor.ArmorStats;
 import com.example.examplemod.compat.tacz.AttachmentHoverStats;
 import com.example.examplemod.content.discovery.RaidIntelData;
 import com.example.examplemod.content.food.EnergyDrinkContent;
+import com.example.examplemod.content.food.SyntheticDrinkContent;
 import com.example.examplemod.discovery.RaidIntelRules;
 import com.example.examplemod.medical.CaffeineTabletsItem;
 import com.example.examplemod.medical.MedicalBalance;
@@ -201,6 +202,13 @@ public final class GlassHoverCard {
                     seconds(MedicalBalance.CAFFEINE_SPEED_TICKS / 20).getString(), EFFECT_GREEN));
             rows.add(row("ui.examplemod.hover.use_duration",
                     seconds(MedicalBalance.CAFFEINE_USE_TICKS / 20).getString(), COLOR_MUTED));
+        } else if (stack.getItem() instanceof SyntheticDrinkContent.SyntheticDrinkItem drink) {
+            rows.add(row("ui.examplemod.hover.effect.speed",
+                    "+" + (SyntheticDrinkContent.SPEED_AMPLIFIER + 1) * 20 + "%", EFFECT_GREEN));
+            rows.add(row("ui.examplemod.hover.effect_duration",
+                    seconds(SyntheticDrinkContent.SPEED_TICKS / 20).getString(), EFFECT_GREEN));
+            rows.add(row("ui.examplemod.hover.use_duration",
+                    seconds(trimNumber(drink.getUseDuration(stack) / 20.0F)).getString(), COLOR_MUTED));
         } else if (stack.getItem() instanceof EnergyDrinkContent.EnergyDrinkItem drink) {
             // Field drink: the cheap everyday alternative to caffeine tablets.
             rows.add(row("ui.examplemod.hover.effect.speed",
@@ -236,9 +244,11 @@ public final class GlassHoverCard {
             rows.add(row("ui.examplemod.hover.effect.health",
                     "+" + trimNumber(medical.healAmount()), EFFECT_GREEN));
         }
-        if (medical.radiationCure() > 0) {
+        if (medical.regenAmplifier() == 0 && medical.regenTicks() > 0) {
             rows.add(row("ui.examplemod.hover.effect.radiation",
-                    "−" + medical.radiationCure(), EFFECT_GREEN));
+                    "−" + MedicalBalance.MEDKIT_RADIATION_CURE_PER_SECOND + "/"
+                            + Component.translatable("ui.examplemod.hover.effect.second").getString(),
+                    EFFECT_GREEN));
         }
         if (medical.regenAmplifier() == 2) {
             rows.add(row("ui.examplemod.hover.effect.speed",

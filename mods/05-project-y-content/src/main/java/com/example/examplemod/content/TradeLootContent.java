@@ -260,7 +260,9 @@ public final class TradeLootContent {
             case MILITARY -> MILITARY_FACTION_IDS;
             case BANDIT -> BANDIT_FACTION_IDS;
             case STALKER -> STALKER_FACTION_IDS;
-            case NONE -> java.util.Set.of();
+            // Mercenaries and the infected carry no signature trinkets of their own; their
+            // loot comes from the generic pool, and the zombies' budget is deliberately poor.
+            case MERCENARY, ZOMBIFIED, NONE -> java.util.Set.of();
         };
     }
 

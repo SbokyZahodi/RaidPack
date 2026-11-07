@@ -92,7 +92,6 @@ public final class HideoutEvents {
         if (event.getLevel() instanceof ServerLevel level && HideoutService.applicable(level)
                 && protectedBlock(level, event.getPos())) {
             event.setCanceled(true);
-            if (event.getPlayer() instanceof ServerPlayer player) ProjectYNotifications.notify(player, "Оборудование убежища закреплено на месте.");
         }
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST)

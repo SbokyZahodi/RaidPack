@@ -280,7 +280,8 @@ public final class ProjectYTradeCatalog {
         add(new Offer("ration_beef", Category.CONSUMABLES, Sub.FOOD, "minecraft:cooked_beef", 1, 240, Rank.NOVICE));
         add(new Offer("ration_energy_drink", Category.CONSUMABLES, Sub.FOOD,
                 "examplemod:energy_drink", 1, 300, Rank.NOVICE));
-        add(new Offer("ration_irp", Category.CONSUMABLES, Sub.FOOD, "examplemod:irp", 1, 1_500, Rank.NOVICE));
+        add(new Offer("ration_synthetic", Category.CONSUMABLES, Sub.FOOD,
+                "examplemod:synthetic", 1, 3_000, Rank.NOVICE));
         // Field food only: a retextured sausage, the tinned corn and the two
         // sweets. The prepared kitchen meals are a cooking/buff subsystem and are
         // deliberately not sold here, only eaten from the kitchen.
