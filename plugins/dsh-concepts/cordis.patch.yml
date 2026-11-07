@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-concepts
+      name: '@local/dsh-concepts'
+      config:
+        dir: 'F:\project-y\concepts'
