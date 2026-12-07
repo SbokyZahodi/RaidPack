@@ -1,0 +1,49 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "raidpack:battery_pack",
+      "required": false
+    },
+    {
+      "id": "raidpack:pocket_dosimeter",
+      "required": false
+    },
+    {
+      "id": "raidpack:encrypted_flash_drive",
+      "required": false
+    },
+    {
+      "id": "raidpack:flight_recorder_module",
+      "required": false
+    },
+    {
+      "id": "raidpack:prototype_night_optics",
+      "required": false
+    },
+    {
+      "id": "raidpack:dead_laptop",
+      "required": false
+    },
+    {
+      "id": "raidpack:hard_drive",
+      "required": false
+    },
+    {
+      "id": "raidpack:field_radio",
+      "required": false
+    },
+    {
+      "id": "raidpack:field_binoculars",
+      "required": false
+    },
+    {
+      "id": "raidpack:audio_cassette",
+      "required": false
+    },
+    {
+      "id": "raidpack:wristwatch",
+      "required": false
+    }
+  ]
+}

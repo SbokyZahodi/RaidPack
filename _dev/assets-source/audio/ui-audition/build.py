@@ -22,7 +22,7 @@ from pathlib import Path
 RATE = 24000
 HERE = Path(__file__).resolve().parent
 SOUNDS = HERE.parents[3] / (
-    "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds"
+    "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds"
 )
 DOUBLE_PULSE = SOUNDS / "notification/double_pulse.ogg"
 SMOOTH_CLICK = SOUNDS / "ui/click_smooth.ogg"

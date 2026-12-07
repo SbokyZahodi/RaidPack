@@ -20,8 +20,8 @@ from nbtlib import get
 
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG = ROOT / 'mods/01-project-y-core/src/main/resources/project_y_faction_hubs.json'
-LANG = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/lang/ru_ru.json'
-CONTENT = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+LANG = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/lang/ru_ru.json'
+CONTENT = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 KNOWN_ROLES = {
     'commander', 'deputy', 'medic', 'technician', 'quartermaster', 'armorer',
     'radio', 'researcher', 'laborant', 'scout', 'guard', 'resident', 'cook', 'bartender',
@@ -142,7 +142,7 @@ def main():
                 names.add(station['name'])
                 if station.get('role') not in KNOWN_ROLES:
                     errors.append(f'{sid}: unknown role {station.get("role")}')
-                if f'hub.examplemod.role.{station.get("role")}' not in lang:
+                if f'hub.raidpack.role.{station.get("role")}' not in lang:
                     errors.append(f'{sid}: missing role translation')
                 if not suit_exists(station.get('suit', '')):
                     errors.append(f'{sid}: missing suit assets {station.get("suit")}')

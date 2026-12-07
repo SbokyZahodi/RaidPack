@@ -9,7 +9,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC = Path(__file__).resolve().parent / 'makeshift_nvg_raw.jpg'
-DST = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/makeshift_nvg.png'
+DST = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/makeshift_nvg.png'
 SIZE = 256
 
 

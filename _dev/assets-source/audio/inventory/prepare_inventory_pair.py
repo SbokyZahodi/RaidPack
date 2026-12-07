@@ -14,7 +14,7 @@ from scipy.signal import resample_poly
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 SOURCE = HERE / "sources-audio-expansion"
-UI = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/ui"
+UI = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/ui"
 ARCHIVE = Path.home() / "Downloads/Audio_Expansion.8.7z"
 PREFIX = "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/"
 RATE = 48000

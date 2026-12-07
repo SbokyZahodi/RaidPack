@@ -7,9 +7,9 @@
 оставлены с числовым id иконки референс-клиента.
 
 Применяется скриптом `_dev/tools/import-artefact-icons.ps1`: он копирует иконку
-в `mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/artefact/<id>.png`
+в `mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/artefact/<id>.png`
 и переписывает модель предмета в плоскую (`minecraft:item/generated` →
-`examplemod:item/artefact/<id>`).
+`raidpack:item/artefact/<id>`).
 
 Полная таблица соответствия и описание 13 иконок, которым пока нет артефакта:
 `_dev/docs/workflow/stalcraft-artefacts.md`, раздел 6.

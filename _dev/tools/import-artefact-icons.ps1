@@ -10,14 +10,14 @@
 
   This script applies the verified icon pack instead: every artefact id points
   at the icon that actually depicts it. Icons are copied to
-  mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/artefact/<id>.png
+  mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/artefact/<id>.png
   and the artefact item models are switched to flat icons
-  (minecraft:item/generated -> examplemod:item/artefact/<id>), so the pack is
+  (minecraft:item/generated -> raidpack:item/artefact/<id>), so the pack is
   what the player sees in the inventory, the creative tab, the trader and the PDA.
 
   The world keeps the 3D geometry: models/item/artefacts/<id>.json (forge:obj,
   written by bake-artefact-obj.py) is baked as an additional model and selected
-  by com.example.examplemod.client.ArtefactModels for every display context
+  by com.raidpack.client.ArtefactModels for every display context
   except the GUI. This script does not touch those files.
 
 .PARAMETER SourceDir
@@ -36,7 +36,7 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $SourceDir) {
     $SourceDir = Join-Path $repoRoot '_dev\assets-source\artefact-icons'
 }
-$contentRoot = Join-Path $repoRoot 'mods\05-project-y-content\src\main\resources\assets\examplemod'
+$contentRoot = Join-Path $repoRoot 'mods\05-project-y-content\src\main\resources\assets\raidpack'
 $iconDst = Join-Path $contentRoot 'textures\item\artefact'
 $modelDst = Join-Path $contentRoot 'models\item'
 
@@ -118,7 +118,7 @@ if (-not $ModelOnly) {
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "examplemod:item/artefact/$id"
+    "layer0": "raidpack:item/artefact/$id"
   }
 }
 "@

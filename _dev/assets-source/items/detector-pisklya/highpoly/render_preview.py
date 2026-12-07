@@ -25,8 +25,8 @@ TEX = OUT / "textures"
 PREVIEW = HERE / "preview"
 MODEL_ID = "detector_pisklya_hi"
 ROOT = HERE.parents[4]
-LEGACY_JSON = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/models/item/detector_pisklya_body.json"
-LEGACY_TEX = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/detector_pisklya.png"
+LEGACY_JSON = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/models/item/detector_pisklya_body.json"
+LEGACY_TEX = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/detector_pisklya.png"
 
 SUPER = 2
 MARGIN = 0.085

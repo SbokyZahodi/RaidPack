@@ -19,7 +19,7 @@ public final class WristwatchArmTest {
     private static final String BUFFERS = "net/minecraft/client/renderer/MultiBufferSource";
     private static final String CLIENT = "net/minecraft/client/player/AbstractClientPlayer";
     private static final String PART = "net/minecraft/client/model/geom/ModelPart";
-    private static final String BRIDGE = "com/example/examplemod/client/watch/WristwatchRenderer";
+    private static final String BRIDGE = "com/raidpack/client/watch/WristwatchRenderer";
     private static final String LEFT_DESC = "(L" + POSE + ";L" + BUFFERS + ";IL" + CLIENT + ";)V";
     private static final String ARM_DESC = LEFT_DESC.substring(0, LEFT_DESC.length() - 2)
             + "L" + PART + ";L" + PART + ";)V";

@@ -19,7 +19,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 
 /** Runs the real DH transformer and compiled material bridge without Minecraft. */
 public final class DhFramedMaterialTest {
-    private static final String OWNER = "com/example/examplemod/compat/distanthorizons/FramedLodMaterial";
+    private static final String OWNER = "com/raidpack/compat/distanthorizons/FramedLodMaterial";
     private static final String PROBE = "com/projecty/coremod/test/DhFramedMaterialProbe";
 
     public record Id(String namespace) { public String getNamespace() { return namespace; } }

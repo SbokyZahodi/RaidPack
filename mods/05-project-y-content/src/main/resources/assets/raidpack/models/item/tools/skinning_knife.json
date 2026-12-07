@@ -1,0 +1,10 @@
+{
+  "loader": "forge:obj",
+  "model": "raidpack:models/item/tools/skinning_knife.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "raidpack:models/tools/skinning_knife"
+  }
+}

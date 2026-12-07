@@ -12,7 +12,7 @@ import org.objectweb.asm.tree.MethodNode;
 
 /** Checks the compiled mod entry point without loading Minecraft or starting Forge. */
 public final class MutagenRegistrationTest {
-    private static final String ROOT = "com/example/examplemod/";
+    private static final String ROOT = "com/raidpack/";
     private static final String BUS = "(Lnet/minecraftforge/eventbus/api/IEventBus;)V";
     private static final String DEFERRED = "net/minecraftforge/registries/DeferredRegister";
 

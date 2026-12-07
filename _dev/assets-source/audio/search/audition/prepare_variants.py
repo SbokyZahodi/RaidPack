@@ -23,7 +23,7 @@ from scipy.ndimage import maximum_filter1d
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
-RUNTIME = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds"
+RUNTIME = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds"
 RATE = 48000
 FOLEY = ("item_pickup_1", "item_pickup_2", "item_pickup_3", "item_place_1",
          "item_place_2", "backpack_close", "armor_2")

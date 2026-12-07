@@ -82,13 +82,13 @@ CELL_CENTERS = [
 
 def materials_for(item_id: str) -> dict[str, str]:
     return {
-        "foil": "examplemod:item/medical_tablets/foil",
-        "pvc": "examplemod:item/medical_tablets/pvc",
-        "pill": "examplemod:item/medical_tablets/pill",
-        "pill_rim": "examplemod:item/medical_tablets/pill",
-        "score": "examplemod:item/medical_tablets/pill",
-        "accent": "examplemod:item/medical_tablets/pvc",
-        "details": f"examplemod:item/medical_tablets/{item_id}_details",
+        "foil": "raidpack:item/medical_tablets/foil",
+        "pvc": "raidpack:item/medical_tablets/pvc",
+        "pill": "raidpack:item/medical_tablets/pill",
+        "pill_rim": "raidpack:item/medical_tablets/pill",
+        "score": "raidpack:item/medical_tablets/pill",
+        "accent": "raidpack:item/medical_tablets/pvc",
+        "details": f"raidpack:item/medical_tablets/{item_id}_details",
     }
 
 
@@ -216,7 +216,7 @@ def write_item_json(path: Path, item_id: str, particle: str):
         "textures": {"particle": particle},
         "base": {
             "loader": "forge:obj",
-            "model": f"examplemod:models/item/medical/{item_id}_blister_full.obj",
+            "model": f"raidpack:models/item/medical/{item_id}_blister_full.obj",
             "flip_v": True,
             "automatic_culling": False,
             "shade_quads": True,
@@ -227,7 +227,7 @@ def write_item_json(path: Path, item_id: str, particle: str):
         "perspectives": {
             "gui": {
                 "parent": "minecraft:item/generated",
-                "textures": {"layer0": f"examplemod:item/{item_id}_icon"},
+                "textures": {"layer0": f"raidpack:item/{item_id}_icon"},
             }
         },
     }
@@ -273,7 +273,7 @@ def main():
             if not model_name.endswith("_full"):
                 write_obj_json(
                     OUT / f"{model_name}.json",
-                    f"examplemod:models/item/medical/{model_name}.obj",
+                    f"raidpack:models/item/medical/{model_name}.obj",
                     mats["foil"],
                 )
 
@@ -284,9 +284,9 @@ def main():
     # Loose pills for TabletVisual
     for pill_id, spec in LOOSE_PILLS.items():
         mats = {
-            "pill": "examplemod:item/medical_tablets/pill",
-            "pill_rim": "examplemod:item/medical_tablets/pill",
-            "score": "examplemod:item/medical_tablets/pill",
+            "pill": "raidpack:item/medical_tablets/pill",
+            "pill_rim": "raidpack:item/medical_tablets/pill",
+            "score": "raidpack:item/medical_tablets/pill",
         }
         pill = build_loose_pill(spec)
         pill.finalize_colors(spec, samples=3, ao_radius=0.30, ao_strength=0.12)
@@ -294,7 +294,7 @@ def main():
         pill.export_obj(OUT / f"{name}.obj", OUT / f"{name}.mtl", mats)
         write_obj_json(
             OUT / f"{name}.json",
-            f"examplemod:models/item/medical/{name}.obj",
+            f"raidpack:models/item/medical/{name}.obj",
             mats["pill"],
         )
         print(f"loose {name:20s}: {pill.stats()['triangles']:4d} tris")

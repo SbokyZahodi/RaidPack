@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 # Rebuild the three short mono cues without touching any Minecraft audio.
 $taskRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $taskSources = Join-Path $taskRoot '_dev\assets-source\audio\medical'
-$taskOutput = Join-Path $taskRoot 'mods\07-project-y-medical\src\main\resources\assets\examplemod\sounds\medical'
+$taskOutput = Join-Path $taskRoot 'mods\07-project-y-medical\src\main\resources\assets\raidpack\sounds\medical'
 New-Item -ItemType Directory -Path $taskOutput -Force | Out-Null
 $taskCues = @(
     @{ Source = 'blister-430299.mp3'; Name = 'tablets_handle'; Start = '0.22'; Duration = '0.57' },

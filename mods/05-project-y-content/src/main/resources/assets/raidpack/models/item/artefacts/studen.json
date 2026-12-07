@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "model": "raidpack:models/item/artefacts/studen.obj",
+  "textures": {
+    "layer0": "raidpack:item/artefact/studen",
+    "particle": "raidpack:item/artefact/studen"
+  }
+}

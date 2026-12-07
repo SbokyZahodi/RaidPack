@@ -1,0 +1,204 @@
+{
+  "gui_light": "side",
+  "display": {
+    "gui": {
+      "rotation": [12, -10, 40],
+      "translation": [0, 0, 0],
+      "scale": [0.95, 0.95, 0.95]
+    },
+    "ground": {
+      "translation": [0, 2, 0],
+      "scale": [0.45, 0.45, 0.45]
+    },
+    "fixed": {
+      "rotation": [0, 90, 0],
+      "scale": [0.6, 0.6, 0.6]
+    },
+    "thirdperson_righthand": {
+      "rotation": [60, 0, 0],
+      "translation": [0, 3, 1],
+      "scale": [0.45, 0.45, 0.45]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [60, 0, 0],
+      "translation": [0, 3, 1],
+      "scale": [0.45, 0.45, 0.45]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 0, 8],
+      "translation": [0, 1, 0],
+      "scale": [0.55, 0.55, 0.55]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 180, -8],
+      "translation": [0, 1, 0],
+      "scale": [0.55, 0.55, 0.55]
+    }
+  },
+  "textures": {
+    "shell": "raidpack:item/bystrin_shell",
+    "grip": "raidpack:item/bystrin_grip",
+    "needle": "raidpack:item/bystrin_needle",
+    "chamber": "raidpack:item/bystrin_chamber",
+    "label": "raidpack:item/bystrin_label",
+    "particle": "raidpack:item/bystrin_shell"
+  },
+  "elements": [
+    {
+      "name": "needle",
+      "from": [0.1, 7.72, 7.72],
+      "to": [2.9, 8.28, 8.28],
+      "faces": {
+        "down": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#needle", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "needle_hub",
+      "from": [2.9, 7.15, 7.15],
+      "to": [4.6, 8.85, 8.85],
+      "faces": {
+        "down": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#grip", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "front_collar",
+      "from": [4.6, 6.5, 6.5],
+      "to": [5.45, 9.5, 9.5],
+      "faces": {
+        "down": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#needle", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "barrel",
+      "from": [5.45, 5.95, 5.95],
+      "to": [12.05, 10.05, 10.05],
+      "faces": {
+        "down": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#shell", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "top_ridge",
+      "from": [5.9, 10.05, 7.0],
+      "to": [11.2, 10.35, 9.0],
+      "faces": {
+        "down": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#grip", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "front_window",
+      "from": [5.7, 6.4, 5.92],
+      "to": [9.8, 9.6, 5.95],
+      "faces": {
+        "down": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#chamber", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "rear_window",
+      "from": [5.7, 6.4, 10.05],
+      "to": [9.8, 9.6, 10.08],
+      "faces": {
+        "down": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#chamber", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#chamber", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "medical_label",
+      "from": [10.0, 6.2, 5.92],
+      "to": [12.05, 9.8, 10.08],
+      "faces": {
+        "down": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#label", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#label", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#shell", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "finger_flange",
+      "from": [12.05, 5.45, 5.65],
+      "to": [12.6, 10.55, 10.35],
+      "faces": {
+        "down": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#grip", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "plunger",
+      "from": [12.6, 7.4, 7.4],
+      "to": [15.1, 8.6, 8.6],
+      "faces": {
+        "down": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#needle", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#needle", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "thumb_pad",
+      "from": [15.1, 6.3, 6.3],
+      "to": [15.7, 9.7, 9.7],
+      "faces": {
+        "down": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#shell", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#shell", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "name": "thumb_grip",
+      "from": [15.7, 6.55, 6.55],
+      "to": [16, 9.45, 9.45],
+      "faces": {
+        "down": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#grip", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#grip", "uv": [0, 0, 16, 16]}
+      }
+    }
+  ]
+}

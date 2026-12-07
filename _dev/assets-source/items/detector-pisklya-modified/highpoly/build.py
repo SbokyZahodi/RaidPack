@@ -29,15 +29,15 @@ MODEL_ID = "detector_pisklya_m_hi"
 
 ATLAS = textures.atlas_uv
 MATERIALS = {
-    "shell": f"examplemod:item/{MODEL_ID}/shell",
-    "shell_dark": f"examplemod:item/{MODEL_ID}/shell",
-    "rubber": f"examplemod:item/{MODEL_ID}/rubber",
-    "steel": f"examplemod:item/{MODEL_ID}/metal",
-    "steel_dark": f"examplemod:item/{MODEL_ID}/metal",
-    "brass": f"examplemod:item/{MODEL_ID}/brass",
-    "lens": f"examplemod:item/{MODEL_ID}/lens",
-    "dark": f"examplemod:item/{MODEL_ID}/rubber",
-    "details": f"examplemod:item/{MODEL_ID}/details",
+    "shell": f"raidpack:item/{MODEL_ID}/shell",
+    "shell_dark": f"raidpack:item/{MODEL_ID}/shell",
+    "rubber": f"raidpack:item/{MODEL_ID}/rubber",
+    "steel": f"raidpack:item/{MODEL_ID}/metal",
+    "steel_dark": f"raidpack:item/{MODEL_ID}/metal",
+    "brass": f"raidpack:item/{MODEL_ID}/brass",
+    "lens": f"raidpack:item/{MODEL_ID}/lens",
+    "dark": f"raidpack:item/{MODEL_ID}/rubber",
+    "details": f"raidpack:item/{MODEL_ID}/details",
 }
 
 # Non-uniform body grid: dense over the rounded edges, sparse over the flat
@@ -445,7 +445,7 @@ def main():
     contact_mtl.write_text("\n\n".join(blocks), encoding="utf-8")
     contact_json = OUT / f"{MODEL_ID}_contact.json"
     contact_data = json.loads(model.read_text(encoding="utf-8"))
-    contact_data["mtl_override"] = f"examplemod:models/item/{MODEL_ID}_contact.mtl"
+    contact_data["mtl_override"] = f"raidpack:models/item/{MODEL_ID}_contact.mtl"
     contact_json.write_text(json.dumps(contact_data, ensure_ascii=False, indent=2) + "\n",
                             encoding="utf-8")
 

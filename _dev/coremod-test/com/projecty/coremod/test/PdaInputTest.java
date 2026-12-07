@@ -16,7 +16,7 @@ import org.objectweb.asm.tree.FieldNode;
 
 /** Executes production input callbacks against live binding fixtures, without Minecraft/GLFW startup. */
 public final class PdaInputTest {
-    private static final String CLIENT = "com/example/examplemod/client/PdaClient";
+    private static final String CLIENT = "com/raidpack/client/PdaClient";
     private static final String EVENTS = CLIENT + "$PdaInputEvents";
     private static final String CLIENT_PROBE = "com/projecty/coremod/test/PdaInputClientProbe";
     private static final String EVENTS_PROBE = "com/projecty/coremod/test/PdaInputEventsProbe";
@@ -80,7 +80,7 @@ public final class PdaInputTest {
                 "net/minecraft/client/Minecraft", Type.getInternalName(Game.class),
                 "net/minecraft/client/player/LocalPlayer", Type.getInternalName(Player.class),
                 "net/minecraft/client/gui/screens/Screen", Type.getInternalName(Gui.class),
-                "com/example/examplemod/client/PdaDeviceScene", Type.getInternalName(Scene.class)));
+                "com/raidpack/client/PdaDeviceScene", Type.getInternalName(Scene.class)));
         mapping.put("net/minecraftforge/client/event/InputEvent$Key", Type.getInternalName(KeyEvent.class));
         mapping.put("net/minecraftforge/client/event/InputEvent$MouseButton$Post", Type.getInternalName(MouseEvent.class));
         ClassNode client = read(classes, CLIENT);

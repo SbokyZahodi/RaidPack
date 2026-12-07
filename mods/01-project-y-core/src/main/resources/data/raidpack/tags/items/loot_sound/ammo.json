@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "tacz:ammo",
+      "required": false
+    },
+    {
+      "id": "tacz:ammo_box",
+      "required": false
+    },
+    {
+      "id": "raidpack:empty_magazine_box",
+      "required": false
+    }
+  ]
+}

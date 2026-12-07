@@ -16,7 +16,7 @@ from PIL import Image
 from scfile.formats import MicDecoder, PngEncoder
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 # Source IDs removed from the Project Y catalog by design (see
 # generate-stalcraft-armor-catalog.py); their assets are not installed.
 EXCLUDED = {'25008', '25043', '25301'}
@@ -39,8 +39,8 @@ def main():
     for ident, item in mapping['legacy'].items():
         target = ASSETS / 'models/item' / ('legacy_armor_' + ident + '.json')
         original = target.read_text(encoding='utf8')
-        old = 'examplemod:item/armor/' + ident
-        new = 'examplemod:item/armor/sc2019_' + item
+        old = 'raidpack:item/armor/' + ident
+        new = 'raidpack:item/armor/sc2019_' + item
         if json.loads(original).get('textures', {}).get('layer0') != old or original.count(old) != 1:
             raise ValueError(f'Refusing to overwrite custom item model: {target}')
         baseline_icons.append((target, original.replace(old, new)))
@@ -81,7 +81,7 @@ def main():
         if 'item_model' in targets:
             targets['item_model'].write_text(json.dumps({
                 'parent': 'item/generated',
-                'textures': {'layer0': 'examplemod:item/armor/' + asset_id},
+                'textures': {'layer0': 'raidpack:item/armor/' + asset_id},
             }, indent=2) + '\n', encoding='utf8')
     for target, contents in baseline_icons:
         target.write_text(contents, encoding='utf8', newline='\n')

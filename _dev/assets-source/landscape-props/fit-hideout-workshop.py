@@ -23,7 +23,7 @@ def export(archive: Path) -> None:
         if "rotation" in element:
             element["rotation"]["origin"][2] -= 2
 
-    output = ASSETS / "examplemod/models/block/hideout_workshop.json"
+    output = ASSETS / "raidpack/models/block/hideout_workshop.json"
     textures = json.dumps(workbench["textures"], ensure_ascii=False)
     geometry = ",\n".join(f"    {json.dumps(element, ensure_ascii=False)}" for element in elements)
     output.write_text(f'{{\n  "textures": {textures},\n  "elements": [\n{geometry}\n  ]\n}}\n', encoding="utf-8")

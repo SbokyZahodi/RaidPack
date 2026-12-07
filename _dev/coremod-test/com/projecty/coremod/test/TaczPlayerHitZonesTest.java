@@ -23,7 +23,7 @@ public final class TaczPlayerHitZonesTest {
         int calls = 0;
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions) {
-                if (insn instanceof MethodInsnNode call && call.owner.equals("com/example/examplemod/compat/tacz/TaczPlayerHitZones")) {
+                if (insn instanceof MethodInsnNode call && call.owner.equals("com/raidpack/compat/tacz/TaczPlayerHitZones")) {
                     require(method.name.equals("onHitEntity"), "hook is limited to direct contact");
                     require(call.name.equals("capture"), "contact bridge");
                     require(call.desc.equals("(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/EntityHitResult;)V"), "bridge descriptor");

@@ -5,8 +5,8 @@ import json
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
-ASSETS=ROOT/'mods/02-project-y-ai/src/main/resources/assets/examplemod'
-SOUNDS=ROOT/'mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/events'
+ASSETS=ROOT/'mods/02-project-y-ai/src/main/resources/assets/raidpack'
+SOUNDS=ROOT/'mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/events'
 meshes={name:json.loads((ASSETS/f'models/events/{name}.mesh.json').read_text())['faces']
         for name in ('air_cargo','rift_stabilizer','cargo_canopy')}
 texture=base64.b64encode((ASSETS/'textures/events/field_equipment.png').read_bytes()).decode()

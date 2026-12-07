@@ -15,7 +15,7 @@ function skinningHeldPresentation(node) {
     var JumpInsnNode = Java.type('org.objectweb.asm.tree.JumpInsnNode');
     var LabelNode = Java.type('org.objectweb.asm.tree.LabelNode');
     var desc = '(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V';
-    var bridge = 'com/example/examplemod/ai/corpse/client/SkinningRenderer';
+    var bridge = 'com/raidpack/ai/corpse/client/SkinningRenderer';
     for (var i = 0; i < node.methods.size(); i++) {
         var method = node.methods.get(i);
         if (method.desc !== desc) continue;

@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
-ASSETS=ROOT/'mods/05-project-y-content/src/main/resources/assets/examplemod'
+ASSETS=ROOT/'mods/05-project-y-content/src/main/resources/assets/raidpack'
 COMPAT=ROOT/'_dev/tools/bluemap/compat/framedblocks/resources'
 SEGMENTS=96
 RADIUS=6.8
@@ -129,7 +129,7 @@ def main():
     # Narrow supporting saddle and valve handle, modelled in metres rather than blocks.
     box((-.08,.15,6.66),(.08,.99,6.78));box((-.28,1.32,7.15),(.28,1.36,7.19))
     mesh={'format':1,'radius':RADIUS,'body_height':BODY,'roof_rise':ROOF,'segments':SEGMENTS,
-          'texture':'examplemod:textures/block/agroprom_storage_tank.png','groups':groups,'faces':faces}
+          'texture':'raidpack:textures/block/agroprom_storage_tank.png','groups':groups,'faces':faces}
     raw=json.dumps(mesh,separators=(',',':')).encode()
     (HERE/'agroprom_storage_tank.mesh.json').write_bytes(raw)
     # Standard editable geometry export with exactly the same vertices and UVs.
@@ -145,13 +145,13 @@ def main():
     (HERE/'agroprom_storage_tank.mtl').write_text('newmtl galvanized_steel\nKd 1 1 1\nmap_Kd agroprom_storage_tank.png\n',encoding='utf8')
     for dest in [ASSETS/'structures/agroprom_storage_tank.mesh.json',COMPAT/'projecty/agroprom_storage_tank.mesh.json']:
         dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
-    for dest in [ASSETS/'textures/block/agroprom_storage_tank.png',COMPAT/'assets/examplemod/textures/block/agroprom_storage_tank.png']:
+    for dest in [ASSETS/'textures/block/agroprom_storage_tank.png',COMPAT/'assets/raidpack/textures/block/agroprom_storage_tank.png']:
         dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(HERE/'agroprom_storage_tank.png',dest)
     for name in ['agroprom_storage_tank','agroprom_storage_tank_part']:
         p=ASSETS/'blockstates'/f'{name}.json';p.parent.mkdir(parents=True,exist_ok=True)
-        p.write_text(json.dumps({'multipart':[{'apply':{'model':'examplemod:block/agroprom_storage_tank_empty'}}]},indent=2)+'\n')
+        p.write_text(json.dumps({'multipart':[{'apply':{'model':'raidpack:block/agroprom_storage_tank_empty'}}]},indent=2)+'\n')
     p=ASSETS/'models/block/agroprom_storage_tank_empty.json';p.parent.mkdir(parents=True,exist_ok=True)
-    p.write_text(json.dumps({'textures':{'particle':'examplemod:block/agroprom_storage_tank'},'elements':[]},indent=2)+'\n')
+    p.write_text(json.dumps({'textures':{'particle':'raidpack:block/agroprom_storage_tank'},'elements':[]},indent=2)+'\n')
     report={'faces':len(faces),'segments':SEGMENTS,'mesh_sha256':hashlib.sha256(raw).hexdigest(),
             'bounds':[[min(v[i] for f in faces for v in f),max(v[i] for f in faces for v in f)] for i in range(3)],'groups':groups}
     (HERE/'export.json').write_text(json.dumps(report,indent=2)+'\n')

@@ -72,8 +72,8 @@ def verify_deployed_mod():
     for path in (INSTANCE / "mods").glob("*.jar"):
         with zipfile.ZipFile(path) as jar:
             names = set(jar.namelist())
-            if "com/example/examplemod/content/props/LandscapeProp.class" in names:
-                assert "assets/examplemod/landscape_props/truck_wreck_flatbed.mesh.gz" in names, (
+            if "com/raidpack/content/props/LandscapeProp.class" in names:
+                assert "assets/raidpack/landscape_props/truck_wreck_flatbed.mesh.gz" in names, (
                     f"Missing landscape_props mesh in {path}"
                 )
                 return str(path)
@@ -203,7 +203,7 @@ class CorridorPlan:
                 or n.endswith("_log")
                 or n.endswith("_wood")
                 or (2212 <= z <= 2450 and n.endswith("_wall"))
-                or n == "examplemod:prop_collider"
+                or n == "raidpack:prop_collider"
             ):
                 continue
             self.surface_cache[(x, z)] = (y, n)
@@ -557,7 +557,7 @@ class CorridorPlan:
         if not self.allowed(x, z):
             return
         if self.name((x, y, z)) in AIR | PLANTS:
-            self.put((x, y, z), state("examplemod:prop_collider", kind=kind))
+            self.put((x, y, z), state("raidpack:prop_collider", kind=kind))
 
     def place_cubic_spruce(self, tx: int, tz: int, height: int = 12, seed: int = 1) -> bool:
         """Place an authentic project-style cubic spruce tree using spruce_wood + spruce_leaves."""
@@ -1417,7 +1417,7 @@ class CorridorPlan:
 
 def populate_skylight(view: WorldView, directory: Path, paths: set[str], all_chunks: set[tuple[int, int]]):
     """Restore original BlockLight and compute clean per-column SkyLight (15 above ground) so BlueMap renders daylight cleanly."""
-    opaque_skip = AIR | PLANTS | {"minecraft:water", "examplemod:prop_collider", "zcraft_decorations:collision_proxy"}
+    opaque_skip = AIR | PLANTS | {"minecraft:water", "raidpack:prop_collider", "zcraft_decorations:collision_proxy"}
     full_sky = bytes([0xFF] * 2048)
 
     for source in sorted(paths):
@@ -1495,7 +1495,7 @@ def populate_skylight(view: WorldView, directory: Path, paths: set[str], all_chu
 
 def entity_nbt(placement: dict, is_tree: bool = False) -> dict:
     tag = {
-        "id": (8, "examplemod:tree_prop" if is_tree else "examplemod:landscape_prop"),
+        "id": (8, "raidpack:tree_prop" if is_tree else "raidpack:landscape_prop"),
         "Form": (8, placement["form"]),
         "UUID": (11, list(struct.unpack(">iiii", uuid.UUID(placement["id"]).bytes))),
         "Pos": (9, (6, [placement["x"], placement["y"], placement["z"]])),

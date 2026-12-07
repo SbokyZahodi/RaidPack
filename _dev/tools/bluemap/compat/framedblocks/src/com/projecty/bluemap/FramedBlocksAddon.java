@@ -16,8 +16,12 @@ public final class FramedBlocksAddon implements Runnable {
                 Key.parse("framedblocks:framed_tile"), FrameEntity.class));
         BlockRendererType.REGISTRY.register(new BlockRendererType.Impl(
                 Key.parse("projecty:framedblocks"), FrameRenderer::new));
-        BlockEntityType.REGISTRY.register(new BlockEntityType.Impl(
-                Key.parse("examplemod:agroprom_storage_tank"), TankEntity.class));
+        // Tanks placed after the namespace rename use `raidpack`; chunks written
+        // before it still carry `examplemod`, and BlueMap reads those regions directly.
+        for (String namespace : new String[]{"raidpack", "examplemod"}) {
+            BlockEntityType.REGISTRY.register(new BlockEntityType.Impl(
+                    Key.parse(namespace + ":agroprom_storage_tank"), TankEntity.class));
+        }
         BlockRendererType.REGISTRY.register(new BlockRendererType.Impl(
                 Key.parse("projecty:authored_tank"), StorageTankRenderer::new));
         Logger.global.logInfo("Project Y: FramedBlocks terrain renderer registered (BlueMap 5.29 / FramedBlocks 9.4.3).");

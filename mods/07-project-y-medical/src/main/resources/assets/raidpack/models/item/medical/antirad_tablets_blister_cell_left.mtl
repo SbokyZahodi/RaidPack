@@ -1,0 +1,35 @@
+# Project Y Medical Tablets
+newmtl foil
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/medical_tablets/foil
+
+newmtl pvc
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/medical_tablets/pvc
+
+newmtl pill
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/medical_tablets/pill
+
+newmtl pill_rim
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/medical_tablets/pill
+
+newmtl score
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/medical_tablets/pill
+
+newmtl accent
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/medical_tablets/pvc
+
+newmtl details
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/medical_tablets/antirad_tablets_details

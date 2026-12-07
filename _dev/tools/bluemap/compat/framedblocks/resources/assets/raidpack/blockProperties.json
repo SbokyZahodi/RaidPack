@@ -1,0 +1,10 @@
+{
+  "raidpack:agroprom_storage_tank": {
+    "culling": false,
+    "occluding": false
+  },
+  "raidpack:agroprom_storage_tank_part": {
+    "culling": false,
+    "occluding": false
+  }
+}

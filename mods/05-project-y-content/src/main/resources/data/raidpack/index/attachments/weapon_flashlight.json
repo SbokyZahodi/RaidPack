@@ -1,0 +1,7 @@
+{
+  "name": "attachment.raidpack.weapon_flashlight",
+  "display": "raidpack:weapon_flashlight_display",
+  "data": "raidpack:weapon_flashlight_data",
+  "type": "laser",
+  "sort": 11
+}

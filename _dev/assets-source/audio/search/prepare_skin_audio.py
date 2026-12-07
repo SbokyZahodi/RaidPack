@@ -49,7 +49,7 @@ def main():
         value * gain * min(1.0, index / fade_in, (len(samples) - 1 - index) / fade_out)
         for index, value in enumerate(samples)
     )).tobytes()
-    target = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds" / recipe["runtime"]
+    target = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds" / recipe["runtime"]
     target.parent.mkdir(parents=True, exist_ok=True)
     run([
         ffmpeg, "-v", "error", "-y", "-f", "f32le", "-ar", str(rate),

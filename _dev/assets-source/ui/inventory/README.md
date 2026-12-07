@@ -17,7 +17,7 @@
 - `field-panel-source.png` и `field-panel-prompt.txt` — исходник первой,
   отклонённой по цвету редакции; он использован как вход редактирования.
 - Игровая копия без обработки:
-  `mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/inventory/field_panel.png`.
+  `mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/inventory/field_panel.png`.
 - Материал рисует `FieldInventoryTheme`: девять участков, исходная кромка
   128 px отображается кромкой 28 дизайн-единиц. Потёртости на углах
   не растягиваются вместе с пропорциями панели. Фильтрация — через

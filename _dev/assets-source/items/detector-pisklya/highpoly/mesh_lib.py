@@ -985,12 +985,12 @@ class Mesh:
 
         model = {
             "loader": "forge:obj",
-            "model": f"examplemod:models/item/{model_id}.obj",
+            "model": f"raidpack:models/item/{model_id}.obj",
             "flip_v": True,
             "automatic_culling": False,
             "shade_quads": True,
             "render_type": "minecraft:cutout",
-            "textures": {"particle": f"examplemod:item/{model_id}/shell"},
+            "textures": {"particle": f"raidpack:item/{model_id}/shell"},
             "display": display,
         }
         model_json.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n",

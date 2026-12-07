@@ -1,7 +1,7 @@
 var Opcodes = Java.type('org.objectweb.asm.Opcodes');
 var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
 var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
-var pickupBridge = 'com/example/examplemod/client/WorldItemPickupAudio';
+var pickupBridge = 'com/raidpack/client/WorldItemPickupAudio';
 var takePacket = 'Lnet/minecraft/network/protocol/game/ClientboundTakeItemEntityPacket;';
 var localSoundDesc = '(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZ)V';
 var pickupBridgeDesc = '(Lnet/minecraft/client/multiplayer/ClientLevel;' + localSoundDesc.substring(1, localSoundDesc.length - 2) + takePacket + ')V';

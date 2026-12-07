@@ -1,0 +1,8 @@
+{
+  "gui_light": "side",
+  "textures": {"shell":"raidpack:item/bystrin_shell","grip":"raidpack:item/bystrin_grip","needle":"raidpack:item/bystrin_needle","chamber":"raidpack:item/bystrin_chamber","label":"raidpack:item/bystrin_label","particle":"raidpack:item/bystrin_shell"},
+  "elements": [
+    {"name":"front_window","from":[5.7,6.4,5.92],"to":[9.8,9.6,5.95],"faces":{"down":{"texture":"#chamber","uv":[0,0,16,16]},"up":{"texture":"#chamber","uv":[0,0,16,16]},"north":{"texture":"#chamber","uv":[0,0,16,16]},"south":{"texture":"#chamber","uv":[0,0,16,16]},"west":{"texture":"#chamber","uv":[0,0,16,16]},"east":{"texture":"#chamber","uv":[0,0,16,16]}}},
+    {"name":"rear_window","from":[5.7,6.4,10.05],"to":[9.8,9.6,10.08],"faces":{"down":{"texture":"#chamber","uv":[0,0,16,16]},"up":{"texture":"#chamber","uv":[0,0,16,16]},"north":{"texture":"#chamber","uv":[0,0,16,16]},"south":{"texture":"#chamber","uv":[0,0,16,16]},"west":{"texture":"#chamber","uv":[0,0,16,16]},"east":{"texture":"#chamber","uv":[0,0,16,16]}}}
+  ]
+}

@@ -1,7 +1,7 @@
 # Пискля П-01: эргономичная высокополигональная модель
 
 Авторский исходник и игровой экспорт обновлённой модели «Пискли»
-`examplemod:detector_otklik` (в духе карманного детектора «Отклик»).
+`raidpack:detector_otklik` (в духе карманного детектора «Отклик»).
 ID предмета, торговля и сейвы не менялись.
 
 ## Что это
@@ -46,9 +46,9 @@ py -3 _dev/assets-source/items/detector-pisklya/highpoly/verify_runtime.py
 
 Игровые файлы в модуле Content:
 
-- `mods/05-project-y-content/src/main/resources/assets/examplemod/models/item/detector_otklik.json`
-- `mods/05-project-y-content/src/main/resources/assets/examplemod/models/item/detector_pisklya_hi.*`
-- `mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/detector_pisklya_hi/*.png`
+- `mods/05-project-y-content/src/main/resources/assets/raidpack/models/item/detector_otklik.json`
+- `mods/05-project-y-content/src/main/resources/assets/raidpack/models/item/detector_pisklya_hi.*`
+- `mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/detector_pisklya_hi/*.png`
 
 ## Что проверить в игре
 

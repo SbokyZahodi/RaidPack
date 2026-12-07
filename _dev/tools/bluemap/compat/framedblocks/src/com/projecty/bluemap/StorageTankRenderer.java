@@ -22,7 +22,7 @@ import javax.imageio.ImageIO;
 
 /** Reads the exact authored mesh also used by Minecraft's block entity renderer. */
 public final class StorageTankRenderer implements BlockRenderer {
-    private static final Key TEXTURE=Key.parse("examplemod:block/agroprom_storage_tank");
+    private static final Key TEXTURE=Key.parse("raidpack:block/agroprom_storage_tank");
     private static final List<float[][]> MESH=loadMesh();
     private final int material;
     public StorageTankRenderer(ResourcePack resources,TextureGallery textures,RenderSettings settings) {

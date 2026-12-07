@@ -9,7 +9,7 @@ import numpy as np
 RATE = 44100
 DURATION = 3.4
 OUTPUT = Path(__file__).resolve().parents[4] / (
-    "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/ambient/raid_arrival.ogg"
+    "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/ambient/raid_arrival.ogg"
 )
 
 

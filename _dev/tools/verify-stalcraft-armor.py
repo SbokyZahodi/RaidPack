@@ -14,7 +14,7 @@ from scfile.formats import McsaDecoder, MicDecoder, PngEncoder
 from scfile.options import Options
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 PARTS = {'body', 'head', 'arm_l', 'arm_r', 'leg_l', 'leg_r'}
 
 
@@ -103,12 +103,12 @@ def main():
                 raise ValueError(f'{item}: item icon differs from source')
             if item not in mapping['legacy'].values():
                 item_model = ASSETS / 'models/item' / ('legacy_armor_' + asset_id + '.json')
-                if not item_model.is_file() or json.loads(item_model.read_text(encoding='utf8'))['textures']['layer0'] != 'examplemod:item/armor/' + asset_id:
+                if not item_model.is_file() or json.loads(item_model.read_text(encoding='utf8'))['textures']['layer0'] != 'raidpack:item/armor/' + asset_id:
                     raise ValueError(f'{item}: inventory model missing or uses wrong icon')
             for legacy_id, original_id in mapping['legacy'].items():
                 if item == original_id:
                     path = ASSETS / 'models/item' / ('legacy_armor_' + legacy_id + '.json')
-                    if json.loads(path.read_text(encoding='utf8'))['textures']['layer0'] != 'examplemod:item/armor/' + asset_id:
+                    if json.loads(path.read_text(encoding='utf8'))['textures']['layer0'] != 'raidpack:item/armor/' + asset_id:
                         raise ValueError(f'{item}: old item points at the wrong icon')
         checked_faces += sum(faces.values())
     print(f'Verified {len(expected)} suits, {len(cache)} source meshes and {checked_faces} faces; installed={args.installed}.')

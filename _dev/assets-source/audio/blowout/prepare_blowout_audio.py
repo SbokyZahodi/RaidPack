@@ -14,7 +14,7 @@ import subprocess
 RATE = 44100
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-OUTPUT = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/blowout"
+OUTPUT = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/blowout"
 
 
 def run(command, data=None):

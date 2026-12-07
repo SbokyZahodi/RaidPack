@@ -1,0 +1,6 @@
+newmtl glow
+map_Kd raidpack:models/artefacts/vspyshka_electra__glow
+Kd 0.000000 0.900000 0.600000
+
+newmtl bod2
+map_Kd raidpack:models/artefacts/vspyshka_electra__bod2

@@ -14,9 +14,9 @@
 py -3 _dev/assets-source/audio/geiger/prepare_geiger_audio.py
 ```
 
-Результат: `mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/geiger/click_1.ogg`
+Результат: `mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/geiger/click_1.ogg`
 и варианты `click_2.ogg`, `click_3.ogg`. Mono, 48 кГц, Vorbis, 28 мс.
-Событие `examplemod:geiger_click` случайно выбирает вариант; клиент меняет
+Событие `raidpack:geiger_click` случайно выбирает вариант; клиент меняет
 высоту на ±10%. Интервал 1100–70 мс с разбросом ±25% зависит от всей шкалы
 заражения 0–1000; при нулевой радиации дозиметр молчит. Индикация HUD
 синхронизируется с каждым щелчком через `GeigerSoundClient`.

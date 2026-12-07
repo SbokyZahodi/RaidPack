@@ -1,7 +1,7 @@
 param([Parameter(Mandatory = $true)][string]$Validator)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$shaderSource = Join-Path $PSScriptRoot '../../mods/05-project-y-content/src/main/resources/assets/examplemod/shaders/core'
+$shaderSource = Join-Path $PSScriptRoot '../../mods/05-project-y-content/src/main/resources/assets/raidpack/shaders/core'
 $grassTempBase = [IO.Path]::GetTempPath().TrimEnd('\')
 $grassTestRoot = Join-Path $grassTempBase ('projecty-grass-glsl-' + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($grassTestRoot) | Out-Null

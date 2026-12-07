@@ -12,7 +12,7 @@ import subprocess
 
 RATE = 48000
 ROOT = Path(__file__).resolve().parents[4]
-SOUNDS = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds"
+SOUNDS = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds"
 # Each gesture fits the shortest eight-tick gap, including pitch variation.
 CLIPS = (
     ("item_pickup_1", 0.10, 0.37),

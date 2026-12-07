@@ -17,7 +17,7 @@ from prepare_scenes import RECIPES, load, fade, source, RATE, ARCHIVE_PREFIX
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 RESOURCES = ROOT / "mods/01-project-y-core/src/main/resources"
-ASSETS = RESOURCES / "assets/examplemod"
+ASSETS = RESOURCES / "assets/raidpack"
 DURATIONS = (10, 23, 25, 33, 36)
 
 CONTACTS = {
@@ -36,14 +36,14 @@ CONTACTS = {
 # data packs. Optional entries accommodate profiles without every content mod.
 TAGS = {
     "paper": ["minecraft:paper", "minecraft:book", "minecraft:writable_book", "minecraft:written_book", "minecraft:map", "minecraft:filled_map",
-              *["examplemod:"+x for x in ("facility_pass", "technical_blueprints", "building_plan", "secret_file", "object_y_folder")]],
-    "glass": ["minecraft:glass_bottle", "minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion", "examplemod:optical_lens_set", "examplemod:army_radio_tube"],
-    "can": ["minecraft:cooked_beef", "examplemod:canned_corn", "examplemod:energy_drink", "examplemod:trail_breakfast"],
-    "ammo": ["tacz:ammo", "tacz:ammo_box", "examplemod:empty_magazine_box"],
-    "electronic": ["examplemod:"+x for x in ("battery_pack", "pocket_dosimeter", "encrypted_flash_drive", "flight_recorder_module", "prototype_night_optics", "dead_laptop", "hard_drive", "field_radio", "field_binoculars", "audio_cassette", "wristwatch")],
-    "metal": ["tacz:modern_kinetic_gun", "tacz:attachment", *["examplemod:"+x for x in ("copper_wire", "spark_plug", "precision_screwdriver_set", "silver_cigarette_case", "personal_dog_tag", "gold_chain", "field_compass", "tagged_keys", "army_canteen", "synthetic", "sealed_research_container")]],
-    "cloth": ["examplemod:sewing_kit", "examplemod:bandage", "examplemod:tourniquet", "minecraft:leather"],
-    "packaging": ["examplemod:"+x for x in ("electrical_tape", "cigarettes", "brass_door_handle", "water_purification_tablets", "solid_fuel", "chocolate", "protein_bar", "medkit", "army_medkit", "sci_medkit", "caffeine_tablets", "bystrin", "med_cocktail", "empty_syringe", "wedding_ring_box")],
+              *["raidpack:"+x for x in ("facility_pass", "technical_blueprints", "building_plan", "secret_file", "object_y_folder")]],
+    "glass": ["minecraft:glass_bottle", "minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion", "raidpack:optical_lens_set", "raidpack:army_radio_tube"],
+    "can": ["minecraft:cooked_beef", "raidpack:canned_corn", "raidpack:energy_drink", "raidpack:trail_breakfast"],
+    "ammo": ["tacz:ammo", "tacz:ammo_box", "raidpack:empty_magazine_box"],
+    "electronic": ["raidpack:"+x for x in ("battery_pack", "pocket_dosimeter", "encrypted_flash_drive", "flight_recorder_module", "prototype_night_optics", "dead_laptop", "hard_drive", "field_radio", "field_binoculars", "audio_cassette", "wristwatch")],
+    "metal": ["tacz:modern_kinetic_gun", "tacz:attachment", *["raidpack:"+x for x in ("copper_wire", "spark_plug", "precision_screwdriver_set", "silver_cigarette_case", "personal_dog_tag", "gold_chain", "field_compass", "tagged_keys", "army_canteen", "synthetic", "sealed_research_container")]],
+    "cloth": ["raidpack:sewing_kit", "raidpack:bandage", "raidpack:tourniquet", "minecraft:leather"],
+    "packaging": ["raidpack:"+x for x in ("electrical_tape", "cigarettes", "brass_door_handle", "water_purification_tablets", "solid_fuel", "chocolate", "protein_bar", "medkit", "army_medkit", "sci_medkit", "caffeine_tablets", "bystrin", "med_cocktail", "empty_syringe", "wedding_ring_box")],
     "generic": [],
 }
 
@@ -103,7 +103,7 @@ def main() -> None:
                 out = fade(out,.004,min(.065,duration/5))
                 rel = f"{profile}/{ticks}_{index}"
                 outputs.append(export(out,rel,.030))
-                files.append("examplemod:search/foley/"+rel)
+                files.append("raidpack:search/foley/"+rel)
             entries[f"loot_foley_search_{profile}_{ticks}"] = {"sounds":files}
     for material, clips in CONTACTS.items():
         files=[]
@@ -114,7 +114,7 @@ def main() -> None:
             # Preserve the contact body while smoothing the recorded cut so
             # Vorbis pre-echo cannot leave a step at the playback boundary.
             outputs.append(export(fade(pcm,.015,.040),rel,.045))
-            files.append("examplemod:search/foley/"+rel)
+            files.append("raidpack:search/foley/"+rel)
         entries["loot_foley_item_"+material]={"sounds":files}
     sounds_path=ASSETS/"sounds.json"
     text=sounds_path.read_text(encoding="utf-8")
@@ -129,7 +129,7 @@ def main() -> None:
         body=json.dumps(entries,ensure_ascii=False,indent=2)[1:-1].strip("\n")
         sounds_path.write_text(text[:end].rstrip()+",\n"+body+"\n}"+text[end+1:],encoding="utf-8")
     for material,ids in TAGS.items():
-        path=RESOURCES/f"data/examplemod/tags/items/loot_sound/{material}.json"
+        path=RESOURCES/f"data/raidpack/tags/items/loot_sound/{material}.json"
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text(json.dumps(dict(replace=False,values=[dict(id=i,required=False) for i in ids]),indent=2)+"\n",encoding="utf-8")
     sources=[dict(file="scene-sources/"+name+".ogg",sha256=hashlib.sha256(source(name).read_bytes()).hexdigest(),

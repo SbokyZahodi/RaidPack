@@ -104,17 +104,17 @@ with tempfile.TemporaryDirectory(prefix="artefact-check-") as tmp:
     assert "usemtl dist_body" not in clean.read_text(), "refraction shell must not obscure the core"
 
     mtl = root / "baked.mtl"
-    baker.write_mtl_multi(mtl, [("glow", "examplemod:models/artefacts/moonlight", info["glow"]["diffuse_color"],
+    baker.write_mtl_multi(mtl, [("glow", "raidpack:models/artefacts/moonlight", info["glow"]["diffuse_color"],
                                 info["glow"]["preserve_intensity"])])
-    assert "map_Kd examplemod:models/artefacts/moonlight\nKd 0.300000 0.300000 0.300000" in mtl.read_text()
-    baker.write_mtl_multi(mtl, [("gnilec", "examplemod:models/artefacts/gnilec", (0.1, 0.1, 0.1), False),
-                               ("tinted", "examplemod:models/artefacts/tinted", (0.0, 0.6, 0.3), False),
+    assert "map_Kd raidpack:models/artefacts/moonlight\nKd 0.300000 0.300000 0.300000" in mtl.read_text()
+    baker.write_mtl_multi(mtl, [("gnilec", "raidpack:models/artefacts/gnilec", (0.1, 0.1, 0.1), False),
+                               ("tinted", "raidpack:models/artefacts/tinted", (0.0, 0.6, 0.3), False),
                                ("flat", None, (0.1, 0.1, 0.1), False)])
     assert "Kd 1.000000 1.000000 1.000000" in mtl.read_text()
     assert "Kd 0.000000 1.000000 0.500000" in mtl.read_text()
     assert "newmtl flat\nKd 0.100000 0.100000 0.100000" in mtl.read_text()
     item = root / "item.json"
-    baker.write_item_json_multi(item, "plamya", ["examplemod:models/artefacts/plamya"], translucent=True)
+    baker.write_item_json_multi(item, "plamya", ["raidpack:models/artefacts/plamya"], translucent=True)
     assert json.loads(item.read_text())["render_type"] == "minecraft:translucent"
 
     flat = root / "flat.png"
@@ -129,8 +129,8 @@ with tempfile.TemporaryDirectory(prefix="artefact-check-") as tmp:
 # Real imported models reported by the player: screen-space distortion must
 # not cover their visible cores, and the original normal map must shade Kissel.
 assets = Path(__file__).resolve().parents[2] / 'mods/05-project-y-content/src/main/resources/assets'
-models = assets / 'examplemod/models/item/artefacts'
-textures = assets / 'examplemod/textures/models/artefacts'
+models = assets / 'raidpack/models/item/artefacts'
+textures = assets / 'raidpack/textures/models/artefacts'
 for artefact in ('plamya', 'sc2019_11151'):
     assert 'usemtl dist_body' not in (models / (artefact + '.obj')).read_text(encoding='utf8')
     assert 'dist_body' not in (models / (artefact + '.mtl')).read_text(encoding='utf8')
@@ -141,11 +141,11 @@ with Image.open(textures / 'sc2019_11151.png') as jelly:
     assert ImageStat.Stat(jelly.convert('RGB')).mean[1] > ImageStat.Stat(jelly.convert('RGB')).mean[0]
 atlas = json.loads((assets / 'minecraft/atlases/blocks.json').read_text(encoding='utf8'))
 filters = [entry['pattern']['path'] for entry in atlas['sources'] if entry['type'] == 'minecraft:filter'
-           and entry['pattern'].get('namespace') == 'examplemod']
+           and entry['pattern'].get('namespace') == 'raidpack']
 assert any('puzir__material' in pattern and 'sc2019_11350__body' in pattern for pattern in filters)
 for material in models.glob('*.mtl'):
     text = material.read_text(encoding='utf8')
-    assert 'examplemod:models/artefacts/puzir__material\n' not in text
-    assert 'examplemod:models/artefacts/sc2019_11350__body\n' not in text
+    assert 'raidpack:models/artefacts/puzir__material\n' not in text
+    assert 'raidpack:models/artefacts/sc2019_11350__body\n' not in text
 
 print("OK: UV repeats and mipmaps, tint, core opacity, refraction-shell removal and flat colour verified.")

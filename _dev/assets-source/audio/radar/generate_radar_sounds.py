@@ -12,7 +12,7 @@ import random
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[4]
-OUT_DIR = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/radar"
+OUT_DIR = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/radar"
 RATE = 44100
 
 

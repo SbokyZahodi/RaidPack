@@ -15,7 +15,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
-ASSETS = HERE.parents[3] / "mods/05-project-y-content/src/main/resources/assets/examplemod"
+ASSETS = HERE.parents[3] / "mods/05-project-y-content/src/main/resources/assets/raidpack"
 NAME = "granit_vault_door"
 TILE = 64
 COLS, ROWS = 3, 4
@@ -227,8 +227,8 @@ def export():
             write_json(models / f"{section_id}.json", {
                 "ambientocclusion": False,
                 "textures": {
-                    "front": f"examplemod:block/{NAME}/{section_id}",
-                    "edge": f"examplemod:block/{NAME}/edge",
+                    "front": f"raidpack:block/{NAME}/{section_id}",
+                    "edge": f"raidpack:block/{NAME}/edge",
                     "particle": "#edge",
                 },
                 "elements": elements,
@@ -251,13 +251,13 @@ def export():
             write_json(models / f"open_{index:02d}.json", {
                 "ambientocclusion": False,
                 "textures": {
-                    "edge": f"examplemod:block/{NAME}/edge",
+                    "edge": f"raidpack:block/{NAME}/edge",
                     "particle": "#edge",
                 },
                 "elements": open_elements,
             })
 
-            base = f"examplemod:block/{NAME}"
+            base = f"raidpack:block/{NAME}"
             variants[f"sealed=true,panel={index}"] = {"model": f"{base}/{section_id}"}
             variants[f"sealed=false,panel={index}"] = {"model": f"{base}/open_{index:02d}"}
 

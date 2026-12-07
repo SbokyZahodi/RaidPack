@@ -187,7 +187,7 @@ class GranitSurroundingsPlan:
                 or n.endswith("_log")
                 or n.endswith("_wood")
                 or (2212 <= z <= 2450 and n.endswith("_wall"))
-                or n == "examplemod:prop_collider"
+                or n == "raidpack:prop_collider"
             ):
                 continue
             self.surface_cache[(x, z)] = (y, n)
@@ -543,7 +543,7 @@ class GranitSurroundingsPlan:
         if not self.allowed(x, z):
             return
         if self.name((x, y, z)) in AIR | PLANTS:
-            self.put((x, y, z), state("examplemod:prop_collider", kind=kind))
+            self.put((x, y, z), state("raidpack:prop_collider", kind=kind))
 
     def place_cubic_spruce(self, tx: int, tz: int, height: int = 16, seed: int = 1) -> bool:
         """Place a tall Agroprom-style cubic spruce tree out of spruce_wood + spruce_leaves."""
@@ -1535,7 +1535,7 @@ def audit_route_and_grounding(plan: GranitSurroundingsPlan) -> dict:
 
 def populate_skylight_clean(view: WorldView, directory: Path, paths: set[str], all_chunks: set[tuple[int, int]]):
     """Compute per-column SkyLight (15 above ground) skipping transparent ZCraft props and colliders."""
-    opaque_skip = AIR | PLANTS | {"minecraft:water", "examplemod:prop_collider", "zcraft_decorations:collision_proxy"}
+    opaque_skip = AIR | PLANTS | {"minecraft:water", "raidpack:prop_collider", "zcraft_decorations:collision_proxy"}
     full_sky = bytes([0xFF] * 2048)
 
     for source in sorted(paths):

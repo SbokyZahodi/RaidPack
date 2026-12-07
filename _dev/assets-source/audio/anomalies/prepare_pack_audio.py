@@ -14,7 +14,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[4]
 HERE = Path(__file__).resolve().parent
-OUT = ROOT / 'mods/09-project-y-anomalies/src/main/resources/assets/examplemod/sounds/anomalies'
+OUT = ROOT / 'mods/09-project-y-anomalies/src/main/resources/assets/raidpack/sounds/anomalies'
 RATE = 44100
 # output, source, start, duration, lowpass, RMS. Whole natural transient + short tail.
 CLIPS = [

@@ -1,0 +1,1 @@
+{"ambientocclusion":false,"textures":{"edge":"raidpack:block/granit_vault_door/edge","particle":"#edge"},"elements":[{"from":[10,0.0,15.25],"to":[16,16.0,16.0],"faces":{"east":{"uv":[0.0,0.0,0.75,16.0],"texture":"#edge"},"west":{"texture":"#edge"},"north":{"texture":"#edge"},"south":{"texture":"#edge"},"up":{"texture":"#edge"},"down":{"texture":"#edge"}}}]}

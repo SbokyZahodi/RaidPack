@@ -1,0 +1,14 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "raidpack:models/item/artefacts/vspyshka_electra.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/vspyshka_electra__glow",
+    "layer1": "raidpack:models/artefacts/vspyshka_electra__bod2",
+    "diffuse": "raidpack:models/artefacts/vspyshka_electra__glow",
+    "particle": "raidpack:models/artefacts/vspyshka_electra__glow"
+  }
+}

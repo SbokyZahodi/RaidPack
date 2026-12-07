@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 SOURCES = HERE / "sources"
-OUTPUT = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/sounds/food"
+OUTPUT = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/sounds/food"
 
 # Authored contacts in FoodUseMotion.
 BREAD_CONTACTS = (1.81, 3.12)

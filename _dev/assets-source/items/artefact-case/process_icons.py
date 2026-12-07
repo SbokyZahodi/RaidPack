@@ -10,7 +10,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[4]
 HERE = Path(__file__).resolve().parent
-OUT_TEX = ROOT / "mods/02-project-y-ai/src/main/resources/assets/examplemod/textures/item"
+OUT_TEX = ROOT / "mods/02-project-y-ai/src/main/resources/assets/raidpack/textures/item"
 SIZE = 256
 
 

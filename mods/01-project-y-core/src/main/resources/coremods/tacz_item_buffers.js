@@ -11,7 +11,7 @@ function initializeCoreMod() {
     var FrameNode = Java.type('org.objectweb.asm.tree.FrameNode');
     var InsnNode = Java.type('org.objectweb.asm.tree.InsnNode');
     var TryCatchBlockNode = Java.type('org.objectweb.asm.tree.TryCatchBlockNode');
-    var bridge = 'com/example/examplemod/compat/tacz/OculusGunBuffers';
+    var bridge = 'com/raidpack/compat/tacz/OculusGunBuffers';
 
     function frameType(type) {
         var sort = type.getSort();

@@ -9,7 +9,7 @@ import subprocess
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[4]
-OUT = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/events'
+OUT = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/events'
 OUT.mkdir(parents=True, exist_ok=True)
 RATE = 44100
 RNG = np.random.default_rng(110826)

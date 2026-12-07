@@ -28,7 +28,7 @@ TaCZ 93–96, не затрагивая голову и ноги. FPM скрыв
 в [гайде событий](../../_dev/docs/workflow/rare-raid-events.md).
 Остальные базовые контакты работают через доску офферов ПДА (мод 01).
 
-Боссы рейдов настраиваются каталогом `data/examplemod/bosses.json`: локация,
+Боссы рейдов настраиваются каталогом `data/raidpack/bosses.json`: локация,
 шанс, зоны появления, точная броня и оружие лидера и свиты, здоровье, ценности,
 уникальный ствол, текст радио и подпись метки. Первый босс — Полковник на
 Агропроме (10% на рейд, SBA TANK, четыре бойца в «Алтыне», лут на 50 000 ₽ и
@@ -275,7 +275,7 @@ GPU-кеш. Плавность близкой анимации и пороги �
 
 Физические ассеты генерируются из поставляемых моделей командой
 `py -3 _dev/assets-source/build_corpse_skeletons.py`; результат хранится в
-`src/main/resources/assets/examplemod/corpse/`. При замене PYMT их нужно
+`src/main/resources/assets/raidpack/corpse/`. При замене PYMT их нужно
 перегенерировать. Проверка без игры: `_dev/gradlew.bat -p _dev corpseTest`.
 Метод расчёта основан на [position-based rigid body constraints](https://matthias-research.github.io/pages/publications/PBDBodies.pdf).
 

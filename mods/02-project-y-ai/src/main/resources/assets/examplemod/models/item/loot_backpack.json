@@ -1,8 +1,0 @@
-{
-  "loader": "forge:obj",
-  "model": "examplemod:models/item/loot_backpack/trader_ground.obj",
-  "mtl_override": "examplemod:models/item/loot_backpack/trader_ground.mtl",
-  "flip_v": true,
-  "automatic_culling": false,
-  "shade_quads": true
-}

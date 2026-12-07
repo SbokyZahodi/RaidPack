@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 MODELS = ASSETS / 'models/item/food'
 ITEMS = ASSETS / 'textures/item'
 EFFECTS = ASSETS / 'textures/mob_effect'
@@ -95,7 +95,7 @@ def render_mesh(name, target):
     Image.fromarray(rgba).resize((ITEM_SIZE, ITEM_SIZE), Image.Resampling.LANCZOS).save(
         ITEMS / f'{target}.png')
     (ASSETS / f'models/item/{target}.json').write_text(json.dumps({
-        'parent': 'minecraft:item/generated', 'textures': {'layer0': f'examplemod:item/{target}'}
+        'parent': 'minecraft:item/generated', 'textures': {'layer0': f'raidpack:item/{target}'}
     }, indent=2)+'\n', encoding='utf-8')
 
 

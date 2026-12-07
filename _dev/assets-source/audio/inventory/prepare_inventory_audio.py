@@ -23,7 +23,7 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parents[4]
-UI = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/ui"
+UI = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/ui"
 SOURCE_DIR = Path(__file__).resolve().parent / "sources-freesound"
 OUT = Path(__file__).resolve().parent / "candidates"
 RATE = 48000

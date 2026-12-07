@@ -1,7 +1,0 @@
-{
-  "name": "attachment.examplemod.weapon_flashlight",
-  "display": "examplemod:weapon_flashlight_display",
-  "data": "examplemod:weapon_flashlight_data",
-  "type": "laser",
-  "sort": 11
-}

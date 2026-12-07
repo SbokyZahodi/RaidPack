@@ -62,7 +62,7 @@ class ElectricalYard(West):
         for q,be in list(view.entities.items()):
             if within(q) and get(be,'id') in ('minecraft:chest','minecraft:dispenser'):
                 self.inventory_sources[q]=(copy.deepcopy(view.block(q)),copy.deepcopy(be))
-        cfg=tomllib.loads((INSTANCE/'config/examplemod-common.toml').read_text(encoding='utf-8-sig'))
+        cfg=tomllib.loads((INSTANCE/'config/raidpack-common.toml').read_text(encoding='utf-8-sig'))
         self.allowed_loot={n if ':' in n else 'zcraft_decorations:'+n for n in cfg['decorCrateBlocks']}
 
     def put(self,q,b,entity=None):

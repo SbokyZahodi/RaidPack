@@ -307,7 +307,7 @@ class MotorYard(Plan):
                  'dismantling canopy':(-3840,73,2529),'later camp':(-3890,73,2516)}
         for label,q in targets.items():assert q in seen,('unreachable',label,q)
         loot_names={'sfz_gongjuxiang','sfz_peijianxiang','sfz_duidiepeijianxiang','wu_zi_xiang_3','wu_zi_xiang_11','sfz_zhixiang'}
-        config=tomllib.loads((INSTANCE/'config/examplemod-common.toml').read_text(encoding='utf-8-sig'))
+        config=tomllib.loads((INSTANCE/'config/raidpack-common.toml').read_text(encoding='utf-8-sig'))
         allowed={n.split(':')[-1] for n in config['decorCrateBlocks']}
         assert loot_names <= allowed,('loot containers absent from active configuration',loot_names-allowed)
         for a in self.groups:

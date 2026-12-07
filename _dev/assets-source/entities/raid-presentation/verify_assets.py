@@ -8,8 +8,8 @@ from PIL import Image
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
-ASSETS=ROOT/'mods/02-project-y-ai/src/main/resources/assets/examplemod'
-CORE=ROOT/'mods/01-project-y-core/src/main/resources/assets/examplemod'
+ASSETS=ROOT/'mods/02-project-y-ai/src/main/resources/assets/raidpack'
+CORE=ROOT/'mods/01-project-y-core/src/main/resources/assets/raidpack'
 parser=argparse.ArgumentParser()
 parser.add_argument('--ffmpeg',required=True)
 args=parser.parse_args()
@@ -47,7 +47,7 @@ languages=[json.loads((CORE/f'lang/{lang}.json').read_text(encoding='utf-8')) fo
 for name,info in manifest.items():
     path=CORE/f'sounds/events/{name}.ogg'
     entry=sound_json[name]
-    assert entry['sounds'][0]['name']=='examplemod:events/'+name
+    assert entry['sounds'][0]['name']=='raidpack:events/'+name
     assert entry['sounds'][0]['attenuation_distance']>0
     for language in languages: assert '?' not in language[entry['subtitle']]
     probe=Path(args.ffmpeg).with_name('ffprobe.exe' if Path(args.ffmpeg).suffix=='.exe' else 'ffprobe')

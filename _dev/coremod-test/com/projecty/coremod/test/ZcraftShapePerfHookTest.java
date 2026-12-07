@@ -19,7 +19,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 /** Verifies zcraft_shape_perf.js against installed ZCraft ModelShapeCache bytecode. */
 public final class ZcraftShapePerfHookTest {
     private static final String TARGET = "com/zcraft/decorations/model/ModelShapeCache";
-    private static final String BRIDGE = "com/example/examplemod/compat/zcraft/ZcraftShapePerf";
+    private static final String BRIDGE = "com/raidpack/compat/zcraft/ZcraftShapePerf";
 
     public static void main(String[] args) throws Exception {
         var engine = new NashornScriptEngineFactory().getScriptEngine();

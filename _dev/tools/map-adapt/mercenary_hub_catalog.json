@@ -1,7 +1,7 @@
 {
   "id": "mercnet",
   "faction": 2,
-  "title": "hub.examplemod.mercnet",
+  "title": "hub.raidpack.mercnet",
   "bounds": {
     "minX": -3215,
     "minY": 72,

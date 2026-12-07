@@ -70,7 +70,7 @@ def verify(path):
         indices = integer(); assert indices % 3 == 0
         assert all(0 <= index < vertices for index in read(str(indices) + 'i'))
     clips = set()
-    rig = json.loads((ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse'
+    rig = json.loads((ROOT / 'mods/02-project-y-ai/src/main/resources/assets/raidpack/corpse'
                       / (path.stem + '.json')).read_text())
     assert len(rig['bones']) == bones
     assert math.isfinite(rig['minY']) and rig['height'] > 0
@@ -112,7 +112,7 @@ if __name__ == '__main__':
     assert len(models) == 10
     for model in models:
         verify(model)
-        egg = ASSETS / 'examplemod/models/item' / f'mutant_{model.stem}_spawn_egg.json'
+        egg = ASSETS / 'raidpack/models/item' / f'mutant_{model.stem}_spawn_egg.json'
         assert json.loads(egg.read_text())['parent'] == 'minecraft:item/template_spawn_egg'
     for event in json.loads((BASE / 'sounds.json').read_text()).values():
         for sound in event['sounds']:

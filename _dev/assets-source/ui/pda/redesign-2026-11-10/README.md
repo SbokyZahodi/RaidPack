@@ -103,15 +103,15 @@ Minecraft и игровой интерфейс не запускались. Ко
 
 ## Источники
 
-- `mods/01-project-y-core/src/main/java/com/example/examplemod/client/ProjectYPdaScreen.java`
-- `mods/01-project-y-core/src/main/java/com/example/examplemod/client/PdaContractBoard.java`
-- `mods/01-project-y-core/src/main/java/com/example/examplemod/client/ContractText.java`
-- `mods/01-project-y-core/src/main/java/com/example/examplemod/client/PdaClient.java`
-- `mods/01-project-y-core/src/main/java/com/example/examplemod/client/ProjectYPdaPrototypeData.java`
-- `mods/01-project-y-core/src/main/java/com/example/examplemod/client/PdaGlyphs.java`
-- `mods/01-project-y-core/src/main/java/com/example/examplemod/pda/ProjectYQuestDirector.java`
-- `mods/01-project-y-core/src/main/java/com/example/examplemod/pda/ContractInventory.java`
-- `mods/01-project-y-core/src/main/resources/assets/examplemod/lang/ru_ru.json`
+- `mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYPdaScreen.java`
+- `mods/01-project-y-core/src/main/java/com/raidpack/client/PdaContractBoard.java`
+- `mods/01-project-y-core/src/main/java/com/raidpack/client/ContractText.java`
+- `mods/01-project-y-core/src/main/java/com/raidpack/client/PdaClient.java`
+- `mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYPdaPrototypeData.java`
+- `mods/01-project-y-core/src/main/java/com/raidpack/client/PdaGlyphs.java`
+- `mods/01-project-y-core/src/main/java/com/raidpack/pda/ProjectYQuestDirector.java`
+- `mods/01-project-y-core/src/main/java/com/raidpack/pda/ContractInventory.java`
+- `mods/01-project-y-core/src/main/resources/assets/raidpack/lang/ru_ru.json`
 - `_dev/docs/architecture/ui-guidelines.md`
 - `_dev/docs/architecture/notification-guidelines.md`
 - `_dev/docs/architecture/contracts-and-assignments.md`

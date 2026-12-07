@@ -57,7 +57,7 @@ class Refinement(Bunker):
         self.existing_allowed = set()
         self.features = Counter()
         self.removed_signs = []
-        cfg = (INSTANCE / 'config/examplemod-common.toml').read_text(encoding='utf-8')
+        cfg = (INSTANCE / 'config/raidpack-common.toml').read_text(encoding='utf-8')
         self.loot_ids = set(json.loads(re.search(r'^decorCrateBlocks\s*=\s*(\[.*?\])', cfg, re.M | re.S)[1]))
         for a in self.cards:
             p = tuple(a['pos'])

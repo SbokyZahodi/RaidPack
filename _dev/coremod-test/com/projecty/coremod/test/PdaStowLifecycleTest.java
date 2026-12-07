@@ -66,7 +66,7 @@ public final class PdaStowLifecycleTest {
 
     public static void main(String[] args) throws Exception {
         Path classes = Path.of(args[0]);
-        String owner = "com/example/examplemod/client/PdaDeviceScene";
+        String owner = "com/raidpack/client/PdaDeviceScene";
         ClassNode node = read(classes, owner);
         node.methods.removeIf(m -> !Set.of("<clinit>", "resetOwner", "screenOpened", "ownsHands", "useDevice",
                 "beginStow", "retains", "releaseStowing", "renderStowing", "screenDetached", "tick").contains(m.name));
@@ -77,7 +77,7 @@ public final class PdaStowLifecycleTest {
         node.innerClasses.clear();
         Map<String, String> mapping = new HashMap<>();
         mapping.put(owner, "com/projecty/coremod/test/PdaStowSceneProbe");
-        bind(mapping, "com/example/examplemod/client/ProjectYPdaScreen", PdaScreen.class);
+        bind(mapping, "com/raidpack/client/ProjectYPdaScreen", PdaScreen.class);
         bind(mapping, "net/minecraft/client/Minecraft", Game.class);
         bind(mapping, "net/minecraft/client/player/LocalPlayer", Player.class);
         bind(mapping, "net/minecraft/world/entity/Entity", Entity.class);
@@ -136,7 +136,7 @@ public final class PdaStowLifecycleTest {
                 require(screen.released == 1, "Cleanup must be idempotent");
             }
         }
-        ClassNode screen = read(classes, "com/example/examplemod/client/ProjectYPdaScreen");
+        ClassNode screen = read(classes, "com/raidpack/client/ProjectYPdaScreen");
         var close = screen.methods.stream().filter(m -> m.name.equals("onClose")).findFirst().orElseThrow();
         int retainAt = -1, closeAt = -1;
         for (int i = 0; i < close.instructions.size(); i++) {

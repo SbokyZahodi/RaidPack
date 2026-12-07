@@ -1,7 +1,7 @@
 package com.projecty.coremod.test;
 
-import com.example.examplemod.client.NpcRenderContext;
-import com.example.examplemod.compat.render.NpcAnimationSamples;
+import com.raidpack.client.NpcRenderContext;
+import com.raidpack.compat.render.NpcAnimationSamples;
 import dev.kosmx.playerAnim.api.TransformType;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.core.data.AnimationFormat;

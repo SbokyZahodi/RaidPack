@@ -13,7 +13,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-OUT = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod/sounds/food'
+OUT = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack/sounds/food'
 SOURCE = HERE / 'sources/new_drink_flask.ogg'
 RATE = 44100
 # Source in/out, use marker (ticks), gain (dB). The can tab/chewing are not used.

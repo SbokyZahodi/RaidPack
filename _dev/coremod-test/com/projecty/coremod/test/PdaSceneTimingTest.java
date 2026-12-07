@@ -16,8 +16,8 @@ import org.objectweb.asm.tree.FieldNode;
 
 /** Executes the production screen-to-motion clock adapter, with no Minecraft or GL bootstrap. */
 public final class PdaSceneTimingTest {
-    private static final String SCENE = "com/example/examplemod/client/PdaDeviceScene";
-    private static final String MOTION = "com/example/examplemod/client/PdaDeviceMotion";
+    private static final String SCENE = "com/raidpack/client/PdaDeviceScene";
+    private static final String MOTION = "com/raidpack/client/PdaDeviceMotion";
     private static final String PROBE = "com/projecty/coremod/test/PdaSceneClockProbe";
 
     // Screen.render's float is a frame DURATION, while the motion needs

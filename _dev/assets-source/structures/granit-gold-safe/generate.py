@@ -14,7 +14,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-ASSETS = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod"
+ASSETS = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack"
 TEX_OUT = ASSETS / "textures/block/granit_gold_safe.png"
 MODEL_OUT = ASSETS / "models/block/granit_gold_safe.json"
 BLOCKSTATE_OUT = ASSETS / "blockstates/granit_gold_safe.json"
@@ -61,8 +61,8 @@ def model():
         "credit": "Brass re-skin of ZCraft sfz_baoxiangui (see README).",
         "texture_size": source.get("texture_size", [256, 256]),
         "textures": {
-            "0": "examplemod:block/granit_gold_safe",
-            "particle": "examplemod:block/granit_gold_safe",
+            "0": "raidpack:block/granit_gold_safe",
+            "particle": "raidpack:block/granit_gold_safe",
         },
         "elements": source["elements"],
         "display": source.get("display", {}),
@@ -71,10 +71,10 @@ def model():
     MODEL_OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     blockstate = {
         "variants": {
-            "facing=north": {"model": "examplemod:block/granit_gold_safe"},
-            "facing=east": {"model": "examplemod:block/granit_gold_safe", "y": 90},
-            "facing=south": {"model": "examplemod:block/granit_gold_safe", "y": 180},
-            "facing=west": {"model": "examplemod:block/granit_gold_safe", "y": 270},
+            "facing=north": {"model": "raidpack:block/granit_gold_safe"},
+            "facing=east": {"model": "raidpack:block/granit_gold_safe", "y": 90},
+            "facing=south": {"model": "raidpack:block/granit_gold_safe", "y": 180},
+            "facing=west": {"model": "raidpack:block/granit_gold_safe", "y": 270},
         }
     }
     BLOCKSTATE_OUT.parent.mkdir(parents=True, exist_ok=True)

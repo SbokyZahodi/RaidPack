@@ -1,0 +1,13 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "raidpack:models/item/artefacts/kristal.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/kristal",
+    "diffuse": "raidpack:models/artefacts/kristal",
+    "particle": "raidpack:models/artefacts/kristal"
+  }
+}

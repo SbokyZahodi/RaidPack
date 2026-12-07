@@ -1,0 +1,69 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "raidpack:electrical_tape",
+      "required": false
+    },
+    {
+      "id": "raidpack:cigarettes",
+      "required": false
+    },
+    {
+      "id": "raidpack:brass_door_handle",
+      "required": false
+    },
+    {
+      "id": "raidpack:water_purification_tablets",
+      "required": false
+    },
+    {
+      "id": "raidpack:solid_fuel",
+      "required": false
+    },
+    {
+      "id": "raidpack:medkit",
+      "required": false
+    },
+    {
+      "id": "raidpack:army_medkit",
+      "required": false
+    },
+    {
+      "id": "raidpack:sci_medkit",
+      "required": false
+    },
+    {
+      "id": "raidpack:caffeine_tablets",
+      "required": false
+    },
+    {
+      "id": "raidpack:antirad_tablets",
+      "required": false
+    },
+    {
+      "id": "raidpack:bio_sorbent_tablets",
+      "required": false
+    },
+    {
+      "id": "raidpack:psi_blocker_tablets",
+      "required": false
+    },
+    {
+      "id": "raidpack:bystrin",
+      "required": false
+    },
+    {
+      "id": "raidpack:med_cocktail",
+      "required": false
+    },
+    {
+      "id": "raidpack:empty_syringe",
+      "required": false
+    },
+    {
+      "id": "raidpack:wedding_ring_box",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# Project Y K-04 Shielded Artefact Case
+newmtl galvanized
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/artefact_containers/galvanized
+
+newmtl olive
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/artefact_containers/olive
+
+newmtl gunmetal
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/artefact_containers/gunmetal
+
+newmtl brushed_steel
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/artefact_containers/brushed_steel
+
+newmtl rubber
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/artefact_containers/rubber
+
+newmtl webbing
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/artefact_containers/webbing

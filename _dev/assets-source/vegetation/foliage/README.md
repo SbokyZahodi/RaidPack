@@ -5,8 +5,8 @@ alpha; `prepare-foliage-textures.ps1` only resamples to the 256px game size.
 
 Runtime assets:
 
-- `mods/05-project-y-content/src/main/resources/assets/examplemod/textures/block/vegetation/spruce_spray.png`
-- `mods/05-project-y-content/src/main/resources/assets/examplemod/textures/block/vegetation/leaf_spray.png`
+- `mods/05-project-y-content/src/main/resources/assets/raidpack/textures/block/vegetation/spruce_spray.png`
+- `mods/05-project-y-content/src/main/resources/assets/raidpack/textures/block/vegetation/leaf_spray.png`
 
 ## Exact spruce prompt
 

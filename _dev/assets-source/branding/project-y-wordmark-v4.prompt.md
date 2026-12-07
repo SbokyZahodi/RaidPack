@@ -1,7 +1,7 @@
 # Прозрачный логотип главного меню
 
 Источник: утверждённый project-y-menu-logo-v4.png. Встроенный image_gen,
-прозрачный фон. Runtime-копия: assets/examplemod/textures/gui/project_y_wordmark.png.
+прозрачный фон. Runtime-копия: assets/raidpack/textures/gui/project_y_wordmark.png.
 Размер PNG: 2172×724. Область изображения для меню: (40, 206), 2098×303;
 отрисовка: (63, 103), 336×48 в координатах макета 1280×720.
 Поля сохраняют сглаживание и вынесенный кончик Y. Буквы рисуются с alpha blending.

@@ -286,7 +286,7 @@ def build_mutant_taa(source: Path) -> tuple[dict[str, bytes], dict]:
     # Hysteria stores entityId - 10000 in the gbuffer's 8-bit material field.
     material_id = 240
     kinds = "boar flesh dog pseudodog snork krovosos chimera pseudogigant tushkan cat".split()
-    entity_ids = " ".join(f"examplemod:mutant_{kind}" for kind in kinds)
+    entity_ids = " ".join(f"raidpack:mutant_{kind}" for kind in kinds)
     mapping = entries[ENTITY_PROPERTIES].decode("utf-8").replace("\r\n", "\n")
     mapping = replace_once(mapping, "entity.10102 = lightning_bolt",
                            f"entity.10102 = lightning_bolt\n\nentity.{10000 + material_id} = {entity_ids}",

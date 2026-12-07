@@ -1,6 +1,6 @@
 # Медкоктейль — модель, материалы и иконка
 
-Реалистичная полевая модель шприца для `examplemod:med_cocktail` (а также общая геометрия для `mutagen_protection` и `mutagen_mobility`, которые в игре используют анимацию `MedCocktailVisual`).
+Реалистичная полевая модель шприца для `raidpack:med_cocktail` (а также общая геометрия для `mutagen_protection` и `mutagen_mobility`, которые в игре используют анимацию `MedCocktailVisual`).
 
 ## Исходники и экспорт
 

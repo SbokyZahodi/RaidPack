@@ -3,8 +3,8 @@
 import json, math, os, random
 from PIL import Image
 
-TEX_OUT = r"F:\project-y\mods\07-project-y-medical\src\main\resources\assets\examplemod\textures\item"
-MODEL_DIR = r"F:\project-y\mods\07-project-y-medical\src\main\resources\assets\examplemod\models\item"
+TEX_OUT = r"F:\project-y\mods\07-project-y-medical\src\main\resources\assets\raidpack\textures\item"
+MODEL_DIR = r"F:\project-y\mods\07-project-y-medical\src\main\resources\assets\raidpack\models\item"
 PREV_DIR = os.path.dirname(os.path.abspath(__file__))
 
 rnd = random.Random(42)
@@ -206,7 +206,7 @@ def t_bandage_icon():
 
 
 # ---------------------------------------------------------------- renderer
-BASE_TEX = r"F:\project-y\mods\07-project-y-medical\src\main\resources\assets\examplemod\textures\item"
+BASE_TEX = r"F:\project-y\mods\07-project-y-medical\src\main\resources\assets\raidpack\textures\item"
 
 
 def load_faces(model_name):
@@ -214,8 +214,8 @@ def load_faces(model_name):
         m = json.load(f)
     texs = {}
     for k, ref in m.get("textures", {}).items():
-        if ref.startswith("examplemod:item/"):
-            texs[k] = Image.open(os.path.join(BASE_TEX, ref[len("examplemod:item/"):] + ".png")).convert("RGBA")
+        if ref.startswith("raidpack:item/"):
+            texs[k] = Image.open(os.path.join(BASE_TEX, ref[len("raidpack:item/"):] + ".png")).convert("RGBA")
 
     def default_uv(name, x0, y0, z0, x1, y1, z1):
         return {

@@ -6,7 +6,7 @@
 
 | Mod | Версия | Роль | Статус |
 |---|---:|---|---|
-| Project Y Core / `examplemod` | `1.0.1` | базовая игровая логика, Modern UI-инвентарь, редактор зон и интеграция JourneyMap | required |
+| Project Y Core / `raidpack` | `1.0.1` | базовая игровая логика, Modern UI-инвентарь, редактор зон и интеграция JourneyMap | required |
 | TaCZ | `1.1.8-hotfix` | оружие и баллистическая база | required |
 | TACZ: NPCs / `tacznpcs` | `2.1.0` | вооружённые NPC с шаблонами экипировки; рейдовый отряд Project Y | required, client & server |
 | [MM] Modern Mayhem / `mm` | `1.20.1-2.0.0` | современная военная экипировка, ПНВ/NVG, COTI и анимации; полная совместимость с TaCZ | installed, client & server; requires Curios API and GeckoLib |

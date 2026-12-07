@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName WindowsBase, PresentationCore
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
-$destination = Join-Path $root 'mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/inventory'
+$destination = Join-Path $root 'mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/inventory'
 
 function Export-Contour {
     param(

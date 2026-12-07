@@ -54,7 +54,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-RES = REPO_ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod"
+RES = REPO_ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack"
 
 # artefact id -> (model .mcsa relpath, material .mcmtl relpath).
 # map_Kd values are derived per material from the .mcmtl ``diffuse map`` and
@@ -230,8 +230,8 @@ def diffuse_ol_for(mcmtl: Path, ref_root: Path) -> Path:
 
 def texture_rl_for(arte_id: str, mat_name: str, single_textured: bool) -> str:
     if single_textured:
-        return f"examplemod:models/artefacts/{arte_id}"
-    return f"examplemod:models/artefacts/{arte_id}__{sanitize_material(mat_name)}"
+        return f"raidpack:models/artefacts/{arte_id}"
+    return f"raidpack:models/artefacts/{arte_id}__{sanitize_material(mat_name)}"
 
 
 def png_path_for(arte_id: str, mat_name: str, single_textured: bool) -> Path:
@@ -581,11 +581,11 @@ def write_item_json(dst: Path, arte_id: str) -> None:
     # bake ignores layers (custom geometry branch wins), so layer0 only pulls
     # the model PNG into the blocks atlas under the same RL the quads use.
     data = dict(ITEM_JSON_TEMPLATE)
-    data["model"] = f"examplemod:models/item/artefacts/{arte_id}.obj"
+    data["model"] = f"raidpack:models/item/artefacts/{arte_id}.obj"
     data["textures"] = {
-        "layer0": f"examplemod:models/artefacts/{arte_id}",
-        "diffuse": f"examplemod:models/artefacts/{arte_id}",
-        "particle": f"examplemod:models/artefacts/{arte_id}",
+        "layer0": f"raidpack:models/artefacts/{arte_id}",
+        "diffuse": f"raidpack:models/artefacts/{arte_id}",
+        "particle": f"raidpack:models/artefacts/{arte_id}",
     }
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -603,11 +603,11 @@ def write_item_json_multi(dst: Path, arte_id: str, texture_rls: list[str], trans
     data = dict(ITEM_JSON_TEMPLATE)
     if translucent:
         data["render_type"] = "minecraft:translucent"
-    data["model"] = f"examplemod:models/item/artefacts/{arte_id}.obj"
+    data["model"] = f"raidpack:models/item/artefacts/{arte_id}.obj"
     if not texture_rls:
         # Colour-only model (e.g. studen): keep the flat icon as the
         # particle/layer sprite so breaking particles match the item.
-        icon = f"examplemod:item/artefact/{arte_id}"
+        icon = f"raidpack:item/artefact/{arte_id}"
         data["textures"] = {
             "layer0": icon,
             "particle": icon,

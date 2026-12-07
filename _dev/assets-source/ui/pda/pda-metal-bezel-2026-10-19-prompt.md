@@ -1,7 +1,7 @@
 # Металлическая окантовка ПДА
 
 Встроенный инструмент image_gen, 19.10.2026. Исходник: `pda-metal-bezel-2026-10-19.png`.
-Runtime-копия: `mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/pda_metal_bezel.png`.
+Runtime-копия: `mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/pda_metal_bezel.png`.
 Размер: 1672×940, RGBA; центральное отверстие и внешние углы прозрачны.
 Рендер: восемь участков, исходные углы 128×128, экранные углы 32×32
 в дизайн-пространстве 960×540. Центр текстуры не рисуется.

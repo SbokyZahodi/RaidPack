@@ -50,7 +50,7 @@ class Wings(Bunker):
         self.removed = set()
         self.retained = []
         self.original_anchors = []
-        cfg = tomllib.loads((INSTANCE/'config/examplemod-common.toml').read_text(encoding='utf-8-sig'))
+        cfg = tomllib.loads((INSTANCE/'config/raidpack-common.toml').read_text(encoding='utf-8-sig'))
         self.loot_allow = {n.split(':')[-1] for n in cfg['decorCrateBlocks']}
         for x, y, z in itertools.product(range(-5500, -5443), range(73, 81), range(2104, 2155)):
             p = (x, y, z)

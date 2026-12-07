@@ -88,7 +88,7 @@ class Nii(OfficePlan):
         self.geometry_cards={}
         self.loot=set()
         # Read the live crate configuration as well as the code's defaults.
-        cfg=(INSTANCE/'config/examplemod-common.toml').read_text(encoding='utf-8')
+        cfg=(INSTANCE/'config/raidpack-common.toml').read_text(encoding='utf-8')
         import re
         value=re.search(r'^decorCrateBlocks\s*=\s*(\[.*?\])',cfg,re.M|re.S)
         assert value, 'Missing live decorCrateBlocks configuration'

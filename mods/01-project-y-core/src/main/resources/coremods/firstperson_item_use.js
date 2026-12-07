@@ -21,7 +21,7 @@ function restoreWatchBodyArm(node, render, bodyVisible) {
     var InsnList = Java.type('org.objectweb.asm.tree.InsnList');
     var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
     var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
-    var bridge = 'com/example/examplemod/compat/firstperson/FirstPersonModelSetup';
+    var bridge = 'com/raidpack/compat/firstperson/FirstPersonModelSetup';
     var entity = 'Lnet/minecraft/world/entity/LivingEntity;';
     var desc = '(' + entity + 'FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V';
     for (var m = 0; m < node.methods.size(); m++) {
@@ -51,7 +51,7 @@ function useSceneHands(node) {
     var InsnNode = Java.type('org.objectweb.asm.tree.InsnNode');
     var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
     var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
-    var bridge = 'com/example/examplemod/compat/firstperson/FirstPersonItemUseBridge';
+    var bridge = 'com/raidpack/compat/firstperson/FirstPersonItemUseBridge';
     var desc = '(Lnet/minecraft/world/entity/LivingEntity;)Z';
     for (var m = 0; m < node.methods.size(); m++) {
         var method = node.methods.get(m);

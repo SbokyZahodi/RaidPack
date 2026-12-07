@@ -6,7 +6,7 @@ from pathlib import Path
 from scfile.formats import MicDecoder, PngEncoder
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 MANIFEST = ROOT / '_dev/assets-source/items/stalcraft-2019-artefacts.json'
 
 
@@ -24,7 +24,7 @@ def main():
         icon.write_bytes(png)
         item = ASSETS / 'models/item' / ('artefact_' + row['id'] + '.json')
         item.write_text(json.dumps({'parent': 'minecraft:item/generated', 'textures': {
-            'layer0': 'examplemod:item/artefact/' + row['id']}}, indent=2) + '\n', encoding='utf8')
+            'layer0': 'raidpack:item/artefact/' + row['id']}}, indent=2) + '\n', encoding='utf8')
     print(f'Imported {len(rows)} icons from source definitions.')
 
 

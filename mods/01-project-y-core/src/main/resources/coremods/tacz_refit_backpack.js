@@ -43,7 +43,7 @@ function smithInventoryView(node) {
             if (!(next instanceof Call) || next.owner !== 'net/minecraft/core/NonNullList'
                     || next.name !== 'iterator' || next.desc !== '()Ljava/util/Iterator;') continue;
             method.instructions.set(i, new Call(O.INVOKESTATIC,
-                'com/example/examplemod/compat/tacz/TaczAmmoInventory', 'backpackItems',
+                'com/raidpack/compat/tacz/TaczAmmoInventory', 'backpackItems',
                 '(L' + inventory + ';)Ljava/util/Iterator;', false));
             method.instructions.remove(next);
             return node;
@@ -57,7 +57,7 @@ function refitInventoryView(node) {
     var Call = Java.type('org.objectweb.asm.tree.MethodInsnNode');
     var Insn = Java.type('org.objectweb.asm.tree.InsnNode');
     var inventory = 'net/minecraft/world/entity/player/Inventory';
-    var access = 'com/example/examplemod/compat/tacz/TaczAmmoInventory';
+    var access = 'com/raidpack/compat/tacz/TaczAmmoInventory';
     var attachmentWidget = node.name.endsWith('/InventoryAttachmentSlot');
     for (var m = 0; m < node.methods.size(); m++) {
         var method = node.methods.get(m);
@@ -113,7 +113,7 @@ function replaceRefitWork(node, install) {
         method.instructions.add(new Field(O.GETFIELD, node.name, 'gunSlotIndex', 'I'));
         method.instructions.add(new Var(O.ALOAD, 1));
         method.instructions.add(new Field(O.GETFIELD, node.name, 'attachmentType', type));
-        method.instructions.add(new Call(O.INVOKESTATIC, 'com/example/examplemod/compat/tacz/TaczBackpackRefit',
+        method.instructions.add(new Call(O.INVOKESTATIC, 'com/raidpack/compat/tacz/TaczBackpackRefit',
             install ? 'install' : 'remove', '(' + player + (install ? 'II' : 'I') + type + ')V', false));
         method.instructions.add(new Insn(O.RETURN));
         method.maxStack = install ? 4 : 3;

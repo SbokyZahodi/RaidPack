@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 MODELS = ASSETS / 'models/item/food'
 TEXTURES = ASSETS / 'textures/models/food'
 
@@ -67,8 +67,8 @@ class Mesh:
         (MODELS / f'{name}.obj').write_text('\n'.join(self.lines)+'\n', encoding='utf-8')
         # Keep the item-in-hand contract used by SyntheticCapPlayerLayer.
         model = json.loads((MODELS / 'energy.json').read_text())
-        model['model'] = f'examplemod:models/item/food/{name}.obj'
-        model['textures']['particle'] = 'examplemod:models/food/synthetic_steel'
+        model['model'] = f'raidpack:models/item/food/{name}.obj'
+        model['textures']['particle'] = 'raidpack:models/food/synthetic_steel'
         (MODELS / f'{name}.json').write_text(json.dumps(model, indent=2)+'\n', encoding='utf-8')
 
 
@@ -160,7 +160,7 @@ def main():
     textures()
     materials = ('synthetic_label', 'synthetic_steel', 'synthetic_cap', 'dark')
     (MODELS / 'synthetic.mtl').write_text(''.join(
-        f'newmtl {name}\nKd 1 1 1\nmap_Kd examplemod:models/food/{name}\n\n' for name in materials), encoding='utf-8')
+        f'newmtl {name}\nKd 1 1 1\nmap_Kd raidpack:models/food/{name}\n\n' for name in materials), encoding='utf-8')
     bottle(False)
     bottle(True)
     lid = Mesh()

@@ -7,7 +7,7 @@ function initializeCoreMod() {
     var JumpInsnNode = Java.type('org.objectweb.asm.tree.JumpInsnNode');
     var LabelNode = Java.type('org.objectweb.asm.tree.LabelNode');
     var FrameNode = Java.type('org.objectweb.asm.tree.FrameNode');
-    var bridge = 'com/example/examplemod/compat/tacz/TaczFieldHudCompat';
+    var bridge = 'com/raidpack/compat/tacz/TaczFieldHudCompat';
 
     function transform(node, name, desc, hookName, replace) {
         var count = 0;

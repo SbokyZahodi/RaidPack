@@ -1,0 +1,15 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "raidpack:models/item/artefacts/svetlyak.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/svetlyak__glow",
+    "layer1": "raidpack:models/artefacts/svetlyak__bod2",
+    "layer2": "raidpack:models/artefacts/svetlyak__dist_body",
+    "diffuse": "raidpack:models/artefacts/svetlyak__glow",
+    "particle": "raidpack:models/artefacts/svetlyak__glow"
+  }
+}

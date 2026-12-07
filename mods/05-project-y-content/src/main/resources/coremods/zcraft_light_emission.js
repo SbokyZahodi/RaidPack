@@ -28,7 +28,7 @@ function zcraftLightHooks(node) {
     var lightMethod = new MethodNode(O.ACC_PUBLIC, 'getLightEmission', lightDesc, null, null);
     lightMethod.instructions.add(new VarInsnNode(O.ALOAD, 1));
     lightMethod.instructions.add(new MethodInsnNode(O.INVOKESTATIC,
-        'com/example/examplemod/compat/zcraft/ZcraftLight', 'lightEmission', '(' + state + ')I', false));
+        'com/raidpack/compat/zcraft/ZcraftLight', 'lightEmission', '(' + state + ')I', false));
     lightMethod.instructions.add(new InsnNode(O.IRETURN));
     lightMethod.maxStack = 1;
     lightMethod.maxLocals = 4;

@@ -21,7 +21,7 @@ function bridgeVanillaBackpack(node, addName, returnName) {
     var Var = Java.type('org.objectweb.asm.tree.VarInsnNode');
     var inventory = 'L' + node.name + ';';
     var stack = 'Lnet/minecraft/world/item/ItemStack;';
-    var hook = 'com/example/examplemod/inventory/VanillaBackpackAccess';
+    var hook = 'com/raidpack/inventory/VanillaBackpackAccess';
     for (var m = 0; m < node.methods.size(); m++) {
         var method = node.methods.get(m);
         var add = (method.name === addName || method.name === 'add' || method.name === 'm_36040_')

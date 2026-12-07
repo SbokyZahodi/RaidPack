@@ -1,0 +1,7 @@
+newmtl bod2
+map_Kd raidpack:models/artefacts/sc2019_11203__bod2
+Kd 0.000000 1.000000 0.250000
+
+newmtl glow
+map_Kd raidpack:models/artefacts/sc2019_11203__glow
+Kd 1.000000 1.000000 1.000000

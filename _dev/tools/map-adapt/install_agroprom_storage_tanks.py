@@ -15,10 +15,10 @@ from dress_agroprom import AIR,PLANTS,INSTANCE,state
 from nbtlib import get
 
 SOURCE=Path(__file__).resolve().parents[2]/'assets-source/structures/agroprom-tanks'
-MESH='assets/examplemod/structures/agroprom_storage_tank.mesh.json'
-TEXTURE='assets/examplemod/textures/block/agroprom_storage_tank.png'
-ANCHOR='examplemod:agroprom_storage_tank'
-PART='examplemod:agroprom_storage_tank_part'
+MESH='assets/raidpack/structures/agroprom_storage_tank.mesh.json'
+TEXTURE='assets/raidpack/textures/block/agroprom_storage_tank.png'
+ANCHOR='raidpack:agroprom_storage_tank'
+PART='raidpack:agroprom_storage_tank_part'
 
 
 def has_collision(x,y,z):
@@ -43,7 +43,7 @@ def installed_asset():
         with zipfile.ZipFile(path) as jar:
             if MESH not in jar.namelist():continue
             assert jar.read(MESH)==mesh and jar.read(TEXTURE)==texture,('Installed assets differ',path)
-            assert 'com/example/examplemod/content/structures/StorageTankBlockEntity.class' in jar.namelist()
+            assert 'com/raidpack/content/structures/StorageTankBlockEntity.class' in jar.namelist()
             return {'jar':str(path),'mesh_sha256':hashlib.sha256(mesh).hexdigest(),
                     'texture_sha256':hashlib.sha256(texture).hexdigest()}
     raise RuntimeError('Build and deploy the authored tank fixture before placing its blocks')

@@ -15,8 +15,8 @@ OUT = HERE / "out"
 TEX = OUT / "textures"
 ROOT = HERE.parents[3]
 
-MED_ASSETS = ROOT / "mods/07-project-y-medical/src/main/resources/assets/examplemod"
-CONTENT_MODELS = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/models/item"
+MED_ASSETS = ROOT / "mods/07-project-y-medical/src/main/resources/assets/raidpack"
+CONTENT_MODELS = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/models/item"
 
 REQUIRED_TEXTURES = ("shell", "metal", "rubber", "fluid", "details")
 PARTS = ("body", "plunger", "dose", "full")
@@ -111,12 +111,12 @@ def validate_all():
         validate_obj(obj, mtl)
         data = json.loads(jsn.read_text(encoding="utf-8"))
         assert data["loader"] == "forge:obj"
-        assert data["model"] == f"examplemod:models/item/medical/med_cocktail_{part}.obj"
+        assert data["model"] == f"raidpack:models/item/medical/med_cocktail_{part}.obj"
 
     item_json = json.loads((OUT / "med_cocktail.json").read_text(encoding="utf-8"))
     assert item_json["loader"] == "forge:separate_transforms"
     assert item_json["base"]["loader"] == "forge:obj"
-    assert item_json["perspectives"]["gui"]["textures"]["layer0"] == "examplemod:item/med_cocktail_icon"
+    assert item_json["perspectives"]["gui"]["textures"]["layer0"] == "raidpack:item/med_cocktail_icon"
     print("Validation passed: OBJ bounds, UVs, normals, vertex colors, MTL, JSON and 128x128 icon.")
 
 
@@ -139,7 +139,7 @@ def install_runtime():
 
     shutil.copy2(OUT / "med_cocktail.json", MED_ASSETS / "models/item/med_cocktail.json")
 
-    # Mutagen items previously used "parent": "examplemod:item/med_cocktail", which cannot
+    # Mutagen items previously used "parent": "raidpack:item/med_cocktail", which cannot
     # inherit forge:separate_transforms / forge:obj geometry in Forge 1.20.1.
     for mutagen in ("mutagen_protection.json", "mutagen_mobility.json"):
         target = CONTENT_MODELS / mutagen

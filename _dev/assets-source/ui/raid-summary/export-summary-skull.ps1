@@ -51,7 +51,7 @@ $nose = [Drawing.PointF[]]@(
     [Drawing.PointF]::new(75, 93)
 )
 
-$asset = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../../mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/raid/summary_skull.png'))
+$asset = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../../mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/raid/summary_skull.png'))
 [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($asset)) | Out-Null
 $bitmap = [Drawing.Bitmap]::new($size, $size, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $graphics = [Drawing.Graphics]::FromImage($bitmap)

@@ -19,9 +19,9 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 
 /** Executes the shipped backpack-ammo coremod against installed TaCZ bytes. */
 public final class TaczAmmoInventoryTest {
-    private static final String HELPER = "com/example/examplemod/compat/tacz/TaczAmmoInventory";
-    private static final String REFIT = "com/example/examplemod/compat/tacz/TaczBackpackRefit";
-    private static final String VANILLA = "com/example/examplemod/inventory/VanillaBackpackAccess";
+    private static final String HELPER = "com/raidpack/compat/tacz/TaczAmmoInventory";
+    private static final String REFIT = "com/raidpack/compat/tacz/TaczBackpackRefit";
+    private static final String VANILLA = "com/raidpack/inventory/VanillaBackpackAccess";
     private static final List<String> TARGETS = List.of(
             "com/tacz/guns/api/item/gun/AbstractGunItem",
             "com/tacz/guns/item/ModernKineticGunScriptAPI",

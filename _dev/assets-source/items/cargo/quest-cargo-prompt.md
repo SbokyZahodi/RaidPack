@@ -2,12 +2,12 @@
 
 Создана 2026-10-13 встроенным инструментом `image_gen`, прозрачный PNG.
 Исходник: `quest-cargo-source.png`.
-Игровая текстура: `assets/examplemod/textures/item/quest_cargo.png`, 128×128.
+Игровая текстура: `assets/raidpack/textures/item/quest_cargo.png`, 128×128.
 При подготовке текстуры удалены прозрачные поля исходника, предмет вписан
 в 110×110 и размещён по центру прозрачного холста 128×128 с сохранением alpha.
 
-Модель `examplemod:item/quest_cargo` выбирается для `minecraft:paper`
-по свойству `examplemod:quest_cargo`, если есть непустая метка задания
+Модель `raidpack:item/quest_cargo` выбирается для `minecraft:paper`
+по свойству `raidpack:quest_cargo`, если есть непустая метка задания
 `project_y_quest_item`. Это включает ранее сохранённый груз.
 
 ## Промпт

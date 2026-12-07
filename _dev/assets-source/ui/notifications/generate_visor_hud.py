@@ -1,7 +1,7 @@
 """Generate smooth, bloom-baked visor HUD assets for Project Y notifications.
 
 Outputs white-alpha RGBA PNGs + .mcmeta into:
-  mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/notifications/
+  mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/notifications/
 
 Optional --preview renders offline 1920x1080 composites onto real gameplay frames
 in the conversation scratch directory so edge smoothing, spacing, and tilt can be
@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[3]
-DEST = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/notifications"
+DEST = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/notifications"
 MCMETA = '{"texture":{"blur":true,"clamp":true}}\n'
 
 

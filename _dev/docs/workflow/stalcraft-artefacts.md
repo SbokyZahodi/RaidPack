@@ -99,12 +99,12 @@ py -3 -m pip install sc-file Pillow
 `mods/05-project-y-content/src/main/resources/`:
 
 ```text
-assets/examplemod/models/item/artefact_<id>.json   — плоская модель предмета (иконка GUI)
-assets/examplemod/models/item/artefacts/<id>.json  — 3D-модель для мира (forge:obj)
-assets/examplemod/models/item/artefacts/<id>.obj
-assets/examplemod/models/item/artefacts/<id>.mtl
-assets/examplemod/textures/models/artefacts/<id>.png
-assets/examplemod/textures/item/artefact/<id>.png  — отдельная плоская иконка
+assets/raidpack/models/item/artefact_<id>.json   — плоская модель предмета (иконка GUI)
+assets/raidpack/models/item/artefacts/<id>.json  — 3D-модель для мира (forge:obj)
+assets/raidpack/models/item/artefacts/<id>.obj
+assets/raidpack/models/item/artefacts/<id>.mtl
+assets/raidpack/textures/models/artefacts/<id>.png
+assets/raidpack/textures/item/artefact/<id>.png  — отдельная плоская иконка
 assets/minecraft/atlases/blocks.json             — регистрация модельных PNG
 ```
 
@@ -225,16 +225,16 @@ additive/burn-эффекты и сортировка вложенных обол
   "parent": "minecraft:item/generated",
   "flip_v": true,
   "automatic_culling": false,
-  "model": "examplemod:models/item/artefacts/my_id.obj",
+  "model": "raidpack:models/item/artefacts/my_id.obj",
   "textures": {
-    "layer0": "examplemod:models/artefacts/my_id",
-    "diffuse": "examplemod:models/artefacts/my_id",
-    "particle": "examplemod:models/artefacts/my_id"
+    "layer0": "raidpack:models/artefacts/my_id",
+    "diffuse": "raidpack:models/artefacts/my_id",
+    "particle": "raidpack:models/artefacts/my_id"
   }
 }
 ```
 
-`client/ArtefactModels` регистрирует `examplemod:item/artefacts/<id>` в
+`client/ArtefactModels` регистрирует `raidpack:item/artefacts/<id>` в
 `ModelEvent.RegisterAdditional` и в `ModelEvent.ModifyBakingResult` подменяет
 модель предмета обёрткой: в контексте `GUI` возвращается плоская иконка
 (раздел 6), во всех остальных — OBJ. Новый артефакт получает 3D-отрисовку
@@ -247,7 +247,7 @@ MTL содержит прямую ссылку без `textures/` и без ра
 
 ```text
 newmtl Material
-map_Kd examplemod:models/artefacts/my_id
+map_Kd raidpack:models/artefacts/my_id
 ```
 
 `flip_v` задаёт переворот вертикальной координаты; не переворачивать ещё и PNG
@@ -269,9 +269,9 @@ map_Kd examplemod:models/artefacts/my_id
 }
 ```
 
-PNG остаются в namespace `examplemod`. Namespace `minecraft` здесь относится
+PNG остаются в namespace `raidpack`. Namespace `minecraft` здесь относится
 к атласу, которым пользуется рендер предметов. Размещение этого JSON в
-`assets/examplemod/atlases/blocks.json` не подключает текстуры к нужному атласу.
+`assets/raidpack/atlases/blocks.json` не подключает текстуры к нужному атласу.
 Одних ключей `layer0` / `diffuse` / `particle` в JSON недостаточно для принятой
 схемы регистрации. Новые PNG в той же папке охватываются directory-источником.
 
@@ -281,7 +281,7 @@ PNG остаются в namespace `examplemod`. Namespace `minecraft` здесь
 Если артефакт уже зарегистрирован, добавление 3D-модели не требует нового
 предмета: достаточно запечь `models/item/artefacts/<id>.json`. Для нового ID
 дополнительно добавить определение в `ArtefactContent` и локализацию
-`item.examplemod.artefact_<id>` в `en_us.json` и `ru_ru.json`.
+`item.raidpack.artefact_<id>` в `en_us.json` и `ru_ru.json`.
 Спавн, эффекты и баланс проверяются отдельно от адаптации графики.
 
 ## 6. Иконки — проверенный пак
@@ -304,7 +304,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File _dev\tools\import-artefact-i
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "examplemod:item/artefact/<id>"
+    "layer0": "raidpack:item/artefact/<id>"
   }
 }
 ```
@@ -362,7 +362,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File _dev\tools\import-artefact-i
 `Кислотный кристалл`, `Огненный кристалл`, `Протомедуза`, `Пустышка`,
 `Тёмная медуза`. Скрипт печатает их список при запуске. Новый артефакт требует
 записи в `ArtefactCatalog` (id, редкость, цена), локализации
-`item.examplemod.artefact_<id>` в `en_us.json` и `ru_ru.json` и копирования
+`item.raidpack.artefact_<id>` в `en_us.json` и `ru_ru.json` и копирования
 иконки в `textures/item/artefact/<id>.png`; 3D-модели для него нет, рисуется
 плоская иконка.
 

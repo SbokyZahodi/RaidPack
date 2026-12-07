@@ -65,14 +65,14 @@ Render thread**, тогда как `skinVertices` — около **0,02%**.
 renderPosed → MutantVertexBatch.write → BufferBuilder.putBulkData`.
 Присутствуют основной и теневой варианты этой цепочки.
 
-В [MutantModel.java](../../../mods/02-project-y-ai/src/main/java/com/example/examplemod/ai/mutant/client/MutantModel.java)
+В [MutantModel.java](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/mutant/client/MutantModel.java)
 `Gpu.draw` возвращает `false` при `MutantBufferCompat.extended()`.
 Этот guard дополнительно подтверждён `javap` на **установленном JAR**.
 При шейдерном extended-формате постоянный VBO-кэш поз не используется;
 геометрия идёт через подготовку и запись CPU-пакетов. Ближние детальные
 модели и без этого guard направляются в `renderSnapshot`.
 
-В [MutantVertexBatch.java](../../../mods/02-project-y-ai/src/main/java/com/example/examplemod/ai/mutant/MutantVertexBatch.java)
+В [MutantVertexBatch.java](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/mutant/MutantVertexBatch.java)
 кэшируются UV/неизменные атрибуты и часть tangent-данных, но позиции,
 нормали и касательные всё равно записываются по углам треугольников.
 Пакетная запись уже действует; это не возврат к цепочке отдельных
@@ -85,7 +85,7 @@ renderPosed → MutantVertexBatch.write → BufferBuilder.putBulkData`.
 **6,43% всего потока**, или **77,06% renderer трупов мутантов**.
 Расчёт скелета там почти отсутствует.
 
-В [MutantStaticMesh.java](../../../mods/02-project-y-ai/src/main/java/com/example/examplemod/ai/mutant/MutantStaticMesh.java)
+В [MutantStaticMesh.java](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/mutant/MutantStaticMesh.java)
 пакеты содержат уже преобразованные координаты. Изменение матрицы камеры
 требует заново пройти позиции и записать координаты всех углов; изменение
 normal matrix — обновить нормали/касательные. Два слота удерживают
@@ -113,7 +113,7 @@ AdjustmentModifier/Fade → KeyframeAnimationPlayer` для частей тел�
 Эти цепочки видны и в основном, и в теневом проходе боевого renderer
 `AutoGunOperatorRenderer → PlayerRenderer`.
 
-В [AmbientNpcRenderer.java](../../../mods/02-project-y-ai/src/main/java/com/example/examplemod/ai/compat/tacznpcs/client/AmbientNpcRenderer.java)
+В [AmbientNpcRenderer.java](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/compat/tacznpcs/client/AmbientNpcRenderer.java)
 есть отсечение оружейных слоёв мирного renderer в тенях. Однако ветка
 `combat.render(...)` передаёт управление стороннему renderer:
 в профиле его `ItemInHandLayer → GunItemRendererWrapper` присутствует
@@ -328,7 +328,7 @@ Heap-буферы и другой порядок байтов сохраняют
 реобфускации учтены при сравнении инструкций.
 
 Артефакт:
-`%USERPROFILE%/.codex/builds/project-y-npc-render-20261114/build/libs/examplemod-1.0.1.jar`.
+`%USERPROFILE%/.codex/builds/project-y-npc-render-20261114/build/libs/raidpack-1.0.1.jar`.
 Установлен при закрытой игре через `_dev/tools/deploy-mod.ps1`.
 Скрипт подтвердил SRG-байткод и совпадение SHA-256 сборки и установленного JAR:
 `79C24E19F5FF849D7E415070471E23DBE00B55E27364C50A44B59BD10D748ECA`.
@@ -410,7 +410,7 @@ build и project-cache: **BUILD SUCCESSFUL in 3m 30s**, 180 задач
 загрузкой результата в JVM и реальными попаданиями в кэш.
 
 Артефакт:
-`%USERPROFILE%/.codex/builds/project-y-npc-render-20261114/build/libs/examplemod-1.0.1.jar`.
+`%USERPROFILE%/.codex/builds/project-y-npc-render-20261114/build/libs/raidpack-1.0.1.jar`.
 SHA-256:
 `6D052330A5B03A6DBD9FCF9380D2FA6296B625683C8A6FA0CD32F3FDE50C2489`.
 

@@ -22,20 +22,20 @@ sys.path.append(str(PISKLYA_HP))
 from mesh_lib import Mesh, norm  # noqa: E402
 import textures  # noqa: E402
 
-MODELS_OUT = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/models/item"
+MODELS_OUT = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/models/item"
 MODEL_ID = "detector_radar"
 ATLAS = textures.atlas_uv
 
 MATERIALS = {
-    "slate": f"examplemod:item/{MODEL_ID}/shell",
-    "slate_dark": f"examplemod:item/{MODEL_ID}/shell",
-    "rubber": f"examplemod:item/{MODEL_ID}/rubber",
-    "steel": f"examplemod:item/{MODEL_ID}/metal",
-    "steel_dark": f"examplemod:item/{MODEL_ID}/metal",
-    "gunmetal": f"examplemod:item/{MODEL_ID}/metal",
-    "copper": f"examplemod:item/{MODEL_ID}/metal",
-    "dark": f"examplemod:item/{MODEL_ID}/rubber",
-    "details": f"examplemod:item/{MODEL_ID}/details",
+    "slate": f"raidpack:item/{MODEL_ID}/shell",
+    "slate_dark": f"raidpack:item/{MODEL_ID}/shell",
+    "rubber": f"raidpack:item/{MODEL_ID}/rubber",
+    "steel": f"raidpack:item/{MODEL_ID}/metal",
+    "steel_dark": f"raidpack:item/{MODEL_ID}/metal",
+    "gunmetal": f"raidpack:item/{MODEL_ID}/metal",
+    "copper": f"raidpack:item/{MODEL_ID}/metal",
+    "dark": f"raidpack:item/{MODEL_ID}/rubber",
+    "details": f"raidpack:item/{MODEL_ID}/details",
 }
 
 DISPLAY = {

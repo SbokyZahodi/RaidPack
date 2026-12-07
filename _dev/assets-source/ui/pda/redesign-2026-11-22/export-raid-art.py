@@ -6,7 +6,7 @@ from PIL import Image
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[4]
-OUTPUT = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/pda"
+OUTPUT = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/pda"
 
 
 def main():

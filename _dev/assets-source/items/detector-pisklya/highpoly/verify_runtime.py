@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]
-ASSETS = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod"
+ASSETS = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack"
 MODELS = ASSETS / "models/item"
 TEX = ASSETS / "textures/item/detector_pisklya_hi"
 MODEL_ID = "detector_pisklya_hi"
@@ -15,21 +15,21 @@ MODEL_ID = "detector_pisklya_hi"
 def main():
     selector = json.loads((MODELS / "detector_otklik.json").read_text(encoding="utf-8"))
     assert selector["loader"] == "forge:obj"
-    assert selector["model"] == f"examplemod:models/item/{MODEL_ID}.obj"
-    assert selector["overrides"][0]["predicate"]["examplemod:detector_contact"] == 1
-    assert selector["overrides"][0]["model"] == f"examplemod:item/{MODEL_ID}_contact"
+    assert selector["model"] == f"raidpack:models/item/{MODEL_ID}.obj"
+    assert selector["overrides"][0]["predicate"]["raidpack:detector_contact"] == 1
+    assert selector["overrides"][0]["model"] == f"raidpack:item/{MODEL_ID}_contact"
     assert "display" in selector and "gui" in selector["display"]
 
     body = json.loads((MODELS / f"{MODEL_ID}.json").read_text(encoding="utf-8"))
     assert body["loader"] == "forge:obj"
-    assert body["model"] == f"examplemod:models/item/{MODEL_ID}.obj"
+    assert body["model"] == f"raidpack:models/item/{MODEL_ID}.obj"
     assert body["flip_v"] is True and body["automatic_culling"] is False
-    assert body["textures"]["particle"] == f"examplemod:item/{MODEL_ID}/shell"
+    assert body["textures"]["particle"] == f"raidpack:item/{MODEL_ID}/shell"
     assert "display" in body and "gui" in body["display"]
 
     contact = json.loads((MODELS / f"{MODEL_ID}_contact.json").read_text(encoding="utf-8"))
     assert contact["model"] == body["model"]
-    assert contact["mtl_override"] == f"examplemod:models/item/{MODEL_ID}_contact.mtl"
+    assert contact["mtl_override"] == f"raidpack:models/item/{MODEL_ID}_contact.mtl"
 
     def lens_ka(path):
         text = (MODELS / path).read_text(encoding="utf-8")

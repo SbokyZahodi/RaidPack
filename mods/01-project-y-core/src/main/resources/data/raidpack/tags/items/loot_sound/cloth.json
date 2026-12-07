@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "raidpack:sewing_kit",
+      "required": false
+    },
+    {
+      "id": "raidpack:bandage",
+      "required": false
+    },
+    {
+      "id": "raidpack:tourniquet",
+      "required": false
+    },
+    {
+      "id": "minecraft:leather",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "raidpack:block/hideout_workshop" },
+    "facing=east": { "model": "raidpack:block/hideout_workshop", "y": 90 },
+    "facing=south": { "model": "raidpack:block/hideout_workshop", "y": 180 },
+    "facing=west": { "model": "raidpack:block/hideout_workshop", "y": 270 }
+  }
+}

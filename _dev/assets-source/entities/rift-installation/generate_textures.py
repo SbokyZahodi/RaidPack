@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[4]
-ASSETS = ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/02-project-y-ai/src/main/resources/assets/raidpack'
 OUT = ASSETS / 'textures/entity'
 OUT.mkdir(parents=True, exist_ok=True)
 RNG = np.random.default_rng(121126)

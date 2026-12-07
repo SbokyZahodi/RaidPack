@@ -44,7 +44,7 @@ def wall_state(y):
 
 def door_state(y, z):
     panel = (y - DOOR_Y0) * 3 + z - DOOR_Z0
-    return state('examplemod:granit_vault_door', panel=str(panel), sealed='true')
+    return state('raidpack:granit_vault_door', panel=str(panel), sealed='true')
 
 
 class VaultPlan(Plan):
@@ -130,7 +130,7 @@ class VaultPlan(Plan):
         # Raised plinth and the special gold safe: the room's focal point.
         for z in (2127, 2128, 2129):
             self.replace((-5513, 73, z), STONE, state('minecraft:smooth_stone'))
-        self.put((-5513, 74, 2128), state('examplemod:granit_gold_safe', facing='east'))
+        self.put((-5513, 74, 2128), state('raidpack:granit_gold_safe', facing='east'))
 
         self.decor('sfz_baoxiangui', (-5513, 73, 2123), 'east')
         self.decor('sfz_baoxianxiang', (-5513, 73, 2133), 'east')

@@ -5,7 +5,7 @@ from PIL import Image
 import resvg_py
 
 source = Path(__file__).resolve().parent
-target = source.parents[3] / 'mods/05-project-y-content/src/main/resources/assets/examplemod/textures/gui/vitals'
+target = source.parents[3] / 'mods/05-project-y-content/src/main/resources/assets/raidpack/textures/gui/vitals'
 target.mkdir(parents=True, exist_ok=True)
 for svg in sorted(source.glob('*.svg')):
     png = resvg_py.svg_to_bytes(svg_string=svg.read_text(), width=512, height=512)

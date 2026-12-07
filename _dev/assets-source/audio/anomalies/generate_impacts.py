@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[4]
-SOUNDS = ROOT / 'mods/09-project-y-anomalies/src/main/resources/assets/examplemod/sounds/anomalies'
+SOUNDS = ROOT / 'mods/09-project-y-anomalies/src/main/resources/assets/raidpack/sounds/anomalies'
 RATE = 44100
 CATALOG = {
     'electra': ('electra_hit', 0.85, 260),

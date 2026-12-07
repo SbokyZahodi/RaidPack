@@ -254,13 +254,13 @@ if __name__ == '__main__':
                 shutil.copyfile(file, target)
                 sounds[kind + '.' + state]['sounds'].append(f'projecty_mutants:{kind}/{file.stem}')
         name = NAMES[kind]
-        russian[f'entity.examplemod.mutant_{kind}'] = name
-        russian[f'item.examplemod.mutant_{kind}_spawn_egg'] = f'Яйцо призыва: {name}'
-        english[f'entity.examplemod.mutant_{kind}'] = kind.replace('_', ' ').title()
-        english[f'item.examplemod.mutant_{kind}_spawn_egg'] = kind.title() + ' Spawn Egg'
+        russian[f'entity.raidpack.mutant_{kind}'] = name
+        russian[f'item.raidpack.mutant_{kind}_spawn_egg'] = f'Яйцо призыва: {name}'
+        english[f'entity.raidpack.mutant_{kind}'] = kind.replace('_', ' ').title()
+        english[f'item.raidpack.mutant_{kind}_spawn_egg'] = kind.title() + ' Spawn Egg'
         item = OUT / 'models/item' / f'mutant_{kind}_spawn_egg.json'
         # Item IDs live in Core's namespace; resource files follow those IDs.
-        item = OUT.parent / 'examplemod/models/item' / item.name
+        item = OUT.parent / 'raidpack/models/item' / item.name
         item.parent.mkdir(parents=True, exist_ok=True)
         item.write_text('{"parent":"minecraft:item/template_spawn_egg"}\n')
     for locale, data in [('ru_ru', russian), ('en_us', english)]:

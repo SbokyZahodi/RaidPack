@@ -135,7 +135,7 @@ npcCombatTimingTest awarenessTest --no-daemon` — успешно. JAR уста�
 - В отдельном запуске прошли `awarenessTest`, `coverSearchTest`,
   `npcCombatTimingTest` (включает проверки движения) и `mutantCombatTest`.
 - Полный `build` остановился в `corpseTest`: отсутствует
-  `/assets/examplemod/corpse/cat.json`.
+  `/assets/raidpack/corpse/cat.json`.
 - При повторной проверке в изолированном каталоге `compileTestJava`
   остановилась на `PopulationProfileTest`: вызов `SimulationProfileSource.select`
   с тремя аргументами не совпал с доступной однопараметрической сигнатурой.

@@ -1,9 +1,9 @@
 # Модифицированная «Пискля» П-01М: высокополигональная модель
 
-Авторская высокополигональная версия детектора `examplemod:detector_otklik`:
+Авторская высокополигональная версия детектора `raidpack:detector_otklik`:
 серый корпус, пассивный блок на правом боку и короткая выносная антенна.
 Модель подготовлена для будущего отдельного предмета
-`examplemod:detector_otklik_modified`, который должен работать, пока лежит
+`raidpack:detector_otklik_modified`, который должен работать, пока лежит
 в инвентаре. Сейчас в игру подключён только серийный детектор.
 
 ## Что это
@@ -53,8 +53,8 @@ py -3 _dev/assets-source/items/detector-pisklya-modified/highpoly/validate.py
 
 - Forge `forge:obj` читает позиции как блочные координаты 0..1; геометрия
   делится на 16 при экспорте.
-- В MTL пути `examplemod:item/detector_pisklya_m_hi/shell` заданы относительно
-  `assets/examplemod/textures/`, поэтому PNG кладутся в
+- В MTL пути `raidpack:item/detector_pisklya_m_hi/shell` заданы относительно
+  `assets/raidpack/textures/`, поэтому PNG кладутся в
   `textures/item/detector_pisklya_m_hi/`.
 - UV авторизуются в стандартной OBJ-ориентации (v=0 снизу), в JSON стоит
   `"flip_v": true`.

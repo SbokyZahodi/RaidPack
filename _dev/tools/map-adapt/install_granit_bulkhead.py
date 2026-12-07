@@ -22,7 +22,7 @@ BAG = 'sfz_dengshanbao_2'
 
 def door_state(x, y):
     panel = (y - DOOR_Y) * WIDTH + x - DOOR_X
-    return state('examplemod:granit_bulkhead', panel=str(panel))
+    return state('raidpack:granit_bulkhead', panel=str(panel))
 
 
 class BulkheadPlan(Plan):

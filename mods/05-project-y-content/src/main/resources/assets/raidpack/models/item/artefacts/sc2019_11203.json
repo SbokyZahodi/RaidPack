@@ -1,0 +1,14 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "raidpack:models/item/artefacts/sc2019_11203.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/sc2019_11203__bod2",
+    "layer1": "raidpack:models/artefacts/sc2019_11203__glow",
+    "diffuse": "raidpack:models/artefacts/sc2019_11203__bod2",
+    "particle": "raidpack:models/artefacts/sc2019_11203__bod2"
+  }
+}

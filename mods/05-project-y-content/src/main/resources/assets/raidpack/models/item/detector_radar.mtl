@@ -1,0 +1,45 @@
+# Project Y high-poly Pisklya P-01
+newmtl slate
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/shell
+
+newmtl slate_dark
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/shell
+
+newmtl rubber
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/rubber
+
+newmtl steel
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/metal
+
+newmtl steel_dark
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/metal
+
+newmtl gunmetal
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/metal
+
+newmtl copper
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/metal
+
+newmtl dark
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/rubber
+
+newmtl details
+Kd 1 1 1
+Ka 0 0 0
+map_Kd raidpack:item/detector_radar/details

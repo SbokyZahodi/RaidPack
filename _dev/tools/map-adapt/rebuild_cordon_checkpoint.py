@@ -56,7 +56,7 @@ class Checkpoint(West):
             if get(be, 'id') == 'minecraft:chest' and self.in_bounds(q):
                 for p in (q, (q[0], q[1]-1, q[2])):
                     self.protected[p] = (copy.deepcopy(view.block(p)), copy.deepcopy(view.entities.get(p)))
-        cfg = tomllib.loads((INSTANCE/'config/examplemod-common.toml').read_text(encoding='utf-8-sig'))
+        cfg = tomllib.loads((INSTANCE/'config/raidpack-common.toml').read_text(encoding='utf-8-sig'))
         self.allowed_loot = {n if ':' in n else 'zcraft_decorations:'+n for n in cfg['decorCrateBlocks']}
 
     def in_bounds(self, q):

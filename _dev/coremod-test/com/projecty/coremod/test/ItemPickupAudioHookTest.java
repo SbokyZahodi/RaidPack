@@ -15,7 +15,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 
 /** Real installed packet hook, verifier/linkage plus executable callback dispatch without Minecraft. */
 public final class ItemPickupAudioHookTest {
-    private static final String BRIDGE = "com/example/examplemod/client/WorldItemPickupAudio";
+    private static final String BRIDGE = "com/raidpack/client/WorldItemPickupAudio";
     private static final String DESC = "(Lnet/minecraft/client/multiplayer/ClientLevel;DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZLnet/minecraft/network/protocol/game/ClientboundTakeItemEntityPacket;)V";
     public static final class Sound { }
     public static final class Source { }
@@ -69,7 +69,7 @@ public final class ItemPickupAudioHookTest {
             Map.entry("net/minecraft/sounds/SoundEvent",prefix+"$Sound"), Map.entry("net/minecraft/sounds/SoundSource",prefix+"$Source"),
             Map.entry("net/minecraft/sounds/SoundEvents",prefix+"$Events"), Map.entry("net/minecraft/world/entity/Entity","java/lang/Object"),
             Map.entry("net/minecraft/world/entity/item/ItemEntity",prefix+"$Item"), Map.entry("net/minecraft/world/item/ItemStack",prefix+"$Stack"),
-            Map.entry("com/example/examplemod/inventory/ItemPickupCatalog",prefix), Map.entry("com/example/examplemod/inventory/LootFoleySounds",prefix));
+            Map.entry("com/raidpack/inventory/ItemPickupCatalog",prefix), Map.entry("com/raidpack/inventory/LootFoleySounds",prefix));
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         bridge.accept(new ClassRemapper(writer,new SimpleRemapper(replacements)));
         Class<?> probe = new ClassLoader(ItemPickupAudioHookTest.class.getClassLoader()) {

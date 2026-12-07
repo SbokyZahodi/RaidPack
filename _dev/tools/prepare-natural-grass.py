@@ -4,7 +4,7 @@ import json
 from PIL import Image
 
 root = Path(__file__).resolve().parents[2]
-assets = root / "mods/05-project-y-content/src/main/resources/assets/examplemod"
+assets = root / "mods/05-project-y-content/src/main/resources/assets/raidpack"
 texture = assets / "textures/block/vegetation/blade.png"
 texture.parent.mkdir(parents=True, exist_ok=True)
 # 16px preserves the atlas's usual four mip levels. This is a plain material,
@@ -15,7 +15,7 @@ model.parent.mkdir(parents=True, exist_ok=True)
 model.write_text(json.dumps({
     "parent": "minecraft:block/block",
     "render_type": "minecraft:cutout_mipped",
-    "textures": {"particle": "examplemod:block/vegetation/blade", "all": "examplemod:block/vegetation/blade"},
+    "textures": {"particle": "raidpack:block/vegetation/blade", "all": "raidpack:block/vegetation/blade"},
     "elements": [{"from": [0, 0, 0], "to": [1, 1, 0],
                   "faces": {"north": {"texture": "#all"}}}]
 }, indent=2) + "\n", encoding="utf-8")

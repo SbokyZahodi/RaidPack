@@ -24,7 +24,7 @@ WALL_Y = 74
 
 WALL_BLOCK = 'minecraft:stone_bricks'
 ACCENT_BLOCK = 'minecraft:gray_terracotta'
-DOOR_BLOCK = 'examplemod:granit_vault_door'
+DOOR_BLOCK = 'raidpack:granit_vault_door'
 CABINET_NAME = 'sfz_qiangguizi'
 CABINET = 'zcraft_decorations:' + CABINET_NAME
 PROXY = 'zcraft_decorations:collision_proxy'

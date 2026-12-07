@@ -1,0 +1,7 @@
+newmtl bod2
+map_Kd raidpack:models/artefacts/snejinka__bod2
+Kd 0.000000 0.666667 1.000000
+
+newmtl glow
+map_Kd raidpack:models/artefacts/snejinka__glow
+Kd 0.000000 1.000000 0.857143

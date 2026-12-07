@@ -37,7 +37,7 @@ function sofaBedHooks(node) {
         var bed = new MethodNode(O.ACC_PUBLIC, 'isBed', bedDesc, null, null);
         bed.instructions.add(new VarInsnNode(O.ALOAD, 1));
         bed.instructions.add(new MethodInsnNode(O.INVOKESTATIC,
-            'com/example/examplemod/compat/zcraft/SofaSleep', 'isSofa', '(' + state + ')Z', false));
+            'com/raidpack/compat/zcraft/SofaSleep', 'isSofa', '(' + state + ')Z', false));
         bed.instructions.add(new InsnNode(O.IRETURN));
         bed.maxStack = 1;
         bed.maxLocals = 5;
@@ -56,7 +56,7 @@ function sofaBedHooks(node) {
         var direction = new MethodNode(O.ACC_PUBLIC, 'getBedDirection', directionDesc, null, null);
         direction.instructions.add(new VarInsnNode(O.ALOAD, 1));
         direction.instructions.add(new MethodInsnNode(O.INVOKESTATIC,
-            'com/example/examplemod/compat/zcraft/SofaSleep', 'sleepDirection', '(' + state + ')Lnet/minecraft/core/Direction;', false));
+            'com/raidpack/compat/zcraft/SofaSleep', 'sleepDirection', '(' + state + ')Lnet/minecraft/core/Direction;', false));
         direction.instructions.add(new InsnNode(O.ARETURN));
         direction.maxStack = 1;
         direction.maxLocals = 4;
@@ -86,7 +86,7 @@ function sofaSleepDirections(node) {
                     || getter.desc !== '(Lnet/minecraft/world/level/block/state/properties/Property;)Ljava/lang/Comparable;'
                     || cast === null || cast.getOpcode() !== O.CHECKCAST || cast.desc !== 'net/minecraft/core/Direction') continue;
             var replacement = new MethodInsnNode(O.INVOKESTATIC,
-                'com/example/examplemod/compat/zcraft/SofaSleep', 'sleepDirection',
+                'com/raidpack/compat/zcraft/SofaSleep', 'sleepDirection',
                 '(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/core/Direction;', false);
             method.instructions.insertBefore(field, replacement);
             method.instructions.remove(field);
@@ -113,7 +113,7 @@ function sofaCameraLift(node) {
         var injected = false;
         for (var insn = method.instructions.getFirst(); insn !== null; insn = insn.getNext()) {
             if (insn.getOpcode() === O.INVOKESTATIC
-                    && insn.owner === 'com/example/examplemod/compat/zcraft/SofaSleep'
+                    && insn.owner === 'com/raidpack/compat/zcraft/SofaSleep'
                     && insn.name === 'cameraLift') injected = true;
         }
         // The transformer may run twice for the same class; never stack the lift.
@@ -129,7 +129,7 @@ function sofaCameraLift(node) {
             method.instructions.insertBefore(at, new VarInsnNode(O.ALOAD, 2));
             method.instructions.insertBefore(at, new VarInsnNode(O.ILOAD, 3));
             method.instructions.insertBefore(at, new MethodInsnNode(O.INVOKESTATIC,
-                'com/example/examplemod/compat/zcraft/SofaSleep', 'cameraLift',
+                'com/raidpack/compat/zcraft/SofaSleep', 'cameraLift',
                 '(Lnet/minecraft/world/entity/Entity;Z)D', false));
             method.instructions.insertBefore(at, new InsnNode(O.DCONST_0));
             method.instructions.insertBefore(at, new MethodInsnNode(O.INVOKEVIRTUAL,

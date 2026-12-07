@@ -11,7 +11,7 @@
 
 Итоговый файл лежит в jar:
 
-`mods/01-project-y-core/src/main/resources/assets/examplemod/textures/environment/blowout_sky.png`
+`mods/01-project-y-core/src/main/resources/assets/raidpack/textures/environment/blowout_sky.png`
 
 Шейдер `blowout_skybox` сэмплирует панораму по направлению камеры. Чёрный низ
 заменяется тёплым туманом: короткий туман Minecraft иначе открывал бы чёрную

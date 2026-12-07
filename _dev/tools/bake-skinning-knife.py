@@ -14,7 +14,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[2]
-RES = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+RES = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 
 
 def main():
@@ -36,13 +36,13 @@ def main():
         stats = baker.bake_obj(next(stage.rglob('*.obj')), mesh)
         if stats['materials'] != ['Material']:
             raise ValueError(f'Unexpected knife materials/UVs: {stats}')
-        baker.write_mtl(mesh.with_suffix('.mtl'), ['Material'], 'examplemod:models/tools/skinning_knife')
+        baker.write_mtl(mesh.with_suffix('.mtl'), ['Material'], 'raidpack:models/tools/skinning_knife')
         texture.parent.mkdir(parents=True, exist_ok=True)
         baker.dds_to_png(next(stage.rglob('*.dds')), texture, tiles=stats['texture_tiles'])
     mesh.with_suffix('.json').write_text(json.dumps({
-        'loader': 'forge:obj', 'model': 'examplemod:models/item/tools/skinning_knife.obj',
+        'loader': 'forge:obj', 'model': 'raidpack:models/item/tools/skinning_knife.obj',
         'flip_v': True, 'automatic_culling': False, 'render_type': 'minecraft:cutout',
-        'textures': {'particle': 'examplemod:models/tools/skinning_knife'}
+        'textures': {'particle': 'raidpack:models/tools/skinning_knife'}
     }, indent=2)+'\n', encoding='utf-8')
     print(f'Imported StalCraft knife: {stats["verts"]} vertices, {stats["tris_out"]} triangles')
 

@@ -35,7 +35,7 @@ the menu now continues the Project Y Forge early-loading screen instead of
 cutting to a different scene. One still serves the main menu, character
 selection and character creation:
 
-- `mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/project_y_menu_background.png`
+- `mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/project_y_menu_background.png`
   — byte copy of `_dev/early-agent/resources/assets/projecty/early_loading_background.png`
   (1672x941), the image the early agent draws behind its progress bar.
 

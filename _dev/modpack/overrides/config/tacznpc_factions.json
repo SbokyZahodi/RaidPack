@@ -14,16 +14,16 @@
   "project_y_bandit": [],
   "project_y_military": [],
   "project_y_mutants": [
-    "examplemod:mutant_boar",
-    "examplemod:mutant_flesh",
-    "examplemod:mutant_dog",
-    "examplemod:mutant_pseudodog",
-    "examplemod:mutant_snork",
-    "examplemod:mutant_krovosos",
-    "examplemod:mutant_chimera",
-    "examplemod:mutant_pseudogigant",
-    "examplemod:mutant_tushkan",
-    "examplemod:mutant_cat"
+    "raidpack:mutant_boar",
+    "raidpack:mutant_flesh",
+    "raidpack:mutant_dog",
+    "raidpack:mutant_pseudodog",
+    "raidpack:mutant_snork",
+    "raidpack:mutant_krovosos",
+    "raidpack:mutant_chimera",
+    "raidpack:mutant_pseudogigant",
+    "raidpack:mutant_tushkan",
+    "raidpack:mutant_cat"
   ],
   "project_y_mercenary": [],
   "project_y_zombified": []

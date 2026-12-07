@@ -1,6 +1,6 @@
 """Generate 3x supersampled radial workshop UI textures for Project Y.
 
-Outputs into mods/10-project-y-hideout/src/main/resources/assets/examplemod/textures/gui/workshop/:
+Outputs into mods/10-project-y-hideout/src/main/resources/assets/raidpack/textures/gui/workshop/:
 - radial_stage.png          (1200x1200 -> 600x600 design space: spotlight, shadow, subtle track bridges)
 - radial_quadrants_idle.png (2400x2400 -> 800x800 design space, 4 quadrants)
 - radial_quadrants_inst.png (2400x2400 -> 800x800 design space, 4 quadrants)
@@ -21,12 +21,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..",
 OUT_DIR = os.path.join(
     ROOT,
     "mods", "10-project-y-hideout", "src", "main", "resources",
-    "assets", "examplemod", "textures", "gui", "workshop"
+    "assets", "raidpack", "textures", "gui", "workshop"
 )
 PROT_DIR = os.path.join(
     ROOT,
     "mods", "01-project-y-core", "src", "main", "resources",
-    "assets", "examplemod", "textures", "gui", "protection"
+    "assets", "raidpack", "textures", "gui", "protection"
 )
 FONT_PATH = r"C:\Windows\Fonts\segoeui.ttf"
 

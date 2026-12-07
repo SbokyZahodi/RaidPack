@@ -29,7 +29,7 @@
 [`hunger.md`](../../_dev/docs/workflow/hunger.md).
 
 - `medical/MedicalBalance.java` — чистые числовые константы баланса (HP, длительность применения и стоимость сытости), без зависимостей от Minecraft; покрыты тестом `MedicalBalanceTest`.
-- `medical/MedicalContent.java` — регистрация предметов `examplemod:medkit`, `examplemod:army_medkit`, `examplemod:sci_medkit`, `examplemod:med_cocktail` и `examplemod:caffeine_tablets` через общий `ExampleMod.ITEMS`.
+- `medical/MedicalContent.java` — регистрация предметов `raidpack:medkit`, `raidpack:army_medkit`, `raidpack:sci_medkit`, `raidpack:med_cocktail` и `raidpack:caffeine_tablets` через общий `ExampleMod.ITEMS`.
 - `medical/MedicalItem.java` — общий базовый класс: зажатие ПКМ (`startUsingItem`), ванильный `UseAnim` для вида от первого лица, серверное лечение в `finishUsingItem`, мягкое прерывание (отмена только отпусканием кнопки или сменой предмета).
 - После полного применения любого медицинского предмета действует кулдаун 1 секунду перед следующим применением того же типа, в том числе из другого стака или руки. Общий обработчик `item/ConsumableCooldowns.java` в core применяет такую же паузу к еде и напиткам; прерванное применение кулдаун не запускает.
 - Аптечки (`medkit` индивидуальная, `army_medkit` армейская, `sci_medkit` научная) разделяют animationKey `medkit`: анимация применения (первое лицо `MedicalFirstPersonAnimator`, third-person `MedicalPlayerAnimator`) у всех трёх одинаковая, как у индивидуальной.

@@ -5,7 +5,7 @@ from scipy import ndimage
 
 root = Path(__file__).resolve().parents[4]
 source = Path(__file__).with_name('protection-icons-clean-2026-10-16.png')
-output = root / 'mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/protection'
+output = root / 'mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/protection'
 output.mkdir(parents=True, exist_ok=True)
 sheet = Image.open(source).convert('RGBA')
 names = ['bullet', 'rupture', 'bio', 'electric', 'thermal', 'radiation', 'psi', 'shield']

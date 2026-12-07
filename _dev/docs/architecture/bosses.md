@@ -1,8 +1,8 @@
 # Боссы рейда
 
-Домен: `02-project-y-ai/boss`. Каталог: `data/examplemod/bosses.json`.
+Домен: `02-project-y-ai/boss`. Каталог: `data/raidpack/bosses.json`.
 Уникальное оружие боссов хранится в общем каталоге
-`01-project-y-core/data/examplemod/unique_weapons.json` с флагом
+`01-project-y-core/data/raidpack/unique_weapons.json` с флагом
 `"bossOnly": true` и не попадает в случайные тайники и квестовые награды.
 
 Система предназначена для будущих боссов на разных локациях, в разном
@@ -104,7 +104,7 @@
   "template": "project_y_master__bandit",
   "rank": "MASTER",
   "boss": {
-    "armor": "examplemod:legacy_armor_bulat",
+    "armor": "raidpack:legacy_armor_bulat",
     "weapon": "tacz:ak47",
     "health": 140.0
   },
@@ -112,7 +112,7 @@
     "name": "Боец бригады",
     "count": 3,
     "rank": "VETERAN",
-    "armor": "examplemod:legacy_armor_berill",
+    "armor": "raidpack:legacy_armor_berill",
     "weapon": "tacz:ak47",
     "health": 45.0
   },

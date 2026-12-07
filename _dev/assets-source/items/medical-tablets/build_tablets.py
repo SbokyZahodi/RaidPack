@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[4]
-MED_ASSETS = ROOT / "mods" / "07-project-y-medical" / "src" / "main" / "resources" / "assets" / "examplemod"
+MED_ASSETS = ROOT / "mods" / "07-project-y-medical" / "src" / "main" / "resources" / "assets" / "raidpack"
 TEX_DIR = MED_ASSETS / "textures" / "item"
 ITEM_MODEL_DIR = MED_ASSETS / "models" / "item"
 BLISTER_MODEL_DIR = ITEM_MODEL_DIR / "medical"
@@ -126,20 +126,20 @@ def main() -> None:
             tablet_img.save(folder / f"{tablet_name}.png")
 
         textures = {
-            "tablet": f"examplemod:item/{tablet_name}",
-            "particle": f"examplemod:item/{foil_name}",
-            "accent": f"examplemod:item/{accent_name}",
-            "foil": f"examplemod:item/{foil_name}",
+            "tablet": f"raidpack:item/{tablet_name}",
+            "particle": f"raidpack:item/{foil_name}",
+            "accent": f"raidpack:item/{accent_name}",
+            "foil": f"raidpack:item/{foil_name}",
         }
 
         write_json(ITEM_MODEL_DIR / f"{item_id}.json", {
-            "parent": "examplemod:item/caffeine_tablets",
+            "parent": "raidpack:item/caffeine_tablets",
             "textures": textures,
         })
 
         for variant in ("body", "body_left", "cell", "cell_left"):
             write_json(BLISTER_MODEL_DIR / f"{item_id}_blister_{variant}.json", {
-                "parent": f"examplemod:item/medical/caffeine_blister_{variant}",
+                "parent": f"raidpack:item/medical/caffeine_blister_{variant}",
                 "textures": textures,
             })
 

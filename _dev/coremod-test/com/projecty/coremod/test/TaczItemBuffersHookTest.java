@@ -21,7 +21,7 @@ import org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory;
 
 /** Verifies TaCZ gun/attachment buffer scope wrapping on installed bytecode; never loads game classes. */
 public final class TaczItemBuffersHookTest {
-    private static final String BRIDGE = "com/example/examplemod/compat/tacz/OculusGunBuffers";
+    private static final String BRIDGE = "com/raidpack/compat/tacz/OculusGunBuffers";
 
     public static void main(String[] args) throws Exception {
         var engine = new NashornScriptEngineFactory().getScriptEngine();

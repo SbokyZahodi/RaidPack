@@ -5,7 +5,7 @@
 - `kitchen.png` — кухня.
 - `laptop.png` — ноутбук.
 
-Runtime-копии: `mods/10-project-y-hideout/src/main/resources/assets/examplemod/textures/gui/hideout/`.
+Runtime-копии: `mods/10-project-y-hideout/src/main/resources/assets/raidpack/textures/gui/hideout/`.
 Текстуры содержат только изображения. Подписи, баланс, цены и состояния отрисовываются Modern UI из игровых данных.
 
 ## Кухня — промпт

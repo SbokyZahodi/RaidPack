@@ -95,7 +95,7 @@ def draw_glyph(character):
 
 
 def main():
-    assets = Path(__file__).resolve().parents[4] / "mods/01-project-y-core/src/main/resources/assets/examplemod"
+    assets = Path(__file__).resolve().parents[4] / "mods/01-project-y-core/src/main/resources/assets/raidpack"
     characters = "".join(sorted(OUTLINES))
     rows = [characters[i:i + COLUMNS].ljust(COLUMNS, "\0") for i in range(0, len(characters), COLUMNS)]
     atlas = Image.new("RGBA", (CELL_WIDTH * COLUMNS, CELL_HEIGHT * len(rows)))
@@ -109,7 +109,7 @@ def main():
     definition = assets / "font/raid_title.json"
     definition.parent.mkdir(parents=True, exist_ok=True)
     definition.write_text(json.dumps({"providers": [
-        {"type": "bitmap", "file": "examplemod:font/raid_title.png", "height": 13, "ascent": 10, "chars": rows},
+        {"type": "bitmap", "file": "raidpack:font/raid_title.png", "height": 13, "ascent": 10, "chars": rows},
         {"type": "reference", "id": "minecraft:default"},
     ]}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

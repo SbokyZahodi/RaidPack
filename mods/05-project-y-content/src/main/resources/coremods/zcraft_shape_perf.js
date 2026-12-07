@@ -17,7 +17,7 @@ function optimizeModelShapeCache(node) {
     var InsnNode = Java.type('org.objectweb.asm.tree.InsnNode');
     var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
     var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
-    var bridge = 'com/example/examplemod/compat/zcraft/ZcraftShapePerf';
+    var bridge = 'com/raidpack/compat/zcraft/ZcraftShapePerf';
 
     for (var i = 0; i < node.methods.size(); i++) {
         var method = node.methods.get(i);

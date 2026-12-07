@@ -4,7 +4,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../..'))
-$assets = Join-Path $root 'mods/01-project-y-core/src/main/resources/assets/examplemod'
+$assets = Join-Path $root 'mods/01-project-y-core/src/main/resources/assets/raidpack'
 $textureDir = Join-Path $assets 'textures/entity'
 [IO.Directory]::CreateDirectory($textureDir) | Out-Null
 

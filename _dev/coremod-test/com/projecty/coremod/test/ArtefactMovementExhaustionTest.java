@@ -17,7 +17,7 @@ import java.util.zip.ZipFile;
 /** Prove that only the movement and jump cost sites in the actual game bytecode are redirected. */
 public final class ArtefactMovementExhaustionTest {
     private static final String PLAYER = "net/minecraft/world/entity/player/Player";
-    private static final String EQUIPMENT = "com/example/examplemod/inventory/ArtefactEquipment";
+    private static final String EQUIPMENT = "com/raidpack/inventory/ArtefactEquipment";
     private static final String DESCRIPTOR = "(L" + PLAYER + ";F)V";
 
     public static void main(String[] args) throws Exception {

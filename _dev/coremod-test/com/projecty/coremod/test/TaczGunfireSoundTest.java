@@ -52,10 +52,10 @@ public final class TaczGunfireSoundTest {
 
             Path classes = Path.of(args[1]);
             ClassNode bridge = read(Files.readAllBytes(classes.resolve(
-                    "com/example/examplemod/compat/tacz/OfflineGunfireClient$PositionalGunSound.class")));
+                    "com/raidpack/compat/tacz/OfflineGunfireClient$PositionalGunSound.class")));
             require(bridge.superName.equals(LOADER), "distant reports must inherit TaCZ sample redirection");
             ClassNode client = read(Files.readAllBytes(classes.resolve(
-                    "com/example/examplemod/compat/tacz/OfflineGunfireClient.class")));
+                    "com/raidpack/compat/tacz/OfflineGunfireClient.class")));
             for (var method : client.methods) for (var instruction : method.instructions)
                 if (instruction instanceof MethodInsnNode call)
                     require(!call.owner.equals("net/minecraft/client/resources/sounds/SimpleSoundInstance"),

@@ -1,6 +1,6 @@
 {
   "generator": "built-in image_gen",
-  "reference": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/precision_screwdriver_set.png",
+  "reference": "mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/trade_loot/precision_screwdriver_set.png",
   "runtimeSize": [128, 128],
   "commonPrompt": "Use case: stylized-concept. Asset type: individual inventory item icon for a gritty post-Soviet survival game. Use the provided image only as a reference for the realistic painted game-item style, materials, lighting, viewing angle and framing. One isolated object centered on a genuinely transparent background, fills most of the square frame, readable at 128x128, crisp silhouette, subtly worn but intact. No extra props, no border, no drop shadow outside the object, no watermark or legible text.",
   "subjects": {

@@ -7,7 +7,7 @@ import numpy as np
 from build import HERE, RATE, cloth_drops, decode, fades, frames, gain
 
 
-DESTINATION = HERE.parents[3] / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/weather"
+DESTINATION = HERE.parents[3] / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/weather"
 
 
 def export(name, clip, rms_db, peak_db):

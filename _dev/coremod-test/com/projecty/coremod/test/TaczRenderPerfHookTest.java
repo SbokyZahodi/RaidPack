@@ -19,7 +19,7 @@ import org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory;
 
 /** Verifies tacz_render_perf.js against installed TaCZ bytecode, frames, idempotence and bridge linkage. */
 public final class TaczRenderPerfHookTest {
-    private static final String BRIDGE = "com/example/examplemod/compat/tacz/TaczRenderPerf";
+    private static final String BRIDGE = "com/raidpack/compat/tacz/TaczRenderPerf";
 
     public static void main(String[] args) throws Exception {
         var engine = new NashornScriptEngineFactory().getScriptEngine();

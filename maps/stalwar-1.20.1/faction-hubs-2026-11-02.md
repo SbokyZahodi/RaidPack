@@ -105,7 +105,7 @@ RS-40, RS-32, экзоскелет, «Альбатрос»). Обычные ра
 - `gradlew -p _dev build --no-daemon`: **BUILD SUCCESSFUL** за 3m 32s,
   160 задач, 147 выполнено, 13 up-to-date. `factionHubTest` внутри сборки
   прошёл.
-- JAR установлен в instance: `examplemod-1.0.1.jar`, SRG-байткод,
+- JAR установлен в instance: `raidpack-1.0.1.jar`, SRG-байткод,
   SHA-256 `008DDDD0B8484BA63FDE3435E606BAB5F3CB5C71CD24F7213D260506B83063D8`.
   В JAR 3 базы / 46 станций и классы `HubTravel`, `HubNpcDirector`,
   `HubNpcScreen`, `TraderRenderer`.

@@ -64,8 +64,8 @@ class Canteen(Bunker):
             self.boxes.extend((b,name,p) for b in self.visual_boxes(name,p,facing))
         # The installed implementation explicitly supports kitchen storage even
         # when an old Forge config predates those default entries.
-        with zipfile.ZipFile(INSTANCE/'mods/examplemod-1.0.1.jar') as jar:
-            implementation=jar.read('com/example/examplemod/decor/RaidCrateLoot.class')
+        with zipfile.ZipFile(INSTANCE/'mods/raidpack-1.0.1.jar') as jar:
+            implementation=jar.read('com/raidpack/decor/RaidCrateLoot.class')
             for marker in ('ALWAYS_LOOT_CRATES','zcraft_decorations:sfz_shipingui',
                            'zcraft_decorations:sfz_daxingshipingui','zcraft_decorations:sfz_bingxiang'):
                 assert marker.encode() in implementation, ('Installed loot support missing',marker)

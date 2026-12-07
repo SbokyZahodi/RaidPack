@@ -1,6 +1,6 @@
 # Собственный оружейный фонарь Project Y
 
-Обвес `examplemod:weapon_flashlight` — «Тактический фонарь Nightstick».
+Обвес `raidpack:weapon_flashlight` — «Тактический фонарь Nightstick».
 Ресурсы принадлежат `05-project-y-content`, API оружия изолировано в
 `compat/tacz`. Модель, текстуры, LOD и иконка переиспользуются из Nightstick
 TaCZ. Установка — в лазерный слот оружия с тегами `tacz:ar_laser` или
@@ -26,7 +26,7 @@ TaCZ. Установка — в лазерный слот оружия с тег
 добавляет ближние точки. Не больше 12 источников на игрока и 128 на измерение;
 совпадающие точки нескольких фонарей объединяются по максимальной яркости.
 
-Источники — невидимые `examplemod:weapon_flashlight_light`, наследующие
+Источники — невидимые `raidpack:weapon_flashlight_light`, наследующие
 ванильный `LightBlock`. Они заменяют только обычный воздух или прежний
 собственный источник и используют обычный LightEngine. Другие модовые
 источники, реальные блоки и жидкости не заменяются. Расчёт и синхронизация
@@ -69,7 +69,7 @@ TACZ: NPCs, TCT Flashlight и TCT Core не удаляются. Автомати
 (4 железных слитка + 4 красной пыли + 1 стекло):
 
 ```mcfunction
-/give @p tacz:attachment{AttachmentId:"examplemod:weapon_flashlight"}
+/give @p tacz:attachment{AttachmentId:"raidpack:weapon_flashlight"}
 ```
 
 Игровое тестирование не выполнялось — проверьте изменения внутри игры,

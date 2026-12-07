@@ -346,7 +346,7 @@ cd _dev
 После компиляции можно отдельно измерить CPU-математику генератора:
 
 ```powershell
-& 'C:\Program Files\Java\jdk-17\bin\java.exe' -cp '_dev/build/classes/java/main;_dev/build/classes/java/test' com.example.examplemod.client.vegetation.GrassBladeMeshTest --benchmark
+& 'C:\Program Files\Java\jdk-17\bin\java.exe' -cp '_dev/build/classes/java/main;_dev/build/classes/java/test' com.raidpack.client.vegetation.GrassBladeMeshTest --benchmark
 ```
 
 Команда выполняется из корня проекта, сравнивает медиану девяти повторов

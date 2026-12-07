@@ -23,7 +23,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 
 /** Checks the ZCraft light emission coremod hook and light table without starting Minecraft. */
 public final class ZcraftLightEmissionTest {
-    private static final String BRIDGE = "com/example/examplemod/compat/zcraft/ZcraftLight";
+    private static final String BRIDGE = "com/raidpack/compat/zcraft/ZcraftLight";
     private static final String LIGHT_DESC =
             "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I";
     private static final Object LIT_STATE = new Object();

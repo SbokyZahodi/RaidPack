@@ -1,0 +1,1228 @@
+{
+  "rain_wet_step": {
+    "sounds": [
+      "raidpack:weather/wet_step_1",
+      "raidpack:weather/wet_step_2",
+      "raidpack:weather/wet_step_3",
+      "raidpack:weather/wet_step_4",
+      "raidpack:weather/wet_step_5",
+      "raidpack:weather/wet_step_6",
+      "raidpack:weather/wet_step_7",
+      "raidpack:weather/wet_step_8"
+    ]
+  },
+  "vault_unseal": {
+    "sounds": [
+      "raidpack:structures/vault/vault_unseal"
+    ]
+  },
+  "vault_open": {
+    "sounds": [
+      "raidpack:structures/vault/vault_open"
+    ]
+  },
+  "vault_refuse": {
+    "sounds": [
+      "raidpack:structures/vault/vault_refuse"
+    ]
+  },
+  "infection_cough": {
+    "subtitle": "subtitles.raidpack.infection_cough",
+    "sounds": [
+      "raidpack:infection/cough_1",
+      "raidpack:infection/cough_2",
+      "raidpack:infection/cough_3"
+    ]
+  },
+  "infection_groan": {
+    "subtitle": "subtitles.raidpack.infection_groan",
+    "sounds": [
+      "raidpack:infection/groan_1",
+      "raidpack:infection/groan_2",
+      "raidpack:infection/groan_3"
+    ]
+  },
+  "medical_medkit_open": {
+    "sounds": [
+      "raidpack:medical/medkit_open"
+    ]
+  },
+  "medical_medkit_close": {
+    "sounds": [
+      "raidpack:medical/medkit_close"
+    ]
+  },
+  "medical_tablets_handle": {
+    "sounds": [
+      "raidpack:medical/tablets_handle"
+    ]
+  },
+  "medical_tablets_pop": {
+    "sounds": [
+      "raidpack:medical/tablets_pop"
+    ]
+  },
+  "medical_tablets_swallow": {
+    "sounds": [
+      "raidpack:medical/tablets_swallow"
+    ]
+  },
+  "geiger_click": {
+    "sounds": [
+      "raidpack:contamination/geiger_1",
+      "raidpack:contamination/geiger_2",
+      "raidpack:contamination/geiger_3",
+      "raidpack:contamination/geiger_4",
+      "raidpack:contamination/geiger_5",
+      "raidpack:contamination/geiger_6",
+      "raidpack:contamination/geiger_7",
+      "raidpack:contamination/geiger_8"
+    ]
+  },
+  "contamination_bio": {
+    "sounds": [
+      "raidpack:contamination/biological"
+    ]
+  },
+  "contamination_psi": {
+    "sounds": [
+      "raidpack:contamination/psy_voices_1",
+      "raidpack:contamination/psy_voices_2"
+    ]
+  },
+  "loot_search": {
+    "sounds": [
+      "raidpack:search/rummage_1",
+      "raidpack:search/rummage_2",
+      "raidpack:search/rummage_3",
+      "raidpack:search/rummage_4"
+    ]
+  },
+  "loot_found": {
+    "sounds": [
+      "raidpack:search/found_1",
+      "raidpack:search/found_2"
+    ]
+  },
+  "loot_skin": {
+    "sounds": [
+      "raidpack:search/skin"
+    ]
+  },
+  "notification_ping": {
+    "sounds": [
+      "raidpack:notification/double_pulse"
+    ]
+  },
+  "notification_complete": {
+    "sounds": [
+      "raidpack:notification/task_resolved"
+    ]
+  },
+  "notification_item": {
+    "sounds": [
+      "raidpack:notification/item_received"
+    ]
+  },
+  "anomaly_electra": {
+    "sounds": [
+      "raidpack:anomalies/field/electra"
+    ]
+  },
+  "anomaly_electra_hit": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/impacts/electra_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "raidpack:anomalies/impacts/electra_2",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "anomaly_kissel": {
+    "sounds": [
+      "raidpack:anomalies/field/kissel"
+    ]
+  },
+  "anomaly_kissel_hit": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/impacts/kissel_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "raidpack:anomalies/impacts/kissel_2",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "anomaly_carousel_hit": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/impacts/carousel_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "raidpack:anomalies/impacts/carousel_2",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "anomaly_carousel": {
+    "sounds": [
+      "raidpack:anomalies/field/carousel"
+    ]
+  },
+  "anomaly_carousel_bolt": {
+    "sounds": [
+      "raidpack:anomalies/carousel_bolt"
+    ]
+  },
+  "anomaly_trampoline": {
+    "sounds": [
+      "raidpack:anomalies/field/trampoline"
+    ]
+  },
+  "anomaly_trampoline_hit": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/impacts/trampoline_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "raidpack:anomalies/impacts/trampoline_2",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "anomaly_steam": {
+    "sounds": [
+      "raidpack:anomalies/field/steam"
+    ]
+  },
+  "anomaly_steam_hit": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/impacts/steam_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "raidpack:anomalies/impacts/steam_2",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "anomaly_funnel_hit": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/impacts/funnel_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "raidpack:anomalies/impacts/funnel_2",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "anomaly_funnel": {
+    "sounds": [
+      "raidpack:anomalies/field/funnel"
+    ]
+  },
+  "anomaly_blackhole": {
+    "sounds": [
+      "raidpack:anomalies/field/blackhole"
+    ]
+  },
+  "anomaly_blackhole_active": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/impacts/blackhole_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "raidpack:anomalies/impacts/blackhole_2",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "anomaly_lighter_hit": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/impacts/lighter_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "raidpack:anomalies/impacts/lighter_2",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "anomaly_lighter": {
+    "sounds": [
+      "raidpack:anomalies/field/lighter"
+    ]
+  },
+  "zone_distant_roar": {
+    "sounds": [
+      "raidpack:zone/roar_1",
+      "raidpack:zone/roar_2",
+      "raidpack:zone/roar_3",
+      "raidpack:zone/roar_4",
+      "raidpack:zone/roar_5",
+      "raidpack:zone/roar_6",
+      "raidpack:zone/roar_7",
+      "raidpack:zone/roar_8",
+      "raidpack:zone/roar_9",
+      "raidpack:zone/roar_10",
+      "raidpack:zone/roar_11",
+      "raidpack:zone/roar_12"
+    ]
+  },
+  "zone_heartbeat": {
+    "sounds": [
+      "raidpack:zone/heartbeat_1"
+    ]
+  },
+  "blowout_rumble": {
+    "sounds": [
+      {
+        "name": "raidpack:blowout/rumble",
+        "stream": true
+      }
+    ]
+  },
+  "blowout_distant": {
+    "sounds": [
+      "raidpack:blowout/distant_1",
+      "raidpack:blowout/distant_2"
+    ]
+  },
+  "blowout_siren": {
+    "sounds": [
+      "raidpack:blowout/siren"
+    ]
+  },
+  "blowout_strike": {
+    "sounds": [
+      "raidpack:blowout/strike_1",
+      "raidpack:blowout/strike_2",
+      "raidpack:blowout/strike_3"
+    ]
+  },
+  "blowout_wave": {
+    "sounds": [
+      "raidpack:blowout/wave_1",
+      "raidpack:blowout/wave_2"
+    ]
+  },
+  "blowout_storm": {
+    "sounds": [
+      {
+        "name": "raidpack:blowout/storm",
+        "stream": true
+      }
+    ]
+  },
+  "blowout_crows": {
+    "sounds": [
+      "raidpack:blowout/crow_1",
+      "raidpack:blowout/crow_2",
+      "raidpack:blowout/crow_3"
+    ]
+  },
+  "blowout_begin": {
+    "sounds": [
+      {
+        "name": "raidpack:blowout/begin",
+        "stream": true
+      }
+    ]
+  },
+  "blowout_wind": {
+    "sounds": [
+      {
+        "name": "raidpack:blowout/wind",
+        "stream": true
+      }
+    ]
+  },
+  "blowout_impact": {
+    "sounds": [
+      "raidpack:blowout/impact"
+    ]
+  },
+  "blowout_outro": {
+    "sounds": [
+      {
+        "name": "raidpack:blowout/outro",
+        "stream": true
+      }
+    ]
+  },
+  "blowout_psy": {
+    "sounds": [
+      "raidpack:blowout/psy"
+    ]
+  },
+  "zone_combat_tension": {
+    "sounds": [
+      "raidpack:zone/tension_1",
+      "raidpack:zone/tension_2"
+    ]
+  },
+  "ui_backpack_open": {
+    "sounds": [
+      "raidpack:ui/inventory_open"
+    ]
+  },
+  "ui_backpack_close": {
+    "sounds": [
+      "raidpack:ui/inventory_close"
+    ]
+  },
+  "ui_item_pickup": {
+    "sounds": [
+      "raidpack:ui/item_pickup_1",
+      "raidpack:ui/item_pickup_2",
+      "raidpack:ui/item_pickup_3"
+    ]
+  },
+  "ui_item_place": {
+    "sounds": [
+      "raidpack:ui/item_place_1",
+      "raidpack:ui/item_place_2"
+    ]
+  },
+  "ui_item_deny": {
+    "sounds": [
+      "raidpack:ui/item_deny"
+    ]
+  },
+  "ui_item_drop": {
+    "sounds": [
+      "raidpack:ui/drop"
+    ]
+  },
+  "ui_armor_equip": {
+    "sounds": [
+      "raidpack:ui/armor_1"
+    ]
+  },
+  "ui_weapon_draw": {
+    "sounds": [
+      "raidpack:ui/weapon_1",
+      "raidpack:ui/weapon_2",
+      "raidpack:ui/weapon_3"
+    ]
+  },
+  "ui_quickslot": {
+    "sounds": [
+      "raidpack:ui/quickslot_1",
+      "raidpack:ui/quickslot_2"
+    ]
+  },
+  "ui_click": {
+    "sounds": [
+      "raidpack:ui/click_smooth"
+    ]
+  },
+  "ui_sort": {
+    "sounds": [
+      "raidpack:ui/sort"
+    ]
+  },
+  "ui_pda_open": {
+    "sounds": [
+      "raidpack:ui/pda_open"
+    ]
+  },
+  "ui_pda_close": {
+    "sounds": [
+      "raidpack:ui/pda_close"
+    ]
+  },
+  "ui_pda_tab": {
+    "sounds": [
+      "raidpack:ui/pda_tab"
+    ]
+  },
+  "ui_confirm": {
+    "sounds": [
+      "raidpack:ui/confirm"
+    ]
+  },
+  "ui_coin": {
+    "sounds": [
+      "raidpack:ui/coin"
+    ]
+  },
+  "combat_flesh_hit": {
+    "sounds": [
+      "raidpack:combat/body_1",
+      "raidpack:combat/body_2",
+      "raidpack:combat/body_3",
+      "raidpack:combat/body_4"
+    ]
+  },
+  "combat_mutant_hit": {
+    "sounds": [
+      "raidpack:combat/mutant_1",
+      "raidpack:combat/mutant_2",
+      "raidpack:combat/mutant_3"
+    ]
+  },
+  "food_bread": {
+    "sounds": [
+      "raidpack:food/bread"
+    ]
+  },
+  "food_sausage": {
+    "sounds": [
+      "raidpack:food/sausage"
+    ]
+  },
+  "food_stew": {
+    "sounds": [
+      "raidpack:food/stew"
+    ]
+  },
+  "food_energy": {
+    "sounds": [
+      "raidpack:food/energy"
+    ]
+  },
+  "combat_ear_ring": {
+    "sounds": [
+      "raidpack:combat/ear_ring"
+    ]
+  },
+  "combat_armor_hit": {
+    "sounds": [
+      "raidpack:combat/armor_1",
+      "raidpack:combat/armor_2",
+      "raidpack:combat/armor_3"
+    ]
+  },
+  "raid_arrival": {
+    "sounds": [
+      "raidpack:ambient/raid_arrival"
+    ]
+  },
+  "ambient_zone_empty_city": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      "raidpack:ambient/zone_empty_city"
+    ]
+  },
+  "ambient_zone_stalker": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      "raidpack:ambient/zone_stalker"
+    ]
+  },
+  "ambient_zone_creep": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      "raidpack:ambient/zone_creep"
+    ]
+  },
+  "ambient_zone_corrupt": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      "raidpack:ambient/zone_corrupt"
+    ]
+  },
+  "ambient_zone_paranoia": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      "raidpack:ambient/zone_paranoia"
+    ]
+  },
+  "ambient_zone_dirty_rain": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      "raidpack:ambient/zone_dirty_rain"
+    ]
+  },
+  "radio_music_1": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      {
+        "name": "raidpack:radio/music/radio_music_1",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "radio_music_2": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      {
+        "name": "raidpack:radio/music/radio_music_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "radio_music_3": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      {
+        "name": "raidpack:radio/music/radio_music_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "airdrop_descent": {
+    "subtitle": "subtitles.raidpack.airdrop_descent",
+    "sounds": [
+      {
+        "name": "raidpack:events/airdrop_descent",
+        "attenuation_distance": 512
+      }
+    ]
+  },
+  "airdrop_land": {
+    "subtitle": "subtitles.raidpack.airdrop_land",
+    "sounds": [
+      {
+        "name": "raidpack:events/airdrop_land",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "loot_foley_search_bag_10": {
+    "sounds": [
+      "raidpack:search/foley/bag/10_1",
+      "raidpack:search/foley/bag/10_2",
+      "raidpack:search/foley/bag/10_3"
+    ]
+  },
+  "loot_foley_search_bag_23": {
+    "sounds": [
+      "raidpack:search/foley/bag/23_1",
+      "raidpack:search/foley/bag/23_2",
+      "raidpack:search/foley/bag/23_3"
+    ]
+  },
+  "loot_foley_search_bag_25": {
+    "sounds": [
+      "raidpack:search/foley/bag/25_1",
+      "raidpack:search/foley/bag/25_2",
+      "raidpack:search/foley/bag/25_3"
+    ]
+  },
+  "loot_foley_search_bag_33": {
+    "sounds": [
+      "raidpack:search/foley/bag/33_1",
+      "raidpack:search/foley/bag/33_2",
+      "raidpack:search/foley/bag/33_3"
+    ]
+  },
+  "loot_foley_search_bag_36": {
+    "sounds": [
+      "raidpack:search/foley/bag/36_1",
+      "raidpack:search/foley/bag/36_2",
+      "raidpack:search/foley/bag/36_3"
+    ]
+  },
+  "loot_foley_search_contents_10": {
+    "sounds": [
+      "raidpack:search/foley/contents/10_1",
+      "raidpack:search/foley/contents/10_2",
+      "raidpack:search/foley/contents/10_3"
+    ]
+  },
+  "loot_foley_search_contents_23": {
+    "sounds": [
+      "raidpack:search/foley/contents/23_1",
+      "raidpack:search/foley/contents/23_2",
+      "raidpack:search/foley/contents/23_3"
+    ]
+  },
+  "loot_foley_search_contents_25": {
+    "sounds": [
+      "raidpack:search/foley/contents/25_1",
+      "raidpack:search/foley/contents/25_2",
+      "raidpack:search/foley/contents/25_3"
+    ]
+  },
+  "loot_foley_search_contents_33": {
+    "sounds": [
+      "raidpack:search/foley/contents/33_1",
+      "raidpack:search/foley/contents/33_2",
+      "raidpack:search/foley/contents/33_3"
+    ]
+  },
+  "loot_foley_search_contents_36": {
+    "sounds": [
+      "raidpack:search/foley/contents/36_1",
+      "raidpack:search/foley/contents/36_2",
+      "raidpack:search/foley/contents/36_3"
+    ]
+  },
+  "loot_foley_search_tools_10": {
+    "sounds": [
+      "raidpack:search/foley/tools/10_1",
+      "raidpack:search/foley/tools/10_2",
+      "raidpack:search/foley/tools/10_3"
+    ]
+  },
+  "loot_foley_search_tools_23": {
+    "sounds": [
+      "raidpack:search/foley/tools/23_1",
+      "raidpack:search/foley/tools/23_2",
+      "raidpack:search/foley/tools/23_3"
+    ]
+  },
+  "loot_foley_search_tools_25": {
+    "sounds": [
+      "raidpack:search/foley/tools/25_1",
+      "raidpack:search/foley/tools/25_2",
+      "raidpack:search/foley/tools/25_3"
+    ]
+  },
+  "loot_foley_search_tools_33": {
+    "sounds": [
+      "raidpack:search/foley/tools/33_1",
+      "raidpack:search/foley/tools/33_2",
+      "raidpack:search/foley/tools/33_3"
+    ]
+  },
+  "loot_foley_search_tools_36": {
+    "sounds": [
+      "raidpack:search/foley/tools/36_1",
+      "raidpack:search/foley/tools/36_2",
+      "raidpack:search/foley/tools/36_3"
+    ]
+  },
+  "loot_foley_search_metal_10": {
+    "sounds": [
+      "raidpack:search/foley/metal/10_1",
+      "raidpack:search/foley/metal/10_2",
+      "raidpack:search/foley/metal/10_3"
+    ]
+  },
+  "loot_foley_search_metal_23": {
+    "sounds": [
+      "raidpack:search/foley/metal/23_1",
+      "raidpack:search/foley/metal/23_2",
+      "raidpack:search/foley/metal/23_3"
+    ]
+  },
+  "loot_foley_search_metal_25": {
+    "sounds": [
+      "raidpack:search/foley/metal/25_1",
+      "raidpack:search/foley/metal/25_2",
+      "raidpack:search/foley/metal/25_3"
+    ]
+  },
+  "loot_foley_search_metal_33": {
+    "sounds": [
+      "raidpack:search/foley/metal/33_1",
+      "raidpack:search/foley/metal/33_2",
+      "raidpack:search/foley/metal/33_3"
+    ]
+  },
+  "loot_foley_search_metal_36": {
+    "sounds": [
+      "raidpack:search/foley/metal/36_1",
+      "raidpack:search/foley/metal/36_2",
+      "raidpack:search/foley/metal/36_3"
+    ]
+  },
+  "loot_foley_search_wood_10": {
+    "sounds": [
+      "raidpack:search/foley/wood/10_1",
+      "raidpack:search/foley/wood/10_2",
+      "raidpack:search/foley/wood/10_3"
+    ]
+  },
+  "loot_foley_search_wood_23": {
+    "sounds": [
+      "raidpack:search/foley/wood/23_1",
+      "raidpack:search/foley/wood/23_2",
+      "raidpack:search/foley/wood/23_3"
+    ]
+  },
+  "loot_foley_search_wood_25": {
+    "sounds": [
+      "raidpack:search/foley/wood/25_1",
+      "raidpack:search/foley/wood/25_2",
+      "raidpack:search/foley/wood/25_3"
+    ]
+  },
+  "loot_foley_search_wood_33": {
+    "sounds": [
+      "raidpack:search/foley/wood/33_1",
+      "raidpack:search/foley/wood/33_2",
+      "raidpack:search/foley/wood/33_3"
+    ]
+  },
+  "loot_foley_search_wood_36": {
+    "sounds": [
+      "raidpack:search/foley/wood/36_1",
+      "raidpack:search/foley/wood/36_2",
+      "raidpack:search/foley/wood/36_3"
+    ]
+  },
+  "loot_foley_item_paper": {
+    "sounds": [
+      "raidpack:search/foley/items/paper_1",
+      "raidpack:search/foley/items/paper_2"
+    ]
+  },
+  "loot_foley_item_packaging": {
+    "sounds": [
+      "raidpack:search/foley/items/packaging_1",
+      "raidpack:search/foley/items/packaging_2"
+    ]
+  },
+  "loot_foley_item_cloth": {
+    "sounds": [
+      "raidpack:search/foley/items/cloth_1",
+      "raidpack:search/foley/items/cloth_2"
+    ]
+  },
+  "loot_foley_item_metal": {
+    "sounds": [
+      "raidpack:search/foley/items/metal_1",
+      "raidpack:search/foley/items/metal_2"
+    ]
+  },
+  "loot_foley_item_glass": {
+    "sounds": [
+      "raidpack:search/foley/items/glass_1",
+      "raidpack:search/foley/items/glass_2"
+    ]
+  },
+  "loot_foley_item_ammo": {
+    "sounds": [
+      "raidpack:search/foley/items/ammo_1",
+      "raidpack:search/foley/items/ammo_2"
+    ]
+  },
+  "loot_foley_item_electronic": {
+    "sounds": [
+      "raidpack:search/foley/items/electronic_1",
+      "raidpack:search/foley/items/electronic_2"
+    ]
+  },
+  "loot_foley_item_can": {
+    "sounds": [
+      "raidpack:search/foley/items/can_1",
+      "raidpack:search/foley/items/can_2"
+    ]
+  },
+  "loot_foley_item_generic": {
+    "sounds": [
+      "raidpack:search/foley/items/generic_1",
+      "raidpack:search/foley/items/generic_2"
+    ]
+  },
+  "item_pickup_medkit": {
+    "sounds": [
+      "raidpack:items/pickup/medkit_case_contact"
+    ]
+  },
+  "item_pickup_tablets": {
+    "sounds": [
+      "raidpack:items/pickup/tablet_blister_contact"
+    ]
+  },
+  "item_pickup_stim": {
+    "sounds": [
+      "raidpack:items/pickup/injector_body_contact"
+    ]
+  },
+  "item_pickup_syringe": {
+    "sounds": [
+      "raidpack:items/pickup/empty_syringe_contact"
+    ]
+  },
+  "item_pickup_energy_drink": {
+    "sounds": [
+      "raidpack:items/pickup/energy_can_contact"
+    ]
+  },
+  "item_pickup_water_bottle": {
+    "sounds": [
+      "raidpack:items/pickup/water_glass_contact"
+    ]
+  },
+  "item_pickup_glass_bottle": {
+    "sounds": [
+      "raidpack:items/pickup/glass_bottle_contact"
+    ]
+  },
+  "item_pickup_bread": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_bread"
+    ]
+  },
+  "item_pickup_canned_food": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_cannedmeat",
+      "raidpack:items/pickup/efp_can_pickup"
+    ]
+  },
+  "item_pickup_snack": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_snack2",
+      "raidpack:items/pickup/efp_snack_pickup"
+    ]
+  },
+  "item_pickup_cigarettes": {
+    "sounds": [
+      "raidpack:items/pickup/cigarette_pack_contact"
+    ]
+  },
+  "item_pickup_lighter": {
+    "sounds": [
+      "raidpack:items/pickup/lighter_body_contact"
+    ]
+  },
+  "item_pickup_tape": {
+    "sounds": [
+      "raidpack:items/pickup/tape_roll_contact"
+    ]
+  },
+  "item_pickup_sewing": {
+    "sounds": [
+      "raidpack:items/pickup/sewing_pouch_contact"
+    ]
+  },
+  "item_pickup_toolkit": {
+    "sounds": [
+      "raidpack:items/pickup/bits_case_contact_1",
+      "raidpack:items/pickup/bits_case_contact_2"
+    ]
+  },
+  "item_pickup_repairkit": {
+    "sounds": [
+      "raidpack:items/pickup/modification_case_contact"
+    ]
+  },
+  "item_pickup_battery": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_largebattery_1",
+      "raidpack:items/pickup/inv_items_largebattery_2"
+    ]
+  },
+  "item_pickup_radio": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_radio"
+    ]
+  },
+  "item_pickup_usb": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_usb"
+    ]
+  },
+  "item_pickup_laptop": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_laptop"
+    ]
+  },
+  "item_pickup_electronics": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_device",
+      "raidpack:items/pickup/inv_items_miscelectronics_1",
+      "raidpack:items/pickup/inv_items_miscelectronics_2"
+    ]
+  },
+  "item_pickup_optics": {
+    "sounds": [
+      "raidpack:items/pickup/binocular_body_contact"
+    ]
+  },
+  "item_pickup_nightvision": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_nightvision"
+    ]
+  },
+  "item_pickup_filter": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_filter",
+      "raidpack:items/pickup/inv_items_filtercan"
+    ]
+  },
+  "item_pickup_gun_oil": {
+    "sounds": [
+      "raidpack:items/pickup/oil_tin_contact"
+    ]
+  },
+  "item_pickup_keys": {
+    "sounds": [
+      "raidpack:items/pickup/efp_key_pickup"
+    ]
+  },
+  "item_pickup_jewelry": {
+    "sounds": [
+      "raidpack:items/pickup/chain_contact"
+    ]
+  },
+  "item_pickup_documents": {
+    "sounds": [
+      "raidpack:items/pickup/document_contact"
+    ]
+  },
+  "item_pickup_container": {
+    "sounds": [
+      "raidpack:items/pickup/artefact_case_contact"
+    ]
+  },
+  "item_pickup_artefact": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_artefact_1",
+      "raidpack:items/pickup/inv_items_artefact_2",
+      "raidpack:items/pickup/inv_items_artefact_3",
+      "raidpack:items/pickup/inv_items_artefact_4",
+      "raidpack:items/pickup/inv_items_artefact_5"
+    ]
+  },
+  "item_pickup_armor": {
+    "sounds": [
+      "raidpack:items/pickup/efp_armor_pickup",
+      "raidpack:items/pickup/inv_items_lightarmor",
+      "raidpack:items/pickup/inv_items_mediumarmor"
+    ]
+  },
+  "item_pickup_helmet": {
+    "sounds": [
+      "raidpack:items/pickup/efp_helmet_pickup"
+    ]
+  },
+  "item_pickup_weapon_pistol": {
+    "sounds": [
+      "raidpack:items/pickup/efp_pistol_pickup"
+    ]
+  },
+  "item_pickup_weapon_rifle": {
+    "sounds": [
+      "raidpack:items/pickup/efp_rifle_pickup",
+      "raidpack:items/pickup/efp_ar_pickup"
+    ]
+  },
+  "item_pickup_weapon_shotgun": {
+    "sounds": [
+      "raidpack:items/pickup/efp_pump_pickup"
+    ]
+  },
+  "item_pickup_weapon_dmr": {
+    "sounds": [
+      "raidpack:items/pickup/efp_dmr_pickup"
+    ]
+  },
+  "item_pickup_ammo": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_ammo_1",
+      "raidpack:items/pickup/inv_items_ammo_2",
+      "raidpack:items/pickup/inv_items_ammo_3"
+    ]
+  },
+  "item_pickup_attachment": {
+    "sounds": [
+      "raidpack:items/pickup/efp_attachment_pickup",
+      "raidpack:items/pickup/inv_items_attchmetal"
+    ]
+  },
+  "item_pickup_magazine": {
+    "sounds": [
+      "raidpack:items/pickup/inv_items_magazine_1",
+      "raidpack:items/pickup/inv_items_magazine_2"
+    ]
+  },
+  "item_pickup_parts": {
+    "sounds": [
+      "raidpack:items/pickup/spark_plug_contact"
+    ]
+  },
+  "item_pickup_small_pack": {
+    "sounds": [
+      "raidpack:items/pickup/fuel_packet_contact"
+    ]
+  },
+  "item_pickup_tablet_sachet": {
+    "sounds": [
+      "raidpack:items/pickup/tablet_sachet_contact"
+    ]
+  },
+  "item_pickup_canteen": {
+    "sounds": [
+      "raidpack:items/pickup/covered_canteen_contact"
+    ]
+  },
+  "item_pickup_compass": {
+    "sounds": [
+      "raidpack:items/pickup/compass_contact"
+    ]
+  },
+  "item_pickup_optical_module": {
+    "sounds": [
+      "raidpack:items/pickup/optical_module_contact"
+    ]
+  },
+  "item_pickup_dog_tag": {
+    "sounds": [
+      "raidpack:items/pickup/dog_tag_contact"
+    ]
+  },
+  "item_pickup_ring_box": {
+    "sounds": [
+      "raidpack:items/pickup/ring_box_contact"
+    ]
+  },
+  "item_pickup_metal_case": {
+    "sounds": [
+      "raidpack:items/pickup/cigarette_case_contact"
+    ]
+  },
+  "item_pickup_card_pass": {
+    "sounds": [
+      "raidpack:items/pickup/pass_card_contact"
+    ]
+  },
+  "item_pickup_leather_book": {
+    "sounds": [
+      "raidpack:items/pickup/bound_book_contact"
+    ]
+  },
+  "item_pickup_flight_recorder": {
+    "sounds": [
+      "raidpack:items/pickup/recorder_body_contact"
+    ]
+  },
+  "item_pickup_dosimeter": {
+    "sounds": [
+      "raidpack:items/pickup/dosimeter_body_contact"
+    ]
+  },
+  "item_pickup_watch": {
+    "sounds": [
+      "raidpack:items/pickup/watch_strap_contact"
+    ]
+  },
+  "item_pickup_cassette": {
+    "sounds": [
+      "raidpack:items/pickup/cassette_shell_contact"
+    ]
+  },
+  "item_pickup_sealed_can": {
+    "sounds": [
+      "raidpack:items/pickup/sealed_can_contact"
+    ]
+  },
+  "item_pickup_wire": {
+    "sounds": [
+      "raidpack:items/pickup/wire_coil_contact"
+    ]
+  },
+  "airdrop_rotor": {
+    "subtitle": "subtitles.raidpack.airdrop_rotor",
+    "sounds": [
+      {
+        "name": "raidpack:events/airdrop_rotor",
+        "attenuation_distance": 512
+      }
+    ]
+  },
+  "airdrop_canopy": {
+    "subtitle": "subtitles.raidpack.airdrop_canopy",
+    "sounds": [
+      {
+        "name": "raidpack:events/airdrop_canopy",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "airdrop_fabric_settle": {
+    "subtitle": "subtitles.raidpack.airdrop_fabric_settle",
+    "sounds": [
+      {
+        "name": "raidpack:events/airdrop_fabric_settle",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "rift_idle": {
+    "subtitle": "subtitles.raidpack.rift_idle",
+    "sounds": [
+      {
+        "name": "raidpack:events/rift_idle",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "rift_running": {
+    "subtitle": "subtitles.raidpack.rift_running",
+    "sounds": [
+      {
+        "name": "raidpack:events/rift_running",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "rift_start": {
+    "subtitle": "subtitles.raidpack.rift_start",
+    "sounds": [
+      {
+        "name": "raidpack:events/rift_start",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "rift_wave": {
+    "subtitle": "subtitles.raidpack.rift_wave",
+    "sounds": [
+      {
+        "name": "raidpack:events/rift_wave",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "rift_finish": {
+    "subtitle": "subtitles.raidpack.rift_finish",
+    "sounds": [
+      {
+        "name": "raidpack:events/rift_finish",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "ui_nvg_on": {
+    "sounds": [
+      "raidpack:ui/nvg_on"
+    ]
+  },
+  "ui_nvg_off": {
+    "sounds": [
+      "raidpack:ui/nvg_off"
+    ]
+  },
+  "radar_power_on": {
+    "sounds": [
+      "raidpack:radar/radar_power_on"
+    ]
+  },
+  "radar_ping": {
+    "sounds": [
+      "raidpack:radar/radar_ping"
+    ]
+  },
+  "radar_ping_rare": {
+    "sounds": [
+      "raidpack:radar/radar_ping_rare"
+    ]
+  }
+}

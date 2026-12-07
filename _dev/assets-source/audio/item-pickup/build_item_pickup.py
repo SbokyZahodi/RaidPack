@@ -15,7 +15,7 @@ from scipy.signal import resample_poly
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-ASSETS = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod"
+ASSETS = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack"
 RATE = 48000
 ARCHIVE = Path.home() / "Downloads/Audio_Expansion.8.7z"
 PREFIX = "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/"
@@ -99,7 +99,7 @@ def main():
                                    rms=round(float(np.sqrt(np.mean(decoded*decoded))),6),peak=round(float(np.max(np.abs(decoded))),6),
                                    sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
                 edits[name] = layers(record)
-            sounds.append("examplemod:items/pickup/"+name)
+            sounds.append("raidpack:items/pickup/"+name)
         events["item_pickup_"+key] = dict(sounds=sounds)
         runtime[key] = {k:v for k,v in definition.items() if k != "sources"}
     sound_path = ASSETS / "sounds.json"

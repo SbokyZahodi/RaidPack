@@ -1,0 +1,53 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "tacz:modern_kinetic_gun",
+      "required": false
+    },
+    {
+      "id": "tacz:attachment",
+      "required": false
+    },
+    {
+      "id": "raidpack:copper_wire",
+      "required": false
+    },
+    {
+      "id": "raidpack:spark_plug",
+      "required": false
+    },
+    {
+      "id": "raidpack:precision_screwdriver_set",
+      "required": false
+    },
+    {
+      "id": "raidpack:silver_cigarette_case",
+      "required": false
+    },
+    {
+      "id": "raidpack:personal_dog_tag",
+      "required": false
+    },
+    {
+      "id": "raidpack:gold_chain",
+      "required": false
+    },
+    {
+      "id": "raidpack:field_compass",
+      "required": false
+    },
+    {
+      "id": "raidpack:tagged_keys",
+      "required": false
+    },
+    {
+      "id": "raidpack:army_canteen",
+      "required": false
+    },
+    {
+      "id": "raidpack:sealed_research_container",
+      "required": false
+    }
+  ]
+}

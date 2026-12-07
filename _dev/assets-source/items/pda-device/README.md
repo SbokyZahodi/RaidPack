@@ -23,7 +23,7 @@
   Project Y для истории исходников; обновлённый ПДА его не использует.
 - Игровой экспорт: `models/pda/field_terminal.json` и
   `textures/entity/pda/field_shell.png`, `field_rubber.png`, `field_metal.png`
-  внутри `assets/examplemod/`. Для этих трёх текстур включена линейная
+  внутри `assets/raidpack/`. Для этих трёх текстур включена линейная
   фильтрация и ограничение UV по краю через `.png.mcmeta`.
 - `render-preview.py` → `field-terminal-preview.png` — программный рендер
   настоящего игрового экспорта для осмотра модели. `--detail` создаёт

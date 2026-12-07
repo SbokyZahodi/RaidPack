@@ -1,0 +1,49 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "minecraft:paper",
+      "required": false
+    },
+    {
+      "id": "minecraft:book",
+      "required": false
+    },
+    {
+      "id": "minecraft:writable_book",
+      "required": false
+    },
+    {
+      "id": "minecraft:written_book",
+      "required": false
+    },
+    {
+      "id": "minecraft:map",
+      "required": false
+    },
+    {
+      "id": "minecraft:filled_map",
+      "required": false
+    },
+    {
+      "id": "raidpack:facility_pass",
+      "required": false
+    },
+    {
+      "id": "raidpack:technical_blueprints",
+      "required": false
+    },
+    {
+      "id": "raidpack:building_plan",
+      "required": false
+    },
+    {
+      "id": "raidpack:secret_file",
+      "required": false
+    },
+    {
+      "id": "raidpack:object_y_folder",
+      "required": false
+    }
+  ]
+}

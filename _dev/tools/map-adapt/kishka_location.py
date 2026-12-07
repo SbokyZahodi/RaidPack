@@ -32,10 +32,10 @@ def localize():
     ru=dict(name='КИШКА ЗОНЫ',subtitle='Извилистый овраг',description='Узкий овраг между лесистыми склонами. Дорога огибает заросшую низину, северный проход перекрыт каменным обвалом.',territory='Повышенная угроза. Крутые склоны и простреливаемые повороты дороги.',briefing='Выходы — на западном и южном подходах. Северный проход завален; держитесь дороги внутри оврага.',threat='Повышенная')
     en=dict(name='ZONE GUT',subtitle='Winding ravine',description='A narrow ravine between wooded slopes. A rockfall blocks the northern passage.',territory='Elevated threat. Steep slopes and exposed bends in the road.',briefing='Extract on the western and southern approaches. The northern passage is blocked by a rockfall.',threat='Elevated')
     for lang,strings in [('ru_ru',ru),('en_us',en)]:
-        path=ROOT/'mods/01-project-y-core/src/main/resources/assets/examplemod/lang'/f'{lang}.json'
+        path=ROOT/'mods/01-project-y-core/src/main/resources/assets/raidpack/lang'/f'{lang}.json'
         text=path.read_text(encoding='utf8');idx=text.rfind('}')
-        assert 'pda.examplemod.raid.kishka.name' not in text
-        text=text[:idx].rstrip()+',\n'+',\n'.join('  '+json.dumps('pda.examplemod.raid.kishka.'+k)+': '+json.dumps(v,ensure_ascii=False) for k,v in strings.items())+'\n}\n'
+        assert 'pda.raidpack.raid.kishka.name' not in text
+        text=text[:idx].rstrip()+',\n'+',\n'.join('  '+json.dumps('pda.raidpack.raid.kishka.'+k)+': '+json.dumps(v,ensure_ascii=False) for k,v in strings.items())+'\n}\n'
         json.loads(text);path.write_text(text,encoding='utf8')
 
 if __name__=='__main__':

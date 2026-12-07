@@ -16,7 +16,7 @@ import time
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 MODELS = ASSETS / 'models/item/food'
 TEXTURES = ASSETS / 'textures/models/food'
 MODELS.mkdir(parents=True, exist_ok=True)
@@ -736,15 +736,15 @@ class Mesh:
             'ground': {'translation':[0,3,0], 'scale':[.55,.55,.55]},
             'fixed': {'rotation':[0,0,-25], 'scale':[1,1,1]},
         }
-        model = {'loader':'forge:obj', 'model':f'examplemod:models/item/food/{name}.obj',
+        model = {'loader':'forge:obj', 'model':f'raidpack:models/item/food/{name}.obj',
                  'flip_v': True, 'automatic_culling': False, 'shade_quads': True,
-                 'render_type':'minecraft:cutout', 'textures':{'particle':'examplemod:models/food/metal'},
+                 'render_type':'minecraft:cutout', 'textures':{'particle':'raidpack:models/food/metal'},
                  'display': display}
         (MODELS / (name+'.json')).write_text(json.dumps(model, indent=2)+'\n', encoding='utf-8')
 
 
 materials = [p.stem for p in sorted(TEXTURES.glob('*.png'))]
-(MODELS / 'food.mtl').write_text('\n'.join(f'newmtl {m}\nKd 1 1 1\nmap_Kd examplemod:models/food/{m}\n' for m in materials), encoding='utf-8')
+(MODELS / 'food.mtl').write_text('\n'.join(f'newmtl {m}\nKd 1 1 1\nmap_Kd raidpack:models/food/{m}\n' for m in materials), encoding='utf-8')
 
 
 def _tube(mesh, path, radius, material, sides=6):

@@ -4,7 +4,7 @@ import random
 from PIL import Image
 
 root = Path(__file__).resolve().parents[4]
-target = root / "mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/characters/amber_grain.png"
+target = root / "mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/characters/amber_grain.png"
 target.parent.mkdir(parents=True, exist_ok=True)
 rng = random.Random(20261025)
 width, height = 468, 78

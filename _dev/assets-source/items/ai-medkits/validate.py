@@ -15,7 +15,7 @@ OUT = HERE / "out"
 TEX = OUT / "textures"
 ROOT = HERE.parents[3]
 
-MED_ASSETS = ROOT / "mods/07-project-y-medical/src/main/resources/assets/examplemod"
+MED_ASSETS = ROOT / "mods/07-project-y-medical/src/main/resources/assets/raidpack"
 VARIANTS = ("medkit", "army_medkit", "sci_medkit")
 COMMON_TEX = ("plastic", "metal", "paper")
 
@@ -108,12 +108,12 @@ def validate_all():
             validate_obj(obj, mtl)
             data = json.loads(jsn.read_text(encoding="utf-8"))
             assert data["loader"] == "forge:obj"
-            assert data["model"] == f"examplemod:models/item/medical/{kit}_{part}.obj"
+            assert data["model"] == f"raidpack:models/item/medical/{kit}_{part}.obj"
 
         item_json = json.loads((OUT / f"{kit}.json").read_text(encoding="utf-8"))
         assert item_json["loader"] == "forge:separate_transforms"
         assert item_json["base"]["loader"] == "forge:obj"
-        assert item_json["perspectives"]["gui"]["textures"]["layer0"] == f"examplemod:item/{kit}_ai_icon"
+        assert item_json["perspectives"]["gui"]["textures"]["layer0"] == f"raidpack:item/{kit}_ai_icon"
 
     print("Validation passed: all 3 AI-2 medkits (OBJ, MTL, JSON, textures, 128x128 icons).")
 

@@ -16,7 +16,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 
 /** Exercises the shipped transforms on installed TaCZ; never loads game classes. */
 public final class TaczFieldCrosshairTest {
-    private static final String BRIDGE = "com/example/examplemod/compat/tacz/TaczFieldHudCompat";
+    private static final String BRIDGE = "com/raidpack/compat/tacz/TaczFieldHudCompat";
 
     public static void main(String[] args) throws Exception {
         var engine = new NashornScriptEngineFactory().getScriptEngine();

@@ -15,7 +15,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 /** Verifies the installed FPM hand-policy patch without loading Minecraft. */
 public final class FirstPersonItemUseTest {
     private static final String DESC = "(Lnet/minecraft/world/entity/LivingEntity;)Z";
-    private static final String BRIDGE = "com/example/examplemod/compat/firstperson/FirstPersonItemUseBridge";
+    private static final String BRIDGE = "com/raidpack/compat/firstperson/FirstPersonItemUseBridge";
     private static final String[] METHODS = {"showVanillaHands", "hideArmsAndItems", "dynamicHandsEnabled"};
 
     public static boolean ownsHands(Object entity) { return entity != null; }
@@ -101,7 +101,7 @@ public final class FirstPersonItemUseTest {
     // hideArmsAndItems -> lookingDown -> dynamicHandsEnabled -> ownsHands.
     private static void auditPolicyCalls(Path classes, String owner, String name, java.util.Set<String> visited)
             throws Exception {
-        if (!owner.startsWith("com/example/examplemod/") || !visited.add(owner + "." + name)) return;
+        if (!owner.startsWith("com/raidpack/") || !visited.add(owner + "." + name)) return;
         ClassNode node = new ClassNode();
         new ClassReader(Files.readAllBytes(classes.resolve(owner + ".class"))).accept(node, 0);
         boolean found = false;

@@ -1,0 +1,14 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "raidpack:models/item/artefacts/sliznyak.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/sliznyak__z",
+    "layer1": "raidpack:models/artefacts/sliznyak__material",
+    "diffuse": "raidpack:models/artefacts/sliznyak__z",
+    "particle": "raidpack:models/artefacts/sliznyak__z"
+  }
+}

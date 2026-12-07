@@ -6,7 +6,7 @@ import json
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
-SOUNDS=ROOT/'mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/events'
+SOUNDS=ROOT/'mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/events'
 titles={
     'airdrop_rotor':('Вертолёт','Запись зависшего вертолёта; движение источника задаётся игрой.'),
     'airdrop_canopy':('Купол в воздухе','Движение ткани, с паузами между хлопками.'),

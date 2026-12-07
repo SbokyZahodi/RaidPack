@@ -82,20 +82,20 @@ PALETTES = {
 
 def materials_for(kit: str) -> dict[str, str]:
     return {
-        "case": "examplemod:item/ai_medkit/plastic",
-        "lid": "examplemod:item/ai_medkit/plastic",
-        "rim": "examplemod:item/ai_medkit/plastic",
-        "tray": "examplemod:item/ai_medkit/plastic",
-        "can_cream": "examplemod:item/ai_medkit/plastic",
-        "can_red": "examplemod:item/ai_medkit/plastic",
-        "can_olive": "examplemod:item/ai_medkit/plastic",
-        "can_amber": "examplemod:item/ai_medkit/plastic",
-        "can_blue": "examplemod:item/ai_medkit/plastic",
-        "foil": "examplemod:item/ai_medkit/metal",
-        "metal": "examplemod:item/ai_medkit/metal",
-        "glass": "examplemod:item/ai_medkit/plastic",
-        "packet": "examplemod:item/ai_medkit/paper",
-        "details": f"examplemod:item/ai_medkit/{kit}_details",
+        "case": "raidpack:item/ai_medkit/plastic",
+        "lid": "raidpack:item/ai_medkit/plastic",
+        "rim": "raidpack:item/ai_medkit/plastic",
+        "tray": "raidpack:item/ai_medkit/plastic",
+        "can_cream": "raidpack:item/ai_medkit/plastic",
+        "can_red": "raidpack:item/ai_medkit/plastic",
+        "can_olive": "raidpack:item/ai_medkit/plastic",
+        "can_amber": "raidpack:item/ai_medkit/plastic",
+        "can_blue": "raidpack:item/ai_medkit/plastic",
+        "foil": "raidpack:item/ai_medkit/metal",
+        "metal": "raidpack:item/ai_medkit/metal",
+        "glass": "raidpack:item/ai_medkit/plastic",
+        "packet": "raidpack:item/ai_medkit/paper",
+        "details": f"raidpack:item/ai_medkit/{kit}_details",
     }
 
 
@@ -351,7 +351,7 @@ def write_item_json(path: Path, kit: str, particle: str):
         "textures": {"particle": particle},
         "base": {
             "loader": "forge:obj",
-            "model": f"examplemod:models/item/medical/{kit}_closed.obj",
+            "model": f"raidpack:models/item/medical/{kit}_closed.obj",
             "flip_v": True,
             "automatic_culling": False,
             "shade_quads": True,
@@ -362,7 +362,7 @@ def write_item_json(path: Path, kit: str, particle: str):
         "perspectives": {
             "gui": {
                 "parent": "minecraft:item/generated",
-                "textures": {"layer0": f"examplemod:item/{kit}_ai_icon"},
+                "textures": {"layer0": f"raidpack:item/{kit}_ai_icon"},
             }
         },
     }
@@ -390,7 +390,7 @@ def main():
             mesh.export_obj(obj_p, mtl_p, mats)
             write_obj_json(
                 OUT / f"{kit}_{part_name}.json",
-                f"examplemod:models/item/medical/{kit}_{part_name}.obj",
+                f"raidpack:models/item/medical/{kit}_{part_name}.obj",
                 mats["case"],
                 DISPLAY if part_name == "closed" else None,
             )

@@ -18,7 +18,7 @@
     {
       "type": "minecraft:filter",
       "pattern": {
-        "namespace": "examplemod",
+        "namespace": "raidpack",
         "path": "models/artefacts/(puzir__material|sc2019_11350__body)"
       }
     }

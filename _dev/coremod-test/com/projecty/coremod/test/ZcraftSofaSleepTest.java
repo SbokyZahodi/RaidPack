@@ -15,7 +15,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 
 /** Checks the optional ZCraft Forge hooks against installed bytecode without loading Minecraft. */
 public final class ZcraftSofaSleepTest {
-    private static final String BRIDGE = "com/example/examplemod/compat/zcraft/SofaSleep";
+    private static final String BRIDGE = "com/raidpack/compat/zcraft/SofaSleep";
     private static final String CAMERA_SETUP_DESC =
             "(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V";
     private static final Object SOFA = new Object();

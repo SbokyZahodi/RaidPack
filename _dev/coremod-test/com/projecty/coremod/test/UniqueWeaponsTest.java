@@ -73,17 +73,17 @@ public final class UniqueWeaponsTest {
             }
         }
         ClassNode factory = new ClassNode();
-        new ClassReader(Files.readAllBytes(Path.of(args[2], "com/example/examplemod/compat/tacz/UniqueWeapons.class"))).accept(factory, 0);
+        new ClassReader(Files.readAllBytes(Path.of(args[2], "com/raidpack/compat/tacz/UniqueWeapons.class"))).accept(factory, 0);
         for (String call : new String[]{"setAttachmentLock", "installAttachment", "allowAttachment", "setHoverName", "putString"}) {
             require(calls(factory, call), "factory contract: " + call);
         }
         for (String loot : new String[]{"content/discovery/DiscoveryStashLoot", "pda/QuestStashLoot"}) {
             ClassNode node = new ClassNode();
-            new ClassReader(Files.readAllBytes(Path.of(args[2], "com/example/examplemod/" + loot + ".class"))).accept(node, 0);
+            new ClassReader(Files.readAllBytes(Path.of(args[2], "com/raidpack/" + loot + ".class"))).accept(node, 0);
             require(calls(node, "rollReward"), "unique rewards connected: " + loot);
         }
         ClassNode attachments = new ClassNode();
-        new ClassReader(Files.readAllBytes(Path.of(args[2], "com/example/examplemod/compat/tacz/StashWeaponAttachments.class"))).accept(attachments, 0);
+        new ClassReader(Files.readAllBytes(Path.of(args[2], "com/raidpack/compat/tacz/StashWeaponAttachments.class"))).accept(attachments, 0);
         require(calls(attachments, "hasAttachmentLock"), "random attachment rolls must preserve locked loadouts");
         System.out.println("UniqueWeaponsTest: ten random + boss-exclusive blueprints complete and compatible; native server locks OK");
     }

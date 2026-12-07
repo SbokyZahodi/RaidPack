@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
-OUTPUT = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/sounds/structures/vault"
+OUTPUT = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/sounds/structures/vault"
 SOURCES = HERE / "sources"
 SR = 44100
 TAU = 2.0 * math.pi

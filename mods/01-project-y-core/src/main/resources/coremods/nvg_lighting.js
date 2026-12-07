@@ -31,7 +31,7 @@ function filterNightVision(method) {
         if (insn.getOpcode() !== O.FRETURN) continue;
         var code = new InsnList();
         code.add(new VarInsnNode(O.ALOAD, 0));
-        code.add(new MethodInsnNode(O.INVOKESTATIC, 'com/example/examplemod/client/ProjectYNvgClient',
+        code.add(new MethodInsnNode(O.INVOKESTATIC, 'com/raidpack/client/ProjectYNvgClient',
                 'filterNightVision', '(FLnet/minecraft/world/entity/LivingEntity;)F', false));
         method.instructions.insertBefore(insn, code);
     }
@@ -50,7 +50,7 @@ function refreshLightmap(method) {
         if (insn.getOpcode() !== O.GETFIELD || insn.name !== dirtyField || insn.desc !== 'Z') continue;
         // OR the existing dirty flag with the NVG transition before the update guard.
         var code = new InsnList();
-        code.add(new MethodInsnNode(O.INVOKESTATIC, 'com/example/examplemod/client/ProjectYNvgClient',
+        code.add(new MethodInsnNode(O.INVOKESTATIC, 'com/raidpack/client/ProjectYNvgClient',
                 'lightmapNeedsRefresh', '()Z', false));
         code.add(new InsnNode(O.IOR));
         method.instructions.insert(insn, code);

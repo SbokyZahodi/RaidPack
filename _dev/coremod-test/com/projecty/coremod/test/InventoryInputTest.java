@@ -17,7 +17,7 @@ import org.objectweb.asm.tree.ClassNode;
 
 /** Executes production inventory callbacks with network/UI fixtures, without starting Minecraft. */
 public final class InventoryInputTest {
-    private static final String CLIENT = "com/example/examplemod/client/InventoryClient";
+    private static final String CLIENT = "com/raidpack/client/InventoryClient";
     private static final String EVENTS = CLIENT + "$InventoryEvents";
     public static final class Player { }
     public static class Gui { }
@@ -90,11 +90,11 @@ public final class InventoryInputTest {
         mapping.put("net/minecraft/client/gui/screens/inventory/InventoryScreen", Type.getInternalName(VanillaInventory.class));
         mapping.put("net/minecraftforge/client/event/InputEvent$Key", Type.getInternalName(KeyEvent.class));
         mapping.put("net/minecraftforge/client/event/InputEvent$MouseScrollingEvent", Type.getInternalName(Wheel.class));
-        mapping.put("com/example/examplemod/client/PdaClient", Type.getInternalName(PdaBinding.class));
-        mapping.put("com/example/examplemod/client/WeaponHudClient", Type.getInternalName(Hud.class));
-        mapping.put("com/example/examplemod/network/ModNetworking", Type.getInternalName(Network.class));
-        mapping.put("com/example/examplemod/network/DrawWeaponPacket", Type.getInternalName(DrawPacket.class));
-        mapping.put("com/example/examplemod/network/OpenInventoryPacket", Type.getInternalName(OpenPacket.class));
+        mapping.put("com/raidpack/client/PdaClient", Type.getInternalName(PdaBinding.class));
+        mapping.put("com/raidpack/client/WeaponHudClient", Type.getInternalName(Hud.class));
+        mapping.put("com/raidpack/network/ModNetworking", Type.getInternalName(Network.class));
+        mapping.put("com/raidpack/network/DrawWeaponPacket", Type.getInternalName(DrawPacket.class));
+        mapping.put("com/raidpack/network/OpenInventoryPacket", Type.getInternalName(OpenPacket.class));
         Loader loader = new Loader();
         Path classes = Path.of(args[0]);
         loader.define(probe(classes, CLIENT, Set.of("weaponSlotForKey", "isHotbarNumberKey"), mapping));

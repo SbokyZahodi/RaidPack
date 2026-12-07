@@ -27,17 +27,17 @@ try {
     $options = Join-Path $fixture 'minecraft/options.txt'
     $cases = @(
         @{ Rows = @('key_key.taczflashierflashlights.toggle:key.keyboard.k'); Expected = 'key.keyboard.k' },
-        @{ Rows = @('key_key.examplemod.weapon_flashlight:key.keyboard.f8'); Expected = 'key.keyboard.f8' },
+        @{ Rows = @('key_key.raidpack.weapon_flashlight:key.keyboard.f8'); Expected = 'key.keyboard.f8' },
         @{ Rows = @(); Expected = 'key.keyboard.n' },
-        @{ Rows = @('key_key.examplemod.weapon_flashlight:key.keyboard.n', 'key_key.taczflashierflashlights.toggle:key.keyboard.j'); Expected = 'key.keyboard.n' },
+        @{ Rows = @('key_key.raidpack.weapon_flashlight:key.keyboard.n', 'key_key.taczflashierflashlights.toggle:key.keyboard.j'); Expected = 'key.keyboard.n' },
         @{ Rows = @('key_key.taczflashierflashlights.toggle:key.keyboard.unknown'); Expected = 'key.keyboard.unknown' }
     )
     foreach ($case in $cases) {
         [IO.File]::WriteAllLines($options, @('fov:83', 'key_key.attack:key.mouse.left', 'key_key.flashlight.toggle:key.keyboard.v') + $case.Rows, $utf8)
         & (Join-Path $PSScriptRoot 'configure-weapon-flashlight.ps1') -InstancePath $fixture | Out-Null
         $rows = [IO.File]::ReadAllLines($options)
-        $binding = @($rows | Where-Object { $_.StartsWith('key_key.examplemod.weapon_flashlight:') })
-        if ($binding.Count -ne 1 -or $binding[0] -cne ('key_key.examplemod.weapon_flashlight:' + $case.Expected)) { throw 'Wrong native flashlight binding.' }
+        $binding = @($rows | Where-Object { $_.StartsWith('key_key.raidpack.weapon_flashlight:') })
+        if ($binding.Count -ne 1 -or $binding[0] -cne ('key_key.raidpack.weapon_flashlight:' + $case.Expected)) { throw 'Wrong native flashlight binding.' }
         if ($rows | Where-Object { $_.StartsWith('key_key.taczflashierflashlights.toggle:') }) { throw 'Retired addon key retained.' }
         foreach ($expected in @('fov:83', 'key_key.attack:key.mouse.left', 'key_key.flashlight.toggle:key.keyboard.v')) {
             if ($rows -cnotcontains $expected) { throw 'An unrelated option changed.' }

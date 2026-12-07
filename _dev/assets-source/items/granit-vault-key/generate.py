@@ -10,7 +10,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 SOURCE = HERE / "granit-vault-key-source.png"
-OUTPUT = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/textures/item/granit_vault_key.png"
+OUTPUT = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/textures/item/granit_vault_key.png"
 SIZE = 128
 MARGIN = 4
 

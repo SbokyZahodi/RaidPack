@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[4]
-ASSETS = ROOT / "mods/02-project-y-ai/src/main/resources/assets/examplemod"
+ASSETS = ROOT / "mods/02-project-y-ai/src/main/resources/assets/raidpack"
 OBJ_DIR = ASSETS / "models/item/artefact_case"
 TEX_DIR = ASSETS / "textures/item/artefact_case"
 

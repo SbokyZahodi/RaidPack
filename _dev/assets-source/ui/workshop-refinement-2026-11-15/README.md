@@ -6,7 +6,7 @@
 
 `node-atlas.png` — исходник материала узлов, 1402×1122 RGBA, 5 столбцов × 4 строки.
 Создан штатным ImageGen; полный запрос в `node-art-prompt.txt`.
-Runtime-копия: `mods/10-project-y-hideout/src/main/resources/assets/examplemod/textures/gui/workshop/node_atlas.png`.
+Runtime-копия: `mods/10-project-y-hideout/src/main/resources/assets/raidpack/textures/gui/workshop/node_atlas.png`.
 Нумерация слева направо, сверху вниз, начиная с нуля:
 
 | Ячейка | Материал |

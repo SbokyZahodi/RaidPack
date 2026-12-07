@@ -17,7 +17,7 @@ function framedLodMaterial(node) {
     var state = 'Lnet/minecraft/world/level/block/state/BlockState;';
     var wrapper = 'Lcom/seibel/distanthorizons/core/wrapperInterfaces/block/IBlockStateWrapper;';
     var mutable = 'Lcom/seibel/distanthorizons/core/wrapperInterfaces/misc/IMutableBlockPosWrapper;';
-    var bridge = 'com/example/examplemod/compat/distanthorizons/FramedLodMaterial';
+    var bridge = 'com/raidpack/compat/distanthorizons/FramedLodMaterial';
     var covered = 0;
     for (var m = 0; m < node.methods.size(); m++) {
         var method = node.methods.get(m);

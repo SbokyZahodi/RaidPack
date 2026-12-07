@@ -133,7 +133,7 @@ public final class PdaJourneyMapTerrainTest {
     public static void main(String[] args) throws Exception {
         Path classes = Path.of(args[0]);
         loadNativeProjection(Path.of(args[1]));
-        String owner = "com/example/examplemod/compat/journeymap/PdaJourneyMapTerrain";
+        String owner = "com/raidpack/compat/journeymap/PdaJourneyMapTerrain";
         String probe = "com/projecty/coremod/test/PdaJourneyMapTerrainProbe";
         Map<String, String> mapping = new HashMap<>();
         mapping.put(owner, probe);
@@ -152,8 +152,8 @@ public final class PdaJourneyMapTerrainTest {
         bind(mapping, "com/mojang/blaze3d/vertex/BufferBuilder", Builder.class);
         bind(mapping, "net/minecraft/client/renderer/MultiBufferSource", Buffers.class);
         bind(mapping, "net/minecraft/client/renderer/MultiBufferSource$BufferSource", Buffers.Source.class);
-        bind(mapping, "com/example/examplemod/client/PdaTaskMap$Terrain", Terrain.class);
-        bind(mapping, "com/example/examplemod/client/PdaTaskMap$View", View.class);
+        bind(mapping, "com/raidpack/client/PdaTaskMap$Terrain", Terrain.class);
+        bind(mapping, "com/raidpack/client/PdaTaskMap$View", View.class);
         Map<String, byte[]> definitions = new HashMap<>();
         for (String suffix : new String[]{"", "$TerrainRenderer", "$TerrainState"}) {
             ClassWriter writer = new ClassWriter(0);

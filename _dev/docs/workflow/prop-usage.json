@@ -13,7 +13,7 @@
       "note": "Shelter equipment is installed on purchase or migration. The staged BlueMap copy shows the planned anchors. Tools and parts stay on the shelf next to the bench; the entrance and front working aisle stay clear.",
       "props": [
         {
-          "id": "examplemod:hideout_workshop",
+          "id": "raidpack:hideout_workshop",
           "role": "Wall-side bench with open drawers and controls",
           "count": 1
         },

@@ -69,7 +69,7 @@ public final class InfectionHealthSyncTest {
 
         ClassNode adapter = new ClassNode();
         new ClassReader(Files.readAllBytes(Path.of(args[1]).resolve(
-                "com/example/examplemod/client/InfectionHealthClient.class"))).accept(adapter, 0);
+                "com/raidpack/client/InfectionHealthClient.class"))).accept(adapter, 0);
         MethodNode apply = adapter.methods.stream().filter(m -> m.name.equals("apply")).findFirst().orElseThrow();
         apply.desc = "(L" + FIXTURE + ";FF)V";
         for (var instruction : apply.instructions) {

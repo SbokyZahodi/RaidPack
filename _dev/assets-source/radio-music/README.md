@@ -11,5 +11,5 @@
 Конвертация: ffmpeg -i <mp3> -vn -map 0:a:0 -map_metadata -1 -ac 1 -ar 44100 -c:a libvorbis -q:a 5 radio_music_N.ogg (mono, позиционное воспроизведение).
 
 ВАЖНО (урок от 07.12.2026): исходные mp3 несут вложенную обложку альбома; без `-vn -map 0:a:0 -map_metadata -1` ffmpeg кладёт её в ogg как видеопоток Theora — игра такой файл звуком не считает и молча не проигрывает. Первый вариант треков 1–2 был именно таким, из-за чего играла только дорожка 3.
-Игровые ассеты: mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/radio/music/.
+Игровые ассеты: mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/radio/music/.
 Регистрация в sounds.json: radio_music_1..radio_music_3 (category music, stream true).

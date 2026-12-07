@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent / "artefact-case"))
 from case_mesh import Mesh
 
-ASSETS = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod"
+ASSETS = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack"
 TEXTURES = ASSETS / "textures/item/artefact_containers"
 ITEM_MODELS = ASSETS / "models/item"
 MESHES = ITEM_MODELS / "artefact_containers"
@@ -75,7 +75,7 @@ def build_case(tier):
 
 
 def write_model(directory, tier, item_id):
-    particles = f"examplemod:item/artefact_containers/{TIERS[tier][0]}"
+    particles = f"raidpack:item/artefact_containers/{TIERS[tier][0]}"
     ground_scale = .52
     in_hand = .52
     data = {
@@ -84,7 +84,7 @@ def write_model(directory, tier, item_id):
         "textures": {"particle": particles},
         "base": {
             "loader": "forge:obj",
-            "model": f"examplemod:models/item/artefact_containers/{item_id}.obj",
+            "model": f"raidpack:models/item/artefact_containers/{item_id}.obj",
             "flip_v": True,
             "automatic_culling": False,
             "shade_quads": True,
@@ -99,7 +99,7 @@ def write_model(directory, tier, item_id):
             },
         },
         "perspectives": {"gui": {"parent": "minecraft:item/generated", "textures": {
-            "layer0": f"examplemod:item/artefact_containers/{tier}_icon"
+            "layer0": f"raidpack:item/artefact_containers/{tier}_icon"
         }}},
     }
     (directory / f"{item_id}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -113,7 +113,7 @@ def main():
         meshes = staging / "meshes"
         models.mkdir()
         build_materials(textures)
-        materials = {name: f"examplemod:item/artefact_containers/{name}" for name in COLORS}
+        materials = {name: f"raidpack:item/artefact_containers/{name}" for name in COLORS}
         for tier in TIERS:
             item_id = f"{tier}_artefact_container"
             mesh = build_case(tier)

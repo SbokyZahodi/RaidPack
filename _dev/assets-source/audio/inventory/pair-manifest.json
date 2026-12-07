@@ -4,7 +4,7 @@
   "processing": "Full recorded gestures, native speed and pitch; mono 48 kHz, 6/35 ms fades and level matching.",
   "files": [
     {
-      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/ui/inventory_open.ogg",
+      "file": "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/ui/inventory_open.ogg",
       "event": "ui_backpack_open",
       "source": "sources-audio-expansion/inv_open.ogg",
       "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/inv_open.ogg",
@@ -19,7 +19,7 @@
       "sha256": "021ac9139b14d85f285078a284f921251ae334276b55487dc625c4e3aeecd9b9"
     },
     {
-      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/ui/inventory_close.ogg",
+      "file": "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/ui/inventory_close.ogg",
       "event": "ui_backpack_close",
       "source": "sources-audio-expansion/inv_close.ogg",
       "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/inv_close.ogg",

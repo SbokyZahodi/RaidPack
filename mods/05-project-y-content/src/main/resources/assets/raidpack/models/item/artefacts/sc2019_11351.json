@@ -1,0 +1,13 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "model": "raidpack:models/item/artefacts/sc2019_11351.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/sc2019_11351__material",
+    "layer1": "raidpack:models/artefacts/sc2019_11351__material_001",
+    "diffuse": "raidpack:models/artefacts/sc2019_11351__material",
+    "particle": "raidpack:models/artefacts/sc2019_11351__material"
+  }
+}

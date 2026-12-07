@@ -47,7 +47,7 @@ foreach ($name in @('openlights-client.toml', 'taczopenlights-client.toml')) {
 $options = Join-Path $minecraftPath 'options.txt'
 if (Test-Path -LiteralPath $options -PathType Leaf) {
     $lines = [IO.File]::ReadAllLines($options)
-    $nativePrefix = 'key_key.examplemod.weapon_flashlight:'
+    $nativePrefix = 'key_key.raidpack.weapon_flashlight:'
     $addonPrefix = 'key_key.taczflashierflashlights.toggle:'
     $native = @($lines | Where-Object { $_.StartsWith($nativePrefix) })
     $addon = @($lines | Where-Object { $_.StartsWith($addonPrefix) })

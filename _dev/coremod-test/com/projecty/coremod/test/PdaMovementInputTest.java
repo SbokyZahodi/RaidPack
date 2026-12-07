@@ -108,7 +108,7 @@ public final class PdaMovementInputTest {
     }
 
     public static void main(String[] args) throws Exception {
-        String owner = "com/example/examplemod/client/PdaMovementInput";
+        String owner = "com/raidpack/client/PdaMovementInput";
         Map<String, String> mapping = new HashMap<>();
         mapping.put(owner, "com/projecty/coremod/test/PdaMovementProbe");
         bind(mapping, "com/mojang/blaze3d/platform/InputConstants", NativeKeys.class);
@@ -124,8 +124,8 @@ public final class PdaMovementInputTest {
         bind(mapping, "net/minecraft/world/entity/LivingEntity", LivingEntity.class);
         bind(mapping, "net/minecraft/client/gui/screens/Screen", Screen.class);
         bind(mapping, "net/minecraft/client/gui/screens/Overlay", Overlay.class);
-        bind(mapping, "com/example/examplemod/client/ProjectYPdaScreen", PdaScreen.class);
-        bind(mapping, "com/example/examplemod/client/QuickRadialScreen", RadialScreen.class);
+        bind(mapping, "com/raidpack/client/ProjectYPdaScreen", PdaScreen.class);
+        bind(mapping, "com/raidpack/client/QuickRadialScreen", RadialScreen.class);
         bind(mapping, "net/minecraft/util/Mth", Maths.class);
         bind(mapping, "net/minecraft/world/item/enchantment/EnchantmentHelper", Enchantments.class);
         bind(mapping, "net/minecraftforge/client/event/MovementInputUpdateEvent", MovementEvent.class);

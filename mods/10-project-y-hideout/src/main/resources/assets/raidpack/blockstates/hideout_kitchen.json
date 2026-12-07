@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "raidpack:block/hideout_kitchen",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "raidpack:block/hideout_kitchen",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "raidpack:block/hideout_kitchen",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "raidpack:block/hideout_kitchen",
+      "y": 270
+    }
+  }
+}

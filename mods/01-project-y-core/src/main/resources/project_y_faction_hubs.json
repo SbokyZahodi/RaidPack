@@ -2,7 +2,7 @@
   {
     "id": "stalker_channel",
     "faction": 0,
-    "title": "hub.examplemod.stalker_channel",
+    "title": "hub.raidpack.stalker_channel",
     "bounds": {
       "minX": -4012,
       "minY": 68,
@@ -215,7 +215,7 @@
   {
     "id": "scientists",
     "faction": 1,
-    "title": "hub.examplemod.scientists",
+    "title": "hub.raidpack.scientists",
     "bounds": {
       "minX": -5201,
       "minY": 66,

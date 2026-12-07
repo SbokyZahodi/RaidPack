@@ -9,7 +9,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC = Path(__file__).resolve().parent / 'nvg-empty-source.jpg'
-DST = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/inventory/nvg.png'
+DST = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/inventory/nvg.png'
 SIZE = 512
 LINE_RGB = (95, 103, 99)
 

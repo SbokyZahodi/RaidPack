@@ -6,9 +6,9 @@
   "overrides": [
     {
       "predicate": {
-        "examplemod:quest_cargo": 1.0
+        "raidpack:quest_cargo": 1.0
       },
-      "model": "examplemod:item/quest_cargo"
+      "model": "raidpack:item/quest_cargo"
     }
   ]
 }

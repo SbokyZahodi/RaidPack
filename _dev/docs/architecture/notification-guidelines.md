@@ -241,17 +241,17 @@ HUD показывает до трёх карточек одновременно
 
 ## 12. Ориентиры в коде
 
-- [ProjectYNotifications](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/network/ProjectYNotifications.java) —
+- [ProjectYNotifications](../../../mods/01-project-y-core/src/main/java/com/raidpack/network/ProjectYNotifications.java) —
   серверная точка входа для HUD-карточек.
-- [TaskNotificationClient](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/TaskNotificationClient.java) —
+- [TaskNotificationClient](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/TaskNotificationClient.java) —
   очередь, 240 тиков на страницу, журнал, непрочитанное и звук.
-- [NotificationHud](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/NotificationHud.java) —
+- [NotificationHud](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/NotificationHud.java) —
   отрисовка только первой карточки и постраничная разбивка.
-- [StalkerHud](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/StalkerHud.java) —
+- [StalkerHud](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/StalkerHud.java) —
   HUD не рисуется, пока открыт экран.
-- [ProjectYPdaScreen](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/ProjectYPdaScreen.java) —
+- [ProjectYPdaScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYPdaScreen.java) —
   журнал уведомлений и отметка непрочитанного.
-- [ShowNotificationPacket](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/network/ShowNotificationPacket.java) —
+- [ShowNotificationPacket](../../../mods/01-project-y-core/src/main/java/com/raidpack/network/ShowNotificationPacket.java) —
   типы HUD-событий; новый тип должен иметь описанное назначение и допустимые
   источники.
 

@@ -2,7 +2,7 @@
 
 Создана 2026-10-13 встроенным инструментом image_gen, редактирование `pda-icon-v3.png`.
 Экран заменён на список записей со строкой состояния и навигацией; корпус сохранён.
-Исходник: `pda-icon-v4.png`; игровая текстура: `assets/examplemod/textures/item/loot_pda_v4.png`, 128×128, прозрачный PNG.
+Исходник: `pda-icon-v4.png`; игровая текстура: `assets/raidpack/textures/item/loot_pda_v4.png`, 128×128, прозрачный PNG.
 Используется предметами `loot_pda` и `quest_pda`.
 
 ## Промпт

@@ -1,7 +1,7 @@
 param([Parameter(Mandatory = $true)][string]$Source)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
-$dest = Join-Path $repo 'mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/contamination'
+$dest = Join-Path $repo 'mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/contamination'
 $pairs = @()
 foreach ($index in 1..8) { $pairs += @{source="geiger_${index}_.ogg"; target="geiger_${index}.ogg"} }
 foreach ($name in @('biological.ogg', 'psy_voices_1.ogg', 'psy_voices_2.ogg')) {

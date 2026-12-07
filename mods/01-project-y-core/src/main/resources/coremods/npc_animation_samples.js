@@ -23,8 +23,8 @@ function cacheNpcSamples(node) {
     var Type = Java.type('org.objectweb.asm.Type');
     var player = 'dev/kosmx/playerAnim/api/layered/KeyframeAnimationPlayer';
     var vec = 'dev/kosmx/playerAnim/core/util/Vec3f';
-    var helper = 'com/example/examplemod/compat/render/NpcAnimationSamples';
-    var sample = helper + '$Sample', context = 'com/example/examplemod/client/NpcRenderContext';
+    var helper = 'com/raidpack/compat/render/NpcAnimationSamples';
+    var sample = helper + '$Sample', context = 'com/raidpack/client/NpcRenderContext';
     var descriptor = '(L' + vec + ';)L' + vec + ';';
     if (node.name !== player + '$BodyPart') return node;
     var ownerField = false, methods = [], indexes = [];

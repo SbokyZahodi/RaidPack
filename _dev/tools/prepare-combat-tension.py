@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ROOT / "_dev/assets-source/audio/combat/tension"
 SOURCES_JSON = ROOT / "_dev/assets-source/audio/combat/tension-sources.json"
-OUTPUT = ROOT / "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/zone"
+OUTPUT = ROOT / "mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/zone"
 
 
 def run(command, data=None):

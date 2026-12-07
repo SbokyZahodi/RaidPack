@@ -27,7 +27,7 @@ function optimizeBoneTransforms(node) {
     var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
     var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
     var FieldInsnNode = Java.type('org.objectweb.asm.tree.FieldInsnNode');
-    var bridge = 'com/example/examplemod/compat/tacz/TaczRenderPerf';
+    var bridge = 'com/raidpack/compat/tacz/TaczRenderPerf';
     var desc = '(Lcom/mojang/blaze3d/vertex/PoseStack;)V';
     var target = null;
     for (var m = 0; m < node.methods.size(); m++) {
@@ -68,7 +68,7 @@ function optimizeShadowLod(node) {
     var JumpInsnNode = Java.type('org.objectweb.asm.tree.JumpInsnNode');
     var LabelNode = Java.type('org.objectweb.asm.tree.LabelNode');
     var FrameNode = Java.type('org.objectweb.asm.tree.FrameNode');
-    var bridge = 'com/example/examplemod/compat/tacz/TaczRenderPerf';
+    var bridge = 'com/raidpack/compat/tacz/TaczRenderPerf';
     var target = null;
     for (var m = 0; m < node.methods.size(); m++) {
         var method = node.methods.get(m);

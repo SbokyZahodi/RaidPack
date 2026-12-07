@@ -46,7 +46,7 @@
 Небо выброса — не плоская красная заливка, а панорама из StalCraft 2019:
 кубмапа `gloomycore:sky/world0/test_ejection.ol` преобразована в
 эквиректангулярную карту 2048×1024
-(`mods/01-project-y-core/src/main/resources/assets/examplemod/textures/environment/blowout_sky.png`).
+(`mods/01-project-y-core/src/main/resources/assets/raidpack/textures/environment/blowout_sky.png`).
 Тёмно-багровые облака с оранжевыми прожилками и ярким пятном у горизонта
 сэмплируются по направлению камеры в полноэкранном проходе `blowout_skybox`.
 Проход маскируется очищенной мировой глубиной (`depth EQUAL`), поэтому не

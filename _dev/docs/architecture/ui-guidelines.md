@@ -29,13 +29,13 @@
 
 Рабочие примеры реализации:
 
-- [ProjectYInventoryScreen](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/ProjectYInventoryScreen.java).
-- [ProjectYTraderScreen](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/ProjectYTraderScreen.java).
-- [GlassTheme](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/GlassTheme.java) — общие примитивы, текст и акценты.
-- [ProjectYFenceScreen](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/ProjectYFenceScreen.java) — скупщик с той же матовой темой и клетками.
-- [RaidSummaryScreen](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/RaidSummaryScreen.java) — сводка рейда на общей матовой поверхности.
-- [FieldInventoryTheme](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/FieldInventoryTheme.java) — общий матовый материал этих экранов.
-- [GlassHoverCard](../../../mods/01-project-y-core/src/main/java/com/example/examplemod/client/GlassHoverCard.java) — описания предметов.
+- [ProjectYInventoryScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYInventoryScreen.java).
+- [ProjectYTraderScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYTraderScreen.java).
+- [GlassTheme](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/GlassTheme.java) — общие примитивы, текст и акценты.
+- [ProjectYFenceScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYFenceScreen.java) — скупщик с той же матовой темой и клетками.
+- [RaidSummaryScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/RaidSummaryScreen.java) — сводка рейда на общей матовой поверхности.
+- [FieldInventoryTheme](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/FieldInventoryTheme.java) — общий матовый материал этих экранов.
+- [GlassHoverCard](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/GlassHoverCard.java) — описания предметов.
 
 ## Палитра
 

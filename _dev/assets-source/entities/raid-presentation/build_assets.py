@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-ASSETS = ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/02-project-y-ai/src/main/resources/assets/raidpack'
 MESH = ASSETS / 'models/events'
 TEX = ASSETS / 'textures/events'
 MESH.mkdir(parents=True, exist_ok=True)
@@ -243,5 +243,5 @@ for i in range(16):
     canopy.path([(.43 if math.cos(a)>=0 else -.43,1.04,.4 if math.sin(a)>=0 else -.4),
                  (2.45*math.cos(a),3.85+.045*math.cos(a*24),2.45*math.sin(a))],.008,2,segments=4)
 canopy.export('cargo_canopy')
-(HERE/'field_equipment.mtl').write_text('newmtl field_equipment\nKd 1 1 1\nmap_Kd ../../../../mods/02-project-y-ai/src/main/resources/assets/examplemod/textures/events/field_equipment.png\n',encoding='utf-8')
+(HERE/'field_equipment.mtl').write_text('newmtl field_equipment\nKd 1 1 1\nmap_Kd ../../../../mods/02-project-y-ai/src/main/resources/assets/raidpack/textures/events/field_equipment.png\n',encoding='utf-8')
 print('Texture atlas and VFX masks exported to', TEX)

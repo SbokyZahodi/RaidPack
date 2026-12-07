@@ -12,7 +12,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/projecty_mutants/models'
-OUT = ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse'
+OUT = ROOT / 'mods/02-project-y-ai/src/main/resources/assets/raidpack/corpse'
 LOCKED = {
     'flesh': {11, 13, 14},
 }

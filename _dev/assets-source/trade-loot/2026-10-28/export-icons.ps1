@@ -4,7 +4,7 @@ $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../..'))
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'generation.json') -Raw | ConvertFrom-Json
 foreach ($id in $manifest.subjects.PSObject.Properties.Name) {
     $source = Join-Path $PSScriptRoot "$id.source.png"
-    $target = Join-Path $root "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/$id.png"
+    $target = Join-Path $root "mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/trade_loot/$id.png"
     $original = [Drawing.Image]::FromFile($source)
     try {
         if ($original.Width -ne $original.Height) { throw "Expected square source: $source" }

@@ -31,16 +31,16 @@ MODEL_ID = "detector_pisklya_hi"
 
 ATLAS = textures.atlas_uv
 MATERIALS = {
-    "shell": f"examplemod:item/{MODEL_ID}/shell",
-    "shell_dark": f"examplemod:item/{MODEL_ID}/shell",
-    "rubber": f"examplemod:item/{MODEL_ID}/rubber",
-    "steel": f"examplemod:item/{MODEL_ID}/metal",
-    "steel_dark": f"examplemod:item/{MODEL_ID}/metal",
-    "gunmetal": f"examplemod:item/{MODEL_ID}/metal",
-    "brass": f"examplemod:item/{MODEL_ID}/brass",
-    "lens": f"examplemod:item/{MODEL_ID}/lens",
-    "dark": f"examplemod:item/{MODEL_ID}/rubber",
-    "details": f"examplemod:item/{MODEL_ID}/details",
+    "shell": f"raidpack:item/{MODEL_ID}/shell",
+    "shell_dark": f"raidpack:item/{MODEL_ID}/shell",
+    "rubber": f"raidpack:item/{MODEL_ID}/rubber",
+    "steel": f"raidpack:item/{MODEL_ID}/metal",
+    "steel_dark": f"raidpack:item/{MODEL_ID}/metal",
+    "gunmetal": f"raidpack:item/{MODEL_ID}/metal",
+    "brass": f"raidpack:item/{MODEL_ID}/brass",
+    "lens": f"raidpack:item/{MODEL_ID}/lens",
+    "dark": f"raidpack:item/{MODEL_ID}/rubber",
+    "details": f"raidpack:item/{MODEL_ID}/details",
 }
 
 DISPLAY = {
@@ -300,22 +300,22 @@ def main():
         if block.startswith("newmtl lens"):
             block = block.replace("Ka 0 0 0", "Ka 1 1 1")
             block = block.replace(
-                f"map_Kd examplemod:item/{MODEL_ID}/lens",
-                f"map_Kd examplemod:item/{MODEL_ID}/lens_lit",
+                f"map_Kd raidpack:item/{MODEL_ID}/lens",
+                f"map_Kd raidpack:item/{MODEL_ID}/lens_lit",
             )
             blocks[index] = block
     contact_mtl.write_text("\n\n".join(blocks), encoding="utf-8")
 
     contact_json = OUT / f"{MODEL_ID}_contact.json"
     contact_data = json.loads(model.read_text(encoding="utf-8"))
-    contact_data["mtl_override"] = f"examplemod:models/item/{MODEL_ID}_contact.mtl"
+    contact_data["mtl_override"] = f"raidpack:models/item/{MODEL_ID}_contact.mtl"
     contact_json.write_text(json.dumps(contact_data, ensure_ascii=False, indent=2) + "\n",
                             encoding="utf-8")
 
     selector = json.loads(model.read_text(encoding="utf-8"))
     selector["overrides"] = [{
-        "predicate": {"examplemod:detector_contact": 1},
-        "model": f"examplemod:item/{MODEL_ID}_contact",
+        "predicate": {"raidpack:detector_contact": 1},
+        "model": f"raidpack:item/{MODEL_ID}_contact",
     }]
     (OUT / "detector_otklik.json").write_text(
         json.dumps(selector, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

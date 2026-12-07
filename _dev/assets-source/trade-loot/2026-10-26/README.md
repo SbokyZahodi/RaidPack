@@ -32,7 +32,7 @@
 этот более яркий вариант оформления.
 Промпты — в generation.json, финальные оригиналы — в *.source.png.
 Игровые текстуры — 128×128 RGBA с сохранённой прозрачностью в
-mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/.
+mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/trade_loot/.
 
 Повторный экспорт финальных исходников:
 

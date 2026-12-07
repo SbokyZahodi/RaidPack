@@ -155,7 +155,7 @@ def verify(backup):
         buckets=defaultdict(list)
         for point in expected_points:buckets[tuple(round(v*1000) for v in point)].append(point)
         canonical={}
-        actual=triangles['examplemod:block/agroprom_storage_tank']
+        actual=triangles['raidpack:block/agroprom_storage_tank']
         for point in {p for face in actual for p in face}:
             key=tuple(round(v*1000) for v in point)
             for delta in product((-1,0,1),repeat=3):

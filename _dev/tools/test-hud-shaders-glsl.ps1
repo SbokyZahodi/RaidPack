@@ -1,7 +1,7 @@
 param([Parameter(Mandatory = $true)][string]$Validator)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$shaderSource = Join-Path $PSScriptRoot '../../mods/01-project-y-core/src/main/resources/assets/examplemod/shaders/core'
+$shaderSource = Join-Path $PSScriptRoot '../../mods/01-project-y-core/src/main/resources/assets/raidpack/shaders/core'
 $hudTempBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $hudTestRoot = Join-Path $hudTempBase ('projecty-hud-glsl-' + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($hudTestRoot) | Out-Null

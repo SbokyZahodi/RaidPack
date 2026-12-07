@@ -15,7 +15,7 @@ OUT = HERE / "out"
 TEX = OUT / "textures"
 ROOT = HERE.parents[3]
 
-MED_ASSETS = ROOT / "mods/07-project-y-medical/src/main/resources/assets/examplemod"
+MED_ASSETS = ROOT / "mods/07-project-y-medical/src/main/resources/assets/raidpack"
 TABLET_IDS = ("caffeine_tablets", "antirad_tablets", "bio_sorbent_tablets", "psi_blocker_tablets")
 PILL_IDS = ("medkit",) + TABLET_IDS
 COMMON_TEX = ("foil", "pvc", "pill")
@@ -108,13 +108,13 @@ def validate_all():
             validate_obj(OUT / f"{name}.obj", OUT / f"{name}.mtl")
             data = json.loads((OUT / f"{name}.json").read_text(encoding="utf-8"))
             assert data["loader"] == "forge:obj"
-            assert data["model"] == f"examplemod:models/item/medical/{name}.obj"
+            assert data["model"] == f"raidpack:models/item/medical/{name}.obj"
 
         validate_obj(OUT / f"{item_id}_blister_full.obj", OUT / f"{item_id}_blister_full.mtl")
         item_json = json.loads((OUT / f"{item_id}.json").read_text(encoding="utf-8"))
         assert item_json["loader"] == "forge:separate_transforms"
         assert item_json["base"]["loader"] == "forge:obj"
-        assert item_json["perspectives"]["gui"]["textures"]["layer0"] == f"examplemod:item/{item_id}_icon"
+        assert item_json["perspectives"]["gui"]["textures"]["layer0"] == f"raidpack:item/{item_id}_icon"
 
     for pill_id in PILL_IDS:
         name = f"{pill_id}_pill"

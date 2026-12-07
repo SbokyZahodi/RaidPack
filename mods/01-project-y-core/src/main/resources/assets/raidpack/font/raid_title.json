@@ -1,0 +1,21 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "raidpack:font/raid_title.png",
+      "height": 13,
+      "ascent": 10,
+      "chars": [
+        "ABCDEGKL",
+        "MNOPRTUV",
+        "YZЁАВГДЗ",
+        "ИКЛМНОПР",
+        "СТШЫЯ\u0000\u0000\u0000"
+      ]
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:default"
+    }
+  ]
+}

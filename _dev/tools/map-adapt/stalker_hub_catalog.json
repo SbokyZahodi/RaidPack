@@ -1,7 +1,7 @@
 {
   "id": "stalker_channel",
   "faction": 0,
-  "title": "hub.examplemod.stalker_channel",
+  "title": "hub.raidpack.stalker_channel",
   "bounds": {
     "minX": -4012,
     "minY": 68,

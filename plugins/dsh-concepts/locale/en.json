@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Concepts",
-    "description": "A Markdown notebook: write concepts in the left list and the editor on the right, while the agent reads and edits the same files through concepts_* tools."
-  }
-}

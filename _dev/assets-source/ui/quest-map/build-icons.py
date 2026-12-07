@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[3]
-DEST = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/quest_map'
+DEST = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/quest_map'
 SIZE = 128
 SUPERSAMPLE = 4
 MCMETA = '{ "texture": { "blur": true, "clamp": true } }\n'

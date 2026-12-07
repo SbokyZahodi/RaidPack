@@ -8,7 +8,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
 
 
 def image_url(path):
@@ -36,7 +36,7 @@ def armor_mesh():
     return data
 
 
-layout = (ROOT / 'mods/10-project-y-hideout/src/main/java/com/example/examplemod/hideout/client/WorkshopLayout.java').read_text(encoding='utf-8')
+layout = (ROOT / 'mods/10-project-y-hideout/src/main/java/com/raidpack/hideout/client/WorkshopLayout.java').read_text(encoding='utf-8')
 constants = {key: int(value) for key, value in re.findall(r'public static final int (\w+) = (\d+);', layout)}
 old = HERE.parent / 'workshop-progression-2026-11-14'
 gun_html = (old / 'weapon-mockup.html').read_text(encoding='utf-8')
@@ -66,7 +66,7 @@ source = (HERE / 'preview-template.html').read_text(encoding='utf-8')
 values = {
     '__LAYOUT__': json.dumps(constants),
     '__ATLAS__': image_url(HERE / 'node-atlas.png'),
-    '__MATERIAL__': image_url(ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/inventory/field_panel.png'),
+    '__MATERIAL__': image_url(ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/inventory/field_panel.png'),
     '__BACKDROP__': image_url(old / 'armor-workshop.png'),
     '__ARMOR_MESH__': json.dumps(armor_mesh(), separators=(',', ':')),
     '__ARMOR_TEXTURE__': image_url(ASSETS / 'textures/models/armor/sc2019_25075/texture.png'),

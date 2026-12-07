@@ -20,14 +20,14 @@ OUT = HERE / "out"
 MODEL_ID = "med_cocktail"
 
 MATERIALS = {
-    "shell": "examplemod:item/med_cocktail/shell",
-    "shell_dark": "examplemod:item/med_cocktail/shell",
-    "rubber": "examplemod:item/med_cocktail/rubber",
-    "steel": "examplemod:item/med_cocktail/metal",
-    "plunger_plastic": "examplemod:item/med_cocktail/shell",
-    "dark": "examplemod:item/med_cocktail/rubber",
-    "fluid": "examplemod:item/med_cocktail/fluid",
-    "details": "examplemod:item/med_cocktail/details",
+    "shell": "raidpack:item/med_cocktail/shell",
+    "shell_dark": "raidpack:item/med_cocktail/shell",
+    "rubber": "raidpack:item/med_cocktail/rubber",
+    "steel": "raidpack:item/med_cocktail/metal",
+    "plunger_plastic": "raidpack:item/med_cocktail/shell",
+    "dark": "raidpack:item/med_cocktail/rubber",
+    "fluid": "raidpack:item/med_cocktail/fluid",
+    "details": "raidpack:item/med_cocktail/details",
 }
 
 DISPLAY = {
@@ -300,7 +300,7 @@ def write_obj_json(path: Path, model_rel: str, display: dict | None = None):
         "automatic_culling": False,
         "shade_quads": True,
         "render_type": "minecraft:cutout",
-        "textures": {"particle": "examplemod:item/med_cocktail/shell"},
+        "textures": {"particle": "raidpack:item/med_cocktail/shell"},
     }
     if display is not None:
         data["display"] = display
@@ -311,21 +311,21 @@ def write_item_json(path: Path, display: dict):
     data = {
         "loader": "forge:separate_transforms",
         "gui_light": "front",
-        "textures": {"particle": "examplemod:item/med_cocktail/shell"},
+        "textures": {"particle": "raidpack:item/med_cocktail/shell"},
         "base": {
             "loader": "forge:obj",
-            "model": f"examplemod:models/item/medical/{MODEL_ID}_full.obj",
+            "model": f"raidpack:models/item/medical/{MODEL_ID}_full.obj",
             "flip_v": True,
             "automatic_culling": False,
             "shade_quads": True,
             "render_type": "minecraft:cutout",
-            "textures": {"particle": "examplemod:item/med_cocktail/shell"},
+            "textures": {"particle": "raidpack:item/med_cocktail/shell"},
             "display": display,
         },
         "perspectives": {
             "gui": {
                 "parent": "minecraft:item/generated",
-                "textures": {"layer0": "examplemod:item/med_cocktail_icon"},
+                "textures": {"layer0": "raidpack:item/med_cocktail_icon"},
             }
         },
     }
@@ -360,7 +360,7 @@ def main():
         mesh.export_obj(obj_p, mtl_p, MATERIALS)
         write_obj_json(
             OUT / f"{MODEL_ID}_{name}.json",
-            f"examplemod:models/item/medical/{MODEL_ID}_{name}.obj",
+            f"raidpack:models/item/medical/{MODEL_ID}_{name}.obj",
             DISPLAY if name == "full" else None,
         )
         s = mesh.stats()

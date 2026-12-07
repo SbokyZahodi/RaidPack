@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 # Real plastic-container opening/closing, CC0; provenance is kept alongside the source.
 $taskRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $taskSource = Join-Path $taskRoot '_dev\assets-source\audio\medical\plastic-container-522722.mp3'
-$taskOutput = Join-Path $taskRoot 'mods\07-project-y-medical\src\main\resources\assets\examplemod\sounds\medical'
+$taskOutput = Join-Path $taskRoot 'mods\07-project-y-medical\src\main\resources\assets\raidpack\sounds\medical'
 if (-not (Test-Path -LiteralPath $taskSource)) { throw "Missing source recording: $taskSource" }
 New-Item -ItemType Directory -Path $taskOutput -Force | Out-Null
 

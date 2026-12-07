@@ -18,7 +18,7 @@ function optimizePart(node) {
     var JumpInsnNode = Java.type('org.objectweb.asm.tree.JumpInsnNode');
     var FrameNode = Java.type('org.objectweb.asm.tree.FrameNode');
     var descriptor = '(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V';
-    var bridge = 'com/example/examplemod/compat/tacz/TaczPartMesh';
+    var bridge = 'com/raidpack/compat/tacz/TaczPartMesh';
     var meshField = 'projecty$mesh';
     var compile = null;
     for (var m = 0; m < node.methods.size(); m++) {

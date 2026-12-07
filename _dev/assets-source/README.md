@@ -56,7 +56,7 @@ UI-сэмплов Audio Expansion ниже.
 ## Звуки интерфейса
 
 UI-сэмплы в `01-project-y-core` лежат в
-`mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/ui/`.
+`mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/ui/`.
 `audio/ui-sources-cc0.json` фиксирует раннюю CC0-версию набора; для текущих
 файлов источники перечислены ниже.
 

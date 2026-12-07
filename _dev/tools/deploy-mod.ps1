@@ -38,7 +38,7 @@ function Test-JarReobfuscated {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($Path)
     try {
-        $entry = $zip.GetEntry('com/example/examplemod/ExampleMod.class')
+        $entry = $zip.GetEntry('com/raidpack/ExampleMod.class')
         if ($null -eq $entry) { return $false }
         $stream = $entry.Open()
         try {
@@ -88,7 +88,7 @@ if ($forThisInstance.Count -gt 0) {
 }
 
 if (Test-Path -LiteralPath $modsPath -PathType Container) {
-    foreach ($installed in @(Get-ChildItem -LiteralPath $modsPath -Filter 'examplemod*.jar' -File -ErrorAction SilentlyContinue)) {
+    foreach ($installed in @(Get-ChildItem -LiteralPath $modsPath -Filter 'raidpack*.jar' -File -ErrorAction SilentlyContinue)) {
         Assert-JarNotHeld $installed.FullName
     }
 }
@@ -98,6 +98,15 @@ if ($CheckOnly) {
     return
 }
 
+# Pre-rename builds shipped as examplemod-*.jar. Leaving one in place makes
+# Forge load two copies of the mod, so it is removed before the new JAR lands.
+if (Test-Path -LiteralPath $modsPath -PathType Container) {
+    foreach ($legacy in @(Get-ChildItem -LiteralPath $modsPath -Filter 'examplemod*.jar' -File -ErrorAction SilentlyContinue)) {
+        Assert-JarNotHeld $legacy.FullName
+        Remove-Item -LiteralPath $legacy.FullName -Force
+        Write-Output ("Removed pre-rename mod JAR: {0}" -f $legacy.Name)
+    }
+}
 $buildRoot = if ($BuildDirectory) { [IO.Path]::GetFullPath($BuildDirectory) } else {
     Join-Path (Split-Path -Parent $PSScriptRoot) 'build'
 }

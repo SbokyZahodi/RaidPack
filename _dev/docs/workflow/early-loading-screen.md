@@ -14,7 +14,7 @@ Project Y после загрузки модов продолжают испол
 
 Тот же кадр служит статичным фоном главного меню, списка персонажей и создания
 персонажа — через побайтовую копию
-`mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/project_y_menu_background.png`.
+`mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/project_y_menu_background.png`.
 Правка фона загрузчика затрагивает и меню: копию нужно обновлять вручную.
 
 На фоне — пасмурная осенняя сцена побега сталкера в оливковой «Севе» от мутантов,

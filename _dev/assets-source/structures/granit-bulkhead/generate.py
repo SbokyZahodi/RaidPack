@@ -9,7 +9,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 
 HERE = Path(__file__).resolve().parent
-ASSETS = HERE.parents[3] / "mods/05-project-y-content/src/main/resources/assets/examplemod"
+ASSETS = HERE.parents[3] / "mods/05-project-y-content/src/main/resources/assets/raidpack"
 NAME = "granit_bulkhead"
 TILE = 64
 COLS, ROWS = 7, 5
@@ -301,7 +301,7 @@ def export():
                     l, r = max(x0, left), min(x0 + TILE, right)
                     if y0 <= solid_y < y0 + TILE and l < r:
                         elements.append(element((l, y, r, y), (x0, y0), back, front, side))
-            texture = f"examplemod:block/{NAME}"
+            texture = f"raidpack:block/{NAME}"
             write_json(models / f"{section_id}.json", {
                 "ambientocclusion": False,
                 "textures": {"front": f"{texture}/{section_id}", "edge": f"{texture}/edge", "particle": "#edge"},

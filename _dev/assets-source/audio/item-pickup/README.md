@@ -86,8 +86,8 @@ py -3 _dev/assets-source/audio/item-pickup/build_item_pickup.py
 исходники/экспорты сохранены как ранее существовавшие материалы, но не
 включаются в активные пулы.
 
-Runtime: `assets/examplemod/sounds/items/pickup/`, события
-`item_pickup_<group>`, каталог `assets/examplemod/item_pickup_catalog.json`.
+Runtime: `assets/raidpack/sounds/items/pickup/`, события
+`item_pickup_<group>`, каталог `assets/raidpack/item_pickup_catalog.json`.
 Точные ID имеют приоритет над семействами и резервными контактами материала.
 Короткие контакты появления находок и 93 звука сцен обыска не переработаны.
 

@@ -15,7 +15,7 @@ import org.objectweb.asm.tree.analysis.*;
 public final class TaczPartPacketsHookTest {
     private static final String ROOT = Type.getInternalName(TaczPartPacketsHookTest.class);
     private static final String PART = "com/tacz/guns/client/model/bedrock/BedrockPart";
-    private static final String BRIDGE = "com/example/examplemod/compat/tacz/TaczPartMesh";
+    private static final String BRIDGE = "com/raidpack/compat/tacz/TaczPartMesh";
     public static final class Pose {}
     public interface Consumer {}
     public interface Cube { void compile(Pose pose, Consumer consumer, int light, int overlay, float r, float g, float b, float a); }

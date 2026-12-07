@@ -103,7 +103,7 @@ py -3 _dev/assets-source/audio/search/audition/prepare_runtime.py
 при завершении и закрытии обыска.
 
 Материалы контейнеров задаёт `LootSoundProfile`, предметов — теги
-`data/examplemod/tags/items/loot_sound/` и адаптер `LootSearchAudio`.
+`data/raidpack/tags/items/loot_sound/` и адаптер `LootSearchAudio`.
 Редкость не меняет высоту или громкость контакта. Разделка мутантов
 сохраняет прежний отдельный источник, естественный звук находки не добавляется.
 Полная таблица поведения — `_dev/docs/workflow/backpack.md`.

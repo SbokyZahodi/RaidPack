@@ -84,10 +84,10 @@ def main():
         assert (TEX / (stem + ".png")).exists(), f"missing texture {stem}"
     data = json.loads(model.read_text(encoding="utf-8"))
     assert data["loader"] == "forge:obj"
-    assert data["model"] == f"examplemod:models/item/{MODEL_ID}.obj"
+    assert data["model"] == f"raidpack:models/item/{MODEL_ID}.obj"
     assert data["flip_v"] is True
     assert data["automatic_culling"] is False
-    assert data["textures"]["particle"] == f"examplemod:item/{MODEL_ID}/shell"
+    assert data["textures"]["particle"] == f"raidpack:item/{MODEL_ID}/shell"
     assert "display" in data and "gui" in data["display"]
 
     contact_mtl = OUT / f"{MODEL_ID}_contact.mtl"
@@ -97,7 +97,7 @@ def main():
     lens_block = contact_text.split("newmtl lens", 1)[1].split("newmtl", 1)[0]
     assert "Ka 1 1 1" in lens_block and "Ka 0 0 0" not in lens_block
     contact_data = json.loads(contact_json.read_text(encoding="utf-8"))
-    assert contact_data["mtl_override"] == f"examplemod:models/item/{MODEL_ID}_contact.mtl"
+    assert contact_data["mtl_override"] == f"raidpack:models/item/{MODEL_ID}_contact.mtl"
     assert contact_data["model"] == data["model"]
 
     quads = sum(1 for _, idx in faces if len(idx) == 4)

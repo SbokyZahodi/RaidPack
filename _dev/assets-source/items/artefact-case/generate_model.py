@@ -19,7 +19,7 @@ from case_mesh import Mesh
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-ASSETS = ROOT / "mods/02-project-y-ai/src/main/resources/assets/examplemod"
+ASSETS = ROOT / "mods/02-project-y-ai/src/main/resources/assets/raidpack"
 TEX_OUT = ASSETS / "textures/item/artefact_case"
 OBJ_OUT = ASSETS / "models/item/artefact_case"
 MODEL_OUT = ASSETS / "models/item"
@@ -293,12 +293,12 @@ def build_case(unstable: bool) -> Mesh:
 def materials_for(unstable: bool) -> dict[str, str]:
     details = "details_unstable" if unstable else "details_intact"
     return {
-        "olive_armor": "examplemod:item/artefact_case/olive_armor",
-        "rubber": "examplemod:item/artefact_case/rubber",
-        "steel": "examplemod:item/artefact_case/steel",
-        "dark_steel": "examplemod:item/artefact_case/steel",
-        "details": f"examplemod:item/artefact_case/{details}",
-        "glow": f"examplemod:item/artefact_case/{details}",
+        "olive_armor": "raidpack:item/artefact_case/olive_armor",
+        "rubber": "raidpack:item/artefact_case/rubber",
+        "steel": "raidpack:item/artefact_case/steel",
+        "dark_steel": "raidpack:item/artefact_case/steel",
+        "details": f"raidpack:item/artefact_case/{details}",
+        "glow": f"raidpack:item/artefact_case/{details}",
     }
 
 
@@ -307,17 +307,17 @@ def write_item_json(item_id: str, icon_name: str):
         "loader": "forge:separate_transforms",
         "gui_light": "front",
         "textures": {
-            "particle": "examplemod:item/artefact_case/olive_armor",
+            "particle": "raidpack:item/artefact_case/olive_armor",
         },
         "base": {
             "loader": "forge:obj",
-            "model": f"examplemod:models/item/artefact_case/{item_id}.obj",
+            "model": f"raidpack:models/item/artefact_case/{item_id}.obj",
             "flip_v": True,
             "automatic_culling": False,
             "shade_quads": True,
             "render_type": "minecraft:cutout",
             "textures": {
-                "particle": "examplemod:item/artefact_case/olive_armor",
+                "particle": "raidpack:item/artefact_case/olive_armor",
             },
             "display": DISPLAY,
         },
@@ -325,7 +325,7 @@ def write_item_json(item_id: str, icon_name: str):
             "gui": {
                 "parent": "minecraft:item/generated",
                 "textures": {
-                    "layer0": f"examplemod:item/{icon_name}",
+                    "layer0": f"raidpack:item/{icon_name}",
                 },
             }
         },

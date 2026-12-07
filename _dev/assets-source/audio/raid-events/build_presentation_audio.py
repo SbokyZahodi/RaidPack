@@ -16,7 +16,7 @@ import numpy as np
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
 SOURCE=HERE/'sources-recorded'
-OUT=ROOT/'mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/events'
+OUT=ROOT/'mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/events'
 RATE=44100
 parser=argparse.ArgumentParser()
 parser.add_argument('--ffmpeg',default=shutil.which('ffmpeg'))

@@ -5,12 +5,12 @@
 
 | Группировка | Внешность | Runtime-ресурс |
 | --- | --- | --- |
-| Сталкеры | Оливковая тканевая повязка на нос и рот, открытые глаза и короткие волосы, кожаные ремни | `examplemod:entity/npc/stalker-hd.png` |
-| Бандиты | Тёмная кожаная куртка, графитовая балаклава с одним вырезом для глаз | `examplemod:entity/npc/bandit-hd.png` |
-| Военные | Приглушённый камуфляж, тактические ремни, короткая стрижка | `examplemod:entity/npc/military-hd.png` |
-| Зомбированные | Потёртая одежда, графитовый капюшон и бледное лицо | `examplemod:entity/npc/zombified-hd.png` |
+| Сталкеры | Оливковая тканевая повязка на нос и рот, открытые глаза и короткие волосы, кожаные ремни | `raidpack:entity/npc/stalker-hd.png` |
+| Бандиты | Тёмная кожаная куртка, графитовая балаклава с одним вырезом для глаз | `raidpack:entity/npc/bandit-hd.png` |
+| Военные | Приглушённый камуфляж, тактические ремни, короткая стрижка | `raidpack:entity/npc/military-hd.png` |
+| Зомбированные | Потёртая одежда, графитовый капюшон и бледное лицо | `raidpack:entity/npc/zombified-hd.png` |
 
-Runtime-файлы находятся в `mods/02-project-y-ai/src/main/resources/assets/examplemod/entity/npc/`.
+Runtime-файлы находятся в `mods/02-project-y-ai/src/main/resources/assets/raidpack/entity/npc/`.
 В `tacznpc_loadouts.json` скин назначен по `aligned` для каждого шаблона Project Y.
 Широкие руки остаются значением по умолчанию TaCZ NPCs. Броня рисуется отдельным слоем;
 внешние слои скина прозрачны, чтобы не дублировать костюм и шлем.

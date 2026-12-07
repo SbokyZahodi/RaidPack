@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$runtime = Join-Path $PSScriptRoot '../../../../mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/infection'
+$runtime = Join-Path $PSScriptRoot '../../../../mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/infection'
 New-Item -ItemType Directory -Force $runtime | Out-Null
 $clips = @(
     @('cough.ogg', 'cough_1.ogg', 0.35, 0.85),

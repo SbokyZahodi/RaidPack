@@ -29,7 +29,7 @@ import sys
 from collections import deque
 
 ROOT = Path(__file__).resolve().parents[4]
-SOUNDS = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/radio'
+SOUNDS = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/radio'
 RATE = 44100
 TARGET_I = -20.0
 TARGET_TP = -3.0

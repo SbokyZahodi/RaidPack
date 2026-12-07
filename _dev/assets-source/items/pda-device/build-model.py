@@ -7,18 +7,18 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-ASSETS = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack'
 HALF_H = 8 * 478 / 896
 PAINT_BOUNDS = (-9.62, -5.34, 10.02, 5.34)
 materials = [
-    {'name': 'graphite', 'texture': 'examplemod:textures/entity/pda/field_shell.png', 'color': [255, 255, 255]},
-    {'name': 'paint_bevel', 'texture': 'examplemod:textures/entity/pda/field_shell.png', 'color': [190, 197, 200]},
-    {'name': 'rubber', 'texture': 'examplemod:textures/entity/pda/field_rubber.png', 'color': [205, 211, 214]},
-    {'name': 'rubber_groove', 'texture': 'examplemod:textures/entity/pda/field_rubber.png', 'color': [128, 135, 140]},
-    {'name': 'steel', 'texture': 'examplemod:textures/entity/pda/field_metal.png', 'color': [220, 226, 230]},
-    {'name': 'dark_steel', 'texture': 'examplemod:textures/entity/pda/field_metal.png', 'color': [165, 173, 181]},
-    {'name': 'port', 'texture': 'examplemod:textures/entity/pda/field_rubber.png', 'color': [60, 65, 68]},
-    {'name': 'rubber_edge', 'texture': 'examplemod:textures/entity/pda/field_rubber.png', 'color': [255, 255, 255]},
+    {'name': 'graphite', 'texture': 'raidpack:textures/entity/pda/field_shell.png', 'color': [255, 255, 255]},
+    {'name': 'paint_bevel', 'texture': 'raidpack:textures/entity/pda/field_shell.png', 'color': [190, 197, 200]},
+    {'name': 'rubber', 'texture': 'raidpack:textures/entity/pda/field_rubber.png', 'color': [205, 211, 214]},
+    {'name': 'rubber_groove', 'texture': 'raidpack:textures/entity/pda/field_rubber.png', 'color': [128, 135, 140]},
+    {'name': 'steel', 'texture': 'raidpack:textures/entity/pda/field_metal.png', 'color': [220, 226, 230]},
+    {'name': 'dark_steel', 'texture': 'raidpack:textures/entity/pda/field_metal.png', 'color': [165, 173, 181]},
+    {'name': 'port', 'texture': 'raidpack:textures/entity/pda/field_rubber.png', 'color': [60, 65, 68]},
+    {'name': 'rubber_edge', 'texture': 'raidpack:textures/entity/pda/field_rubber.png', 'color': [255, 255, 255]},
 ]
 faces = []
 

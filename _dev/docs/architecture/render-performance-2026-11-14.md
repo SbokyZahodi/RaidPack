@@ -167,7 +167,7 @@ SRG-байткод и SHA-256 собранного/установленного 
 `C65AB3F96B53761C47F8AC49CDC43AA032EE7FD7AE82AD3055ABACBC67C6789F`.
 
 Результат сборки:
-`%USERPROFILE%/.codex/builds/project-y-gun-faces-20261113/build/libs/examplemod-1.0.1.jar`.
+`%USERPROFILE%/.codex/builds/project-y-gun-faces-20261113/build/libs/raidpack-1.0.1.jar`.
 Миры и защищённый снимок карты не изменялись. Фактический FPS,
 изображение и работа экранов после установки остаются пользовательской
 игровой проверкой.

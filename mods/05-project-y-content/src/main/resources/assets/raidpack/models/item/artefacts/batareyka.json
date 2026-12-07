@@ -1,0 +1,13 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "minecraft:translucent",
+  "model": "raidpack:models/item/artefacts/batareyka.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/batareyka",
+    "diffuse": "raidpack:models/artefacts/batareyka",
+    "particle": "raidpack:models/artefacts/batareyka"
+  }
+}

@@ -84,10 +84,10 @@ def main():
         assert (TEX / (stem + ".png")).exists(), f"missing texture {stem}"
     data = json.loads(model.read_text(encoding="utf-8"))
     assert data["loader"] == "forge:obj"
-    assert data["model"] == f"examplemod:models/item/{MODEL_ID}.obj"
+    assert data["model"] == f"raidpack:models/item/{MODEL_ID}.obj"
     assert data["flip_v"] is True
     assert data["automatic_culling"] is False
-    assert data["textures"]["particle"] == f"examplemod:item/{MODEL_ID}/shell"
+    assert data["textures"]["particle"] == f"raidpack:item/{MODEL_ID}/shell"
     assert "display" in data and "gui" in data["display"]
 
     contact_mtl = OUT / f"{MODEL_ID}_contact.mtl"
@@ -99,14 +99,14 @@ def main():
     assert "lens_lit" in lens_block
     assert (TEX / "lens_lit.png").exists(), "missing texture lens_lit"
     contact_data = json.loads(contact_json.read_text(encoding="utf-8"))
-    assert contact_data["mtl_override"] == f"examplemod:models/item/{MODEL_ID}_contact.mtl"
+    assert contact_data["mtl_override"] == f"raidpack:models/item/{MODEL_ID}_contact.mtl"
     assert contact_data["model"] == data["model"]
 
     selector = json.loads((OUT / "detector_otklik.json").read_text(encoding="utf-8"))
     assert selector["loader"] == "forge:obj"
     assert selector["model"] == data["model"]
-    assert selector["overrides"][0]["predicate"]["examplemod:detector_contact"] == 1
-    assert selector["overrides"][0]["model"] == f"examplemod:item/{MODEL_ID}_contact"
+    assert selector["overrides"][0]["predicate"]["raidpack:detector_contact"] == 1
+    assert selector["overrides"][0]["model"] == f"raidpack:item/{MODEL_ID}_contact"
     assert "display" in selector and "gui" in selector["display"]
 
     quads = sum(1 for _, idx in faces if len(idx) == 4)

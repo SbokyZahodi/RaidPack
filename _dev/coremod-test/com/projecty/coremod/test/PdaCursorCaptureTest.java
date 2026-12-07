@@ -32,7 +32,7 @@ public final class PdaCursorCaptureTest {
     }
 
     public static void main(String[] args) throws Exception {
-        String owner = "com/example/examplemod/client/PdaCursorCapture";
+        String owner = "com/raidpack/client/PdaCursorCapture";
         ClassWriter writer = new ClassWriter(0);
         new ClassReader(Files.readAllBytes(Path.of(args[0], owner + ".class"))).accept(
                 new ClassRemapper(writer, new SimpleRemapper(Map.of(

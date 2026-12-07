@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[4]
-OUT_DIR = ROOT / "mods" / "01-project-y-core" / "src" / "main" / "resources" / "assets" / "examplemod" / "textures" / "gui" / "protection"
+OUT_DIR = ROOT / "mods" / "01-project-y-core" / "src" / "main" / "resources" / "assets" / "raidpack" / "textures" / "gui" / "protection"
 
 # Toxic yellow-green matching the existing clean flat HUD icon palette.
 FILL = (178, 224, 76, 255)

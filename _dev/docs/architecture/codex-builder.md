@@ -109,7 +109,7 @@ Active cancellation interrupts the Java HTTP call, whose disconnected response
 aborts the Node CLI process tree; normal finally blocks remove temporary files.
 
 **B** opens a Modern UI manager showing live server snapshots and individual
-approve/cancel/undo actions. The dedicated `examplemod:builder` network channel
+approve/cancel/undo actions. The dedicated `raidpack:builder` network channel
 checks direction, operator permissions, ownership and job state. Client rows are
 read-only representations. Commands accept job IDs: `/ai apply [id]`,
 `/ai cancel <id>`, `/ai undo [id]`, `/ai revise [id] <changes>`;

@@ -1,7 +1,7 @@
 # Иконка КПК v3
 
 Создана 2026-10-13 встроенным инструментом image_gen, прозрачный PNG.
-Исходник: `pda-icon-v3.png`; игровая текстура: `assets/examplemod/textures/item/loot_pda_v3.png`, 128×128.
+Исходник: `pda-icon-v3.png`; игровая текстура: `assets/raidpack/textures/item/loot_pda_v3.png`, 128×128.
 Используется предметами `loot_pda` и `quest_pda`.
 
 ## Промпт

@@ -19,8 +19,8 @@ sys.path.insert(0, str(PISKLYA_HP))
 
 import render_preview as rp  # noqa: E402
 
-RUNTIME_MODELS = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/models/item"
-RUNTIME_TEX = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/detector_radar"
+RUNTIME_MODELS = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/models/item"
+RUNTIME_TEX = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/detector_radar"
 PREVIEW = HERE / "preview"
 
 # Register Radar-specific material specular properties

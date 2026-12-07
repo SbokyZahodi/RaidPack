@@ -28,7 +28,7 @@ function bridgeArtefactMovementExhaustion(node, movement, jump, exhaustion) {
                     && instruction.desc === '(F)V'
                     && (instruction.name === exhaustion || instruction.name === 'causeFoodExhaustion')) {
                 method.instructions.set(instruction, new Call(O.INVOKESTATIC,
-                    'com/example/examplemod/inventory/ArtefactEquipment', 'addMovementExhaustion',
+                    'com/raidpack/inventory/ArtefactEquipment', 'addMovementExhaustion',
                     '(Lnet/minecraft/world/entity/player/Player;F)V', false));
             }
             instruction = next;

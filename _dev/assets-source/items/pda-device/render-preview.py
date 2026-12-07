@@ -10,7 +10,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 ASSETS = ROOT / 'mods/01-project-y-core/src/main/resources/assets'
-data = json.loads((ASSETS/'examplemod/models/pda/field_terminal.json').read_text(encoding='utf-8'))
+data = json.loads((ASSETS/'raidpack/models/pda/field_terminal.json').read_text(encoding='utf-8'))
 detail = '--detail' in sys.argv
 icon = '--icon' in sys.argv
 if detail and icon:
@@ -94,7 +94,7 @@ if icon:
     render.thumbnail((116, 116), Image.Resampling.LANCZOS)
     canvas = Image.new('RGBA', (128, 128))
     canvas.paste(render, ((canvas.width - render.width) // 2, (canvas.height - render.height) // 2))
-    output = ASSETS/'examplemod/textures/item/pda_field_terminal.png'
+    output = ASSETS/'raidpack/textures/item/pda_field_terminal.png'
     canvas.save(output)
 else:
     output = HERE/('field-terminal-detail.png' if detail else 'field-terminal-preview.png')

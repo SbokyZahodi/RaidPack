@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 
 
 ROOT = Path(__file__).resolve().parents[3]
-ASSETS = ROOT / "mods/07-project-y-medical/src/main/resources/assets/examplemod"
+ASSETS = ROOT / "mods/07-project-y-medical/src/main/resources/assets/raidpack"
 TEXTURES = ASSETS / "textures/item"
 MODEL = ASSETS / "models/item/med_cocktail.json"
 
@@ -82,7 +82,7 @@ def generate_model():
         "rotation": [12, -10, 40], "translation": [0, 0, 0],
         "scale": [0.95, 0.95, 0.95],
     }
-    model["textures"] = {key: "examplemod:item/med_cocktail_" + key
+    model["textures"] = {key: "raidpack:item/med_cocktail_" + key
                          for key in ("shell", "grip", "needle", "chamber", "label")}
     model["textures"]["particle"] = model["textures"]["shell"]
     model["elements"] = [

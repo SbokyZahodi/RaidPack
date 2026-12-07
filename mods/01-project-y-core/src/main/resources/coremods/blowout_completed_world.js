@@ -17,7 +17,7 @@ function gradeCompletedWorld(method) {
     var InsnList = Java.type('org.objectweb.asm.tree.InsnList');
     var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
     var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
-    var bridge = 'com/example/examplemod/client/BlowoutSkyHandler';
+    var bridge = 'com/raidpack/client/BlowoutSkyHandler';
     for (var check = method.instructions.getFirst(); check !== null; check = check.getNext()) {
         if (check.getOpcode() === O.INVOKESTATIC && check.owner === bridge
                 && check.name === 'renderCompletedWorld') return method;

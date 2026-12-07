@@ -1,14 +1,14 @@
 # Шейдерные эффекты HUD
 
 Домен — клиентское представление `mods/01-project-y-core`, пакет
-`com.example.examplemod.client.hudshader`. Конвейер `HudShaderSystem` обрабатывает
+`com.raidpack.client.hudshader`. Конвейер `HudShaderSystem` обрабатывает
 изображение перед виджетами HUD через `RenderGuiEvent.Pre` с приоритетом
 `HIGHEST`. Интерфейс и текст продолжают рисоваться существующим слоем Modern UI;
 капли не искажают показатели, уведомления и миникарту.
 
 ## Дождь
 
-Первый проход — `examplemod:hud_rain`: три масштаба влаги (крупные стекающие
+Первый проход — `raidpack:hud_rain`: три масштаба влаги (крупные стекающие
 капли, неподвижные бусины и микробрызги) и редкие извилистые потёки. Крупные
 капли имеют асимметричную грушевидную форму, присоединённые доли и маленькие
 капли-спутники. Выпуклые поверхности соединяются плавным максимумом; нормаль
@@ -54,7 +54,7 @@ strength = 0.7
 
 ## Заражения
 
-Проход `examplemod:hud_contamination` идёт после дождя и объединяет три канала
+Проход `raidpack:hud_contamination` идёт после дождя и объединяет три канала
 в одной копии сцены и одном fullscreen draw. Источник — серверный снимок
 `RaidHudClient`, включая отдельный `SyncInfectionPacket`: значения делятся на
 `InfectionLevels.MAX_VALUE` (1000). Дополнительно мод аномалий публикует контакт
@@ -107,7 +107,7 @@ HUD, третье лицо и открытые экраны обрабатыва
    Повторный ID и поздняя регистрация отклоняются.
 3. Добавить JSON, VSH и FSH в `assets/<namespace>/shaders/core/`. Проход использует
    `DefaultVertexFormat.POSITION` и координаты fullscreen quad `[-1, 1]`.
-   Можно переиспользовать vertex shader `examplemod:hud_fullscreen`.
+   Можно переиспользовать vertex shader `raidpack:hud_fullscreen`.
 4. Объявить `Sampler0` (снимок сцены перед этим проходом) и `OutSize` (`vec2`,
    физическая ширина и высота framebuffer). Остальные uniforms объявить в JSON
    и установить через `uniforms`. Fragment shader возвращает итоговый цвет сцены

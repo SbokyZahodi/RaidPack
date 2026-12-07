@@ -24,7 +24,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[4]
-ASSETS = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod"
+ASSETS = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack"
 TEXTURES = ASSETS / "textures/item"
 MODELS = ASSETS / "models/item"
 
@@ -512,16 +512,16 @@ display = {
 body = {
     "parent": "minecraft:block/block",
     "credit": "Project Y: Pisklya field detector; generate_model.py",
-    "textures": {"atlas": "examplemod:item/detector_pisklya",
-                 "particle": "examplemod:item/detector_pisklya"},
+    "textures": {"atlas": "raidpack:item/detector_pisklya",
+                 "particle": "raidpack:item/detector_pisklya"},
     "elements": elements,
     "display": display,
 }
 
 selector = {
-    "parent": "examplemod:item/detector_pisklya_body",
-    "overrides": [{"predicate": {"examplemod:detector_contact": 1},
-                   "model": "examplemod:item/detector_pisklya_contact"}],
+    "parent": "raidpack:item/detector_pisklya_body",
+    "overrides": [{"predicate": {"raidpack:detector_contact": 1},
+                   "model": "raidpack:item/detector_pisklya_contact"}],
 }
 
 # Contact variant: only the amber lens faces emit, so the lamp glows in the dark.
@@ -534,7 +534,7 @@ for element in lit_elements:
         face["uv"] = uv(LENS)
         face["shade"] = False
         face["forge_data"] = {"block_light": 15, "sky_light": 15, "ambient_occlusion": False}
-contact = {"parent": "examplemod:item/detector_pisklya_body", "elements": lit_elements}
+contact = {"parent": "raidpack:item/detector_pisklya_body", "elements": lit_elements}
 
 TEXTURES.mkdir(parents=True, exist_ok=True)
 MODELS.mkdir(parents=True, exist_ok=True)

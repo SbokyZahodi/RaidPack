@@ -4,7 +4,7 @@
 набор отвёрток, карманный дозиметр и оружейное масло. Для деталей брони
 добавлен референс существующей СЕВА. Финальные промпты — в generation.json,
 оригиналы — в *.source.png. Игровые PNG: 128×128, RGBA, прозрачный фон,
-в mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/.
+в mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/trade_loot/.
 
 По замечаниям пользователя коробка кольца яркая, красная с золотой отделкой,
 кольцо с голубым камнем. Жетон серебряный, с пятиконечной звездой.

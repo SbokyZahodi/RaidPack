@@ -19,10 +19,10 @@ py -3 _dev/assets-source/items/detector-pisklya/generate_model.py
 
 ## Что важно не ломать
 
-- ID `examplemod:detector_otklik` и имена моделей `detector_pisklya_body` /
+- ID `raidpack:detector_otklik` и имена моделей `detector_pisklya_body` /
   `detector_pisklya_contact` закреплены за существующими сейвами и торговлей.
 - `detector_otklik.json` — селектор с предикатом
-  `examplemod:detector_contact` (регистрируется в `DetectorContactClient`).
+  `raidpack:detector_contact` (регистрируется в `DetectorContactClient`).
   Корпус и вариант контакта должны оставаться двумя отдельными моделями.
 - Display-трансформы (`gui`, `ground`, `fixed`, `firstperson_*`,
   `thirdperson_*`) скопированы из исходной модели без изменений. В основной

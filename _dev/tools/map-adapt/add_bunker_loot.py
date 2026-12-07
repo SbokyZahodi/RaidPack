@@ -36,7 +36,7 @@ class LootPlan(Bunker):
         for a in self.cards:
             assert view.block(tuple(a['pos']))==state('zcraft_decorations:'+a['id'],facing=a['facing']), ('Existing furniture differs',a['pos'])
             self.boxes.extend((b,a['id'],a['pos']) for b in self.visual_boxes(a['id'],a['pos'],a['facing']))
-        config=tomllib.loads((INSTANCE/'config/examplemod-common.toml').read_text(encoding='utf-8-sig'))
+        config=tomllib.loads((INSTANCE/'config/raidpack-common.toml').read_text(encoding='utf-8-sig'))
         self.allow={s if ':' in s else 'zcraft_decorations:'+s for s in config['decorCrateBlocks']}
 
     def put(self,p,block,entity=None):

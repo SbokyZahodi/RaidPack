@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[4]
-TEX_OUT = ROOT / "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/detector_radar"
+TEX_OUT = ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/detector_radar"
 
 SHELL = 512
 RUBBER = 512

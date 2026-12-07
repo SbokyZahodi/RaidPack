@@ -2,7 +2,7 @@
   "archive": "Audio_Expansion.8.7z",
   "pack": "Audio Expansion 1.1.6",
   "usage": "Same private-project usage as existing Audio Expansion UI samples; not a separately redistributed asset pack.",
-  "event": "examplemod:loot_skin",
+  "event": "raidpack:loot_skin",
   "runtime": "search/skin.ogg",
   "playback": "One full recording at pitch 1.0 on the first search of a mutant corpse; no random variants or repeated cutting cues.",
   "original": {

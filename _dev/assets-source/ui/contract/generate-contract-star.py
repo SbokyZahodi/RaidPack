@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[3]
-DEST = ROOT / 'mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/contract'
+DEST = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/textures/gui/contract'
 SIZE = 64
 SUPERSAMPLE = 4
 GLYPH = (255, 255, 255, 255)

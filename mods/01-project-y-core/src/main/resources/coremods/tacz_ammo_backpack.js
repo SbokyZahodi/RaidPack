@@ -40,7 +40,7 @@ function bridgeBackpackAmmo(node) {
     var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
     var InsnNode = Java.type('org.objectweb.asm.tree.InsnNode');
     var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
-    var helper = 'com/example/examplemod/compat/tacz/TaczAmmoInventory';
+    var helper = 'com/raidpack/compat/tacz/TaczAmmoInventory';
     var replaced = 0;
     for (var m = 0; m < node.methods.size(); m++) {
         var method = node.methods.get(m);

@@ -10,7 +10,9 @@ import de.bluecolored.bluenbt.NBTWriter;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import de.bluecolored.bluemap.core.resources.BlockPropertiesConfig;
 
 public final class FrameAddonTest {
@@ -41,6 +43,23 @@ public final class FrameAddonTest {
             BlockState block = BlockState.fromString(unaffected);
             assert configured.getBlockProperties(block).toString().equals(baseline.getBlockProperties(block).toString())
                     : "Unrelated block culling changed";
+        }
+        // Authored storage tank: new blocks use `raidpack`, chunks written before the
+        // rename still carry `examplemod` and BlueMap reads those regions directly.
+        for (String namespace : new String[]{"raidpack", "examplemod"}) {
+            String resource = "/assets/" + namespace + "/blockProperties.json";
+            try (var in = FrameAddonTest.class.getResourceAsStream(resource)) {
+                assert in != null : "Missing tank block properties: " + resource;
+                Path temp = Files.createTempFile("tank-" + namespace, ".json");
+                Files.copy(in, temp, StandardCopyOption.REPLACE_EXISTING);
+                BlockPropertiesConfig tank = new BlockPropertiesConfig();
+                tank.load(temp);
+                Files.deleteIfExists(temp);
+                for (String id : new String[]{namespace + ":agroprom_storage_tank", namespace + ":agroprom_storage_tank_part"}) {
+                    var properties = tank.getBlockProperties(BlockState.fromString(id));
+                    assert !properties.isCulling() && !properties.isOccluding() : id + " must keep adjacent faces";
+                }
+            }
         }
         // Payload taken from smooth near the user's screenshot; decode through BlueMap's resolver.
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();

@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[4]
-ASSETS = ROOT / 'mods/07-project-y-medical/src/main/resources/assets/examplemod'
+ASSETS = ROOT / 'mods/07-project-y-medical/src/main/resources/assets/raidpack'
 MODELS = ASSETS / 'models/item'
 TEXTURES = ASSETS / 'textures/item'
 FONT = Path('C:/Windows/Fonts/consolab.ttf')
@@ -221,7 +221,7 @@ def main():
     body, lid = geometry()
     for kit, color, title, number in VARIANTS:
         images = materials(kit, color, title, number)
-        textures = {key: f'examplemod:item/{kit}_ai_{key}' for key in images}
+        textures = {key: f'raidpack:item/{kit}_ai_{key}' for key in images}
         textures['particle'] = textures['case']
         save_json(MODELS / f'medical/{kit}_body.json', model(textures, body))
         save_json(MODELS / f'medical/{kit}_lid.json', model(textures, lid))
@@ -232,9 +232,9 @@ def main():
         save_json(MODELS / f'{kit}.json', {
             'loader': 'forge:separate_transforms', 'gui_light': 'front',
             'textures': {'particle': textures['case']},
-            'base': {'parent': f'examplemod:item/medical/{kit}_closed'},
+            'base': {'parent': f'raidpack:item/medical/{kit}_closed'},
             'perspectives': {'gui': {'parent': 'minecraft:item/generated',
-                                     'textures': {'layer0': f'examplemod:item/{kit}_ai_icon'}}},
+                                     'textures': {'layer0': f'raidpack:item/{kit}_ai_icon'}}},
         })
     print(f'Generated 3 AI cases: {len(body)} body + {len(lid)} lid elements; 128px matching icons.')
 

@@ -1,0 +1,13 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "model": "raidpack:models/item/artefacts/ogneny_shar.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/ogneny_shar__bod2",
+    "layer1": "raidpack:models/artefacts/ogneny_shar__bod1",
+    "diffuse": "raidpack:models/artefacts/ogneny_shar__bod2",
+    "particle": "raidpack:models/artefacts/ogneny_shar__bod2"
+  }
+}

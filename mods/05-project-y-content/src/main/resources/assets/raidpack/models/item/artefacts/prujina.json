@@ -1,0 +1,12 @@
+{
+  "loader": "forge:obj",
+  "parent": "minecraft:item/generated",
+  "flip_v": true,
+  "automatic_culling": false,
+  "model": "raidpack:models/item/artefacts/prujina.obj",
+  "textures": {
+    "layer0": "raidpack:models/artefacts/prujina",
+    "diffuse": "raidpack:models/artefacts/prujina",
+    "particle": "raidpack:models/artefacts/prujina"
+  }
+}
