@@ -3,82 +3,9 @@
 RaidPack — модификация Minecraft 1.20.1 в стиле S.T.A.L.K.E.R. с рейдами,
 лутом, NPC, зонами, бронёй и оружием TaCZ.
 
-Прежнее название — Project Y. Технические ID модов, каталоги исходников,
-instance `Project Y - TaCZ` и пути сохранений сохранены для совместимости.
-Новый логотип: [RaidPack](_dev/assets-source/branding/raidpack-wordmark-v1.png).
-Утверждённый логотип подключён в главное меню и карточку мода.
-
-Репозиторий содержит исходники собственных модов, runtime-ресурсы, конфиги
-модпака, переносимый ресурс-пак и сборочный проект ForgeGradle. Живой Prism
-Launcher instance, сохранения, логи и кэш в репозиторий не входят.
-
-## Точная конфигурация
-
-- Minecraft `1.20.1`;
-- Forge `47.4.10` для игрового instance;
-- ForgeGradle использует Forge `47.4.23` для сборки;
-- Java `17`;
-- Prism Launcher instance: `Project Y - TaCZ`.
-
-Сторонние jar-файлы не копируются в репозиторий. Их версии и назначение
-зафиксированы в [`_dev/modpack/catalog/mods.md`](_dev/modpack/catalog/mods.md),
-потому что распространение чужих бинарников требует отдельных прав и
-лицензий.
-
-## Установка с нуля
-
-Нужны Windows, Prism Launcher и Java 17. В Prism Launcher создай instance с
-именем `Project Y - TaCZ`, Minecraft `1.20.1` и Forge `47.4.10`.
-
-Установи в его `minecraft/mods` обязательные зависимости из каталога:
-
-- TaCZ `1.1.8-hotfix`;
-- TACZ: NPCs `2.1.0`;
-- Modern UI `3.12.0.1`;
-- JourneyMap `6.0.4` — нужна для сборки API-интеграции, в игре overlay остаётся
-  необязательным.
-
-Остальные клиентские моды и их версии перечислены там же. После клонирования
-репозитория из его корня выполни:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/setup-project.ps1
-_dev/build-mod.bat
-```
-
-Первый скрипт создаёт локальный `Project Y - TaCZ.lnk`. Второй собирает все
-исходники, копирует jar и проектные конфиги в instance, а также устанавливает
-в него ресурс-пак из `_dev/modpack/overrides/resourcepacks/`.
-
-В меню Minecraft включи ресурс-пак `STALKER_X256_PACK_1.20.1_Adapted.zip`,
-если он ещё не включён. Его содержимое уже подготовлено под Minecraft `1.20.1`
-(адаптация `Stalker_x256_pack_1.5.2-1.8`: переименования текстур после
-флаттенинга, `pack_format 15`, только текстуры — без звуков и MCPatcher-частей).
-
-Если instance находится не в стандартном `%APPDATA%`, перед командами задай:
-
-```powershell
-$env:PROJECT_Y_PRISM_INSTANCE = 'C:\path\to\PrismLauncher\instances\Project Y - TaCZ'
-```
-
-Если Java 17 не добавлена в `PATH`, задай переменную `JAVA_HOME` на JDK 17.
-Для проверки окружения отдельно используй:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/verify-project.ps1
-```
-
-## Карта и версии зон
-
-Исходник зон текущей карты находится в
-[`maps/stalwar-1.20.1/zones/project_y_zones.json`](maps/stalwar-1.20.1/zones/project_y_zones.json).
-Полный сохранённый мир не хранится в истории Git: его контрольные снимки
-создаются скриптом `_dev/tools/export-map-version.ps1` и публикуются отдельно.
-Архив карты `StalWar-1.20.1` версии `v0.1.0` находится на
-[Яндекс.Диске](https://disk.yandex.ru/d/r5kWR5ro-W7tVA). Подробные правила commit,
-tag и восстановления находятся в
-[`maps/README.md`](maps/README.md) и разделе 6
-[`PROJECT_RULES.md`](PROJECT_RULES.md).
+Многие ассеты взяты из старых версий STALCRAFT (мутанты, модели брони и некоторые иконки)
+Так же используется звуковой пак https://www.moddb.com/mods/stalker-anomaly/addons/audio-expansion 
+Исходная версия карты, которая в последствии была доработана под рейдовую систему https://www.planetminecraft.com/project/stalcraft-map-kostyakov-aleksvasev/
 
 ## Что собирается
 
@@ -89,9 +16,6 @@ ForgeGradle собирает единый jar `examplemod` из всех дев�
 [`карте доменов`](_dev/docs/architecture/module-map.md).
 
 ## Запуск и ручная проверка
-
-После успешной сборки игру запускай только через созданный в корне ярлык
-`Project Y - TaCZ.lnk`. Проверь внутри игры:
 
 1. загрузку титульного экрана и переходы меню;
 2. клавишу `E`, кастомный инвентарь, оружейные и броневые слоты;
