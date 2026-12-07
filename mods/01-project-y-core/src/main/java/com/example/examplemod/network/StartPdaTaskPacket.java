@@ -25,9 +25,8 @@ public record StartPdaTaskPacket(String taskId) {
             context.enqueueWork(() -> {
                 ProjectYQuestDirector.TaskResult result =
                         ProjectYQuestDirector.start(player, packet.taskId());
-                if (!result.ok()) {
-                    ProjectYNotifications.notify(player, result.message());
-                }
+                ModNetworking.sendToPlayer(player, new PdaTaskResultPacket(result.ok() ? "" : result.message()));
+                com.example.examplemod.pda.ProjectYRating.sync(player);
             });
         }
         context.setPacketHandled(true);

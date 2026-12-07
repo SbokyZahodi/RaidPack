@@ -1,7 +1,10 @@
 package com.example.examplemod.trade;
 
+import com.example.examplemod.decor.CrateCapacity;
+
 import com.example.examplemod.armor.ArmorProfile;
 import com.example.examplemod.compat.tacz.GeneratedGunMode;
+import com.example.examplemod.content.artefact.ArtefactContainerContent;
 import com.example.examplemod.pda.RatingProgression;
 import com.example.examplemod.pda.RatingProgression.Rank;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
@@ -34,6 +37,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * consumables, devices and ammunition are available at every rank.</p>
  */
 public final class ProjectYTradeCatalog {
+    private static Offer artefactContainer(String item, int price, Rank rank) {
+        return new Offer(item, Category.DEVICES, Sub.ARTEFACT_CONTAINERS, "examplemod:" + item, 1, price, rank);
+    }
+
     public enum Category {
         WEAPONS,
         ARMOR,
@@ -63,8 +70,11 @@ public final class ProjectYTradeCatalog {
         FURNITURE_STORAGE(Category.FURNITURE),
         FURNITURE_KITCHEN(Category.FURNITURE),
         FURNITURE_WORKSHOP(Category.FURNITURE),
+        FURNITURE_LIGHTING(Category.FURNITURE),
         DETECTORS(Category.DEVICES),
-        ARTEFACTS(Category.DEVICES);
+        NVG(Category.DEVICES),
+        ARTEFACTS(Category.DEVICES),
+        ARTEFACT_CONTAINERS(Category.DEVICES);
 
         public final Category parent;
 
@@ -82,7 +92,7 @@ public final class ProjectYTradeCatalog {
                         String ammoId, int ammoCount) {
         public Offer {
             if (category == Category.FURNITURE || category == Category.CONSUMABLES
-                    || category == Category.DEVICES
+                    || (category == Category.DEVICES && sub != Sub.ARTEFACT_CONTAINERS)
                     || sub == Sub.AMMO) {
                 minRank = Rank.NOVICE;
             } else {
@@ -123,6 +133,15 @@ public final class ProjectYTradeCatalog {
         public static Offer furniture(String blockId, int price, Sub sub) {
             return new Offer("furniture_" + blockId, Category.FURNITURE, sub,
                     "zcraft_decorations:" + blockId, 1, price, Rank.NOVICE);
+        }
+
+        public static Offer storage(String blockId, Sub sub) {
+            int capacity = CrateCapacity.configured("zcraft_decorations:" + blockId);
+            return furniture(blockId, CrateCapacity.price(capacity), sub);
+        }
+
+        public int capacity() {
+            return category == Category.FURNITURE ? CrateCapacity.configured(itemId) : 0;
         }
 
         /** True when the referenced content resolves to a real stack. */
@@ -192,7 +211,6 @@ public final class ProjectYTradeCatalog {
         add(Offer.gun("pistol_taurus943", "tacz:taurus943", 8_000, Rank.MASTER, Sub.PISTOL));
         add(Offer.gun("pistol_glock", "tacz:glock_17", 10_000, Rank.NOVICE, Sub.PISTOL));
         add(Offer.gun("pistol_m9a4", "tacz:m9a4", 11_000, Rank.NOVICE, Sub.PISTOL));
-        add(Offer.gun("pistol_mk23", "tacz:hk_mk23", 22_000, Rank.EXPERIENCED, Sub.PISTOL));
         add(Offer.gun("pistol_rhino357", "tacz:rhino357", 24_000, Rank.VETERAN, Sub.PISTOL));
         add(Offer.gun("pistol_b93r", "tacz:b93r", 28_000, Rank.EXPERIENCED, Sub.PISTOL));
         add(Offer.gun("pistol_m1911", "tacz:m1911", 14_000, Rank.NOVICE, Sub.PISTOL));
@@ -269,6 +287,13 @@ public final class ProjectYTradeCatalog {
         // Basic field devices are available at every character rank.
         add(new Offer("detector_otklik", Category.DEVICES, Sub.DETECTORS,
                 "examplemod:detector_otklik", 1, 15_000, Rank.NOVICE));
+        add(new Offer("detector_radar", Category.DEVICES, Sub.DETECTORS,
+                "examplemod:detector_radar", 1, 45_000, Rank.NOVICE));
+        add(new Offer("nvg_makeshift", Category.DEVICES, Sub.NVG,
+                "examplemod:makeshift_nvg", 1, 18_000, Rank.NOVICE));
+        add(artefactContainer(ArtefactContainerContent.MAKESHIFT_ID, 100_000, Rank.NOVICE));
+        add(artefactContainer(ArtefactContainerContent.STALKER_ID, 350_000, Rank.EXPERIENCED));
+        add(artefactContainer(ArtefactContainerContent.MASTERWORK_ID, 500_000, Rank.VETERAN));
 
         // Consumables: medicine and basic food, sold one item per purchase.
         add(new Offer("medkit", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:medkit", 1, 3_000, Rank.NOVICE));
@@ -276,23 +301,15 @@ public final class ProjectYTradeCatalog {
         add(new Offer("sci_medkit", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:sci_medkit", 1, 7_000, Rank.NOVICE));
         add(new Offer("med_cocktail", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:med_cocktail", 1, 6_000, Rank.NOVICE));
         add(new Offer("caffeine_tablets", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:caffeine_tablets", 1, 750, Rank.NOVICE));
+        add(new Offer("antirad_tablets", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:antirad_tablets", 1, 1_800, Rank.NOVICE));
+        add(new Offer("bio_sorbent_tablets", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:bio_sorbent_tablets", 1, 2_000, Rank.NOVICE));
+        add(new Offer("psi_blocker_tablets", Category.CONSUMABLES, Sub.MEDICINE, "examplemod:psi_blocker_tablets", 1, 2_200, Rank.NOVICE));
         add(new Offer("ration_bread", Category.CONSUMABLES, Sub.FOOD, "minecraft:bread", 1, 100, Rank.NOVICE));
         add(new Offer("ration_beef", Category.CONSUMABLES, Sub.FOOD, "minecraft:cooked_beef", 1, 240, Rank.NOVICE));
         add(new Offer("ration_energy_drink", Category.CONSUMABLES, Sub.FOOD,
                 "examplemod:energy_drink", 1, 300, Rank.NOVICE));
-        add(new Offer("ration_synthetic", Category.CONSUMABLES, Sub.FOOD,
-                "examplemod:synthetic", 1, 3_000, Rank.NOVICE));
-        // Field food only: a retextured sausage, the tinned corn and the two
-        // sweets. The prepared kitchen meals are a cooking/buff subsystem and are
-        // deliberately not sold here, only eaten from the kitchen.
         add(new Offer("ration_sausage", Category.CONSUMABLES, Sub.FOOD,
                 "minecraft:golden_carrot", 1, 180, Rank.NOVICE));
-        add(new Offer("ration_corn", Category.CONSUMABLES, Sub.FOOD,
-                "examplemod:canned_corn", 1, 320, Rank.NOVICE));
-        add(new Offer("ration_chocolate", Category.CONSUMABLES, Sub.FOOD,
-                "examplemod:chocolate", 1, 260, Rank.NOVICE));
-        add(new Offer("ration_protein_bar", Category.CONSUMABLES, Sub.FOOD,
-                "examplemod:protein_bar", 1, 380, Rank.NOVICE));
 
         // Shelter furnishings only: intact indoor furniture and a few workshop
         // props. No wreckage, outdoor machinery, or loot-generating raid crates.
@@ -316,10 +333,10 @@ public final class ProjectYTradeCatalog {
 
         // These blocks use DecorCrateStorage and accept deposited items.
         // Shelter crates are excluded from raid loot refills by the safe zone.
-        add(Offer.furniture("sfz_cangkuxiangzi", 2_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_mutouxiangzi", 1_500, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_yiliaoxiangzi", 2_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_baoxiangui", 5_000, Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_cangkuxiangzi", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_mutouxiangzi", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_yiliaoxiangzi", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_baoxiangui", Sub.FURNITURE_STORAGE));
 
         // Every registered weapon crate and weapon cabinet from ZCraft is
         // sold in storage furniture. All of them are loot-capable
@@ -329,37 +346,43 @@ public final class ProjectYTradeCatalog {
         // steel crates sit between the warehouse and green boxes, the stacked
         // crates and the large box hold more gear, the weapon cabinet and the
         // weapon safe match the cupboard/safe tier.
-        add(Offer.furniture("sfz_wuqimuxiang", 2_500, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_wqx_11", 3_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_lvsewuqixiang", 3_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_duidiewuqimuxiang", 4_500, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_daxingwuqixiang", 4_500, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_qiangguizi", 5_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_wuqibaoxianxiang", 6_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_csdanyaoxiang", 2_500, Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_wuqimuxiang", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_wqx_11", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_lvsewuqixiang", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_duidiewuqimuxiang", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_daxingwuqixiang", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_qiangguizi", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_wuqibaoxianxiang", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_csdanyaoxiang", Sub.FURNITURE_STORAGE));
 
-        add(Offer.furniture("sfz_bingxiang", 9_000, Sub.FURNITURE_KITCHEN));
+        add(Offer.storage("sfz_bingxiang", Sub.FURNITURE_KITCHEN));
         add(Offer.furniture("sfz_zaotai", 7_000, Sub.FURNITURE_KITCHEN));
         add(Offer.furniture("sfz_xishouchi", 2_500, Sub.FURNITURE_KITCHEN));
-        add(Offer.furniture("sfz_kongshipingui", 3_500, Sub.FURNITURE_KITCHEN));
 
         add(Offer.furniture("sfz_shouyinji", 3_000, Sub.FURNITURE_WORKSHOP));
-        add(Offer.furniture("sfz_taidengai", 1_000, Sub.FURNITURE_WORKSHOP));
         add(Offer.furniture("sfz_lantugongjutai", 4_500, Sub.FURNITURE_WORKSHOP));
-        add(Offer.furniture("sfz_wenjiangui", 2_000, Sub.FURNITURE_WORKSHOP));
+        add(Offer.storage("sfz_wenjiangui", Sub.FURNITURE_WORKSHOP));
         add(Offer.furniture("sfz_dianbiao", 3_000, Sub.FURNITURE_WORKSHOP));
+
+        // Shelter-appropriate ZCraft lighting fixtures (indoor lamps,
+        // caged wall/ceiling light and tripod work floodlight).
+        add(Offer.furniture("sfz_taidengai", 1_000, Sub.FURNITURE_LIGHTING));
+        add(Offer.furniture("sfz_taidenggao", 1_800, Sub.FURNITURE_LIGHTING));
+        add(Offer.furniture("deng_1", 2_000, Sub.FURNITURE_LIGHTING));
+        add(Offer.furniture("tan_zhao_deng_1", 2_500, Sub.FURNITURE_LIGHTING));
+        add(Offer.furniture("deng_3", 3_500, Sub.FURNITURE_LIGHTING));
 
         // Additional shelter containers. These blocks are registered ZCraft
         // cupboards, food cabinets and the cryo chamber that open the Project Y
         // storage screen (DecorCrateStorage) once the player places them in the base.
-        add(Offer.furniture("sfz_shipingui", 6_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_daxingshipingui", 8_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_kongshipingui", 4_500, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_lengdongcang", 12_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_ju_zi", 5_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_kong_ju_zi", 4_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_mu_yi_ju_guan", 4_500, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_caidanxiang", 2_500, Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_shipingui", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_daxingshipingui", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_kongshipingui", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_lengdongcang", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_ju_zi", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_kong_ju_zi", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_mu_yi_ju_guan", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("sfz_caidanxiang", Sub.FURNITURE_STORAGE));
     }
 
     private ProjectYTradeCatalog() {

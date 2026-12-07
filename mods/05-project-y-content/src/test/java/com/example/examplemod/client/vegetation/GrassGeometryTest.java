@@ -1,9 +1,13 @@
 package com.example.examplemod.client.vegetation;
 
+import com.example.examplemod.anomalies.AnomalyInstance;
+import com.example.examplemod.anomalies.AnomalyType;
+import com.example.examplemod.region.ZoneRegion;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.shaders.BlendMode;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.core.BlockPos;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -86,7 +90,35 @@ public final class GrassGeometryTest {
         }
     }
 
+    private static void anomalyMaskRegression() {
+        String dimension = "minecraft:overworld";
+        BlockPos min = new BlockPos(-2, 64, -2);
+        BlockPos max = new BlockPos(2, 66, 2);
+        var kissel = new ZoneRegion("az_client_7", "anomaly_kissel", dimension, min, max);
+        var movedIndex = new ZoneRegion("az_client_9", "anomaly_kissel", dimension, min, max);
+        var lighter = new ZoneRegion("lighter", "anomaly_lighter", dimension, min.offset(8, 0, 0), max.offset(8, 0, 0));
+        var nether = new ZoneRegion("nether", "anomaly_lighter", "minecraft:the_nether", min, max);
+        var fields = GrassAnomalyMask.footprints(List.of(new AnomalyInstance(kissel, AnomalyType.KISSEL),
+                new AnomalyInstance(movedIndex, AnomalyType.KISSEL),
+                new AnomalyInstance(lighter, AnomalyType.LIGHTER),
+                new AnomalyInstance(kissel, AnomalyType.STEAM),
+                new AnomalyInstance(nether, AnomalyType.LIGHTER)), dimension);
+        require(fields.size() == 2, "Only distinct Kissel and Lighter footprints in the current dimension affect grass");
+        require(GrassAnomalyMask.footprints(List.of(new AnomalyInstance(kissel, AnomalyType.STEAM)), dimension).isEmpty(),
+                "Steam must keep its grass");
+        require(GrassAnomalyMask.footprints(List.of(new AnomalyInstance(nether, AnomalyType.LIGHTER)), dimension).isEmpty(),
+                "A field from another dimension must keep local grass");
+        require(fields.stream().anyMatch(field -> GrassAnomalyMask.containsColumn(field, new BlockPos(0, 64, 0))),
+                "Kissel must clear its center");
+        require(fields.stream().anyMatch(field -> GrassAnomalyMask.containsColumn(field, new BlockPos(8, 64, 0))),
+                "Lighter must clear its center");
+        require(!GrassAnomalyMask.containsColumn(kissel, min), "Grass must remain outside the elliptical footprint");
+        require(GrassAnomalyMask.sameSurface(64.5, 64) && !GrassAnomalyMask.sameSurface(65, 64),
+                "A stepped slope may lose grass, while a different floor must keep it");
+    }
+
     public static void main(String[] args) {
+        anomalyMaskRegression();
         meshBoundsRegression();
         GrassAtlasLayoutTest.run();
         var windSamplers = shaderResource("/assets/examplemod/shaders/core/grass_wind.json").getAsJsonArray("samplers");

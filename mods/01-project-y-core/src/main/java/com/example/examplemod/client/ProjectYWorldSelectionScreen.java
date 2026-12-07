@@ -1,7 +1,5 @@
 package com.example.examplemod.client;
 
-import com.example.examplemod.content.LegacyArmorBalance;
-import com.example.examplemod.ExampleMod;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import icyllis.modernui.graphics.text.OutlineFont;
 import icyllis.modernui.mc.text.GlyphManager;
@@ -13,7 +11,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -36,8 +33,6 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     // Measured from the approved 1672x941 concept, in the 960x540 design space.
     private static final int NEIGHBOUR_OFFSET = 153;
     private static final int OUTER_CARD_STEP = 140;
-    private static final ResourceLocation AMBER_GRAIN = new ResourceLocation(
-            ExampleMod.MODID, "textures/gui/characters/amber_grain.png");
     // The vanilla list owns saves and loads off screen, without painting visible rows.
     private static final int LIST_PARK_TOP = 40000;
     private static final int COLOR_TEXT = ProjectYMenuArt.TEXT;
@@ -47,11 +42,10 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     private static final ButtonSpec[] BUTTONS = {
             new ButtonSpec("ВОЙТИ В ЗОНУ", 363, 424, 234, 39, Style.PRIMARY, ButtonAction.JOIN),
-            new ButtonSpec("ПЕРЕИМЕНОВАТЬ", 355, 481, 84, 20, Style.TEXT, ButtonAction.RENAME),
-            new ButtonSpec("ПЕРЕСОЗДАТЬ", 461, 481, 70, 20, Style.TEXT, ButtonAction.RECREATE),
+            new ButtonSpec("ПЕРЕИМЕНОВАТЬ", 340, 478, 130, 27, Style.ACTION, ButtonAction.RENAME),
             new ButtonSpec("+  СОЗДАТЬ ПЕРСОНАЖА", 30, 475, 152, 31, Style.SECONDARY, ButtonAction.CREATE),
             new ButtonSpec("←  НАЗАД", 30, 19, 82, 27, Style.BACK, ButtonAction.BACK),
-            new ButtonSpec("УДАЛИТЬ", 554, 481, 50, 20, Style.LINK, ButtonAction.DELETE),
+            new ButtonSpec("УДАЛИТЬ", 490, 478, 130, 27, Style.ACTION, ButtonAction.DELETE),
             new ButtonSpec("‹", 31, 244, 28, 52, Style.ARROW, ButtonAction.PREVIOUS),
             new ButtonSpec("›", 901, 244, 28, 52, Style.ARROW, ButtonAction.NEXT),
     };
@@ -258,10 +252,6 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             if (selected) {
                 FieldHudArt.line(new ExtendedGuiGraphics(graphics), card.left() + 27, card.bottom() - 31,
                         card.right() - 27, card.bottom() - 31, 0.65F, COLOR_ACCENT);
-                var suitId = characterArmor.suitId(name);
-                var suit = suitId == null ? null : LegacyArmorBalance.definition(suitId);
-                String line = suit == null ? "Костюм: не назначен" : "Костюм: " + suit.displayName();
-                drawCenteredFittedText(line, card, card.bottom() - 13, COLOR_DIM, 8);
             }
         }
     }
@@ -295,27 +285,18 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         int hovered = buttonAt(mouseX, mouseY);
         for (int index = 0; index < BUTTONS.length; index++) {
             ButtonSpec button = BUTTONS[index];
-            if (button.style() == Style.LINK || button.style() == Style.TEXT) {
+            if (button.style() == Style.ARROW) {
                 continue;
             }
-            boolean enabled = isEnabled(index);
             boolean isHovered = index == hovered;
             boolean focused = focusActions && index == focusedButton;
-            int fill = !enabled ? 0xD80A0E0F
-                    : button.style() == Style.PRIMARY ? (isHovered ? 0xFFFFC566 : 0xFFE5B565)
-                    : isHovered ? 0xD82C3536 : 0x70101518;
-            int edge = !enabled ? 0x60414B4D
-                    : focused && button.style() == Style.PRIMARY ? COLOR_TEXT
-                    : focused || isHovered || button.style() == Style.PRIMARY ? COLOR_ACCENT : 0x99626A6C;
-            drawPanel(button.left(), button.top(), button.right(), button.bottom(), fill, edge);
-            if (button.style() == Style.PRIMARY && enabled) {
-                graphics.flush();
-                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-                com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-                graphics.blit(AMBER_GRAIN, button.left() + 1, button.top() + 1,
-                        button.width() - 2, button.height() - 2, 0, 0, 468, 78, 468, 78);
-                graphics.flush();
-                com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            boolean enabled = isEnabled(index);
+            if (button.style() == Style.PRIMARY) {
+                ProjectYMenuArt.primaryButton(graphics, button.left(), button.top(),
+                        button.right(), button.bottom(), isHovered, focused, enabled);
+            } else {
+                ProjectYMenuArt.menuActionButton(graphics, button.left(), button.top(),
+                        button.right(), button.bottom(), isHovered, focused, enabled);
             }
         }
     }
@@ -329,7 +310,6 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             boolean highlighted = enabled && (index == hovered || focusActions && index == focusedButton);
             int color = !enabled ? ProjectYMenuArt.DISABLED_TEXT
                     : highlighted ? COLOR_ACCENT : COLOR_TEXT;
-            float center = button.left() + button.width() / 2.0F;
             switch (button.style()) {
                 case PRIMARY -> {
                     int ink = enabled ? ProjectYMenuArt.ON_AMBER : ProjectYMenuArt.DISABLED_TEXT;
@@ -337,24 +317,39 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
                 }
                 case BACK -> drawButtonLabel(modern, button, "НАЗАД", 9.5F, color, true, false);
                 case ARROW -> {
-                    float x = center;
+                    float x = button.left() + button.width() / 2.0F;
                     float y = button.top() + button.height() / 2.0F;
-                    boolean left = button.action() == ButtonAction.PREVIOUS;
-                    float tip = x + (left ? -3 : 3);
-                    float tail = x + (left ? 3 : -3);
-                    FieldHudArt.line(modern, tail, y - 5.5F, tip, y, 1.15F, color);
-                    FieldHudArt.line(modern, tip, y, tail, y + 5.5F, 1.15F, color);
+                    drawChevron(modern, x, y, button.action() == ButtonAction.PREVIOUS, color);
                 }
-                case SECONDARY -> drawButtonLabel(modern, button, button.label(), 9, color, false, false);
-                case TEXT -> drawButtonLabel(modern, button, button.label(), 8.2F, color, false, false);
-                case LINK -> drawButtonLabel(modern, button, button.label(), 8.2F,
-                        !enabled ? ProjectYMenuArt.DISABLED_TEXT
-                                : highlighted ? ProjectYMenuArt.DANGER_HOVER : ProjectYMenuArt.DANGER, false, false);
+                case ACTION, SECONDARY -> {
+                    // The destructive action keeps its danger identity in every state.
+                    if (button.action() == ButtonAction.DELETE) {
+                        color = !enabled ? ProjectYMenuArt.DISABLED_TEXT
+                                : highlighted ? ProjectYMenuArt.DANGER_HOVER : ProjectYMenuArt.DANGER;
+                    }
+                    drawButtonLabel(modern, button, button.label(), 9, color, false, false);
+                }
             }
         }
-        // Separators are part of the approved action row, with generous hit areas between them.
-        FieldHudArt.line(modern, 449, 487, 449, 494, 0.5F, 0x997C8582);
-        FieldHudArt.line(modern, 541, 487, 541, 494, 0.5F, 0x997C8582);
+    }
+
+    /** Main-menu chevrons: the shared glyph, mirrored for the previous arrow. */
+    private static void drawChevron(ExtendedGuiGraphics modern, float x, float y,
+                                    boolean left, int color) {
+        float size = 16;
+        // The glyph occupies the centre of its 24-unit cell.
+        float left_ = x - size * (13.0F / 24);
+        float top = y - size / 2;
+        if (!left) {
+            PauseMenuGlyphs.draw(modern, PauseMenuGlyphs.Icon.CHEVRON, left_, top, size, color);
+            return;
+        }
+        modern.pose().pushPose();
+        modern.pose().translate(x, 0, 0);
+        modern.pose().scale(-1, 1, 1);
+        modern.pose().translate(-x, 0, 0);
+        PauseMenuGlyphs.draw(modern, PauseMenuGlyphs.Icon.CHEVRON, left_, top, size, color);
+        modern.pose().popPose();
     }
 
     private record ButtonInk(float left, float top, float right, float bottom) {}
@@ -429,7 +424,10 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
                 .anyMatch(entry -> !(entry instanceof WorldSelectionList.WorldListEntry));
         drawCenteredText(loading ? "ЗАГРУЗКА ПЕРСОНАЖЕЙ..." : "НЕТ ПЕРСОНАЖЕЙ",
                 CENTER_X, 244, COLOR_TEXT, 13);
-        if (!loading) {
+        if (loading) {
+            // The stalker rotor, shared with world loading and early boot.
+            ProjectYVanillaLoading.drawRotor(graphics, CENTER_X, 282, 0.62F);
+        } else {
             drawCenteredText("Создайте персонажа для первого выхода в Зону.",
                     CENTER_X, 276, COLOR_DIM, 10);
         }
@@ -480,11 +478,6 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             case DELETE -> {
                 if (selected != null) {
                     selected.deleteWorld();
-                }
-            }
-            case RECREATE -> {
-                if (selected != null) {
-                    selected.recreateWorld();
                 }
             }
         }
@@ -614,7 +607,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     private boolean isEnabled(int index) {
         return switch (BUTTONS[index].action()) {
-            case JOIN, RENAME, DELETE, RECREATE -> hasSelectedWorld();
+            case JOIN, RENAME, DELETE -> hasSelectedWorld();
             case PREVIOUS, NEXT -> hasSelectedWorld() && worldEntries().size() > 1;
             case CREATE, BACK -> true;
         };
@@ -626,6 +619,11 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     private WorldSelectionList.WorldListEntry selectedEntry() {
         return worldList == null ? null : worldList.getSelectedOpt().orElse(null);
+    }
+
+    String selectedWorldName() {
+        var selected = selectedEntry();
+        return selected == null ? null : selected.getLevelName();
     }
 
     private int cardAt(double mouseX, double mouseY) {
@@ -727,10 +725,10 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     }
 
     private enum Style {
-        PRIMARY, SECONDARY, BACK, LINK, TEXT, ARROW
+        PRIMARY, SECONDARY, BACK, ACTION, ARROW
     }
 
     private enum ButtonAction {
-        JOIN, CREATE, BACK, RENAME, DELETE, RECREATE, PREVIOUS, NEXT
+        JOIN, CREATE, BACK, RENAME, DELETE, PREVIOUS, NEXT
     }
 }

@@ -40,7 +40,12 @@
       status.textContent = '';
       root.setAttribute('aria-busy', 'true');
       try {
-        await bluemap.switchMap(location.id);
+        if (location.view) {
+          history.replaceState(undefined, '', '#' + location.view);
+          if (!await bluemap.loadPageAddress()) throw new Error('Invalid map view: ' + location.view);
+        } else {
+          await bluemap.switchMap(location.id);
+        }
         toggle.textContent = `Локации · ${location.label}`;
         close();
         toggle.focus();

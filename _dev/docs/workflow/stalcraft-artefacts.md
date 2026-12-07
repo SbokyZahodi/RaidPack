@@ -2,13 +2,14 @@
 
 ## Ресурсы сборки 2019
 
-Текущий импорт использует 58 определений из сборки 2019: все группы, кроме
-`snow_storm`. Соответствие исходных ID, иконок, моделей и материалов записано
+Текущий импорт использует 57 определений из сборки 2019.
+Соответствие исходных ID, иконок, моделей и материалов записано
 в `_dev/assets-source/items/stalcraft-2019-artefacts.json`. 33 существующих ID
-сохранены, 25 новых имеют вид `sc2019_<исходный ID>`. Прежний `studen`,
+сохранены, 24 новых имеют вид `sc2019_<исходный ID>`. Прежний `studen`,
 отсутствующий в этом источнике, оставлен без замены. Новые предметы включены
 в каталог цен, выпадение после выброса, задания и редкую добычу сейфов согласно
-редкости. Индивидуальных эффектов ношения нет. Цены и привязка к аномалиям
+редкости. Эффекты ношения описаны в [правилах контейнеров](../architecture/artefact-containers.md).
+Цены и привязка к аномалиям
 описаны в `../architecture/economy.md`.
 
 Для повторного импорта укажите путь к `game/modassets/assets/stalker` сборки
@@ -45,7 +46,7 @@ py -3 _dev/tools/bake-artefact-obj.py --models '<путь к assets/stalker/mode
 Рабочий референс на текущем компьютере:
 
 ```text
-C:/Users/sboky/Downloads/stalcraft_pre (1)/
+%USERPROFILE%/Downloads/stalcraft_pre (1)/
   stalcraft/modassets/assets/stalker/
     models/artefacts/          — модели, материалы и модельные текстуры
     textures/items/artefacts/  — отдельные иконки инвентаря
@@ -124,7 +125,7 @@ assets/minecraft/atlases/blocks.json             — регистрация мо
 Это шаблон: заменить все значения реальными путями и ID. Затем запустить:
 
 ```powershell
-py -3 _dev/tools/bake-artefact-obj.py --ids my_id --reference 'C:/Users/sboky/Downloads/stalcraft_pre (1)'
+py -3 _dev/tools/bake-artefact-obj.py --ids my_id --reference '%USERPROFILE%/Downloads/stalcraft_pre (1)'
 ```
 
 Для намеренного обновления уже подключённых моделей:

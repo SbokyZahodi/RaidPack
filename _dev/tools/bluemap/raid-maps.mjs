@@ -7,6 +7,7 @@ export const raidMaps = [
   { id: 'svalka', file: 'svalka.conf', boundary: 'svalka_boundary', label: 'Свалка' },
   { id: 'kishka', file: 'kishka.conf', boundary: 'kishka_boundary', label: 'Кишка' },
   { id: 'cordon', file: 'cordon.conf', boundary: 'cordon_boundary', label: 'Кордон' },
+  { id: 'dark_valley', file: 'dark_valley.conf', boundary: 'dark_valley_boundary', label: 'Тёмная долина', optional: true, ambientLight: 0.85 },
 ];
 
 export function raidArea(objects, boundary) {
@@ -23,6 +24,7 @@ export async function syncRaidMaps(local, setup, objects) {
   const base = JSON.parse(await readFile(path.join(mapsDir, raidMaps[0].file), 'utf8'));
   const destinations = [];
   for (const [index, raid] of raidMaps.entries()) {
+    if (raid.optional && !objects.some(object => object.id === raid.boundary)) continue;
     const filename = path.join(mapsDir, raid.file);
     let config;
     try { config = JSON.parse(await readFile(filename, 'utf8')); }
@@ -38,6 +40,8 @@ export async function syncRaidMaps(local, setup, objects) {
     if (!(config['render-mask'] ?? []).some(covers)) config['render-mask'] = [...(config['render-mask'] ?? []), area];
     config.name = raid.label;
     config.sorting = index;
+    // The Dark Valley save includes chunks with no stored skylight.
+    if (raid.ambientLight !== undefined) config['ambient-light'] = raid.ambientLight;
     // BlueMap reads start-pos as Vector2i; fractional values deserialize as zero.
     config['start-pos'] = {
       x: Math.round((area['min-x'] + area['max-x']) / 2),
@@ -59,6 +63,6 @@ export async function syncRaidMaps(local, setup, objects) {
     webapp[key] = [...new Set([...(webapp[key] ?? []), asset])];
   }
   await writeFile(webappFile, `${JSON.stringify(webapp, null, 2)}\n`);
-  setup.maps = raidMaps.map(raid => raid.id);
+  setup.maps = destinations.map(raid => raid.id);
   await writeFile(path.join(local, 'setup.json'), `${JSON.stringify(setup, null, 2)}\n`);
 }

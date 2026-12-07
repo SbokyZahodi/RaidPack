@@ -9,13 +9,17 @@ public record InfectionChannel(int level, int doseRemainder) {
         doseRemainder = Math.max(0, Math.min(DOSE_PRECISION - 1, doseRemainder));
     }
 
-    /** Filtration keeps sub-unit doses, so sealed suits leak without rounding immunity. */
+    /**
+     * Filtration keeps sub-unit doses, so sealed suits leak without rounding
+     * immunity. The 4x ceiling leaves room for artefact contamination penalties
+     * (the only source above 1x); suits never filter harder than 1x.
+     */
     public InfectionChannel expose(long amount, float multiplier) {
         if (amount <= 0) {
             return this;
         }
         double filtration = Float.isFinite(multiplier)
-                ? Math.max(0.0, Math.min(1.0, multiplier)) : 1.0;
+                ? Math.max(0.0, Math.min(4.0, multiplier)) : 1.0;
         long dose = doseRemainder + Math.round(
                 Math.min(Integer.MAX_VALUE, amount) * filtration * DOSE_PRECISION);
         int accumulated = (int) Math.min(InfectionLevels.MAX_VALUE, level + dose / DOSE_PRECISION);

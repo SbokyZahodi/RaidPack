@@ -30,11 +30,6 @@ public final class AnomalyMotion {
                 angle = phase + u * Math.PI * 4.5 + t * 2.0
                         + 0.16 * Math.sin(phase + u * 6.0 + t);
             }
-            case FUNNEL -> {
-                radius = 0.12 + 0.73 * u + 0.035 * Math.sin(phase + u * 15 + t);
-                y = 0.05 + u * 0.9;
-                angle = phase + u * Math.PI * 5 + t * 2;
-            }
             case BLACKHOLE -> {
                 radius = 0.3 + 0.58 * u;
                 angle = phase + u * Math.PI * 4 - t * 2;

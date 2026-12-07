@@ -31,7 +31,7 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class GrassPlantModels {
     private static final ResourceLocation MATERIAL = new ResourceLocation(ExampleMod.MODID, "block/vegetation/blade_material");
-    private static final ModelProperty<Boolean> ANIMATED = new ModelProperty<>();
+    private static final ModelProperty<Boolean> HIDDEN = new ModelProperty<>();
     private static final ChunkRenderTypeSet LAYER = ChunkRenderTypeSet.of(RenderType.cutoutMipped());
 
     private GrassPlantModels() { }
@@ -113,7 +113,7 @@ public final class GrassPlantModels {
         @Override
         public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
             return originalModel.getModelData(level, pos, state, data).derive()
-                    .with(ANIMATED, NaturalGrassRenderer.covers(pos)).build();
+                    .with(HIDDEN, NaturalGrassRenderer.covers(pos) || NaturalGrassRenderer.hidesPlant(pos, state)).build();
         }
 
         @Override
@@ -123,7 +123,7 @@ public final class GrassPlantModels {
 
         @Override
         public List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource random, ModelData data, RenderType type) {
-            if (Boolean.TRUE.equals(data.get(ANIMATED)) || (type != null && type != RenderType.cutoutMipped())) return List.of();
+            if (Boolean.TRUE.equals(data.get(HIDDEN)) || (type != null && type != RenderType.cutoutMipped())) return List.of();
             // Tall halves share a single variant; Y-dependent block seeds cannot move their stems apart.
             return side == null ? variants.get(state != null && state.is(Blocks.TALL_GRASS) ? 0 : random.nextInt(variants.size())) : List.of();
         }

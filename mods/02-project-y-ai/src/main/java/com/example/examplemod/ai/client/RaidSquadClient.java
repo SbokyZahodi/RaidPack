@@ -16,6 +16,7 @@ public final class RaidSquadClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ExampleMod.LOOT_BACKPACK.get(), LootBackpackRenderer::new);
+        event.registerEntityRenderer(com.example.examplemod.ai.events.AnomalousEventContent.CARGO.get(), LootBackpackRenderer::new);
         event.registerEntityRenderer(com.example.examplemod.ai.events.AnomalousEventContent.DEVICE.get(), AnomalousDeviceRenderer::new);
         event.registerEntityRenderer(ExampleMod.TRADER.get(),
                 com.example.examplemod.ai.trade.client.TraderRenderer::new);

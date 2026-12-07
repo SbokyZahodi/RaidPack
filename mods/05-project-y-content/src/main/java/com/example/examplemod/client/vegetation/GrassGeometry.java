@@ -87,6 +87,20 @@ public final class GrassGeometry {
         };
     }
 
+    /** Patch-modulated height: low/sparse turf around bare ground, fuller dry tufts in warm islands. */
+    public static float height(long seed, int kind, float cover, float dry) {
+        float r = random(seed, 9);
+        return switch (kind) {
+            case 2 -> 1.05f + r * 0.65f;
+            case 1 -> 0.55f + r * 0.35f;
+            default -> {
+                float base = 0.14f + 0.22f * GrassPatch.smoothstep(0.18f, 0.72f, cover) + 0.14f * dry;
+                float span = 0.14f + 0.18f * Math.max(cover, dry);
+                yield base + r * span;
+            }
+        };
+    }
+
     /** CPU reference for the GLSL wind, used only by non-game verification. */
     public static double wind(double x, double z, double seconds, double t, double height, double rain) {
         double gust = 0.55 + 0.45 * Math.sin(seconds * 0.73 - x * 0.13 - z * 0.07);

@@ -118,15 +118,21 @@ public final class FoodFirstPersonAnimator {
         boolean tracked = owner == player && world == mc.level && state.matches(event.getItemStack()) && state.right == right;
         Scene frame = tracked ? state.motion.sample(partial) : FoodUseMotion.idle(right);
         PoseStack pose = event.getPoseStack();
+        boolean idle = !tracked || !state.motion.ownsHands();
+        if (idle && hand == InteractionHand.MAIN_HAND && held(player, InteractionHand.OFF_HAND).isEmpty()) {
+            com.example.examplemod.movement.SprintFirstPersonAnimator.renderSpareEmptyOffhand(event, player, partial);
+        }
         pose.pushPose();
         try {
             // Common restrained inertia keeps the lid, both wrists and the spoon together.
             if (tracked) transform(pose, state.motion.lag(partial, .65F));
             pose.translate(0, Mth.sin((player.tickCount+partial)*.09F)*.0012F, 0);
-            if (!tracked || !state.motion.ownsHands()) {
+            if (idle) {
                 float swing = Mth.sin(Mth.sqrt(event.getSwingProgress())*Mth.PI);
                 pose.translate(0, -event.getEquipProgress()*.25F-swing*.04F, 0);
                 pose.mulPose(Axis.ZP.rotationDegrees((right ? -1 : 1)*swing*14));
+                com.example.examplemod.movement.SprintFirstPersonAnimator.applyFoodCarry(
+                        pose, player, partial, right, hand == InteractionHand.MAIN_HAND);
             }
             scene(event, player, food, frame, right, held(player, opposite).isEmpty());
         } finally { pose.popPose(); }
@@ -147,11 +153,10 @@ public final class FoodFirstPersonAnimator {
                 suffix = "_bite"+frame.bites();
             }
             model(event, food, suffix);
-            if (can && food != FoodPresentation.SYNTHETIC && frame.open() > .0001F) {
+            if (can && frame.open() > .0001F) {
                 pose.pushPose();
                 try {
-                    FoodUseMotion.Kind kind = food.motion;
-                    boolean tinned = kind == FoodUseMotion.Kind.STEW || kind == FoodUseMotion.Kind.CORN;
+                    boolean tinned = food == FoodPresentation.STEW;
                     // The tin lid hinges at the rim; the drink cans hinge at the top deck.
                     pose.translate(0, tinned ? .145F : .212F, tinned ? -.132F : -.012F);
                     pose.mulPose(Axis.XP.rotationDegrees(frame.open()*(tinned ? -112 : 38)));
@@ -159,20 +164,13 @@ public final class FoodFirstPersonAnimator {
                 } finally { pose.popPose(); }
             }
         } finally { pose.popPose(); }
-        if (food == FoodPresentation.SYNTHETIC && frame.open() > .0001F) {
-            pose.pushPose();
-            try {
-                transform(pose, frame.spoon());
-                pose.scale(FoodUseMotion.SCALE, FoodUseMotion.SCALE, FoodUseMotion.SCALE);
-                model(event, food, "_lid");
-            } finally { pose.popPose(); }
-        }
         float side = right ? 1 : -1;
         Pose grip = frame.item().anchor(side*.065F, -.12F, .03F);
         // The fist is anchored on the item and follows most of its pitch/roll, so the
         // loaf or can cannot rotate out of the hand while the forearm keeps a usable angle.
-        arm(event, player, right, new Pose(grip.x(), grip.y(), grip.z(),
-                -17+frame.item().pitch()*.72F, frame.item().yaw()*.55F, side*18+frame.item().roll()*.72F));
+        Pose holding = new Pose(grip.x(), grip.y(), grip.z(), -17+frame.item().pitch()*.72F,
+                        frame.item().yaw()*.55F, side*18+frame.item().roll()*.72F);
+        arm(event, player, right, holding);
         if (!support || frame.help() <= .001F) return;
         if (food.usesSpoon() && frame.utensil() > .001F) {
             pose.pushPose();

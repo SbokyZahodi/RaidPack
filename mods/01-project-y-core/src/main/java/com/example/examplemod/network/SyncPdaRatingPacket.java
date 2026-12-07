@@ -51,7 +51,7 @@ public record SyncPdaRatingPacket(int rating, List<Integer> factionReputations,
     public SyncPdaRatingPacket(int rating, List<String> completedTasks,
                                List<TaskSnapshot> activeTasks) {
         this(rating, List.of(), completedTasks, activeTasks, List.of(),
-                0L, 0L, 10_000, 0, false);
+                0L, 0L, 20_000, 0, false);
     }
 
     public static void encode(SyncPdaRatingPacket packet, FriendlyByteBuf buffer) {
@@ -98,6 +98,7 @@ public record SyncPdaRatingPacket(int rating, List<Integer> factionReputations,
             writeClampedUtf(buffer, task.urgency(), MAX_TYPE_CHARS);
             buffer.writeVarInt(Math.max(0, task.raidsLeft()));
             writeItems(buffer, task.items());
+            writeClampedUtf(buffer, task.contractTarget(), MAX_ID_CHARS);
         }
         int offerCount = Math.min(MAX_OFFERS, packet.offers().size());
         buffer.writeVarInt(offerCount);
@@ -111,6 +112,9 @@ public record SyncPdaRatingPacket(int rating, List<Integer> factionReputations,
             buffer.writeVarInt(Math.max(0, offer.ratingReward()));
             writeClampedUtf(buffer, offer.urgency(), MAX_TYPE_CHARS);
             writeItems(buffer, offer.items());
+            buffer.writeVarInt(Math.max(0, offer.refreshPrice()));
+            writeClampedUtf(buffer, offer.contractTarget(), MAX_ID_CHARS);
+            buffer.writeVarInt(Math.max(0, Math.min(64, offer.required())));
         }
         buffer.writeLong(packet.nextRotationAt());
         buffer.writeLong(packet.boardRevision());
@@ -183,10 +187,11 @@ public record SyncPdaRatingPacket(int rating, List<Integer> factionReputations,
             String urgency = buffer.readUtf(MAX_TYPE_CHARS);
             int raidsLeft = Math.max(0, buffer.readVarInt());
             List<ItemView> items = readItems(buffer);
+            String contractTarget = buffer.readUtf(MAX_ID_CHARS);
             activeTasks.add(new TaskSnapshot(taskId, progress, required, target,
                     targetX, targetY, targetZ, targetRadius,
                     points, type, factionIndex, tier, baseMoney, ratingReward,
-                    urgency, raidsLeft, items));
+                    urgency, raidsLeft, items, contractTarget));
         }
         int offerCount = Math.min(MAX_OFFERS, Math.max(0, buffer.readVarInt()));
         List<OfferSnapshot> offers = new ArrayList<>(offerCount);
@@ -194,7 +199,9 @@ public record SyncPdaRatingPacket(int rating, List<Integer> factionReputations,
             offers.add(new OfferSnapshot(
                     buffer.readUtf(MAX_ID_CHARS), buffer.readVarInt(), buffer.readUtf(MAX_TYPE_CHARS),
                     buffer.readVarInt(), Math.max(0, buffer.readVarInt()),
-                    Math.max(0, buffer.readVarInt()), buffer.readUtf(MAX_TYPE_CHARS), readItems(buffer)));
+                    Math.max(0, buffer.readVarInt()), buffer.readUtf(MAX_TYPE_CHARS), readItems(buffer),
+                    Math.max(0, buffer.readVarInt()), buffer.readUtf(MAX_ID_CHARS),
+                    Math.max(0, Math.min(64, buffer.readVarInt()))));
         }
         long nextRotationAt = buffer.readLong();
         return new SyncPdaRatingPacket(rating, List.copyOf(factionReputations),
@@ -220,11 +227,20 @@ public record SyncPdaRatingPacket(int rating, List<Integer> factionReputations,
                                List<PointView> points,
                                String type, int factionIndex, int tier, int baseMoney, int ratingReward,
                                String urgency, int raidsLeft,
-                               List<ItemView> items) {
+                               List<ItemView> items, String contractTarget) {
+        public TaskSnapshot(String taskId, int progress, int required, String target,
+                            int targetX, int targetY, int targetZ, int targetRadius,
+                            List<PointView> points, String type, int factionIndex, int tier,
+                            int baseMoney, int ratingReward, String urgency, int raidsLeft, List<ItemView> items) {
+            this(taskId, progress, required, target, targetX, targetY, targetZ, targetRadius, points,
+                    type, factionIndex, tier, baseMoney, ratingReward, urgency, raidsLeft, items,
+                    com.example.examplemod.pda.ContractRules.legacy(
+                            com.example.examplemod.pda.ProjectYPdaCatalog.typeOf(type)).targetId());
+        }
         public TaskSnapshot(String taskId, int progress, int required, String target,
                             int targetX, int targetY, int targetZ, int targetRadius) {
             this(taskId, progress, required, target, targetX, targetY, targetZ, targetRadius,
-                    List.of(), "", -1, 1, 0, 0, "", 0, List.of());
+                    List.of(), "", -1, 1, 0, 0, "", 0, List.of(), "");
         }
     }
 
@@ -233,7 +249,18 @@ public record SyncPdaRatingPacket(int rating, List<Integer> factionReputations,
 
     public record OfferSnapshot(String offerId, int factionIndex, String type, int tier,
                                 int baseMoney, int ratingReward, String urgency,
-                                List<ItemView> items) {
+                                List<ItemView> items, int refreshPrice, String contractTarget, int required) {
+        public OfferSnapshot(String offerId, int factionIndex, String type, int tier, int baseMoney,
+                             int ratingReward, String urgency, List<ItemView> items, int refreshPrice) {
+            this(offerId, factionIndex, type, tier, baseMoney, ratingReward, urgency, items, refreshPrice,
+                    com.example.examplemod.pda.ContractRules.legacy(com.example.examplemod.pda.ProjectYPdaCatalog.typeOf(type)).targetId(),
+                    com.example.examplemod.pda.ContractRules.legacy(com.example.examplemod.pda.ProjectYPdaCatalog.typeOf(type)).required());
+        }
+        public OfferSnapshot(String offerId, int factionIndex, String type, int tier,
+                             int baseMoney, int ratingReward, String urgency, List<ItemView> items) {
+            this(offerId, factionIndex, type, tier, baseMoney, ratingReward, urgency, items,
+                    com.example.examplemod.pda.OfferEconomy.refreshPriceFor(0));
+        }
     }
 
     /**

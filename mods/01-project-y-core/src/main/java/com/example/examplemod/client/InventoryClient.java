@@ -7,6 +7,9 @@ import com.example.examplemod.network.DrawWeaponPacket;
 import com.example.examplemod.network.OpenInventoryPacket;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -49,12 +52,17 @@ public final class InventoryClient {
         return Files.exists(flag);
     }
 
-    /** Maps the hotbar number keys 1-9 onto the Project Y active slots. */
+    /** Maps the active hotkeys 1-3 onto primary weapon, secondary weapon and hand slots. */
     public static int weaponSlotForKey(int keyCode) {
-        if (keyCode < GLFW.GLFW_KEY_1 || keyCode > GLFW.GLFW_KEY_9) {
+        if (keyCode < GLFW.GLFW_KEY_1 || keyCode > GLFW.GLFW_KEY_3) {
             return -1;
         }
         return keyCode - GLFW.GLFW_KEY_1;
+    }
+
+    /** True for any vanilla hotbar number key 1-9 so none can leak into vanilla selection. */
+    public static boolean isHotbarNumberKey(int keyCode) {
+        return keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9;
     }
 
     @SubscribeEvent
@@ -81,7 +89,23 @@ public final class InventoryClient {
 
     @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static final class InventoryEvents {
+        /** A consumable moved into the hand just before the screen closed. */
+        private static ItemStack pendingUseStack = ItemStack.EMPTY;
+        private static int pendingUseTicks;
+
         private InventoryEvents() {
+        }
+
+        /**
+         * Starts the ordinary use pipeline once the server-side move reaches
+         * the hand. Called after {@code onClose()}, when no screen is left to
+         * cancel the wait. If the server rejects the move, the wait quietly
+         * expires without telling the player anything.
+         */
+        public static void beginPendingUse(ItemStack expected) {
+            pendingUseStack = expected.copy();
+            pendingUseStack.setCount(1);
+            pendingUseTicks = 60;
         }
 
         @SubscribeEvent
@@ -104,7 +128,7 @@ public final class InventoryClient {
             // while the held item is still being lowered without a GUI.
             if (event.getKey() == GLFW.GLFW_KEY_E) {
                 while (minecraft.options.keyInventory.consumeClick()) { }
-            } else if (weaponSlotForKey(event.getKey()) >= 0) {
+            } else if (isHotbarNumberKey(event.getKey())) {
                 for (var key : minecraft.options.keyHotbarSlots) {
                     while (key.consumeClick()) { }
                 }
@@ -155,16 +179,17 @@ public final class InventoryClient {
             }
 
             // The vanilla wheel changes Inventory.selected even though the
-            // Project Y hotbar is hidden. Consume it and cycle the gesture
-            // through the non-empty active slots instead.
+            // Project Y hotbar is hidden. Consume it and cycle through the
+            // three active hotkey slots (primary, secondary, hand).
             event.setCanceled(true);
             int active = WeaponHudClient.getActiveSlot();
             int direction = event.getScrollDelta() < 0.0D ? 1 : -1;
             int target = -1;
-            for (int step = 1; step <= ProjectYWeaponLoadout.SLOT_COUNT; step++) {
-                int candidate = active < 0
-                        ? (direction > 0 ? step - 1 : ProjectYWeaponLoadout.SLOT_COUNT - step)
-                        : Math.floorMod(active + direction * step, ProjectYWeaponLoadout.SLOT_COUNT);
+            int cycleCount = ProjectYWeaponLoadout.HOTKEY_SLOT_COUNT;
+            for (int step = 1; step <= cycleCount; step++) {
+                int candidate = active < 0 || active >= cycleCount
+                        ? (direction > 0 ? step - 1 : cycleCount - step)
+                        : Math.floorMod(active + direction * step, cycleCount);
                 if (WeaponHudClient.hasItem(candidate, minecraft.player)) {
                     target = candidate;
                     break;
@@ -196,16 +221,34 @@ public final class InventoryClient {
             if (inventory.selected != 0) {
                 inventory.selected = 0;
             }
-            int selected = inventory.selected;
-            if (!ProjectYWeaponLoadout.isTaCZWeapon(inventory.getItem(selected))
-                    || WeaponHudClient.isActiveWeaponAt(selected, minecraft.player)) {
+            tickPendingUse(minecraft);
+        }
+
+        private static void tickPendingUse(Minecraft minecraft) {
+            if (pendingUseTicks <= 0) return;
+            // Any screen opening means the player changed their mind; the
+            // next hand action must stay quiet.
+            if (minecraft.screen != null) {
+                pendingUseTicks = 0;
+                pendingUseStack = ItemStack.EMPTY;
                 return;
             }
-
-            int safeSlot = findSafeHotbarSlot(inventory);
-            if (safeSlot >= 0) {
-                inventory.selected = safeSlot;
+            pendingUseTicks--;
+            if (pendingUseTicks <= 0) {
+                pendingUseTicks = 0;
+                pendingUseStack = ItemStack.EMPTY;
+                return;
             }
+            if (pendingUseStack.isEmpty() || minecraft.gameMode == null
+                    || minecraft.player.isUsingItem()
+                    || minecraft.player.getCooldowns().isOnCooldown(pendingUseStack.getItem())
+                    || !ItemStack.isSameItemSameTags(pendingUseStack,
+                            minecraft.player.getMainHandItem())) {
+                return;
+            }
+            minecraft.gameMode.useItem(minecraft.player, InteractionHand.MAIN_HAND);
+            pendingUseTicks = 0;
+            pendingUseStack = ItemStack.EMPTY;
         }
 
         /** Never let a briefly selected ordinary TaCZ gun fire/use. */
@@ -224,15 +267,6 @@ public final class InventoryClient {
             }
         }
 
-        private static int findSafeHotbarSlot(net.minecraft.world.entity.player.Inventory inventory) {
-            for (int slot = 0; slot < net.minecraft.world.entity.player.Inventory.getSelectionSize(); slot++) {
-                if (!ProjectYWeaponLoadout.isTaCZWeapon(inventory.getItem(slot))) {
-                    return slot;
-                }
-            }
-            return -1;
-        }
-
     /** Replace the vanilla title, world-selection and pause surfaces. */
     @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
@@ -245,6 +279,13 @@ public final class InventoryClient {
             } else if (event.getScreen() instanceof SelectWorldScreen
                     && !(event.getScreen() instanceof ProjectYWorldSelectionScreen)) {
                 event.setNewScreen(new ProjectYWorldSelectionScreen(event.getScreen()));
+            } else if (event.getCurrentScreen() instanceof ProjectYWorldSelectionScreen selection
+                    && event.getNewScreen() instanceof ConfirmScreen confirmation
+                    && ProjectYWorldDeleteDialog.isWorldConfirmation(confirmation)) {
+                String name = selection.selectedWorldName();
+                if (name != null) {
+                    event.setNewScreen(new ProjectYWorldDeleteDialog(selection, confirmation, name));
+                }
             } else if (event.getScreen() instanceof PauseScreen
                     && !(event.getScreen() instanceof ProjectYPauseScreen)) {
                 event.setNewScreen(new ProjectYPauseScreen());

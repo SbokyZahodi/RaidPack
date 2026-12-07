@@ -50,10 +50,11 @@ public final class PdaDeviceMotionTest {
             }
             draw.tick();
         }
+        float restingPitch = draw.sample(0).pitch();
         for (int i = 0; i < 2000; i++) {
             var p = draw.sample(.7F);
             require(Math.abs(p.x()) < .002F && Math.abs(p.y()) < .003F, "holding stays readable");
-            require(Math.abs(p.pitch() + 2.5F) < .2F, "breathing is restrained");
+            require(Math.abs(p.pitch() - restingPitch) < .2F, "breathing is restrained");
             draw.tick();
         }
         PdaDeviceMotion cancel = new PdaDeviceMotion();

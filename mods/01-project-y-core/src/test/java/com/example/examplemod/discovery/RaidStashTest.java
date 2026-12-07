@@ -19,14 +19,15 @@ import java.util.Random;
 public final class RaidStashTest {
     public static void main(String[] args) {
         checkLootRanks();
+        checkVaultSafeRules();
         checkAttachmentOdds();
         checkUniqueGunOdds();
         checkState();
         checkHintDistribution();
         checkWire();
-        System.out.println("Raid stashes: loot rank distribution, attachment slot odds, catalog pools, "
-                + "independent saves, legacy migration, NPC identity, clue distribution and map packets "
-                + "passed (no game started).");
+        System.out.println("Raid stashes: loot rank distribution, vault safe haul, attachment slot odds, "
+                + "catalog pools, independent saves, legacy migration, NPC identity, clue distribution and "
+                + "map packets passed (no game started).");
     }
 
     private static void checkLootRanks() {
@@ -103,6 +104,35 @@ public final class RaidStashTest {
                 throw new AssertionError("Invalid loot roll accepted");
             } catch (IllegalArgumentException expected) { }
         }
+    }
+
+    /** Registry-free part of the vault safe: odds, location rank and the rouble target. */
+    private static void checkVaultSafeRules() {
+        require(DiscoveryStashLoot.VAULT_ARMOR_CHANCE == 0.30D
+                        && DiscoveryStashLoot.VAULT_WEAPON_CHANCE == 0.30D
+                        && DiscoveryStashLoot.VAULT_DEVICE_CHANCE == 0.30D,
+                "Vault safe armour, weapon and device rolls must stay at 30% each");
+        require(DiscoveryStashLoot.VAULT_DEVICE_IDS.containsAll(List.of(
+                        "examplemod:detector_otklik", "examplemod:detector_radar", "examplemod:makeshift_nvg")),
+                "Every vault device must keep its own independent roll");
+        require(DiscoveryStashLoot.VAULT_VALUABLES_MIN == 75_000
+                        && DiscoveryStashLoot.VAULT_VALUABLES_SPAN == 75_001,
+                "Vault safe valuables must target 75 000-150 000 roubles");
+        require(DiscoveryStashLoot.VAULT_UNIQUE_GUN_CHANCE == 0.20D,
+                "Vault weapons must become unique 20% of the time");
+        require(DiscoveryStashLoot.VAULT_UNIQUE_GUN_CHANCE != StashLootRules.UNIQUE_GUN_CHANCE,
+                "The vault safe must not share the ordinary unique gun rate");
+        require(DiscoveryStashLoot.vaultGearRank(QuestLocation.AGROPROM) == Rank.EXPERIENCED,
+                "The Agroprom vault safe must roll gear of its own location rank");
+        for (QuestLocation location : QuestLocation.values()) {
+            require(DiscoveryStashLoot.vaultGearRank(location) == StashLootRules.locationRank(location),
+                    "Vault safe gear rank drifted from its location: " + location);
+        }
+        require(DiscoveryStashLoot.vaultGearRank(null)
+                        == DiscoveryStashLoot.vaultGearRank(QuestLocation.AGROPROM),
+                "A missing location must keep the Agroprom vault haul");
+        require(DiscoveryStashLoot.vaultGearRank(QuestLocation.SVALKA) == Rank.VETERAN,
+                "A higher-level vault safe must roll its own location rank");
     }
 
     private static void checkUniqueGunOdds() {

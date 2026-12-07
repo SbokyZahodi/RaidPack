@@ -68,7 +68,7 @@ public final class MoneyCommands {
     private static int reportBalance(CommandContext<CommandSourceStack> context, ServerPlayer target) {
         int balance = ProjectYCurrency.getRoubles(target);
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Баланс " + target.getGameProfile().getName() + ": " + balance + " ₽.")
+                        "[RaidPack] Баланс " + target.getGameProfile().getName() + ": " + balance + " ₽.")
                 .withStyle(ChatFormatting.GOLD), false);
         return 1;
     }
@@ -89,7 +89,7 @@ public final class MoneyCommands {
         int amount = IntegerArgumentType.getInteger(context, "amount");
         int result = ProjectYCurrency.addRoubles(target, amount);
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Выдано " + amount + " ₽ игроку "
+                        "[RaidPack] Выдано " + amount + " ₽ игроку "
                                 + target.getGameProfile().getName() + ". Баланс: " + result + " ₽.")
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
@@ -111,7 +111,7 @@ public final class MoneyCommands {
         int amount = IntegerArgumentType.getInteger(context, "amount");
         int result = ProjectYCurrency.addRoubles(target, -amount);
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Снято " + amount + " ₽ у игрока "
+                        "[RaidPack] Снято " + amount + " ₽ у игрока "
                                 + target.getGameProfile().getName() + ". Баланс: " + result + " ₽.")
                 .withStyle(ChatFormatting.YELLOW), true);
         return 1;
@@ -133,7 +133,7 @@ public final class MoneyCommands {
         int amount = IntegerArgumentType.getInteger(context, "amount");
         int result = ProjectYCurrency.setRoubles(target, amount);
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Баланс игрока " + target.getGameProfile().getName()
+                        "[RaidPack] Баланс игрока " + target.getGameProfile().getName()
                                 + " установлен: " + result + " ₽.")
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;

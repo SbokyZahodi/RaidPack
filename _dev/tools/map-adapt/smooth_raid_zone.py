@@ -22,7 +22,7 @@ CORE_SIZE = 8
 BAND_ROWS = 1
 WORLD = p.WORLD
 BACKUPS = p.BACKUPS
-CACHE = Path(r'C:\Users\sboky\AppData\Local\Temp\opencode')/'zone-survey-cache-v2.json'
+CACHE = Path.home()/'AppData/Local/Temp/opencode'/'zone-survey-cache-v2.json'
 
 
 # ------------------------------------------------------------------ tiling

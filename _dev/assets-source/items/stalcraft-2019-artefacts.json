@@ -324,15 +324,6 @@
     "icon": "artefacts/11158"
   },
   {
-    "id": "sc2019_25160",
-    "source_id": "25160",
-    "name": "Батин супчик",
-    "group": "perdezh",
-    "model": "karusel/art_krov_kamnya.mcsa",
-    "material": "karusel/art_krov_kamnya.mcxd",
-    "icon": "artefacts/25160"
-  },
-  {
     "id": "koluchka",
     "source_id": "11200",
     "name": "Колючка",

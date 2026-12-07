@@ -3,6 +3,7 @@ package com.example.examplemod.ai.corpse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Regression for a visible working set larger than the cache (including repeated shadow passes). */
 public final class CorpseTextureCacheTest {
@@ -10,8 +11,9 @@ public final class CorpseTextureCacheTest {
 
     public static void main(String[] args) {
         AtomicInteger bakes = new AtomicInteger();
+        AtomicLong time = new AtomicLong();
         List<Texture> released = new ArrayList<>();
-        CorpseTextureCache<Integer, Texture> cache = new CorpseTextureCache<>(128, 4,
+        CorpseTextureCache<Integer, Texture> cache = new CorpseTextureCache<>(128, 4, 30, time::get,
                 Texture::bytes, released::add);
         for (int frame = 0; frame < 200; frame++) {
             for (int pass = 0; pass < 3; pass++) {
@@ -49,7 +51,34 @@ public final class CorpseTextureCacheTest {
                     "Small textures share the byte budget");
         }
         cache.clear();
+        idleTexturesExpireWithoutAnotherBake();
         System.out.println("CorpseTextureCacheTest passed");
+    }
+
+    private static void idleTexturesExpireWithoutAnotherBake() {
+        AtomicLong time = new AtomicLong();
+        List<Texture> released = new ArrayList<>();
+        CorpseTextureCache<Integer, Texture> cache = new CorpseTextureCache<>(128, 4, 30, time::get,
+                Texture::bytes, released::add);
+        Texture idle = cache.getOrCreate(1, () -> new Texture(1, 4));
+        Texture visible = cache.getOrCreate(2, () -> new Texture(2, 4));
+        cache.endFrame();
+
+        time.set(35);
+        require(cache.getOrCreate(2, () -> { throw new AssertionError("Still visible"); }) == visible,
+                "Refresh the lifetime of a texture used again");
+        cache.endFrame();
+        require(released.isEmpty(), "An expired texture is still pinned in the preceding frame");
+        cache.endFrame();
+        require(released.equals(List.of(idle)), "Leaving a scene frees the idle texture below budget");
+
+        time.set(65);
+        cache.endFrame();
+        require(released.equals(List.of(idle, visible)), "No new cache request is needed to free the last texture");
+        Texture reused = cache.getOrCreate(1, () -> new Texture(3, 4));
+        require(reused.id == 3, "Revisiting a corpse can bake its texture again");
+        cache.clear();
+        require(released.equals(List.of(idle, visible, reused)), "Clear releases only resources still owned");
     }
 
     private static void require(boolean condition, String message) {

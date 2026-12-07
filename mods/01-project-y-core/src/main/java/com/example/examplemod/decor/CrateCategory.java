@@ -58,7 +58,7 @@ public enum CrateCategory {
         // Safes and ordinary cabinets: PDA, valuables, rare artefacts.
         for (String path : new String[]{
                 "sfz_baoxiangui", "sfz_baoxianxiang",
-                "sfz_zmguizi", "sfz_zmdaguizi"}) {
+                "sfz_zmguizi", "sfz_zmdaguizi", "granit_gold_safe"}) {
             map.put(path, SAFE);
         }
         map.put("sfz_wenjiangui", ARCHIVE);

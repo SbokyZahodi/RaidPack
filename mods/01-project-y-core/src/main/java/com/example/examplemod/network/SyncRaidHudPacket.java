@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 /** Server snapshot for the compact raid panel in the field HUD. */
 public record SyncRaidHudPacket(boolean active, String result, int remainingSeconds,
                                 String channelExit, int channelRemainingSeconds,
-                                int bio, int thermal, int radiation, int psi,
+                                int bio, int thermal, int radiation, int psi, int toxicity,
                                 List<String> activeExits, boolean outsideBoundary) {
     public static void encode(SyncRaidHudPacket packet, FriendlyByteBuf buffer) {
         buffer.writeBoolean(packet.active());
@@ -25,6 +25,7 @@ public record SyncRaidHudPacket(boolean active, String result, int remainingSeco
         buffer.writeVarInt(Math.max(0, packet.thermal()));
         buffer.writeVarInt(Math.max(0, packet.radiation()));
         buffer.writeVarInt(Math.max(0, packet.psi()));
+        buffer.writeVarInt(Math.max(0, packet.toxicity()));
         buffer.writeVarInt(packet.activeExits().size());
         for (String exitId : packet.activeExits()) {
             buffer.writeUtf(exitId, 64);
@@ -42,13 +43,14 @@ public record SyncRaidHudPacket(boolean active, String result, int remainingSeco
         int thermal = Math.max(0, buffer.readVarInt());
         int radiation = Math.max(0, buffer.readVarInt());
         int psi = Math.max(0, buffer.readVarInt());
+        int toxicity = Math.max(0, buffer.readVarInt());
         int exitCount = Math.max(0, buffer.readVarInt());
         List<String> activeExits = new ArrayList<>(exitCount);
         for (int index = 0; index < exitCount; index++) {
             activeExits.add(buffer.readUtf(64));
         }
         return new SyncRaidHudPacket(active, result, remainingSeconds, channelExit,
-                channelRemainingSeconds, bio, thermal, radiation, psi,
+                channelRemainingSeconds, bio, thermal, radiation, psi, toxicity,
                 List.copyOf(activeExits), buffer.readBoolean());
     }
 

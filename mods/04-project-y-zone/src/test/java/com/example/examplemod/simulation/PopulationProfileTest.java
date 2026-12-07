@@ -3,6 +3,7 @@ package com.example.examplemod.simulation;
 import com.example.examplemod.simulation.model.PopulationSettings;
 import com.example.examplemod.simulation.model.PopulationSettings.LoadoutPools;
 import com.example.examplemod.simulation.persistence.SimulationProfileSource;
+import com.example.examplemod.world.RaidModifier;
 import com.google.gson.*;
 import java.nio.file.*;
 import java.util.*;
@@ -158,36 +159,46 @@ public final class PopulationProfileTest {
             check(loadouts.has(template), "equipment template exists: " + template);
             check(!template.contains("master"), "T1 pool excludes masters");
         }
-        int peopleMin = 0, peopleMax = 0, mutants = 0;
+        int peopleMin = 0, peopleMax = 0, mutants = 0, baselineGroups = 0;
         Map<String, Integer> factions = new HashMap<>();
         Set<String> groupIds = new HashSet<>();
         for (JsonElement value : profile.getAsJsonArray("groups")) {
             JsonObject group = value.getAsJsonObject();
+            boolean gated = group.has("modifier");
             check(groupIds.add(group.get("id").getAsString()), "unique group id");
+            if (!gated) baselineGroups++;
             int sizeMin = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : group.get("size").getAsInt();
             int sizeMax = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : sizeMin;
             check(sizeMin >= 1 && sizeMin <= sizeMax && sizeMax <= 8,
                     "squad interval within 1..8: " + group.get("id"));
+            if (gated) {
+                check(RaidModifier.isKnown(group.get("modifier").getAsString()),
+                        "group names a known raid modifier: " + group.get("id"));
+            }
             String template = group.get("template").getAsString();
             if (template.startsWith("mutant_")) {
-                mutants += sizeMax;
+                if (!gated) mutants += sizeMax;
                 check(sizeMin == sizeMax, "this profile keeps mutant packs at a fixed size: " + group.get("id"));
-                check(Set.of("mutant_dog","mutant_tushkan","mutant_flesh","mutant_cat").contains(template), "T1 has only weak mutant species");
+                if (!gated) {
+                    check(Set.of("mutant_dog","mutant_tushkan","mutant_flesh","mutant_cat").contains(template), "T1 has only weak mutant species");
+                }
             } else {
-                peopleMin += sizeMin;
-                peopleMax += sizeMax;
-                String faction = group.get("faction").getAsString();
-                com.example.examplemod.simulation.api.Faction.parse(faction);
-                factions.merge(faction, sizeMax, Integer::sum);
-                for (String base : loadouts.keySet()) if (!base.contains("__")) {
-                    String variant = base + "__" + faction;
-                    check(loadouts.has(variant), "faction retains every equipment variant: " + variant);
-                    JsonObject definition = loadouts.getAsJsonObject(variant);
-                    check(definition.getAsJsonArray("aligned").contains(new JsonPrimitive("project_y_" + faction)), "NPC joins its own faction");
-                    for (String other : List.of("stalker", "bandit", "military")) {
-                        check(definition.getAsJsonArray("opposed").contains(new JsonPrimitive("project_y_" + other)) == !other.equals(faction), "TACZ hostility matches simulation");
+                if (!gated) {
+                    peopleMin += sizeMin;
+                    peopleMax += sizeMax;
+                    String faction = group.get("faction").getAsString();
+                    com.example.examplemod.simulation.api.Faction.parse(faction);
+                    factions.merge(faction, sizeMax, Integer::sum);
+                    for (String base : loadouts.keySet()) if (!base.contains("__")) {
+                        String variant = base + "__" + faction;
+                        check(loadouts.has(variant), "faction retains every equipment variant: " + variant);
+                        JsonObject definition = loadouts.getAsJsonObject(variant);
+                        check(definition.getAsJsonArray("aligned").contains(new JsonPrimitive("project_y_" + faction)), "NPC joins its own faction");
+                        for (String other : List.of("stalker", "bandit", "military")) {
+                            check(definition.getAsJsonArray("opposed").contains(new JsonPrimitive("project_y_" + other)) == !other.equals(faction), "TACZ hostility matches simulation");
+                        }
+                        check(definition.getAsJsonArray("opposed").contains(new JsonPrimitive("players")) == !faction.equals("stalker"), "TACZ player allegiance matches simulation");
                     }
-                    check(definition.getAsJsonArray("opposed").contains(new JsonPrimitive("players")) == !faction.equals("stalker"), "TACZ player allegiance matches simulation");
                 }
             }
             check(PopulationSettings.spawnRadius(group) > 0, "every Agroprom group has a local spawn area");
@@ -208,51 +219,38 @@ public final class PopulationProfileTest {
         // Check space for the whole population, including exclusions and 48-block group spacing.
         // This is authoring geometry only: ground, visibility and pathfinding still need game verification.
         Position entry = points.get("raid_spawn_north");
-        for (int seed = 0; seed < 100; seed++) {
-            Random placement = new Random(seed);
-            List<Position> placed = new ArrayList<>();
-            for (JsonElement value : profile.getAsJsonArray("groups")) {
-                JsonObject group = value.getAsJsonObject();
-                List<Position> destinations = PopulationSettings.poiReferences(group.getAsJsonArray("pois"))
-                        .stream().map(ref -> ref.at(points.get(ref.id()))).toList();
-                Position selected = null;
-                for (int attempt = 0; attempt < 600; attempt++) {
-                    Position candidate = PopulationSettings.localCandidate(destinations, PopulationSettings.spawnRadius(group), placement);
-                    if (inside(boundary, candidate) && candidate.distance(entry) >= profile.get("spawnMinDistance").getAsDouble()
-                            && protectedRegions.stream().noneMatch(region -> inside(region, candidate))
-                            && placed.stream().noneMatch(other -> other.distance(candidate) < 48)) {
-                        selected = candidate; break;
-                    }
-                }
-                check(selected != null, "authored spawn areas fit together, seed " + seed + ": " + group.get("id"));
-                placed.add(selected);
-            }
-        }
+        double spawnMinDistance = profile.get("spawnMinDistance").getAsDouble();
+        checkPlacement(profile.getAsJsonArray("groups"), spawnMinDistance, points, entry, boundary, protectedRegions, false);
+        // Worst case: a matching raid modifier pulls every gated group into the same raid.
+        checkPlacement(profile.getAsJsonArray("groups"), spawnMinDistance, points, entry, boundary, protectedRegions, true);
         check(peopleMax == 48 && peopleMin >= 36, "worst case stays at 48 NPCs; squad intervals shrink raids down to at least 37");
         check(factions.equals(Map.of("stalker", 17, "bandit", 16, "military", 15)), "worst case balances the three factions like before");
         check(factions.keySet().equals(Set.of("stalker", "bandit", "military")), "all three human factions exist in population");
         check(peopleMax + mutants <= profile.get("maxActive").getAsInt(), "population fits the active budget");
-        check(mutants == 34 && groupIds.size() == 22, "authored population is up to 48 NPCs + 34 mutants in 22 groups");
+        check(mutants == 34 && baselineGroups == 22, "authored population is up to 48 NPCs + 34 mutants in 22 groups");
+        checkReinforcements(profile, "Agroprom", points, boundary, protectedRegions);
 
-        int svalkaWorst = 0, zombies = 0, mercs = 0, bloodsuckers = 0, elites = 0;
+        int svalkaWorst = 0, zombies = 0, mercs = 0, bloodsuckers = 0, elites = 0, svalkaBaseline = 0;
         Set<String> svalkaIds = new HashSet<>();
         for (JsonElement value : svalka.getAsJsonArray("groups")) {
             JsonObject group = value.getAsJsonObject();
             String id = group.get("id").getAsString();
+            boolean gated = group.has("modifier");
             check(svalkaIds.add(id), "unique Svalka group id: " + id);
+            if (!gated) svalkaBaseline++;
             int sizeMin = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : group.get("size").getAsInt();
             int sizeMax = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : sizeMin;
             check(sizeMin >= 1 && sizeMin <= sizeMax && sizeMax <= 10,
                     "Svalka group interval within 1..10: " + id);
-            svalkaWorst += sizeMax;
+            if (!gated) svalkaWorst += sizeMax;
             String template = group.get("template").getAsString();
             if (template.startsWith("mutant_")) {
                 if (template.equals("mutant_krovosos")) {
                     check(sizeMin >= 2 && sizeMax <= 3, "bloodsuckers patrol in twos or threes: " + id);
-                    bloodsuckers += sizeMax;
+                    if (!gated) bloodsuckers += sizeMax;
                 } else if (template.equals("mutant_chimera") || template.equals("mutant_pseudogigant")) {
                     check(sizeMin == 1 && sizeMax == 1, "apex mutants are lone animals: " + id);
-                    elites += sizeMax;
+                    if (!gated) elites += sizeMax;
                 } else {
                     check(sizeMin >= 4 && sizeMax <= 6, "tier-two mutant packs are four to six strong: " + id);
                     check(Set.of("mutant_dog", "mutant_pseudodog", "mutant_snork", "mutant_boar").contains(template),
@@ -265,10 +263,10 @@ public final class PopulationProfileTest {
                 check(group.has("loadoutPool"), "Svalka humans use an explicit loadout pool: " + id);
                 if (faction.equals("mercenary")) {
                     check(sizeMin >= 2 && sizeMax <= 3, "mercenary teams are two or three strong: " + id);
-                    mercs += sizeMax;
+                    if (!gated) mercs += sizeMax;
                 } else if (faction.equals("zombified")) {
                     check(sizeMin >= 7 && sizeMax <= 10, "infected hordes are seven to ten strong: " + id);
-                    zombies += sizeMax;
+                    if (!gated) zombies += sizeMax;
                 }
                 String pool = group.get("loadoutPool").getAsString();
                 for (JsonElement option : svalka.getAsJsonObject("loadoutPools").getAsJsonArray(pool)) {
@@ -281,7 +279,12 @@ public final class PopulationProfileTest {
         check(mercs > 0 && zombies > 0 && bloodsuckers > 0 && elites > 0,
                 "tier-two population includes mercenaries, infected, bloodsuckers and apex mutants");
         check(svalkaWorst <= svalka.get("maxActive").getAsInt(), "tier-two population fits the active budget");
-        check(svalkaIds.size() == 18, "Svalka fields eighteen authored groups");
+        check(svalkaBaseline == 18, "Svalka fields eighteen authored groups");
+        checkReinforcements(svalka, "Svalka", points, boundary(zones, "svalka_boundary"), protectedRegions);
+        JsonObject cordon = object(SimulationProfileSource.resource("/project_y_raid_life_cordon.json"));
+        JsonObject kishka = object(SimulationProfileSource.resource("/project_y_raid_life_kishka.json"));
+        checkReinforcements(cordon, "Cordon", points, boundary(zones, "cordon_boundary"), protectedRegions);
+        checkReinforcements(kishka, "Kishka", points, boundary(zones, "kishka_boundary"), protectedRegions);
 
         int novices=0, experienced=0, veterans=0;
         for (int raid = 0; raid < 2000; raid++) {
@@ -309,7 +312,153 @@ public final class PopulationProfileTest {
         check(Math.abs(novices/(double)total-.85) < .01, "novices remain the majority");
         check(Math.abs(experienced/(double)total-.10) < .006, "experienced rank remains near 10%");
         check(Math.abs(veterans/(double)total-.05) < .006, "veterans remain near 5%");
+        JsonObject darkValley = object(SimulationProfileSource.resource("/project_y_raid_life_dark_valley.json"));
+        checkRoarGroups("Agroprom", profile, points, null, protectedRegions);
+        checkRoarGroups("Svalka", svalka, points, null, protectedRegions);
+        checkRoarGroups("Cordon", cordon, points, boundary(zones, "cordon_boundary"), protectedRegions);
+        checkRoarGroups("Kishka", kishka, points, null, protectedRegions);
+        checkRoarGroups("Dark Valley", darkValley, points, boundary(zones, "dark_valley_boundary"), protectedRegions);
         System.out.println("Population profile: " + checks + " checks passed; local ground references, finite gear and 2000 raids (no game started).");
+    }
+
+    private static void checkPlacement(JsonArray groups, double spawnMinDistance, Map<String, Position> points,
+                                       Position entry, JsonObject boundary, List<JsonObject> protectedRegions,
+                                       boolean includeGated) {
+        for (int seed = 0; seed < 100; seed++) {
+            Random placement = new Random(seed);
+            List<Position> placed = new ArrayList<>();
+            for (JsonElement value : groups) {
+                JsonObject group = value.getAsJsonObject();
+                if (!includeGated && group.has("modifier")) continue;
+                List<Position> destinations = PopulationSettings.poiReferences(group.getAsJsonArray("pois"))
+                        .stream().map(ref -> ref.at(points.get(ref.id()))).toList();
+                Position selected = null;
+                for (int attempt = 0; attempt < 600; attempt++) {
+                    Position candidate = PopulationSettings.localCandidate(destinations, PopulationSettings.spawnRadius(group), placement);
+                    if (inside(boundary, candidate) && candidate.distance(entry) >= spawnMinDistance
+                            && protectedRegions.stream().noneMatch(region -> inside(region, candidate))
+                            && placed.stream().noneMatch(other -> other.distance(candidate) < 48)) {
+                        selected = candidate; break;
+                    }
+                }
+                check(selected != null, "authored spawn areas fit together, seed " + seed + ": " + group.get("id"));
+                placed.add(selected);
+            }
+        }
+    }
+
+    private static void checkRoarGroups(String label, JsonObject profile, Map<String, Position> points,
+                                        JsonObject boundary, List<JsonObject> protectedRegions) {
+        int baselineBodies = 0, gatedBodies = 0, snorks = 0, bloodsuckers = 0;
+        for (JsonElement value : profile.getAsJsonArray("groups")) {
+            JsonObject group = value.getAsJsonObject();
+            int sizeMin = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : group.get("size").getAsInt();
+            int sizeMax = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : sizeMin;
+            if (!group.has("modifier")) {
+                baselineBodies += sizeMax;
+                continue;
+            }
+            String template = group.get("template").getAsString();
+            check(RaidModifier.isKnown(group.get("modifier").getAsString()),
+                    label + " roar group names a known modifier: " + group.get("id"));
+            check(template.equals("mutant_snork") || template.equals("mutant_krovosos"),
+                    label + " roar group is a snork or bloodsucker: " + group.get("id"));
+            check(sizeMin >= 1 && sizeMin <= sizeMax && sizeMax <= 8,
+                    label + " roar group size stays within 1..8: " + group.get("id"));
+            gatedBodies += sizeMax;
+            if (template.equals("mutant_snork")) snorks++;
+            else bloodsuckers++;
+            if (boundary != null && group.has("pois")) {
+                for (var ref : PopulationSettings.poiReferences(group.getAsJsonArray("pois"))) {
+                    check(points.containsKey(ref.id()), label + " roar POI exists: " + ref.id());
+                    Position target = ref.at(points.get(ref.id()));
+                    check(inside(boundary, target), label + " roar POI stays inside the raid: " + group.get("id"));
+                    check(protectedRegions.stream().noneMatch(region -> inside(region, target)),
+                            label + " roar POI avoids protected ground: " + group.get("id"));
+                }
+            }
+        }
+        check(snorks >= 1 && bloodsuckers >= 1, label + " scary_roar adds both snorks and bloodsuckers");
+        check(baselineBodies + gatedBodies <= profile.get("maxActive").getAsInt(),
+                label + " worst-case population with scary_roar fits the active budget");
+    }
+
+    private static JsonObject boundary(JsonObject zones, String id) {
+        for (JsonElement value : zones.getAsJsonArray("objects")) {
+            JsonObject zone = value.getAsJsonObject();
+            if (zone.get("id").getAsString().equals(id)) return zone;
+        }
+        throw new AssertionError("Missing boundary: " + id);
+    }
+
+    private static void checkReinforcements(JsonObject profile, String label, Map<String, Position> points,
+                                            JsonObject boundary, List<JsonObject> protectedRegions) {
+        JsonObject reinforcements = profile.getAsJsonObject("reinforcements");
+        check(reinforcements != null, label + " has a reinforcement reserve");
+        int maxPerRaid = reinforcements.get("maxPerRaid").getAsInt();
+        int maxBodies = reinforcements.get("maxBodies").getAsInt();
+        check(maxPerRaid >= 3 && maxPerRaid <= 4, label + " reserves three to four patrols");
+        check(maxBodies >= 4 && maxBodies <= profile.get("maxActive").getAsInt(),
+                label + " reserve bodies fit the active budget");
+        check(reinforcements.get("triggerLivingShare").getAsDouble() >= .2
+                && reinforcements.get("triggerLivingShare").getAsDouble() <= .6,
+                label + " reserve trigger is moderate");
+        check(reinforcements.get("minGroupDistance").getAsDouble() >= 64,
+                label + " reserves keep distance from other squads");
+        check(reinforcements.get("candidates").getAsInt() >= 1
+                && reinforcements.get("candidates").getAsInt() <= 8,
+                label + " reserve candidate count is bounded");
+        JsonArray reserves = reinforcements.getAsJsonArray("reserves");
+        Set<String> ids = new HashSet<>();
+        int mutantBodies = 0, npcBodies = 0, baselineReserves = 0;
+        for (JsonElement value : reserves) {
+            JsonObject reserve = value.getAsJsonObject();
+            String id = reserve.get("id").getAsString();
+            boolean gated = reserve.has("modifier");
+            check(ids.add(id), label + " reserve id is unique: " + id);
+            if (!gated) baselineReserves++;
+            String template = reserve.get("template").getAsString();
+            boolean mutant = template.startsWith("mutant_");
+            if (gated) {
+                check(RaidModifier.isKnown(reserve.get("modifier").getAsString()),
+                        label + " reserve names a known raid modifier: " + id);
+                check(template.equals("mutant_snork") || template.equals("mutant_krovosos"),
+                        label + " gated reserve is a snork or bloodsucker: " + id);
+            }
+            int sizeMin, sizeMax;
+            if (reserve.has("sizeMin") || reserve.has("sizeMax")) {
+                sizeMin = reserve.has("sizeMin") ? reserve.get("sizeMin").getAsInt() : 1;
+                sizeMax = reserve.has("sizeMax") ? reserve.get("sizeMax").getAsInt() : sizeMin;
+            } else {
+                sizeMin = sizeMax = reserve.get("size").getAsInt();
+            }
+            check(sizeMin >= 1 && sizeMax <= 10 && sizeMin <= sizeMax,
+                    label + " reserve size is valid: " + id);
+            if (mutant) {
+                if (!gated) mutantBodies += sizeMax;
+                check(!reserve.has("loadoutPool"), label + " mutant reserve has no loadout pool: " + id);
+            } else {
+                if (!gated) npcBodies += sizeMax;
+                check(reserve.has("faction"), label + " human reserve has a faction: " + id);
+                com.example.examplemod.simulation.api.Faction.parse(reserve.get("faction").getAsString());
+                if (reserve.has("loadoutPool")) {
+                    check(profile.getAsJsonObject("loadoutPools").has(reserve.get("loadoutPool").getAsString()),
+                            label + " reserve loadout pool exists: " + id);
+                }
+            }
+            for (var ref : PopulationSettings.poiReferences(reserve.getAsJsonArray("pois"))) {
+                check(points.containsKey(ref.id()), label + " reserve POI exists: " + ref.id());
+                Position target = ref.at(points.get(ref.id()));
+                check(inside(boundary, target), label + " reserve POI stays inside the raid: " + id);
+                check(protectedRegions.stream().noneMatch(region -> inside(region, target)),
+                        label + " reserve POI avoids protected ground: " + id);
+            }
+            check(PopulationSettings.spawnRadius(reserve) >= 8,
+                    label + " reserve uses a local spawn area: " + id);
+        }
+        check(baselineReserves >= 3 && baselineReserves <= 4, label + " reserves three to four archetypes");
+        check(maxPerRaid <= baselineReserves, label + " raid cap is backed by authored reserves");
+        check(mutantBodies > 0 && npcBodies > 0, label + " reserve keeps both mutant and NPC patrols");
     }
 
     private static boolean inside(JsonObject zone, Position point) {

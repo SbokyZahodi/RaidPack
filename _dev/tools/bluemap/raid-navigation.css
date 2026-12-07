@@ -1,5 +1,5 @@
 #projecty-locations {
-  position: fixed; top: 16px; right: 16px; z-index: 100;
+  position: fixed; top: 48px; right: 16px; z-index: 100;
   font: 14px/1.4 system-ui, sans-serif; color: #f0eee6;
 }
 #projecty-locations button {

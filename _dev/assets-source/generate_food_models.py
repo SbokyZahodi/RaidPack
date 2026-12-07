@@ -102,10 +102,7 @@ for material, base, grain in [
     ('crumb', (222, 194, 143), 6), ('casing', (132, 61, 56), 8),
     ('salami', (158, 77, 68), 10), ('metal', (152, 158, 151), 4),
     ('dark', (36, 39, 31), 2), ('stew_label', (212, 203, 171), 6),
-    ('energy_label', (163, 179, 166), 5), ('meat', (117, 74, 40), 6),
-    ('enamel', (196, 192, 169), 4), ('buckwheat', (137, 96, 53), 14),
-    ('tea', (77, 26, 26), 3), ('mushroom', (183, 156, 111), 6),
-]:
+    ('energy_label', (163, 179, 166), 5)]:
     texture(material, base, grain)
 
 
@@ -648,290 +645,6 @@ def bake_stew_label():
     _save('stew_label', _soften(pixels, .3))
 
 
-# --- field sweets ---------------------------------------------------------
-# The corn tin is the stew can with another wrap and another filling, so it
-# reuses the tinned-beef geometry block below. The two bars are read at hand
-# scale by their wrapper print and by the fracture face a bite leaves; their
-# tops drop .075 per bite, which is what FoodUseMotion.biteRim expects, so the
-# baked skins only have to describe mould, paper and core.
-CHOCO_BOTTOM, CHOCO_TOP = -.320, .320
-CHOCO_BITE = .075
-CHOCO_HALF_X, CHOCO_HALF_Z = .0850, .0320
-CHOCO_WRAP_TOP = .0600
-BAR_BOTTOM, BAR_TOP = -.320, .320
-BAR_BITE = .075
-BAR_HALF_X, BAR_HALF_Z = .0850, .0420
-BAR_WRAP_TOP = .0700
-
-
-def bake_corn_label():
-    """Paper wrap of a sweet-corn tin: green rules, a drawn cob, GOST panel."""
-    paper = (226, 204, 122)
-    ink = (58, 44, 22)
-    green = (54, 98, 50)
-    deep = (128, 96, 26)
-    tall = int(round(SIZE * (math.tau * STEW_RADIUS) / (LABEL_HI - LABEL_LO)))
-    art = Image.new('RGB', (tall, SIZE), paper)
-    d = ImageDraw.Draw(art)
-    for side, cx in enumerate((tall // 4, tall * 3 // 4)):
-        width = int(tall * .26)
-        d.text((cx, 40), 'КУКУРУЗА', font=font(58, True), fill=ink, anchor='mm')
-        d.text((cx, 74), 'СЛАДКАЯ', font=font(30, True), fill=green, anchor='mm')
-        d.line((cx - width, 88, cx + width, 88), fill=green, width=5)
-        # A drawn cob survives the squeeze a flat print gets around a tin; the
-        # two husk leaves are what makes it read as corn at a glance.
-        top, bottom, half = 100, 166, 17
-        d.rounded_rectangle((cx - half, top, cx + half, bottom), radius=10, fill=(226, 176, 48))
-        for row in range(6):
-            for col in range(3):
-                ex = cx - 8 + col * 8 + (row % 2) * 4
-                ey = top + 10 + row * 9.2
-                d.ellipse((ex - 4.2, ey - 3.8, ex + 4.2, ey + 3.8), fill=(248, 216, 104))
-        d.polygon([(cx - half - 2, bottom - 12), (cx - half - 26, top + 2),
-                   (cx - half + 2, top + 20)], fill=(96, 148, 66))
-        d.polygon([(cx + half + 2, bottom - 12), (cx + half + 26, top + 2),
-                   (cx + half - 2, top + 20)], fill=(84, 136, 58))
-        d.text((cx, 190), '340 г', font=font(26, True), fill=(96, 68, 24), anchor='mm')
-        if side:
-            for k in range(20):       # barcode
-                x = cx - 50 + k * 5
-                if (k * 7) % 3:
-                    d.line((x, 208, x, 228), fill=(54, 46, 26), width=2 if k % 2 else 1)
-        else:
-            d.text((cx, 214), 'ГОСТ 34113-2017', font=font(18), fill=deep, anchor='mm')
-    # Green rules with a cream keyline at both wrap edges.
-    d.rectangle((0, 4, tall, 14), fill=green)
-    d.line((0, 18, tall, 18), fill=green, width=1)
-    d.rectangle((0, 241, tall, 251), fill=green)
-    d.line((0, 237, tall, 237), fill=green, width=1)
-    art = art.resize((SIZE, SIZE), Image.LANCZOS)
-    pixels = np.array(art, np.float32)
-    grain = _fbm(SIZE, SIZE, 70, 70, 401, 2)
-    stain = _fbm(SIZE, SIZE, 6, 6, 403)
-    pixels *= (1 + .10 * (grain - .5))[..., None]
-    pixels *= (1 - .10 * _ease(np.clip((stain - .56) / .30, 0, 1)))[..., None]
-    # Brine soaks through the paper along the seam.
-    soak = Image.new('L', (SIZE, SIZE), 0)
-    sd = ImageDraw.Draw(soak)
-    rng = random.Random(4553)
-    for _ in range(10):
-        cx, cy = rng.uniform(0, SIZE), rng.uniform(0, SIZE)
-        r = rng.uniform(8, 24)
-        sd.ellipse((cx - r, cy - r * .8, cx + r, cy + r * .8), fill=140)
-    wet = np.asarray(soak.filter(ImageFilter.GaussianBlur(7)), np.float32)[..., None] / 255.
-    pixels *= (1 - .13 * wet)
-    pixels += wet * np.array((-6, 2, -8), np.float32)[None, None, :]
-    edge = _ease(np.clip((np.minimum(YY, SIZE - 1 - YY) - 1) / 9., 0, 1))
-    pixels *= (.82 + .18 * edge)[..., None]
-    _save('corn_label', _soften(pixels, .3))
-
-
-def bake_corn_kernel():
-    """Sweet corn in brine: packed kernels under a wet film."""
-    brine = _fbm(SIZE, SIZE, 6, 6, 405)
-    tone = np.clip(.30 + .48 * brine, 0, 1)
-    pixels = _mix((96, 64, 12), (134, 98, 22), tone)
-    image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), 'RGB')
-    draw = ImageDraw.Draw(image)
-    rng = random.Random(4559)
-    step = 15
-    for row in range(-1, SIZE // step + 2):
-        for col in range(-1, SIZE // step + 2):
-            cx = col * step + (step * .5 if row % 2 else 0) + rng.uniform(-1.8, 1.8)
-            cy = row * step + rng.uniform(-1.8, 1.8)
-            rx = rng.uniform(5.4, 6.8)
-            ry = rx * rng.uniform(.60, .74)
-            shade = rng.uniform(.80, 1.10)
-            draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry),
-                         fill=tuple(min(255, int(c * shade)) for c in (226, 176, 58)))
-            draw.ellipse((cx - rx * .55, cy - ry * .78, cx - rx * .06, cy - ry * .16), fill=(248, 218, 124))
-            draw.arc((cx - rx, cy - ry, cx + rx, cy + ry), 24, 150, fill=(170, 118, 24), width=1)
-    image = image.filter(ImageFilter.GaussianBlur(.5))
-    pixels = np.array(image, np.float32)
-    pixels += ((np.clip((_fbm(SIZE, SIZE, 18, 16, 407, 2) - .56) / .34, 0, 1) ** 2) * 22)[..., None]
-    pixels *= (1 - .22 * _ease(np.clip((RADIAL - .80) / .20, 0, 1)))[..., None]
-    _save('corn_kernel', _soften(pixels, .45))
-
-
-def bake_choco():
-    """Moulded dark chocolate: a glossy shell with square mould lines."""
-    broad = _fbm(SIZE, SIZE, 5, 5, 351)
-    fine = _fbm(SIZE, SIZE, 90, 90, 353, 2)
-    tone = np.clip(.42 + .34 * (broad - .5) + .14 * (fine - .5), 0, 1)
-    pixels = _mix((52, 26, 16), (104, 56, 34), tone)
-    image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), 'RGB')
-    draw = ImageDraw.Draw(image)
-    # Mould lines: a dark cut with a lit lower lip, so the slab reads as cast
-    # chocolate rather than a painted block. Four columns keep the squares
-    # square on the tall front face once the texture is stretched over it.
-    for k in range(1, 4):
-        x = k * SIZE / 4
-        draw.line((x, 0, x, SIZE), fill=(34, 16, 10), width=4)
-        draw.line((x + 2, 0, x + 2, SIZE), fill=(126, 76, 48), width=1)
-    for k in range(1, 8):
-        y = k * SIZE / 8
-        draw.line((0, y, SIZE, y), fill=(34, 16, 10), width=3)
-        draw.line((0, y + 2, SIZE, y + 2), fill=(126, 76, 48), width=1)
-    rng = random.Random(4537)
-    for _ in range(140):        # sugar bloom dust
-        cx, cy = rng.uniform(0, SIZE), rng.uniform(0, SIZE)
-        r = rng.uniform(.6, 1.8)
-        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(150, 112, 82))
-    image = image.filter(ImageFilter.GaussianBlur(.35))
-    pixels = np.array(image, np.float32)
-    # Cocoa-butter bloom is a pale film in patches; the melt line catches light.
-    bloom = _fbm(SIZE, SIZE, 7, 5, 359)
-    pixels += ((np.clip((bloom - .58) / .28, 0, 1)) * 13)[..., None]
-    pixels += ((np.clip((_fbm(SIZE, SIZE, 22, 3, 361) - .52) / .30, 0, 1) ** 2) * 20)[..., None]
-    _save('choco', _soften(pixels, .35))
-
-
-def bake_choco_break():
-    """Freshly snapped chocolate: matte, lighter, with conchoidal shell cracks."""
-    tone = np.clip(.45 + .40 * _fbm(SIZE, SIZE, 9, 9, 363), 0, 1)
-    pixels = _mix((104, 60, 36), (162, 108, 70), tone)
-    image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), 'RGB')
-    draw = ImageDraw.Draw(image)
-    rng = random.Random(4541)
-    cx, cy = SIZE * .5, SIZE * .5
-    for _ in range(30):         # cracks radiate from where the bar was bent
-        angle = rng.uniform(0, math.tau)
-        length = rng.uniform(26, 118)
-        x = cx + math.cos(angle) * rng.uniform(2, 16)
-        y = cy + math.sin(angle) * rng.uniform(2, 16)
-        points = [(x, y)]
-        for _ in range(4):
-            angle += rng.uniform(-.75, .75)
-            x += math.cos(angle) * length / 4
-            y += math.sin(angle) * length / 4
-            points.append((x, y))
-        draw.line(points, fill=(74, 40, 24), width=2)
-        draw.line([(px + 1.4, py + 1.4) for px, py in points], fill=(198, 154, 112), width=1)
-    for _ in range(90):         # crumb caught on the fracture
-        px, py = rng.uniform(0, SIZE), rng.uniform(0, SIZE)
-        r = rng.uniform(.8, 2.4)
-        draw.ellipse((px - r, py - r, px + r, py + r), fill=(190, 146, 104))
-    image = image.filter(ImageFilter.GaussianBlur(.5))
-    pixels = np.array(image, np.float32)
-    pixels *= (1 - .16 * _ease(np.clip((RADIAL - .82) / .18, 0, 1)))[..., None]
-    _save('choco_break', _soften(pixels, .45))
-
-
-CHOCO_ART = int(round(SIZE * (2 * CHOCO_HALF_X + .008) / (CHOCO_WRAP_TOP + .3225)))
-BAR_ART = int(round(SIZE * (2 * BAR_HALF_X + .006) / (BAR_WRAP_TOP + .323)))
-
-
-def _art_canvas(width, height, low, high, seed, gx=6, gy=6):
-    """Base paper/foil sheet at the wrapper's own aspect, ready for drawing."""
-    tone = _fbm(width, height, gx, gy, seed)
-    pixels = _mix(low, high, np.clip(.35 + .45 * tone, 0, 1))
-    image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), 'RGB')
-    return image, ImageDraw.Draw(image)
-
-
-def _art_finish(image, seed, fold=(26, 2), amount=12, mirror=True):
-    """Stretch the face-aspect art to the atlas square, then age it."""
-    image = image.resize((SIZE, SIZE), Image.LANCZOS)
-    if mirror:
-        # A cuboid face samples its art right to left; mirror so the print reads.
-        image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    image = image.filter(ImageFilter.GaussianBlur(.45))
-    pixels = np.array(image, np.float32)
-    crease = _fbm(SIZE, SIZE, fold[0], fold[1], seed)
-    pixels += ((np.clip((crease - .52) / .30, 0, 1) - .35) * amount)[..., None]
-    pixels *= (1 - .12 * _ease(np.clip((_fbm(SIZE, SIZE, 7, 6, seed + 2) - .60) / .28, 0, 1)))[..., None]
-    return pixels
-
-
-def bake_choco_wrap():
-    """Brown wrapper paper with gold print; the slab is bitten off above it."""
-    sc = 2
-    w, h = CHOCO_ART * sc, SIZE * sc
-    image, d = _art_canvas(w, h, (58, 32, 22), (88, 50, 34), 371)
-    gold = (214, 176, 106)
-    cream = (232, 214, 176)
-    for x in range(0, w, 8):        # ribbed foil backing shows through the print
-        d.line((x, 0, x, h), fill=(48, 28, 19), width=2)
-    d.rectangle((0, 66, w, 78), fill=gold)
-    d.rectangle((0, 428, w, 440), fill=gold)
-    d.text((w // 2, 148), 'ШОКОЛАД', font=font(40, True), fill=gold, anchor='mm')
-    d.text((w // 2, 196), 'МОЛОЧНЫЙ', font=font(19, True), fill=cream, anchor='mm')
-    d.line((30, 224, w - 30, 224), fill=(150, 116, 66), width=2)
-    # Cocoa pod motif under the name block.
-    cx, cy = w // 2 - 34, 300
-    pod = [(cx - 15, cy + 24), (cx - 13, cy - 8), (cx - 5, cy - 23),
-           (cx + 5, cy - 21), (cx + 13, cy - 4), (cx + 11, cy + 22)]
-    d.polygon(pod, fill=gold)
-    d.line((cx - 2, cy - 19, cx - 3, cy + 20), fill=(88, 52, 30), width=2)
-    for k in range(3):
-        d.line((cx - 11, cy - 8 + k * 12, cx + 9, cy - 11 + k * 12), fill=(148, 112, 62), width=1)
-    d.text((w // 2 + 28, 288), 'ПРОЕКТ Y', font=font(15, True), fill=cream, anchor='mm')
-    d.text((w // 2 + 28, 314), '100 г', font=font(15), fill=(198, 168, 122), anchor='mm')
-    d.text((w // 2, 372), 'КАКАО 45%', font=font(16, True), fill=(198, 168, 122), anchor='mm')
-    pixels = _art_finish(image, 373)
-    _save('choco_wrap', _soften(pixels, .4))
-
-
-def bake_bar_core():
-    """Protein-bar core: pressed oats, peanuts and a caramel film."""
-    tone = np.clip(.38 + .40 * _fbm(SIZE, SIZE, 7, 7, 381), 0, 1)
-    pixels = _mix((96, 62, 32), (168, 122, 72), tone)
-    image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), 'RGB')
-    draw = ImageDraw.Draw(image)
-    rng = random.Random(4547)
-    for _ in range(150):        # rolled oat flakes
-        cx, cy = rng.uniform(0, SIZE), rng.uniform(0, SIZE)
-        r = rng.uniform(2.0, 4.0)
-        tilt = rng.uniform(-.7, .7)
-        dy = r * (.50 + .30 * abs(tilt))
-        draw.ellipse((cx - r * 1.6, cy - dy, cx + r * 1.6, cy + dy),
-                     fill=(192, 154, 100), outline=(146, 108, 64))
-    for _ in range(70):         # peanut halves
-        cx, cy = rng.uniform(0, SIZE), rng.uniform(0, SIZE)
-        r = rng.uniform(2.4, 4.4)
-        draw.ellipse((cx - r, cy - r * .70, cx + r, cy + r * .70),
-                     fill=(210, 176, 122), outline=(122, 88, 50))
-        draw.ellipse((cx - r * .42, cy - r * .26, cx + r * .10, cy + r * .18), fill=(230, 202, 152))
-    for _ in range(60):         # seeds and dark bran
-        cx, cy = rng.uniform(0, SIZE), rng.uniform(0, SIZE)
-        r = rng.uniform(.8, 1.6)
-        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(58, 38, 22))
-    for _ in range(16):         # thin caramel drizzle
-        x0, y0 = rng.uniform(0, SIZE), rng.uniform(0, SIZE)
-        draw.line((x0, y0, x0 + rng.uniform(-26, 26), y0 + rng.uniform(-12, 12)),
-                  fill=(78, 46, 26), width=2)
-    image = image.filter(ImageFilter.GaussianBlur(.5))
-    pixels = np.array(image, np.float32)
-    pixels *= (1 - .16 * _ease(np.clip((RADIAL - .74) / .26, 0, 1)))[..., None]
-    pixels += ((_fbm(SIZE, SIZE, 60, 60, 383, 1) - .5) * 10)[..., None]
-    _save('bar_core', _soften(pixels, .35))
-
-
-def bake_bar_wrap():
-    """Matte foil wrapper of the protein bar with a printed band."""
-    sc = 2
-    w, h = BAR_ART * sc, SIZE * sc
-    image, d = _art_canvas(w, h, (54, 46, 38), (104, 92, 74), 393)
-    ink = (42, 32, 22)
-    cream = (206, 190, 148)
-    accent = (126, 82, 40)
-    # The printed band sits just under the crimped edge the wrapper tears at.
-    d.rectangle((0, 44, w, 238), fill=cream)
-    d.rectangle((0, 44, w, 58), fill=accent)
-    d.rectangle((0, 224, w, 238), fill=accent)
-    d.text((w // 2, 104), 'ПРОТЕИН', font=font(44, True), fill=ink, anchor='mm')
-    d.text((w // 2, 156), '25 г БЕЛКА', font=font(20, True), fill=ink, anchor='mm')
-    d.text((w // 2, 190), 'ОРЕХ · ЗЛАКИ · МЁД', font=font(16), fill=(96, 72, 44), anchor='mm')
-    d.text((w // 2, 282), 'ПРОЕКТ Y', font=font(19, True), fill=(206, 190, 150), anchor='mm')
-    d.text((w // 2, 312), 'ПОЛЕВОЙ ПАЁК · 60 г', font=font(14), fill=(176, 158, 120), anchor='mm')
-    for x in range(0, w, 12):       # crimped foil along the torn-open edge
-        d.line((x, 0, x, 40), fill=(44, 36, 28), width=3)
-    d.line((0, 40, w, 40), fill=(150, 134, 100), width=2)
-    pixels = _art_finish(image, 395, amount=8)
-    pixels += ((_fbm(SIZE, SIZE, 40, 40, 391, 2) - .5) * 14)[..., None]
-    _save('bar_wrap', _soften(pixels, .4))
-
-
 def _soften(pixels, radius):
     """Gaussian pass so hand-scale specks stay grain instead of sandpaper."""
     image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), 'RGB')
@@ -944,9 +657,7 @@ def _save(name, pixels):
 
 for _bake in (bake_crust, bake_crumb, bake_casing, bake_salami, bake_twine,
               bake_alu, bake_deck, bake_energy_label,
-              bake_tinplate, bake_stew_meat, bake_stew_label,
-              bake_corn_label, bake_corn_kernel, bake_choco, bake_choco_break,
-              bake_choco_wrap, bake_bar_core, bake_bar_wrap):
+              bake_tinplate, bake_stew_meat, bake_stew_label):
     _bake()
 
 
@@ -1144,13 +855,11 @@ for bites in range(3):
     mesh.save('sausage' + ('' if bites == 0 else f'_bite{bites}'))
 
 
-def tin_can(name, opened, label, contents):
+def stew_can(opened):
     """Rolled tin: double seams, a paper wrap and a lever lid.
 
-    The wrap and the contents are the only difference between the beef and the
-    sweet-corn tins, so they share every calibrated edge: the seam crown at
-    .145, the rim radius and the lid hinge point all stay where
-    FoodUseMotion.stewRim and the opening swing expect them.
+    The seam crown at .145, the rim radius and the hinge match the
+    calibrated mouth and lid contacts in FoodUseMotion.
     """
     m = Mesh()
     sides = STEW_SIDES
@@ -1167,7 +876,7 @@ def tin_can(name, opened, label, contents):
     # the label reads as a glued sheet rather than paint on metal.
     m.lathe([(LABEL_LO, .1446), (LABEL_LO+.0016, .1468), (-.0200, .1474),
              (.0200, .1474), (LABEL_HI-.0016, .1468), (LABEL_HI, .1446)],
-            label, 'tinplate', sides=sides)
+            'stew_label', 'tinplate', sides=sides)
     m.lathe([(LABEL_HI, .1446), (.1300, .1442)], 'tinplate', 'tinplate',
             sides=sides, top_cap=False)
     # Top double seam, crowned at the calibrated .145 rim height.
@@ -1183,7 +892,7 @@ def tin_can(name, opened, label, contents):
         # middle so the surface catches a gradient instead of reading flat; the
         # crown reaches the throat so no bare wall shows around the filling.
         m.lathe([(.1330, .1330), (.1352, .1326), (.1370, .1300),
-                 (.1376, .1320)], contents, contents, sides=sides)
+                 (.1376, .1320)], 'stew_meat', 'stew_meat', sides=sides)
     else:
         # Lever lid seated inside the seam: a flat panel with a rolled edge,
         # two hinge knuckles at the back and the lever tab riveted on top.
@@ -1193,15 +902,7 @@ def tin_can(name, opened, label, contents):
             m.box((x-.0090, .1380, -.1420), (x+.0090, .1452, -.1310), 'tinplate')
         m.box((-.0300, .1444, .0680), (.0300, .1474, .1300), 'tinplate')
         m.box((-.0090, .1474, .0840), (.0090, .1494, .1020), 'tinplate')
-    m.save(name + ('_open' if opened else ''))
-
-
-def stew_can(opened):
-    tin_can('stew', opened, 'stew_label', 'stew_meat')
-
-
-def corn_can(opened):
-    tin_can('corn', opened, 'corn_label', 'corn_kernel')
+    m.save('stew' + ('_open' if opened else ''))
 
 
 # --- energy can -----------------------------------------------------------
@@ -1260,185 +961,46 @@ def energy_can(opened):
 
 for opened in (False, True):
     stew_can(opened)
-    corn_can(opened)
     energy_can(opened)
 
-# Lever lid, shared by both tins. Its origin is the hinge at the far edge of the
+# Lever lid for the stew tin. Its origin is the hinge at the far edge of the
 # can, so the -112 degree swing of FoodUseMotion peels it off the seam without
 # drifting: the rolled edge sits a few millimetres below the seam crown and the
 # lever tab is riveted flat on the panel, ready to be hooked by the helper hand.
-for lid_name in ('stew_lid', 'corn_lid'):
-    m = Mesh()
-    m.lathe([(-.0086, .1318), (-.0062, .1332), (-.0034, .1316), (-.0006, .1258),
-             (.0022, .1180), (.0036, .1080)], 'tinplate', 'tinplate',
-            offset=(0, 0, .1320), sides=40)
-    # Knuckle at the hinge, matching the gap between the can's two knuckles.
-    m.box((-.0110, -.0100, .0000), (.0110, .0070, .0180), 'tinplate')
-    # Lever tab and its rivet.
-    m.box((-.0235, .0036, .1900), (.0235, .0066, .2500), 'tinplate')
-    m.box((-.0080, .0066, .2050), (.0080, .0090, .2210), 'tinplate')
-    m.save(lid_name)
+m = Mesh()
+m.lathe([(-.0086, .1318), (-.0062, .1332), (-.0034, .1316), (-.0006, .1258),
+         (.0022, .1180), (.0036, .1080)], 'tinplate', 'tinplate',
+        offset=(0, 0, .1320), sides=40)
+# Knuckle at the hinge, matching the gap between the can's two knuckles.
+m.box((-.0110, -.0100, .0000), (.0110, .0070, .0180), 'tinplate')
+# Lever tab and its rivet.
+m.box((-.0235, .0036, .1900), (.0235, .0066, .2500), 'tinplate')
+m.box((-.0080, .0066, .2050), (.0080, .0090, .2210), 'tinplate')
+m.save('stew_lid')
 m=Mesh()
 # The tab that leaves the can: the same shape as the closed can's pull tab, so
 # the hinge swing reads as one piece of metal rather than a second object.
 _tab(m, .0)
 m.save('energy_lid')
 
-for tin, filling in (('stew', 'stew_meat'), ('corn', 'corn_kernel')):
-    for full in (False, True):
-        m = Mesh()
-        # Stamped tin spoon: a tapered shaft, a shoulder and a drawn bowl whose
-        # centre stays on the calibrated (0, -.06, 0) contact point.
-        m.box((-.0090, -.030, -.0130), (.0090, .135, .0032), 'tinplate')
-        m.box((-.0125, .135, -.0124), (.0125, .2230, .0036), 'tinplate')
-        m.box((-.0100, .2230, -.0112), (.0100, .2360, .0028), 'tinplate')
-        # Drawn bowl: the profile runs down the outside, over the rim and back
-        # up the cavity wall, so the spoon reads as stamped sheet, not a lump.
-        m.lathe([(-.0720, .0030), (-.0700, .0140), (-.0655, .0270), (-.0590, .0390),
-                 (-.0490, .0465), (-.0390, .0480), (-.0320, .0470), (-.0292, .0455),
-                 (-.0320, .0420), (-.0400, .0360), (-.0500, .0270), (-.0600, .0140),
-                 (-.0640, .0040)], 'tinplate', 'tinplate', zscale=.44, sides=30)
-        if full:
-            m.lathe([(-.0620, .0060), (-.0600, .0170), (-.0520, .0260), (-.0420, .0330),
-                     (-.0340, .0400), (-.0300, .0430)], filling, filling,
-                    zscale=.42, offset=(0, 0, .0050), sides=30)
-        m.save(tin + '_spoon' + ('_full' if full else ''))
-
-def _lip(m, ex, ez, y, height, material, width=.0032):
-    """Crinkled foil edge where two wrapper walls stop and the bar is exposed."""
-    m.box((-ex, y, -ez), (ex, y + height, -ez + width), material)
-    m.box((-ex, y, ez - width), (ex, y + height, ez), material)
-    m.box((-ex, y, -ez + width), (-ex + width, y + height, ez - width), material)
-    m.box((ex - width, y, -ez + width), (ex, y + height, ez - width), material)
-
-
-def _fracture(m, half_x, half_z, top, material, seed):
-    """Broken top of a bitten bar: a wavy, torn plate with a short skirt.
-
-    A straight cut reads as a factory slice, so the surface the bite leaves
-    rises towards the middle of the bar and dips at the corners the way a
-    snapped slab does.
-    """
-    rng = random.Random(seed)
-    nx, nz = 8, 6
-    base = top - .0075
-
-    def height(i, j):
-        # The mouth bites the front edge, so the fracture slopes down towards
-        # +z and keeps a soft wobble instead of a machined cut. The rim keeps a
-        # minimum stand above the slab so the skirt never collapses to a sliver.
-        return (base + .0018 + .0058 * (1.0 - j / nz)
-                + .0009 * math.sin(i * .9 + j * .6 + seed)
-                + rng.uniform(-.0005, .0005))
-
-    ys = [[height(i, j) for j in range(nz + 1)] for i in range(nx + 1)]
-
-    def at(i, j):
-        return (-half_x + 2 * half_x * i / nx, ys[i][j], -half_z + 2 * half_z * j / nz)
-
-    for i in range(nx):
-        for j in range(nz):
-            m.quad([at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)],
-                   [(i / nx, j / nz), (i / nx, (j + 1) / nz),
-                    ((i + 1) / nx, (j + 1) / nz), ((i + 1) / nx, j / nz)], material)
-    for i in range(nx):                       # front and back skirts
-        for j, back in ((0, False), (nz, True)):
-            a, b = at(i, j), at(i + 1, j)
-            if back:
-                m.quad([(b[0], b[1], b[2]), (a[0], a[1], a[2]),
-                        (a[0], base, a[2]), (b[0], base, b[2])],
-                       [(i / nx, 1), ((i + 1) / nx, 1), ((i + 1) / nx, 0), (i / nx, 0)], material)
-            else:
-                m.quad([(a[0], a[1], a[2]), (b[0], b[1], b[2]),
-                        (b[0], base, b[2]), (a[0], base, a[2])],
-                       [(i / nx, 0), ((i + 1) / nx, 0), ((i + 1) / nx, 1), (i / nx, 1)], material)
-    for j in range(nz):                       # left and right skirts
-        for i, right in ((0, False), (nx, True)):
-            a, b = at(i, j), at(i, j + 1)
-            if right:
-                m.quad([(b[0], b[1], b[2]), (a[0], a[1], a[2]),
-                        (a[0], base, a[2]), (b[0], base, b[2])],
-                       [(j / nz, 1), ((j + 1) / nz, 1), ((j + 1) / nz, 0), (j / nz, 0)], material)
-            else:
-                m.quad([(a[0], a[1], a[2]), (b[0], b[1], b[2]),
-                        (b[0], base, b[2]), (a[0], base, a[2])],
-                       [(j / nz, 0), ((j + 1) / nz, 0), ((j + 1) / nz, 1), (j / nz, 1)], material)
-
-
-def chocolate(bites):
-    """Moulded chocolate slab, bitten down from the top above a paper wrapper."""
+for full in (False, True):
     m = Mesh()
-    top = CHOCO_TOP - bites * CHOCO_BITE
-    core_top = top if bites == 0 else top - .0072
-    m.box((-CHOCO_HALF_X, CHOCO_BOTTOM, -CHOCO_HALF_Z),
-          (CHOCO_HALF_X, core_top, CHOCO_HALF_Z), 'choco')
-    if bites:
-        _fracture(m, CHOCO_HALF_X * .996, CHOCO_HALF_Z * .996, top,
-                  'choco_break', 420 + bites)
-    # The wrapper is a sheet proud of the slab; the foil lip is where it tears.
-    off = .0040
-    m.box((-CHOCO_HALF_X - off, CHOCO_BOTTOM - .0025, -CHOCO_HALF_Z - off),
-          (CHOCO_HALF_X + off, CHOCO_WRAP_TOP, CHOCO_HALF_Z + off), 'choco_wrap')
-    _lip(m, CHOCO_HALF_X + off, CHOCO_HALF_Z + off, CHOCO_WRAP_TOP, .0020, 'tinplate')
-    m.save('chocolate' + ('' if bites == 0 else f'_bite{bites}'))
-
-
-def protein(bites):
-    """Pressed protein bar, bitten down from the top above a foil wrapper."""
-    m = Mesh()
-    top = BAR_TOP - bites * BAR_BITE
-    core_top = top if bites == 0 else top - .0072
-    m.box((-BAR_HALF_X, BAR_BOTTOM, -BAR_HALF_Z),
-          (BAR_HALF_X, core_top, BAR_HALF_Z), 'bar_core')
-    if bites:
-        _fracture(m, BAR_HALF_X * .996, BAR_HALF_Z * .996, top, 'bar_core', 460 + bites)
-    off = .0030
-    m.box((-BAR_HALF_X - off, BAR_BOTTOM - .0025, -BAR_HALF_Z - off),
-          (BAR_HALF_X + off, BAR_WRAP_TOP, BAR_HALF_Z + off), 'bar_wrap')
-    _lip(m, BAR_HALF_X + off, BAR_HALF_Z + off, BAR_WRAP_TOP, .0020, 'tinplate')
-    m.save('protein_bar' + ('' if bites == 0 else f'_bite{bites}'))
-
-
-for bites in range(3):
-    chocolate(bites)
-    protein(bites)
-
-# Prepared meals retain the spoon's calibrated bowl/contact coordinates.
-for name, filling, oval in [('hearty', 'meat', .65), ('porridge', 'buckwheat', .73)]:
-    m = Mesh()
-    radius = .225 if name == 'hearty' else .20
-    m.lathe([(-.09,.105),(-.065,.145),(.06,radius*.94),(.145,radius)],
-            'enamel' if name == 'hearty' else 'metal', sides=40, zscale=oval, top_cap=False)
-    m.lathe([(.145,radius),(.151,radius-.004),(.139,radius-.015)], 'dark', sides=40, zscale=oval, top_cap=False)
-    m.lathe([(.11,radius-.02),(.12,radius-.02)], filling, filling, sides=40, zscale=oval)
-    if name == 'porridge':
-        for side in (-1, 1):
-            m.box((side*.20-.022,-.05,-.045),(side*.20+.022,-.035,.045),'metal')
-    decor = random.Random(790 if name == 'porridge' else 795)
-    for i in range(30):
-        x, z = decor.uniform(-.115,.115), decor.uniform(-.09,.09)*oval
-        if x*x+(z/oval)**2 > .145**2: continue
-        r = decor.uniform(.012,.025)
-        m.lathe([(.12,r),(.134,r*.88),(.14,r*.45)],
-                'mushroom' if i%3 == 0 else filling, 'mushroom' if i%3 == 0 else filling,
-                sides=8, zscale=.75, offset=(x,0,z))
-    m.save(name)
-    for full in (False, True):
-        m = Mesh()
-        m.box((-.011,-.014,-.014),(.011,.23,.005),'metal')
-        m.lathe([(-.085,.015),(-.078,.035),(-.033,.043),(-.015,.025)],'metal','metal',zscale=.40)
-        if full: m.lathe([(-.08,.027),(-.025,.031),(-.016,.021)],filling,filling,zscale=.48,offset=(0,0,.01))
-        m.save(name+'_spoon'+('_full' if full else ''))
-
-m = Mesh()
-m.lathe([(-.17,.105),(-.15,.125),(.155,.125),(.17,.125)],'enamel','enamel',top_cap=False)
-m.lathe([(.17,.125),(.175,.122),(.16,.112)],'dark','dark',top_cap=False)
-m.lathe([(.135,.11),(.14,.11)],'tea','tea')
-# A closed enamel handle, with a real opening rather than a solid block.
-m.box((.12,.075,-.018),(.225,.10,.018),'enamel')
-m.box((.20,-.09,-.018),(.225,.075,.018),'enamel')
-m.box((.12,-.115,-.018),(.225,-.09,.018),'enamel')
-m.save('tea')
+    # Stamped tin spoon: a tapered shaft, a shoulder and a drawn bowl whose
+    # centre stays on the calibrated (0, -.06, 0) contact point.
+    m.box((-.0090, -.030, -.0130), (.0090, .135, .0032), 'tinplate')
+    m.box((-.0125, .135, -.0124), (.0125, .2230, .0036), 'tinplate')
+    m.box((-.0100, .2230, -.0112), (.0100, .2360, .0028), 'tinplate')
+    # Drawn bowl: the profile runs down the outside, over the rim and back
+    # up the cavity wall, so the spoon reads as stamped sheet, not a lump.
+    m.lathe([(-.0720, .0030), (-.0700, .0140), (-.0655, .0270), (-.0590, .0390),
+             (-.0490, .0465), (-.0390, .0480), (-.0320, .0470), (-.0292, .0455),
+             (-.0320, .0420), (-.0400, .0360), (-.0500, .0270), (-.0600, .0140),
+             (-.0640, .0040)], 'tinplate', 'tinplate', zscale=.44, sides=30)
+    if full:
+        m.lathe([(-.0620, .0060), (-.0600, .0170), (-.0520, .0260), (-.0420, .0330),
+                 (-.0340, .0400), (-.0300, .0430)], 'stew_meat', 'stew_meat',
+                zscale=.42, offset=(0, 0, .0050), sides=30)
+    m.save('stew_spoon' + ('_full' if full else ''))
 
 atlas_path = ASSETS.parent / 'minecraft/atlases/blocks.json'
 atlas = json.loads(atlas_path.read_text(encoding='utf-8'))

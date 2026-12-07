@@ -31,6 +31,7 @@ public class DecorCrateStorage extends SavedData
 
     private final Map<Long, ItemStackHandler> crates = new HashMap<>();
     private final Map<Long, Set<UUID>> searchedBy = new HashMap<>();
+    private final Set<Long> resolvedCapacity = new HashSet<>();
     private final Set<Long> playerPlaced = new HashSet<>();
 
     public static DecorCrateStorage get(ServerLevel level)
@@ -39,9 +40,22 @@ public class DecorCrateStorage extends SavedData
                 DecorCrateStorage::load, DecorCrateStorage::new, DATA_NAME);
     }
 
-    public ItemStackHandler getOrCreate(BlockPos pos)
+    public ItemStackHandler getOrCreate(BlockPos pos, int capacity)
     {
-        return crates.computeIfAbsent(pos.asLong(), key -> createHandler());
+        long key = pos.asLong();
+        ItemStackHandler handler = crates.computeIfAbsent(key, k -> createHandler(capacity));
+        if (resolvedCapacity.add(key) && handler.getSlots() != capacity
+                && resolvedSize(handler.getSlots(), capacity, isEmptyAt(pos)) == capacity) {
+            CompoundTag items = handler.serializeNBT();
+            items.putInt("Size", capacity);
+            handler.deserializeNBT(items);
+            setDirty();
+        }
+        return handler;
+    }
+
+    static int resolvedSize(int oldSize, int targetSize, boolean empty) {
+        return oldSize < targetSize || empty ? targetSize : oldSize;
     }
 
     public ItemStackHandler getIfExists(BlockPos pos)
@@ -84,6 +98,7 @@ public class DecorCrateStorage extends SavedData
     {
         long key = pos.asLong();
         boolean hadCrate = crates.remove(key) != null;
+        resolvedCapacity.remove(key);
         boolean hadHistory = searchedBy.remove(key) != null;
         boolean hadPlacement = playerPlaced.remove(key);
         if (hadCrate || hadHistory || hadPlacement)
@@ -141,7 +156,12 @@ public class DecorCrateStorage extends SavedData
 
     private ItemStackHandler createHandler()
     {
-        return new ItemStackHandler(CRATE_SLOTS)
+        return createHandler(CRATE_SLOTS);
+    }
+
+    private ItemStackHandler createHandler(int capacity)
+    {
+        return new ItemStackHandler(capacity)
         {
             @Override
             protected void onContentsChanged(int slot)
@@ -151,10 +171,19 @@ public class DecorCrateStorage extends SavedData
         };
     }
 
-    /** Expands the saved capacity without rebuilding or renumbering item entries. */
+    /** Normalizes invalid saved sizes without changing item indices or payloads. */
     static CompoundTag migrateItems(CompoundTag original) {
         CompoundTag items = original.copy();
-        items.putInt("Size", Math.max(CRATE_SLOTS, items.getInt("Size")));
+        int size = items.contains("Size", Tag.TAG_ANY_NUMERIC) ? items.getInt("Size") : 0;
+        if (size <= 0) size = CRATE_SLOTS;
+        ListTag entries = items.getList("Items", Tag.TAG_COMPOUND);
+        for (int i = 0; i < entries.size(); i++) {
+            CompoundTag entry = entries.getCompound(i);
+            if (!entry.contains("Slot", Tag.TAG_INT)) continue;
+            int slot = entry.getInt("Slot");
+            if (slot >= 0 && slot < LootGridLayout.MAX_CAPACITY) size = Math.max(size, slot + 1);
+        }
+        items.putInt("Size", size);
         return items;
     }
 
@@ -168,9 +197,7 @@ public class DecorCrateStorage extends SavedData
             ItemStackHandler handler = storage.createHandler();
             CompoundTag originalItems = entry.getCompound("Items");
             CompoundTag items = migrateItems(originalItems);
-            // ItemStackHandler restores the old Size from NBT. Expand before
-            // deserializing so existing stacks retain their indices and all
-            // three new slots remain writable after reloading an old save.
+            // Keep the saved size and indices until the crate type is resolved.
             if (items.getInt("Size") != originalItems.getInt("Size")) {
                 storage.setDirty();
             }

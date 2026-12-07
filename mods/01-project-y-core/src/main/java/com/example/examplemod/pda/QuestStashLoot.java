@@ -1,13 +1,12 @@
 package com.example.examplemod.pda;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.armor.ArmorDurability;
 import com.example.examplemod.compat.tacz.StashWeaponAttachments;
 import com.example.examplemod.compat.tacz.UniqueWeapons;
 import com.example.examplemod.compat.tacz.TaczAttachmentPool;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.content.TradeLootContent;
-import com.example.examplemod.content.food.SyntheticDrinkContent;
-import com.example.examplemod.discovery.StashLootRules;
 import com.example.examplemod.medical.MedicalContent;
 import com.example.examplemod.trade.ProjectYTradeCatalog;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
@@ -88,7 +87,9 @@ public final class QuestStashLoot {
             placeFromOne(container, new ItemStack(ExampleMod.LOOT_PDA.get()));
         }
         if (random.nextDouble() < ARMOR_CHANCE) {
-            placeFromOne(container, rollGear(random, location, ProjectYTradeCatalog.Category.ARMOR));
+            ItemStack armor = rollGear(random, location, ProjectYTradeCatalog.Category.ARMOR);
+            ArmorDurability.applyStashWear(armor, random);
+            placeFromOne(container, armor);
         }
         if (random.nextDouble() < GUN_CHANCE) {
             ItemStack gun = rollGear(random, location, ProjectYTradeCatalog.Category.WEAPONS);
@@ -100,9 +101,6 @@ public final class QuestStashLoot {
         }
         if (random.nextDouble() < ARTEFACT_CHANCE) {
             placeFromOne(container, ArtefactContent.randomRareLoot(random));
-        }
-        if (random.nextDouble() < StashLootRules.SYNTHETIC_CHANCE) {
-            placeFromOne(container, new ItemStack(SyntheticDrinkContent.SYNTHETIC.get()));
         }
     }
 

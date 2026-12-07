@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "icon_size": 256,
+  "items": [
+    {"id": "9mm", "label": "9x19", "source": "calibers/9mm.png", "design": "Squat petrol-blue carton, cream label and blue stripe; short round-nose pistol cartridges."},
+    {"id": "22wmr", "label": ".22 WMR", "source": "calibers/22wmr.png", "design": "Small slim ochre matchbox with a dark brown end flap; very thin rimfire cartridges."},
+    {"id": "45acp", "label": ".45 ACP", "source": "calibers/45acp.png", "design": "Wide low charcoal carton, plum band and cream label; wide stubby round-nose cartridges."},
+    {"id": "556x45", "label": "5.56x45", "source": "calibers/556x45.png", "design": "Tall narrow olive carton with an ivory vertical band; slim bottleneck rifle cartridges."},
+    {"id": "762x39", "label": "7.62x39", "source": "calibers/762x39.png", "design": "Broad squat kraft carton with a faded brick-red band; tapered steel cases and pointed copper tips."},
+    {"id": "58x42", "label": "5.8x42", "source": "calibers/58x42.png", "design": "Khaki square carton, deep red vertical stripe and cream label; slender pointed rifle rounds."},
+    {"id": "57x28", "label": "5.7x28", "source": "calibers/57x28.png", "design": "Small tall slate carton with a pale turquoise band; tiny narrow pointed bottleneck rounds."},
+    {"id": "357mag", "label": ".357 MAG", "source": "calibers/357mag.png", "design": "Long shallow brown tray with a faded orange sleeve; straight rimmed brass revolver rounds."},
+    {"id": "308", "label": ".308 WIN", "source": "calibers/308.png", "design": "Deep forest-green rectangular carton and broad cream band; substantial bottleneck rifle rounds."},
+    {"id": "12g", "label": "12x70", "source": "calibers/12g.png", "design": "Wide open tan carton, worn red lower half; red crimped plastic shotgun shells with brass bases."},
+    {"id": "792x57", "label": "8mm", "source": "calibers/792x57.png", "design": "Long dark-brown carton, tan wraparound cross bands; thick long pointed rifle rounds."},
+    {"id": "30_06", "label": ".30-06", "source": "calibers/30_06.png", "design": "Elongated mustard-kraft carton with dark green ends; long brass bottleneck rounds."},
+    {"id": "50ae", "label": ".50 AE", "source": "calibers/50ae.png", "design": "Short broad burgundy carton with a silver-grey band; very fat short pistol rounds."},
+    {"id": "45_70", "label": ".45-70", "source": "calibers/45_70.png", "design": "Long low tobacco-brown sleeve with a cream diagonal band; thick long straight rimmed cases and blunt bullets."},
+    {"id": "338", "label": ".338 LM", "source": "calibers/338.png", "design": "Tall midnight-blue carton with a sand band; long large bottleneck precision-rifle rounds."},
+    {"id": "500mag", "label": ".500 MAG", "source": "calibers/500mag.png", "design": "Square dark umber carton, faded orange corner panels; very thick straight rimmed revolver rounds."},
+    {"id": "50bmg", "label": ".50 BMG", "source": "calibers/50bmg.png", "design": "Oversize long olive ammunition carton, ochre band; three very long heavy rifle rounds."},
+    {"id": "545x39", "label": "5.45x39", "source": "calibers/545x39.png", "design": "Narrow pale kraft packet with two faded green bands; slim grey-green cases with narrow pointed copper bullets."},
+    {"id": "762x25", "label": "7.62x25", "source": "calibers/762x25.png", "design": "Small flat dark ochre carton, brown paper seam and ivory label; short bottleneck pistol rounds."},
+    {"id": "46x30", "label": "4.6x30", "source": "calibers/46x30.png", "design": "Tiny narrow graphite carton with a subdued violet band; very slim short bottleneck cartridges."},
+    {"id": "68x51fury", "label": "6.8x51", "source": "calibers/68x51fury.png", "design": "Tall sand carton, charcoal lower third and pale blue stripe; pointed rifle cartridges with silver case heads."},
+    {"id": "762x54", "label": "7.62x54R", "source": "calibers/762x54.png", "design": "Long olive-kraft paper packet with a dark red band; long tapered rifle rounds with pronounced rims."},
+    {"id": "20x82", "label": "20x82", "source": "calibers/20x82.png", "design": "Heavy broad dark-grey carton, ochre corners; three oversized cannon cartridges with thick pointed projectiles."},
+    {"id": "40mm", "label": "40mm", "source": "grenade_40mm.png", "design": "Existing unique grenade icon retained."},
+    {"id": "rpg_rocket", "label": "RPG", "source": "rpg_rocket.png", "design": "Existing unique rocket icon retained."}
+  ]
+}

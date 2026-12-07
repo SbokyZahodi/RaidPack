@@ -17,6 +17,12 @@ public final class MedicalContent {
             ExampleMod.ITEMS.register("bystrin", BystrinItem::new);
     public static final RegistryObject<MedicalItem> CAFFEINE_TABLETS =
             ExampleMod.ITEMS.register("caffeine_tablets", CaffeineTabletsItem::new);
+    public static final RegistryObject<InfectionTabletItem> ANTIRAD_TABLETS =
+            ExampleMod.ITEMS.register("antirad_tablets", InfectionTabletItem::antirad);
+    public static final RegistryObject<InfectionTabletItem> BIO_SORBENT_TABLETS =
+            ExampleMod.ITEMS.register("bio_sorbent_tablets", InfectionTabletItem::bioSorbent);
+    public static final RegistryObject<InfectionTabletItem> PSI_BLOCKER_TABLETS =
+            ExampleMod.ITEMS.register("psi_blocker_tablets", InfectionTabletItem::psiBlocker);
 
     private MedicalContent() {
     }

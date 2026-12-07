@@ -6,6 +6,9 @@ import icyllis.modernui.mc.ExtendedGuiGraphics;
 /** Compact faction emblems; a dark outline keeps them readable without a HUD card. */
 final class FactionHudGlyphs {
     private static final int OUTLINE = 0xE6101415;
+    private static final float[] BANDIT_SHIELD = {1.8F, 2.3F, 4.8F, 0.8F, 11.2F, 0.8F, 14.2F, 2.3F,
+            13.2F, 4.5F, 14, 6.2F, 13.4F, 10, 11.4F, 13, 8, 15.2F,
+            4.6F, 13, 2.6F, 10, 2, 6.2F, 2.8F, 4.5F, 1.8F, 2.3F};
 
     private FactionHudGlyphs() {}
 
@@ -75,19 +78,35 @@ final class FactionHudGlyphs {
                 8 + (float) Math.cos(b) * radiusB, 8 + (float) Math.sin(b) * radiusB, stroke, color);
     }
 
+    /** Shadow of Chernobyl bandit mark: a broken skull with a short jaw in a shield. */
     private static void skull(ExtendedGuiGraphics ui, int color) {
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 2; i < BANDIT_SHIELD.length; i += 2) {
+                FieldHudArt.line(ui, BANDIT_SHIELD[i - 2], BANDIT_SHIELD[i - 1],
+                        BANDIT_SHIELD[i], BANDIT_SHIELD[i + 1],
+                        pass == 0 ? 2.2F : 0.9F, pass == 0 ? OUTLINE : color);
+            }
+        }
+
         ui.setColor(OUTLINE);
-        ui.fillCircle(8, 6.5F, 6.5F);
-        ui.fillRoundRect(3.5F, 8, 12.5F, 15.5F, 1.5F);
+        ui.fillCircle(8, 7, 4.8F);
+        ui.fillRoundRect(3.6F, 7, 12.4F, 11.2F, 1.6F);
+        ui.fillRoundRect(5.5F, 10, 10.5F, 13, 0.8F);
         ui.setColor(color);
-        ui.fillCircle(8, 6.5F, 5.5F);
-        ui.fillRoundRect(4.5F, 8, 11.5F, 14.5F, 1);
+        ui.fillCircle(8, 7, 4.1F);
+        ui.fillRoundRect(4.2F, 7, 11.8F, 10.6F, 1.3F);
+        ui.fillRoundRect(6.1F, 10, 9.9F, 12.4F, 0.5F);
+
+        // Uneven breaks in the crown are the recognizable feature of the original.
+        FieldHudArt.line(ui, 7.1F, 2.7F, 6.3F, 5, 1.3F, OUTLINE);
+        FieldHudArt.line(ui, 6.3F, 5, 7.7F, 5.8F, 1.1F, OUTLINE);
+        FieldHudArt.line(ui, 7.7F, 5.8F, 8.4F, 5.2F, 0.8F, OUTLINE);
+        FieldHudArt.line(ui, 10.1F, 3.1F, 9.5F, 4.6F, 1, OUTLINE);
+        FieldHudArt.line(ui, 5.2F, 7.8F, 6.6F, 7.5F, 1.9F, OUTLINE);
+        FieldHudArt.line(ui, 9.4F, 7.5F, 10.8F, 7.8F, 1.9F, OUTLINE);
         ui.setColor(OUTLINE);
-        ui.fillCircle(5.7F, 6.5F, 1.7F);
-        ui.fillCircle(10.3F, 6.5F, 1.7F);
-        ui.fillCircle(8, 9.5F, 0.9F);
-        FieldHudArt.line(ui, 6.5F, 12, 6.5F, 14.5F, 1, OUTLINE);
-        FieldHudArt.line(ui, 9.5F, 12, 9.5F, 14.5F, 1, OUTLINE);
+        ui.fillRoundRect(7.3F, 9.1F, 8.7F, 10.5F, 0.6F);
+        FieldHudArt.line(ui, 8, 11.3F, 8, 12.4F, 0.7F, OUTLINE);
     }
 
     /** Contractor mark: a diamond reticle, distinct from every field faction. */

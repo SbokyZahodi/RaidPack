@@ -19,8 +19,8 @@ oversized enclosing box, or unrelated copy. Premium restrained extraction-game U
 Create a finished 16:9 modern Project Y character-selection mockup in the same
 visual language: graphite glass, restrained amber, ivory Cyrillic sans-serif,
 muted misty autumn checkpoint, Minecraft mod models. Top ПЕРСОНАЖИ and НАЗАД.
-Left: six compact cards in three columns and two rows, names smooth, SbokyZahodi1,
-SbokyZahodis, STALCRAFT Zone, SbokyZahodi, S.T.A.L.C.R.A.F.T. Suits: olive SEVA,
+Left: six compact cards in three columns and two rows, names smooth, Player1,
+Players, STALCRAFT Zone, Player, S.T.A.L.C.R.A.F.T. Suits: olive SEVA,
 brown jacket, black heavy armor, brown jacket, yellow hazmat, yellow hazmat.
 Right: enlarged selected olive SEVA game model, name smooth, Костюм: Сева,
 primary ВОЙТИ В ЗОНУ and secondary Переименовать, Пересоздать, Удалить.

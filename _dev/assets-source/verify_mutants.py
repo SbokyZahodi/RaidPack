@@ -40,99 +40,6 @@ def world_positions(parents, transforms):
     return positions
 
 
-def verify_snork_gait(name, poses):
-    """Check authored 2019 locomotion; exact source fidelity is checked separately.
-
-    The old procedural gait locked lateral motion and idle contacts exactly.
-    Those constraints do not describe the original crouch and weight shifts.
-    """
-    if name not in ('idle', 'walk', 'run'):
-        return
-    for frame, pose in enumerate(poses):
-        assert pose[15][2] > pose[0][2] + .3, ('snork faces backward', name, frame)
-    assert max(math.dist(a, b) for a, b in zip(poses[0], poses[-1])) < .01, ('snork loop seam', name)
-    # Detect a missing delta-to-local conversion (collapsed limbs).
-    for pose in poses:
-        for upper, lower in ((1, 2), (2, 3), (6, 7), (7, 8), (21, 22), (22, 23), (41, 42), (42, 43)):
-            assert .15 < math.dist(pose[upper], pose[lower]) < .6, ('snork collapsed limb', name, upper)
-
-
-def verify_boar_gait(name, poses):
-    """Check physical support, not just a forward-facing head and valid quaternions."""
-    hooves = (4, 9, 35, 40)
-    if name == 'idle':
-        for bone in hooves:
-            heights = [pose[bone][1] for pose in poses]
-            assert max(heights) - min(heights) < .01, ('boar idle hoof drifts', bone)
-    elif name == 'walk':
-        for bone in hooves:
-            heights = sorted(pose[bone][1] for pose in poses)
-            # Lowest third of the cycle is the planted part of the step.
-            threshold = heights[len(heights) // 3]
-            support = [frame for frame in range(len(poses) - 1)
-                       if poses[frame][bone][1] <= threshold]
-            planted = [poses[frame][bone][1] for frame in support]
-            assert max(planted) - min(planted) < .06, ('boar support lifts', bone)
-            dz = sum(poses[f + 1][bone][2] - poses[f][bone][2] for f in support) / len(support)
-            assert dz < -.01, ('boar planted hoof does not move backward', bone, dz)
-    elif name == 'run':
-        for bone in (35, 40):
-            assert max(pose[bone][1] for pose in poses) < .5, ('boar front hoof above body', bone)
-
-
-def verify_krovosos_gait(name, poses):
-    """Check facing, arm carriage, planted steps and seams of shipped clips."""
-    if name not in ('idle', 'walk', 'run', 'attack', 'attack_move'):
-        return
-    for frame, pose in enumerate(poses):
-        # The two facial tentacle roots lie in front of the head. Using the
-        # face rather than pelvis tilt also covers the upright idle pose.
-        face_z = (pose[15][2] + pose[16][2]) * .5 - pose[14][2]
-        assert face_z > .1, ('krovosos faces backward', name, frame, face_z)
-        if name in ('idle', 'walk', 'run'):
-            # Judge the hands in the torso's forward plane, independent of
-            # its lean/twist. A walking backswing is allowed; both arms must
-            # not trail behind the chest throughout a run or idle loop.
-            lateral = (pose[48][0] - pose[34][0], pose[48][2] - pose[34][2])
-            length = math.hypot(*lateral)
-            forward = (-lateral[1] / length, lateral[0] / length)
-            minimum = {'idle': .03, 'walk': -.14, 'run': -.03}[name]
-            for shoulder, elbow, hand in ((34, 35, 36), (48, 49, 50)):
-                reach = ((pose[hand][0] - pose[shoulder][0]) * forward[0]
-                         + (pose[hand][2] - pose[shoulder][2]) * forward[1])
-                assert reach >= minimum, ('krovosos arm trails behind torso', name, frame, hand, reach)
-                upper = tuple(a - b for a, b in zip(pose[shoulder], pose[elbow]))
-                lower = tuple(a - b for a, b in zip(pose[hand], pose[elbow]))
-                cosine = (sum(a * b for a, b in zip(upper, lower))
-                          / math.dist(pose[shoulder], pose[elbow])
-                          / math.dist(pose[hand], pose[elbow]))
-                angle = math.degrees(math.acos(max(-1, min(1, cosine))))
-                assert 80 <= angle <= 155, ('krovosos elbow overextended or folded', name, frame, elbow, angle)
-    if name == 'idle':
-        for foot in (3, 7):
-            heights = [pose[foot][1] for pose in poses]
-            assert max(heights) - min(heights) < .012, ('krovosos idle foot lifts', foot)
-            assert max(math.dist(poses[0][foot], pose[foot]) for pose in poses) < .035, ('krovosos idle foot drifts', foot)
-        for pose in poses:
-            for shoulder, hand in ((34, 36), (48, 50)):
-                assert pose[hand][1] < pose[shoulder][1] - .3, ('krovosos idle arm twisted', hand)
-    if name in ('walk', 'run'):
-        # Authored stance windows, excluding touchdown and toe-off. Height
-        # percentiles cannot identify these: the toe also passes close to the
-        # floor during recovery, while touchdown briefly has high vertical speed.
-        windows = ({4: ((0, .24), (.90, 1)), 8: ((.44, .74),)} if name == 'walk'
-                   else {4: ((.08, .28),), 8: ((.58, .78),)})
-        for toe, spans in windows.items():
-            support = [f for f in range(len(poses) - 1)
-                       if any(start <= f / (len(poses) - 1) <= end for start, end in spans)]
-            assert len(support) >= 4, ('krovosos has no planted stride', name, toe)
-            for f in support:
-                assert poses[f + 1][toe][2] < poses[f][toe][2] - .015, ('krovosos steps backward', name, toe, f)
-                assert abs(poses[f + 1][toe][1] - poses[f][toe][1]) < .035, ('krovosos support lifts', name, toe, f)
-    if name in ('idle', 'walk', 'run'):
-        assert max(math.dist(a, b) for a, b in zip(poses[0], poses[-1])) < .012, ('krovosos loop seam', name)
-
-
 def verify(path):
     data = io.BytesIO(gzip.decompress(path.read_bytes()))
     def read(fmt):
@@ -163,26 +70,20 @@ def verify(path):
         indices = integer(); assert indices % 3 == 0
         assert all(0 <= index < vertices for index in read(str(indices) + 'i'))
     clips = set()
-    boar_rig = None
-    krovosos_rig = None
-    snork = path.stem == 'snork'
-    snork_rig = None
-    if snork:
-        snork_rig = json.loads((ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse/snork.json').read_text())
-        assert len(snork_rig['bones']) == bones
-    if path.stem == 'boar':
-        boar_rig = json.loads((ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse/boar.json').read_text())
-        assert len(boar_rig['bones']) == bones
-    if path.stem == 'krovosos':
-        krovosos_rig = json.loads((ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse/krovosos.json').read_text())
-        assert len(krovosos_rig['bones']) == bones
+    rig = json.loads((ROOT / 'mods/02-project-y-ai/src/main/resources/assets/examplemod/corpse'
+                      / (path.stem + '.json')).read_text())
+    assert len(rig['bones']) == bones
+    assert math.isfinite(rig['minY']) and rig['height'] > 0
+    for parent, bone in zip(parents, rig['bones']):
+        assert bone['parent'] == parent
+    strides = json.loads(path.with_suffix('.locomotion.json').read_text())
+    for state in ('walk', 'run'):
+        stride = strides[state + 'Stride']
+        assert math.isfinite(stride) and stride > 0, (path.name, state, stride)
     for _ in range(integer()):
         name = string(); clips.add(name)
         frames, rate = read('if'); assert frames > 0 and 0 < rate < 1
         matching, tested = 0, 0
-        boar_poses = []
-        snork_poses = []
-        krovosos_poses = []
         for frame in range(frames):
             transforms = []
             for bone in range(bones):
@@ -193,37 +94,12 @@ def verify(path):
                     rest = [bind[bone][j] - bind[parents[bone]][j] for j in range(3)]
                     tested += 1
                     matching += math.dist(rest, values[:3]) < .03
-            if boar_rig is not None or snork or krovosos_rig is not None:
-                positions = world_positions(parents, transforms)
-            if krovosos_rig is not None:
-                krovosos_poses.append(positions)
-                if name == 'idle' and frame == 0:
-                    for bone, values in zip(krovosos_rig['bones'], transforms):
-                        assert math.dist(bone['position'], values[:3]) < 1e-6, 'krovosos corpse position differs'
-                        assert math.dist(bone['rotation'], values[3:]) < 1e-6, 'krovosos corpse orientation differs'
-            if snork and name in {'idle', 'walk', 'run'}:
-                snork_poses.append(positions)
-                if name == 'idle' and frame == 0:
-                    for bone, values in zip(snork_rig['bones'], transforms):
-                        assert math.dist(bone['position'], values[:3]) < 1e-6, 'snork corpse position differs'
-                        assert math.dist(bone['rotation'], values[3:]) < 1e-6, 'snork corpse orientation differs'
-            if boar_rig is not None:
-                if name in {'idle', 'walk', 'run', 'attack', 'attack_move'}:
-                    boar_poses.append(positions)
-                    # PYMT boar bone 15 is the head, bone 0 the pelvis. Imported
-                    # clips must face +Z, matching Minecraft yaw 0. Rotating only
-                    # the root by 180 degrees reverses both the body and gait.
-                    assert positions[15][2] > positions[0][2] + .5, (path.name, name, frame, 'backwards boar')
-                if name == 'idle' and frame == 0:
-                    for bone, values in zip(boar_rig['bones'], transforms):
-                        assert math.dist(bone['position'], values[:3]) < 1e-6, 'boar corpse position differs'
-                        assert math.dist(bone['rotation'], values[3:]) < 1e-6, 'boar corpse orientation differs'
-        if boar_poses:
-            verify_boar_gait(name, boar_poses)
-        if snork_poses:
-            verify_snork_gait(name, snork_poses)
-        if krovosos_poses:
-            verify_krovosos_gait(name, krovosos_poses)
+            if name == 'idle' and frame == 0:
+                for bone, values in zip(rig['bones'], transforms):
+                    assert math.dist(bone['position'], values[:3]) < 1e-6, (path.name, 'corpse position differs')
+                    assert math.dist(bone['rotation'], values[3:]) < 1e-6, (path.name, 'corpse rotation differs')
+        # Authored keys are compared frame-for-frame by verify_mutant_sources.py.
+        # Old procedural hoof/arm constraints do not describe these source clips.
         # Most non-root bones retain their local rest offsets. Adding the bind
         # positions a second time breaks this regression check on legacy clips.
         assert matching > tested * .6, (path.name, name, matching, tested)
@@ -242,4 +118,4 @@ if __name__ == '__main__':
         for sound in event['sounds']:
             namespace, name = sound.split(':')
             assert (ASSETS / namespace / 'sounds' / (name + '.ogg')).read_bytes()[:4] == b'OggS'
-    print('Verified 10 mutant models: bone offsets, weights, clips, textures, eggs and sounds; boar facing, hoof support and corpse alignment; snork gait; krovosos facing, arm carriage, elbow limits, planted strides, loop seams and corpse alignment.')
+    print('Verified 10 mutant models: finite transforms, local offsets, weights, indices, clips, textures, eggs, sounds, source stride metadata and all 10 corpse rigs.')

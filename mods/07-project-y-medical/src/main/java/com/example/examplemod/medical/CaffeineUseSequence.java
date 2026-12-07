@@ -11,7 +11,7 @@ public final class CaffeineUseSequence {
     public static final float SWALLOW_START = .71F;
     public static final float SWALLOW_END = .80F;
     public static final float RETURN_START = .82F;
-    public static final float PACK_SCALE = .60F;
+    public static final float PACK_SCALE = .48F;
     /** Foil underside in centered item-model units; domes occupy the positive-Y side. */
     public static final float FOIL_BOTTOM_Y = 7.0F / 16.0F - .5F;
     private static final float TABLET_HALF_HEIGHT = .22F / 16.0F * .65F;

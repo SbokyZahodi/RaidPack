@@ -86,11 +86,37 @@ OGG mono 44.1 kHz, громкость выровнена (loudnorm, TP −3 dB):
 - `weapon_1.ogg` / `weapon_2.ogg` / `weapon_3.ogg` — `inv_slot_ar` / `inv_slot_dmr` / `inv_slot_pistol`;
 - `quickslot_1.ogg` / `quickslot_2.ogg` — `inv_items_generic_1/3`.
 
-Открытие и закрытие инвентаря (`backpack_open.ogg` и `backpack_close.ogg`)
-восстановлены как пара звуков молнии из резервной копии UI-пака
-`sounds_ui_v4_2026-09-22_13-21.zip`. Обычный клик интерфейса `ui_click`
-использует тот же `pda_tab.ogg`, что и переключение вкладок ПДА; прежние
-`click_*.ogg` оставлены в ресурсах, но не назначены этому событию.
+Открытие и закрытие инвентаря (`inventory_open.ogg` и `inventory_close.ogg`)
+используют парные `inv_open`/`inv_close` из раздела Audio Expansion
+`Selections/Backpack - Inventory/gamedata/sounds/interface/`. Полные записи
+1,09/0,80 с сохранены в исходном темпе; экспорт — mono 48 кГц, короткие фейды
+и согласование уровня. Исходники, генератор `prepare_inventory_pair.py`
+и `pair-manifest.json` с SHA-256 — в `audio/inventory/`.
+
+Старые `backpack_open.ogg` и `backpack_close.ogg` из резервной копии UI-пака
+`sounds_ui_v4_2026-09-22_13-21.zip` оставлены для сравнения.
+Обычный клик интерфейса `ui_click` использует `ui/click_smooth.ogg`,
+вариант «Плавнее» из [подборки кликов](audio/ui-audition/click.html).
+Экспорт выполняет `py -3 _dev/assets-source/audio/ui-audition/build.py --export-smooth-click`.
+Для переключения вкладок ПДА используется `ui/pda_tab.ogg`.
+
+Старая молния открытия оказалась слишком тяжёлой для частого использования:
+0,87 с, −16 LUFS и пик −1,9 dBFS — на 6–9 дБ громче остальных UI-звуков.
+Событие `ui_backpack_open` ранее использовало `backpack_open_soft.ogg` —
+новую внешнюю запись **Inventory Open** by Fission9 (Freesound #568992, CC0),
+а не фрагмент уже существующего звука проекта. Запись обрезана до 0,46 с,
+профильтрована (срез ниже 120 Гц и выше 4,5 кГц), сжата и выровнена по RMS
+до −23,5 dBFS (пик −7,7 dBFS); звук воспроизводился на громкости 0,62 вместо 0,72.
+Прежние `backpack_open.ogg` и `backpack_close.ogg` оставлены в ресурсах как
+источники и для сравнения.
+
+Для прослушивания прежних вариантов откройте страницу
+`audio/inventory/index.html`; новые записи, манифест и runtime-копию выбранного
+варианта собирает `audio/inventory/prepare_inventory_audio.py`
+(Python 3 + numpy + ffmpeg). Источники, авторы и лицензии перечислены в
+`audio/inventory/sources-freesound/sources.json` (все — Freesound CC0).
+Страница локальная, показывает старый звук и семь новых внешних записей,
+умеет выравнивать громкость, повторять звук восемь раз и делать A/B со старым.
 
 ## Звуки получения урона и попаданий
 
@@ -153,10 +179,9 @@ Kenney Interface Sounds (`https://kenney.nl/assets/interface-sounds`):
 (`mfs_use_bread`, `mfs_use_kolbasa`, `conserva_use`, `energy_drink`).
 Лицензионный режим тот же, что у UI-сэмплов Audio Expansion.
 
-## Радиошум радиостанции
+## Музыкальный плейлист радиостанции
 
-Событие `radio_static` использует `radio/receiver_noise.ogg`: первые три секунды
-`Audio Expansion/Selections/Detectors/gamedata/sounds/radio/white_noise/white_noise_light.ogg`
-из Audio Expansion 1.1.6 (Ani HVX — GSC). Сэмпл приведён к mono 44,1 кГц
-Vorbis q5, усиление 0,45, плавное начало 0,12 с и конец 0,4 с. Использование —
-на тех же условиях частного проекта, что и остальные ресурсы Audio Expansion.
+Треки `radio_music_1..3` (`radio/music/radio_music_N.ogg`) предоставлены
+в готовом виде; исходники и параметры кодирования в этом каталоге не ведутся.
+События зарегистрированы как потоковая музыка (`stream`) с затуханием по
+расстоянию.

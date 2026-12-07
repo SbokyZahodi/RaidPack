@@ -23,9 +23,9 @@ public final class PdaDeviceMotion {
             new Pose(.19F, -.98F, .10F, -32, 16, -17),
             new Pose(.15F, -.79F, .08F, -26, 13, -14),
             new Pose(.035F, -.17F, -.018F, 5.2F, -4.2F, 2.7F),
-            new Pose(-.006F, .009F, -.007F, -3.2F, 1.6F, -.65F),
-            new Pose(.002F, -.004F, .002F, -2.15F, 1.15F, -.28F),
-            new Pose(0, 0, 0, -2.5F, 1.25F, -.4F)
+            new Pose(-.006F, .009F, .058F, -2.2F, 1.2F, -.5F),
+            new Pose(.002F, -.004F, .067F, -1.2F, .7F, -.18F),
+            new Pose(0, 0, .065F, -1.5F, .8F, -.25F)
     };
     private static final Pose AWAY = new Pose(.12F, -1.13F, .12F, -38, 13, -13);
     private Phase phase = Phase.HIDDEN;

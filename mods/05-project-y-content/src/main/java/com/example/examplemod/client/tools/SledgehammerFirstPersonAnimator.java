@@ -107,7 +107,7 @@ public final class SledgehammerFirstPersonAnimator {
                     Class.forName("com.example.examplemod.compat.playeranimator.SledgehammerPlayerAnimator")
                             .getMethod("register").invoke(null);
                 } catch (ReflectiveOperationException error) {
-                    com.mojang.logging.LogUtils.getLogger().warn("Project Y: cannot register sledgehammer body animation", error);
+                    com.mojang.logging.LogUtils.getLogger().warn("RaidPack: cannot register sledgehammer body animation", error);
                 }
             });
         }

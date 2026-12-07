@@ -48,7 +48,7 @@ public final class AnomalyWandScreen extends Screen {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, 20, 0xFFFFB347);
-        graphics.drawCenteredString(font, Component.literal("1–8 — выбор, Esc — закрыть"),
+        graphics.drawCenteredString(font, Component.literal("1–7 — выбор, Esc — закрыть"),
                 width / 2, 34, 0xFF9EABB0);
     }
 
@@ -82,10 +82,10 @@ public final class AnomalyWandScreen extends Screen {
     }
 
     private static int numberIndex(int keyCode) {
-        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_8) {
+        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_7) {
             return keyCode - GLFW.GLFW_KEY_1;
         }
-        if (keyCode >= GLFW.GLFW_KEY_KP_1 && keyCode <= GLFW.GLFW_KEY_KP_8) {
+        if (keyCode >= GLFW.GLFW_KEY_KP_1 && keyCode <= GLFW.GLFW_KEY_KP_7) {
             return keyCode - GLFW.GLFW_KEY_KP_1;
         }
         return -1;

@@ -33,8 +33,6 @@ public final class AnomalySounds {
         register(soundEvents, "anomaly_trampoline_hit");
         register(soundEvents, "anomaly_steam");
         register(soundEvents, "anomaly_steam_hit");
-        register(soundEvents, "anomaly_funnel");
-        register(soundEvents, "anomaly_funnel_hit");
         register(soundEvents, "anomaly_blackhole");
         register(soundEvents, "anomaly_blackhole_active");
         register(soundEvents, "anomaly_lighter");

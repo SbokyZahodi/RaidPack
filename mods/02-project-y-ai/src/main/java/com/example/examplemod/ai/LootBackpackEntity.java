@@ -42,6 +42,8 @@ public final class LootBackpackEntity extends Entity implements Container {
             SynchedEntityData.defineId(LootBackpackEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Long> AIRDROP_LANDED_AT =
             SynchedEntityData.defineId(LootBackpackEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> AIRDROP_RELEASE_AT =
+            SynchedEntityData.defineId(LootBackpackEntity.class, EntityDataSerializers.LONG);
     private static final int SLOT_COUNT = LootGridLayout.DEFAULT_CAPACITY;
     private static final int DESPAWN_TICKS = 10 * 60 * 20;
     private static final String KEY_LIFETIME = "project_y_lifetime";
@@ -54,7 +56,6 @@ public final class LootBackpackEntity extends Entity implements Container {
     private UUID owner;
     private String raidId = "agroprom_demo";
     private String questId = "";
-    private boolean radioStash;
 
     public LootBackpackEntity(EntityType<? extends LootBackpackEntity> type, Level level) {
         super(type, level);
@@ -72,12 +73,13 @@ public final class LootBackpackEntity extends Entity implements Container {
         entityData.define(STASH_RAID_VISUAL, false);
         entityData.define(AIRDROP_VISUAL, false);
         entityData.define(AIRDROP_LANDED_AT, 0L);
+        entityData.define(AIRDROP_RELEASE_AT, 0L);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && !isQuestBackpack() && !radioStash && !isAirdrop()) {
+        if (!level().isClientSide && !isQuestBackpack() && !isAirdrop()) {
             // Quest stashes are owned by the quest director: they stay
             // lootable for the whole raid and are removed by the raid-end
             // cleanup, never by the short NPC-bag timer.
@@ -94,8 +96,13 @@ public final class LootBackpackEntity extends Entity implements Container {
         }
         move(MoverType.SELF, getDeltaMovement());
         setDeltaMovement(getDeltaMovement().multiply(0.82D, onGround() ? -0.2D : 0.98D, 0.82D));
-        if (!level().isClientSide && isAirdrop() && onGround() && entityData.get(AIRDROP_LANDED_AT) == 0)
+        if (!level().isClientSide && isAirdrop() && onGround() && entityData.get(AIRDROP_LANDED_AT) == 0) {
             entityData.set(AIRDROP_LANDED_AT, level().getGameTime());
+            level().playSound(null, getX(), getY(), getZ(), com.example.examplemod.ai.events.RaidEventSounds.AIRDROP_LAND.get(),
+                    net.minecraft.sounds.SoundSource.AMBIENT, 1, 1);
+            level().playSound(null, getX(), getY() + 1, getZ(), com.example.examplemod.ai.events.RaidEventSounds.AIRDROP_FABRIC_SETTLE.get(),
+                    net.minecraft.sounds.SoundSource.AMBIENT, .45F, 1);
+        }
     }
 
     @Override
@@ -115,15 +122,12 @@ public final class LootBackpackEntity extends Entity implements Container {
 
     public void openScreenFor(ServerPlayer player) {
         if (isAirdrop() && (!onGround() || !com.example.examplemod.ai.events.RaidEventDirector.canLoot(this, player))) return;
-        if (radioStash) {
-            com.example.examplemod.extraction.HideoutDelivery.openRadioBackpack(player, this);
-            return;
-        }
         boolean alreadySearched = LootSearchHistory.isSearched(
                 getPersistentData(), player.getUUID());
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
         var armor = ProjectYArmorStorage.loadFor(player);
+        var nvg = com.example.examplemod.inventory.ProjectYNvgStorage.loadFor(player);
         var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
         Component title = getCustomName() == null
                 ? Component.literal("Рюкзак с добычей") : getCustomName();
@@ -142,6 +146,7 @@ public final class LootBackpackEntity extends Entity implements Container {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
             ProjectYArmorStorage.write(armor, buffer);
+            com.example.examplemod.inventory.ProjectYNvgStorage.write(nvg, buffer);
             ProjectYWeaponLoadout.write(weaponLoadout, buffer);
             buffer.writeBoolean(true);
             buffer.writeVarInt(getContainerSize());
@@ -187,19 +192,30 @@ public final class LootBackpackEntity extends Entity implements Container {
         return entityData.get(STASH_RAID_VISUAL);
     }
 
-    public void setRadioStash() {
-        radioStash = true;
-        entityData.set(STASH_RAID_VISUAL, true);
-        setInvulnerable(true);
+    public void setAirdrop() {
+        while (inventory.size() < LootGridLayout.MAX_CAPACITY) inventory.add(ItemStack.EMPTY);
+        entityData.set(AIRDROP_VISUAL, true); setInvulnerable(true);
+        entityData.set(AIRDROP_RELEASE_AT, level().getGameTime());
+        refreshDimensions();
     }
-
-    public boolean isRadioStash() { return radioStash; }
-    public void setAirdrop() { entityData.set(AIRDROP_VISUAL, true); setInvulnerable(true); }
     public boolean isAirdrop() { return entityData.get(AIRDROP_VISUAL); }
-    public float parachuteInflation(float partialTick) {
+    @Override public boolean shouldRenderAtSqrDistance(double distance) {
+        return isAirdrop() ? distance < 512D * 512D : super.shouldRenderAtSqrDistance(distance);
+    }
+    @Override public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+        return isAirdrop() ? net.minecraft.world.entity.EntityDimensions.fixed(1.58F, 1.09F) : super.getDimensions(pose);
+    }
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (AIRDROP_VISUAL.equals(key)) refreshDimensions();
+    }
+    public float airdropAge(float partial) { return level().getGameTime() - entityData.get(AIRDROP_RELEASE_AT) + partial; }
+    public float airdropLandedAge(float partial) {
         long landed = entityData.get(AIRDROP_LANDED_AT);
-        return landed == 0 ? 1 : net.minecraft.util.Mth.clamp(
-                1 - (level().getGameTime() - landed + partialTick) / 20F, 0, 1);
+        return landed == 0 ? -1 : level().getGameTime() - landed + partial;
+    }
+    public float parachuteInflation(float partialTick) {
+        return com.example.examplemod.ai.events.EventPresentation.canopy(airdropLandedAge(partialTick));
     }
 
     public UUID getLootOwner() {
@@ -235,9 +251,12 @@ public final class LootBackpackEntity extends Entity implements Container {
         if (tag.contains(KEY_QUEST)) {
             setQuestId(tag.getString(KEY_QUEST));
         }
-        if (tag.getBoolean("project_y_radio_stash")) setRadioStash();
         if (tag.getBoolean("project_y_airdrop")) setAirdrop();
         entityData.set(AIRDROP_LANDED_AT, tag.getLong("project_y_airdrop_landed_at"));
+        if (isAirdrop()) {
+            entityData.set(AIRDROP_RELEASE_AT, tag.contains("project_y_airdrop_release_at")
+                    ? tag.getLong("project_y_airdrop_release_at") : level().getGameTime() - 300);
+        }
         if (tag.contains("Items")) {
             ContainerHelper.loadAllItems(tag, inventory);
         }
@@ -250,9 +269,11 @@ public final class LootBackpackEntity extends Entity implements Container {
             tag.putUUID(KEY_OWNER, owner);
         }
         tag.putString(KEY_RAID, raidId);
-        if (radioStash) tag.putBoolean("project_y_radio_stash", true);
         if (isAirdrop()) tag.putBoolean("project_y_airdrop", true);
         if (isAirdrop()) tag.putLong("project_y_airdrop_landed_at", entityData.get(AIRDROP_LANDED_AT));
+        if (isAirdrop()) {
+            tag.putLong("project_y_airdrop_release_at", entityData.get(AIRDROP_RELEASE_AT));
+        }
         if (!questId.isBlank()) {
             tag.putString(KEY_QUEST, questId);
         }
@@ -261,7 +282,7 @@ public final class LootBackpackEntity extends Entity implements Container {
 
     @Override
     public int getContainerSize() {
-        return SLOT_COUNT;
+        return inventory.size();
     }
 
     @Override

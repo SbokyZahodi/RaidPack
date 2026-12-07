@@ -60,7 +60,7 @@ public final class TabletPlayerLayer extends RenderLayer<AbstractClientPlayer, P
         pose.translate(tablet.x, tablet.y, tablet.z);
         float scale = .65F * sequence.tabletScale();
         pose.scale(scale, scale, scale);
-        TabletVisual.render(pose, buffer, light);
+        TabletVisual.render(player.getUseItem(), pose, buffer, light);
         pose.popPose();
     }
 

@@ -32,18 +32,27 @@ public enum ProtectionVisuals {
         return new ResourceLocation("examplemod", "textures/gui/protection/" + name + ".png");
     }
 
-    void draw(GuiGraphics graphics, int x, int y, int size) {
+    public void draw(GuiGraphics graphics, int x, int y, int size) {
         drawIcon(graphics, icon, x, y, size, 1.0F);
     }
 
-    static void drawIcon(GuiGraphics graphics, ResourceLocation icon, int x, int y, int size, float alpha) {
+    public void drawTinted(GuiGraphics graphics, int x, int y, int size, float r, float g, float b, float alpha) {
+        drawTintedIcon(graphics, icon, x, y, size, r, g, b, alpha);
+    }
+
+    public static void drawIcon(GuiGraphics graphics, ResourceLocation icon, int x, int y, int size, float alpha) {
+        drawTintedIcon(graphics, icon, x, y, size, 1.0F, 1.0F, 1.0F, alpha);
+    }
+
+    public static void drawTintedIcon(GuiGraphics graphics, ResourceLocation icon, int x, int y, int size,
+                                      float r, float g, float b, float alpha) {
         // Flush Modern UI/text batches before configuring this immediate blit:
         // their RenderTypes can clear blend state when the batch ends.
         graphics.flush();
         // GUI textures otherwise use nearest sampling, which breaks the generated
         // antialiased silhouettes at small or fractional GUI scales.
         Minecraft.getInstance().getTextureManager().getTexture(icon).setFilter(true, false);
-        graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
+        graphics.setColor(r, g, b, alpha);
         // This GuiGraphics.blit overload does not enable blending. Filtering
         // alone cannot composite the PNG's partially transparent edge pixels.
         RenderSystem.enableBlend();
@@ -55,7 +64,10 @@ public enum ProtectionVisuals {
             graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
     }
-    float fraction(ArmorStats stats) {
+    public String label() { return label; }
+    public int color() { return color; }
+
+    public float fraction(ArmorStats stats) {
         return switch (this) {
             case BULLET -> stats.bullet();
             case RUPTURE -> stats.mutant();

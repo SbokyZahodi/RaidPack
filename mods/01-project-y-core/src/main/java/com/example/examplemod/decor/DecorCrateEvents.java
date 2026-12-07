@@ -167,13 +167,14 @@ public final class DecorCrateEvents
         if (!playerPlaced)
             RaidCrateLoot.fillIfNeeded(serverLevel, pos);
 
-        ItemStackHandler contents = storage.getOrCreate(pos);
+        ItemStackHandler contents = storage.getOrCreate(pos, CrateCapacity.forBlock(state.getBlock()));
         boolean alreadySearched = playerPlaced || storage.isSearched(pos, player.getUUID());
         storage.markOpened(pos);
         Component title = crateTitle(state.getBlock());
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
         var armor = ProjectYArmorStorage.loadFor(player);
+        var nvg = com.example.examplemod.inventory.ProjectYNvgStorage.loadFor(player);
         var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
 
         MenuProvider provider = new SimpleMenuProvider(
@@ -188,13 +189,15 @@ public final class DecorCrateEvents
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
             ProjectYArmorStorage.write(armor, buffer);
+            com.example.examplemod.inventory.ProjectYNvgStorage.write(nvg, buffer);
             ProjectYWeaponLoadout.write(weaponLoadout, buffer);
             buffer.writeBoolean(true);
             buffer.writeVarInt(contents.getSlots());
             buffer.writeBlockPos(pos);
             buffer.writeComponent(title);
             ProjectYInventoryMenu.writeLootData(buffer, alreadySearched, false, null,
-                    LootContainerKind.CRATE);
+                    RaidCrateLoot.isVaultSafe(state.getBlock())
+                            ? LootContainerKind.SAFE : LootContainerKind.CRATE);
         });
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
@@ -311,7 +314,7 @@ public final class DecorCrateEvents
             "sfz_bingxiang", "sfz_lengdongcang",
             "sfz_shipingui", "sfz_daxingshipingui", "sfz_kongshipingui",
             "sfz_ju_zi", "sfz_kong_ju_zi", "sfz_mu_yi_ju_guan",
-            "sfz_wenjiangui", "sfz_caidanxiang");
+            "sfz_wenjiangui", "sfz_caidanxiang", "granit_gold_safe");
 
     private static Component crateTitle(Block block)
     {

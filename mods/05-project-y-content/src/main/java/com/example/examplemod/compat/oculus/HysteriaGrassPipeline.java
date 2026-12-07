@@ -36,7 +36,7 @@ public final class HysteriaGrassPipeline {
                 unlock = Class.forName("net.irisshaders.iris.gl.blending.DepthColorStorage").getMethod("unlockDepthColor");
             } catch (ReflectiveOperationException | LinkageError exception) {
                 manager = null;
-                LogUtils.getLogger().warn("Project Y native grass compatibility is unavailable", exception);
+                LogUtils.getLogger().warn("RaidPack native grass compatibility is unavailable", exception);
             }
         }
     }
@@ -61,7 +61,7 @@ public final class HysteriaGrassPipeline {
             binding = new Binding(pipeline);
             return true;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-            LogUtils.getLogger().warn("Project Y cannot use this Hysteria gbuffer; retaining the late grass pass", exception);
+            LogUtils.getLogger().warn("RaidPack cannot use this Hysteria gbuffer; retaining the late grass pass", exception);
             return false;
         }
     }

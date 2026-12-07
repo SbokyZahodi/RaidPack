@@ -1,12 +1,13 @@
-"""Import STALCRAFT legacy mutants. Python 3.13, sc-file==6.1.0, Pillow.
+"""Import authored STALCRAFT 2019 mutants. Python 3.13, sc-file==6.1.0, Pillow.
 
 Usage: python import_mutants.py <stalcraft/modassets/assets/stalkermobs>
-       [--kind boar] [--locomotion-only | --animations-only]
+       [--kind boar | --models-only]
 Runtime format: gzip, big-endian PYMT v1, skeleton, meshes, animation clips.
 sc-file (MIT): https://github.com/onejeuu/sc-file
 """
 import argparse
 import gzip
+import hashlib
 import io
 import json
 import re
@@ -20,13 +21,114 @@ import numpy as np
 from PIL import Image
 from scfile import Options, formats
 from scfile.content.models import transforms as T
-from krovosos_pose import carry_arms as krovosos_carry_arms
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'mods/05-project-y-content/src/main/resources/assets/projecty_mutants'
 MODELS = {'boar': 'boar', 'flesh': 'flesh', 'dog': 'dog',
           'pseudodog': 'pseudodog', 'snork': 'snork', 'krovosos': 'krovosos',
           'chimera': 'chimera', 'pseudogigant': 'pseudogigant', 'tushkan': 'tushkan', 'cat': 'cat'}
+NAMES = {'boar': 'Кабан', 'flesh': 'Плоть', 'dog': 'Слепой пёс', 'pseudodog': 'Псевдособака',
+         'snork': 'Снорк', 'krovosos': 'Кровосос', 'chimera': 'Химера',
+         'pseudogigant': 'Псевдогигант', 'tushkan': 'Тушкан', 'cat': 'Кот'}
+ARCHIVE = Path(__file__).resolve().parent / 'entities/stalcraft-2019-mutants'
+
+
+def load_scene(folder, filename):
+    with formats.mcsa.McsaDecoder(folder / (filename + '.mcsa'),
+                                  options=Options(skeleton=True, animation=True)) as decoder:
+        scene = T.skeleton_to_local(decoder.decode().scene)
+    # All selected gameplay clips use delta-local positions, including the root.
+    # Inspect these clips only: unused injured clips move many non-root bones.
+    # Do not apply the old build's passive-quaternion or procedural pose fixes.
+    selected = select_clips(scene, filename)
+    if not all(np.median(np.linalg.norm(clip.translations[:, 1:], axis=-1)) < 1e-6
+               for clip in selected.values()):
+        raise ValueError(f'{filename}: expected STALCRAFT 2019 delta-local animation keys')
+    offsets = np.array([bone.position for bone in scene.skeleton.bones])
+    for clip in scene.animation.clips:
+        clip.translations = clip.translations + offsets
+    return scene
+
+
+def load_materials(folder, kind, filename):
+    material_file = {'dog': 'brown', 'cat': 'gray'}.get(kind, filename)
+    material_path = folder / (material_file + '.mcxd')
+    material_text = subprocess.check_output([
+        'node', str(ROOT / '_dev/tools/decode-stalcraft-2019.cjs'),
+        str(material_path)]).decode('utf-8')
+    material_text = re.sub(r'^.*?(?=newmtl\s)', '', material_text, count=1, flags=re.S)
+    materials = {}
+    for line in material_text.splitlines():
+        line = line.strip()
+        if line.startswith('newmtl '):
+            material = line[7:]
+        elif line.startswith('diffuse map '):
+            materials[material] = Path(line[12:]).stem
+    return material_path, materials
+
+
+def locomotion_stride(scene, kind, clip):
+    """Estimate a full loop's travel from low, backward-moving source contacts.
+
+    Keep the source keys intact. This affects only runtime playback against
+    distance travelled, in unscaled model units. Long clips include all steps.
+    """
+    from verify_mutants import world_positions
+    bones = scene.skeleton.bones
+    names = ('bip01_l_foot', 'bip01_r_foot', 'bip01_l_hand', 'bip01_r_hand')
+    if kind == 'snork':
+        names = ('bip01_l_hand', 'bip01_r_hand')
+    elif kind == 'krovosos':
+        names = ('bip01_l_toe1', 'bip01_r_toe1')
+    elif kind == 'pseudogigant':
+        names = ('bip01_l_foot', 'bip01_r_foot')
+    contacts = [b.id for b in bones if b.name in names]
+    parents = [b.parent_id for b in bones]
+    poses = np.array([world_positions(parents, np.concatenate((t, r), axis=-1))
+                      for t, r in zip(clip.translations, clip.rotations)])
+    strides = []
+    for bone in contacts:
+        height = poses[:, bone, 1]
+        dz = np.diff(poses[:, bone, 2])
+        planted = dz[(height[:-1] <= np.percentile(height, 35)) & (dz < -.001)]
+        if len(planted):
+            strides.append(float(-np.median(planted) * (clip.frames - 1)))
+    if not strides:
+        raise ValueError(f'{kind}/{clip.name}: no forward support contacts')
+    return round(float(np.median(strides)), 6)
+
+
+def archive_sources(source, kind, filename, scene, selected, material_path, materials):
+    """Keep the exact import inputs and hashes so the export is reproducible."""
+    paths = [source / 'models' / kind / (filename + '.mcsa'), material_path,
+             source / 'configs' / ('base_' + kind + '.smm')]
+    paths.extend(source / 'models' / kind / (name + '.ol') for name in sorted(set(materials.values())))
+    hashes = {}
+    for path in paths:
+        relative = path.relative_to(source)
+        target = ARCHIVE / 'sources' / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if path.resolve() != target.resolve():
+            shutil.copyfile(path, target)
+        hashes[relative.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path = ARCHIVE / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {
+        'build': 'STALCRAFT 2019', 'translationSpace': 'delta-local',
+        'rotationSpace': 'active-local-xyzw', 'models': {}}
+    build_id = source.parents[2] / 'version'
+    if build_id.is_file():
+        manifest['sourceBuildId'] = build_id.read_text(encoding='utf-8').strip()
+    manifest['models'][kind] = {
+        'model': f'models/{kind}/{filename}.mcsa',
+        'material': material_path.relative_to(source).as_posix(),
+        'materials': materials, 'bones': len(scene.skeleton.bones),
+        'vertices': sum(len(m.vertices) for m in scene.meshes),
+        'clips': {state: {'source': clip.name, 'frames': clip.frames, 'rate': clip.rate}
+                  for state, clip in selected.items()},
+        'files': hashes,
+        'locomotion': json.loads((OUT / 'models' / (kind + '.locomotion.json')).read_text()),
+        'runtimeSha256': hashlib.sha256((OUT / 'models' / (kind + '.pymt')).read_bytes()).hexdigest()}
+    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
 
 
 def select_clips(scene, kind):
@@ -45,6 +147,8 @@ def select_clips(scene, kind):
             if state in ('death', 'attack_move'): continue
             raise ValueError(f'{kind}: missing {state}; available: {list(clips)}')
         selected[state] = clip
+    if kind == 'pseudogigant':
+        selected['slam'] = clips['kick']
     return selected
 
 
@@ -53,15 +157,6 @@ def write_clip(output, state, clip, bones, kind):
     output.write(struct.pack('>H', len(raw)) + raw)
     output.write(struct.pack('>if', clip.frames, clip.rate))
     translations, rotations = clip.translations, clip.rotations
-    if kind in ('boar', 'krovosos'):
-        # These legacy keys use passive rotations. JOML composes active local
-        # rotations: invert each quaternion, not just the pelvis orientation.
-        # Keep the original root: a separate 180-degree fix reverses the face
-        # and makes idle/walk disagree with run and moving attacks.
-        rotations = rotations.copy()
-        rotations[..., :3] *= -1
-    if kind == 'krovosos':
-        rotations = krovosos_carry_arms(translations, rotations, bones, state)
     for frame in range(clip.frames):
         for bone in bones:
             values = np.concatenate((translations[frame, bone.id], rotations[frame, bone.id]))
@@ -69,82 +164,12 @@ def write_clip(output, state, clip, bones, kind):
             output.write(np.asarray(values, dtype='>f4').tobytes())
 
 
-def update_locomotion(kind, scene, all_clips=False):
-    """Update clips without rewriting existing meshes or textures; rebuild the corpse rig after all_clips."""
-    path = OUT / 'models' / (kind + '.pymt')
-    raw = gzip.decompress(path.read_bytes())
-    data = io.BytesIO(raw)
-    def integer(): return struct.unpack('>i', data.read(4))[0]
-    def string(): return data.read(struct.unpack('>H', data.read(2))[0]).decode('utf-8')
-    assert data.read(4) == b'PYMT' and integer() == 1
-    count = integer()
-    assert count == len(scene.skeleton.bones), f'{kind}: skeleton count changed'
-    inverse = T.inverse_bind_matrices(scene.skeleton, transpose=True)
-    for bone, matrix in zip(scene.skeleton.bones, inverse):
-        assert integer() == bone.parent_id, f'{kind}: skeleton parent changed'
-        original = np.frombuffer(data.read(64), dtype='>f4').reshape(np.asarray(matrix).shape)
-        assert np.allclose(original, matrix, atol=1e-5), f'{kind}: bind pose changed'
-    for _ in range(integer()):
-        string()
-        data.seek(integer() * 64, 1)
-        data.seek(integer() * 4, 1)
-    prefix = raw[:data.tell()]
-    existing = {}
-    for _ in range(integer()):
-        start = data.tell()
-        state = string()
-        frames = integer()
-        data.read(4)
-        data.seek(frames * count * 28, 1)
-        existing[state] = raw[start:data.tell()]
-    assert data.tell() == len(raw)
-    selected = select_clips(scene, kind)
-    added = {state: clip for state, clip in selected.items()
-             if all_clips or state in ('run', 'attack_move')}
-    for state, clip in added.items():
-        output = io.BytesIO()
-        write_clip(output, state, clip, scene.skeleton.bones, kind)
-        existing[state] = output.getvalue()
-    path.write_bytes(gzip.compress(prefix + struct.pack('>i', len(existing))
-                                   + b''.join(existing.values()), mtime=0))
-    print(kind, 'updated clips:', {s: c.name for s, c in added.items()})
-
-
-def import_model(source, kind, filename, locomotion_only=False, animations_only=False):
+def import_model(source, kind, filename):
     folder = source / 'models' / kind
-    with formats.mcsa.McsaDecoder(folder / (filename + '.mcsa'),
-                                  options=Options(skeleton=True, animation=True)) as decoder:
-        # Convert the bind skeleton to local coordinates. The earlier export
-        # uses absolute local keys; the 2019 snork uses deltas (handled below).
-        scene = T.skeleton_to_local(decoder.decode().scene)
-    if kind == 'snork' and all(np.median(np.linalg.norm(c.translations[:, 1:], axis=-1)) < 1e-6
-                               for c in scene.animation.clips):
-        # The 2019 snork stores translation DELTAS, including the pelvis.
-        # The older export stored absolute local offsets. Restore the bind
-        # offsets once; keep the source rotations and authored motion intact.
-        offsets = np.array([b.position for b in scene.skeleton.bones])
-        for clip in scene.animation.clips:
-            clip.translations = clip.translations + offsets
-    if locomotion_only or animations_only:
-        update_locomotion(kind, scene, all_clips=animations_only)
-        return
+    scene = load_scene(folder, filename)
     bones = scene.skeleton.bones
     assert bones and all(b.parent_id < b.id for b in bones)
-    materials = {}
-    material_file = {'dog': 'brown', 'cat': 'gray'}.get(kind, filename)
-    material_path = folder / (material_file + '.mcmtl')
-    if material_path.exists():
-        material_text = material_path.read_text(encoding='utf-8')
-    else:
-        material_text = subprocess.check_output([
-            'node', str(ROOT / '_dev/tools/decode-stalcraft-2019.cjs'),
-            str(folder / (material_file + '.mcxd'))]).decode('utf-8')
-        material_text = re.sub(r'^.*?(?=newmtl\s)', '', material_text, count=1, flags=re.S)
-    for line in material_text.splitlines():
-        if line.startswith('newmtl '):
-            material = line[7:]
-        if line.startswith('diffuse map '):
-            materials[material] = Path(line[12:]).stem
+    material_path, materials = load_materials(folder, kind, filename)
     output = io.BytesIO()
     def pack(fmt, *values):
         output.write(struct.pack('>' + fmt, *values))
@@ -188,6 +213,10 @@ def import_model(source, kind, filename, locomotion_only=False, animations_only=
     path = OUT / 'models' / (kind + '.pymt')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(gzip.compress(output.getvalue(), mtime=0))
+    strides = {state + 'Stride': locomotion_stride(scene, kind, selected[state])
+               for state in ('walk', 'run')}
+    path.with_suffix('.locomotion.json').write_text(json.dumps(strides, indent=2) + '\n')
+    archive_sources(source, kind, filename, scene, selected, material_path, materials)
     print(kind, len(bones), 'bones', sum(len(m.vertices) for m in scene.meshes),
           'vertices', {s: c.name for s, c in selected.items()})
 
@@ -195,25 +224,27 @@ def import_model(source, kind, filename, locomotion_only=False, animations_only=
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
-    parser.add_argument('--kind', choices=MODELS)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--locomotion-only', action='store_true')
-    mode.add_argument('--animations-only', action='store_true')
+    parser.add_argument('--kind', choices=MODELS,
+                        help='Import one kind completely: model, clips, sounds, names and egg')
+    parser.add_argument('--models-only', action='store_true',
+                        help='Import models/textures/clips without changing sounds, eggs or names')
     args = parser.parse_args()
     source = args.source.resolve()
-    models = {args.kind: MODELS[args.kind]} if args.kind else MODELS
-    if args.kind or args.locomotion_only or args.animations_only:
-        for kind, filename in models.items():
-            import_model(source, kind, filename, locomotion_only=args.locomotion_only,
-                         animations_only=args.animations_only)
+    kinds = [args.kind] if args.kind else list(MODELS)
+    for kind in kinds:
+        import_model(source, kind, MODELS[kind])
+    if args.models_only:
         sys.exit(0)
-    names = ['Кабан', 'Плоть', 'Слепой пёс', 'Псевдособака', 'Снорк', 'Кровосос',
-             'Химера', 'Псевдогигант', 'Тушкан', 'Кот']
+
+    sounds_path = OUT / 'sounds.json'
+    sounds = json.loads(sounds_path.read_text()) if args.kind and sounds_path.is_file() else {}
     russian, english = {}, {}
-    sounds = {}
-    for kind, filename in models.items():
-        import_model(source, kind, filename)
-    for kind, name in zip(MODELS, names):
+    if args.kind:
+        for locale, data in [('ru_ru', russian), ('en_us', english)]:
+            path = OUT / 'lang' / (locale + '.json')
+            if path.is_file():
+                data.update(json.loads(path.read_text(encoding='utf-8')))
+    for kind in kinds:
         for state in ['idle', 'pain', 'death', 'attack']:
             files = sorted((source / 'sound' / kind).glob(state + '*.ogg'))
             sounds[kind + '.' + state] = {'sounds': []}
@@ -222,6 +253,7 @@ if __name__ == '__main__':
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(file, target)
                 sounds[kind + '.' + state]['sounds'].append(f'projecty_mutants:{kind}/{file.stem}')
+        name = NAMES[kind]
         russian[f'entity.examplemod.mutant_{kind}'] = name
         russian[f'item.examplemod.mutant_{kind}_spawn_egg'] = f'Яйцо призыва: {name}'
         english[f'entity.examplemod.mutant_{kind}'] = kind.replace('_', ' ').title()
@@ -235,4 +267,10 @@ if __name__ == '__main__':
         path = OUT / 'lang' / (locale + '.json')
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    (OUT / 'sounds.json').write_text(json.dumps(sounds, indent=2) + '\n')
+    ordered = {}
+    for kind in MODELS:
+        for state in ['idle', 'pain', 'death', 'attack']:
+            key = kind + '.' + state
+            if key in sounds:
+                ordered[key] = sounds[key]
+    sounds_path.write_text(json.dumps(ordered, indent=2) + '\n')

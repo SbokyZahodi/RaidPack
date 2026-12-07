@@ -1,0 +1,339 @@
+{
+  "_sounds": {
+    "pain": "stalkermobs:snork.pain",
+    "anomaly": "stalkermobs:snork.anomaly",
+    "death": "stalkermobs:snork.death",
+    "idle": "stalkermobs:snork.idle",
+    "attack": "stalkermobs:snork.attack",
+    "threaten": "stalkermobs:snork.threaten",
+    "eat": "stalkermobs:snork.eat",
+    "anomaly_death": "stalkermobs:snork.anomaly_death",
+    "panic": "stalkermobs:snork.panic",
+    "aggresive": "stalkermobs:snork.aggresive",
+	"pshh":"stalkermobs:snork.puh_hit"
+  },
+  "_animations": {
+    "attack_jump_end": {
+      "name": "attack_jump_end",
+      "duration": 15,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "attack_jump_end"
+    },
+    "attack_jump_mid": {
+      "name": "attack_jump_mid",
+      "duration": 0,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "attack_jump_mid"
+    },
+    "attack_jump_start": {
+      "name": "attack_jump_start",
+      "duration": 5,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "attack_jump_start"
+    },
+    "attack_run": {
+      "name": "attack_run",
+      "duration": 27,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "attack_run"
+    },
+    "attack_stand": {
+      "name": "attack_stand",
+      "duration": 32,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "attack_stand"
+    },
+    "attack_stand#0": {
+      "name": "attack_stand#0",
+      "duration": 38,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "attack_stand#0"
+    },
+    "attack_stand2": {
+      "name": "attack_stand2",
+      "duration": 14,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "attack_stand2"
+    },
+    "check_corpse_stand": {
+      "name": "check_corpse_stand",
+      "duration": 207,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "check_corpse_stand"
+    },
+    "drag_stand": {
+      "name": "drag_stand",
+      "duration": 49,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "drag_stand"
+    },
+    "eat_stand": {
+      "name": "eat_stand",
+      "duration": 82,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "eat_stand"
+    },
+    "idle_stand": {
+      "name": "idle_stand",
+      "duration": 82,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "idle_stand"
+    },
+    "idle_stand_damaged": {
+      "name": "idle_stand_damaged",
+      "duration": 57,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "idle_stand_damaged"
+    },
+    "jump_r": {
+      "name": "jump_r",
+      "duration": 15,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "jump_r"
+    },
+    "look_around_stand": {
+      "name": "look_around_stand",
+      "duration": 232,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "look_around_stand"
+    },
+    "run": {
+      "name": "run",
+      "duration": 16,
+      "inversed": false,
+      "animationSpeed": 1.5,
+      "animationName": "run"
+    },
+    "run_dmg": {
+      "name": "run_dmg",
+      "duration": 24,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "run_damaged"
+    },
+    "run_turn": {
+      "name": "run_turn",
+      "duration": 32,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "run_turn"
+    },
+    "run_turn#0": {
+      "name": "run_turn#0",
+      "duration": 24,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "run_turn#0"
+    },
+    "run_turn#1": {
+      "name": "run_turn#1",
+      "duration": 7,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "run_turn#1"
+    },
+    "scared_stand": {
+      "name": "scared_stand",
+      "duration": 165,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "scared_stand"
+    },
+    "sleep": {
+      "name": "sleep",
+      "duration": 49,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "sleep"
+    },
+    "sleep#0": {
+      "name": "sleep#0",
+      "duration": 49,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "sleep#0"
+    },
+    "sleep#1": {
+      "name": "sleep#1",
+      "duration": 61,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "sleep#1"
+    },
+    "slide": {
+      "name": "slide",
+      "duration": 99,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "slide"
+    },
+    "somersault": {
+      "name": "somersault",
+      "duration": 16,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "somersault"
+    },
+    "steal_stand": {
+      "name": "steal_stand",
+      "duration": 99,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "steal_stand"
+    },
+    "threaten_stand": {
+      "name": "threaten_stand",
+      "duration": 103,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "threaten_stand"
+    },
+    "turn_run_l": {
+      "name": "turn_run_l",
+      "duration": 25,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "turn_run_l"
+    },
+    "turn_run_r": {
+      "name": "turn_run_r",
+      "duration": 25,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "turn_run_r"
+    },
+    "turn_stand_l": {
+      "name": "turn_stand_l",
+      "duration": 16,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "turn_stand_l"
+    },
+    "turn_stand_r": {
+      "name": "turn_stand_r",
+      "duration": 16,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "turn_stand_r"
+    },
+    "walk": {
+      "name": "walk",
+      "duration": 33,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "walk"
+    },
+    "walk_dmg": {
+      "name": "walk_dmg",
+      "duration": 41,
+      "inversed": false,
+      "animationSpeed": 1.0,
+      "animationName": "walk_dmg"
+    }
+  },
+  "_attacks": {
+    "attack#0": {
+      "timeOfAttack": 0.3,
+      "rotationLimit": 0.0,
+      "animationName": "attack_stand",
+      "movementType": "stand",
+      "impulse": 0.0,
+      "impulseDirX": 0.0,
+      "impulseDirY": 0.0,
+      "impulseDirZ": 0.0,
+      "effector": {
+      }
+    },
+    "attack#1": {
+      "timeOfAttack": 0.3,
+      "rotationLimit": 0.0,
+      "animationName": "attack_stand#0",
+      "movementType": "stand",
+      "impulse": 0.0,
+      "impulseDirX": 0.0,
+      "impulseDirY": 0.0,
+      "impulseDirZ": 0.0,
+      "effector": {
+      }
+    }
+  },
+  "mutantRelations": {
+    "controller": {
+      "relation": "ENEMY"
+    },
+    "rat": {
+      "relation": "NEUTRAL"
+    },
+    "snork": {
+      "relation": "ALLY"
+    },
+    "tushkano": {
+      "relation": "NEUTRAL"
+    },
+    "fracture": {
+      "relation": "NEUTRAL"
+    },
+    "boar": {
+      "relation": "NEUTRAL"
+    },
+    "chimera": {
+      "relation": "NEUTRAL"
+    },
+    "krovosos": {
+      "relation": "NEUTRAL"
+    },
+    "pseudodog": {
+      "relation": "NEUTRAL"
+    },
+    "cat": {
+      "relation": "NEUTRAL"
+    },
+    "burer": {
+      "relation": "NEUTRAL"
+    },
+    "bird": {
+      "relation": "NEUTRAL"
+    },
+    "zombie": {
+      "relation": "NEUTRAL"
+    },
+    "giant": {
+      "relation": "NEUTRAL"
+    },
+    "flesh": {
+      "relation": "NEUTRAL"
+    },
+    "dog": {
+      "relation": "NEUTRAL"
+    },
+    "poltergeist": {
+      "relation": "NEUTRAL"
+    }
+  },
+  "canWalk": true,
+  "canRest": true,
+  "canSuddenTurn": true,
+  "canRunAttack": true,
+  "hasMovementTurnAnimations": true,
+  "bodyEater": false,
+  "playIdleSound": true,
+  "idleSoundDelayMin": 200,
+  "idleSoundDelayMax": 400,
+  "maxSoundSources": 3,
+  "playStepSounds": true,
+  "mobName": "snork"
+}

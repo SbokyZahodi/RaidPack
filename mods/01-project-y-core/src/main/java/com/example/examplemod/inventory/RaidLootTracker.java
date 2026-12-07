@@ -103,6 +103,8 @@ public final class RaidLootTracker {
         return session.isBlank() ? null : session;
     }
 
+    public static boolean hasLootMark(ItemStack stack) { return markedSession(stack) != null; }
+
     /** Writes the looted unit count of a stack; a count of zero drops the mark. */
     private static void setMarkedCount(ItemStack stack, String session, int count) {
         setMarkedCount(stack, session, count, stack.getCount());
@@ -321,7 +323,7 @@ public final class RaidLootTracker {
     }
 
     /** Drops the mark: the loot of a finished raid stays with the player. */
-    public static void release(ServerPlayer player) {
+    public static void release(ServerPlayer player, boolean fromSvalka) {
         String session = session(player);
         if (player != null) {
             player.getPersistentData().remove(KEY_SESSION);
@@ -335,6 +337,7 @@ public final class RaidLootTracker {
                 continue;
             }
             unmark(stack, session);
+            if (fromSvalka) com.example.examplemod.pda.ContractLoot.markExtracted(stack);
             cell.touch();
         }
     }
@@ -384,6 +387,23 @@ public final class RaidLootTracker {
             @Override
             public void touch() {
                 armor.setChanged();
+            }
+        });
+        ProjectYNvgStorage nvg = ProjectYNvgStorage.loadFor(player);
+        cells.add(new GearCell() {
+            @Override
+            public ItemStack get() {
+                return nvg.getNvg();
+            }
+
+            @Override
+            public void set(ItemStack stack) {
+                nvg.setItem(ProjectYNvgStorage.SLOT, stack);
+            }
+
+            @Override
+            public void touch() {
+                nvg.setChanged();
             }
         });
         ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);

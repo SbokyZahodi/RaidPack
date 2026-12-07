@@ -9,7 +9,6 @@ public final class StashLootRules {
     public static final double GUN_CHANCE = 0.25D;
     public static final double ARMOR_CHANCE = 0.20D;
     /** One can, independent of ordinary food rolls, in quest/discovery caches. */
-    public static final double SYNTHETIC_CHANCE = 0.02D;
     /** Replaces an already successful gun reward, never adds an extra weapon roll. */
     public static final double UNIQUE_GUN_CHANCE = 0.10D;
     /** Independent roll for every attachment slot a stash or jackpot weapon supports. */

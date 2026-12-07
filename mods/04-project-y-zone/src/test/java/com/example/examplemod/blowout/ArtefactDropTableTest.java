@@ -23,18 +23,19 @@ public final class ArtefactDropTableTest {
     public static void main(String[] args) {
         // Every anomaly type resolves to a non-empty pool with positive weights.
         for (String type : new String[]{"electra", "kissel", "carousel", "trampoline",
-                "steam", "funnel", "lighter", "blackhole"}) {
+                "steam", "lighter", "blackhole"}) {
             List<ArtefactDropTable.WeightedDrop> pool = ArtefactDropTable.poolFor(type);
             check(!pool.isEmpty(), type + " pool is not empty");
             check(ArtefactDropTable.totalWeight(pool) > 0, type + " pool has weight");
         }
         check(!ArtefactDropTable.poolFor("unknown-type-xyz").isEmpty(), "fallback pool is not empty");
-        check(ArtefactDropTable.poolFor(null).size() == 59, "global pool covers all 59 artefacts");
+        check(ArtefactDropTable.poolFor(null).size() == ArtefactCatalog.lootEntries().size(),
+                "global pool covers the active loot catalogue");
 
-        // Every catalogue entry must occur in a real anomaly pool.
+        // Every active loot entry must occur in a real anomaly pool.
         HashSet<String> reachable = new HashSet<>();
         for (String type : new String[]{"electra", "kissel", "carousel", "trampoline",
-                "steam", "funnel", "lighter", "blackhole"}) {
+                "steam", "lighter", "blackhole"}) {
             for (ArtefactDropTable.WeightedDrop drop : ArtefactDropTable.poolFor(type)) {
                 reachable.add(drop.artefactId());
             }
@@ -42,21 +43,29 @@ public final class ArtefactDropTableTest {
         for (String id : new String[]{"batareyka", "koluchka", "kristal", "night_star", "meduza"}) {
             check(reachable.contains(id), id + " is reachable");
         }
-        for (ArtefactCatalog.Entry entry : ArtefactCatalog.entries()) {
+        for (ArtefactCatalog.Entry entry : ArtefactCatalog.lootEntries()) {
             check(entry.price() > 0, entry.id() + " has a sell price");
             check(reachable.contains(entry.id()), entry.id() + " is reachable in an anomaly");
         }
         check(ArtefactDropTable.poolFor("electra").stream().anyMatch(d -> d.artefactId().equals("sc2019_11008")), "helium belongs to electra");
         check(ArtefactDropTable.poolFor("kissel").stream().anyMatch(d -> d.artefactId().equals("sc2019_11151")), "jelly belongs to kissel");
         check(ArtefactDropTable.poolFor("trampoline").stream().anyMatch(d -> d.artefactId().equals("sc2019_11252")), "dark jellyfish belongs to trampoline");
-        check(ArtefactDropTable.poolFor("funnel").stream().anyMatch(d -> d.artefactId().equals("sc2019_11303")), "golden gravi belongs to funnel");
+        check(ArtefactDropTable.poolFor("trampoline").stream().anyMatch(d -> d.artefactId().equals("sc2019_11303")), "golden gravi belongs to trampoline");
         check(ArtefactDropTable.poolFor("blackhole").stream().anyMatch(d -> d.artefactId().equals("sc2019_11354")), "atom uses blackhole until bubble exists");
         var currentMapReachable = new HashSet<String>();
         for (String type : new String[]{"electra", "kissel", "carousel", "trampoline", "steam"}) {
             ArtefactDropTable.poolFor(type).forEach(drop -> currentMapReachable.add(drop.artefactId()));
         }
         for (String id : Stalcraft2019Artefacts.IDS) {
-            check(currentMapReachable.contains(id), id + " has a pool in the current map's anomaly types");
+            if (ArtefactCatalog.availableAsLoot(id)) {
+                check(currentMapReachable.contains(id), id + " has a pool in the current map's anomaly types");
+            }
+        }
+        for (String id : List.of("sc2019_11400", "sc2019_11401")) {
+            check(!reachable.contains(id), id + " is absent from thematic pools");
+            check(ArtefactDropTable.globalPool().stream().noneMatch(drop -> drop.artefactId().equals(id)),
+                    id + " is absent from fallback loot");
+            check(ArtefactCatalog.entry(id).price() > 0, id + " retains metadata for saved inventories");
         }
 
         // Weighted rolls stay inside the pool and respect rarity: commons dominate.
@@ -77,11 +86,12 @@ public final class ArtefactDropTableTest {
                 commons++;
             }
         }
-        check(commons > rares * 10, "electra commons dominate the rare splash");
+        // Rarity no longer tracks price: cheap rare artefacts (moonlight) keep the non-rare share near 5:1.
+        check(commons > rares * 4, "electra commons dominate the rare splash");
 
         // Price order must hold in every source, including the former jackpot-only pools.
         for (String type : new String[]{"electra", "kissel", "carousel", "trampoline",
-                "steam", "funnel", "lighter", "blackhole", "unknown"}) {
+                "steam", "lighter", "blackhole", "unknown"}) {
             var pool = ArtefactDropTable.poolFor(type);
             for (var cheaper : pool) {
                 check(cheaper.weight() > 0, "every artefact remains obtainable");
@@ -107,7 +117,8 @@ public final class ArtefactDropTableTest {
                     cheapRolls++;
                 }
             }
-            check(cheapRolls > expensiveRolls * 10, type + ": cheap finds dominate expensive jackpots");
+            // Cheap-but-rare artefacts mean non-rare tiers hold a majority, not a tenfold lead.
+            check(cheapRolls > expensiveRolls, type + ": cheap finds outnumber expensive jackpots");
         }
 
         // Agreed schedule: 10% start, 2.5% base decaying linearly to zero.

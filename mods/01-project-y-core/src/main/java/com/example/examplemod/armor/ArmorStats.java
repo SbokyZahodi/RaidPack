@@ -200,7 +200,7 @@ public record ArmorStats(float knockbackResistance, int durability,
 
     /** Infection multiplier for a player after suit reduction (1.0 = none). */
     public static float infectionMultiplier(Player player, InfectionType type) {
-        ArmorStats stats = wornStats(player);
+        ArmorStats stats = ArmorModifications.effectiveStats(player);
         if (stats == null || type == null) {
             return 1.0F;
         }

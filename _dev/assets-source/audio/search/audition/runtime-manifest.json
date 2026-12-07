@@ -1,0 +1,1015 @@
+{
+  "events": {
+    "loot_foley_search_bag_10": {
+      "sounds": [
+        "examplemod:search/foley/bag/10_1",
+        "examplemod:search/foley/bag/10_2",
+        "examplemod:search/foley/bag/10_3"
+      ]
+    },
+    "loot_foley_search_bag_23": {
+      "sounds": [
+        "examplemod:search/foley/bag/23_1",
+        "examplemod:search/foley/bag/23_2",
+        "examplemod:search/foley/bag/23_3"
+      ]
+    },
+    "loot_foley_search_bag_25": {
+      "sounds": [
+        "examplemod:search/foley/bag/25_1",
+        "examplemod:search/foley/bag/25_2",
+        "examplemod:search/foley/bag/25_3"
+      ]
+    },
+    "loot_foley_search_bag_33": {
+      "sounds": [
+        "examplemod:search/foley/bag/33_1",
+        "examplemod:search/foley/bag/33_2",
+        "examplemod:search/foley/bag/33_3"
+      ]
+    },
+    "loot_foley_search_bag_36": {
+      "sounds": [
+        "examplemod:search/foley/bag/36_1",
+        "examplemod:search/foley/bag/36_2",
+        "examplemod:search/foley/bag/36_3"
+      ]
+    },
+    "loot_foley_search_contents_10": {
+      "sounds": [
+        "examplemod:search/foley/contents/10_1",
+        "examplemod:search/foley/contents/10_2",
+        "examplemod:search/foley/contents/10_3"
+      ]
+    },
+    "loot_foley_search_contents_23": {
+      "sounds": [
+        "examplemod:search/foley/contents/23_1",
+        "examplemod:search/foley/contents/23_2",
+        "examplemod:search/foley/contents/23_3"
+      ]
+    },
+    "loot_foley_search_contents_25": {
+      "sounds": [
+        "examplemod:search/foley/contents/25_1",
+        "examplemod:search/foley/contents/25_2",
+        "examplemod:search/foley/contents/25_3"
+      ]
+    },
+    "loot_foley_search_contents_33": {
+      "sounds": [
+        "examplemod:search/foley/contents/33_1",
+        "examplemod:search/foley/contents/33_2",
+        "examplemod:search/foley/contents/33_3"
+      ]
+    },
+    "loot_foley_search_contents_36": {
+      "sounds": [
+        "examplemod:search/foley/contents/36_1",
+        "examplemod:search/foley/contents/36_2",
+        "examplemod:search/foley/contents/36_3"
+      ]
+    },
+    "loot_foley_search_tools_10": {
+      "sounds": [
+        "examplemod:search/foley/tools/10_1",
+        "examplemod:search/foley/tools/10_2",
+        "examplemod:search/foley/tools/10_3"
+      ]
+    },
+    "loot_foley_search_tools_23": {
+      "sounds": [
+        "examplemod:search/foley/tools/23_1",
+        "examplemod:search/foley/tools/23_2",
+        "examplemod:search/foley/tools/23_3"
+      ]
+    },
+    "loot_foley_search_tools_25": {
+      "sounds": [
+        "examplemod:search/foley/tools/25_1",
+        "examplemod:search/foley/tools/25_2",
+        "examplemod:search/foley/tools/25_3"
+      ]
+    },
+    "loot_foley_search_tools_33": {
+      "sounds": [
+        "examplemod:search/foley/tools/33_1",
+        "examplemod:search/foley/tools/33_2",
+        "examplemod:search/foley/tools/33_3"
+      ]
+    },
+    "loot_foley_search_tools_36": {
+      "sounds": [
+        "examplemod:search/foley/tools/36_1",
+        "examplemod:search/foley/tools/36_2",
+        "examplemod:search/foley/tools/36_3"
+      ]
+    },
+    "loot_foley_search_metal_10": {
+      "sounds": [
+        "examplemod:search/foley/metal/10_1",
+        "examplemod:search/foley/metal/10_2",
+        "examplemod:search/foley/metal/10_3"
+      ]
+    },
+    "loot_foley_search_metal_23": {
+      "sounds": [
+        "examplemod:search/foley/metal/23_1",
+        "examplemod:search/foley/metal/23_2",
+        "examplemod:search/foley/metal/23_3"
+      ]
+    },
+    "loot_foley_search_metal_25": {
+      "sounds": [
+        "examplemod:search/foley/metal/25_1",
+        "examplemod:search/foley/metal/25_2",
+        "examplemod:search/foley/metal/25_3"
+      ]
+    },
+    "loot_foley_search_metal_33": {
+      "sounds": [
+        "examplemod:search/foley/metal/33_1",
+        "examplemod:search/foley/metal/33_2",
+        "examplemod:search/foley/metal/33_3"
+      ]
+    },
+    "loot_foley_search_metal_36": {
+      "sounds": [
+        "examplemod:search/foley/metal/36_1",
+        "examplemod:search/foley/metal/36_2",
+        "examplemod:search/foley/metal/36_3"
+      ]
+    },
+    "loot_foley_search_wood_10": {
+      "sounds": [
+        "examplemod:search/foley/wood/10_1",
+        "examplemod:search/foley/wood/10_2",
+        "examplemod:search/foley/wood/10_3"
+      ]
+    },
+    "loot_foley_search_wood_23": {
+      "sounds": [
+        "examplemod:search/foley/wood/23_1",
+        "examplemod:search/foley/wood/23_2",
+        "examplemod:search/foley/wood/23_3"
+      ]
+    },
+    "loot_foley_search_wood_25": {
+      "sounds": [
+        "examplemod:search/foley/wood/25_1",
+        "examplemod:search/foley/wood/25_2",
+        "examplemod:search/foley/wood/25_3"
+      ]
+    },
+    "loot_foley_search_wood_33": {
+      "sounds": [
+        "examplemod:search/foley/wood/33_1",
+        "examplemod:search/foley/wood/33_2",
+        "examplemod:search/foley/wood/33_3"
+      ]
+    },
+    "loot_foley_search_wood_36": {
+      "sounds": [
+        "examplemod:search/foley/wood/36_1",
+        "examplemod:search/foley/wood/36_2",
+        "examplemod:search/foley/wood/36_3"
+      ]
+    },
+    "loot_foley_item_paper": {
+      "sounds": [
+        "examplemod:search/foley/items/paper_1",
+        "examplemod:search/foley/items/paper_2"
+      ]
+    },
+    "loot_foley_item_packaging": {
+      "sounds": [
+        "examplemod:search/foley/items/packaging_1",
+        "examplemod:search/foley/items/packaging_2"
+      ]
+    },
+    "loot_foley_item_cloth": {
+      "sounds": [
+        "examplemod:search/foley/items/cloth_1",
+        "examplemod:search/foley/items/cloth_2"
+      ]
+    },
+    "loot_foley_item_metal": {
+      "sounds": [
+        "examplemod:search/foley/items/metal_1",
+        "examplemod:search/foley/items/metal_2"
+      ]
+    },
+    "loot_foley_item_glass": {
+      "sounds": [
+        "examplemod:search/foley/items/glass_1",
+        "examplemod:search/foley/items/glass_2"
+      ]
+    },
+    "loot_foley_item_ammo": {
+      "sounds": [
+        "examplemod:search/foley/items/ammo_1",
+        "examplemod:search/foley/items/ammo_2"
+      ]
+    },
+    "loot_foley_item_electronic": {
+      "sounds": [
+        "examplemod:search/foley/items/electronic_1",
+        "examplemod:search/foley/items/electronic_2"
+      ]
+    },
+    "loot_foley_item_can": {
+      "sounds": [
+        "examplemod:search/foley/items/can_1",
+        "examplemod:search/foley/items/can_2"
+      ]
+    },
+    "loot_foley_item_generic": {
+      "sounds": [
+        "examplemod:search/foley/items/generic_1",
+        "examplemod:search/foley/items/generic_2"
+      ]
+    }
+  },
+  "files": [
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/10_1.ogg",
+      "duration": 0.5,
+      "rms": 0.029367,
+      "peak": 0.40039,
+      "sha256": "0057741e14ee4b00dfdb87d152a8f931c453a23e4e81e67b285c4d3a7987e781"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/10_2.ogg",
+      "duration": 0.5,
+      "rms": 0.029988,
+      "peak": 0.279752,
+      "sha256": "b2b3a7953bd7c32b33af88aae6bdf1d6c90799323ebe509b36b31452679e65c1"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/10_3.ogg",
+      "duration": 0.5,
+      "rms": 0.027328,
+      "peak": 0.512492,
+      "sha256": "16b6eb3726d81460e815a6a6a8ffd2538d9f4d28f8eeb67307e6d33a61673db5"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/23_1.ogg",
+      "duration": 1.15,
+      "rms": 0.029181,
+      "peak": 0.290727,
+      "sha256": "9b8e2e65ff412bb8fda5c356ee87f8ae6eba396e367348cf545fa098c583296a"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/23_2.ogg",
+      "duration": 1.15,
+      "rms": 0.029433,
+      "peak": 0.246694,
+      "sha256": "2d93e8a6c8e1e87145527f4197fc60c0f228f166a5926057bb899f1b8e1b61af"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/23_3.ogg",
+      "duration": 1.15,
+      "rms": 0.029941,
+      "peak": 0.292723,
+      "sha256": "8d95287874be9c2cd24e415e87a337fbf1c2bf61b0e6322561466aab9820b558"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/25_1.ogg",
+      "duration": 1.25,
+      "rms": 0.029205,
+      "peak": 0.356584,
+      "sha256": "36f2d78132c52b45ef136318bae6e4dac087ea4ba6f23d90e9614c658ecdcb12"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/25_2.ogg",
+      "duration": 1.25,
+      "rms": 0.029522,
+      "peak": 0.249068,
+      "sha256": "e422fe789585ef7eff9473e93952600b919c7cea40bcb39ad6580ae850720658"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/25_3.ogg",
+      "duration": 1.25,
+      "rms": 0.030044,
+      "peak": 0.307739,
+      "sha256": "e7cea6ce35902f5f5b114337c842ed534e1842baa62f68856cd17d815d28d8a0"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/33_1.ogg",
+      "duration": 1.65,
+      "rms": 0.02927,
+      "peak": 0.399743,
+      "sha256": "701f097b20f021515679f034776c47e6c8bc60ac3bd2eb6dd98b1d19782a922b"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/33_2.ogg",
+      "duration": 1.65,
+      "rms": 0.029432,
+      "peak": 0.288319,
+      "sha256": "1834e60b74e6510b946afe1b680e0afd52c26928f9311cfc4adb721f348d17c8"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/33_3.ogg",
+      "duration": 1.65,
+      "rms": 0.029955,
+      "peak": 0.35122,
+      "sha256": "269c6d1972d9439ecd52ba25296c8b8e3dc3ab2a3a4ae150a5f7106bfffd0bc6"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/36_1.ogg",
+      "duration": 1.8,
+      "rms": 0.029337,
+      "peak": 0.384626,
+      "sha256": "dbec5c7bab1d9be398f251a26173d5bee5270a402d672e4cd7fe04d1319528bb"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/36_2.ogg",
+      "duration": 1.8,
+      "rms": 0.029442,
+      "peak": 0.305024,
+      "sha256": "58264ede5b1440e9836c708d0582bf54a2c584bccad7c6ab8b4d848c965b2e84"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/bag/36_3.ogg",
+      "duration": 1.8,
+      "rms": 0.030011,
+      "peak": 0.383912,
+      "sha256": "0cdf3c13f008e7a350f836e56c324ec01de6231db57395cc9fa5dee9177794c8"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/10_1.ogg",
+      "duration": 0.5,
+      "rms": 0.028909,
+      "peak": 0.246097,
+      "sha256": "f6c6c18dba368d3e18678b947f3e002c338810a1ab83e9d5712251fa8638c9de"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/10_2.ogg",
+      "duration": 0.5,
+      "rms": 0.028613,
+      "peak": 0.508876,
+      "sha256": "3bbf9cf9a5062a70f85a32f8371cdee8c133d62f95afc8dde72b8c5bdddea23e"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/10_3.ogg",
+      "duration": 0.5,
+      "rms": 0.028628,
+      "peak": 0.477281,
+      "sha256": "8fdeea60e406b68aef50fe92c3cfd007a60b9eb983ec12c82c3368cf100ab5b4"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/23_1.ogg",
+      "duration": 1.15,
+      "rms": 0.028826,
+      "peak": 0.389425,
+      "sha256": "bdf0673ef4bc09116f32572bea09af85ef153c631e69c411f16c0cd6b777e53e"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/23_2.ogg",
+      "duration": 1.15,
+      "rms": 0.028725,
+      "peak": 0.448757,
+      "sha256": "621b18ad3844395ebeecbdcbc4c50599e665ecdaf25c96edfdea90b700789fdf"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/23_3.ogg",
+      "duration": 1.15,
+      "rms": 0.028941,
+      "peak": 0.483757,
+      "sha256": "275c12915fa9e38b0c19b0b24b017a2db1985be35ebe0c2a4c3011a9da256ad3"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/25_1.ogg",
+      "duration": 1.25,
+      "rms": 0.028743,
+      "peak": 0.406657,
+      "sha256": "1a8611cbd2925076c5964c3d3db09f05f3df3ceba156600ed5965bc890c6da2a"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/25_2.ogg",
+      "duration": 1.25,
+      "rms": 0.028839,
+      "peak": 0.487541,
+      "sha256": "d4010611f62605333bbf9fb56336a55b925b938bfaa9a9b8f76d890812ca7f73"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/25_3.ogg",
+      "duration": 1.25,
+      "rms": 0.028585,
+      "peak": 0.387569,
+      "sha256": "e19f8dc00874012f6f28970240afcc3a93a367206ae0631a19736f96cbaa86bd"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/33_1.ogg",
+      "duration": 1.65,
+      "rms": 0.02887,
+      "peak": 0.467309,
+      "sha256": "c78cb854721b37c8bf0a7e991a3998c00fda714956f273895c6a6046ad50eba0"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/33_2.ogg",
+      "duration": 1.65,
+      "rms": 0.02885,
+      "peak": 0.552964,
+      "sha256": "3f6a5673864ac7e1b50a859846efdd40899de92f9547105e3aede44a82acd486"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/33_3.ogg",
+      "duration": 1.65,
+      "rms": 0.028763,
+      "peak": 0.460159,
+      "sha256": "628ec3720547a34aaebf11bc3f85ecbc3140128989e25bbb20427ad0824831cc"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/36_1.ogg",
+      "duration": 1.8,
+      "rms": 0.028894,
+      "peak": 0.47909,
+      "sha256": "d95212b5d9b936d1ae00c553b8736d18ab7df1e599d3aed01433e6cb6bb480fb"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/36_2.ogg",
+      "duration": 1.8,
+      "rms": 0.028317,
+      "peak": 0.555837,
+      "sha256": "8e06a1bab5a73022eef5a08a80455319fbea2ed9813655b14c6c4b783a3a3132"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/contents/36_3.ogg",
+      "duration": 1.8,
+      "rms": 0.028601,
+      "peak": 0.46317,
+      "sha256": "55747c3c6c4c22feb0fc5fe130ce2e2d803687f443da928b4890dd1dc5d6fb86"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/10_1.ogg",
+      "duration": 0.5,
+      "rms": 0.029544,
+      "peak": 0.278109,
+      "sha256": "f49da90bc8b783008206c6d32c1decc036e1d9b39df959d203856f8f8ff9c002"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/10_2.ogg",
+      "duration": 0.5,
+      "rms": 0.029755,
+      "peak": 0.385524,
+      "sha256": "422146789769e18658db1316a14ccc3d9126467e6a4d0f895f6671947ddcfa5a"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/10_3.ogg",
+      "duration": 0.5,
+      "rms": 0.029586,
+      "peak": 0.435454,
+      "sha256": "69c850325292a086e430f2c94efc163a351e879562d0730f2c86cd97886fbf6d"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/23_1.ogg",
+      "duration": 1.15,
+      "rms": 0.029468,
+      "peak": 0.264442,
+      "sha256": "a4daa0b4c2b59297e751589bed3509a28a6aa8debad2130c2083cfed7a818db5"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/23_2.ogg",
+      "duration": 1.15,
+      "rms": 0.029444,
+      "peak": 0.401257,
+      "sha256": "ca21ed6de131db435a568f3debd83bec8cff3a6fab35e5e098de8d52ee91cb93"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/23_3.ogg",
+      "duration": 1.15,
+      "rms": 0.029838,
+      "peak": 0.300958,
+      "sha256": "60c06489235b30444a5f69163c9f9bf1924270ffc6619c06403fa8f7bd9152ba"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/25_1.ogg",
+      "duration": 1.25,
+      "rms": 0.029608,
+      "peak": 0.289145,
+      "sha256": "18d24c49e109d006115233d52fd77930f6cf5418b99d2801c1069b7ed444f0f9"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/25_2.ogg",
+      "duration": 1.25,
+      "rms": 0.029148,
+      "peak": 0.36996,
+      "sha256": "17af97318d35d7b6a1fddfd0c3a22d13f51a07f3faf74384c2e7a6358d19872c"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/25_3.ogg",
+      "duration": 1.25,
+      "rms": 0.029879,
+      "peak": 0.28987,
+      "sha256": "15ec846046a887193c0d2ad6f7eeb631d71ebded76aec27ef83c4c403feaba47"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/33_1.ogg",
+      "duration": 1.65,
+      "rms": 0.029513,
+      "peak": 0.311229,
+      "sha256": "7b7814049e22d838341695c26ccd6a50b4a4d89b0f7aebc570c9219ad355ae25"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/33_2.ogg",
+      "duration": 1.65,
+      "rms": 0.029346,
+      "peak": 0.416948,
+      "sha256": "663aff075e6ac3517a5a813c70e4933d167032664b9eef8dfa3b5e7be93a2980"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/33_3.ogg",
+      "duration": 1.65,
+      "rms": 0.029766,
+      "peak": 0.323393,
+      "sha256": "b2d5532452462ea0f5d3e27247a02bb019bd171a6174e4a519f87f83c4b34025"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/36_1.ogg",
+      "duration": 1.8,
+      "rms": 0.029492,
+      "peak": 0.348793,
+      "sha256": "7854fb58c4a7be770f8963655ce30bf013ff6e11a90e4c5f9ba6cd480d434e74"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/36_2.ogg",
+      "duration": 1.8,
+      "rms": 0.029523,
+      "peak": 0.439523,
+      "sha256": "03824a8a3382e5891d557e974fc4e3d9903aff06243020f1fa1b7eb0327f0715"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/tools/36_3.ogg",
+      "duration": 1.8,
+      "rms": 0.029862,
+      "peak": 0.344783,
+      "sha256": "40b91c780ba2ea270429ccff520c27afe2a935e006993f53d900b26c4380c4b6"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/10_1.ogg",
+      "duration": 0.5,
+      "rms": 0.029544,
+      "peak": 0.278109,
+      "sha256": "529d590fcb416d9f8f963012e8ef94e380437ae41711b54a29f907ac5666d4d0"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/10_2.ogg",
+      "duration": 0.5,
+      "rms": 0.029453,
+      "peak": 0.406999,
+      "sha256": "a8f3935c3cfab9c9adc252b2cf3c7ec5f7409c37a387a4b1e61080a034c3f967"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/10_3.ogg",
+      "duration": 0.5,
+      "rms": 0.029544,
+      "peak": 0.278109,
+      "sha256": "5c60b4d0ad40b4ac32d633dc93cd1e4c8a76732f7174d73e7c2409bb2ab0fdc6"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/23_1.ogg",
+      "duration": 1.15,
+      "rms": 0.029596,
+      "peak": 0.310951,
+      "sha256": "e39deb4a1e4fa9ef9bdac3574dc61f9b897000fd45295e41f0de869fa1e5edf2"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/23_2.ogg",
+      "duration": 1.15,
+      "rms": 0.029685,
+      "peak": 0.331394,
+      "sha256": "caf99647aae9600de37ebcdebce6b5cf1aad727c790ae425cbf746c3b3def917"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/23_3.ogg",
+      "duration": 1.15,
+      "rms": 0.029628,
+      "peak": 0.310951,
+      "sha256": "a141f29e6609acbae1a0fc90964a93a0b0796ba5c713f62e8179e2adf000dd54"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/25_1.ogg",
+      "duration": 1.25,
+      "rms": 0.029617,
+      "peak": 0.326133,
+      "sha256": "f63c07c3a626d0f155b59671ef23690ccec11d6ff7f59fb88a74722d7b362d8d"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/25_2.ogg",
+      "duration": 1.25,
+      "rms": 0.029684,
+      "peak": 0.36564,
+      "sha256": "694a5842fa621013b643baa702752e2a0bbf82447b228e150b674e5a44d732b0"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/25_3.ogg",
+      "duration": 1.25,
+      "rms": 0.029642,
+      "peak": 0.32606,
+      "sha256": "9a6eb92ad80a9b140477cf310d7caa9ec41503278e3a5448e8455b7a850fe363"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/33_1.ogg",
+      "duration": 1.65,
+      "rms": 0.029567,
+      "peak": 0.38506,
+      "sha256": "643870de4ac02f8ffc2742577a5c3d4c59e180b10ed47ff50797559894a9c2f0"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/33_2.ogg",
+      "duration": 1.65,
+      "rms": 0.029717,
+      "peak": 0.403975,
+      "sha256": "3bbdc03d4ae52ab058e413a40562b3a9f5c587c9d8c18122c6562dd391b7c2c4"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/33_3.ogg",
+      "duration": 1.65,
+      "rms": 0.02963,
+      "peak": 0.385178,
+      "sha256": "c6c3a71b0d3d1f2a338f249c41aa60bc5a4ad1b4854416a64d8b2cfb99cf7901"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/36_1.ogg",
+      "duration": 1.8,
+      "rms": 0.029687,
+      "peak": 0.397397,
+      "sha256": "2a1b79d70537e847f55d438114bcd97bac4aa570715c6bfb1ad1cbe5c9ef441f"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/36_2.ogg",
+      "duration": 1.8,
+      "rms": 0.029703,
+      "peak": 0.406584,
+      "sha256": "2911df896d5406c634dadcac2f75b51b00d399c5f995ad3952e9f5a97c945b41"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/metal/36_3.ogg",
+      "duration": 1.8,
+      "rms": 0.029682,
+      "peak": 0.39841,
+      "sha256": "2248ea4ed84f62444507bf4bf73ee016fec703ffe2bedee757c5711f96aaef7c"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/10_1.ogg",
+      "duration": 0.5,
+      "rms": 0.029755,
+      "peak": 0.385524,
+      "sha256": "5574618861fcfdbfc9bc4defc65de5798c4a2f107b17ba5e94da43652142345e"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/10_2.ogg",
+      "duration": 0.5,
+      "rms": 0.029758,
+      "peak": 0.385524,
+      "sha256": "94e5e3fbcf8f4dc49a87102564656c5831b49c73c18dfa507e9897a7837970d4"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/10_3.ogg",
+      "duration": 0.5,
+      "rms": 0.029755,
+      "peak": 0.385524,
+      "sha256": "f77cebe62cc9e6488d2bd6d69ea9504c4042446b13aae8c47092ed9d6386665d"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/23_1.ogg",
+      "duration": 1.15,
+      "rms": 0.0295,
+      "peak": 0.356207,
+      "sha256": "19afcec1897bc855a90f461d5f27b5b21d0f97eec1d2a5afdba650250c521675"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/23_2.ogg",
+      "duration": 1.15,
+      "rms": 0.029723,
+      "peak": 0.372805,
+      "sha256": "0a4bb79b658f447efe35d9b6c49da3bd76d71a5fc2180d9786da174666ab1827"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/23_3.ogg",
+      "duration": 1.15,
+      "rms": 0.029254,
+      "peak": 0.311453,
+      "sha256": "929b12aecdcfb189bdaff5e5db055386cd25ce96344c997dab4633844fcd1e51"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/25_1.ogg",
+      "duration": 1.25,
+      "rms": 0.029553,
+      "peak": 0.36976,
+      "sha256": "a5c7b22c89be6275289c5857119c5ab7f8cae9e120622e8363a714f265a97108"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/25_2.ogg",
+      "duration": 1.25,
+      "rms": 0.029842,
+      "peak": 0.384086,
+      "sha256": "81b827bcecd16732630c4f922905fcb9f1235e402502892fc1f582a8b0c01a11"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/25_3.ogg",
+      "duration": 1.25,
+      "rms": 0.029491,
+      "peak": 0.32905,
+      "sha256": "83368df35a961a2f3a281b50517b78967a0a79a72069f97800334cf67c2aafbc"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/33_1.ogg",
+      "duration": 1.65,
+      "rms": 0.029397,
+      "peak": 0.424933,
+      "sha256": "d9c6d513ebcb9805b92eb11b2a076f65da81c4c760a3b0d14e078e1bb12bee94"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/33_2.ogg",
+      "duration": 1.65,
+      "rms": 0.029711,
+      "peak": 0.437204,
+      "sha256": "a72e51527b1a486b888f511b980fdc97bbd9615657eae6cec9e7768ec00f5f2b"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/33_3.ogg",
+      "duration": 1.65,
+      "rms": 0.029402,
+      "peak": 0.37436,
+      "sha256": "7f511bc9646b981bd9f14f6b64f620d905b1656b19d35689d5cbf630f70272d0"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/36_1.ogg",
+      "duration": 1.8,
+      "rms": 0.029342,
+      "peak": 0.437149,
+      "sha256": "19f8e48ae08dc53617804672e0b4fc38e400ffe7da0aa25330c41e1e0779da6d"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/36_2.ogg",
+      "duration": 1.8,
+      "rms": 0.029696,
+      "peak": 0.460458,
+      "sha256": "b8171183fe6effd147d8677fac759a13183889eeb0a0ad7662a133f4859ea17f"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/wood/36_3.ogg",
+      "duration": 1.8,
+      "rms": 0.029383,
+      "peak": 0.39151,
+      "sha256": "609caea3dc611b90a44bdec37f6ea6023458e3ce1ee75d65a2576d1f7639373b"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/paper_1.ogg",
+      "duration": 0.34,
+      "rms": 0.04366,
+      "peak": 0.355661,
+      "sha256": "caf251bfb4f0de399a18ca90f366543a6e1402ae61a31fe00501b2b26ebbabce"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/paper_2.ogg",
+      "duration": 0.3,
+      "rms": 0.024943,
+      "peak": 0.469894,
+      "sha256": "8c2002cec4f21c95ceebb29f0cfce77fd50c3668833125c76a7e23911bcb5efa"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/packaging_1.ogg",
+      "duration": 0.34,
+      "rms": 0.034901,
+      "peak": 0.516183,
+      "sha256": "90b8a6b27cf030827831d71e23a3f42a79c005a8bc61549a13c9337a28efb635"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/packaging_2.ogg",
+      "duration": 0.3,
+      "rms": 0.039209,
+      "peak": 0.523575,
+      "sha256": "0611f8485e83f313f41e286568414fce93a6e3d950ece46594fb2263f6dfc101"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/cloth_1.ogg",
+      "duration": 0.32,
+      "rms": 0.043239,
+      "peak": 0.247574,
+      "sha256": "37949569e33f5e02469d6b7c42926dc0fdc43b8bd5fae79ee797346108866b01"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/cloth_2.ogg",
+      "duration": 0.32,
+      "rms": 0.042965,
+      "peak": 0.250611,
+      "sha256": "5af6e60ead54fb5bfa7942de9ec8ee700557fa552c80ffcdd2fa95076121d001"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/metal_1.ogg",
+      "duration": 0.34,
+      "rms": 0.042991,
+      "peak": 0.404991,
+      "sha256": "8de68cc804ac46e2647e15873ac18e01363c008996abb1c8e94e54cf2b5378cf"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/metal_2.ogg",
+      "duration": 0.3,
+      "rms": 0.025396,
+      "peak": 0.522334,
+      "sha256": "0bc956c332517ea0e3af5d652f9f9ea17ec2049851368e89bec9e79b06e6d08c"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/glass_1.ogg",
+      "duration": 0.34,
+      "rms": 0.04454,
+      "peak": 0.479808,
+      "sha256": "9c2b1d1bcaa4cfbf3f9b8b298c9a58caf329b9f775e3209ee06cbd45a9fbb7dd"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/glass_2.ogg",
+      "duration": 0.34,
+      "rms": 0.039717,
+      "peak": 0.541672,
+      "sha256": "608e19bc186ac2d76d112fbfbd51026ecdd0acdb1e40f72bf28fdc112a47cb68"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/ammo_1.ogg",
+      "duration": 0.34,
+      "rms": 0.044705,
+      "peak": 0.277418,
+      "sha256": "70499e85496388298eda7ed285c9ff25e094e52963640334e04af642d8fac37d"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/ammo_2.ogg",
+      "duration": 0.34,
+      "rms": 0.044476,
+      "peak": 0.452375,
+      "sha256": "fefc36cca40ea2938210fea67cd8d4ba6043228fc4c39a0d93990820fd68e2a0"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/electronic_1.ogg",
+      "duration": 0.34,
+      "rms": 0.044935,
+      "peak": 0.41954,
+      "sha256": "8c37ca09cdcefdbfb7ab66082af8c29fd35226d2a370175e888454a8e53ebcae"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/electronic_2.ogg",
+      "duration": 0.34,
+      "rms": 0.026558,
+      "peak": 0.509404,
+      "sha256": "31557a469413ec235558b78470d385bee2c80295e75abb18e0b358cc485c3c82"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/can_1.ogg",
+      "duration": 0.34,
+      "rms": 0.043298,
+      "peak": 0.521375,
+      "sha256": "7527ef48b8f3674e32d2fbd3714e718288fb098fe7c6ea31a227aa916e6cfbb1"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/can_2.ogg",
+      "duration": 0.34,
+      "rms": 0.026805,
+      "peak": 0.538604,
+      "sha256": "e6f49981de973417a9a4e3615a034f2d6ff9a20345fd46aae706d944c466baac"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/generic_1.ogg",
+      "duration": 0.3,
+      "rms": 0.044164,
+      "peak": 0.4878,
+      "sha256": "a360bda1360aba436d77487281ff99d1f1c34581b3d36223ea1096ae7fb400f5"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/search/foley/items/generic_2.ogg",
+      "duration": 0.28,
+      "rms": 0.044868,
+      "peak": 0.303353,
+      "sha256": "226dc8a194b8225b3f97afbeda9d9e3fd36dc61767982707270c0a21ef520032"
+    }
+  ],
+  "sources": [
+    {
+      "file": "scene-sources/efp_backpack_pickup.ogg",
+      "sha256": "13eab8ca14de8f75fd3bdffdb3b9d218779e8e4b9accbd6125e55135eafb5792",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_backpack_pickup.ogg"
+    },
+    {
+      "file": "scene-sources/efp_can_pickup.ogg",
+      "sha256": "281365984edb073169673caf21e3477a92a673bfc46bada2890c22c5fe0c4f86",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_can_pickup.ogg"
+    },
+    {
+      "file": "scene-sources/efp_glassbottle_pickup.ogg",
+      "sha256": "5af3a2c1d0ba5e1773d6997fa2c2477997c8d913c52d73c2e1fdb1e9c0c3b2ba",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_glassbottle_pickup.ogg"
+    },
+    {
+      "file": "scene-sources/efp_key_pickup.ogg",
+      "sha256": "9d3f95b90398615cd4992ce6db483d9007e8ad9cd0b429649e883aec3ea4d66c",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_key_pickup.ogg"
+    },
+    {
+      "file": "scene-sources/efp_snack_pickup.ogg",
+      "sha256": "dfac1c019d75c5e4f9ce4ab3d621926cebc3edc215d805e8bc8c2f11712aa4c4",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_snack_pickup.ogg"
+    },
+    {
+      "file": "scene-sources/inv_close.ogg",
+      "sha256": "2b09da00d592dda9f6bb3ae7fc27abb125b4b7d2aab47d75e950c0d0873ad674",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/inv_close.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_ammo_1.ogg",
+      "sha256": "822275c7d760d4b5062014811f72345a9a2a220f6aaf90c35fcd1993ecccd6aa",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_ammo_1.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_ammo_2.ogg",
+      "sha256": "0cca783a7b0a589dc3130cf2b43d1566ea30cdae90de3de4a9e747636ca37a06",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_ammo_2.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_attachelectronic.ogg",
+      "sha256": "0f3a5b46efc9fad4e7a1d81634caa88cc442f6ac73fcdc4c1da34db89346e3ee",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_attachelectronic.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_bag_1.ogg",
+      "sha256": "89f379a879294b6fbc2657762a58aeec4f766b775c1b762a8fba017e0a4925fd",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_bag_1.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_bag_2.ogg",
+      "sha256": "b374f6869d59e07c6c3dac4d7d3ef16dba26cde2011f5346307e0444dd27f098",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_bag_2.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_book_1.ogg",
+      "sha256": "fe9b038e687199fd1975eb6be9d89f35d8de1e5affc97ba5da26dc5e37620fd5",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_book_1.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_book_2.ogg",
+      "sha256": "f299c76a935a982bc5c7cb141508801ff882aebcd90d1f0deb316c9c5e7813e5",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_book_2.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_bottle_1.ogg",
+      "sha256": "a5dad7a7d9f44cfc2e25054d1f3d8943f91f8bff62f9512c9c0ab3bbc6db34af",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_bottle_1.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_can_1.ogg",
+      "sha256": "3be9a3e21f2b11a6a38ee4e76be4405c1c9f6d7ba1c759cb84b1658b2aeb56bc",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_can_1.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_candybox.ogg",
+      "sha256": "6fc6ca0bdde926f44796b533adb2a9922c00a77f2a69a8e688532e5d66212ffc",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_candybox.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_containerm.ogg",
+      "sha256": "1db2de339f02aec9d64ad25633ebb705b06cdbabd2b40eea9e35ab299605f375",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_containerm.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_containerw.ogg",
+      "sha256": "9f734717b3585dd899235d1492075b9020efb091bab32fa2d900a306e9a6cd49",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_containerw.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_heavybag_1.ogg",
+      "sha256": "6077533be5a2a50cbaa36956be3f25b0cceb7608e3d3094545012eafa31fb9f5",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_heavybag_1.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_heavybag_2.ogg",
+      "sha256": "e9ce4ce4ae9652ccdf3ca3e76e95510a1e13b3dc036877b81a5781279d9cb535",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_heavybag_2.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_metaltools.ogg",
+      "sha256": "a29ca5f2c44f2e12f4b6710cf343bfe336bf6b53ae73321716399b7f4dd81819",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_metaltools.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_smallbattery.ogg",
+      "sha256": "6d6b9c3b10fd405846bff6d1a43d67980989820f5a7a65de086bb7c8f3acd898",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_smallbattery.ogg"
+    },
+    {
+      "file": "scene-sources/inv_items_toolkit.ogg",
+      "sha256": "d81b2fe6983323bd4dc9347549c3e68f9b6e2a74270ba4fa00d9e0e59b701c2e",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_toolkit.ogg"
+    },
+    {
+      "file": "scene-sources/inv_open.ogg",
+      "sha256": "bf79ce6554506968762dcdec947e48a829a1aeed8fbc5aa490a2e461d90d1973",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/inv_open.ogg"
+    },
+    {
+      "file": "scene-sources/inv_ruck.ogg",
+      "sha256": "ee5a0f7bc7a23dd97cee6635c95e7347f134123ae8da36d3bba95b4f9113ba37",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/inv_ruck.ogg"
+    }
+  ],
+  "credit": "Audio Expansion, Aphrodite_child et al.; private project, see _dev/assets-source/README.md.",
+  "note": "Derived from the accepted v2 material scenes. Native pitch; timing edits, mono downmix and level matching only."
+}

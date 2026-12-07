@@ -42,14 +42,14 @@ public final class MedicalClientSetup {
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             if (!net.minecraftforge.fml.ModList.get().isLoaded("playeranimator")) {
-                LOGGER.info("Project Y medical: playeranimator absent, using vanilla use animations");
+                LOGGER.info("RaidPack medical: playeranimator absent, using vanilla use animations");
                 return;
             }
             try {
                 Class.forName(ANIMATOR_CLASS).getMethod("register").invoke(null);
-                LOGGER.info("Project Y medical: playerAnimator third-person pose enabled");
+                LOGGER.info("RaidPack medical: playerAnimator third-person pose enabled");
             } catch (ReflectiveOperationException exception) {
-                LOGGER.warn("Project Y medical: unable to enable playerAnimator pose", exception);
+                LOGGER.warn("RaidPack medical: unable to enable playerAnimator pose", exception);
             }
         });
     }

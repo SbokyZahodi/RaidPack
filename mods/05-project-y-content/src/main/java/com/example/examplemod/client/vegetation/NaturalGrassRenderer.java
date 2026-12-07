@@ -1,11 +1,15 @@
 package com.example.examplemod.client.vegetation;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.anomalies.AnomalyGround;
+import com.example.examplemod.anomalies.AnomalyInstance;
+import com.example.examplemod.client.AnomalyClientStore;
 import com.example.examplemod.content.GrassConfig;
 import com.example.examplemod.client.vegetation.GrassMeshCursor.Site;
 import com.example.examplemod.compat.framedblocks.FramedGrassCompat;
 import com.example.examplemod.compat.oculus.OculusGrassCompat;
 import com.example.examplemod.compat.oculus.HysteriaGrassPipeline;
+import com.example.examplemod.region.ZoneRegion;
 import com.mojang.logging.LogUtils;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexBuffer;
@@ -46,6 +50,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Cached blade meshes, animated on the GPU rather than rebuilding terrain on every wind tick. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
@@ -56,6 +61,9 @@ public final class NaturalGrassRenderer {
     private static volatile Map<TileKey, GrassVerticalRange> coverage = Map.of();
     private static volatile ClientLevel renderedLevel;
     private static volatile boolean resetRequested;
+    private static volatile Set<ZoneRegion> anomalyFootprints = Set.of();
+    private static List<AnomalyInstance> anomalySnapshot = List.of();
+    private static ClientLevel anomalyLevel;
     private static GrassRenderView renderView;
     private static ClientLevel viewLevel;
     private static boolean renderFailed;
@@ -79,6 +87,11 @@ public final class NaturalGrassRenderer {
     /** Resumable tile for the synchronous fallback (background building disabled). */
     private static GrassTileWorker.Job pendingJob;
     private static final Map<TileKey, Long> cooldown = new HashMap<>();
+    private static final java.nio.ByteBuffer savedColorMask = org.lwjgl.BufferUtils.createByteBuffer(4);
+    private static final int[] savedViewport = new int[4];
+    private static final int[] savedScissorBox = new int[4];
+    private static final int[] savedTextures = new int[4];
+    private static final float[] savedClearColor = new float[4];
 
     private NaturalGrassRenderer() { }
 
@@ -95,9 +108,77 @@ public final class NaturalGrassRenderer {
         return range != null && range.covers(pos.getY());
     }
 
+    static boolean hidesPlant(BlockPos pos, BlockState state) {
+        Set<ZoneRegion> footprints = anomalyFootprints;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (footprints.isEmpty() || level == null) return false;
+        int rootY = pos.getY();
+        if (state.is(Blocks.TALL_GRASS) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
+            rootY--;
+        }
+        return GrassAnomalyMask.hides(footprints, level, pos, rootY);
+    }
+
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && Minecraft.getInstance().level == null && !TILES.isEmpty()) reset(null);
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        refreshAnomalyFootprints(mc);
+        if (mc.level == null && !TILES.isEmpty()) reset(null);
+    }
+
+    private static void refreshAnomalyFootprints(Minecraft mc) {
+        List<AnomalyInstance> snapshot = AnomalyClientStore.getInstances();
+        ClientLevel level = mc.level;
+        if (anomalyLevel == level && anomalySnapshot == snapshot) return;
+        boolean sameLevel = anomalyLevel == level;
+        anomalyLevel = level;
+        anomalySnapshot = snapshot;
+        Set<ZoneRegion> previous = anomalyFootprints;
+        Set<ZoneRegion> next = level == null ? Set.of()
+                : GrassAnomalyMask.footprints(snapshot, level.dimension().location().toString());
+        anomalyFootprints = next;
+        if (level == null || sameLevel && previous.equals(next)) return;
+
+        Set<ZoneRegion> changed = new HashSet<>(next);
+        if (sameLevel) {
+            changed.removeAll(previous);
+            for (ZoneRegion field : previous) {
+                if (!next.contains(field)) changed.add(field);
+            }
+        }
+        if (changed.isEmpty()) return;
+        if (renderedLevel == level) {
+            Predicate<TileKey> affected = key -> {
+                for (ZoneRegion field : changed) {
+                    if (GrassAnomalyMask.overlaps(field, key.x * TILE_SIZE, key.z * TILE_SIZE, TILE_SIZE)) return true;
+                }
+                return false;
+            };
+            worker().cancel(affected);
+            if (pendingJob != null && pendingJob.cancelled) {
+                worker().finish(pendingJob);
+                pendingJob = null;
+            }
+            scheduledTick = Long.MIN_VALUE;
+            TILES.entrySet().removeIf(entry -> {
+                if (!affected.test(entry.getKey())) return false;
+                entry.getValue().close();
+                return true;
+            });
+            publishCoverage();
+        }
+        // Static models also need rebuilding in chunks outside the wind radius.
+        for (ZoneRegion field : changed) {
+            int min = Math.max(level.getMinSection(), (field.min().getY() - AnomalyGround.SEARCH) >> 4);
+            int max = Math.min(level.getMaxSection() - 1, (field.min().getY() + AnomalyGround.SEARCH + 2) >> 4);
+            for (int x = field.min().getX() >> 4; x <= (field.max().getX() >> 4); x++) {
+                for (int z = field.min().getZ() >> 4; z <= (field.max().getZ() >> 4); z++) {
+                    if (!level.hasChunk(x, z)) continue;
+                    for (int y = min; y <= max; y++) mc.levelRenderer.setSectionDirty(x, y, z);
+                }
+            }
+        }
     }
 
     @SubscribeEvent
@@ -119,6 +200,7 @@ public final class NaturalGrassRenderer {
             return;
         }
         if (mc.level == null || GrassShaders.wind == null || GrassShaders.light == null || renderView == null || viewLevel != mc.level) return;
+        refreshAnomalyFootprints(mc);
         Vec3 camera = event.getCamera().getPosition();
         double newDensity = GrassConfig.DENSITY.get();
         GrassVerticalRange newRange = GrassVerticalRange.select(camera.y, verticalRange);
@@ -144,7 +226,7 @@ public final class NaturalGrassRenderer {
             // An unavailable animated pass must leave the chunk plants visible.
             reset(mc.level);
             renderFailed = true;
-            LogUtils.getLogger().error("Project Y grass renderer failed; restoring static grass models", exception);
+            LogUtils.getLogger().error("RaidPack grass renderer failed; restoring static grass models", exception);
         }
     }
 
@@ -175,7 +257,7 @@ public final class NaturalGrassRenderer {
         // runs on builder threads; the render thread only validates and uploads.
         // The candidate rebuild hashes ~250 tiles per pass: only do it when the
         // camera tile moved or the slow refresh window opened.
-        if (scheduledX != cx || scheduledZ != cz || tick - scheduledTick >= 20) {
+        if (scheduledTick == Long.MIN_VALUE || scheduledX != cx || scheduledZ != cz || tick - scheduledTick >= 20) {
             schedule(mc, camera, tick, cx, cz);
             scheduledTick = tick;
         }
@@ -207,12 +289,15 @@ public final class NaturalGrassRenderer {
 
     private static void complete(Minecraft mc, Vec3 camera, GrassTileWorker.Done done, long tick) {
         TileKey key = done.key();
+        if (done.job.cancelled || done.kind == GrassTileWorker.Kind.CANCELLED) {
+            worker().release(done);
+            return;
+        }
         if (done.kind == GrassTileWorker.Kind.FAILED) {
             cooldown.put(key, tick + 40);
             worker().release(done);
             return;
         }
-        if (done.kind == GrassTileWorker.Kind.CANCELLED) { worker().release(done); return; }
         Tile previous = TILES.get(key);
         if (!desired.contains(key) || !mc.level.hasChunk(Math.floorDiv(key.x, 2), Math.floorDiv(key.z, 2))
                 || detail(key.distanceSquared(camera), previous) != done.job.lod) {
@@ -272,9 +357,12 @@ public final class NaturalGrassRenderer {
         double distance = key.distanceSquared(camera);
         GrassTileWorker.Job job = worker().acquire();
         if (job == null) job = new GrassTileWorker.Job();
+        int x = key.x * TILE_SIZE, z = key.z * TILE_SIZE;
+        List<ZoneRegion> footprints = anomalyFootprints.isEmpty() ? List.of() : anomalyFootprints.stream()
+                .filter(field -> GrassAnomalyMask.overlaps(field, x, z, TILE_SIZE)).toList();
         job.reset(mc.level, key, detail(distance, previous), verticalRange, density,
                 previous == null ? 0 : previous.fingerprint, previous == null ? -1 : previous.lod,
-                previous == null ? null : previous.range, GrassPalette.albedo(), GrassPalette.tintIndex() == 0);
+                previous == null ? null : previous.range, GrassPalette.albedo(), GrassPalette.tintIndex() == 0, footprints);
         return job;
     }
 
@@ -370,7 +458,7 @@ public final class NaturalGrassRenderer {
 
     static void scanColumn(ClientLevel level, LevelChunk chunk, BlockPos.MutableBlockPos pos, TileKey key,
                            GrassVerticalRange range, int sectionY, int column, List<Site> sites,
-                           int albedo, boolean tinted) {
+                           int albedo, boolean tinted, List<ZoneRegion> footprints) {
         int x0 = key.x * TILE_SIZE, z0 = key.z * TILE_SIZE;
         int y0 = Math.max(level.getMinBuildHeight(), range.minY());
         int y1 = Math.min(level.getMaxBuildHeight(), range.maxY());
@@ -384,12 +472,17 @@ public final class NaturalGrassRenderer {
                 if (state.getValue(BlockStateProperties.SNOWY)) continue;
                 BlockState above = level.getBlockState(pos.above());
                 if (!exposed(above)) continue;
+                if (GrassAnomalyMask.hides(footprints, level, pos, y + 1)) continue;
                 int kind = above.is(Blocks.TALL_GRASS) ? 2 : above.is(Blocks.GRASS) ? 1 : 0;
                 sites.add(site(albedo, tinted, level, x, y, z, kind, FLAT_GROUND));
             } else if (FRAMED_BLOCKS && FramedGrassCompat.candidate(state)) {
                 if (!state.getFluidState().isEmpty() || !exposed(level.getBlockState(pos.above()))) continue;
                 GrassSurface surface = FramedGrassCompat.surface(level, pos, state);
                 if (surface != null) {
+                    if (!footprints.isEmpty()) {
+                        float height = surface.height(0.5f, 0.5f);
+                        if (GrassAnomalyMask.hides(footprints, level, pos, y + (Float.isNaN(height) ? 0.5 : height))) continue;
+                    }
                     BlockState above = level.getBlockState(pos.above());
                     int kind = above.is(Blocks.TALL_GRASS) ? 2 : above.is(Blocks.GRASS) ? 1 : 0;
                     sites.add(site(albedo, tinted, level, x, y, z, kind, surface));
@@ -398,7 +491,8 @@ public final class NaturalGrassRenderer {
                 BlockState below = level.getBlockState(pos.below());
                 boolean framedSupport = FRAMED_BLOCKS && FramedGrassCompat.candidate(below)
                         && FramedGrassCompat.surface(level, pos.below(), below) != null;
-                if (y == y0 || !below.is(Blocks.GRASS_BLOCK) && !framedSupport) {
+                if ((y == y0 || !below.is(Blocks.GRASS_BLOCK) && !framedSupport)
+                        && !GrassAnomalyMask.hides(footprints, level, pos, y)) {
                     sites.add(site(albedo, tinted, level, x, y, z, state.is(Blocks.TALL_GRASS) ? 2 : 1, PLANT_GROUND));
                 }
             }
@@ -486,24 +580,25 @@ public final class NaturalGrassRenderer {
         boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE), blend = GL11.glIsEnabled(GL11.GL_BLEND);
         boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
         int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-        java.nio.ByteBuffer colorMask = org.lwjgl.BufferUtils.createByteBuffer(4);
+        java.nio.ByteBuffer colorMask = savedColorMask;
+        colorMask.clear();
         GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, colorMask);
         int srcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), dstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
         int srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
         int lightTexture = RenderSystem.getShaderTexture(2);
-        int[] viewport = new int[4]; GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        int[] viewport = savedViewport; GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
         float pointSize = GL11.glGetFloat(GL11.GL_POINT_SIZE);
         boolean stencil = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
         boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-        int[] scissorBox = new int[4]; GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox);
+        int[] scissorBox = savedScissorBox; GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox);
         int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int[] textures = new int[4];
+        int[] textures = savedTextures;
         for (int unit = 0; unit < textures.length; unit++) {
             GlStateManager._activeTexture(GL13.GL_TEXTURE0 + unit);
             textures[unit] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         }
         GlStateManager._activeTexture(activeTexture);
-        float[] clearColor = new float[4]; GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
+        float[] clearColor = savedClearColor; GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
         try {
             GL11.glPointSize(1);
             GL11.glDisable(GL11.GL_STENCIL_TEST);

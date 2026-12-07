@@ -31,7 +31,12 @@ public final class SmoothGuiTextures {
         event.registerReloadListener((ResourceManagerReloadListener) resources -> PREPARED.clear());
     }
 
-    static void draw(GuiGraphics graphics, ResourceLocation location, float opacity, Runnable draw) {
+    public static void draw(GuiGraphics graphics, ResourceLocation location, float opacity, Runnable draw) {
+        drawTinted(graphics, location, 1.0F, 1.0F, 1.0F, opacity, draw);
+    }
+
+    public static void drawTinted(GuiGraphics graphics, ResourceLocation location,
+                                  float r, float g, float b, float opacity, Runnable draw) {
         graphics.flush();
         AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
         int id = texture.getId();
@@ -57,7 +62,7 @@ public final class SmoothGuiTextures {
             texture.setFilter(true, true);
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            graphics.setColor(1, 1, 1, opacity);
+            graphics.setColor(r, g, b, opacity);
             draw.run();
         } finally {
             graphics.setColor(1, 1, 1, 1);

@@ -39,6 +39,25 @@ public final class DetectorHoldMotionTest {
         near(extreme.x(), bounded.x(), "Fast turns must not fling the detector off screen");
         near(extreme.pitch(), bounded.pitch(), "Pitch lag must be bounded");
 
+        var radarRest = DetectorHoldMotion.sample(100, 0, 0, 0, 0, 0, 0, true, true);
+        float minRadarY = radarRest.y(), maxRadarY = radarRest.y();
+        for (int step = 0; step < 100; step++) {
+            var walk = DetectorHoldMotion.sample(100, step * .2F, 1, 0, 0, 0, 0, true, true);
+            near(walk.x(), radarRest.x(), "The radar should not swing side to side while walking");
+            near(walk.roll(), radarRest.roll(), "The radar should keep a steady wrist angle while walking");
+            minRadarY = Math.min(minRadarY, walk.y());
+            maxRadarY = Math.max(maxRadarY, walk.y());
+        }
+        require(maxRadarY - minRadarY > .001F && maxRadarY - minRadarY < .0025F,
+                "The radar should retain a small vertical response to walking");
+
+        var sprintA = DetectorHoldMotion.sample(100, 2.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, true, true, 1.0F, 1.0F);
+        var sprintB = DetectorHoldMotion.sample(100, 6.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, true, true, 1.0F, 1.0F);
+        require(sprintA.y() > rest.y() - .03F && sprintB.y() > rest.y() - .03F,
+                "Running may not drop the detector low");
+        require(Math.abs(sprintA.roll() - sprintB.roll()) > 1.0F,
+                "Running should produce readable hand carry sway");
+
         for (boolean right : new boolean[]{false, true}) {
             for (boolean lowered : new boolean[]{false, true}) {
                 KeyframeAnimationPlayer animation = DetectorPlayerAnimator.createPlayer(right, lowered);

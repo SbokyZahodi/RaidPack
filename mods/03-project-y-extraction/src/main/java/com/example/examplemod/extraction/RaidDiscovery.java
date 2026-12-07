@@ -82,6 +82,7 @@ public final class RaidDiscovery {
                 long dz = (long) pos.getZ() - entry.getZ();
                 if (dx * dx + dz * dz < (long) MIN_DISTANCE * MIN_DISTANCE
                         || RaidStashState.reserved(state, pos.asLong())
+                        || com.example.examplemod.ai.events.RaidEventDirector.isHotZoneStash(level, pos)
                         || storage.isPlayerPlaced(pos)
                         || storage.hasHistory(pos) || !RaidCrateLoot.isRaidLootPos(level, pos)) continue;
                 boolean protectedArea = ZoneRegionStore.get(level).all().stream().anyMatch(region ->
@@ -213,8 +214,8 @@ public final class RaidDiscovery {
         RaidIntelData.markRead(stack);
         sync(player);
         if (!alreadyKnown) {
-            ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.MAP,
-                    "Наводка отмечена на карте. Схрон — где-то в квадрате.");
+            ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.STASH,
+                    "Получена наводка на тайник.");
         }
     }
 
@@ -234,10 +235,9 @@ public final class RaidDiscovery {
             if (storage.hasHistory(pos) || destroyed || storage.isEmptyAt(pos)) {
                 cache.putBoolean("Found", true);
                 changed = true;
-                if (cache.getBoolean("Revealed")) {
-                    ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.STASH, destroyed
-                            ? "Схрон пропал. Метка снята."
-                            : "Схрон вычищен. Метка снята.");
+                if (cache.getBoolean("Revealed") && destroyed) {
+                    ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.STASH,
+                            "Схрон пропал. Метка снята.");
                 }
             }
         }

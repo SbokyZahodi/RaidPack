@@ -1,6 +1,7 @@
 package com.example.examplemod.trade;
 
 import com.example.examplemod.armor.ArmorProfile;
+import com.example.examplemod.decor.CrateCapacity;
 import com.example.examplemod.content.LegacyArmorBalance;
 import com.example.examplemod.content.LegacyArmorDefinition;
 import com.example.examplemod.pda.RatingProgression.Rank;
@@ -17,10 +18,29 @@ public final class TradeEconomyTest {
 
     public static void main(String[] args) {
         List<ProjectYTradeCatalog.Offer> offers = ProjectYTradeCatalog.all();
-        var synthetic = ProjectYTradeCatalog.byId("ration_synthetic");
-        require(synthetic != null && synthetic.price() == 3_000 && synthetic.count() == 1
-                        && synthetic.itemId().equals("examplemod:synthetic") && synthetic.isUnlocked(0),
-                "Synthetic must sell one bottle for 3,000 roubles from novice rank");
+        var storage = offers.stream().filter(offer -> offer.capacity() > 0).toList();
+        require(storage.size() == 22, "all sold storage is classified");
+        for (var offer : storage)
+            require(offer.price() == CrateCapacity.price(offer.capacity()),
+                    "storage price follows capacity: " + offer.id());
+        require(ProjectYTradeCatalog.byId("furniture_sfz_mutouxiangzi").capacity() == 18, "small crate");
+        require(ProjectYTradeCatalog.byId("furniture_sfz_lengdongcang").capacity() == 72, "large freezer");
+        require(ProjectYTradeCatalog.byId("furniture_sfz_dengzi").capacity() == 0
+                && ProjectYTradeCatalog.byId("furniture_sfz_huojia").price() == 2500, "other furniture unchanged");
+        int[] tiers = {18, 24, 30, 36, 42, 48, 54, 60, 66, 72};
+        require(CrateCapacity.price(18) == 1500 && CrateCapacity.price(72) == 12000,
+                "storage price endpoints");
+        for (int i = 1; i < tiers.length; i++)
+            require(CrateCapacity.price(tiers[i]) > CrateCapacity.price(tiers[i - 1]),
+                    "storage prices grow strictly with capacity");
+        require(CrateCapacity.configured("zcraft_decorations:sfz_cangkuxiangzi") == 30
+                && CrateCapacity.configured("other:sfz_cangkuxiangzi") == 0,
+                "configured default capacity is distinct from an unknown ID");
+        var foods = offers.stream().filter(offer -> offer.sub() == ProjectYTradeCatalog.Sub.FOOD).toList();
+        require(foods.size() == 4 && foods.stream().map(ProjectYTradeCatalog.Offer::itemId)
+                        .collect(java.util.stream.Collectors.toSet()).equals(Set.of(
+                                "minecraft:bread", "minecraft:cooked_beef", "minecraft:golden_carrot", "examplemod:energy_drink")),
+                "Trader sells exactly the four Project Y foods");
         var detector = ProjectYTradeCatalog.byId("detector_otklik");
         require(detector != null && detector.price() == 15_000, "Otklik must cost 15,000 roubles");
         require(detector.count() == 1 && detector.itemId().equals("examplemod:detector_otklik"),

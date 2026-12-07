@@ -10,32 +10,51 @@ import java.util.List;
 
 /** Cached portion of the neutral skin arm beyond a suit's cuff, with original skin UVs. */
 public final class ArmorSkinHand {
+    private static final ArmorSkinHand EMPTY = new ArmorSkinHand(List.of());
     private final List<Vertex> vertices;
 
     private ArmorSkinHand(List<Vertex> vertices) {
         this.vertices = List.copyOf(vertices);
     }
 
-    public static ArmorSkinHand bake(ModelPart arm, float cuffY) {
+    public static ArmorSkinHand bake(ModelPart arm, ArmorSleeveCuff cuff) {
+        if (cuff == null) return EMPTY;
         Collector collector = new Collector();
         arm.render(new PoseStack(), collector, 0, OverlayTexture.NO_OVERLAY);
-        if (cuffY <= 0.0F) return new ArmorSkinHand(collector.vertices);
+        if (cuff == ArmorSleeveCuff.BARE_ARM) return new ArmorSkinHand(collector.vertices);
+        if (collector.vertices.isEmpty()) return EMPTY;
+
+        float minX = Float.POSITIVE_INFINITY, minZ = Float.POSITIVE_INFINITY;
+        float maxX = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
+        for (Vertex vertex : collector.vertices) {
+            minX = Math.min(minX, vertex.x);
+            maxX = Math.max(maxX, vertex.x);
+            minZ = Math.min(minZ, vertex.z);
+            maxZ = Math.max(maxZ, vertex.z);
+        }
+        float centerX = (minX + maxX) * .5F;
+        float centerZ = (minZ + maxZ) * .5F;
+        float scaleX = Math.min(1, 2 * cuff.halfWidth() / (maxX - minX));
+        float scaleZ = Math.min(1, 2 * cuff.halfDepth() / (maxZ - minZ));
+        float cuffY = cuff.skinStartY();
         List<Vertex> hand = new ArrayList<>();
-        // A neutral vanilla arm consists of axis-aligned quads. Trim their upper
-        // edges, interpolating UVs rather than compressing the whole arm texture.
+        // Center the exposed hand on the sleeve opening and fit within it.
+        // Crop the upper edges of the skin quads, interpolating the existing UVs.
         for (int i = 0; i < collector.vertices.size(); i += 4) {
             List<Vertex> quad = collector.vertices.subList(i, i + 4);
             float maxY = quad.stream().map(Vertex::y).max(Float::compare).orElse(0.0F);
             if (maxY <= cuffY) continue;
             for (Vertex vertex : quad) {
+                float x = cuff.centerX() + (vertex.x - centerX) * scaleX;
+                float z = cuff.centerZ() + (vertex.z - centerZ) * scaleZ;
                 if (vertex.y >= cuffY) {
-                    hand.add(vertex);
+                    hand.add(new Vertex(x, vertex.y, z, vertex.u, vertex.v, vertex.nx, vertex.ny, vertex.nz));
                     continue;
                 }
                 Vertex end = quad.stream().filter(v -> v.y == maxY
                         && v.x == vertex.x && v.z == vertex.z).findFirst().orElseThrow();
                 float t = (cuffY - vertex.y) / (end.y - vertex.y);
-                hand.add(new Vertex(vertex.x, cuffY, vertex.z,
+                hand.add(new Vertex(x, cuffY, z,
                         vertex.u + (end.u - vertex.u) * t,
                         vertex.v + (end.v - vertex.v) * t,
                         vertex.nx, vertex.ny, vertex.nz));

@@ -4,27 +4,21 @@ import com.example.examplemod.infection.InfectionTier;
 import java.util.Random;
 
 /**
- * Framework-free blowout tuning: phase schedule, the radiation pressure of the
- * strike and calm-interval rolls. Deliberately free of Minecraft types so it is
- * covered by plain {@code main()}-style tests without starting the game.
+ * Framework-free blowout tuning: phase schedule, radiation and calm-interval
+ * rolls. Deliberately free of Minecraft types so it is covered by plain
+ * {@code main()}-style tests without starting the game.
  */
 public final class BlowoutBalance {
-    /**
-     * Radiation units pushed into an unsheltered body on every tick of the
-     * strike. There is no instant hit and no ramp: the warning is the time to
-     * hide, and on open ground the dose climbs by this much every tick until
-     * the infection system's thresholds do the rest. Applying it per tick
-     * keeps the HUD climbing smoothly and stops the dose on the same tick the
-     * player reaches a roof.
-     */
-    public static final int RADIATION_PER_TICK = 2;
+    /** Unprotected dose in the second half of the warning, in units per second. */
+    public static final int WARNING_RADIATION_PER_SECOND = 2;
+    public static final int PEAK_RADIATION_PER_SECOND = 100;
+    public static final int MAX_WARNING_SECONDS = 90;
 
     /**
      * Tier of the emission cloud. No suit reaches the 100% protection level
      * that would neutralize it, so radiation always builds on open ground and a
-     * sealed suit only cuts the dose to a fraction. The infection system keeps
-     * clearing about five units a second on its own, so an unprotected body
-     * crosses the damage threshold after about six seconds outside.
+     * sealed suit only cuts the dose to a fraction. Passive clearance resumes
+     * in shelter.
      */
     public static final InfectionTier RADIATION_TIER = InfectionTier.TIER_4;
     /** Shelter is re-checked on this cadence (also the sync cadence). */
@@ -41,6 +35,26 @@ public final class BlowoutBalance {
     public static final int SCHEMA_VERSION = 3;
 
     private BlowoutBalance() {
+    }
+
+    public static long warningDuration(long requestedTicks) {
+        return Math.max(20L, Math.min(requestedTicks, MAX_WARNING_SECONDS * 20L));
+    }
+
+    /** Also enforces the peak deadline for warnings stored by older versions. */
+    public static long warningRemaining(long remainingTicks, long storedWarningTicks) {
+        return remainingTicks - (storedWarningTicks - warningDuration(storedWarningTicks));
+    }
+
+    public static int radiationPerSecond(BlowoutPhase phase, long remainingTicks, long warningTicks) {
+        if (remainingTicks <= 0L) {
+            return 0;
+        }
+        return switch (phase) {
+            case WARNING -> remainingTicks <= warningTicks / 2L ? WARNING_RADIATION_PER_SECOND : 0;
+            case STRIKE, FADING -> PEAK_RADIATION_PER_SECOND;
+            default -> 0;
+        };
     }
 
     /**

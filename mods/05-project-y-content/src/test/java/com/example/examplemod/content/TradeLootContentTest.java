@@ -1,5 +1,6 @@
 package com.example.examplemod.content;
 
+import com.example.examplemod.content.TradeLootContent.LootCategory;
 import com.example.examplemod.simulation.api.Faction;
 import net.minecraft.world.item.Rarity;
 
@@ -28,6 +29,36 @@ public final class TradeLootContentTest {
                     "weighted tickets must reach every item exactly: " + definition.id());
         }
         check(definitions.stream().allMatch(value -> value.price() > 0), "all prices must be positive");
+        check(definitions.stream().allMatch(value -> !value.categories().isEmpty()),
+                "every loot item must belong to at least one contract category");
+        for (LootCategory category : LootCategory.values()) {
+            var pool = TradeLootContent.definitionsInCategory(category);
+            check(pool.size() >= 4, "category contract has too few items: " + category.id());
+            check(pool.stream().allMatch(value -> value.categories().contains(category)),
+                    "category pool leaked a foreign item: " + category.id());
+            check(TradeLootContent.itemIdsInCategory(category).equals(pool.stream()
+                            .map(value -> "examplemod:" + value.id())
+                            .collect(java.util.stream.Collectors.toSet())),
+                    "category hand-in ids must match its pool: " + category.id());
+        }
+        check(TradeLootContent.categoriesOf("field_compass").contains(LootCategory.TECH),
+                "compass belongs to radio-technical parts");
+        check(TradeLootContent.categoriesOf("field_binoculars").contains(LootCategory.TECH),
+                "binoculars belong to radio-technical parts");
+        check(TradeLootContent.categoriesOf("water_purification_tablets").contains(LootCategory.SURVIVAL),
+                "purification tablets belong to survival supplies");
+        check(TradeLootContent.categoriesOf("solid_fuel").contains(LootCategory.SURVIVAL),
+                "solid fuel belongs to survival supplies");
+        check(TradeLootContent.categoriesOf("army_canteen").contains(LootCategory.SURVIVAL),
+                "canteen belongs to survival supplies");
+        check(TradeLootContent.categoriesOf("technical_blueprints").contains(LootCategory.DOCUMENTS),
+                "blueprints belong to documents");
+        check(TradeLootContent.categoriesOf("object_y_folder").contains(LootCategory.DOCUMENTS),
+                "Object Y folder belongs to documents");
+        check(TradeLootContent.categoriesOf("armor_parts").contains(LootCategory.GEAR),
+                "armor parts belong to gear");
+        check(TradeLootContent.categoriesOf("gold_chain").contains(LootCategory.VALUABLES),
+                "gold chain belongs to valuables");
         // Logical loot groups: every grouped id must exist and stay within its rarity band.
         var byId = new java.util.HashMap<String, TradeLootContent.Definition>();
         for (var definition : definitions) {
@@ -105,7 +136,9 @@ public final class TradeLootContentTest {
         check(poolTicketResolves(TradeLootContent.valuableIds()), "valuable ticket resolves in pool");
         // Safe-crate artefact bonus includes old and imported rare/epic items.
         var rare = ArtefactContent.rareDefinitions();
-        check(rare.size() == 27, "expected 27 rare/epic artefacts, got " + rare.size());
+        check(rare.size() == 30, "expected 30 active rare/epic artefacts, got " + rare.size());
+        check(rare.stream().noneMatch(value -> value.id().equals("sc2019_11400") || value.id().equals("sc2019_11401")),
+                "Christmas ornaments are absent from safe loot");
         check(rare.stream().allMatch(value ->
                         value.rarity() == Rarity.RARE || value.rarity() == Rarity.EPIC),
                 "rare pool must hold RARE/EPIC only");
@@ -121,8 +154,8 @@ public final class TradeLootContentTest {
         }
         check(counts.size() == rare.size(), "all rare/epic artefacts must remain reachable in safes");
         check(counts.containsKey("sc2019_11008") && counts.containsKey("sc2019_11303"),
-                "imported epic artefacts are reachable in safes");
-        check(counts.get("vivert") > counts.get("night_star"), "cheaper rare must appear more often");
+                "imported rare/epic artefacts are reachable in safes");
+        check(counts.get("plenka") > counts.get("night_star"), "cheaper rare must appear more often");
         check(counts.get("night_star") > counts.get("kristal"), "epic must be rarer than expensive rare");
         check(counts.get("kristal") * 20 < total, "epic must occupy less than 5% of safe artefact rolls");
     }

@@ -24,7 +24,7 @@ public final class NpcScavengeGoal extends Goal {
         if (!calm() || npc.level().getGameTime() < nextSearch || !npc.getPersistentData().contains(NpcSupplies.KEY)) return false;
         nextSearch = npc.level().getGameTime() + 40;
         corpse = npc.level().getEntitiesOfClass(CorpseEntity.class, npc.getBoundingBox().inflate(24),
-                body -> body.isAlive() && !body.isEmpty() && NpcSupplies.canTake(npc, body)
+                body -> body.isAlive() && !body.hasReservedLoot() && !body.isEmpty() && NpcSupplies.canTake(npc, body)
                         && !CombatAwareness.isRestricted(body.blockPosition()) && npc.getSensing().hasLineOfSight(body))
                 .stream().min(Comparator.comparingDouble(npc::distanceToSqr)).orElse(null);
         return corpse != null;

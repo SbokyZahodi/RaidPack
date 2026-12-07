@@ -1,10 +1,14 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.ExampleMod;
+import com.mojang.blaze3d.systems.RenderSystem;
+import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.gui.ModListScreen;
 import org.lwjgl.glfw.GLFW;
 
@@ -12,6 +16,8 @@ import org.lwjgl.glfw.GLFW;
 public final class ProjectYTitleScreen extends Screen {
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
+    private static final ResourceLocation WORDMARK = new ResourceLocation(
+            ExampleMod.MODID, "textures/gui/raidpack_wordmark.png");
 
     private static final ButtonSpec[] BUTTONS = {
             new ButtonSpec("ВОЙТИ В ЗОНУ", 64, 206, 348, 66, ButtonAction.SINGLEPLAYER),
@@ -30,7 +36,7 @@ public final class ProjectYTitleScreen extends Screen {
     private boolean keyboardFocus;
 
     public ProjectYTitleScreen(Screen vanillaTitleScreen) {
-        super(Component.literal("Project Y"));
+        super(Component.literal("RaidPack"));
     }
 
     @Override
@@ -70,16 +76,14 @@ public final class ProjectYTitleScreen extends Screen {
     }
 
     private void drawHeader(GuiGraphics graphics) {
-        int titleSize = 40;
-        String project = "PROJECT";
-        String mark = "Y";
-        int titleGap = 16;
-
-        int titleLeft = 64;
-        int titleY = 98;
-        drawText(graphics, project, titleLeft, titleY, ProjectYMenuArt.TEXT, titleSize);
-        drawText(graphics, mark, titleLeft + textWidth(project, titleSize) + titleGap, titleY,
-                ProjectYMenuArt.AMBER, titleSize);
+        // Preserve the approved artwork's aspect ratio and transparent margins.
+        graphics.flush();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        graphics.blit(WORDMARK, 52, 74, 360, 120,
+                0, 0, 2172, 724, 2172, 724);
+        graphics.flush();
+        RenderSystem.disableBlend();
     }
 
     private void drawButtonPlate(int index, int hoveredIndex) {
@@ -90,7 +94,7 @@ public final class ProjectYTitleScreen extends Screen {
             ProjectYMenuArt.primaryButton(graphics, button.left(), button.top(),
                     button.right(), button.bottom(), hovered, focused, true);
         } else {
-            ProjectYMenuArt.secondaryButton(graphics, button.left(), button.top(),
+            ProjectYMenuArt.menuActionButton(graphics, button.left(), button.top(),
                     button.right(), button.bottom(), hovered, focused, true);
         }
     }
@@ -105,10 +109,19 @@ public final class ProjectYTitleScreen extends Screen {
                 : hovered ? ProjectYMenuArt.AMBER : ProjectYMenuArt.TEXT;
         int y = button.top() + (button.height() - size) / 2 - 1;
         drawText(graphics, button.label(), button.left() + 28, y, color, size);
-        // ВЫХОД is a way out, not a destination: it does not get the arrow.
-        if (!quit) {
-            drawText(graphics, "→", button.right() - 38, y, color, size);
-        }
+        // The primary action carries the Zone radiation emblem, the small quit plate a compact exit glyph.
+        int iconSize = quit ? 18 : primary ? 24 : 22;
+        int iconInset = quit ? 40 : primary ? 44 : 42;
+        PauseMenuGlyphs.Icon icon = switch (button.action()) {
+            case SINGLEPLAYER -> PauseMenuGlyphs.Icon.ZONE;
+            case MULTIPLAYER -> PauseMenuGlyphs.Icon.NETWORK;
+            case OPTIONS -> PauseMenuGlyphs.Icon.SETTINGS;
+            case MODS -> PauseMenuGlyphs.Icon.MODS;
+            case QUIT -> PauseMenuGlyphs.Icon.EXIT;
+        };
+        PauseMenuGlyphs.draw(new ExtendedGuiGraphics(graphics), icon,
+                button.right() - iconInset, button.top() + (button.height() - iconSize) / 2.0F,
+                iconSize, color);
     }
     private void activate(int index) {
         if (index < 0 || index >= BUTTONS.length) {
@@ -194,10 +207,6 @@ public final class ProjectYTitleScreen extends Screen {
         graphics.pose().scale(scale, scale, 1.0F);
         graphics.drawString(font, Component.literal(text), Math.round(x / scale), Math.round(y / scale), color, false);
         graphics.pose().popPose();
-    }
-
-    private int textWidth(String text, int size) {
-        return Math.round(font.width(text) * (size / 9.0F));
     }
 
     private record ButtonSpec(String label, int left, int top, int width, int height, ButtonAction action) {

@@ -17,7 +17,7 @@ import org.objectweb.asm.tree.analysis.Analyzer;
 import org.objectweb.asm.tree.analysis.BasicVerifier;
 import org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory;
 
-/** Vanilla sleep must be quiet: no advancement toasts, no respawn-point chat.
+/** Advancement and recipe toasts and the sleep respawn-point message are muted.
  * Uses real SRG Minecraft bytecode; the game is never started. */
 public final class SilentSleepCoremodTest implements Opcodes {
     private static final String RESPAWN_DESC =
@@ -83,8 +83,17 @@ public final class SilentSleepCoremodTest implements Opcodes {
             new Analyzer<>(new BasicVerifier()).analyze(advancements.name, updateMethod);
             script.invokeFunction("silenceAdvancementToasts", advancements);
             require(updateMethod.instructions.size() == before - 8, "Toast removal must be idempotent");
+
+            ClassNode recipes = classFrom(minecraft, "net/minecraft/client/gui/components/toasts/RecipeToast");
+            MethodNode addOrUpdate = recipes.methods.stream()
+                    .filter(m -> (m.access & ACC_STATIC) != 0 && toastCalls(m) == 1)
+                    .findFirst().orElseThrow();
+            script.invokeFunction("silenceRecipeToasts", recipes);
+            require(addOrUpdate.instructions.size() == 1 && addOrUpdate.instructions.getFirst().getOpcode() == RETURN,
+                    "Recipe toasts must be neither queued nor refreshed");
+            new Analyzer<>(new BasicVerifier()).analyze(recipes.name, addOrUpdate);
         }
-        System.out.println("Silent sleep passed: no advancement toasts, sleep respawn message muted, "
+        System.out.println("Silent sleep passed: no advancement or recipe toasts, sleep respawn message muted, "
                 + "progress tracking intact, verifier and idempotence over real SRG bytecode; no game started.");
     }
 

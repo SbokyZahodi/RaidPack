@@ -30,7 +30,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Server-authoritative melee creature; source animations are client presentation only.
+ * Server-authoritative melee creature with attack timing shared by AI and rendering.
  *
  * <p>Combat navigation belongs to {@link MutantCombatGoal}; the raid adapter
  * owns movement only outside combat. Framed ramps are walked on their surface:
@@ -45,11 +45,13 @@ public final class MutantEntity extends Monster {
             SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_RUNNING =
             SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BOOLEAN);
-    public int attackAnimationTick = -100;
+    private static final EntityDataAccessor<Byte> DATA_ATTACK =
+            SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Long> DATA_ATTACK_START =
+            SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.LONG);
+    private Vec3 attackAdvance = Vec3.ZERO;
     /** Ticks until the snork may lunge again. */
     private int lungeCooldown;
-    /** Ticks until the pseudogiant may slam again. */
-    private int slamCooldown;
     /** Ticks until the bloodsucker may vanish again. */
     private int vanishCooldown;
     /** Ticks the bloodsucker has been invisible in the current stalk. */
@@ -127,7 +129,6 @@ public final class MutantEntity extends Monster {
             speedInitialized = true;
         }
         if (lungeCooldown > 0) lungeCooldown--;
-        if (slamCooldown > 0) slamCooldown--;
         if (vanishCooldown > 0) vanishCooldown--;
         if (howlCooldown > 0) howlCooldown--;
         if (packAlertCooldown > 0) packAlertCooldown--;
@@ -145,9 +146,8 @@ public final class MutantEntity extends Monster {
             setRunning(false);
         }
         switch (MutantContent.kind(getType()).id()) {
-            case "snork", "chimera", "cat" -> tickLunge();
-            case "krovosos" -> tickVanish();
-            case "pseudogigant" -> tickSlam();
+            case "snork", "chimera", "cat" -> { if (!isAttacking()) tickLunge(); }
+            case "krovosos" -> { if (!isAttacking()) tickVanish(); }
             case "dog", "pseudodog" -> tickHowl();
             default -> { }
         }
@@ -197,10 +197,7 @@ public final class MutantEntity extends Monster {
         }
     }
     /** Pseudogiant: a shockwave slam that hurls every creature around the epicentre. */
-    private void tickSlam() {
-        LivingEntity target = getTarget();
-        if (target == null || slamCooldown > 0 || distanceTo(target) > 7) return;
-        slamCooldown = 160;
+    void performSlam() {
         double damage = getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.5;
         for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class,
                 getBoundingBox().inflate(6), entity -> entity != this && entity.isAlive())) {
@@ -350,6 +347,26 @@ public final class MutantEntity extends Monster {
     public boolean isRunning() { return entityData.get(DATA_RUNNING); }
     void setRunning(boolean running) { entityData.set(DATA_RUNNING, running); }
 
+    boolean isAttacking() { return entityData.get(DATA_ATTACK) != 0; }
+    public MutantAttack activeAttack() {
+        return switch (entityData.get(DATA_ATTACK)) {
+            case 1 -> MutantAttack.MELEE;
+            case 2 -> MutantAttack.SLAM;
+            default -> null;
+        };
+    }
+    public long attackAge() { return Math.max(0, level().getGameTime() - entityData.get(DATA_ATTACK_START)); }
+    void startAttack(MutantAttack attack, long now) {
+        if (isInvisible()) unVanish(100);
+        entityData.set(DATA_ATTACK_START, now);
+        entityData.set(DATA_ATTACK, (byte) (attack == MutantAttack.MELEE ? 1 : 2));
+    }
+    void setAttackAdvance(Vec3 advance) { attackAdvance = advance; }
+    void finishAttack() {
+        attackAdvance = Vec3.ZERO;
+        entityData.set(DATA_ATTACK, (byte) 0);
+    }
+
     @Override public void tick() {
         double beforeX = getX(), beforeZ = getZ();
         super.tick();
@@ -406,10 +423,13 @@ public final class MutantEntity extends Monster {
             return;
         }
         if (inertiaAir) inertiaAir = false;
-        Vec3 wish = wishPlanar(input, friction, slip);
+        boolean attacking = isAttacking();
+        Vec3 wish = attacking ? attackAdvance : wishPlanar(input, friction, slip);
         MutantLocomotion.Gait gait = MutantLocomotion.gait(MutantContent.kind(getType()).id());
         double[] steered = new double[2];
-        MutantLocomotion.steerPlanar(inertiaX, inertiaZ, wish.x, wish.z, gait.accelerate(), gait.brake(), steered);
+        float accelerate = attacking ? MutantCombatRules.ATTACK_ACCELERATION : gait.accelerate();
+        float brake = attacking ? MutantCombatRules.ATTACK_BRAKING : gait.brake();
+        MutantLocomotion.steerPlanar(inertiaX, inertiaZ, wish.x, wish.z, accelerate, brake, steered);
         inertiaX = steered[0];
         inertiaZ = steered[1];
         if (wish.lengthSqr() < 1.0E-8 && inertiaX * inertiaX + inertiaZ * inertiaZ < 1.0E-5) {
@@ -534,12 +554,6 @@ public final class MutantEntity extends Monster {
         float from = prevGaitBlend / (float) GAIT_BLEND_TICKS;
         return Mth.lerp(partial, from, to);
     }
-    @Override public boolean doHurtTarget(Entity target) {
-        level().broadcastEntityEvent(this, (byte) 4);
-        playSound(MutantContent.sound(getType(), "attack"), 1, 1);
-        if (isInvisible()) unVanish(100); // Striking ends the stalk.
-        return super.doHurtTarget(target);
-    }
     @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
         boolean hurt = super.hurt(source, amount);
         if (hurt && isInvisible()) unVanish(100); // Pain breaks the veil.
@@ -561,14 +575,12 @@ public final class MutantEntity extends Monster {
     @Override protected net.minecraft.sounds.SoundEvent getDeathSound() {
         return MutantContent.sound(getType(), "death");
     }
-    @Override public void handleEntityEvent(byte event) {
-        if (event == 4) attackAnimationTick = tickCount;
-        else super.handleEntityEvent(event);
-    }
     @Override protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(DATA_CORPSE, false);
         entityData.define(DATA_RUNNING, false);
+        entityData.define(DATA_ATTACK, (byte) 0);
+        entityData.define(DATA_ATTACK_START, 0L);
     }
     /** True once {@code CorpseSpawnEvents} replaced this body with a ragdoll. */
     public boolean hasCorpse() { return entityData.get(DATA_CORPSE); }

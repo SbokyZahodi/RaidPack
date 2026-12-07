@@ -20,7 +20,9 @@ stripped (shading comes from the exported vertex normals anyway).
 
 Multi-material handling: each ``newmtl`` in the source ``.mcmtl`` keeps its
 own ``diffuse map``, diffuse tint and opacity (except gloss/specular alpha).
-Transparent textures use the translucent render type. Materials whose diffuse
+Transparent textures use the translucent render type. Faded glow layers retain
+their authored tint intensity, and duplicate triangles with the same winding
+are removed before baking. Materials whose diffuse
 basename is ``dist*`` (``dist``, ``dist2`` ...) are refraction shells in the
 source engine. They are excluded because a translucent substitute obscures the
 core in Minecraft; bounds are recalculated from the remaining geometry.
@@ -168,11 +170,14 @@ def parse_mcmtl(mcmtl: Path) -> dict[str, dict]:
 
         alpha = flag("alpha transparency") and not (flag("alpha as gloss") or flag("alpha as specular"))
         factor = re.search(r"(?m)^\s*alpha factor\s+([0-9eE.+-]+)", body)
+        opacity = min(1.0, max(0.0, float(factor.group(1)))) if alpha and factor else 1.0
+        glow = re.search(r"(?m)^\s*burn factor\s+([0-9eE.+-]+)", body)
         materials[name] = {"diffuse_map": diffuse_map, "normal_map": normal_map,
                            "specular_map": specular_map if flag("colourful specular") else None,
                            "distortion": re.search(r"(?m)^\s*shader\s+hook\s+distortion\s*$", body) is not None,
                            "diffuse_color": color,
-                           "opacity": min(1.0, max(0.0, float(factor.group(1)))) if alpha and factor else 1.0,
+                           "opacity": opacity,
+                           "preserve_intensity": opacity < 1.0 and glow is not None and float(glow.group(1)) > 0,
                            "alpha": alpha, "glass_shell": False}
     return materials
 
@@ -247,7 +252,7 @@ def bake_obj(src: Path, dst: Path, keep_materials: set[str] | None = None) -> di
     raw_faces: list[tuple[str | None, list[str]]] = []
     vt_list: list[tuple[float, float]] = []
     materials_in_order: list[str] = []
-    stats = {"verts": 0, "faces_in": 0, "tris_out": 0, "ngons_fixed": 0, "no_uv": 0}
+    stats = {"verts": 0, "faces_in": 0, "tris_out": 0, "duplicates": 0, "ngons_fixed": 0, "no_uv": 0}
     other_prefixes: dict[str, int] = {}
     cur_mat: str | None = None
 
@@ -295,8 +300,10 @@ def bake_obj(src: Path, dst: Path, keep_materials: set[str] | None = None) -> di
     kept_mats = [m for m in materials_in_order if keep_materials is None or m in (keep_materials or set())]
     dropped_mats = [m for m in materials_in_order if keep_materials is not None and m not in (keep_materials or set())]
 
-    # Triangulate kept faces.
+    # Keep one copy of each identical oriented triangle. Opposite winding
+    # is intentional for some glow cards rendered with back-face culling.
     tri_faces: list[tuple[str | None, list[str]]] = []
+    seen_triangles: set[tuple[str | None, tuple[str, ...]]] = set()
     for mat, corners in raw_faces:
         if not kept(mat):
             continue
@@ -308,6 +315,11 @@ def bake_obj(src: Path, dst: Path, keep_materials: set[str] | None = None) -> di
         if len(corners) != 3:
             stats["ngons_fixed"] += 1
         for tri in tris:
+            key = (mat, min(tuple(tri[i:] + tri[:i]) for i in range(3)))
+            if key in seen_triangles:
+                stats["duplicates"] += 1
+                continue
+            seen_triangles.add(key)
             tri_faces.append((mat, tri))
             stats["tris_out"] += 1
 
@@ -413,15 +425,18 @@ def write_mtl(dst: Path, materials: list[str], map_kd: str = "#diffuse") -> None
     dst.write_text("\n".join(lines), encoding="utf-8")
 
 
-def write_mtl_multi(dst: Path, entries: list[tuple[str, str | None, tuple[float, float, float] | None]]) -> None:
+def write_mtl_multi(
+    dst: Path,
+    entries: list[tuple[str, str | None, tuple[float, float, float] | None, bool]],
+) -> None:
     """Write MTL with per-material map_Kd and/or flat Kd colour.
 
-    entries: (material, map_Kd RL or None, (r,g,b) diffuse colour or None).
+    entries: (material, map_Kd RL or None, diffuse colour or None, preserve intensity).
     Colours are clamped to [0, 1]; a missing texture falls back to the colour
     (default white) so colour-only materials still render.
     """
     lines: list[str] = []
-    for mat, map_kd, color in entries:
+    for mat, map_kd, color, preserve_intensity in entries:
         lines.append(f"newmtl {mat}")
         if map_kd:
             lines.append(f"map_Kd {map_kd}")
@@ -432,7 +447,9 @@ def write_mtl_multi(dst: Path, entries: list[tuple[str, str | None, tuple[float,
             # Source lighting/reflections compensate diffuse intensity; Forge
             # does not. Transfer chromaticity only for textured materials,
             # otherwise e.g. gnilec's (0.1, 0.1, 0.1) dims its texture tenfold.
-            if map_kd:
+            # Faded effects already have a source brightness and opacity.
+            # Normalizing their tint makes a soft grey glow pure white.
+            if map_kd and not preserve_intensity:
                 peak = max(color)
                 color = tuple(c / peak for c in color)
             r, g, b = (min(1.0, max(0.0, float(c))) for c in color)
@@ -614,7 +631,7 @@ def write_item_json_multi(dst: Path, arte_id: str, texture_rls: list[str], trans
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--reference", default=r"C:\Users\sboky\Downloads\stalcraft_pre (1)")
+    ap.add_argument("--reference", default=str(Path.home() / "Downloads/stalcraft_pre (1)"))
     ap.add_argument("--ids", default=",".join(sorted(ARTEFACTS)))
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--models", type=Path, help="Source models/artefacts directory")
@@ -745,7 +762,7 @@ def main() -> int:
             stats = bake_obj(objs[0], RES / f"models/item/artefacts/{arte_id}.obj",
                              keep_materials=set(kept))
             tiles = stats["texture_tiles"]
-            mtl_entries: list[tuple[str, str | None, tuple[float, float, float] | None]] = []
+            mtl_entries: list[tuple[str, str | None, tuple[float, float, float] | None, bool]] = []
             texture_rls: list[str] = []
             for m in kept:
                 ol = ol_by_material.get(m)
@@ -774,7 +791,7 @@ def main() -> int:
                     else:
                         w, h, mode = write_flat_png(png, color)
                     texture_rls.append(rl)
-                    mtl_entries.append((m, rl, None))
+                    mtl_entries.append((m, rl, None, False))
                     print(f"  color-only material {m}: Kd={color} -> {png.name} "
                           f"tex={w}x{h} {mode}", flush=True)
                     continue
@@ -789,7 +806,7 @@ def main() -> int:
                 w, h, mode = dds_to_png(dds, png, tiles, info["alpha"], info["opacity"],
                                         normal_src=normal_dds, specular_src=specular_dds,
                                         derive_opaque_alpha=ol.name.lower() not in ('sh_lava1.ol', 'sh_lava2.ol'))
-                mtl_entries.append((m, rl, color))
+                mtl_entries.append((m, rl, color, info["preserve_intensity"]))
                 print(f"  {m}: {ol.name} -> {png.name} tex={w}x{h} {mode}"
                       f"{' lit' if normal_dds else ''}", flush=True)
             # Deterministic JSON order follows kept-material order.
@@ -798,7 +815,8 @@ def main() -> int:
                                   translucent=any(mat_info[m]["alpha"] for m in kept))
             print(
                 f"  verts={stats['verts']} tris={stats['tris_out']} "
-                f"(ngons fixed={stats['ngons_fixed']}, faces w/o uv={stats['no_uv']}) "
+                f"(duplicates removed={stats['duplicates']}, ngons fixed={stats['ngons_fixed']}, "
+                f"faces w/o uv={stats['no_uv']}) "
                 f"materials={stats['materials']} dropped={stats.get('dropped_materials')} "
                 f"bounds={stats['bounds_in']} "
                 f"scale={stats['scale']} tiles={tiles}",

@@ -40,8 +40,8 @@ test('reads gzip and raw Minecraft SavedData, including Cyrillic IDs and negativ
 test('resolves aliases and Java legacy hash without treating migrating zones as static fields', () => {
   assert.equal(resolveAnomaly('anomaly_zharka', 'a')[0], 'lighter');
   assert.equal(resolveAnomaly('anomaly', 'old_fire_field')[0], 'lighter');
-  assert.equal(resolveAnomaly('anomaly', 'abc')[0], 'carousel'); // Java hashCode("abc") = 96354.
-  assert.equal(resolveAnomaly('anomaly', 'zzzzzz')[0], 'electra'); // Negative Java hashCode.
+  assert.equal(resolveAnomaly('anomaly', 'abc')[0], 'blackhole'); // Java hashCode("abc") = 96354.
+  assert.equal(resolveAnomaly('anomaly', 'zzzzzz')[0], 'trampoline'); // Negative Java hashCode.
   assert.equal(resolveAnomaly('anomaly_zone_electra_dense', 'a'), undefined);
 });
 

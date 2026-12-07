@@ -45,8 +45,7 @@ public final class HideoutReservationRenderer {
             poses.translate(-camera.x, -camera.y, -camera.z);
             var lines = BUFFERS.getBuffer(RenderType.lines());
             for (var area : areas) {
-                boolean upstairs = area.id().equals("laboratory");
-                if (upstairs != (mc.player.getY() >= 74.25)) continue;
+                if (mc.player.getY() >= 74.25) continue;
                 for (BlockPos cell : area.cells()) {
                     if (cell.distToCenterSqr(camera) > 32 * 32) continue;
                     LevelRenderer.renderLineBox(poses, lines, new AABB(cell).deflate(.006), 1F, .08F, .06F, .8F);

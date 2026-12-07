@@ -32,6 +32,8 @@ public final class NpcLootTable {
     private static final double MEDS_MEDKIT = 0.65D;
 
     private static final double PDA_CHANCE = 0.025D;
+    /** Flat one-percent chance for any corpse, independent of rank and faction. */
+    private static final double VAULT_KEY_CHANCE = 0.01D;
 
     private static final int MILITARY_AMMO_MIN = 24;
     private static final int MILITARY_AMMO_MAX = 48;
@@ -55,17 +57,22 @@ public final class NpcLootTable {
         if (level.random.nextDouble() < budget.chance(professional ? MILITARY_MEDS_CHANCE : MEDS_CHANCE)) {
             place(container, rollMeds(level, professional ? MILITARY_MEDS_MEDKIT : MEDS_MEDKIT));
         }
-        if (level.random.nextDouble() < budget.chance(PDA_CHANCE)) {
+        double pdaMultiplier = com.example.examplemod.world.ActiveRaidState.current().pdaDropMultiplier(professional);
+        if (level.random.nextDouble() < Math.min(1.0D, budget.chance(PDA_CHANCE) * pdaMultiplier)) {
             // Cache identity is assigned when the existing supplies become lootable.
             place(container, new ItemStack(ExampleMod.LOOT_PDA.get()));
         }
-        placeJunk(container, faction, level, rank);
+        if (level.random.nextDouble() < VAULT_KEY_CHANCE) {
+            place(container, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()));
+        }
+        placeJunk(container, faction, level, rank, professional);
     }
 
     /** Replaces the former independent junk rolls with one total-value plan. */
     private static void placeJunk(net.minecraft.world.Container container, Faction faction, ServerLevel level,
-                                  SquadRank rank) {
-        NpcTradeLoot.Roll loot = NpcTradeLoot.roll(rank, faction, level.random::nextInt);
+                                  SquadRank rank, boolean professional) {
+        double rareOffset = com.example.examplemod.world.ActiveRaidState.current().rareTrophyBonus(professional);
+        NpcTradeLoot.Roll loot = NpcTradeLoot.roll(rank, faction, level.random::nextInt, rareOffset);
         for (TradeLootContent.Definition item : loot.base()) {
             place(container, TradeLootContent.stackFor(item));
         }
@@ -107,6 +114,12 @@ public final class NpcLootTable {
     }
 
     private static ItemStack rollMeds(ServerLevel level, double medkitChance) {
+        if (level.random.nextDouble() < 0.15D) {
+            int pick = level.random.nextInt(100);
+            if (pick < 45) return new ItemStack(MedicalContent.ANTIRAD_TABLETS.get());
+            if (pick < 75) return new ItemStack(MedicalContent.BIO_SORBENT_TABLETS.get());
+            return new ItemStack(MedicalContent.PSI_BLOCKER_TABLETS.get());
+        }
         if (level.random.nextDouble() < medkitChance) {
             return new ItemStack(MedicalContent.MEDKIT.get());
         }

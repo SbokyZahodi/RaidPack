@@ -26,7 +26,7 @@ public final class SlopeMovement {
     private static final double EXTRA_STEP_HEIGHT = 0.4D;
     private static final AttributeModifier STEP_HEIGHT_MODIFIER = new AttributeModifier(
             STEP_HEIGHT_MODIFIER_ID,
-            "Project Y slope climbing",
+            "RaidPack slope climbing",
             EXTRA_STEP_HEIGHT,
             AttributeModifier.Operation.ADDITION);
 

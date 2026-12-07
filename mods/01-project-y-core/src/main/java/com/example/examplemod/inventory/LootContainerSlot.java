@@ -1,19 +1,33 @@
 package com.example.examplemod.inventory;
 
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Shared admission check for cursor placement, swaps, drag and shift-click. */
 public final class LootContainerSlot extends Slot {
     private final int lootSlot;
+    private final Consumer<ItemStack> onTaken;
 
     public LootContainerSlot(Container container, int slot) {
+        this(container, slot, stack -> {});
+    }
+
+    LootContainerSlot(Container container, int slot, Consumer<ItemStack> onTaken) {
         super(container, slot, 0, 0);
         lootSlot = slot;
+        this.onTaken = onTaken;
+    }
+
+    @Override
+    public void onTake(Player player, ItemStack stack) {
+        super.onTake(player, stack);
+        if (!player.level().isClientSide && !stack.isEmpty()) onTaken.accept(stack);
     }
 
     @Override

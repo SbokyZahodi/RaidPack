@@ -38,8 +38,8 @@ public final class PdaMovementInput {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void updateMovement(MovementInputUpdateEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!(mc.screen instanceof ProjectYPdaScreen) || mc.player == null
-                || event.getEntity() != mc.player) return;
+        if (!(mc.screen instanceof ProjectYPdaScreen || mc.screen instanceof QuickRadialScreen)
+                || mc.player == null || event.getEntity() != mc.player) return;
         Input input = event.getInput();
         boolean active = mc.isWindowActive() && mc.getOverlay() == null
                 && !mc.isPaused() && mc.player.isAlive() && !mc.player.isSpectator();

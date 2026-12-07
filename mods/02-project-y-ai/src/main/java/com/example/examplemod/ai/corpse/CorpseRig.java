@@ -23,6 +23,9 @@ public final class CorpseRig {
     private static final float MAX_DROP = 3.0F;
     /** A raised trunk may rest on limbs only after falling at least 60 degrees. */
     private static final float MAX_UNSUPPORTED_NPC_UP = .5F;
+    /** Begin releasing the limbs after the torso tilts about 35 degrees. */
+    private static final float LIMB_RELEASE_UP = .82F;
+    private static final int LIMB_RELEASE_TICKS = 5;
     public record Box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
         public boolean contains(Vector3f p) {
             return p.x > minX && p.x < maxX && p.y > minY && p.y < maxY && p.z > minZ && p.z < maxZ;
@@ -72,6 +75,7 @@ public final class CorpseRig {
     private int quietTicks;
     private int massRest;
     private int groundRest, torsoRest;
+    private int releaseTick;
     private float speedAverage;
     private boolean asleep;
 
@@ -88,8 +92,8 @@ public final class CorpseRig {
     /**
      * Humanoids may also carry a collapse drive: the fraction of a second in
      * which the body still has tone, reacts to the hit and tries to keep
-     * support. Once the drive reports inactivity the corpse is a plain ragdoll
-     * again, so the solver never depends on it.
+     * support. The drive can also bias the swing of loose limbs during the
+     * fall. After those impulses, the corpse is a plain ragdoll again.
      */
     public CorpseRig(CorpseSkeleton skeleton, float scale, float yaw, Vector3f velocity,
                      NpcCorpseMotion npcMotion, CorpseDrive drive) {
@@ -121,8 +125,7 @@ public final class CorpseRig {
             if (root < 0) root = i;
             Body body = bodies[i] = new Body(skeleton.bones[i], scale);
             body.velocity.set(fling);
-            // A drive replaces the canned per-bone spin with a choreographed hit
-            // reaction; keeping both would double the impulse on the same frames.
+            // The drive supplies its own impulses on the way down.
             if (npcMotion == null) body.omega.set(fling.z, 0, -fling.x).mul(.25F);
             else if (drive == null) body.omega.set(npcMotion.angularVelocity(i));
             stance.identity();
@@ -178,6 +181,7 @@ public final class CorpseRig {
             body.wallNormal.zero();
         }
         applyDrive();
+        releaseLimbs();
         for (int step = 0; step < SUBSTEPS; step++) {
             for (Body body : bodies) {
                 if (body == null) continue;
@@ -397,6 +401,26 @@ public final class CorpseRig {
             drive.steer(i, steer);
             if (steer.lengthSquared() > MAX_STEER * MAX_STEER) steer.normalize(MAX_STEER);
             body.omega.add(steer.rotate(body.rotation));
+            cap(body.omega, 12);
+        }
+    }
+
+    private void releaseLimbs() {
+        if (drive == null || releaseTick >= LIMB_RELEASE_TICKS) return;
+        if (torsoRest > 0) {
+            releaseTick = LIMB_RELEASE_TICKS;
+            return;
+        }
+        Body torso = bodies[rootBody];
+        if (releaseTick == 0 && n.set(rootUp).rotate(torso.rotation).y > LIMB_RELEASE_UP) return;
+        float strength = 1F - (float) releaseTick++ / LIMB_RELEASE_TICKS;
+        for (int i = rootBody + 1; i < bodies.length; i++) {
+            Body body = bodies[i];
+            // Contact already stopped this part of the body. Do not push it
+            // off the surface that caught it on the previous substep.
+            if (body == null || body.contact) continue;
+            drive.release(i, steer);
+            body.omega.fma(strength, steer.rotate(torso.rotation));
             cap(body.omega, 12);
         }
     }

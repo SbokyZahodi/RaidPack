@@ -16,10 +16,11 @@ with tempfile.TemporaryDirectory(prefix="artefact-check-") as tmp:
     obj = root / "source.obj"
     obj.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\n"
                    "vt -1.25 -0.25\nvt 2.25 1.25\nvt 1.000031 -0.000031\n"
-                   "usemtl Material\nf 1/1 2/2 3/3\n")
+                   "usemtl Material\nf 1/1 2/2 3/3\nf 2/2 3/3 1/1\nf 3/3 2/2 1/1\n")
     baked = root / "baked.obj"
     stats = baker.bake_obj(obj, baked)
     assert stats["texture_tiles"] == (5, 3)
+    assert stats["duplicates"] == 1 and stats["tris_out"] == 2, "keep the reverse-facing triangle"
     uvs = [tuple(map(float, line.split()[1:])) for line in baked.read_text().splitlines()
            if line.startswith("vt ")]
     assert all(0 <= value <= 1 for uv in uvs for value in uv)
@@ -59,13 +60,14 @@ with tempfile.TemporaryDirectory(prefix="artefact-check-") as tmp:
     assert width % 16 == 0 and height % 16 == 0, "sprites must retain block-atlas mip levels"
 
     material = root / "source.mcmtl"
-    material.write_text("newmtl glow\ndiffuse color 1 0.1 0\ndiffuse map glow.dds\n"
-                        "alpha transparency true\nalpha blending true\nalpha factor 0.4\n"
+    material.write_text("newmtl glow\ndiffuse color 0.3 0.3 0.3\ndiffuse map glow.dds\n"
+                        "alpha transparency true\nalpha blending true\nalpha factor 0.4\nburn factor 0.75\n"
                         "newmtl refraction\ndiffuse map crystal.dds\nshader hook distortion\n"
                         "newmtl gloss\nalpha transparency true\nalpha as gloss true\n"
                         "newmtl specular\nalpha transparency true\nalpha as specular true\n")
     info = baker.parse_mcmtl(material)
     assert info["glow"]["alpha"] and info["glow"]["opacity"] == 0.4
+    assert info["glow"]["preserve_intensity"] and not info["gloss"]["preserve_intensity"]
     assert info["refraction"]["distortion"] and not info["glow"]["distortion"]
     assert not info["gloss"]["alpha"] and not info["specular"]["alpha"]
     baker.dds_to_png(source, result, (2, 1), info["glow"]["alpha"], info["glow"]["opacity"])
@@ -102,11 +104,12 @@ with tempfile.TemporaryDirectory(prefix="artefact-check-") as tmp:
     assert "usemtl dist_body" not in clean.read_text(), "refraction shell must not obscure the core"
 
     mtl = root / "baked.mtl"
-    baker.write_mtl_multi(mtl, [("glow", "examplemod:models/artefacts/plamya", info["glow"]["diffuse_color"])])
-    assert "map_Kd examplemod:models/artefacts/plamya\nKd 1.000000 0.100000 0.000000" in mtl.read_text()
-    baker.write_mtl_multi(mtl, [("gnilec", "examplemod:models/artefacts/gnilec", (0.1, 0.1, 0.1)),
-                               ("tinted", "examplemod:models/artefacts/tinted", (0.0, 0.6, 0.3)),
-                               ("flat", None, (0.1, 0.1, 0.1))])
+    baker.write_mtl_multi(mtl, [("glow", "examplemod:models/artefacts/moonlight", info["glow"]["diffuse_color"],
+                                info["glow"]["preserve_intensity"])])
+    assert "map_Kd examplemod:models/artefacts/moonlight\nKd 0.300000 0.300000 0.300000" in mtl.read_text()
+    baker.write_mtl_multi(mtl, [("gnilec", "examplemod:models/artefacts/gnilec", (0.1, 0.1, 0.1), False),
+                               ("tinted", "examplemod:models/artefacts/tinted", (0.0, 0.6, 0.3), False),
+                               ("flat", None, (0.1, 0.1, 0.1), False)])
     assert "Kd 1.000000 1.000000 1.000000" in mtl.read_text()
     assert "Kd 0.000000 1.000000 0.500000" in mtl.read_text()
     assert "newmtl flat\nKd 0.100000 0.100000 0.100000" in mtl.read_text()

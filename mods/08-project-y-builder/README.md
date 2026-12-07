@@ -1,4 +1,4 @@
-# Project Y Builder
+# RaidPack Builder
 
 Модуль и домен: `08-project-y-builder`, серверное планирование и установка
 построек в выделении WorldEdit. По умолчанию работает через локальный OpenCode;

@@ -43,6 +43,13 @@ public final class FactionSystemTest {
 
         // Every quest type belongs to exactly one faction pool.
         for (ProjectYPdaCatalog.Type type : ProjectYPdaCatalog.Type.values()) {
+            if (ContractRules.isContract(type)) {
+                require(java.util.stream.IntStream.range(0, 4)
+                        .anyMatch(faction -> ContractRules.typesFor(faction).contains(ContractRules.category(type))
+                                || ContractRules.typesFor(faction, 2).contains(type)),
+                        "every contract has an issuing channel: " + type);
+                continue;
+            }
             int owners = 0;
             for (ProjectYPdaCatalog.Task task : ProjectYPdaCatalog.TASKS) {
                 if (task.type() == type) {
@@ -55,7 +62,7 @@ public final class FactionSystemTest {
         for (int index = 0; index < ProjectYPdaCatalog.FACTIONS.size(); index++) {
             totalTypes += ProjectYPdaCatalog.typesFor(index).size();
         }
-        expect(ProjectYPdaCatalog.Type.values().length, totalTypes,
+        expect(ProjectYPdaCatalog.TASKS.size(), totalTypes,
                 "faction pools cover all quest types without duplicates");
         expect(0, ProjectYPdaCatalog.typesFor(-1).size(), "unknown faction pool is empty");
         expect(0, ProjectYPdaCatalog.typesFor(4).size(), "out of range faction pool is empty");

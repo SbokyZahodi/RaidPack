@@ -268,7 +268,7 @@ public final class MedicalFirstPersonAnimator {
                 pose.mulPose(Axis.XP.rotationDegrees(palmRotation.x()));
                 float scale = .65F * sequence.tabletScale() * blend;
                 pose.scale(scale, scale, scale);
-                TabletVisual.render(pose, buffer, light);
+                TabletVisual.render(event.getItemStack(), pose, buffer, light);
                 pose.popPose();
             }
         }

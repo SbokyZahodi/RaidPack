@@ -106,7 +106,7 @@ public final class BlowoutDirector {
         if (data.phase() != BlowoutPhase.IDLE && frozenPhaseDeadline(data, now)) {
             // A phase carried over from a rewound world clock would hold its
             // phase-end game time unreachable, freezing the red sky forever.
-            ExampleMod.LOGGER.info("[Project Y] Blowout phase {} frozen at a rewound clock "
+            ExampleMod.LOGGER.info("[RaidPack] Blowout phase {} frozen at a rewound clock "
                     + "(end={}, now={}) — degrading to idle.",
                     data.phase().id(), data.phaseEndGameTime(), now);
             resetGap(overworld, data, now);
@@ -130,6 +130,11 @@ public final class BlowoutDirector {
             case WARNING -> tickWarning(overworld, data, now);
             case STRIKE -> tickStrike(overworld, data, now);
             case FADING -> tickFading(overworld, data, now);
+        }
+        int radiationRate = BlowoutBalance.radiationPerSecond(data.phase(), phaseRemaining(data, now),
+                BlowoutBalance.warningDuration(data.warningTicks()));
+        if (radiationRate > 0) {
+            applyRadiation(overworld, radiationRate);
         }
         tickFertile(overworld, data, now);
     }
@@ -181,7 +186,7 @@ public final class BlowoutDirector {
             // from a larger game-time clock; the stored deadline then sits so
             // far ahead that emissions would never fire again. Re-plan the
             // calendar from the current tick instead of waiting forever.
-            ExampleMod.LOGGER.info("[Project Y] Blowout timetable unreachable "
+            ExampleMod.LOGGER.info("[RaidPack] Blowout timetable unreachable "
                     + "(next={}, retick={}, now={}) — re-planning the calendar.",
                     data.nextBlowoutGameTime(), data.lastRetickGameTime(), now);
             resetGap(overworld, data, now);
@@ -230,8 +235,7 @@ public final class BlowoutDirector {
     }
 
     private static void tickWarning(ServerLevel overworld, BlowoutSavedData data, long now) {
-        long remaining = data.phaseEndGameTime() - now;
-        if (remaining <= 0L) {
+        if (phaseRemaining(data, now) <= 0L) {
             enterStrike(overworld, data, now);
             return;
         }
@@ -255,15 +259,11 @@ public final class BlowoutDirector {
             pressureParticles(overworld);
             broadcast(overworld, data, now);
         }
-        applyStrikeRadiation(overworld);
     }
 
     private static void tickFading(ServerLevel overworld, BlowoutSavedData data, long now) {
         if (now % 40L == 0L) {
             settlingDust(overworld);
-        }
-        if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
-            broadcast(overworld, data, now);
         }
         if (data.phaseEndGameTime() - now <= 0L) {
             data.enter(BlowoutPhase.IDLE, 0L, 0L, 0L);
@@ -271,6 +271,9 @@ public final class BlowoutDirector {
                     Config.blowoutIntervalMinSec, Config.blowoutIntervalMaxSec));
             // Without this the client never learns the blowout ended: it keeps
             // the last FADING snapshot, so the red sky tint never clears.
+            broadcast(overworld, data, now);
+        } else if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
+            refreshShelterCache(overworld);
             broadcast(overworld, data, now);
         }
     }
@@ -282,8 +285,8 @@ public final class BlowoutDirector {
         // A fresh emission wipes the previous cycle: no batch-collecting across blowouts.
         BlowoutAftermath.clearLeftovers(overworld);
         data.clearFertile();
-        data.enter(BlowoutPhase.WARNING, now + Math.max(20L, warningTicks),
-                Math.max(20L, warningTicks), Math.max(20L, strikeTicks));
+        long warningDuration = BlowoutBalance.warningDuration(warningTicks);
+        data.enter(BlowoutPhase.WARNING, now + warningDuration, warningDuration, Math.max(20L, strikeTicks));
         data.setAftermathRainUntil(0L);
         clearEmissionWeather(overworld, data.warningTicks() + data.strikeTicks());
         AnomalyManager.setBlowoutSurge(true);
@@ -308,6 +311,7 @@ public final class BlowoutDirector {
         AnomalyManager.setBlowoutResidue();
         CombatAwareness.setBlowoutHold(false);
         BlowoutAftermath.onStrikeEnd(overworld);
+        refreshShelterCache(overworld);
         broadcast(overworld, data, now);
     }
 
@@ -332,17 +336,8 @@ public final class BlowoutDirector {
         }
     }
 
-    /**
-     * Radiation dose for everyone on open ground, applied every strike tick.
-     * The emission does not hit: it contaminates, so the survivor reads the
-     * growing dose on the HUD and answers it with a roof, not with armour
-     * timing.
-     */
-    private static void applyStrikeRadiation(ServerLevel overworld) {
-        int dose = BlowoutBalance.RADIATION_PER_TICK;
-        if (dose <= 0) {
-            return;
-        }
+    /** Applies continuous radiation to players on open ground. */
+    private static void applyRadiation(ServerLevel overworld, int ratePerSecond) {
         for (ServerPlayer player : overworld.players()) {
             if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
                 continue;
@@ -357,7 +352,7 @@ public final class BlowoutDirector {
             if (sheltered) {
                 continue;
             }
-            PlayerInfections.add(player, InfectionType.RADIATION, dose,
+            PlayerInfections.addPerSecond(player, InfectionType.RADIATION, ratePerSecond,
                     BlowoutBalance.RADIATION_TIER);
         }
     }
@@ -435,17 +430,25 @@ public final class BlowoutDirector {
         BlowoutPhase phase = data.phase();
         long now = overworld.getGameTime();
         long total = switch (phase) {
-            case WARNING -> data.warningTicks();
+            case WARNING -> BlowoutBalance.warningDuration(data.warningTicks());
             case STRIKE -> data.strikeTicks();
             case FADING -> (long) Config.blowoutFadingSec * 20L;
             default -> 0L;
         };
-        long remaining = Math.max(0L, data.phaseEndGameTime() - now);
+        long remaining = phaseRemaining(data, now);
         return new SyncBlowoutPacket(phase.id(),
-                (int) BlowoutBalance.secondsLeft(now, data.phaseEndGameTime()),
+                (int) BlowoutBalance.secondsLeft(0L, remaining),
                 BlowoutBalance.intensity(phase, remaining, total),
                 BlowoutPresentation.progress(remaining, total),
                 sheltered);
+    }
+
+    private static long phaseRemaining(BlowoutSavedData data, long now) {
+        long remaining = data.phaseEndGameTime() - now;
+        if (data.phase() == BlowoutPhase.WARNING) {
+            remaining = BlowoutBalance.warningRemaining(remaining, data.warningTicks());
+        }
+        return Math.max(0L, remaining);
     }
 
     // -- command entry points --------------------------------------------------
@@ -495,7 +498,7 @@ public final class BlowoutDirector {
         BlowoutSavedData data = BlowoutSavedData.get(overworld);
         long now = overworld.getGameTime();
         long left = data.phase().active()
-                ? BlowoutBalance.secondsLeft(now, data.phaseEndGameTime())
+                ? BlowoutBalance.secondsLeft(0L, phaseRemaining(data, now))
                 : BlowoutBalance.secondsLeft(now, data.nextBlowoutGameTime());
         long fertileLeft = ArtefactDropTable.isFertile(now, data.fertileUntilGameTime())
                 ? BlowoutBalance.secondsLeft(now, data.fertileUntilGameTime())

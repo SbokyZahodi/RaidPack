@@ -11,14 +11,14 @@ public final class PdaScreenLayoutTest {
 
     public static void main(String[] args) {
         PdaScreenLayout widescreen = PdaScreenLayout.compute(1920.0F, 1080.0F);
-        requireClose(widescreen.scale(), 1.64F, "16:9 scale uses the configured fill");
+        requireClose(widescreen.scale(), 1.40F, "16:9 scale reserves space for the authored case");
         requireClose(widescreen.screenWidth(), 1920.0F * PdaScreenLayout.SCREEN_FILL,
                 "16:9 display width");
         requireClose(widescreen.screenHeight(), 1080.0F * PdaScreenLayout.SCREEN_FILL,
                 "16:9 display height");
-        requireClose(widescreen.originX(), 1920.0F * 0.09F, "16:9 side margin");
-        requireClose(widescreen.originY(), 1080.0F * 0.05F, "16:9 top margin");
-        requireClose(1080.0F - widescreen.screenBottom(), 1080.0F * 0.13F,
+        requireClose(widescreen.originX(), 1920.0F * 0.15F, "16:9 side margin");
+        requireClose(widescreen.originY(), 1080.0F * 0.13F, "16:9 top margin");
+        requireClose(1080.0F - widescreen.screenBottom(), 1080.0F * 0.17F,
                 "16:9 display leaves room for the hands");
         requireClose(widescreen.screenWidth() / widescreen.screenHeight(), 16.0F / 9.0F,
                 "display always keeps the design aspect");
@@ -35,7 +35,7 @@ public final class PdaScreenLayoutTest {
         PdaScreenLayout narrow = PdaScreenLayout.compute(1024.0F, 768.0F);
         requireClose(narrow.scale(), 1024.0F * PdaScreenLayout.SCREEN_FILL / 960.0F,
                 "4:3 is limited by width");
-        requireClose(narrow.originX(), 1024.0F * 0.09F, "4:3 side margin");
+        requireClose(narrow.originX(), 1024.0F * 0.15F, "4:3 side margin");
         require(narrow.originY() > 0.0F, "4:3 keeps the display inside the window");
         require(narrow.screenBottom() < 768.0F, "4:3 display bottom inside the window");
         requireClose(narrow.screenHeight() / narrow.screenWidth(), 9.0F / 16.0F,

@@ -1,0 +1,455 @@
+{
+  "medkit": {
+    "items": [
+      "examplemod:medkit",
+      "examplemod:army_medkit",
+      "examplemod:sci_medkit"
+    ],
+    "appearance": "Closed rigid AI-2 plastic cases, not the unused cloth medkit.png icon.",
+    "handling": "One plastic case contact; no pouch zipper, scissors or opening sequence.",
+    "textures": [
+      "examplemod:item/medkit_ai_icon",
+      "examplemod:item/army_medkit_ai_icon",
+      "examplemod:item/sci_medkit_ai_icon"
+    ]
+  },
+  "tablets": {
+    "items": [
+      "examplemod:caffeine_tablets",
+      "examplemod:antirad_tablets",
+      "examplemod:bio_sorbent_tablets",
+      "examplemod:psi_blocker_tablets"
+    ],
+    "appearance": "Flat foil blister with tablets; no loose pills in a bottle.",
+    "handling": "Brief sealed foil/package movement without pill dispensing."
+  },
+  "stim": {
+    "items": [
+      "examplemod:bystrin",
+      "examplemod:med_cocktail"
+    ],
+    "appearance": "Both authored models are rigid automatic injectors.",
+    "handling": "Grip of the injector body; no dose release, needle activation or injection."
+  },
+  "syringe": {
+    "items": [
+      "examplemod:empty_syringe"
+    ],
+    "appearance": "Thin empty syringe with a needle; not an automatic injector.",
+    "textures": [
+      "examplemod:item/trade_loot/empty_syringe"
+    ]
+  },
+  "energy_drink": {
+    "items": [
+      "examplemod:energy_drink"
+    ],
+    "appearance": "Aluminium drink can (active STALKER pack also replaces the referenced milk_bucket GUI texture with a can).",
+    "handling": "Can body contact only, no pull-tab opening."
+  },
+  "water_bottle": {
+    "items": [],
+    "semantic": "water_potion",
+    "appearance": "Vanilla glass potion bottle; active resource packs do not replace its item texture.",
+    "handling": "Glass bottle contact, not a plastic water bottle squeeze."
+  },
+  "glass_bottle": {
+    "items": [
+      "minecraft:glass_bottle",
+      "minecraft:potion",
+      "minecraft:splash_potion",
+      "minecraft:lingering_potion"
+    ],
+    "appearance": "Glass bottles.",
+    "handling": "Single glass body contact without opening or pouring."
+  },
+  "bread": {
+    "items": [
+      "minecraft:bread"
+    ]
+  },
+  "canned_food": {
+    "items": [
+      "minecraft:cooked_beef"
+    ]
+  },
+  "snack": {
+    "items": [
+      "minecraft:golden_carrot"
+    ]
+  },
+  "cigarettes": {
+    "items": [
+      "examplemod:cigarettes"
+    ],
+    "appearance": "Cardboard cigarette pack, not a loose tobacco pouch.",
+    "textures": [
+      "examplemod:item/trade_loot/cigarettes"
+    ]
+  },
+  "lighter": {
+    "items": [
+      "examplemod:lighter"
+    ],
+    "appearance": "Closed metal Zippo-style lighter, not a plastic disposable lighter.",
+    "handling": "Small solid metal contact without lid flipping, striking or flame.",
+    "textures": [
+      "examplemod:item/trade_loot/lighter"
+    ]
+  },
+  "tape": {
+    "items": [
+      "examplemod:electrical_tape"
+    ],
+    "appearance": "Roll of insulating tape.",
+    "handling": "Grip of the roll, not peeling or tearing tape.",
+    "textures": [
+      "examplemod:item/trade_loot/electrical_tape"
+    ]
+  },
+  "sewing": {
+    "items": [
+      "examplemod:sewing_kit"
+    ],
+    "appearance": "Fabric tool pouch with thread and scissors.",
+    "handling": "Pouch movement and light internal fittings, not a hard bit case.",
+    "textures": [
+      "examplemod:item/trade_loot/sewing_kit"
+    ]
+  },
+  "toolkit": {
+    "items": [
+      "examplemod:precision_screwdriver_set"
+    ],
+    "appearance": "Rigid black bit case with fitted metal bits and screwdriver handle.",
+    "handling": "Plastic case in the hand plus a small metal-bit contact; no scissors, cutting or tool operation.",
+    "textures": [
+      "examplemod:item/trade_loot/precision_screwdriver_set"
+    ]
+  },
+  "repairkit": {
+    "items": [
+      "examplemod:modification_kit"
+    ],
+    "semantic": "modification_kit",
+    "appearance": "Closed green hard case with a gear symbol and protective corners.",
+    "handling": "Hard case body and quiet fittings, not repair work or scissors.",
+    "textures": [
+      "examplemod:item/modification_kit"
+    ]
+  },
+  "battery": {
+    "items": [
+      "examplemod:battery_pack"
+    ]
+  },
+  "radio": {
+    "items": [
+      "examplemod:field_radio"
+    ]
+  },
+  "usb": {
+    "items": [
+      "examplemod:encrypted_flash_drive"
+    ]
+  },
+  "laptop": {
+    "items": [
+      "examplemod:dead_laptop"
+    ]
+  },
+  "electronics": {
+    "items": [
+      "examplemod:hard_drive"
+    ],
+    "appearance": "Compact metal hard drive body.",
+    "handling": "Original electronics pickup recordings restored at the user's request.",
+    "textures": [
+      "examplemod:item/trade_loot/hard_drive"
+    ]
+  },
+  "optics": {
+    "items": [
+      "examplemod:field_binoculars"
+    ],
+    "appearance": "Full binocular body with coated housings.",
+    "textures": [
+      "examplemod:item/trade_loot/field_binoculars"
+    ]
+  },
+  "nightvision": {
+    "items": [
+      "examplemod:prototype_night_optics",
+      "examplemod:makeshift_nvg"
+    ]
+  },
+  "filter": {
+    "items": [
+      "examplemod:gas_mask_filter"
+    ]
+  },
+  "gun_oil": {
+    "items": [
+      "examplemod:brass_door_handle"
+    ],
+    "appearance": "Flat metal oil tin with a narrow spout, despite the legacy ID.",
+    "handling": "Closed tin contact, not pouring or unscrewing.",
+    "textures": [
+      "examplemod:item/trade_loot/gun_oil"
+    ]
+  },
+  "keys": {
+    "items": [
+      "examplemod:tagged_keys"
+    ],
+    "appearance": "Several loose keys on a ring.",
+    "textures": [
+      "examplemod:item/trade_loot/tagged_keys"
+    ]
+  },
+  "jewelry": {
+    "items": [
+      "examplemod:gold_chain"
+    ],
+    "appearance": "Loose linked metal chain.",
+    "handling": "Small loose metal movement, not a gem or cardboard box.",
+    "textures": [
+      "examplemod:item/trade_loot/gold_chain"
+    ]
+  },
+  "documents": {
+    "items": [
+      "examplemod:technical_blueprints",
+      "examplemod:building_plan",
+      "examplemod:secret_file",
+      "minecraft:paper",
+      "minecraft:book",
+      "minecraft:writable_book",
+      "minecraft:written_book",
+      "minecraft:map",
+      "minecraft:filled_map"
+    ],
+    "appearance": "Paper sheets, rolls and document folders.",
+    "textures": [
+      "examplemod:item/trade_loot/technical_blueprints",
+      "examplemod:item/trade_loot/building_plan",
+      "examplemod:item/trade_loot/secret_file"
+    ]
+  },
+  "container": {
+    "items": [
+      "examplemod:rift_artefact_case",
+      "examplemod:unstable_artefact_case",
+      "examplemod:makeshift_artefact_container",
+      "examplemod:stalker_artefact_container",
+      "examplemod:masterwork_artefact_container"
+    ],
+    "appearance": "Protective hard artefact cases.",
+    "handling": "Closed case contact, without opening or artefact ringing."
+  },
+  "artefact": {
+    "items": [],
+    "prefixes": [
+      "examplemod:artefact_"
+    ]
+  },
+  "armor": {
+    "items": [
+      "examplemod:armor_parts"
+    ],
+    "semantic": "armor"
+  },
+  "helmet": {
+    "items": [],
+    "semantic": "helmet"
+  },
+  "weapon_pistol": {
+    "items": [],
+    "semantic": "pistol"
+  },
+  "weapon_rifle": {
+    "items": [],
+    "semantic": "rifle"
+  },
+  "weapon_shotgun": {
+    "items": [],
+    "semantic": "shotgun"
+  },
+  "weapon_dmr": {
+    "items": [],
+    "semantic": "sniper"
+  },
+  "ammo": {
+    "items": [],
+    "semantic": "ammo"
+  },
+  "attachment": {
+    "items": [
+      "tacz:attachment"
+    ]
+  },
+  "magazine": {
+    "items": [
+      "examplemod:empty_magazine_box"
+    ]
+  },
+  "parts": {
+    "items": [
+      "examplemod:spark_plug"
+    ],
+    "appearance": "One rigid metal/ceramic spark plug.",
+    "textures": [
+      "examplemod:item/trade_loot/spark_plug"
+    ]
+  },
+  "small_pack": {
+    "items": [
+      "examplemod:solid_fuel"
+    ],
+    "appearance": "Small cardboard fuel packet.",
+    "textures": [
+      "examplemod:item/trade_loot/solid_fuel"
+    ]
+  },
+  "tablet_sachet": {
+    "items": [
+      "examplemod:water_purification_tablets"
+    ],
+    "appearance": "Flat resealable packet, not a rigid pill bottle.",
+    "textures": [
+      "examplemod:item/trade_loot/water_purification_tablets"
+    ]
+  },
+  "canteen": {
+    "items": [
+      "examplemod:army_canteen"
+    ],
+    "appearance": "Canteen inside a fabric cover.",
+    "handling": "Covered body and fabric; no bare metal ringing or cap opening.",
+    "textures": [
+      "examplemod:item/trade_loot/army_canteen"
+    ]
+  },
+  "compass": {
+    "items": [
+      "examplemod:field_compass"
+    ],
+    "appearance": "Small round metal compass with a lid, not binoculars.",
+    "textures": [
+      "examplemod:item/trade_loot/field_compass"
+    ]
+  },
+  "optical_module": {
+    "items": [
+      "examplemod:optical_lens_set"
+    ],
+    "appearance": "Multi-lens optical unit with a frame.",
+    "textures": [
+      "examplemod:item/trade_loot/optical_lens_set"
+    ]
+  },
+  "dog_tag": {
+    "items": [
+      "examplemod:personal_dog_tag"
+    ],
+    "appearance": "One metal plate with a small chain; not a bunch of keys.",
+    "textures": [
+      "examplemod:item/trade_loot/personal_dog_tag"
+    ]
+  },
+  "ring_box": {
+    "items": [
+      "examplemod:wedding_ring_box"
+    ],
+    "appearance": "Small red padded velvet ring box.",
+    "handling": "Soft box handling, no loose gem/coin rattle.",
+    "textures": [
+      "examplemod:item/trade_loot/wedding_ring_box"
+    ]
+  },
+  "metal_case": {
+    "items": [
+      "examplemod:silver_cigarette_case"
+    ],
+    "appearance": "Flat closed metal cigarette case.",
+    "textures": [
+      "examplemod:item/trade_loot/silver_cigarette_case"
+    ]
+  },
+  "card_pass": {
+    "items": [
+      "examplemod:facility_pass"
+    ],
+    "appearance": "Laminated identification card, not a paper book.",
+    "textures": [
+      "examplemod:item/trade_loot/facility_pass"
+    ]
+  },
+  "leather_book": {
+    "items": [
+      "examplemod:object_y_folder"
+    ],
+    "appearance": "Thick closed bound notebook with a strap.",
+    "textures": [
+      "examplemod:item/trade_loot/object_y_folder"
+    ]
+  },
+  "flight_recorder": {
+    "items": [
+      "examplemod:flight_recorder_module"
+    ],
+    "appearance": "Heavy orange protected recorder body.",
+    "textures": [
+      "examplemod:item/trade_loot/flight_recorder_module"
+    ]
+  },
+  "dosimeter": {
+    "items": [
+      "examplemod:pocket_dosimeter"
+    ],
+    "appearance": "Small handheld plastic measuring instrument.",
+    "handling": "Body contact only, no button press or electronic beep.",
+    "textures": [
+      "examplemod:item/trade_loot/pocket_dosimeter"
+    ]
+  },
+  "watch": {
+    "items": [
+      "examplemod:wristwatch"
+    ],
+    "appearance": "Watch with a metal face and a leather strap.",
+    "handling": "Strap movement and a small body contact, no electronic switch or watch operation.",
+    "textures": [
+      "examplemod:item/trade_loot/wristwatch"
+    ]
+  },
+  "cassette": {
+    "items": [
+      "examplemod:audio_cassette"
+    ],
+    "appearance": "Light plastic audio cassette with two reels.",
+    "handling": "Plastic shell contact, no powered electronics or playback.",
+    "textures": [
+      "examplemod:item/trade_loot/audio_cassette"
+    ]
+  },
+  "sealed_can": {
+    "items": [
+      "examplemod:sealed_research_container"
+    ],
+    "appearance": "Small sealed research can with a screw cap and retaining ring.",
+    "textures": [
+      "examplemod:item/trade_loot/sealed_research_container"
+    ]
+  },
+  "wire": {
+    "items": [
+      "examplemod:copper_wire"
+    ],
+    "appearance": "A flexible coil of copper wire, not loose spare parts.",
+    "handling": "One subdued object contact without tool use or rattling several parts.",
+    "textures": [
+      "examplemod:item/trade_loot/copper_wire"
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 package com.example.examplemod.ai.boss;
 
 import com.example.examplemod.ai.SquadRank;
+import com.example.examplemod.ai.compat.tacznpcs.NpcFactions;
 import com.example.examplemod.compat.tacz.UniqueWeapons;
 import com.example.examplemod.network.SyncMapMarkersPacket;
 import com.example.examplemod.pda.RatingProgression.Rank;
@@ -21,8 +22,11 @@ public final class BossRulesTest {
         BossDefinition boss = BossCatalog.get("polkovnik").orElseThrow();
         check(boss.name().equals("Полковник"), "Colonel display name");
         check(boss.location().equals("agroprom"), "Colonel belongs to Agroprom");
-        check(Math.abs(boss.spawnChance() - 0.10D) < 1e-9D, "10% spawn chance");
+        check(Math.abs(boss.spawnChance() - 0.30D) < 1e-9D, "30% spawn chance");
         check(boss.faction() == Faction.MILITARY, "military faction");
+        check(boss.template().equals("project_y_master"), "boss catalog uses base template");
+        check(NpcFactions.template(boss.template(), boss.faction()).equals("project_y_master__military"),
+                "boss resolves to the configured military template");
         check(boss.rank() == SquadRank.MASTER, "boss aim/damage rank is Master");
         check(boss.boss().armor().equals("examplemod:legacy_armor_sc2019_25353"),
                 "boss wears SBA TANK");
@@ -57,10 +61,10 @@ public final class BossRulesTest {
                         .noneMatch(blueprint -> blueprint.bossOnly()),
                 "random rewards contain no boss-only blueprints");
 
-        check(BossSpawnRules.roll(List.of(boss), bound -> 999).isPresent(),
-                "ticket 999 hits the 10% band");
-        check(BossSpawnRules.roll(List.of(boss), bound -> 1_000).isEmpty(),
-                "ticket 1000 misses the 10% band");
+        check(BossSpawnRules.roll(List.of(boss), bound -> 2999).isPresent(),
+                "ticket 2999 hits the 30% band");
+        check(BossSpawnRules.roll(List.of(boss), bound -> 3_000).isEmpty(),
+                "ticket 3000 misses the 30% band");
         check(BossSpawnRules.chooseZone(boss, bound -> 0).id().equals("granit"),
                 "first zone selected deterministically");
         check(BossSpawnRules.chooseZone(boss, bound -> 1).id().equals("nii"),

@@ -24,11 +24,12 @@ public final class RaidEventSavedData extends SavedData {
         return tag;
     }
     public long nextAllowed(RaidEventRules.Channel channel) {
-        return channel == RaidEventRules.Channel.COMBAT ? combatNextAllowed : nextAllowed;
+        return channel == RaidEventRules.Channel.COMBAT ? combatNextAllowed
+                : channel == RaidEventRules.Channel.CONTACT ? nextAllowed : 0;
     }
     public void started(RaidEventRules.Channel channel, long now) {
         if (channel == RaidEventRules.Channel.COMBAT) combatNextAllowed = now + RaidEventRules.COMBAT_MIN;
-        else nextAllowed = now + RaidEventRules.COOLDOWN;
+        else if (channel == RaidEventRules.Channel.CONTACT) nextAllowed = now + RaidEventRules.COOLDOWN;
         setDirty();
     }
     public void completed(RaidEventRules.Channel channel, long nextCheck) {

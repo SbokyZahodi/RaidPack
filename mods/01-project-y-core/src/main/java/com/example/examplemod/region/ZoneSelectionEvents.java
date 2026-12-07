@@ -101,7 +101,7 @@ public final class ZoneSelectionEvents {
             }
             return;
         }
-        player.sendSystemMessage(Component.literal("[Project Y] " + first));
+        player.sendSystemMessage(Component.literal("[RaidPack] " + first));
         if (complete) {
             player.sendSystemMessage(Component.literal(
                     "Выделение готово. Используйте /projecty zones create <id> <type>"));

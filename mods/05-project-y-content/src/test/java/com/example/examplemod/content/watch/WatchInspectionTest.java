@@ -31,6 +31,7 @@ public final class WatchInspectionTest {
 
     public static void main(String[] args) {
         npcRenderScope();
+        watchEffects();
         wristAttachment();
         raisedArmIsCameraAnchored();
         firstPersonModelPolicy();
@@ -67,14 +68,42 @@ public final class WatchInspectionTest {
         require(java.util.Arrays.equals(WatchDisplay.segments(true, Integer.MAX_VALUE),
                 WatchDisplay.segments(true, 99 * 60 + 59)), "Four digit display must clamp oversized durations");
         watchVitals();
-        System.out.println("Watch inspection: final animated wrist attachment, camera-anchored raised arm, compact case, phase ownership, reversals, render independence, cleanup, MM:SS, vitals strips passed; no game started.");
+        System.out.println("Watch inspection: final animated wrist attachment, camera-anchored raised arm, compact case, phase ownership, reversals, render independence, cleanup, MM:SS, vitals strips, effect placement and overflow pages passed; no game started.");
     }
 
-    /**
-     * The corner vitals panel is gone, so the strips on the watch face are the only
-     * health and hunger readout: their ratios, clamps and the critical threshold must
-     * stay honest without a running game.
-     */
+    /** No effect may overlap the food strip or become unreachable on overflow pages. */
+    private static void watchEffects() {
+        for (int slot = 0; slot < WatchEffectLayout.CAPACITY; slot++) {
+            float left = WatchEffectLayout.left(slot);
+            float right = left - WatchEffectLayout.CELL_WIDTH;
+            float top = WatchEffectLayout.top(slot);
+            require(left <= .135F && right >= -.135F, "Effects cross the watch glass edge");
+            require(top <= -.063F, "Effects overlap the food strip or its icon");
+            require(top - WatchEffectLayout.ICON_SIZE > WatchEffectLayout.DISPLAY_BOTTOM,
+                    "Effects cross the bottom watch edge");
+            require(WatchEffectLayout.TEXT_SCALE * 9 < WatchEffectLayout.ROW_HEIGHT,
+                    "Effect countdowns overlap the next row");
+        }
+        for (int count = 0; count <= 64; count++) {
+            int pages = WatchEffectLayout.pages(count);
+            boolean[] seen = new boolean[count];
+            for (int page = 0; page < pages; page++) {
+                int first = WatchEffectLayout.first(count, (long) page * WatchEffectLayout.PAGE_TICKS);
+                require(count == 0 || first < count, "An overflow page is empty");
+                for (int index = first; index < Math.min(first + WatchEffectLayout.CAPACITY, count); index++) {
+                    require(!seen[index], "Effect repeated on multiple pages");
+                    seen[index] = true;
+                }
+                require(WatchEffectLayout.first(count, (long) (page + 1) * WatchEffectLayout.PAGE_TICKS - 1) == first,
+                        "Effect page changes before its full reading interval");
+            }
+            for (boolean visible : seen) require(visible, "An active effect never reaches the display");
+            require(WatchEffectLayout.first(count, (long) pages * WatchEffectLayout.PAGE_TICKS) == 0,
+                    "Overflow display does not return to the first page");
+        }
+    }
+
+    /** The watch strips are the only health and hunger readout; keep the ratios and thresholds honest. */
     private static void watchVitals() {
         WatchVitals full = WatchVitals.of(20F, 20F, 0F, 20);
         near(full.health(), 1F, "Full health must fill the strip");
@@ -203,29 +232,19 @@ public final class WatchInspectionTest {
         }
         for (float lift : new float[]{0, .25F, .5F, .75F, 1}) {
             for (boolean slim : new boolean[]{false, true}) {
-                for (float breath : new float[]{-.0018F, 0, .0018F}) {
-                    // Same lift, breath and model: only the inherited first-person layer may differ,
-                    // so the two stacks must come out bit-for-bit identical.
-                    Matrix4f anchored = vignette(inherited[0], lift, breath, slim);
-                    for (int index = 1; index < inherited.length; index++) {
-                        require(vignette(inherited[index], lift, breath, slim).equals(anchored),
-                                "Walking sway, damage tilt and camera turn lag must not move the raised watch arm");
-                    }
+                // Same lift and model: only the inherited first-person layer may differ,
+                // so the two stacks must come out bit-for-bit identical.
+                Matrix4f anchored = vignette(inherited[0], lift, slim);
+                for (int index = 1; index < inherited.length; index++) {
+                    require(vignette(inherited[index], lift, slim).equals(anchored),
+                            "Walking sway, damage tilt and camera turn lag must not move the raised watch arm");
                 }
             }
         }
-        Matrix4f steady = vignette(inherited[0], 1, 0, false);
-        for (float breath : new float[]{-.0018F, .0018F}) {
-            Matrix4f held = vignette(inherited[0], 1, breath, false);
-            require(held.getTranslation(new Vector3f()).sub(steady.getTranslation(new Vector3f()))
-                            .equals(new Vector3f(0, breath, 0), .0000001F),
-                    "Only the settled breathing offset may move the held arm, and only along the camera's vertical");
-            for (Vector3f axis : List.of(new Vector3f(1, 0, 0), new Vector3f(0, 1, 0), new Vector3f(0, 0, 1))) {
-                require(held.transformDirection(new Vector3f(axis))
-                                .equals(steady.transformDirection(new Vector3f(axis)), .0000001F),
-                        "Breathing must not rotate the held arm");
-            }
-        }
+        // The settled hold is a pure function of the lift: it has no time-dependent offset.
+        // Any idle sway would move the thin emissive strokes by a fraction of a pixel and
+        // make their anti-aliased borders crawl.
+        Matrix4f steady = vignette(inherited[0], 1, false);
         // Hand-computed settle: roll -12, yaw 180, pitch 4 degrees applied as Rz*Ry*Rx to the arm's axes.
         require(steady.transformDirection(new Vector3f(1, 0, 0)).equals(new Vector3f(-.978148F, .207912F, 0), .0002F)
                         && steady.transformDirection(new Vector3f(0, 1, 0)).equals(new Vector3f(.207405F, .975765F, -.069757F), .0002F)
@@ -250,11 +269,11 @@ public final class WatchInspectionTest {
     }
 
     /** Run the raised vignette over one first-person hand stack that already carries an inherited layer. */
-    private static Matrix4f vignette(Matrix4f inherited, float lift, float breath, boolean slim) {
+    private static Matrix4f vignette(Matrix4f inherited, float lift, boolean slim) {
         PoseStack pose = new PoseStack();
         pose.last().pose().set(inherited);
         pose.last().normal().rotateX(.3F);
-        WatchArmScene.apply(pose, lift, breath, slim);
+        WatchArmScene.apply(pose, lift, slim);
         Matrix4f composed = new Matrix4f(pose.last().pose());
         for (Vector3f axis : List.of(new Vector3f(1, 0, 0), new Vector3f(0, 1, 0), new Vector3f(0, 0, 1))) {
             require(axis.mul(pose.last().normal(), new Vector3f()).equals(composed.transformDirection(new Vector3f(axis)), .0000001F),

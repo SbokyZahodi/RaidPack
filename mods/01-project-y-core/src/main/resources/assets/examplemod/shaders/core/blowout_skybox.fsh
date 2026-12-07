@@ -1,11 +1,7 @@
 #version 150
 
 uniform sampler2D Sampler0;
-uniform vec3 CameraForward;
-uniform vec3 CameraRight;
-uniform vec3 CameraUp;
-uniform float TanHalfFov;
-uniform float Aspect;
+uniform mat4 InverseViewProjection;
 uniform float SkyDrift;
 uniform float ShimmerTime;
 uniform float Intensity;
@@ -20,9 +16,12 @@ out vec4 fragColor;
 const float PI = 3.141592653589793;
 
 void main() {
-    vec3 dir = normalize(CameraForward
-            + CameraRight * (screenUv.x * TanHalfFov * Aspect)
-            + CameraUp * (screenUv.y * TanHalfFov));
+    // Unproject two depths with the exact world matrices. Their difference
+    // cancels camera/bob translation, keeping the sky at infinity while still
+    // following all rotations and projection effects applied to terrain.
+    vec4 nearPoint = InverseViewProjection * vec4(screenUv, -1.0, 1.0);
+    vec4 farPoint = InverseViewProjection * vec4(screenUv, 0.0, 1.0);
+    vec3 dir = normalize(farPoint.xyz / farPoint.w - nearPoint.xyz / nearPoint.w);
 
     // A very slow front movement; the seam is hidden by the seamless panorama.
     float driftCos = cos(SkyDrift);

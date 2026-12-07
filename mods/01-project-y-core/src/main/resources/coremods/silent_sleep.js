@@ -1,11 +1,14 @@
-// Vanilla sleep must stay quiet: advancement popups and chat fanfare break the
-// survival atmosphere. Progress itself is untouched - it is still granted, synced
-// and visible on the advancement screen; only the noise is removed.
+// Suppress vanilla advancement and recipe popups and the sleep respawn message.
+// Advancement progress and recipe unlocks still work through their usual paths.
 function initializeCoreMod() {
     return {
         'project_y_silent_advancement_toast': {
             'target': { 'type': 'CLASS', 'name': 'net.minecraft.client.multiplayer.ClientAdvancements' },
             'transformer': silenceAdvancementToasts
+        },
+        'project_y_silent_recipe_toast': {
+            'target': { 'type': 'CLASS', 'name': 'net.minecraft.client.gui.components.toasts.RecipeToast' },
+            'transformer': silenceRecipeToasts
         },
         'project_y_silent_sleep_spawn_message': {
             'target': { 'type': 'CLASS', 'name': 'net.minecraft.server.level.ServerPlayer' },
@@ -46,6 +49,26 @@ function silenceAdvancementToasts(node) {
         }
     }
     return node;
+}
+
+// RecipeToast.addOrUpdate only queues or refreshes a popup. The recipe book
+// still records the unlock because it is updated by the caller.
+function silenceRecipeToasts(node) {
+    var O = Java.type('org.objectweb.asm.Opcodes');
+    var InsnNode = Java.type('org.objectweb.asm.tree.InsnNode');
+    var desc = '(Lnet/minecraft/client/gui/components/toasts/ToastComponent;Lnet/minecraft/world/item/crafting/Recipe;)V';
+    for (var m = 0; m < node.methods.size(); m++) {
+        var method = node.methods.get(m);
+        if (method.desc === desc && (method.access & O.ACC_STATIC) !== 0) {
+            method.instructions.clear();
+            method.tryCatchBlocks.clear();
+            method.localVariables = null;
+            method.instructions.add(new InsnNode(O.RETURN));
+            method.maxStack = 0;
+            return node;
+        }
+    }
+    throw new Error('Project Y: missing recipe toast method');
 }
 
 // A jump target or stack map ends straight-line code; line numbers are inert.

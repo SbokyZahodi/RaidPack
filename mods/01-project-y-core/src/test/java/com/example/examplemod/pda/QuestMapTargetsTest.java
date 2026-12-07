@@ -10,6 +10,11 @@ public final class QuestMapTargetsTest {
     public static void main(String[] args) {
         var target = new ProjectYQuestDirector.TaskPoint(25, 64, -30);
         for (ProjectYPdaCatalog.Type type : ProjectYPdaCatalog.Type.values()) {
+            if (ContractRules.isContract(type)) {
+                require(ProjectYQuestDirector.snapshotPoints(new CompoundTag(), type).isEmpty(),
+                        "Cumulative contracts never have a spawned target");
+                continue;
+            }
             CompoundTag state = targetState();
             state.putInt("project_y_quest_required", 3);
             state.putInt("project_y_quest_progress", 2);

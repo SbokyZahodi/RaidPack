@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "examplemod:block/agroprom_storage_tank_empty"
+      }
+    }
+  ]
+}

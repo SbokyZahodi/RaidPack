@@ -1,66 +1,52 @@
 package com.example.examplemod.client;
 
-import com.example.examplemod.ExampleMod;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.components.MultiLineLabel;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.concurrent.CompletionException;
 
-/** Character creation screen backed by a fresh copy of the base map. */
-public final class ProjectYCharacterCreationScreen extends Screen {
-    private static final ResourceLocation BACKGROUND = new ResourceLocation(
-            ExampleMod.MODID, "textures/gui/project_y_menu_background.png");
-    private static final int BACKGROUND_WIDTH = 1672;
-    private static final int BACKGROUND_HEIGHT = 941;
-    private static final int DESIGN_WIDTH = 1280;
-    private static final int DESIGN_HEIGHT = 720;
-    private static final int PANEL_WIDTH = 620;
-    private static final int PANEL_HEIGHT = 310;
-    private static final int ACCENT = 0xFFFFB347;
-    private static final int TEXT = 0xFFF2EEE5;
-    private static final int MUTED = 0xFFB0B9B2;
-    private static final int DIM = 0xFF74817A;
+/** Character creation backed by a fresh copy of the base map. */
+public final class ProjectYCharacterCreationScreen extends ProjectYMenuDialog {
+    private static final Component TITLE = Component.literal("Создание персонажа");
+    private static final Component CALLSIGN = Component.literal("Позывной");
+    private static final Component CREATING = Component.literal("СОЗДАНИЕ ПЕРСОНАЖА...");
+    private static final int FIELD_TOP = 51;
+    private static final int FIELD_HEIGHT = 22;
+    private static final int BUTTON_TOP = 85;
+    private static final int FORM_HEIGHT = BUTTON_TOP + BUTTON_HEIGHT + PADDING;
 
     private final Screen parent;
     private EditBox nameEdit;
-    private GlassButton createButton;
-    private String status = "";
+    private DialogButton createButton;
+    private DialogButton backButton;
+    private MultiLineLabel error = MultiLineLabel.EMPTY;
     private boolean busy;
-    private float layoutScale = 1.0F;
-    private float originX;
-    private float originY;
 
     public ProjectYCharacterCreationScreen(Screen parent) {
-        super(Component.literal("Создание персонажа"));
+        super(TITLE, 320);
         this.parent = parent;
     }
 
     @Override
     protected void init() {
-        updateLayout();
-        int left = (DESIGN_WIDTH - PANEL_WIDTH) / 2;
-        int top = (DESIGN_HEIGHT - PANEL_HEIGHT) / 2;
-        nameEdit = new EditBox(font, left + 35, top + 108, PANEL_WIDTH - 70, 28,
-                Component.literal("Позывной"));
+        String name = nameEdit == null ? minecraft.getUser().getName() : nameEdit.getValue();
+        nameEdit = addRenderableWidget(new CallsignField());
         nameEdit.setMaxLength(40);
-        nameEdit.setValue(minecraft.getUser().getName());
+        nameEdit.setValue(name);
         nameEdit.setResponder(value -> updateCreateButton());
-        addRenderableWidget(nameEdit);
 
-        createButton = new GlassButton(left + 35, top + 170, 265, 44,
-                Component.literal("СОЗДАТЬ ПЕРСОНАЖА"), this::createCharacter);
-        addRenderableWidget(createButton);
-        addRenderableWidget(new GlassButton(left + 320, top + 170, 265, 44,
-                Component.literal("НАЗАД"), this::onClose));
-        setInitialFocus(nameEdit);
+        createButton = addRenderableWidget(new DialogButton(PADDING, BUTTON_TOP, Component.literal("СОЗДАТЬ"),
+                ButtonStyle.PRIMARY, this::createCharacter));
+        backButton = addRenderableWidget(new DialogButton(PADDING + buttonWidth() + BUTTON_GAP, BUTTON_TOP,
+                Component.literal("НАЗАД"), ButtonStyle.SECONDARY, this::onClose));
+        setInputsVisible(!busy);
+        if (!busy) {
+            setInitialFocus(nameEdit);
+        }
         updateCreateButton();
     }
 
@@ -75,24 +61,41 @@ public final class ProjectYCharacterCreationScreen extends Screen {
             return;
         }
         busy = true;
-        status = "СОЗДАНИЕ ПЕРСОНАЖА...";
+        // While the copy runs the panel becomes a waiting state: rotor and status only.
+        setInputsVisible(false);
         updateCreateButton();
         ProjectYMapSnapshot.prepareAsync(minecraft, nameEdit.getValue()).whenComplete((prepared, error) ->
                 minecraft.execute(() -> {
                     if (error != null) {
-                        busy = false;
-                        status = messageFor(error);
-                        updateCreateButton();
+                        fail(messageFor(error));
                         return;
                     }
                     try {
                         prepared.open(minecraft);
                     } catch (RuntimeException exception) {
-                        busy = false;
-                        status = messageFor(exception);
-                        updateCreateButton();
+                        fail(messageFor(exception));
                     }
                 }));
+    }
+
+    private void fail(String message) {
+        busy = false;
+        error = MultiLineLabel.create(font, Component.literal(message), panelWidth - 2 * PADDING);
+        setInputsVisible(true);
+        updateCreateButton();
+    }
+
+    private void setInputsVisible(boolean visible) {
+        if (nameEdit == null || createButton == null || backButton == null) {
+            return;
+        }
+        nameEdit.setVisible(visible);
+        createButton.visible = visible;
+        backButton.visible = visible;
+        if (!visible) {
+            nameEdit.setFocused(false);
+            setFocused(null);
+        }
     }
 
     private static String messageFor(Throwable error) {
@@ -106,93 +109,27 @@ public final class ProjectYCharacterCreationScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        updateLayout();
-        double designMouseX = toDesignX(mouseX);
-        double designMouseY = toDesignY(mouseY);
-        drawBackground(graphics);
-        graphics.pose().pushPose();
-        graphics.pose().translate(originX, originY, 0.0F);
-        graphics.pose().scale(layoutScale, layoutScale, 1.0F);
-        try {
-            int left = (DESIGN_WIDTH - PANEL_WIDTH) / 2;
-            int top = (DESIGN_HEIGHT - PANEL_HEIGHT) / 2;
-            ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-            GlassTheme.drawMenuPanel(modern, graphics, left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT);
-            drawText(graphics, "СОЗДАНИЕ ПЕРСОНАЖА", left + 35, top + 30, TEXT, 18);
-            drawText(graphics, "Прогресс каждого персонажа сохраняется отдельно.", left + 36,
-                    top + 56, MUTED, 8);
-            drawText(graphics, "ПОЗЫВНОЙ", left + 36, top + 93, MUTED, 8);
-            drawText(graphics, status, left + 36, top + 237, busy ? ACCENT : DIM, 8);
-            super.render(graphics, (int) Math.round(designMouseX), (int) Math.round(designMouseY),
-                    partialTick);
-        } finally {
-            graphics.pose().popPose();
+    public void tick() {
+        nameEdit.tick();
+    }
+
+    @Override
+    int panelHeight() {
+        return busy || error.getLineCount() == 0 ? FORM_HEIGHT : FORM_HEIGHT + 10 * error.getLineCount();
+    }
+
+    @Override
+    void renderContent(GuiGraphics graphics) {
+        if (busy) {
+            ProjectYVanillaLoading.drawRotor(graphics, panelWidth / 2, 49, 0.7F);
+            drawLabel(graphics, CREATING, (panelWidth - font.width(CREATING)) / 2.0F, 88, ProjectYMenuArt.AMBER, 9);
+            return;
         }
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(toDesignX(mouseX), toDesignY(mouseY), button);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return super.mouseReleased(toDesignX(mouseX), toDesignY(mouseY), button);
-    }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return super.mouseDragged(toDesignX(mouseX), toDesignY(mouseY), button,
-                dragX / layoutScale, dragY / layoutScale);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        return super.mouseScrolled(toDesignX(mouseX), toDesignY(mouseY), delta);
-    }
-
-    private void drawBackground(GuiGraphics graphics) {
-        graphics.fill(0, 0, width, height, 0xFF080D0E);
-        float scale = Math.max(width / (float) BACKGROUND_WIDTH, height / (float) BACKGROUND_HEIGHT);
-        graphics.pose().pushPose();
-        graphics.pose().translate(width * 0.5F, height * 0.5F, 0.0F);
-        graphics.pose().scale(scale, scale, 1.0F);
-        graphics.blit(BACKGROUND, -BACKGROUND_WIDTH / 2, -BACKGROUND_HEIGHT / 2, 0,
-                0, 0, BACKGROUND_WIDTH, BACKGROUND_HEIGHT, BACKGROUND_WIDTH, BACKGROUND_HEIGHT);
-        graphics.pose().popPose();
-        graphics.fill(0, 0, width, height, 0xA0071012);
-    }
-
-    private void updateLayout() {
-        layoutScale = Math.min(width / (float) DESIGN_WIDTH, height / (float) DESIGN_HEIGHT);
-        originX = (width - DESIGN_WIDTH * layoutScale) * 0.5F;
-        originY = (height - DESIGN_HEIGHT * layoutScale) * 0.5F;
-    }
-
-    private double toDesignX(double mouseX) {
-        return (mouseX - originX) / layoutScale;
-    }
-
-    private double toDesignY(double mouseY) {
-        return (mouseY - originY) / layoutScale;
-    }
-
-    private void drawText(GuiGraphics graphics, String text, int x, int y, int color, int size) {
-        graphics.pose().pushPose();
-        float scale = size / 9.0F;
-        graphics.pose().scale(scale, scale, 1.0F);
-        graphics.drawString(font, Component.literal(text), Math.round(x / scale), Math.round(y / scale), color, true);
-        graphics.pose().popPose();
-    }
-
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && !busy) {
-            onClose();
-            return true;
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        drawLabel(graphics, Component.literal("СОЗДАНИЕ ПЕРСОНАЖА"), PADDING, PADDING,
+                ProjectYMenuArt.TEXT, 12);
+        drawLabel(graphics, CALLSIGN, PADDING, 38, ProjectYMenuArt.MUTED, 8);
+        error.renderLeftAlignedNoShadow(graphics, PADDING, BUTTON_TOP + BUTTON_HEIGHT + 8,
+                10, ProjectYMenuArt.DANGER);
     }
 
     @Override
@@ -202,40 +139,43 @@ public final class ProjectYCharacterCreationScreen extends Screen {
         }
     }
 
-    private static final class GlassButton extends AbstractButton {
-        private final PressAction action;
+    private final class CallsignField extends EditBox {
+        private static final int INSET = 7;
 
-        private GlassButton(int x, int y, int width, int height, Component message, PressAction action) {
-            super(x, y, width, height, message);
-            this.action = action;
+        CallsignField() {
+            super(ProjectYCharacterCreationScreen.this.font, PADDING, FIELD_TOP,
+                    panelWidth - 2 * PADDING, FIELD_HEIGHT, CALLSIGN);
+            setBordered(false);
+            setTextColor(ProjectYMenuArt.TEXT);
         }
 
         @Override
-        public void onPress() {
-            action.press();
+        public int getInnerWidth() {
+            return super.getInnerWidth() - 2 * INSET;
         }
 
         @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        public void onClick(double mouseX, double mouseY) {
+            super.onClick(mouseX - INSET, mouseY);
+        }
+
+        @Override
+        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-            boolean activeButton = isActive() && isHoveredOrFocused();
-            GlassTheme.drawMenuButton(modern, graphics, getX(), getY(), getX() + getWidth(), getY() + getHeight(),
-                    activeButton, isActive(), ACCENT, 0xFF9A6A35);
-            int color = !isActive() ? DIM : activeButton ? TEXT : MUTED;
-            int textWidth = Minecraft.getInstance().font.width(getMessage());
-            graphics.drawString(Minecraft.getInstance().font, getMessage(),
-                    getX() + (getWidth() - textWidth) / 2, getY() + 17, color, true);
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            defaultButtonNarrationText(output);
-        }
-
-        @FunctionalInterface
-        private interface PressAction {
-            void press();
+            int right = getX() + getWidth();
+            int bottom = getY() + getHeight();
+            modern.setColor(0xE5182023);
+            modern.fillRoundRect(getX(), getY(), right, bottom, 3);
+            modern.setColor(isFocused() ? ProjectYMenuArt.AMBER : 0x996A7376);
+            modern.setStrokeWidth(0.65F);
+            modern.strokeRoundRect(getX() + 0.5F, getY() + 0.5F, right - 0.5F, bottom - 0.5F, 3);
+            graphics.pose().pushPose();
+            graphics.pose().translate(INSET, (getHeight() - font.lineHeight) / 2.0F, 0);
+            try {
+                super.renderWidget(graphics, mouseX - INSET, mouseY, partialTick);
+            } finally {
+                graphics.pose().popPose();
+            }
         }
     }
-
 }

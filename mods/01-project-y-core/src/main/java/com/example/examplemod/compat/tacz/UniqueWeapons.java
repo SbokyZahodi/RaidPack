@@ -49,9 +49,18 @@ public final class UniqueWeapons {
     }
     public static Blueprint get(String id) { return BLUEPRINTS.get(id); }
 
-    /** 10% replacement roll. Tries each eligible blueprint at most once, without changing rank. */
+    /** 10% replacement roll shared by ordinary stashes. */
     public static ItemStack rollReward(List<Blueprint> eligible, RandomSource random) {
-        if (eligible.isEmpty() || !StashLootRules.uniqueGunHits(random.nextDouble())) return ItemStack.EMPTY;
+        return rollReward(eligible, random, StashLootRules.UNIQUE_GUN_CHANCE);
+    }
+
+    /**
+     * Replacement roll with a caller-supplied chance: the vault safe raises it
+     * above the ordinary stash rate. Tries each eligible blueprint at most
+     * once, without changing rank.
+     */
+    public static ItemStack rollReward(List<Blueprint> eligible, RandomSource random, double chance) {
+        if (eligible.isEmpty() || !(random.nextDouble() < chance)) return ItemStack.EMPTY;
         List<Blueprint> remaining = new ArrayList<>(eligible);
         while (!remaining.isEmpty()) {
             ItemStack stack = create(remaining.remove(random.nextInt(remaining.size())).id());

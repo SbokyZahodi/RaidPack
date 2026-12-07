@@ -45,10 +45,6 @@ public enum AnomalyType {
             "anomaly_steam", "anomaly_steam_hit", 80, RenderKind.STEAM,
             0, 20, 0.0D, 0.0D, true,
             InfectionType.THERMAL, 5),
-    FUNNEL("funnel", "Воронка", 16.0F,
-            "anomaly_funnel", "anomaly_funnel_hit", 100, RenderKind.EYE,
-            0, 60, 0.32D, 0.0D, false,
-            InfectionType.PSI, 5),
     LIGHTER("lighter", "Жарка", 14.0F,
             "anomaly_lighter", "anomaly_lighter_hit", 70, RenderKind.FIRE,
             0, 70, 0.0D, 0.0D, false,
@@ -70,8 +66,6 @@ public enum AnomalyType {
         POOL_PULSE,
         /** Several rising translucent columns, e.g. steam. */
         STEAM,
-        /** Single rotating eye-like billboard, e.g. funnel. */
-        EYE,
         /** Flickering fire billboards, e.g. lighter. */
         FIRE,
         /** Pulsing bubble billboard, e.g. blackhole. */
@@ -172,7 +166,7 @@ public enum AnomalyType {
         return switch (this) {
             case KISSEL, TRAMPOLINE -> 0.35D;
             case LIGHTER -> 1.4D;
-            case ELECTRA, STEAM, CAROUSEL, FUNNEL, BLACKHOLE -> 3.0D;
+            case ELECTRA, STEAM, CAROUSEL, BLACKHOLE -> 3.0D;
         };
     }
 

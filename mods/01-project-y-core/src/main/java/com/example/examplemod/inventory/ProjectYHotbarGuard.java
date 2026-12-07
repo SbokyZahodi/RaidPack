@@ -9,7 +9,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Keeps ordinary TaCZ guns from being drawn through vanilla hotbar paths. */
+/** Keeps the real hand pinned and receives items written directly by vanilla containers. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class ProjectYHotbarGuard {
     private ProjectYHotbarGuard() {
@@ -33,30 +33,31 @@ public final class ProjectYHotbarGuard {
             player.connection.send(new ClientboundSetCarriedItemPacket(0));
         }
 
-        ProjectYWeaponLoadout loadout = null;
-
-        // Move every non-active TaCZ weapon out of the nine vanilla hand
-        // cells. The custom equipment cards remain the only weapon source.
-        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+        // Initialize legacy storage before checking for new direct writes.
+        ProjectYBackpackInventory.of(player);
+        for (int slot = 1; slot < inventory.items.size(); slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (!ProjectYWeaponLoadout.isTaCZWeapon(stack)) {
+            if (stack.isEmpty()) {
                 continue;
             }
-            if (loadout == null) {
-                loadout = ProjectYWeaponLoadout.loadFor(player);
-            }
-            if (loadout.isActiveWeaponAt(slot)) {
-                continue;
-            }
-
-            int backpackSlot = findEmptyBackpackSlot(inventory);
-            if (backpackSlot < 0) {
-                continue;
-            }
-            ProjectYBackpackInventory.of(player).setItem(backpackSlot, stack);
+            ItemStack remainder = ProjectYPickupRelay.addBackpackFirst(inventory, stack, false);
             inventory.setItem(slot, ItemStack.EMPTY);
-            ProjectYInventoryLayout.relocate(player, slot, backpackSlot);
-            ProjectYBackpackInventory.of(player).setChanged();
+            if (!remainder.isEmpty()) {
+                player.drop(remainder, false);
+            }
+        }
+
+        ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);
+        if (loadout.getActiveInventorySlot() > ProjectYBackpackInventory.HAND_SLOT) {
+            loadout.drawToMainHand(player, loadout.getActiveSlot());
+        }
+        ItemStack held = inventory.getSelected();
+        if (ProjectYWeaponLoadout.isTaCZWeapon(held)
+                && !loadout.isActiveWeaponAt(ProjectYBackpackInventory.HAND_SLOT)) {
+            var stow = BackpackInsertion.prepareRefit(player, -1, ItemStack.EMPTY, java.util.List.of(held));
+            if (stow != null) {
+                stow.commit(player);
+            }
         }
 
         // Keep the placement map fresh even while the backpack is closed.
@@ -67,41 +68,5 @@ public final class ProjectYHotbarGuard {
         if (!(player.containerMenu instanceof ProjectYInventoryMenu)) {
             ProjectYInventoryLayout.loadFor(player);
         }
-
-        int selected = inventory.selected;
-        ItemStack selectedStack = inventory.getItem(selected);
-        if (!ProjectYWeaponLoadout.isTaCZWeapon(selectedStack)) {
-            return;
-        }
-        if (loadout == null) {
-            loadout = ProjectYWeaponLoadout.loadFor(player);
-        }
-        if (loadout.isActiveWeaponAt(selected)) {
-            return;
-        }
-
-        int safeSlot = findSafeHotbarSlot(inventory);
-        if (safeSlot >= 0 && safeSlot != selected) {
-            inventory.selected = safeSlot;
-            player.connection.send(new ClientboundSetCarriedItemPacket(safeSlot));
-        }
-    }
-
-    private static int findEmptyBackpackSlot(Inventory inventory) {
-        for (int slot = Inventory.getSelectionSize(); slot < ProjectYBackpackInventory.SLOT_COUNT; slot++) {
-            if (ProjectYBackpackInventory.of(inventory.player).getItem(slot).isEmpty()) {
-                return slot;
-            }
-        }
-        return -1;
-    }
-
-    private static int findSafeHotbarSlot(Inventory inventory) {
-        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
-            if (!ProjectYWeaponLoadout.isTaCZWeapon(inventory.getItem(slot))) {
-                return slot;
-            }
-        }
-        return -1;
     }
 }

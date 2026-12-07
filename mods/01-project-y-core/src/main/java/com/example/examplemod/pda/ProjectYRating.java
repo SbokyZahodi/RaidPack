@@ -6,9 +6,7 @@ import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.network.SyncPdaRatingPacket;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -30,6 +28,21 @@ public final class ProjectYRating {
         }
         int before = get(player);
         int after = RatingData.change(player.getPersistentData(), delta);
+        return announceRank(player, before, after);
+    }
+
+    static int awardField(ServerPlayer player, long halfPoints, int tier) {
+        int before = get(player);
+        int after = RatingData.awardHalfPoints(player.getPersistentData(), halfPoints, tier);
+        return announceRank(player, before, after);
+    }
+
+    public static int applyWork(ServerPlayer player, int base, int tier) {
+        int scaled = RatingProgression.scaleWork(get(player), base, tier);
+        return scaled > 0 ? awardField(player, scaled * 2L, tier) : change(player, scaled);
+    }
+
+    private static int announceRank(ServerPlayer player, int before, int after) {
         int direction = RatingProgression.rankDirection(before, after);
         if (direction != 0) {
             // Every rating change funnels through here, so a rank crossing is
@@ -39,32 +52,6 @@ public final class ProjectYRating {
                     direction > 0);
         }
         return after;
-    }
-
-    public static void applyFailedRaid(ServerPlayer player) {
-        applyFailedRaid(player, true);
-    }
-
-    /** One penalty per failed raid with active work: half of each failed quest's own reward. */
-    public static void applyFailedRaid(ServerPlayer player, boolean notify) {
-        if (player == null) {
-            return;
-        }
-        int penalty = failedQuestsPenalty(player);
-        int before = get(player);
-        int after = penalty > 0 ? change(player, -penalty) : before;
-        if (notify && after < before) {
-            ProjectYNotifications.notify(player,
-                    "Рейд провален: −" + (before - after) + " рейтинга.");
-        }
-        sync(player);
-    }
-
-    private static int failedQuestsPenalty(ServerPlayer player) {
-        return RatingProgression.failedQuestsPenalty(
-                ProjectYQuestDirector.snapshots(player).stream()
-                        .mapToInt(task -> task.ratingReward())
-                        .toArray());
     }
 
     public static void sync(ServerPlayer player) {
@@ -89,15 +76,16 @@ public final class ProjectYRating {
                                 task.type(), task.factionIndex(), task.tier(),
                                 task.baseMoney(), task.ratingReward(),
                                 task.urgency(), task.raidsLeft(),
-                                itemViews(task.items())))
+                                itemViews(task.items()), task.contractTarget()))
                         .toList();
         List<SyncPdaRatingPacket.OfferSnapshot> offers =
                 ProjectYOfferBoard.offers(player).stream()
                         .map(offer -> new SyncPdaRatingPacket.OfferSnapshot(
                                 offer.id(), offer.factionIndex(), offer.type().name(), offer.tier(),
                                 offer.baseMoney(), offer.ratingReward(),
-                                offer.urgencyOrRegular().name(),
-                                itemViews(offer.items())))
+                                ContractRules.isContract(offer.type()) ? "" : offer.urgencyOrRegular().name(),
+                                itemViews(offer.items()), offer.refreshPrice(), offer.objective().targetId(),
+                                offer.objective().required()))
                         .toList();
         int[] factionReputations = ProjectYFactionReputation.all(player);
         List<Integer> reputations = new java.util.ArrayList<>(factionReputations.length);
@@ -123,18 +111,6 @@ public final class ProjectYRating {
                 .map(item -> new SyncPdaRatingPacket.ItemView(
                         item.catalogId(), Math.max(1, item.count())))
                 .toList();
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onDeath(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.isCreative()
-                || player.isSpectator()) {
-            return;
-        }
-        // Runs after AgropromRaid.onDeath (NORMAL), so the raid summary
-        // snapshot still reflects the rating before every end-of-raid penalty.
-        change(player, -RatingProgression.DEATH_PENALTY);
-        sync(player);
     }
 
     @SubscribeEvent

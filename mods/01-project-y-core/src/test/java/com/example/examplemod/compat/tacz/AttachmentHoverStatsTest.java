@@ -1,5 +1,6 @@
 package com.example.examplemod.compat.tacz;
 
+import com.example.examplemod.client.GlassHoverCard;
 import com.google.gson.Gson;
 import com.tacz.guns.resource.pojo.data.attachment.Modifier;
 
@@ -20,7 +21,20 @@ public final class AttachmentHoverStatsTest {
         if (!AttachmentHoverStats.relativeChange(null).isEmpty()) {
             throw new AssertionError("Missing modifier must not produce a stat");
         }
-        System.out.println("Attachment hover stats: 12 checks passed (no Minecraft started).");
+        checkTone("tooltip.tacz.attachment.ads.increase", "+ ADS Time", "↑", GlassHoverCard.Tone.NEGATIVE);
+        checkTone("tooltip.tacz.attachment.ads.decrease", "- ADS Time", "−15%", GlassHoverCard.Tone.POSITIVE);
+        checkTone("tooltip.tacz.attachment.inaccuracy.increase", "+ Hipfire", "+25%", GlassHoverCard.Tone.NEGATIVE);
+        checkTone("tooltip.tacz.attachment.aim_inaccuracy.decrease", "- Hipfire", "+10%", GlassHoverCard.Tone.NEGATIVE);
+        checkTone("tooltip.tacz.attachment.pitch.decrease", "- Vertical Recoil", "−35%", GlassHoverCard.Tone.POSITIVE);
+        checkTone("tooltip.tacz.attachment.yaw.decrease", "- Horizontal Recoil", "−30%", GlassHoverCard.Tone.POSITIVE);
+        System.out.println("Attachment hover stats: 18 checks passed (no Minecraft started).");
+    }
+
+    private static void checkTone(String key, String rawText, String value, GlassHoverCard.Tone expected) {
+        GlassHoverCard.Tone actual = AttachmentHoverStats.modifierTone(key, rawText, value);
+        if (actual != expected) {
+            throw new AssertionError(key + " (" + value + "): expected " + expected + ", got " + actual);
+        }
     }
 
     private static void check(String json, String expected) {

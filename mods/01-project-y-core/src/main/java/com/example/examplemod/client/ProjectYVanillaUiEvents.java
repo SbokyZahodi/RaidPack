@@ -38,11 +38,8 @@ public final class ProjectYVanillaUiEvents {
 
     @SubscribeEvent
     public static void onBackgroundRendered(ScreenEvent.BackgroundRendered event) {
-        if (InventoryClient.vanillaUiRequested()) {
-            return;
-        }
         Screen screen = event.getScreen();
-        if (!ProjectYVanillaTheme.isThemed(screen)) {
+        if (!ProjectYVanillaTheme.isThemed(screen) || InventoryClient.vanillaUiRequested()) {
             return;
         }
         ProjectYVanillaBackdrop.paint(event.getGuiGraphics(), screen.width, screen.height,
@@ -51,7 +48,7 @@ public final class ProjectYVanillaUiEvents {
 
     @SubscribeEvent
     public static void onScreenRender(ScreenEvent.Render.Pre event) {
-        if (InventoryClient.vanillaUiRequested()) {
+        if (!ProjectYVanillaLoading.handles(event.getScreen()) || InventoryClient.vanillaUiRequested()) {
             return;
         }
         if (ProjectYVanillaLoading.paint(event.getGuiGraphics(), event.getScreen())) {
@@ -65,11 +62,8 @@ public final class ProjectYVanillaUiEvents {
      */
     @SubscribeEvent
     public static void onScreenRendered(ScreenEvent.Render.Post event) {
-        if (InventoryClient.vanillaUiRequested()) {
-            return;
-        }
         Screen screen = event.getScreen();
-        if (!ProjectYVanillaTheme.isThemed(screen)) {
+        if (!ProjectYVanillaTheme.isThemed(screen) || InventoryClient.vanillaUiRequested()) {
             return;
         }
         event.getGuiGraphics().flush();

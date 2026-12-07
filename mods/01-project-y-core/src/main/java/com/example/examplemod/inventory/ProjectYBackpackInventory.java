@@ -16,16 +16,18 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.lang.ref.WeakReference;
 
-/** Combined backpack view; vanilla armor/offhand indices remain untouched. */
+/** Project Y's carried storage, with slot zero delegating to the real hand. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class ProjectYBackpackInventory implements Container {
-    public static final int VANILLA_SLOTS = 36;
-    public static final int EXTRA_SLOTS = 15;
-    public static final int SLOT_COUNT = VANILLA_SLOTS + EXTRA_SLOTS;
-    private static final String DATA_KEY = "project_y_backpack_extra";
+    public static final int HAND_SLOT = 0;
+    public static final int BACKPACK_SLOTS = 50;
+    public static final int SLOT_COUNT = BACKPACK_SLOTS + 1;
+    private static final int LEGACY_VANILLA_SLOTS = 36;
+    private static final String LEGACY_DATA_KEY = "project_y_backpack_extra";
+    private static final String DATA_KEY = "project_y_backpack";
     private static final WeakIdentityCache<Player, SimpleContainer> STORAGE = new WeakIdentityCache<>();
     /**
-     * Client mirror of the extra cells. TaCZ checks ammunition on both sides
+     * Client mirror of the backpack. TaCZ checks ammunition on both sides
      * before it sends a reload request, so the client must know what the
      * server keeps outside the vanilla item handler.
      */
@@ -46,7 +48,8 @@ public final class ProjectYBackpackInventory implements Container {
                 return createClientExtra();
             }
             SimpleContainer created = createExtraStorage();
-            readExtra(created, currentPlayer.getPersistentData().getList(DATA_KEY, Tag.TAG_COMPOUND));
+            CompoundTag data = currentPlayer.getPersistentData();
+            migrateLegacy(currentPlayer.getInventory(), created, data);
             WeakReference<Player> owner = new WeakReference<>(currentPlayer);
             created.addListener(container -> {
                 Player current = owner.get();
@@ -60,38 +63,36 @@ public final class ProjectYBackpackInventory implements Container {
     }
 
     private static ItemStack[] emptyExtra() {
-        ItemStack[] stacks = new ItemStack[EXTRA_SLOTS];
+        ItemStack[] stacks = new ItemStack[BACKPACK_SLOTS];
         java.util.Arrays.fill(stacks, ItemStack.EMPTY);
         return stacks;
     }
 
     private static SimpleContainer createClientExtra() {
         SimpleContainer created = createExtraStorage();
-        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
+        for (int slot = 0; slot < BACKPACK_SLOTS; slot++) {
             created.setItem(slot, CLIENT_EXTRA[slot].copy());
         }
         return created;
     }
 
-    /** Applies the server mirror of the extra cells on the client. */
+    /** Applies the changed cells in the server mirror on the client. */
     public static void applyClientExtra(Player player, ItemStack[] stacks) {
         if (player == null || !player.level().isClientSide) {
             return;
         }
-        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
-            CLIENT_EXTRA[slot] = slot < stacks.length ? stacks[slot].copy() : ItemStack.EMPTY;
-        }
         SimpleContainer extra = STORAGE.getOrCreate(player, ignored -> createClientExtra());
-        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
-            extra.setItem(slot, CLIENT_EXTRA[slot].copy());
+        for (int slot = 0; slot < BACKPACK_SLOTS; slot++) {
+            if (stacks[slot] != null) {
+                CLIENT_EXTRA[slot] = stacks[slot].copy();
+                extra.setItem(slot, stacks[slot]);
+            }
         }
     }
 
     /** Drops the previous session's mirror before the next login sync. */
     public static void clearClientExtra() {
-        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
-            CLIENT_EXTRA[slot] = ItemStack.EMPTY;
-        }
+        java.util.Arrays.fill(CLIENT_EXTRA, ItemStack.EMPTY);
     }
 
     static ProjectYBackpackInventory forTest(Container vanilla, Container extra) {
@@ -99,14 +100,14 @@ public final class ProjectYBackpackInventory implements Container {
     }
 
     static SimpleContainer createExtraStorage() {
-        return new SimpleContainer(EXTRA_SLOTS) {
+        return new SimpleContainer(BACKPACK_SLOTS) {
             @Override public int getMaxStackSize() { return Integer.MAX_VALUE; }
         };
     }
 
     static ListTag writeExtra(Container extra) {
         ListTag saved = new ListTag();
-        for (int slot = 0; slot < EXTRA_SLOTS; slot++) {
+        for (int slot = 0; slot < BACKPACK_SLOTS; slot++) {
             if (!extra.getItem(slot).isEmpty()) {
                 CompoundTag item = extra.getItem(slot).save(new CompoundTag());
                 item.putInt("Slot", slot);
@@ -121,12 +122,37 @@ public final class ProjectYBackpackInventory implements Container {
         for (int index = 0; index < saved.size(); index++) {
             CompoundTag item = saved.getCompound(index);
             int slot = item.getInt("Slot");
-            if (slot >= 0 && slot < EXTRA_SLOTS) extra.setItem(slot, ItemStack.of(item));
+            if (slot >= 0 && slot < BACKPACK_SLOTS) extra.setItem(slot, ItemStack.of(item));
         }
     }
 
-    private Container backing(int slot) { return slot < VANILLA_SLOTS ? vanilla : extra; }
-    private int index(int slot) { return slot < VANILLA_SLOTS ? slot : slot - VANILLA_SLOTS; }
+    /** Keeps logical indices 1–50 stable for placement, equipment tokens and saved menus. */
+    static void migrateLegacy(Container vanilla, Container extra, CompoundTag data) {
+        if (data.contains(DATA_KEY, Tag.TAG_LIST)) {
+            readExtra(extra, data.getList(DATA_KEY, Tag.TAG_COMPOUND));
+            return;
+        }
+        for (int slot = 1; slot < LEGACY_VANILLA_SLOTS; slot++) {
+            extra.setItem(slot - 1, vanilla.getItem(slot));
+        }
+        ListTag legacy = data.getList(LEGACY_DATA_KEY, Tag.TAG_COMPOUND);
+        for (int entry = 0; entry < legacy.size(); entry++) {
+            CompoundTag item = legacy.getCompound(entry);
+            int slot = item.getInt("Slot") + LEGACY_VANILLA_SLOTS - 1;
+            if (slot >= LEGACY_VANILLA_SLOTS - 1 && slot < BACKPACK_SLOTS) {
+                extra.setItem(slot, ItemStack.of(item));
+            }
+        }
+        ListTag saved = writeExtra(extra);
+        for (int slot = 1; slot < LEGACY_VANILLA_SLOTS; slot++) {
+            vanilla.setItem(slot, ItemStack.EMPTY);
+        }
+        data.put(DATA_KEY, saved);
+        data.remove(LEGACY_DATA_KEY);
+    }
+
+    private Container backing(int slot) { return slot == HAND_SLOT ? vanilla : extra; }
+    private int index(int slot) { return slot == HAND_SLOT ? HAND_SLOT : slot - 1; }
     private boolean valid(int slot) { return slot >= 0 && slot < SLOT_COUNT; }
     @Override public int getContainerSize() { return SLOT_COUNT; }
     // Item/slot insertion still applies each item's limit; storage must not
@@ -169,12 +195,18 @@ public final class ProjectYBackpackInventory implements Container {
 
     @SubscribeEvent
     public static void onClone(PlayerEvent.Clone event) {
+        CompoundTag source = event.getOriginal().getPersistentData();
+        CompoundTag target = event.getEntity().getPersistentData();
         if (!event.isWasDeath() || event.getOriginal().level().getGameRules()
                 .getBoolean(GameRules.RULE_KEEPINVENTORY)) {
-            event.getEntity().getPersistentData().put(DATA_KEY,
-                    event.getOriginal().getPersistentData().getList(DATA_KEY, Tag.TAG_COMPOUND).copy());
+            if (source.contains(DATA_KEY, Tag.TAG_LIST)) {
+                target.put(DATA_KEY, source.getList(DATA_KEY, Tag.TAG_COMPOUND).copy());
+            } else if (source.contains(LEGACY_DATA_KEY, Tag.TAG_LIST)) {
+                target.put(LEGACY_DATA_KEY, source.getList(LEGACY_DATA_KEY, Tag.TAG_COMPOUND).copy());
+            }
         } else {
-            event.getEntity().getPersistentData().remove(DATA_KEY);
+            target.put(DATA_KEY, new ListTag());
+            target.remove(LEGACY_DATA_KEY);
         }
         STORAGE.remove(event.getOriginal());
         STORAGE.remove(event.getEntity());
@@ -190,9 +222,8 @@ public final class ProjectYBackpackInventory implements Container {
         if (!(event.getEntity() instanceof Player player) || player.level().isClientSide
                 || player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return;
         Container backpack = of(player);
-        for (int slot = VANILLA_SLOTS; slot < SLOT_COUNT; slot++) {
-            // ProjectYDeathDrops discards vanilla drops; extra storage follows
-            // the same loss policy without spawning additional item entities.
+        for (int slot = 1; slot < SLOT_COUNT; slot++) {
+            // ProjectYDeathDrops discards the vanilla drops (including the hand).
             backpack.setItem(slot, ItemStack.EMPTY);
         }
         backpack.setChanged();

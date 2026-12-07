@@ -43,8 +43,8 @@ public final class MutantCorpseEntity extends CorpseEntity {
 
     @Override
     public float corpseScale() {
-        var mutant = com.example.examplemod.ai.mutant.MutantContent.find("mutant_" + kind);
-        return mutant == null ? 1.0F : mutant.height() / corpseSkeleton().height;
+        // Corpse skeletons keep the authored model units, i.e. blocks.
+        return 1.0F;
     }
 
     /**
@@ -66,13 +66,6 @@ public final class MutantCorpseEntity extends CorpseEntity {
             }
             ItemStack remainder = ProjectYPickupRelay.addBackpackFirst(
                     player.getInventory(), part.copy());
-            int receivedCount = part.getCount() - remainder.getCount();
-            if (receivedCount > 0) {
-                ItemStack received = part.copy();
-                received.setCount(receivedCount);
-                ProjectYNotifications.itemReceived(player, received,
-                        Component.translatable("pda.examplemod.notification.from_mutant"));
-            }
             if (!remainder.isEmpty()) {
                 player.drop(remainder, false);
                 ProjectYNotifications.notify(player,

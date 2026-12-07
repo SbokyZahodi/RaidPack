@@ -22,8 +22,8 @@ public final class HideoutReservations {
     public static synchronized List<Area> all() {
         if (cached == null) cached = fromModelsSafely(p -> ZcraftHideoutCompat.occupiedCells(
                 ZcraftHideoutCompat.state(p.block(), p.facing()), p.pos()), (p, error) ->
-                ExampleMod.LOGGER.warn("Shelter reservation model unavailable: zcraft_decorations:{} at {}. Other reservations remain active.",
-                        p.block(), p.pos(), error));
+                ExampleMod.LOGGER.warn("Shelter reservation model unavailable: {} at {}. Other reservations remain active.",
+                        ZcraftHideoutCompat.equipmentId(p.block()), p.pos(), error));
         return cached;
     }
     /** Optional content must not terminate rendering or a server placement event. Cache the remaining areas. */

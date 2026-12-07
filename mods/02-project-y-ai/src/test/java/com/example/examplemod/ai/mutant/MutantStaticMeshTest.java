@@ -46,6 +46,8 @@ public final class MutantStaticMeshTest {
             }
         }
         // Two persistent passes must reuse their complete packets, including when lighting changes.
+        mesh.close();
+        require(mesh.nativeBytes() == 0, "Replaced snapshot retained native storage");
         mesh = batch.staticMesh(posed);
         Matrix4f camera = new Matrix4f().translation(4, 5, 6).rotateY(.4F);
         Matrix4f shadow = new Matrix4f().translation(-6, 1, 3).rotateX(1.2F);
@@ -80,6 +82,13 @@ public final class MutantStaticMeshTest {
         collapsed.write(actual, new Matrix4f(), new Matrix3f(), 0, 0, true, 0);
         require(actual.getInt(50) == 0x7F000000, "Degenerate cached tangent");
         require(batch.staticMeshBytes() >= indices.length * 56L * 2 + posed.length * 4L, "Packet memory budget excludes views");
+        require(mesh.nativeBytes() <= batch.staticMeshBytes(), "Native views exceed the admitted cache budget");
+        collapsed.close(); mesh.close(); mesh.close();
+        require(mesh.nativeBytes() == 0 && collapsed.nativeBytes() == 0, "Native corpse packets were not freed");
+        try {
+            mesh.pack(camera, cameraNormal, 0, 0, true, 0);
+            throw new AssertionError("Closed packet can be used");
+        } catch (IllegalStateException expectedClosed) { }
         System.out.println("Static corpse packets: 1000 transforms, both layouts, exact light/IDs, two passes, translation reuse, owned geometry and fallback passed.");
     }
 
@@ -135,6 +144,7 @@ public final class MutantStaticMeshTest {
             System.out.printf("Offline %s, %,d corners: original %.3f ms/draw, cached %.3f ms/draw (%.2fx).%n",
                     new String[] {"stationary", "camera translation", "camera rotation"}[mode], indices.length,
                     oldTimes[2] / 100_000_000D, cachedTimes[2] / 100_000_000D, (double) oldTimes[2] / cachedTimes[2]);
+            mesh.close();
         }
     }
 

@@ -44,7 +44,6 @@ final class ProjectYMenuFigure {
     private static volatile ResourceLocation skin;
     private static volatile boolean slimSkin;
     private static boolean requested;
-    private static final Map<String, LegacyArmorModel> ARMOR_MODELS = new ConcurrentHashMap<>();
     private static final Map<String, ResourceLocation> ARMOR_TEXTURES = new ConcurrentHashMap<>();
 
     private ProjectYMenuFigure() {}
@@ -87,10 +86,15 @@ final class ProjectYMenuFigure {
             RenderSystem.clearDepth(1.0);
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, false);
             var buffer = minecraft.renderBuffers().bufferSource();
-            model.renderToBuffer(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(skin)),
-                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-            if (armorId != null) {
-                renderArmor(pose, buffer, armorId, model);
+            LegacyArmorDefinition definition = armorId == null ? null : LegacyArmorBalance.definition(armorId);
+            LegacyArmorModel armor = definition == null ? null : ArmorPlayerSkin.model(definition);
+            try (var coverage = armor == null ? null : ArmorPlayerSkin.hideCovered(model, armor, definition.profile().breathing())) {
+                model.renderToBuffer(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(skin)),
+                        LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+                if (armor != null) {
+                    ArmorPlayerSkin.renderHands(pose, buffer, LightTexture.FULL_BRIGHT, model, armor, skin, slimSkin);
+                    renderArmor(pose, buffer, definition, armor, model);
+                }
             }
             buffer.endBatch();
         } finally {
@@ -101,16 +105,11 @@ final class ProjectYMenuFigure {
     }
 
     /** Draws the character's saved suit over the same posed player model. */
-    private static void renderArmor(PoseStack pose, MultiBufferSource buffer, String armorId, PlayerModel<?> model) {
-        LegacyArmorDefinition definition = LegacyArmorBalance.definition(armorId);
-        if (definition == null) {
-            return;
-        }
-        LegacyArmorModel armor = ARMOR_MODELS.computeIfAbsent(armorId,
-                id -> new LegacyArmorModel(id, definition.modelResourcePath()));
+    private static void renderArmor(PoseStack pose, MultiBufferSource buffer, LegacyArmorDefinition definition,
+                                    LegacyArmorModel armor, PlayerModel<?> model) {
         armor.setPoseSource(model);
         armor.setDetailGroupsEnabled(true);
-        ResourceLocation texture = ARMOR_TEXTURES.computeIfAbsent(armorId,
+        ResourceLocation texture = ARMOR_TEXTURES.computeIfAbsent(definition.id(),
                 id -> new ResourceLocation(ExampleMod.MODID, definition.textureResourcePath()));
         armor.renderToBuffer(pose, buffer.getBuffer(RenderType.armorCutoutNoCull(texture)),
                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);

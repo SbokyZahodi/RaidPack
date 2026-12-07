@@ -1,33 +1,11 @@
 {
-  "credit": "Project Y / ai-medkits/generate.py",
-  "gui_light": "side",
+  "loader": "forge:obj",
+  "model": "examplemod:models/item/medical/medkit_lid.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
   "textures": {
-    "case": "examplemod:item/medkit_ai_case",
-    "lid": "examplemod:item/medkit_ai_lid",
-    "rim": "examplemod:item/medkit_ai_rim",
-    "tray": "examplemod:item/medkit_ai_tray",
-    "cream": "examplemod:item/medkit_ai_cream",
-    "red": "examplemod:item/medkit_ai_red",
-    "label": "examplemod:item/medkit_ai_label",
-    "particle": "examplemod:item/medkit_ai_case"
-  },
-  "elements": [
-    {"name":"Fitted lid lip","from":[1.75,8.05,3.4],"to":[14.25,8.34,12.6],"faces":{"north":{"texture":"#rim","uv":[0,0,16,16]},"south":{"texture":"#rim","uv":[0,0,16,16]},"east":{"texture":"#rim","uv":[0,0,16,16]},"west":{"texture":"#rim","uv":[0,0,16,16]},"up":{"texture":"#rim","uv":[0,0,16,16]},"down":{"texture":"#rim","uv":[0,0,16,16]}}},
-    {"name":"Fitted lid lip left bevel","from":[1.4,8.05,3.75],"to":[1.75,8.34,12.25],"faces":{"north":{"texture":"#rim","uv":[0,0,16,16]},"south":{"texture":"#rim","uv":[0,0,16,16]},"east":{"texture":"#rim","uv":[0,0,16,16]},"west":{"texture":"#rim","uv":[0,0,16,16]},"up":{"texture":"#rim","uv":[0,0,16,16]},"down":{"texture":"#rim","uv":[0,0,16,16]}}},
-    {"name":"Fitted lid lip right bevel","from":[14.25,8.05,3.75],"to":[14.6,8.34,12.25],"faces":{"north":{"texture":"#rim","uv":[0,0,16,16]},"south":{"texture":"#rim","uv":[0,0,16,16]},"east":{"texture":"#rim","uv":[0,0,16,16]},"west":{"texture":"#rim","uv":[0,0,16,16]},"up":{"texture":"#rim","uv":[0,0,16,16]},"down":{"texture":"#rim","uv":[0,0,16,16]}}},
-    {"name":"Clamshell lid","from":[1.7999999999999998,8.34,3.45],"to":[14.200000000000001,9.25,12.55],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Clamshell lid left bevel","from":[1.45,8.34,3.8000000000000003],"to":[1.7999999999999998,9.25,12.200000000000001],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Clamshell lid right bevel","from":[14.200000000000001,8.34,3.8000000000000003],"to":[14.55,9.25,12.200000000000001],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Top molded bevel","from":[2.05,9.25,3.7],"to":[13.950000000000001,9.48,12.3],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Top molded bevel left bevel","from":[1.7,9.25,4.05],"to":[2.05,9.48,11.950000000000001],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Top molded bevel right bevel","from":[13.950000000000001,9.25,4.05],"to":[14.3,9.48,11.950000000000001],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Recessed printed panel","from":[2.75,9.481,5.0],"to":[13.25,9.5,10.8],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#label","uv":[0,16,16,0]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Lid edge ridge","from":[2.2,9.48,4.3],"to":[2.45,9.58,11.7],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Lid edge ridge","from":[13.55,9.48,4.3],"to":[13.8,9.58,11.7],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Snap clasp","from":[6.75,7.6,3.1],"to":[9.25,8.9,3.4],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Thumb grip","from":[7.05,7.65,2.96],"to":[8.95,7.9,3.1],"faces":{"north":{"texture":"#cream","uv":[0,0,16,16]},"south":{"texture":"#cream","uv":[0,0,16,16]},"east":{"texture":"#cream","uv":[0,0,16,16]},"west":{"texture":"#cream","uv":[0,0,16,16]},"up":{"texture":"#cream","uv":[0,0,16,16]},"down":{"texture":"#cream","uv":[0,0,16,16]}}},
-    {"name":"Inner instructions","from":[3.0,8.0,5.3],"to":[13.0,8.04,10.7],"faces":{"north":{"texture":"#cream","uv":[0,0,16,16]},"south":{"texture":"#cream","uv":[0,0,16,16]},"east":{"texture":"#cream","uv":[0,0,16,16]},"west":{"texture":"#cream","uv":[0,0,16,16]},"up":{"texture":"#cream","uv":[0,0,16,16]},"down":{"texture":"#cream","uv":[0,0,16,16]}}},
-    {"name":"Living hinge","from":[3.4,8.0,12.2],"to":[5.0,8.45,12.75],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}},
-    {"name":"Living hinge","from":[11.0,8.0,12.2],"to":[12.6,8.45,12.75],"faces":{"north":{"texture":"#lid","uv":[0,0,16,16]},"south":{"texture":"#lid","uv":[0,0,16,16]},"east":{"texture":"#lid","uv":[0,0,16,16]},"west":{"texture":"#lid","uv":[0,0,16,16]},"up":{"texture":"#lid","uv":[0,0,16,16]},"down":{"texture":"#lid","uv":[0,0,16,16]}}}
-  ]
+    "particle": "examplemod:item/ai_medkit/plastic"
+  }
 }

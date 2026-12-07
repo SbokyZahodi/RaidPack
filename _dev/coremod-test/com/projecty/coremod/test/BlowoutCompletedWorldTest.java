@@ -34,8 +34,15 @@ public final class BlowoutCompletedWorldTest {
             worldCalls++;
             if (!(insn.getNext() instanceof VarInsnNode load)
                     || load.getOpcode() != Opcodes.FLOAD || load.var != 1
-                    || !(load.getNext() instanceof MethodInsnNode call)
-                    || !call.name.equals("renderCompletedWorld") || !call.desc.equals("(F)V")) {
+                    || !(load.getNext() instanceof VarInsnNode pose)
+                    || pose.getOpcode() != Opcodes.ALOAD || pose.var != 4
+                    || !(pose.getNext() instanceof VarInsnNode projection)
+                    || projection.getOpcode() != Opcodes.ALOAD
+                    || !(projection.getNext() instanceof MethodInsnNode call)
+                    || !call.name.equals("renderCompletedWorld")
+                    || !call.desc.equals("(FLcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;)V")
+                    || !(world.getPrevious() instanceof VarInsnNode worldProjection)
+                    || worldProjection.var != projection.var) {
                 throw new AssertionError("Grade must follow world rendering before hand depth clear");
             }
         }

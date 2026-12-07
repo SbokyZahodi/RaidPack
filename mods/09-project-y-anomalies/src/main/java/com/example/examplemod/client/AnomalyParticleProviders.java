@@ -2,22 +2,13 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.anomalies.AnomalyParticles;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
@@ -40,36 +31,6 @@ public final class AnomalyParticleProviders {
     private static final MoteConfig GLOW = new MoteConfig(-0.01F, 0.96F, 30, 0.035F, 0.0F, false, true);
     private static final MoteConfig TOXIC = new MoteConfig(-0.04F, 0.965F, 60, 0.42F, 0.016F,
             true, false, 0.55F, 1.0F, 0.25F, true);
-
-    /**
-     * Additive sheet for glow-authored sprites (arc lines, sparks, glow orbs):
-     * the reference art has a black background, so plain alpha blending shows
-     * dark boxes while additive makes black contribute nothing.
-     */
-    private static final ParticleRenderType ADDITIVE_SHEET = new ParticleRenderType() {
-        @Override
-        public void begin(BufferBuilder buffer, TextureManager textureManager) {
-            RenderSystem.depthMask(false);
-            RenderSystem.setShader(GameRenderer::getParticleShader);
-            RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
-            RenderSystem.enableBlend();
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
-            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-        }
-
-        @Override
-        public void end(Tesselator tesselator) {
-            tesselator.end();
-            RenderSystem.depthMask(true);
-            RenderSystem.disableBlend();
-            RenderSystem.defaultBlendFunc();
-        }
-
-        @Override
-        public String toString() {
-            return "PROJECTY_ADDITIVE";
-        }
-    };
 
     private AnomalyParticleProviders() {
     }
@@ -120,7 +81,6 @@ public final class AnomalyParticleProviders {
         private final SpriteSet sprites;
         private final float grow;
         private final boolean animated;
-        private final boolean additive;
         private final boolean fullBright;
         private final boolean nightDimming;
 
@@ -131,7 +91,6 @@ public final class AnomalyParticleProviders {
             this.sprites = sprites;
             this.grow = config.grow();
             this.animated = config.animated();
-            this.additive = config.additive();
             this.fullBright = config.fullBright();
             this.nightDimming = config != TOXIC && !config.additive();
             this.gravity = config.gravity();
@@ -177,7 +136,9 @@ public final class AnomalyParticleProviders {
 
         @Override
         public ParticleRenderType getRenderType() {
-            return additive ? ADDITIVE_SHEET : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+            // Custom additive ParticleRenderType breaks under Oculus shaderpacks (opaque black squares);
+            // all particle textures carry proper alpha channels and render safely on translucent sheet.
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
         }
 
         @Override

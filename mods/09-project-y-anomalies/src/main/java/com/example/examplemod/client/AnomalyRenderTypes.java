@@ -1,6 +1,7 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.anomalies.AnomalyType;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -35,6 +36,10 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class AnomalyRenderTypes extends RenderStateShard {
     private static ShaderInstance flowShader;
+    private static ShaderInstance energyShader;
+    private static ShaderInstance ribbonShader;
+    private static ShaderInstance kisselShader;
+    private static ShaderInstance singularityShader;
     private static ShaderInstance steamShader;
     private static ShaderInstance fireShader;
     private static ShaderInstance heatShader;
@@ -42,11 +47,36 @@ public final class AnomalyRenderTypes extends RenderStateShard {
     private static ShaderInstance volumeShader;
     private static ShaderInstance volumeScreenShader;
 
+    private static final TransparencyStateShard ADDITIVE_ALPHA_TRANSPARENCY = new TransparencyStateShard(
+            "projecty_additive_alpha",
+            () -> {
+                RenderSystem.enableBlend();
+                RenderSystem.blendFuncSeparate(
+                        GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
+                        GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+            },
+            () -> {
+                RenderSystem.disableBlend();
+                RenderSystem.defaultBlendFunc();
+            });
+
     @SubscribeEvent
     public static void registerShaders(RegisterShadersEvent event) throws IOException {
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
                 new ResourceLocation(ExampleMod.MODID, "anomaly_flow"), DefaultVertexFormat.POSITION_COLOR_TEX),
                 shader -> flowShader = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                new ResourceLocation(ExampleMod.MODID, "anomaly_energy"), DefaultVertexFormat.POSITION_COLOR_TEX),
+                shader -> energyShader = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                new ResourceLocation(ExampleMod.MODID, "anomaly_ribbon"), DefaultVertexFormat.POSITION_COLOR_TEX),
+                shader -> ribbonShader = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                new ResourceLocation(ExampleMod.MODID, "anomaly_kissel"), DefaultVertexFormat.POSITION_COLOR_TEX),
+                shader -> kisselShader = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                new ResourceLocation(ExampleMod.MODID, "anomaly_singularity"), DefaultVertexFormat.POSITION_COLOR_TEX),
+                shader -> singularityShader = shader);
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
                 new ResourceLocation(ExampleMod.MODID, "anomaly_steam"), DefaultVertexFormat.POSITION_COLOR_TEX),
                 shader -> steamShader = shader);
@@ -68,26 +98,10 @@ public final class AnomalyRenderTypes extends RenderStateShard {
     }
 
     public static void setTime(float seconds) {
-        if (steamShader != null && steamShader.getUniform("FlowTime") != null) {
-            steamShader.getUniform("FlowTime").set(seconds);
-        }
-        if (fireShader != null && fireShader.getUniform("FlowTime") != null) {
-            fireShader.getUniform("FlowTime").set(seconds);
-        }
-        if (flowShader != null && flowShader.getUniform("FlowTime") != null) {
-            flowShader.getUniform("FlowTime").set(seconds);
-        }
-        if (heatShader != null && heatShader.getUniform("FlowTime") != null) {
-            heatShader.getUniform("FlowTime").set(seconds);
-        }
-        if (emberShader != null && emberShader.getUniform("FlowTime") != null) {
-            emberShader.getUniform("FlowTime").set(seconds);
-        }
-        if (volumeShader != null && volumeShader.getUniform("FlowTime") != null) {
-            volumeShader.getUniform("FlowTime").set(seconds);
-        }
-        if (volumeScreenShader != null && volumeScreenShader.getUniform("FlowTime") != null) {
-            volumeScreenShader.getUniform("FlowTime").set(seconds);
+        for (ShaderInstance shader : new ShaderInstance[]{flowShader, energyShader, ribbonShader,
+                kisselShader, singularityShader, steamShader, fireShader, heatShader, emberShader,
+                volumeShader, volumeScreenShader}) {
+            if (shader != null) setUniform(shader, "FlowTime", seconds);
         }
     }
 
@@ -98,7 +112,8 @@ public final class AnomalyRenderTypes extends RenderStateShard {
     }
 
     static void setBrightness(float brightness) {
-        for (ShaderInstance shader : new ShaderInstance[]{flowShader, steamShader, fireShader,
+        for (ShaderInstance shader : new ShaderInstance[]{flowShader, energyShader, ribbonShader,
+                kisselShader, singularityShader, steamShader, fireShader,
                 heatShader, emberShader, volumeShader, volumeScreenShader}) {
             if (shader != null) setUniform(shader, "NightBrightness", brightness);
         }
@@ -113,7 +128,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
             RenderType.CompositeState.builder()
                     .setShaderState(new ShaderStateShard(() -> flowShader))
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                    .setCullState(NO_CULL)
+                    .setCullState(CULL)
                     .setWriteMaskState(COLOR_WRITE)
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
                     .setOutputState(MAIN_TARGET)
@@ -121,6 +136,62 @@ public final class AnomalyRenderTypes extends RenderStateShard {
 
     /** Procedural material drawn after the external shader pipeline finishes. */
     public static RenderType field() { return FIELD; }
+
+    private static final RenderType ENERGY = RenderType.create("projecty_anomaly_energy",
+            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 65536, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> energyShader))
+                    .setTransparencyState(ADDITIVE_ALPHA_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setOutputState(MAIN_TARGET)
+                    .createCompositeState(false));
+
+    /** Additive luminous plasma arcs, coronas and glowing droplets. */
+    static RenderType energy() { return ENERGY; }
+
+    private static final RenderType RIBBON = RenderType.create("projecty_anomaly_ribbon",
+            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 65536, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> ribbonShader))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setOutputState(MAIN_TARGET)
+                    .createCompositeState(false));
+
+    /** Directional wind/dust ribbons and 3D tumbling debris shards. */
+    static RenderType ribbon() { return RIBBON; }
+
+    private static final RenderType KISSEL = RenderType.create("projecty_anomaly_kissel",
+            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 32768, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> kisselShader))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setOutputState(MAIN_TARGET)
+                    .createCompositeState(false));
+
+    /** Cellular bioluminescent acid surface for Kissel pools. */
+    static RenderType kissel() { return KISSEL; }
+
+    private static final RenderType SINGULARITY = RenderType.create("projecty_anomaly_singularity",
+            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 16384, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> singularityShader))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setOutputState(MAIN_TARGET)
+                    .createCompositeState(false));
+
+    /** Event horizon core and tilted accretion disk for Blackhole anomalies. */
+    static RenderType singularity() { return SINGULARITY; }
 
     private static final RenderType STEAM = RenderType.create("projecty_anomaly_steam",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 32768, false, true,
@@ -178,7 +249,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     }, () -> {
                     }))
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                    .setCullState(NO_CULL)
+                    .setCullState(CULL)
                     .setWriteMaskState(COLOR_WRITE)
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
                     .setOutputState(MAIN_TARGET)

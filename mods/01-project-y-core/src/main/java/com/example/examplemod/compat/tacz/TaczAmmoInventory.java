@@ -1,129 +1,100 @@
 package com.example.examplemod.compat.tacz;
 
 import com.example.examplemod.inventory.ProjectYBackpackInventory;
+import com.example.examplemod.inventory.RaidLootTracker;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemHandlerHelper;
 
-/**
- * TaCZ scans only the player's vanilla item handler, which covers the main
- * inventory, armor and offhand. Project Y keeps fifteen extra backpack cells
- * outside that handler, so ammunition stored there looked absent to every
- * reload and fire check. The coremod routes TaCZ's item-handler lookups
- * through this bridge, which appends the extra cells for players without
- * changing the player capability seen by other mods.
- */
+import java.util.Iterator;
+import java.util.stream.IntStream;
+
+/** Supplies the same backpack to TaCZ's inventory readers and item consumers. */
 public final class TaczAmmoInventory {
     private TaczAmmoInventory() {
     }
 
     public static LazyOptional<IItemHandler> get(Entity entity) {
-        LazyOptional<IItemHandler> vanilla =
-                entity.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
-        if (!(entity instanceof Player player)) {
-            return vanilla;
+        if (entity instanceof Player player) {
+            return LazyOptional.of(() -> new BackpackHandler(ProjectYBackpackInventory.of(player)));
         }
-        return vanilla.lazyMap(handler -> new BackpackHandler(player, handler));
+        return entity.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
+    }
+
+    public static int slotCount(Inventory inventory) {
+        return ProjectYBackpackInventory.SLOT_COUNT;
+    }
+
+    public static ItemStack backpackStack(Inventory inventory, int slot) {
+        return slot == ProjectYBackpackInventory.HAND_SLOT
+                ? ItemStack.EMPTY : ProjectYBackpackInventory.of(inventory.player).getItem(slot);
+    }
+
+    public static Iterator<ItemStack> backpackItems(Inventory inventory) {
+        var backpack = ProjectYBackpackInventory.of(inventory.player);
+        return IntStream.range(1, backpack.getContainerSize()).mapToObj(backpack::getItem).iterator();
+    }
+
+    public static void flushExtraction(int taken, IItemHandler handler) {
+        if (taken > 0 && handler instanceof BackpackHandler backpackHandler) {
+            backpackHandler.backpack.setChanged();
+        }
     }
 
     private static final class BackpackHandler implements IItemHandler {
-        private final IItemHandler vanilla;
         private final ProjectYBackpackInventory backpack;
-        private final int vanillaSlots;
 
-        private BackpackHandler(Player player, IItemHandler vanilla) {
-            this.vanilla = vanilla;
-            this.backpack = ProjectYBackpackInventory.of(player);
-            this.vanillaSlots = vanilla.getSlots();
+        private BackpackHandler(ProjectYBackpackInventory backpack) {
+            this.backpack = backpack;
         }
 
         @Override
         public int getSlots() {
-            return vanillaSlots + ProjectYBackpackInventory.EXTRA_SLOTS;
+            return ProjectYBackpackInventory.SLOT_COUNT - 1;
         }
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            if (slot < vanillaSlots) {
-                return vanilla.getStackInSlot(slot);
-            }
-            return backpack.getItem(extraIndex(slot));
+            return valid(slot) ? backpack.getItem(slot + 1) : ItemStack.EMPTY;
         }
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            if (slot < vanillaSlots) {
-                return vanilla.insertItem(slot, stack, simulate);
-            }
-            if (stack.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-            int extraSlot = extraIndex(slot);
-            ItemStack current = backpack.getItem(extraSlot);
-            if (current.isEmpty()) {
-                if (!simulate) {
-                    backpack.setItem(extraSlot, stack.copy());
-                    backpack.setChanged();
-                }
-                return ItemStack.EMPTY;
-            }
-            if (!ItemHandlerHelper.canItemStacksStack(current, stack)) {
-                return stack;
-            }
-            int room = Math.min(stack.getMaxStackSize(), getSlotLimit(slot)) - current.getCount();
-            if (room <= 0) {
-                return stack;
-            }
-            int moved = Math.min(room, stack.getCount());
-            if (!simulate) {
-                current.grow(moved);
-                backpack.setItem(extraSlot, current);
-                backpack.setChanged();
-            }
-            ItemStack remainder = stack.copy();
-            remainder.shrink(moved);
-            return remainder;
+            // TaCZ only needs this view for availability, extraction and in-place ammo box usage.
+            return stack;
         }
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot < vanillaSlots) {
-                return vanilla.extractItem(slot, amount, simulate);
-            }
-            if (amount <= 0) {
+            if (!valid(slot) || amount <= 0) {
                 return ItemStack.EMPTY;
             }
-            int extraSlot = extraIndex(slot);
-            ItemStack current = backpack.getItem(extraSlot);
+            ItemStack current = getStackInSlot(slot);
             if (current.isEmpty()) {
                 return ItemStack.EMPTY;
             }
-            int taken = Math.min(amount, current.getCount());
             if (simulate) {
-                return current.copyWithCount(taken);
+                return RaidLootTracker.split(current.copy(), amount);
             }
-            return backpack.removeItem(extraSlot, taken);
+            return backpack.removeItem(slot + 1, amount);
         }
 
         @Override
         public int getSlotLimit(int slot) {
-            if (slot < vanillaSlots) {
-                return vanilla.getSlotLimit(slot);
-            }
-            return Integer.MAX_VALUE;
+            return valid(slot) ? Integer.MAX_VALUE : 0;
         }
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return slot < vanillaSlots ? vanilla.isItemValid(slot, stack) : true;
+            return false;
         }
 
-        private int extraIndex(int slot) {
-            return ProjectYBackpackInventory.VANILLA_SLOTS + slot - vanillaSlots;
+        private boolean valid(int slot) {
+            return slot >= 0 && slot < getSlots();
         }
     }
 }

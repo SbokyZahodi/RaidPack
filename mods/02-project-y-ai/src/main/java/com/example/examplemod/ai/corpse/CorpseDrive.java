@@ -36,6 +36,13 @@ public interface CorpseDrive {
     void steer(int bone, Vector3f out);
 
     /**
+     * Extra angular speed when the trunk first tips into the fall, in the
+     * trunk's frame. The solver fades it out over a short window while terrain
+     * and joint limits determine where the limb can settle.
+     */
+    default void release(int bone, Vector3f out) { out.zero(); }
+
+    /**
      * Multiplier for the angular damping of a bone whose box touches terrain.
      * 1 keeps the default behaviour; smaller values make a limb resist a fall
      * under the body (a hand or knee taking weight while tone remains).
@@ -55,7 +62,7 @@ public interface CorpseDrive {
     /** Remaining muscle tone: 1 at the instant of death, 0 when fully limp. */
     float tone();
 
-    /** False once the drive stopped steering; the rig then coasts on physics alone. */
+    /** False once active steering and bracing have ended. */
     boolean active();
 
     /** Advances the drive by one server tick. Called exactly once per rig tick. */

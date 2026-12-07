@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 const types = [
   ['electra', 'Электра', '#71caff', 'Э'], ['kissel', 'Кисель', '#a7dc69', 'К'],
   ['carousel', 'Карусель', '#d6b4ff', 'Кр'], ['trampoline', 'Батут', '#ffcd74', 'Б'],
-  ['steam', 'Пар', '#e0e8ed', 'П'], ['funnel', 'Воронка', '#b89eff', 'В'],
+  ['steam', 'Пар', '#e0e8ed', 'П'],
   ['lighter', 'Жарка', '#ff9566', 'Ж'], ['blackhole', 'Чёрная дыра', '#d398cb', 'ЧД'],
 ];
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
@@ -15,7 +15,7 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
 export function resolveAnomaly(type, id) {
   let token = String(type ?? '').trim().toLowerCase();
   if (token === 'anomaly') {
-    if (/lighter|zharka|жарк|fire/.test(id.toLowerCase())) return types[6];
+    if (/lighter|zharka|жарк|fire/.test(id.toLowerCase())) return types[5];
     let hash = 0;
     for (let index = 0; index < id.length; index++) hash = (31 * hash + id.charCodeAt(index)) | 0;
     return types[((hash % types.length) + types.length) % types.length];

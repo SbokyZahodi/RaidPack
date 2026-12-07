@@ -19,7 +19,11 @@ public final class EventAnomalyFields {
         AnomalyZoneSpawner.broadcast(level.getServer());
     }
     public static void remove(ServerLevel level, String owner) {
-        if (FIELDS.remove(owner) != null) AnomalyZoneSpawner.broadcast(level.getServer());
+        List<AnomalyInstance> removed = FIELDS.remove(owner);
+        if (removed != null) {
+            BlackHoleCapture.cancel(level, removed);
+            AnomalyZoneSpawner.broadcast(level.getServer());
+        }
     }
     public static List<AnomalyInstance> all() { return FIELDS.values().stream().flatMap(List::stream).toList(); }
     public static List<AnomalyInstance> inDimension(String dimension) {

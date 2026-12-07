@@ -44,9 +44,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Server-owned raid boss encounter. A successful 10% roll announces the squad
+ * Server-owned raid boss encounter. A successful 30% roll pre-populates the squad
  * and publishes a PDA/JourneyMap marker; the physical squad is materialized
- * only when the player approaches the chosen loaded area.
+ * during the covered raid entry transition.
  *
  * <p>Every difference between bosses — location, chance, gear, valuables and
  * announcement — is read from {@link BossCatalog}. Adding a boss on another
@@ -55,13 +55,12 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class BossDirector {
+    private static final String RADIO_CHANNEL = "Слухи в эфире";
     public static final String TAG = "project_y_boss";
     public static final String LEADER_KEY = "project_y_boss_leader";
     private static final String SESSION = "project_y_boss_session";
     private static final String BOSS_ID = "project_y_boss_id";
     private static final String SQUAD_RANK_KEY = "project_y_squad_rank";
-    private static final double SPAWN_DISTANCE = 160.0D;
-    private static final long RETRY_TICKS = 20L;
     private static BossDirector current;
     private final ServerLevel level;
     private final UUID owner;
@@ -73,7 +72,7 @@ public final class BossDirector {
     private UUID bossId;
     private boolean spawned, bossDead, markerLive;
     private int spawnFailures;
-    private long nextSpawnAttempt;
+    private final com.example.examplemod.world.RaidEncounterChunks chunks;
     private String lastResult = "Босс ещё не выбран.";
 
     private BossDirector(ServerPlayer player, RaidLocations.Location location,
@@ -83,6 +82,7 @@ public final class BossDirector {
         this.location = location;
         this.definition = definition;
         this.zone = zone;
+        this.chunks = new com.example.examplemod.world.RaidEncounterChunks(level);
     }
 
     /** Called after the raid deploy, when the player is already in the field. */
@@ -98,6 +98,7 @@ public final class BossDirector {
             return;
         }
         BossDefinition definition = BossSpawnRules.roll(eligible,
+                com.example.examplemod.world.ActiveRaidState.current().bossChanceScale(),
                 bound -> player.serverLevel().random.nextInt(bound)).orElse(null);
         if (definition == null) {
             return;
@@ -105,7 +106,9 @@ public final class BossDirector {
         BossDefinition.Zone zone = BossSpawnRules.chooseZone(definition,
                 bound -> player.serverLevel().random.nextInt(bound));
         current = new BossDirector(player, location, definition, zone);
-        current.announce(player);
+        current.chunks.load(zone.x(), zone.z(), zone.radius() + 12);
+        if (current.trySpawn(player)) current.announce(player);
+        else finish();
     }
 
     /** Manual operator command: skip the chance roll but keep all safety rules. */
@@ -122,9 +125,11 @@ public final class BossDirector {
         BossDefinition.Zone zone = BossSpawnRules.chooseZone(definition,
                 bound -> player.serverLevel().random.nextInt(bound));
         current = new BossDirector(player, AgropromRaid.location(player), definition, zone);
-        current.announce(player);
+        current.chunks.load(zone.x(), zone.z(), zone.radius() + 12);
         current.lastResult = "Принудительный спавн " + definition.id();
-        return current.trySpawn(player);
+        if (current.trySpawn(player)) { current.announce(player); return true; }
+        finish();
+        return false;
     }
 
     public static void finish() {
@@ -150,7 +155,7 @@ public final class BossDirector {
     }
 
     private void announce(ServerPlayer player) {
-        ProjectYNotifications.radio(player, "Сталкеры", definition.announcement());
+        ProjectYNotifications.radio(player, RADIO_CHANNEL, definition.announcement());
         markerLive = true;
         lastResult = "Появление " + definition.id() + " в зоне " + zone.id();
         sendMarkers(player);
@@ -159,20 +164,7 @@ public final class BossDirector {
     }
 
     private void update(ServerPlayer player) {
-        if (!spawned) {
-            double dx = player.getX() - (zone.x() + 0.5D);
-            double dz = player.getZ() - (zone.z() + 0.5D);
-            if (dx * dx + dz * dz > SPAWN_DISTANCE * SPAWN_DISTANCE) {
-                return;
-            }
-            long now = level.getGameTime();
-            if (now < nextSpawnAttempt) {
-                return;
-            }
-            nextSpawnAttempt = now + RETRY_TICKS * Math.min(5, spawnFailures + 1);
-            trySpawn(player);
-            return;
-        }
+        if (!spawned) return;
         if (!bossDead && bossId != null
                 && level.getEntity(bossId) instanceof net.minecraft.world.entity.LivingEntity living
                 && !living.isAlive()) {
@@ -307,7 +299,8 @@ public final class BossDirector {
         }
         SyncMapMarkersPacket.Marker marker = new SyncMapMarkersPacket.Marker(
                 definition.id(), "boss", definition.markerLabel(),
-                (int) Math.floor(point.x), (int) Math.floor(point.y), (int) Math.floor(point.z), 0);
+                (int) Math.floor(point.x), (int) Math.floor(point.y), (int) Math.floor(point.z), 0,
+                RADIO_CHANNEL, definition.announcement());
         ModNetworking.sendToPlayer(player, new SyncMapMarkersPacket("boss", dimension, List.of(marker)));
     }
 
@@ -328,6 +321,7 @@ public final class BossDirector {
             }
         }
         entityIds.clear();
+        chunks.close();
         if (level.getServer() != null) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(owner);
             if (player != null) {

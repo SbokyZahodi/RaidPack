@@ -30,11 +30,6 @@ public final class WatchGunCompat {
                 || synced.getSynReloadState().getCountDown() > 0;
     }
 
-    /** True when the main hand holds a TaCZ gun: its model draws both hands, so the scene lowers it whole. */
-    public static boolean holdsFirstPersonGun(LocalPlayer player) {
-        return IGun.getIGunOrNull(player.getMainHandItem()) != null;
-    }
-
     @SubscribeEvent public static void reload(GunReloadEvent event) {
         if (event.getEntity() == Minecraft.getInstance().player) WatchClient.interrupt();
     }

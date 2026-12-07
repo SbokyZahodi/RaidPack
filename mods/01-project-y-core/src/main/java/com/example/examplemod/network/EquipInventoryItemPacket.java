@@ -2,6 +2,7 @@ package com.example.examplemod.network;
 
 import com.example.examplemod.inventory.ProjectYArmorSync;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
+import com.example.examplemod.inventory.ProjectYNvgSync;
 import com.example.examplemod.inventory.WeaponLoadoutSync;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +34,7 @@ public record EquipInventoryItemPacket(int sourceMenuSlot, int targetMenuSlot) {
                 ModNetworking.sendToPlayer(player,
                         new SyncInventoryGridLayoutPacket(menu.containerId, menu.getLayout()));
                 ProjectYArmorSync.syncPlayer(player);
+                ProjectYNvgSync.syncPlayer(player);
                 WeaponLoadoutSync.syncPlayer(player);
             });
         }

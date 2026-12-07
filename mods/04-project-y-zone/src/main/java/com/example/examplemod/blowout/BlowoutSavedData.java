@@ -47,16 +47,17 @@ public final class BlowoutSavedData extends SavedData {
         if (tag.getInt("schema") > BlowoutBalance.SCHEMA_VERSION) {
             data.phase = BlowoutPhase.IDLE;
         }
-        // Never restore an active strike: the world may have changed while
-        // the server was down. The director converts this on first tick.
-        if (data.phase == BlowoutPhase.STRIKE) {
-            data.phase = BlowoutPhase.WARNING;
-        }
         data.phaseEndGameTime = tag.getLong("phaseEnd");
         data.nextBlowoutGameTime = tag.getLong("nextBlowout");
         data.calmTicks = Math.max(0L, tag.getLong("calmTicks"));
         data.warningTicks = Math.max(20L, tag.getLong("warningTicks"));
         data.strikeTicks = Math.max(20L, tag.getLong("strikeTicks"));
+        if (data.phase == BlowoutPhase.STRIKE) {
+            // The saved deadline belongs to the strike. Keep the warning
+            // grace through that deadline, even if the old warning was longer.
+            data.phase = BlowoutPhase.WARNING;
+            data.warningTicks = BlowoutBalance.warningDuration(data.warningTicks);
+        }
         data.fertileUntilGameTime = Math.max(0L, tag.getLong("fertileUntil"));
         data.lastRetickGameTime = Math.max(0L, tag.getLong("lastRetick"));
         data.artefactsSpawned = Math.max(0, tag.getInt("artefactsSpawned"));

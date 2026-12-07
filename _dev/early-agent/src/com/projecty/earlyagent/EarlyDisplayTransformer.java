@@ -35,7 +35,7 @@ public final class EarlyDisplayTransformer implements ClassFileTransformer {
     public static final String STARTUP_LOG_MESSAGES_DESC = "(" + BUFFER + FONT + CONTEXT + ")V";
     public static final String STARTUP_PROGRESS_DESC = "(" + FONT + BUFFER + CONTEXT + "I)V";
     public static final String LAMBDA_ANVIL_DESC = "(" + FONT + BUFFER + CONTEXT + "[II)V";
-    public static final String BRAND_TITLE = "PROJECT Y";
+    public static final String BRAND_TITLE = "RaidPack";
     public static final String BRAND_SUB = "EXTRACTION / SURVIVAL";
 
     // Require all signatures before changing anything. These stock overlays otherwise

@@ -218,8 +218,8 @@ public final class WeatherDirector {
         long now = overworld.getGameTime();
         long left = data.phaseEndGameTime() > 0L ? Math.max(0L, (data.phaseEndGameTime() - now + 19L) / 20L) : 0L;
         if (data.parked()) {
-            return "[Project Y] Погода приостановлена (выброс владеет небом).";
+            return "[RaidPack] Погода приостановлена (выброс владеет небом).";
         }
-        return "[Project Y] Погода: " + data.state().id() + ", сменится через " + left + "с.";
+        return "[RaidPack] Погода: " + data.state().id() + ", сменится через " + left + "с.";
     }
 }

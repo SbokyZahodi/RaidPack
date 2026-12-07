@@ -1,0 +1,1429 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ПДА Project Y — текущий экран и два варианта переработки</title>
+<style>
+:root{
+  --bg:#070a09;
+  --panel:#0d1210;
+  --panel-2:#111815;
+  --line:#26312c;
+  --line-soft:rgba(70,86,78,.5);
+  --text:#e7ece7;
+  --muted:#9ba9a1;
+  --dim:#69776f;
+  --mint:#b8d3c2;
+  --mint-soft:#7f9e8e;
+  --sand:#d6bd8c;
+  --danger:#cf8b78;
+  --font-ui:"Segoe UI","Inter",system-ui,-apple-system,sans-serif;
+  --font-tech:"Bahnschrift","DIN Alternate","Segoe UI",sans-serif;
+  --font-mono:"Cascadia Mono","Consolas",monospace;
+  --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.46'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;min-width:320px;overflow-x:hidden;
+  background:
+    radial-gradient(1100px 580px at 8% -8%,rgba(184,211,194,.065),transparent 62%),
+    radial-gradient(900px 520px at 94% 16%,rgba(214,189,140,.05),transparent 62%),
+    var(--bg);
+  color:var(--text);font-family:var(--font-ui);font-size:16px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;background-image:var(--noise)}
+[hidden]{display:none!important}
+button{font:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.page{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:0 clamp(16px,3vw,44px) 56px}
+.icon{width:1em;height:1em;display:inline-block;vertical-align:-.12em;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- page masthead ---------- */
+.masthead{padding-top:28px}
+.mast-top{display:flex;justify-content:space-between;gap:18px;padding-bottom:15px;border-bottom:1px solid var(--line);font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.brandmark{display:flex;align-items:center;gap:10px;color:var(--muted)}
+.brandmark::before{content:"";width:7px;height:7px;border:1px solid var(--mint);transform:rotate(45deg);display:inline-block}
+.mast-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);gap:clamp(28px,6vw,90px);align-items:end;padding:clamp(34px,6vw,70px) 0 clamp(26px,4vw,44px)}
+.eyebrow{margin:0;font-family:var(--font-mono);font-size:9px;line-height:1.4;letter-spacing:.17em;text-transform:uppercase;color:var(--dim)}
+.mast-title{margin:13px 0 0;font-family:var(--font-tech);font-weight:600;font-size:clamp(46px,7.2vw,100px);line-height:.9;letter-spacing:-.035em;text-transform:uppercase}
+.mast-title .accent{color:var(--mint)}
+.lede{max-width:610px;margin:0 0 4px;font-size:clamp(14px,1.12vw,17px);line-height:1.7;color:var(--muted)}
+.mast-meta{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.mast-meta div{padding:13px 16px;border-left:1px solid var(--line)}
+.mast-meta div:first-child{border-left:0;padding-left:0}
+.mast-meta span{display:block;margin-bottom:4px;font-family:var(--font-mono);font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.mast-meta b{font-family:var(--font-tech);font-size:17px;font-weight:500;letter-spacing:.01em;color:var(--text)}
+
+/* ---------- sticky toolbar ---------- */
+.toolbar{position:sticky;top:10px;z-index:40;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:20px;padding:7px 9px;border:1px solid rgba(70,86,78,.68);border-radius:8px;background:rgba(8,12,10,.86);backdrop-filter:blur(18px);box-shadow:0 20px 52px -34px #000}
+.tool-group{display:flex;align-items:center;gap:3px}
+.tool-caption{padding:0 7px 0 4px;font-family:var(--font-mono);font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.nav-link{height:32px;padding:0 10px;border:1px solid transparent;border-radius:4px;background:none;color:var(--dim);cursor:pointer;font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.nav-link b{margin-right:6px;font-weight:500;color:var(--mint)}
+.nav-link:hover{color:var(--text)}
+.nav-link.is-active{color:var(--text);background:#151d19;border-color:var(--line)}
+.screen-switch{display:flex;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:#0b100e}
+.screen-switch button{display:flex;align-items:center;gap:7px;height:32px;padding:0 14px;border:0;border-left:1px solid var(--line);background:none;color:var(--muted);cursor:pointer;font-size:9.5px;letter-spacing:.02em}
+.screen-switch button:first-child{border-left:0}
+.screen-switch button .icon{font-size:13px;color:var(--dim)}
+.screen-switch button[aria-selected="true"]{background:#1b241f;color:var(--text)}
+.screen-switch button[aria-selected="true"] .icon{color:var(--mint)}
+.tool-spacer{flex:1}
+.tools-right{display:flex;align-items:center;gap:8px}
+.tool-button{display:flex;align-items:center;gap:7px;height:32px;padding:0 11px;border:1px solid var(--line);border-radius:4px;background:none;color:var(--muted);cursor:pointer;font-size:9px;letter-spacing:.03em}
+.tool-button .icon{font-size:13px}
+.tool-button:hover{color:var(--text)}
+.tool-button[aria-pressed="true"]{border-color:rgba(184,211,194,.5);background:#17201b;color:var(--mint)}
+.keyboard-note{display:flex;align-items:center;gap:6px;padding:0 7px;font-family:var(--font-mono);font-size:8px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border:1px solid var(--line);border-bottom-color:#3b4a42;border-radius:3px;background:#101613;color:var(--muted);font-family:var(--font-mono);font-size:8px;font-weight:400}
+
+/* ---------- implementation status ---------- */
+.implementation-note{display:flex;align-items:flex-start;gap:11px;margin-top:16px;padding:13px 16px;border:1px solid rgba(214,189,140,.28);border-radius:6px;background:linear-gradient(90deg,rgba(214,189,140,.07),rgba(214,189,140,.015));color:var(--muted);font-size:12px;line-height:1.6}
+.implementation-note .icon{margin-top:2px;color:var(--sand);font-size:15px}
+.implementation-note p{margin:0}
+.implementation-note b{color:var(--text);font-weight:500}
+
+/* ---------- review sections ---------- */
+.review{margin-top:clamp(54px,7vw,88px);padding-top:24px;border-top:1px solid var(--line);scroll-margin-top:80px}
+.review-head{display:grid;grid-template-columns:42px minmax(250px,.9fr) minmax(300px,1.13fr) auto;gap:22px;align-items:start}
+.review-index{padding-top:8px;font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--dim)}
+.review-head h2{max-width:460px;margin:7px 0 0;font-family:var(--font-tech);font-weight:600;font-size:clamp(24px,2.6vw,36px);line-height:1;letter-spacing:-.02em;text-transform:uppercase}
+.review-summary{margin:2px 0 0;color:var(--muted);font-size:13.5px;line-height:1.66}
+.review-tag{align-self:start;margin-top:7px;padding:4px 8px;border:1px solid var(--line);border-radius:2px;font-family:var(--font-mono);font-size:7.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.review-tag--a{color:var(--mint);border-color:rgba(184,211,194,.35)}
+.review-tag--b{color:var(--sand);border-color:rgba(214,189,140,.35)}
+.device-wrap{position:relative;margin-top:26px;padding:clamp(14px,2.8vw,34px);border:1px solid var(--line);border-radius:9px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,rgba(104,126,112,.14),transparent 58%),linear-gradient(180deg,#0c110f,#090d0b)}
+.zoom-button{position:absolute;right:14px;top:14px;z-index:4;display:flex;align-items:center;gap:7px;height:28px;padding:0 9px;border:1px solid var(--line);border-radius:3px;background:rgba(9,13,11,.72);color:var(--muted);cursor:pointer;font-size:8.5px;letter-spacing:.04em;backdrop-filter:blur(8px)}
+.zoom-button .icon{font-size:12px}
+.zoom-button:hover{color:var(--text);border-color:var(--line-soft)}
+.device{position:relative;width:100%;max-width:1320px;margin:0 auto;aspect-ratio:1040/610;isolation:isolate}
+.device-stage{position:absolute;left:0;top:0;width:1040px;height:610px;transform-origin:top left;transform:scale(var(--device-scale,1))}
+
+/* physical shell */
+.shell{position:absolute;inset:0;border-radius:42px;border:1px solid #3a413d;background:radial-gradient(120% 130% at 18% 0%,rgba(255,255,255,.075),transparent 30%),linear-gradient(145deg,#2b302e 0%,#171b19 24%,#1d211f 62%,#0d100f 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -3px 8px rgba(0,0,0,.85),0 48px 100px -35px rgba(0,0,0,.95);overflow:hidden}
+.shell::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:var(--noise);opacity:.085;mix-blend-mode:overlay}
+.shell::after{content:"";position:absolute;inset:14px;border-radius:32px;border:1px solid rgba(255,255,255,.032);pointer-events:none}
+.screen-frame{position:absolute;left:64px;top:58px;width:912px;height:494px;padding:8px;border-radius:12px;background:linear-gradient(160deg,#050807,#0a0d0b);box-shadow:inset 0 2px 8px #000,0 1px 0 rgba(255,255,255,.07),0 0 0 1px #000;z-index:2}
+.screen{position:relative;width:896px;height:478px;overflow:hidden;border-radius:4px;background:#101513;box-shadow:inset 0 0 0 1px rgba(190,210,198,.055)}
+.screen-glare{position:absolute;inset:0;z-index:20;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.042),rgba(255,255,255,0) 27%,rgba(255,255,255,0) 72%,rgba(255,255,255,.012));mix-blend-mode:screen}
+.screen::after{content:"";position:absolute;inset:0;z-index:21;pointer-events:none;box-shadow:inset 0 0 28px rgba(0,0,0,.42)}
+.bumper{position:absolute;z-index:3;width:74px;height:46px;border:1px solid #3b423e;border-radius:15px;background:linear-gradient(155deg,#2d3330,#121614 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 7px 14px rgba(0,0,0,.5)}
+.bumper::after{content:"";position:absolute;inset:7px;border:1px solid rgba(255,255,255,.04);border-radius:10px}
+.bumper--tl{left:18px;top:9px;transform:rotate(-7deg)}
+.bumper--tr{right:18px;top:9px;transform:rotate(7deg)}
+.bumper--bl{left:18px;bottom:9px;transform:rotate(7deg)}
+.bumper--br{right:18px;bottom:9px;transform:rotate(-7deg)}
+.shell-cap{position:absolute;left:50%;top:0;width:106px;height:24px;transform:translateX(-50%);border:1px solid #3d4440;border-top:0;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#1b201d,#0f1311);box-shadow:inset 0 -2px 4px rgba(0,0,0,.7);z-index:4}
+.shell-grip{position:absolute;z-index:3;top:154px;width:30px;height:236px;border:1px solid #343b37;border-radius:12px;background:linear-gradient(90deg,#111513,#232825 48%,#0d100f);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 16px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.shell-grip--l{left:-10px}
+.shell-grip--r{right:-10px}
+.shell-grip i{display:block;width:13px;height:3px;border-radius:2px;background:#0a0d0c;box-shadow:inset 0 1px 1px #000,0 1px 0 rgba(255,255,255,.035)}
+.shell-button{position:absolute;right:23px;z-index:4;width:28px;height:34px;border:1px solid #363d39;border-radius:7px;background:linear-gradient(145deg,#202622,#0e1210);box-shadow:inset 0 2px 4px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.05)}
+.shell-button::after{content:"";position:absolute;inset:7px 6px;border-radius:3px;border:1px solid rgba(255,255,255,.035)}
+.shell-button--one{top:198px}
+.shell-button--two{top:252px}
+.screw{position:absolute;z-index:5;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#59605b,#252b27 55%,#0d100f 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.035)}
+.screw::after{content:"";position:absolute;left:3px;right:3px;top:4.5px;height:1px;background:#0b0e0d;transform:rotate(28deg)}
+.screw--tl{left:40px;top:32px}.screw--tr{right:40px;top:32px}.screw--bl{left:40px;bottom:32px}.screw--br{right:40px;bottom:32px}
+.grid-overlay{position:absolute;inset:0;z-index:15;pointer-events:none;opacity:0;transition:opacity .18s ease;background-image:linear-gradient(90deg,rgba(184,211,194,.26) 1px,transparent 1px),linear-gradient(180deg,rgba(184,211,194,.10) 1px,transparent 1px);background-size:calc(100% / 12) 100%,100% 8px;box-shadow:inset 0 0 0 1px rgba(184,211,194,.14)}
+body.show-grid .grid-overlay{opacity:1}
+
+/* ---------- shared game text ---------- */
+.ui{position:absolute;inset:0;width:896px;height:478px;overflow:hidden;font-family:var(--font-ui);font-size:9px;color:#e8ece8;user-select:none}
+.ui button{font-family:inherit}
+.ui .muted{color:var(--muted)}
+.ui .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.ui .bar{overflow:hidden;background:#2b3631;border-radius:2px}
+.ui .bar > i{display:block;height:100%;background:currentColor;border-radius:inherit}
+.ui .surface{border:1px solid rgba(75,92,83,.55);background:rgba(20,28,24,.82)}
+
+/* =======================================================================
+   CURRENT
+   ======================================================================= */
+.current{--bg:#101513;--surface:#19211d;--surface-2:#1b2420;--text:#e8ece8;--muted:#a9b4b1;--dim:#727e79;--accent:#afccbc;--accent-soft:#718f80;--line:#34403b;--cardline:#303c35;background:var(--bg);color:var(--text)}
+.cur-nav{position:absolute;left:0;right:0;top:0;height:49px;border-bottom:1px solid var(--line)}
+.cur-tabs{position:absolute;left:20px;top:0;display:flex;height:49px}
+.cur-tab{position:relative;display:flex;align-items:center;justify-content:center;width:98px;height:49px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;font-family:var(--font-ui);font-size:11px;font-weight:500;line-height:1;letter-spacing:.01em}
+.cur-tab.is-static{cursor:default}
+.cur-tab:hover:not(.is-static){color:var(--text)}
+.current[data-active="raid"] .cur-tab[data-goto="raid"],
+.current[data-active="contracts"] .cur-tab[data-goto="contracts"]{color:var(--text)}
+.current[data-active="raid"] .cur-tab[data-goto="raid"]::after,
+.current[data-active="contracts"] .cur-tab[data-goto="contracts"]::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:1.5px;border-radius:1px;background:var(--accent)}
+.cur-clock{position:absolute;right:20px;top:18px;font-size:9px;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums}
+.cur-screen{position:absolute;inset:0}
+.cur-locations{position:absolute;left:34px;top:74px;z-index:3;display:flex;gap:8px}
+.cur-loc{display:grid;place-items:center;width:124px;height:30px;border:1px solid var(--line);border-radius:4px;background:var(--surface-2);color:var(--muted);font-size:9px;font-weight:500;letter-spacing:.01em}
+.cur-loc.is-on{color:var(--accent);border-color:var(--accent)}
+.cur-preview{position:absolute;left:20px;top:60px;width:562px;height:358px;overflow:hidden;border-radius:5px;background:#0c1110}
+.cur-preview img{width:100%;height:100%;object-fit:cover;filter:saturate(.58) brightness(.76) contrast(.96)}
+.cur-preview::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,21,19,.08) 0%,rgba(16,21,19,.1) 40%,rgba(16,21,19,.94) 100%),linear-gradient(90deg,rgba(16,21,19,.3),transparent 50%)}
+.cur-preview-copy{position:absolute;left:18px;right:18px;bottom:16px;z-index:2}
+.cur-kicker{display:block;color:var(--muted);font-size:8px;line-height:1;letter-spacing:.05em}
+.cur-preview-copy strong{display:block;margin-top:10px;font-size:28px;font-weight:600;line-height:1;letter-spacing:-.02em;color:var(--text)}
+.cur-preview-copy span:last-child{display:block;margin-top:8px;font-size:9px;line-height:1.2;color:var(--muted)}
+.cur-dossier{position:absolute;left:616px;top:60px;width:262px;height:358px}
+.cur-dossier h3{margin:0;font-size:18px;font-weight:600;line-height:1.1;letter-spacing:-.01em}
+.cur-briefing{position:absolute;left:0;right:0;top:35px;margin:0;color:var(--muted);font-size:10px;line-height:14px}
+.cur-fact{position:absolute;left:0;right:0;top:108px;display:flex;justify-content:space-between;align-items:center;height:22px;border-bottom:1px solid var(--line);font-size:9px;line-height:1}
+.cur-fact span{color:var(--muted)}
+.cur-fact b{font-weight:500;color:var(--text)}
+.cur-task-label{position:absolute;left:0;top:148px;color:var(--muted);font-size:8px;line-height:1}
+.cur-task{position:absolute;left:0;right:0;display:flex;align-items:flex-start;gap:8px;font-size:8px;line-height:1.25}
+.cur-task--one{top:171px}.cur-task--two{top:201px}
+.cur-task .icon{margin-top:1px;font-size:13px;color:var(--muted)}
+.cur-task b{display:block;font-weight:400;color:var(--text)}
+.cur-task span{display:block;margin-top:3px;color:var(--dim);font-size:7px;line-height:1}
+.cur-more{position:absolute;left:0;top:233px;color:var(--muted);font-size:7px;line-height:1}
+.cur-deploy{position:absolute;left:0;right:0;top:316px;height:42px;display:grid;place-items:center;border-radius:4px;background:var(--accent);color:#0f1512;font-size:10px;font-weight:600;letter-spacing:.13em}
+.cur-contracts-head h3{position:absolute;left:20px;top:60px;margin:0;font-size:19px;font-weight:600;line-height:1;letter-spacing:-.01em}
+.cur-filters{position:absolute;left:20px;top:88px;display:flex;gap:20px;height:18px}
+.cur-filter{position:relative;color:var(--muted);font-size:8px;line-height:18px;white-space:pre}
+.cur-filter.is-on{color:var(--text)}
+.cur-filter.is-on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;border-radius:1px;background:var(--accent)}
+.cur-rotation{position:absolute;right:20px;top:92px;color:var(--muted);font-size:7px;line-height:1;letter-spacing:.09em}
+.cur-board{position:absolute;left:20px;top:120px;width:858px;height:298px;overflow:hidden}
+.cur-card{position:absolute;top:0;left:0;width:278px;height:274px;border:1px solid var(--cardline);border-radius:4px;background:var(--surface);padding:14px 16px}
+.cur-card--c2{left:290px}.cur-card--c3{left:580px}
+.cur-card--next{top:286px;height:274px}
+.cur-card--next::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.015),transparent)}
+.cur-card-head{display:flex;align-items:center;gap:7px;height:16px;color:var(--muted);font-size:8px;line-height:1}
+.cur-card-head .icon{font-size:15px}
+.cur-card-head .state{margin-left:auto;color:var(--accent);font-size:7px;letter-spacing:.02em}
+.cur-card h4{position:absolute;left:16px;right:16px;top:42px;margin:0;color:var(--text);font-size:13px;font-weight:600;line-height:16px}
+.cur-card .desc{position:absolute;left:16px;right:16px;top:84px;margin:0;display:-webkit-box;overflow:hidden;color:var(--muted);font-size:8px;line-height:12px;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.cur-rule{position:absolute;left:16px;right:16px;height:1px;background:rgba(52,64,59,.8)}
+.cur-rule--one{top:142px}.cur-rule--two{top:198px}
+.cur-goal{position:absolute;left:16px;right:16px;top:151px;overflow:hidden;color:var(--text);font-size:8px;line-height:1.2;white-space:nowrap;text-overflow:ellipsis}
+.cur-progress{position:absolute;left:16px;top:171px;width:214px;height:3px}
+.cur-progress i{width:var(--fill,0%);background:var(--accent)}
+.cur-count{position:absolute;right:16px;top:167px;color:var(--muted);font-size:7px;line-height:1}
+.cur-reward-label{position:absolute;left:16px;top:204px;color:var(--muted);font-size:7px;line-height:1}
+.cur-rating{position:absolute;right:16px;top:204px;color:var(--muted);font-size:6px;line-height:1}
+.cur-money{position:absolute;left:16px;top:216px;color:var(--text);font-size:15px;font-weight:600;line-height:1;letter-spacing:-.01em}
+.cur-action{position:absolute;left:16px;right:16px;top:238px;height:26px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--accent-soft);border-radius:4px;background:var(--surface-2);color:var(--accent);font-size:9px;line-height:1}
+.cur-action .icon{font-size:12px}
+.cur-action--flat{border-color:var(--cardline);color:var(--muted)}
+.cur-action--flat .icon{color:var(--dim)}
+.cur-scrollbar{position:absolute;left:884px;top:120px;width:2px;height:298px;border-radius:1px;background:var(--line)}
+.cur-scrollbar span{display:block;width:100%;height:104px;border-radius:1px;background:var(--accent-soft)}
+.cur-footer{position:absolute;inset:0}
+.cur-rank-badge{position:absolute;left:20px;top:442px;width:22px;height:22px;display:grid;place-items:center;border:1px solid rgba(175,204,188,.35);border-radius:50%;background:#17201b;color:var(--accent)}
+.cur-rank-badge .icon{font-size:12px}
+.cur-rank-title{position:absolute;left:54px;top:441px;color:var(--text);font-size:9px;line-height:1}
+.cur-rank-sub{position:absolute;left:54px;top:455px;color:var(--muted);font-size:7px;line-height:1}
+.cur-meter{position:absolute;left:180px;top:451px;width:166px;height:3px}
+.cur-meter i{width:2.68%;background:var(--accent)}
+.cur-foot-divider{position:absolute;left:712px;top:442px;width:1px;height:23px;background:var(--line)}
+.cur-balance-label{position:absolute;left:738px;top:442px;color:var(--muted);font-size:7px;line-height:1}
+.cur-balance{position:absolute;left:738px;top:455px;color:var(--text);font-size:10px;line-height:1;font-weight:600}
+
+/* =======================================================================
+   VARIANT A — DOSSIER
+   ======================================================================= */
+.va{--bg:#0f1512;--surface:#18201b;--surface-2:#1e2922;--text:#edf2ec;--muted:#a8b5ad;--dim:#6f7d74;--accent:#c0dbc9;--accent-soft:#7d9c8b;--line:#324138;--line-soft:rgba(80,101,90,.55);background:var(--bg);color:var(--text)}
+.va-nav{position:absolute;left:0;right:0;top:0;height:52px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--line);background:rgba(16,23,19,.72)}
+.va-brand{display:flex;align-items:center;height:20px;padding-right:18px;border-right:1px solid var(--line);color:var(--accent);font-family:var(--font-tech);font-size:12px;letter-spacing:.18em}
+.va-tabs{display:flex;height:52px;margin-left:8px}
+.va-tab{position:relative;display:flex;align-items:center;justify-content:center;height:52px;padding:0 13px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:10px;font-weight:500;line-height:1;letter-spacing:.015em}
+.va-tab.is-static{cursor:default}
+.va-tab:hover:not(.is-static){color:var(--text)}
+.va[data-active="raid"] .va-tab[data-goto="raid"],
+.va[data-active="contracts"] .va-tab[data-goto="contracts"]{color:var(--text)}
+.va[data-active="raid"] .va-tab[data-goto="raid"]::after,
+.va[data-active="contracts"] .va-tab[data-goto="contracts"]::after{content:"";position:absolute;left:13px;right:13px;bottom:0;height:2px;border-radius:1px;background:var(--accent)}
+.va-clock{margin-left:auto;color:var(--muted);font-size:9px;line-height:1;font-variant-numeric:tabular-nums}
+.va-main{position:absolute;left:0;right:0;top:52px;bottom:46px;padding:14px 20px 12px}
+.va-head{display:flex;align-items:baseline;gap:12px;height:32px;flex:none}
+.va-head h2{margin:0;font-family:var(--font-tech);font-size:22px;font-weight:600;line-height:1;letter-spacing:-.015em}
+.va-head .va-note{margin-left:auto;color:var(--muted);font-size:8px;line-height:1}
+.va-contracts .va-head{gap:14px}
+.va-count{margin:2px 0 0 -4px;padding:2px 5px;border:1px solid var(--line-soft);border-radius:2px;color:var(--muted);font-family:var(--font-mono);font-size:7px;line-height:1}
+.va-filters{display:flex;align-items:center;gap:17px;height:32px;margin-left:6px}
+.va-filter{position:relative;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;font-size:8px;line-height:1;white-space:pre}
+.va-filter.is-on{color:var(--text)}
+.va-filter.is-on::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:1.5px;border-radius:1px;background:var(--accent)}
+.va-rotation{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--dim);font-size:7px;line-height:1;letter-spacing:.1em}
+.va-rotation .icon{font-size:11px}
+.va-board{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:12px;height:calc(100% - 42px);margin-top:10px}
+.va-panel{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:5px;background:var(--surface);overflow:hidden}
+.va-list{position:relative}
+.va-list-head{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:10px;flex:none;height:26px;align-items:center;padding:0 13px;border-bottom:1px solid var(--line);color:var(--dim);font-size:7px;line-height:1;letter-spacing:.12em;text-transform:uppercase}
+.va-row{position:relative;display:grid;grid-template-columns:18px minmax(0,1fr) 74px;gap:9px;align-items:center;height:52px;padding:0 13px;border-bottom:1px solid rgba(50,65,56,.6);cursor:pointer}
+.va-row:last-of-type{border-bottom:0}
+.va-row:hover{background:rgba(255,255,255,.025)}
+.va-row.is-selected{background:linear-gradient(90deg,rgba(192,219,201,.1),rgba(192,219,201,.015) 72%,transparent);box-shadow:inset 2px 0 0 var(--accent)}
+.va-row .icon{font-size:16px;color:var(--muted)}
+.va-row.is-selected .icon{color:var(--accent)}
+.va-row-title{display:block;color:var(--text);font-size:10.5px;font-weight:500;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.va-row-meta{display:block;margin-top:4px;color:var(--dim);font-size:7.5px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.va-row-side{text-align:right}
+.va-row-money{display:block;color:var(--text);font-size:10px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.va-row-state{display:block;margin-top:5px;color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.03em}
+.va-row-state.is-offer{color:var(--accent)}
+.va-row-state.is-done{color:var(--accent-soft)}
+.va-list-scroll{position:absolute;right:3px;top:31px;bottom:5px;width:2px;border-radius:1px;background:rgba(50,65,56,.6)}
+.va-list-scroll i{display:block;width:100%;height:43%;border-radius:1px;background:var(--accent-soft)}
+.va-detail{padding:14px 16px 13px;background:linear-gradient(180deg,#1a231d,#171f1a)}
+.va-detail-top{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:8px;line-height:1}
+.va-detail-top .icon{font-size:13px}
+.va-status{margin-left:auto;padding:3px 6px;border:1px solid rgba(192,219,201,.34);border-radius:2px;color:var(--accent);font-size:6.5px;line-height:1;letter-spacing:.08em;text-transform:uppercase}
+.va-detail h3{margin:9px 0 0;color:var(--text);font-size:19px;font-weight:600;line-height:1.05;letter-spacing:-.015em}
+.va-desc{margin:7px 0 0;display:-webkit-box;overflow:hidden;color:var(--muted);font-size:9px;line-height:13px;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.va-progress{margin-top:12px;padding-top:10px;border-top:1px solid rgba(50,65,56,.8)}
+.va-progress-head{display:flex;justify-content:space-between;align-items:baseline;color:var(--dim);font-size:7px;line-height:1;letter-spacing:.1em;text-transform:uppercase}
+.va-progress-head b{color:var(--text);font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:0}
+.va-meter{height:4px;margin-top:7px;border-radius:2px;background:#2a352e;overflow:hidden}
+.va-meter i{display:block;height:100%;width:var(--fill,0%);border-radius:2px;background:var(--accent)}
+.va-note{display:block;margin-top:6px;color:var(--dim);font-size:7.5px;line-height:1.2}
+.va-reward{display:flex;align-items:flex-end;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(50,65,56,.8)}
+.va-label{display:block;margin-bottom:4px;color:var(--dim);font-size:7px;line-height:1;letter-spacing:.1em;text-transform:uppercase}
+.va-money{display:block;color:var(--text);font-size:18px;font-weight:600;line-height:1;letter-spacing:-.02em}
+.va-rating{padding-bottom:1px;color:var(--accent);font-size:8px;line-height:1}
+.va-conditions{margin-top:10px;padding-top:9px;border-top:1px solid rgba(50,65,56,.8);color:var(--muted);font-size:7.5px;line-height:1.25}
+.va-conditions .va-label{margin-bottom:4px}
+.va-conditions span{display:block}
+.va-actions{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:2px}
+.va-primary{display:flex;align-items:center;justify-content:center;gap:7px;height:34px;flex:1;border-radius:4px;background:var(--accent);color:#0e1511;font-size:9px;font-weight:600;line-height:1;letter-spacing:.08em;text-transform:uppercase}
+.va-primary .icon{font-size:12px}
+.va-sub{color:var(--dim);font-size:7.5px;line-height:1.2}
+.va-raid-grid{display:grid;grid-template-columns:224px minmax(0,1fr);gap:12px;height:calc(100% - 42px);margin-top:10px}
+.va-raid-list{position:relative}
+.va-raid-list .va-list-head{grid-template-columns:1fr auto}
+.va-location{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:center;height:54px;padding:0 13px;border-bottom:1px solid rgba(50,65,56,.6);counter-increment:loc}
+.va-location:last-of-type{border-bottom:0}
+.va-location.is-selected{background:linear-gradient(90deg,rgba(192,219,201,.1),transparent);box-shadow:inset 2px 0 0 var(--accent)}
+.va-loc-num{color:var(--dim);font-family:var(--font-mono);font-size:7px;line-height:1}
+.va-location.is-selected .va-loc-num{color:var(--accent)}
+.va-loc-title{display:block;color:var(--text);font-size:10.5px;font-weight:500;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.va-loc-sub{display:block;margin-top:4px;color:var(--dim);font-size:7.5px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.va-assignments{margin-top:auto;padding:9px 13px 10px;border-top:1px solid var(--line)}
+.va-assign-head{display:flex;justify-content:space-between;color:var(--muted);font-size:7px;line-height:1;letter-spacing:.07em}
+.va-assign{display:flex;align-items:center;gap:7px;margin-top:7px;color:var(--text);font-size:8px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.va-assign .icon{font-size:11px;color:var(--muted)}
+.va-assign i{margin-left:auto;color:var(--dim);font-style:normal;font-size:6.5px}
+.va-raid-view{display:grid;grid-template-rows:200px minmax(0,1fr);background:var(--surface)}
+.va-photo{position:relative;overflow:hidden;background:#0c1110}
+.va-photo img{width:100%;height:100%;object-fit:cover;filter:saturate(.62) brightness(.78) contrast(.96)}
+.va-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,21,18,.05),rgba(15,21,18,.16) 35%,rgba(15,21,18,.95) 100%),linear-gradient(90deg,rgba(15,21,18,.42),transparent 62%)}
+.va-photo-tag{position:absolute;right:12px;top:12px;z-index:2;padding:4px 7px;border:1px solid rgba(192,219,201,.32);border-radius:2px;background:rgba(15,21,18,.72);color:var(--accent);font-size:6.5px;line-height:1;letter-spacing:.1em;text-transform:uppercase;backdrop-filter:blur(4px)}
+.va-photo-copy{position:absolute;left:16px;right:16px;bottom:14px;z-index:2}
+.va-photo-copy span{display:block;color:var(--muted);font-size:7.5px;line-height:1;letter-spacing:.06em}
+.va-photo-copy h3{margin:9px 0 0;color:var(--text);font-family:var(--font-tech);font-size:28px;font-weight:600;line-height:.95;letter-spacing:-.02em}
+.va-photo-copy p{margin:7px 0 0;color:var(--muted);font-size:8.5px;line-height:1.2}
+.va-photo--unknown img{filter:blur(7px) brightness(.42) saturate(.4);transform:scale(1.06)}
+.va-photo--unknown::after{background:linear-gradient(180deg,rgba(15,21,18,.16),rgba(15,21,18,.3) 35%,rgba(15,21,18,.98) 100%),linear-gradient(90deg,rgba(15,21,18,.55),transparent 62%)}
+.va-unknown-mark{position:absolute;left:50%;top:43%;z-index:2;width:54px;height:54px;display:grid;place-items:center;transform:translate(-50%,-50%);border:1px solid rgba(192,219,201,.4);border-radius:50%;background:rgba(15,21,18,.55);color:var(--accent);font-family:var(--font-tech);font-size:27px;line-height:1;backdrop-filter:blur(4px)}
+.va-unknown-mark::after{content:"";position:absolute;inset:-11px;border:1px dashed rgba(192,219,201,.18);border-radius:50%}
+.va-photo--unknown .va-photo-copy h3{font-size:24px}
+.va-raid-info{display:flex;flex-direction:column;min-height:0;padding:11px 14px 12px}
+.va-raid-info p{margin:0;color:var(--muted);font-size:9px;line-height:13px}
+.va-raid-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-top:auto}
+.va-fact span{display:block;color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.1em;text-transform:uppercase}
+.va-fact b{display:block;margin-top:4px;color:var(--text);font-size:9px;font-weight:500;line-height:1}
+.va-raid-bottom .va-primary{flex:0 0 150px}
+.va-foot{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:9px;padding:0 20px;border-top:1px solid var(--line);background:#0d1310}
+.va-badge{width:18px;height:18px;display:grid;place-items:center;border:1px solid rgba(192,219,201,.35);border-radius:50%;background:#17201b;color:var(--accent)}
+.va-badge .icon{font-size:10px}
+.va-rank-title{display:block;color:var(--text);font-size:8.5px;line-height:1}
+.va-rank-sub{display:block;margin-top:3px;color:var(--dim);font-size:6.5px;line-height:1}
+.va-foot-meter{width:92px;height:3px;margin-left:5px}
+.va-foot-meter i{width:2.68%;background:var(--accent)}
+.va-balance{margin-left:auto;text-align:right}
+.va-balance span{display:block;color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.08em;text-transform:uppercase}
+.va-balance b{display:block;margin-top:4px;color:var(--text);font-size:9.5px;font-weight:500;line-height:1}
+
+/* =======================================================================
+   VARIANT B — CONSOLE
+   ======================================================================= */
+.vb{--bg:#0b100e;--rail:#0d1311;--surface:#111815;--surface-2:#151e1a;--text:#f0eee6;--muted:#a9a99e;--dim:#71776d;--accent:#d6bd8c;--accent-soft:#8e7b57;--line:#29322d;--line-soft:rgba(76,88,80,.55);display:grid;grid-template-columns:186px minmax(0,1fr);background:var(--bg);color:var(--text)}
+.vb-rail{display:flex;flex-direction:column;min-height:0;padding:16px 12px 12px;border-right:1px solid var(--line);background:linear-gradient(180deg,#0d1311,#0a0f0d)}
+.vb-brand{display:flex;align-items:baseline;gap:8px;padding:2px 8px 14px;border-bottom:1px solid var(--line)}
+.vb-logo{color:var(--text);font-family:var(--font-tech);font-size:17px;font-weight:600;line-height:1;letter-spacing:.16em}
+.vb-brand-sub{color:var(--accent);font-size:6.5px;line-height:1;letter-spacing:.16em;text-transform:uppercase}
+.vb-nav{display:flex;flex-direction:column;gap:2px;margin-top:14px}
+.vb-nav-item{position:relative;display:flex;align-items:center;gap:9px;height:40px;padding:0 9px;border:0;border-radius:2px;background:none;color:var(--muted);cursor:pointer;text-align:left;font-size:9px;font-weight:500;line-height:1;letter-spacing:.03em}
+.vb-nav-item .icon{font-size:14px;color:var(--dim)}
+.vb-nav-item i{margin-left:auto;color:var(--dim);font-family:var(--font-mono);font-size:7px;font-style:normal;line-height:1}
+.vb-nav-item.is-static{cursor:default}
+.vb-nav-item:hover{background:rgba(255,255,255,.025);color:var(--text)}
+.vb[data-active="raid"] .vb-nav-item[data-goto="raid"],
+.vb[data-active="contracts"] .vb-nav-item[data-goto="contracts"]{background:linear-gradient(90deg,rgba(214,189,140,.12),rgba(214,189,140,.015));box-shadow:inset 2px 0 0 var(--accent);color:var(--text)}
+.vb[data-active="raid"] .vb-nav-item[data-goto="raid"] .icon,
+.vb[data-active="contracts"] .vb-nav-item[data-goto="contracts"] .icon{color:var(--accent)}
+.vb[data-active="raid"] .vb-nav-item[data-goto="raid"] i,
+.vb[data-active="contracts"] .vb-nav-item[data-goto="contracts"] i{color:var(--accent)}
+.vb-status{margin-top:auto;padding:12px 8px 2px;border-top:1px solid var(--line)}
+.vb-status-row{display:flex;align-items:center;gap:7px}
+.vb-rank-badge{width:18px;height:18px;display:grid;place-items:center;border:1px solid rgba(214,189,140,.38);border-radius:50%;background:#171b17;color:var(--accent)}
+.vb-rank-badge .icon{font-size:10px}
+.vb-rank-title{display:block;color:var(--text);font-size:8.5px;line-height:1}
+.vb-rank-sub{display:block;margin-top:3px;color:var(--dim);font-size:6.5px;line-height:1}
+.vb-status-meter{height:2px;margin:9px 0 10px;border-radius:1px;background:#232b27}
+.vb-status-meter i{display:block;width:2.68%;height:100%;border-radius:1px;background:var(--accent)}
+.vb-balance{display:flex;align-items:baseline;justify-content:space-between}
+.vb-balance span{color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.08em;text-transform:uppercase}
+.vb-balance b{color:var(--text);font-size:10px;font-weight:500;line-height:1}
+.vb-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.vb-topbar{display:flex;align-items:center;gap:12px;height:44px;flex:none;padding:0 16px;border-bottom:1px solid var(--line);background:rgba(11,16,14,.4)}
+.vb-crumbs{color:var(--dim);font-size:7px;line-height:1;letter-spacing:.16em;text-transform:uppercase}
+.vb-crumbs .when-raid::before,.vb-crumbs .when-contracts::before{content:"/";margin:0 8px;color:#414b44}
+.vb[data-active="raid"] .when-contracts,
+.vb[data-active="contracts"] .when-raid{display:none}
+.vb-topright{margin-left:auto;display:flex;align-items:center;gap:12px}
+.vb-hint{display:flex;align-items:center;gap:5px;color:var(--dim);font-size:7px;line-height:1;letter-spacing:.04em}
+.vb-hint kbd{min-width:16px;height:16px;font-size:7px}
+.vb-clock{color:var(--muted);font-size:8px;line-height:1;font-variant-numeric:tabular-nums}
+.vb-screen{display:flex;flex-direction:column;min-height:0;flex:1;padding:14px 16px 14px}
+.vb-head{display:flex;align-items:baseline;gap:12px;height:30px;flex:none}
+.vb-head h2{margin:0;font-family:var(--font-tech);font-size:24px;font-weight:600;line-height:1;letter-spacing:-.005em;text-transform:uppercase}
+.vb-head .vb-note{margin-left:auto;color:var(--dim);font-size:7px;line-height:1;letter-spacing:.08em;text-transform:uppercase}
+.vb-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;height:176px;flex:none;margin-top:8px}
+.vb-tier{position:relative;display:flex;flex-direction:column;padding-bottom:10px;border:1px solid var(--line);border-radius:2px;background:var(--surface);overflow:hidden}
+.vb-tier.is-selected{border-color:rgba(214,189,140,.55);background:var(--surface-2);box-shadow:inset 0 2px 0 var(--accent)}
+.vb-tier-map{position:relative;height:64px;flex:none;margin-bottom:9px;border-bottom:1px solid rgba(41,50,45,.85);background:radial-gradient(ellipse at var(--mx,50%) var(--my,50%),transparent 0 16px,rgba(214,189,140,.15) 17px,transparent 18px),radial-gradient(ellipse at var(--mx,50%) var(--my,50%),transparent 0 27px,rgba(214,189,140,.1) 28px,transparent 29px),radial-gradient(ellipse at var(--mx,50%) var(--my,50%),transparent 0 39px,rgba(214,189,140,.065) 40px,transparent 41px),linear-gradient(155deg,#18221c,#0e1411)}
+.vb-tier-map::before{content:"";position:absolute;left:var(--mx,50%);top:var(--my,50%);width:5px;height:5px;transform:translate(-50%,-50%);border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(214,189,140,.1)}
+.vb-tier-map::after{content:"";position:absolute;left:-12%;right:-12%;top:66%;height:1px;background:rgba(214,189,140,.16);transform:rotate(-7deg)}
+.vb-tier-code{position:absolute;left:9px;top:9px;z-index:2;padding:2px 5px;border:1px solid rgba(214,189,140,.35);border-radius:1px;background:rgba(11,16,14,.62);color:var(--accent);font-family:var(--font-mono);font-size:7px;line-height:1;letter-spacing:.04em}
+.vb-tier-name{padding:0 10px;color:var(--text);font-size:10px;font-weight:500;line-height:1.05;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vb-tier-sub{padding:0 10px;margin-top:4px;color:var(--muted);font-size:6.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vb-tier-threat{padding:0 10px;margin-top:auto;color:var(--dim);font-size:6px;line-height:1;letter-spacing:.08em;text-transform:uppercase}
+.vb-tier.is-selected .vb-tier-name,.vb-tier.is-selected .vb-tier-threat{color:var(--accent)}
+.vb-random{display:flex;align-items:center;gap:14px;height:92px;flex:none;margin-top:10px;padding:0 15px;border:1px solid var(--line);border-radius:2px;background:linear-gradient(180deg,#121a16,#0f1512)}
+.vb-random-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border:1px solid rgba(214,189,140,.4);border-radius:50%;color:var(--accent);font-size:16px}
+.vb-random-main{min-width:0}
+.vb-random-main span{display:block;color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.12em;text-transform:uppercase}
+.vb-random-main b{display:block;margin-top:5px;color:var(--text);font-family:var(--font-tech);font-size:17px;font-weight:600;line-height:1;letter-spacing:-.01em;text-transform:uppercase}
+.vb-random-main i{display:block;margin-top:4px;color:var(--muted);font-size:7px;font-style:normal;line-height:1.2}
+.vb-random-action{width:152px;flex:none;margin-left:auto}
+.vb-random-action .vb-button{height:36px;margin-top:0}
+.vb-random-action i{display:block;margin-top:6px;color:var(--dim);font-size:6px;font-style:normal;line-height:1.2;text-align:center}
+.vb-active{display:flex;align-items:center;gap:14px;height:60px;flex:none;margin-top:10px;padding:0 13px;border:1px solid var(--line);border-radius:2px;background:var(--surface)}
+.vb-active-head{display:flex;flex-direction:column;gap:5px;min-width:82px}
+.vb-active-head b{color:var(--text);font-size:8.5px;font-weight:500;line-height:1;letter-spacing:.05em;text-transform:uppercase}
+.vb-active-head span{color:var(--dim);font-size:6.5px;line-height:1}
+.vb-active-list{display:flex;align-items:center;gap:16px;min-width:0}
+.vb-active-item{display:flex;align-items:center;gap:6px;min-width:0;color:var(--text);font-size:8px;line-height:1;white-space:nowrap}
+.vb-active-item .icon{font-size:11px;color:var(--accent)}
+.vb-active-item i{color:var(--dim);font-size:6.5px;font-style:normal}
+.vb-active-more{margin-left:auto;color:var(--dim);font-size:7px;line-height:1;white-space:nowrap}
+.vb-contracts .vb-head{height:28px}
+.vb-filters{display:flex;align-items:center;gap:17px;height:24px;flex:none;margin-top:2px;border-bottom:1px solid var(--line)}
+.vb-filter{position:relative;height:24px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;font-size:7.5px;line-height:1;white-space:pre}
+.vb-filter.is-on{color:var(--text)}
+.vb-filter.is-on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1.5px;background:var(--accent)}
+.vb-rotation{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.08em}
+.vb-rotation .icon{font-size:10px}
+.vb-table{margin-top:8px;flex:none;border:1px solid var(--line);border-radius:2px;background:var(--surface);overflow:hidden}
+.vb-thead{display:grid;grid-template-columns:132px minmax(0,1fr) 58px 78px 76px;gap:10px;align-items:center;height:24px;padding:0 10px;border-bottom:1px solid var(--line);color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.12em;text-transform:uppercase}
+.vb-trow{position:relative;display:grid;grid-template-columns:132px minmax(0,1fr) 58px 78px 76px;gap:10px;align-items:center;height:34px;padding:0 10px;border-bottom:1px solid rgba(41,50,45,.65);cursor:pointer}
+.vb-trow:last-child{border-bottom:0}
+.vb-trow:hover{background:rgba(255,255,255,.022)}
+.vb-trow.is-selected{background:linear-gradient(90deg,rgba(214,189,140,.09),rgba(214,189,140,.012) 70%,transparent);box-shadow:inset 2px 0 0 var(--accent)}
+.vb-cust{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted);font-size:7.5px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vb-cust .icon{font-size:11px;color:var(--dim)}
+.vb-trow.is-selected .vb-cust .icon{color:var(--accent)}
+.vb-task{min-width:0}
+.vb-task b{display:block;color:var(--text);font-size:9px;font-weight:500;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vb-task i{display:block;margin-top:3px;color:var(--dim);font-size:6.5px;font-style:normal;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vb-prog{color:var(--text);font-family:var(--font-mono);font-size:8.5px;line-height:1;text-align:right}
+.vb-money{color:var(--text);font-family:var(--font-mono);font-size:8.5px;line-height:1;text-align:right;white-space:nowrap}
+.vb-state{color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.05em;text-align:right;text-transform:uppercase;white-space:nowrap}
+.vb-state.is-active{color:var(--accent)}
+.vb-state.is-offer{color:var(--text)}
+.vb-inspector{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.86fr) minmax(0,.96fr);gap:18px;height:126px;flex:none;margin-top:8px;padding:13px 15px;border:1px solid var(--line);border-radius:2px;background:linear-gradient(180deg,#121a16,#0f1512)}
+.vb-insp-main{min-width:0;border-right:1px solid rgba(41,50,45,.8);padding-right:18px}
+.vb-insp-eyebrow{display:block;color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.12em;text-transform:uppercase}
+.vb-insp-main h3{margin:8px 0 0;color:var(--text);font-family:var(--font-tech);font-size:18px;font-weight:600;line-height:1;letter-spacing:-.01em}
+.vb-insp-main p{margin:7px 0 0;display:-webkit-box;overflow:hidden;color:var(--muted);font-size:8px;line-height:11px;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.vb-insp-progress{min-width:0;border-right:1px solid rgba(41,50,45,.8);padding-right:18px}
+.vb-insp-label{display:flex;align-items:baseline;justify-content:space-between;color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.1em;text-transform:uppercase}
+.vb-insp-label b{color:var(--text);font-family:var(--font-mono);font-size:11px;font-weight:500;letter-spacing:0}
+.vb-segments{display:flex;gap:3px;margin-top:9px}
+.vb-segments i{display:block;height:5px;flex:1;border-radius:1px;background:#2b352f}
+.vb-segments i.on{background:var(--accent)}
+.vb-insp-hint{display:block;margin-top:9px;color:var(--dim);font-size:7px;line-height:1.2}
+.vb-insp-action{display:flex;flex-direction:column;min-width:0}
+.vb-insp-reward{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.vb-insp-reward span{color:var(--dim);font-size:6.5px;line-height:1;letter-spacing:.1em;text-transform:uppercase}
+.vb-insp-reward b{color:var(--text);font-family:var(--font-mono);font-size:15px;font-weight:500;line-height:1;letter-spacing:-.02em}
+.vb-insp-rating{color:var(--accent);font-size:7px;line-height:1;white-space:nowrap}
+.vb-button{display:flex;align-items:center;justify-content:center;gap:7px;height:34px;margin-top:auto;border-radius:2px;background:var(--accent);color:#0b0f0e;font-size:8.5px;font-weight:600;line-height:1;letter-spacing:.09em;text-transform:uppercase}
+.vb-button .icon{font-size:12px}
+.vb-insp-sub{display:block;margin-top:6px;color:var(--dim);font-size:6.5px;line-height:1;text-align:center}
+
+/* ---------- contract card experiments ---------- */
+.card-lab{--surface:#111815;--surface-2:#151e1a;--text:#f0eee6;--muted:#a9a99e;--dim:#71776d;--accent:#d6bd8c;--accent-soft:#8e7b57;--line:#29322d}
+.card-lab-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:26px}
+.lab-item{display:flex;flex-direction:column;padding:14px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.018)}
+.lab-caption{display:flex;align-items:baseline;gap:8px;padding-bottom:10px}
+.lab-caption span{color:var(--sand);font-family:var(--font-mono);font-size:8px;line-height:1;letter-spacing:.1em}
+.lab-caption b{color:var(--text);font-size:11px;font-weight:500;line-height:1.2}
+.lab-caption i{margin-left:auto;color:var(--dim);font-family:var(--font-mono);font-size:7px;font-style:normal;line-height:1.2;letter-spacing:.05em}
+.lab-stage{display:grid;place-items:center;flex:1;min-height:282px;padding:18px 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 50% 45%,rgba(214,189,140,.065),transparent 64%),#0a0f0d}
+.lab-note{margin:12px 0 0;color:var(--muted);font-size:11.5px;line-height:1.55}
+.lab-note b{color:var(--text);font-weight:500}
+.cc{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:2px;background:linear-gradient(180deg,#131b17,#101612);color:var(--text);font-family:var(--font-ui);overflow:hidden}
+.cc-head{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:7px;line-height:1}
+.cc-head .icon{font-size:12px;color:var(--dim)}
+.cc-state{margin-left:auto;padding:2px 5px;border:1px solid rgba(214,189,140,.36);border-radius:1px;color:var(--accent);font-size:6px;line-height:1;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.cc h4{margin:0;color:var(--text);font-family:var(--font-tech);font-weight:600;line-height:1;letter-spacing:-.01em}
+.cc p{margin:0;color:var(--muted);font-size:7.5px;line-height:11px}
+.cc-target{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--muted);font-size:7px;line-height:1}
+.cc-count{color:var(--text);font-family:var(--font-mono);font-size:9px;line-height:1}
+.cc-segments{display:flex;gap:3px;margin-top:6px}
+.cc-segments i{display:block;height:4px;flex:1;border-radius:1px;background:#2b352f}
+.cc-segments i.on{background:var(--accent)}
+.cc-label{display:block;color:var(--dim);font-size:6px;line-height:1;letter-spacing:.1em;text-transform:uppercase}
+.cc-money{display:block;margin-top:4px;color:var(--text);font-family:var(--font-mono);font-size:15px;font-weight:500;line-height:1;letter-spacing:-.02em}
+.cc-rating{color:var(--accent);font-size:6.5px;line-height:1;white-space:nowrap}
+.cc-action{display:flex;align-items:center;justify-content:center;gap:5px;height:28px;border-radius:2px;background:var(--accent);color:#0b0f0e;font-size:7.5px;font-weight:600;line-height:1;letter-spacing:.06em;text-transform:uppercase}
+.cc-action .icon{font-size:11px}
+.cc-compact{width:300px;height:218px;padding:12px 13px;border-radius:6px}
+.cc-compact .cc-state{border-radius:3px}
+.cc-compact .cc-action{border-radius:4px}
+.cc-compact h4{margin-top:10px;font-size:15px}
+.cc-compact p{display:-webkit-box;overflow:hidden;margin-top:6px;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cc-compact .cc-target{margin-top:10px}
+.cc-compact .cc-reward{display:flex;align-items:flex-end;justify-content:space-between;margin-top:auto;padding-top:9px;border-top:1px solid rgba(41,50,45,.8)}
+.cc-compact .cc-action{margin-top:8px}
+.cc-ticket{display:grid;grid-template-columns:minmax(0,1fr) 108px;width:330px;height:196px;padding:0}
+.cc-ticket-main{display:flex;flex-direction:column;min-width:0;padding:12px 13px}
+.cc-ticket h4{margin-top:10px;font-size:15px}
+.cc-ticket p{display:-webkit-box;overflow:hidden;margin-top:6px;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cc-ticket .cc-target{margin-top:auto}
+.cc-ticket-side{display:flex;flex-direction:column;padding:12px 10px;border-left:1px solid rgba(214,189,140,.2);background:rgba(214,189,140,.055)}
+.cc-ticket-side .cc-rating,.cc-row-side .cc-rating{margin-top:5px}
+.cc-ticket-side .cc-action{margin-top:auto;height:30px;font-size:7px}
+.cc-row{display:grid;grid-template-columns:44px minmax(0,1fr) 118px;gap:12px;align-items:center;width:100%;min-height:112px;padding:12px 14px}
+.cc-row.is-selected{background:linear-gradient(90deg,rgba(214,189,140,.08),transparent 72%);box-shadow:inset 2px 0 0 var(--accent)}
+.cc-row-index{display:flex;flex-direction:column;align-items:center;justify-content:center;height:44px;border-right:1px solid var(--line)}
+.cc-row-index b{color:var(--accent);font-family:var(--font-mono);font-size:11px;font-weight:500;line-height:1}
+.cc-row-index .icon{margin-top:5px;font-size:13px;color:var(--dim)}
+.cc-row-main{min-width:0}
+.cc-row-main h4{font-size:14px}
+.cc-row-main p{margin-top:4px;font-size:7px;line-height:10px}
+.cc-row-main .cc-target{margin-top:9px}
+.cc-row-side{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.cc-row-side .cc-money{font-size:14px}
+.cc-row-side .cc-action{width:100%;height:26px;margin-top:8px;font-size:7px}
+.lab-summary{display:flex;align-items:flex-start;gap:12px;margin-top:14px;padding:16px 18px;border:1px solid rgba(214,189,140,.2);border-radius:6px;background:rgba(214,189,140,.03)}
+.lab-summary .icon{margin-top:2px;color:var(--sand);font-size:15px}
+.lab-summary p{margin:0;color:var(--muted);font-size:12px;line-height:1.65}
+.lab-summary b{color:var(--text);font-weight:500}
+
+/* ---------- review notes ---------- */
+.review-notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.note-card{padding:16px 17px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.018)}
+.note-card--accent-a{border-color:rgba(184,211,194,.18);background:rgba(184,211,194,.028)}
+.note-card--accent-b{border-color:rgba(214,189,140,.18);background:rgba(214,189,140,.028)}
+.note-card h3{margin:0 0 11px;color:var(--text);font-family:var(--font-mono);font-size:8px;font-weight:500;line-height:1.4;letter-spacing:.14em;text-transform:uppercase}
+.note-card ul{margin:0;padding:0;list-style:none}
+.note-card li{position:relative;padding-left:14px;margin-top:8px;color:var(--muted);font-size:12px;line-height:1.55}
+.note-card li::before{content:"";position:absolute;left:0;top:8px;width:4px;height:4px;border:1px solid var(--dim);transform:rotate(45deg)}
+.note-card li b{color:var(--text);font-weight:500}
+.note-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.note-card p + p{margin-top:8px}
+.swatches{display:flex;gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.swatch{flex:1;min-width:0}
+.swatch i{display:block;height:22px;border:1px solid rgba(255,255,255,.07);border-radius:2px}
+.swatch span{display:block;margin-top:5px;color:var(--dim);font-family:var(--font-mono);font-size:6.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metric-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+.metric{padding:3px 6px;border:1px solid var(--line);border-radius:2px;color:var(--muted);font-family:var(--font-mono);font-size:7px;line-height:1.2}
+.note-plain{margin-top:12px;padding-top:11px;border-top:1px solid var(--line);color:var(--dim);font-size:10.5px;line-height:1.55}
+
+/* ---------- decision ---------- */
+.decision{margin-top:clamp(54px,7vw,84px);padding-top:26px;border-top:1px solid var(--line)}
+.decision h2{margin:7px 0 0;font-family:var(--font-tech);font-size:clamp(28px,3.4vw,46px);font-weight:600;line-height:.98;letter-spacing:-.025em;text-transform:uppercase}
+.decision-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px}
+.decision-card{padding:20px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.018)}
+.decision-card--a{border-color:rgba(184,211,194,.24)}
+.decision-card--b{border-color:rgba(214,189,140,.24)}
+.decision-card .tag{display:inline-block;margin-bottom:12px;font-family:var(--font-mono);font-size:7.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.decision-card--a .tag{color:var(--mint)}
+.decision-card--b .tag{color:var(--sand)}
+.decision-card h3{margin:0;font-family:var(--font-tech);font-size:22px;font-weight:600;line-height:1;letter-spacing:-.01em;text-transform:uppercase}
+.decision-card p{margin:10px 0 0;color:var(--muted);font-size:13px;line-height:1.62}
+.decision-card strong{color:var(--text);font-weight:500}
+.decision-foot{display:flex;align-items:flex-start;gap:10px;margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:5px;color:var(--dim);font-size:11.5px;line-height:1.55}
+.decision-foot .icon{margin-top:2px;font-size:14px;color:var(--mint)}
+
+/* ---------- footer / zoom ---------- */
+.page-footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:46px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim);font-family:var(--font-mono);font-size:8px;line-height:1.6;letter-spacing:.1em;text-transform:uppercase}
+.zoom-layer{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:18px}
+.zoom-backdrop{position:absolute;inset:0;background:rgba(3,5,4,.86);backdrop-filter:blur(14px)}
+.zoom-inner{position:relative;display:flex;flex-direction:column;gap:9px;max-width:96vw}
+.zoom-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;color:var(--muted);font-family:var(--font-mono);font-size:8px;letter-spacing:.12em;text-transform:uppercase}
+.zoom-close{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:3px;background:#0d1210;color:var(--muted);cursor:pointer;font-family:var(--font-ui);font-size:9px;letter-spacing:.02em}
+.zoom-close:hover{color:var(--text)}
+.zoom-close .icon{font-size:12px}
+.zoom-host{max-height:calc(100vh - 78px);overflow:auto;padding:10px;border:1px solid var(--line);border-radius:6px;background:#090d0b}
+.zoom-host .device{width:min(92vw,calc((100vh - 108px) * 1.7049));max-width:none;min-width:880px}
+
+@media (prefers-reduced-motion:no-preference){
+  .device-wrap,.review-notes,.decision-grid{transition:opacity .3s ease}
+}
+@media (max-width:1120px){
+  .mast-grid{grid-template-columns:1fr;gap:26px}
+  .lede{max-width:760px}
+  .review-head{grid-template-columns:34px minmax(0,1fr) auto}
+  .review-summary{grid-column:2 / 4;margin-top:2px}
+  .review-tag{grid-column:3;grid-row:1}
+  .review-notes{grid-template-columns:1fr 1fr}
+  .note-card:last-child{grid-column:1 / -1}
+  .card-lab-grid{grid-template-columns:1fr 1fr}
+  .lab-item:last-child{grid-column:1 / -1}
+}
+@media (max-width:760px){
+  .page{padding-left:12px;padding-right:12px}
+  .mast-top{font-size:8px}
+  .mast-meta{grid-template-columns:1fr 1fr}
+  .mast-meta div:nth-child(3){border-left:0;padding-left:0;border-top:1px solid var(--line)}
+  .mast-meta div:nth-child(4){border-top:1px solid var(--line)}
+  .toolbar{top:4px;gap:8px;padding:6px}
+  .tool-caption,.keyboard-note{display:none}
+  .nav-link{padding:0 7px;font-size:8px}
+  .screen-switch button{padding:0 10px;font-size:9px}
+  .tool-spacer{display:none}
+  .tools-right{margin-left:auto}
+  .review-head{grid-template-columns:1fr auto;gap:10px 14px}
+  .review-index{display:none}
+  .review-summary{grid-column:1 / -1}
+  .review-tag{grid-row:1;align-self:center;margin-top:0}
+  .review-head h2{font-size:26px}
+  .review-notes,.decision-grid,.card-lab-grid{grid-template-columns:1fr}
+  .note-card:last-child,.lab-item:last-child{grid-column:auto}
+  .lab-stage{min-height:250px}
+  .cc-compact,.cc-ticket{width:100%;max-width:330px}
+  .device-wrap{padding:8px;overflow-x:auto;overscroll-behavior-x:contain}
+  .device{min-width:760px}
+  .zoom-button{right:10px;top:10px}
+  .zoom-host .device{min-width:900px}
+  .page-footer{display:block}
+  .page-footer span{display:block;margin-top:5px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m14.8 9.2-1.6 4-4 1.6 1.6-4z"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6.5 3h7l4 4v14h-11z"/><path d="M13.5 3v4h4M9.5 11h5M9.5 15h5"/></symbol>
+  <symbol id="i-syringe" viewBox="0 0 24 24"><path d="m14 4 6 6M16.5 6.5 12 11M8 10l6 6M5 15l4 4M3 21l4-4M9.5 12.5l3 3"/></symbol>
+  <symbol id="i-paw" viewBox="0 0 24 24"><circle cx="8" cy="7" r="2"/><circle cx="16" cy="7" r="2"/><circle cx="5.5" cy="12.5" r="1.8"/><circle cx="18.5" cy="12.5" r="1.8"/><path d="M8 17c0-2 1.8-4 4-4s4 2 4 4c0 1.8-1.8 2.5-4 2.5S8 18.8 8 17z"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><path d="M4 9c2-2 4-3 8-3s6 1 8 3v3a8 8 0 0 1-16 0z"/><circle cx="9" cy="11.5" r="1.4"/><circle cx="15" cy="11.5" r="1.4"/><path d="M8 16c1.5.8 2.7 1 4 1s2.5-.2 4-1M4 9 2.5 7M20 9l1.5-2"/></symbol>
+  <symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.4"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(-45 12 12)"/></symbol>
+  <symbol id="i-eagle" viewBox="0 0 24 24"><path d="M3 14c3 0 5-1 7-3l2-3 2 3c2 2 4 3 7 3-2 1-4 1.5-6 1l-3 2-3-2c-2 .5-4 0-6-1z"/><path d="M12 8V4M9 9l1-3M15 9l-1-3"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 8.5h5M9.5 12h5M11 8.5v7M13 8.5v7"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 8v5h-5M4 16v-5h5"/><path d="M18.5 11A7 7 0 0 0 6.2 8.2M5.5 13a7 7 0 0 0 12.3 2.8"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.5V17M12 7.2v.6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3 2.3-5 5.5-5s5 2 5.5 5"/><path d="M15 5.5a3 3 0 0 1 0 5.5M16 14c2.5.2 4 2 4.5 4.5"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2-5.3L4 9"/><path d="M4 4v5h5M12 7v5l3 2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-badge" viewBox="0 0 24 24"><path d="M12 3 15 8l5 1-3 4 .5 5-4.5-2-4.5 2L9 13 6 9l5-1z"/><path d="m10 12 1.5 2 3-4" transform="translate(0 .5)"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 4H4v4M16 4h4v4M8 20H4v-4M16 20h4v-4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M18 4l3 3-3 3M18 14l3 3-3 3M3 7h3c4 0 6 10 10 10h5M3 17h3c1.2 0 2.2-.8 3.2-2.2M14.8 9.2C15.8 7.8 16.8 7 18 7h3"/></symbol>
+</svg>
+
+<div class="page">
+  <header class="masthead">
+    <div class="mast-top">
+      <div class="brandmark">Project Y / Field interface</div>
+      <div>Design review · 11.11.2026</div>
+    </div>
+    <div class="mast-grid">
+      <div>
+        <p class="eyebrow">ПДА · дизайн-ревью</p>
+        <h1 class="mast-title">Один экран.<br><span class="accent">Три</span> решения.</h1>
+      </div>
+      <p class="lede">Сначала — исходный экран. Дальше — два направления и опыты карточек: янтарный акцент, выбор тира, случайная локация и компактная карточка контракта. Финальные решения уже перенесены в текущую компоновку и собраны в моде.</p>
+    </div>
+    <div class="mast-meta">
+      <div><span>Экран</span><b>896 × 478</b></div>
+      <div><span>Дизайн-пространство</span><b>960 × 540</b></div>
+      <div><span>Разделы</span><b>5 + карта</b></div>
+      <div><span>Реализация</span><b>в коде</b></div>
+    </div>
+  </header>
+
+  <nav class="toolbar" aria-label="Навигация по ревью">
+    <div class="tool-group">
+      <span class="tool-caption">Сравнение</span>
+      <button class="nav-link is-active" type="button" data-anchor="current"><b>00</b>Сейчас</button>
+      <button class="nav-link" type="button" data-anchor="variant-a"><b>A</b>Досье</button>
+      <button class="nav-link" type="button" data-anchor="variant-b"><b>B</b>Пульт</button>
+      <button class="nav-link" type="button" data-anchor="cards"><b>B+</b>Карточки</button>
+    </div>
+    <div class="screen-switch" role="tablist" aria-label="Раздел ПДА">
+      <button type="button" role="tab" data-screen-button="raid" aria-selected="true"><svg class="icon"><use href="#i-compass"></use></svg>Рейд</button>
+      <button type="button" role="tab" data-screen-button="contracts" aria-selected="false"><svg class="icon"><use href="#i-doc"></use></svg>Контракты</button>
+    </div>
+    <div class="tool-spacer"></div>
+    <div class="tools-right">
+      <span class="keyboard-note"><kbd>1</kbd><kbd>2</kbd> раздел · <kbd>G</kbd> сетка</span>
+      <button class="tool-button" id="gridToggle" type="button" aria-pressed="false"><svg class="icon"><use href="#i-grid"></use></svg>Сетка</button>
+    </div>
+  </nav>
+
+  <div class="implementation-note"><svg class="icon"><use href="#i-check"></use></svg><p><b>Реализовано в коде:</b> янтарная палитра ПДА, карточки тиров T1–T2 (Агропром / Свалка), серверный выбор локации и компактные карточки контрактов в текущей сетке. T3 пока нет; Кордон и Кишка вне тировой ротации. Сборка и неигровые проверки прошли; игровое тестирование не выполнялось — экран нужно проверить в игре.</p></div>
+
+  <main>
+    <!-- ================= CURRENT ================= -->
+    <section class="review" id="current" data-review>
+      <div class="review-head">
+        <div class="review-index">00</div>
+        <div>
+          <p class="eyebrow">Исходный экран · до переработки</p>
+          <h2>Полевой терминал</h2>
+        </div>
+        <p class="review-summary">Матовая графитовая поверхность, приглушённый серо-зелёный акцент, горизонтальные вкладки и физический корпус. Это база, от которой мы ушли: на дисплее 896 × 478 интерфейс тратил место на повторение и слишком мелкий вторичный текст.</p>
+        <span class="review-tag">до</span>
+      </div>
+
+      <div class="device-wrap">
+        <button class="zoom-button" type="button" data-zoom="Сейчас · Полевой терминал"><svg class="icon"><use href="#i-expand"></use></svg>Развернуть</button>
+        <div class="device" data-device>
+          <div class="device-stage">
+            <div class="shell">
+              <div class="shell-cap"></div>
+              <span class="screw screw--tl"></span><span class="screw screw--tr"></span><span class="screw screw--bl"></span><span class="screw screw--br"></span>
+              <div class="bumper bumper--tl"></div><div class="bumper bumper--tr"></div><div class="bumper bumper--bl"></div><div class="bumper bumper--br"></div>
+              <div class="shell-grip shell-grip--l"><i></i><i></i><i></i></div>
+              <div class="shell-grip shell-grip--r"><i></i><i></i><i></i></div>
+              <div class="shell-button shell-button--one"></div><div class="shell-button shell-button--two"></div>
+              <div class="screen-frame">
+                <div class="screen">
+                  <div class="ui current" data-active="raid">
+                    <div class="cur-nav">
+                      <div class="cur-tabs">
+                        <button class="cur-tab" type="button" data-goto="raid">Рейд</button>
+                        <button class="cur-tab" type="button" data-goto="contracts">Контракты</button>
+                        <span class="cur-tab is-static">Контакты</span>
+                        <span class="cur-tab is-static">История</span>
+                        <span class="cur-tab is-static">Сообщения</span>
+                      </div>
+                      <span class="cur-clock">18:29</span>
+                    </div>
+
+                    <section class="cur-screen cur-raid" data-screen-panel="raid" aria-label="Рейд">
+                      <div class="cur-locations">
+                        <span class="cur-loc is-on">Агропром</span>
+                        <span class="cur-loc">Свалка</span>
+                        <span class="cur-loc">Кишка зоны</span>
+                        <span class="cur-loc">Кордон</span>
+                      </div>
+                      <div class="cur-preview">
+                        <img src="assets/agroprom.png" alt="Агропром с высоты">
+                        <div class="cur-preview-copy">
+                          <span class="cur-kicker">ТЕРРИТОРИЯ</span>
+                          <strong>Агропром</strong>
+                          <span>Научно-исследовательский комплекс</span>
+                        </div>
+                      </div>
+                      <div class="cur-dossier">
+                        <h3>Агропром</h3>
+                        <p class="cur-briefing">Завод в низине: корпуса, труба, ржавые эстакады. Цеха давно пусты и гулки, лес подступает к краям. Выход — у периметра.</p>
+                        <div class="cur-fact"><span>Угроза</span><b>Средняя</b></div>
+                        <div class="cur-task-label">Задания в рейде · 7</div>
+                        <div class="cur-task cur-task--one"><svg class="icon"><use href="#i-compass"></use></svg><div><b>Компас</b><span>В работе</span></div></div>
+                        <div class="cur-task cur-task--two"><svg class="icon"><use href="#i-target"></use></svg><div><b>Ликвидация: Бандиты</b><span>В работе</span></div></div>
+                        <div class="cur-more">Ещё заданий: 5</div>
+                        <div class="cur-deploy">В РЕЙД</div>
+                      </div>
+                    </section>
+
+                    <section class="cur-screen cur-contracts" data-screen-panel="contracts" hidden aria-label="Контракты">
+                      <div class="cur-contracts-head">
+                        <h3>Контракты</h3>
+                        <div class="cur-filters">
+                          <span class="cur-filter is-on">Все  8</span>
+                          <span class="cur-filter">В работе  7</span>
+                          <span class="cur-filter">Доступные  1</span>
+                        </div>
+                        <span class="cur-rotation">ОБНОВЛЕНИЕ ЧЕРЕЗ 03:50</span>
+                      </div>
+                      <div class="cur-board">
+                        <article class="cur-card">
+                          <div class="cur-card-head"><svg class="icon"><use href="#i-mask"></use></svg><span>Сталкерский канал</span><span class="state">В работе</span></div>
+                          <h4>Документы</h4>
+                          <p class="desc">Сдать 5 шт. из «Документы». Подойдут: связка ключей с бирками, пропуск в учреждение, жёсткий диск и др.</p>
+                          <span class="cur-rule cur-rule--one"></span>
+                          <span class="cur-goal">Сдать: Документы</span>
+                          <span class="cur-progress bar"><i style="--fill:80%"></i></span>
+                          <span class="cur-count">4 / 5</span>
+                          <span class="cur-rule cur-rule--two"></span>
+                          <span class="cur-reward-label">Награда</span><span class="cur-rating">+20 рейтинга</span>
+                          <span class="cur-money">13 000 ₽</span>
+                          <span class="cur-action"><svg class="icon"><use href="#i-check"></use></svg>Сдать предметы</span>
+                        </article>
+                        <article class="cur-card cur-card--c2">
+                          <div class="cur-card-head"><svg class="icon"><use href="#i-atom"></use></svg><span>Учёные</span><span class="state">В работе</span></div>
+                          <h4>Пустой шприц</h4>
+                          <p class="desc">Принести 4 × Пустой шприц. Можно сдавать частями в убежище. Сданное сохраняется после смерти.</p>
+                          <span class="cur-rule cur-rule--one"></span>
+                          <span class="cur-goal">Сдать: Пустой шприц</span>
+                          <span class="cur-progress bar"><i style="--fill:75%"></i></span>
+                          <span class="cur-count">3 / 4</span>
+                          <span class="cur-rule cur-rule--two"></span>
+                          <span class="cur-reward-label">Награда</span><span class="cur-rating">+30 рейтинга</span>
+                          <span class="cur-money">17 500 ₽</span>
+                          <span class="cur-action cur-action--flat"><svg class="icon"><use href="#i-info"></use></svg>Сдача в убежище</span>
+                        </article>
+                        <article class="cur-card cur-card--c3">
+                          <div class="cur-card-head"><svg class="icon"><use href="#i-coin"></use></svg><span>Торговая Ассоциация</span><span class="state">В работе</span></div>
+                          <h4>Коготь кота</h4>
+                          <p class="desc">Принести 5 × Коготь кота. Можно сдавать частями в убежище. Сданное сохраняется после смерти.</p>
+                          <span class="cur-rule cur-rule--one"></span>
+                          <span class="cur-goal">Сдать: Коготь кота</span>
+                          <span class="cur-progress bar"><i style="--fill:0%"></i></span>
+                          <span class="cur-count">0 / 5</span>
+                          <span class="cur-rule cur-rule--two"></span>
+                          <span class="cur-reward-label">Награда</span><span class="cur-rating">+70 рейтинга</span>
+                          <span class="cur-money">34 500 ₽</span>
+                          <span class="cur-action cur-action--flat"><svg class="icon"><use href="#i-info"></use></svg>Сдача в убежище</span>
+                        </article>
+                        <article class="cur-card cur-card--next"></article>
+                        <article class="cur-card cur-card--c2 cur-card--next"></article>
+                        <article class="cur-card cur-card--c3 cur-card--next"></article>
+                      </div>
+                      <div class="cur-scrollbar"><span></span></div>
+                    </section>
+
+                    <footer class="cur-footer">
+                      <span class="cur-rank-badge"><svg class="icon"><use href="#i-badge"></use></svg></span>
+                      <span class="cur-rank-title">Новичок</span>
+                      <span class="cur-rank-sub">268 / 10 000</span>
+                      <span class="cur-meter bar"><i></i></span>
+                      <span class="cur-foot-divider"></span>
+                      <span class="cur-balance-label">Баланс</span>
+                      <span class="cur-balance">30 720 ₽</span>
+                    </footer>
+                  </div>
+                  <div class="screen-glare"></div>
+                  <div class="grid-overlay"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="review-notes">
+        <div class="note-card">
+          <h3>Что сохранить</h3>
+          <ul>
+            <li><b>Характер:</b> графит, тонкие контуры, приглушённый серо-зелёный акцент.</li>
+            <li><b>Каркас:</b> горизонтальные вкладки, общая нижняя строка, карта на M.</li>
+            <li><b>Контракты:</b> текущую доску можно сохранить; карточки перерабатываются отдельно.</li>
+            <li><b>Корпус:</b> физический прибор и его 3D-сцена не меняются.</li>
+          </ul>
+        </div>
+        <div class="note-card">
+          <h3>Где теряется решение</h3>
+          <ul>
+            <li><b>Плотность:</b> карточка 278 × 274 занимает почти всё окно; виден один ряд из трёх заказов и 12 px следующего.</li>
+            <li><b>Повторы:</b> заказчик, статус, описание и «можно частями» дублируются в каждой карточке; на «Рейде» имя территории стоит дважды.</li>
+            <li><b>Иерархия:</b> подписи 6–8 px, причина отказа и статус далеко от действия; самая яркая заливка — у кнопки «В рейд», а не у выбора.</li>
+          </ul>
+          <div class="metric-list"><span class="metric">3 карточки</span><span class="metric">274 px высота</span><span class="metric">6–8 px текст</span><span class="metric">1 ряд</span></div>
+        </div>
+        <div class="note-card">
+          <h3>Палитра сейчас</h3>
+          <p>Тема ПДА — локальное исключение: холодный графит и серо-зелёный акцент. Часть служебных подписей 6–8 px имеет контраст ниже 4.5:1.</p>
+          <div class="swatches">
+            <span class="swatch"><i style="background:#101513"></i><span>#101513</span></span>
+            <span class="swatch"><i style="background:#19211D"></i><span>#19211D</span></span>
+            <span class="swatch"><i style="background:#E8ECE8"></i><span>#E8ECE8</span></span>
+            <span class="swatch"><i style="background:#AFCCBC"></i><span>#AFCCBC</span></span>
+            <span class="swatch"><i style="background:#34403B"></i><span>#34403B</span></span>
+          </div>
+          <p class="note-plain">Экран в HTML собран по текущей реализации и снимкам, это не игровой скриншот; корпус на странице — условная рамка для просмотра. Ниже — два направления на тех же пяти разделах.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VARIANT A ================= -->
+    <section class="review" id="variant-a" data-review>
+      <div class="review-head">
+        <div class="review-index">A</div>
+        <div>
+          <p class="eyebrow">Вариант A · эволюция</p>
+          <h2>Досье</h2>
+        </div>
+        <p class="review-summary">Оставить характер текущего ПДА, но перестать повторять сведения во всех карточках. Слева — доступные тиры и плотный список заказов, справа — досье выбранного. Конкретная локация не выбирается: она выпадет при выходе. На макете показан будущий T3, в игре сейчас T1–T2.</p>
+        <span class="review-tag review-tag--a">низкий риск</span>
+      </div>
+
+      <div class="device-wrap">
+        <button class="zoom-button" type="button" data-zoom="Вариант A · Досье"><svg class="icon"><use href="#i-expand"></use></svg>Развернуть</button>
+        <div class="device" data-device>
+          <div class="device-stage">
+            <div class="shell">
+              <div class="shell-cap"></div>
+              <span class="screw screw--tl"></span><span class="screw screw--tr"></span><span class="screw screw--bl"></span><span class="screw screw--br"></span>
+              <div class="bumper bumper--tl"></div><div class="bumper bumper--tr"></div><div class="bumper bumper--bl"></div><div class="bumper bumper--br"></div>
+              <div class="shell-grip shell-grip--l"><i></i><i></i><i></i></div>
+              <div class="shell-grip shell-grip--r"><i></i><i></i><i></i></div>
+              <div class="shell-button shell-button--one"></div><div class="shell-button shell-button--two"></div>
+              <div class="screen-frame">
+                <div class="screen">
+                  <div class="ui va" data-active="raid">
+                    <header class="va-nav">
+                      <div class="va-brand">ПДА</div>
+                      <nav class="va-tabs">
+                        <button class="va-tab" type="button" data-goto="raid">Рейд</button>
+                        <button class="va-tab" type="button" data-goto="contracts">Контракты</button>
+                        <span class="va-tab is-static">Контакты</span>
+                        <span class="va-tab is-static">История</span>
+                        <span class="va-tab is-static">Сообщения</span>
+                      </nav>
+                      <span class="va-clock">18:29</span>
+                    </header>
+
+                    <section class="va-main va-raid" data-screen-panel="raid" aria-label="Рейд">
+                      <div class="va-head"><h2>Выход в Зону</h2><span class="va-note">3 тира · локация случайна</span></div>
+                      <div class="va-raid-grid">
+                        <div class="va-panel va-raid-list">
+                          <div class="va-list-head"><span>Тиры</span><span>03</span></div>
+                          <div class="va-location is-selected"><span class="va-loc-num">T1</span><div><b class="va-loc-title">Южные территории</b><span class="va-loc-sub">Низкая угроза · спокойный юг</span></div></div>
+                          <div class="va-location"><span class="va-loc-num">T2</span><div><b class="va-loc-title">Средняя полоса</b><span class="va-loc-sub">Средняя угроза · рабочие маршруты</span></div></div>
+                          <div class="va-location"><span class="va-loc-num">T3</span><div><b class="va-loc-title">Дикая территория</b><span class="va-loc-sub">Высокая угроза · глухие участки</span></div></div>
+                          <div class="va-assignments">
+                            <div class="va-assign-head"><span>АКТИВНЫЕ КОНТРАКТЫ · 7</span><span>ещё 5</span></div>
+                            <div class="va-assign"><svg class="icon"><use href="#i-compass"></use></svg>Компас<i>В работе</i></div>
+                            <div class="va-assign"><svg class="icon"><use href="#i-target"></use></svg>Ликвидация: Бандиты<i>В работе</i></div>
+                          </div>
+                        </div>
+                        <div class="va-panel va-raid-view">
+                          <div class="va-photo va-photo--unknown">
+                            <img src="assets/agroprom.png" alt="Размытая схема территории">
+                            <span class="va-photo-tag">Случайная локация</span>
+                            <span class="va-unknown-mark">?</span>
+                            <div class="va-photo-copy"><span>ТИР T1 · ЮЖНЫЕ ТЕРРИТОРИИ</span><h3>Точка высадки</h3><p>Станет известна после выхода в рейд</p></div>
+                          </div>
+                          <div class="va-raid-info">
+                            <p>Вы выбираете только тир. Конкретную территорию и точку высадки определит сервер при выходе в рейд.</p>
+                            <div class="va-raid-bottom"><div class="va-fact"><span>Угроза</span><b>Низкая</b></div><span class="va-primary">В рейд <svg class="icon"><use href="#i-arrow"></use></svg></span></div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section class="va-main va-contracts" data-screen-panel="contracts" hidden aria-label="Контракты">
+                      <div class="va-head">
+                        <h2>Контракты</h2><span class="va-count">8</span>
+                        <div class="va-filters"><span class="va-filter is-on">Все 8</span><span class="va-filter">В работе 7</span><span class="va-filter">Доступные 1</span></div>
+                        <span class="va-rotation"><svg class="icon"><use href="#i-refresh"></use></svg>ОБНОВЛЕНИЕ 03:50</span>
+                      </div>
+                      <div class="va-board">
+                        <div class="va-panel va-list">
+                          <div class="va-list-head"><span>Заказ / цель</span><span>Награда</span></div>
+                          <div class="va-row is-selected">
+                            <svg class="icon"><use href="#i-mask"></use></svg>
+                            <div><b class="va-row-title">Документы</b><span class="va-row-meta">Сталкерский канал · сдать 5</span></div>
+                            <div class="va-row-side"><span class="va-row-money">13 000 ₽</span><span class="va-row-state">4 / 5 · в работе</span></div>
+                          </div>
+                          <div class="va-row">
+                            <svg class="icon"><use href="#i-atom"></use></svg>
+                            <div><b class="va-row-title">Пустой шприц</b><span class="va-row-meta">Учёные · сдать 4</span></div>
+                            <div class="va-row-side"><span class="va-row-money">17 500 ₽</span><span class="va-row-state">3 / 4 · в работе</span></div>
+                          </div>
+                          <div class="va-row">
+                            <svg class="icon"><use href="#i-paw"></use></svg>
+                            <div><b class="va-row-title">Коготь кота</b><span class="va-row-meta">Торговая Ассоциация · сдать 5</span></div>
+                            <div class="va-row-side"><span class="va-row-money">34 500 ₽</span><span class="va-row-state">0 / 5 · в работе</span></div>
+                          </div>
+                          <div class="va-row">
+                            <svg class="icon"><use href="#i-eagle"></use></svg>
+                            <div><b class="va-row-title">Военное присутствие</b><span class="va-row-meta">MercNET · 10 целей</span></div>
+                            <div class="va-row-side"><span class="va-row-money">21 000 ₽</span><span class="va-row-state is-offer">Предложение</span></div>
+                          </div>
+                          <div class="va-row">
+                            <svg class="icon"><use href="#i-mask"></use></svg>
+                            <div><b class="va-row-title">Медная проволока</b><span class="va-row-meta">Сталкерский канал · сдать 5</span></div>
+                            <div class="va-row-side"><span class="va-row-money">9 000 ₽</span><span class="va-row-state">2 / 5 · в работе</span></div>
+                          </div>
+                          <span class="va-list-scroll"><i></i></span>
+                        </div>
+                        <div class="va-panel va-detail">
+                          <div class="va-detail-top"><svg class="icon"><use href="#i-mask"></use></svg>Сталкерский канал<span class="va-status">В работе</span></div>
+                          <h3>Документы</h3>
+                          <p class="va-desc">Сдать 5 шт. из «Документы». Подойдут: связка ключей с бирками, пропуск в учреждение, жёсткий диск.</p>
+                          <div class="va-progress">
+                            <div class="va-progress-head"><span>Сдано</span><b>4 / 5</b></div>
+                            <div class="va-meter"><i style="--fill:80%"></i></div>
+                            <span class="va-note">Можно сдавать частями · прогресс сохраняется</span>
+                          </div>
+                          <div class="va-reward"><div><span class="va-label">Награда</span><span class="va-money">13 000 ₽</span></div><span class="va-rating">+20 рейтинга</span></div>
+                          <div class="va-conditions"><span class="va-label">Условия</span><span>Любая локация · сдача частями в убежище</span><span>Сданное сохраняется после смерти</span></div>
+                          <div class="va-actions"><span class="va-primary">Сдать предметы <svg class="icon"><use href="#i-arrow"></use></svg></span><span class="va-sub">Отказаться</span></div>
+                        </div>
+                      </div>
+                    </section>
+
+                    <footer class="va-foot">
+                      <span class="va-badge"><svg class="icon"><use href="#i-badge"></use></svg></span>
+                      <div><span class="va-rank-title">Новичок</span><span class="va-rank-sub">268 / 10 000</span></div>
+                      <span class="va-foot-meter bar"><i></i></span>
+                      <div class="va-balance"><span>Баланс</span><b>30 720 ₽</b></div>
+                    </footer>
+                  </div>
+                  <div class="screen-glare"></div>
+                  <div class="grid-overlay"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="review-notes">
+        <div class="note-card note-card--accent-a">
+          <h3>Принцип</h3>
+          <p>Сохранить узнаваемый ПДА и навести порядок внутри. Один экран отвечает на три вопроса: что выбрано, что с этим делать и почему действие доступно или нет.</p>
+          <ul>
+            <li><b>Список + досье</b> вместо сетки одинаковых карточек.</li>
+            <li><b>Одна единица контекста</b> — выбранная строка и её действие.</li>
+          </ul>
+        </div>
+        <div class="note-card">
+          <h3>Что меняется</h3>
+          <ul>
+            <li><b>Плотность:</b> строка 52 px вместо карточки 274 px. На экране пять заказов, а не один ряд.</li>
+            <li><b>Иерархия:</b> заголовок 22, название 10.5, вторичный текст 7.5–9 px; контраст вторичного текста поднят.</li>
+            <li><b>Выбор:</b> тихая заливка 8% и метка 2 px; яркая заливка остаётся только у главного действия.</li>
+            <li><b>Рейд:</b> доступные тиры без списка конкретных локаций; точка высадки показана как неизвестная до выхода. T3 появится с новой территорией.</li>
+          </ul>
+        </div>
+        <div class="note-card">
+          <h3>Цена решения</h3>
+          <p>Нужны экран выбора тира, новые состояния выбранного заказа и перенос причины недоступности к кнопке. Серверные данные, экономика, карта и 3D-корпус не меняются.</p>
+          <div class="swatches">
+            <span class="swatch"><i style="background:#0F1512"></i><span>#0F1512</span></span>
+            <span class="swatch"><i style="background:#18201B"></i><span>#18201B</span></span>
+            <span class="swatch"><i style="background:#EDF2EC"></i><span>#EDF2EC</span></span>
+            <span class="swatch"><i style="background:#C0DBC9"></i><span>#C0DBC9</span></span>
+            <span class="swatch"><i style="background:#324138"></i><span>#324138</span></span>
+          </div>
+          <p class="note-plain">Это минимальная переработка: игрок сохраняет привычную навигацию. Янтарный акцент можно перенести сюда отдельно, не меняя компоновку.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VARIANT B ================= -->
+    <section class="review" id="variant-b" data-review>
+      <div class="review-head">
+        <div class="review-index">B</div>
+        <div>
+          <p class="eyebrow">Вариант B · переосмысление</p>
+          <h2>Пульт</h2>
+        </div>
+        <p class="review-summary">ПДА как инструмент: доступные тиры, случайная локация и янтарный акцент. В игре палитра и тиры перенесены в текущую компоновку; T3 на макете — задел, а боковой рельс и таблица остаются исследованием.</p>
+        <span class="review-tag review-tag--b">янтарь</span>
+      </div>
+
+      <div class="device-wrap">
+        <button class="zoom-button" type="button" data-zoom="Вариант B · Пульт"><svg class="icon"><use href="#i-expand"></use></svg>Развернуть</button>
+        <div class="device" data-device>
+          <div class="device-stage">
+            <div class="shell">
+              <div class="shell-cap"></div>
+              <span class="screw screw--tl"></span><span class="screw screw--tr"></span><span class="screw screw--bl"></span><span class="screw screw--br"></span>
+              <div class="bumper bumper--tl"></div><div class="bumper bumper--tr"></div><div class="bumper bumper--bl"></div><div class="bumper bumper--br"></div>
+              <div class="shell-grip shell-grip--l"><i></i><i></i><i></i></div>
+              <div class="shell-grip shell-grip--r"><i></i><i></i><i></i></div>
+              <div class="shell-button shell-button--one"></div><div class="shell-button shell-button--two"></div>
+              <div class="screen-frame">
+                <div class="screen">
+                  <div class="ui vb" data-active="raid">
+                    <aside class="vb-rail">
+                      <div class="vb-brand"><span class="vb-logo">ПДА</span><span class="vb-brand-sub">Полевой</span></div>
+                      <nav class="vb-nav">
+                        <button class="vb-nav-item" type="button" data-goto="raid"><svg class="icon"><use href="#i-compass"></use></svg><span>Рейд</span><i>01</i></button>
+                        <button class="vb-nav-item" type="button" data-goto="contracts"><svg class="icon"><use href="#i-doc"></use></svg><span>Контракты</span><i>02</i></button>
+                        <span class="vb-nav-item is-static"><svg class="icon"><use href="#i-users"></use></svg><span>Контакты</span><i>03</i></span>
+                        <span class="vb-nav-item is-static"><svg class="icon"><use href="#i-history"></use></svg><span>История</span><i>04</i></span>
+                        <span class="vb-nav-item is-static"><svg class="icon"><use href="#i-chat"></use></svg><span>Сообщения</span><i>05</i></span>
+                      </nav>
+                      <div class="vb-status">
+                        <div class="vb-status-row"><span class="vb-rank-badge"><svg class="icon"><use href="#i-badge"></use></svg></span><div><span class="vb-rank-title">Новичок</span><span class="vb-rank-sub">268 / 10 000</span></div></div>
+                        <div class="vb-status-meter"><i></i></div>
+                        <div class="vb-balance"><span>Баланс</span><b>30 720 ₽</b></div>
+                      </div>
+                    </aside>
+
+                    <div class="vb-main">
+                      <header class="vb-topbar">
+                        <div class="vb-crumbs"><span>ПДА</span><span class="when-raid">Рейд</span><span class="when-contracts">Контракты</span></div>
+                        <div class="vb-topright"><span class="vb-hint"><kbd>M</kbd>карта</span><span class="vb-clock">18:29</span></div>
+                      </header>
+
+                      <section class="vb-screen vb-raid" data-screen-panel="raid" aria-label="Рейд">
+                        <div class="vb-head"><h2>Выход в Зону</h2><span class="vb-note">3 тира · локация случайна</span></div>
+                        <div class="vb-tiers">
+                          <div class="vb-tier is-selected" style="--mx:58%;--my:48%">
+                            <div class="vb-tier-map"><span class="vb-tier-code">T1</span></div>
+                            <b class="vb-tier-name">Южные территории</b>
+                            <span class="vb-tier-sub">Спокойный юг</span>
+                            <span class="vb-tier-threat">Угроза · низкая</span>
+                          </div>
+                          <div class="vb-tier" style="--mx:46%;--my:40%">
+                            <div class="vb-tier-map"><span class="vb-tier-code">T2</span></div>
+                            <b class="vb-tier-name">Средняя полоса</b>
+                            <span class="vb-tier-sub">Рабочие маршруты</span>
+                            <span class="vb-tier-threat">Угроза · средняя</span>
+                          </div>
+                          <div class="vb-tier" style="--mx:38%;--my:55%">
+                            <div class="vb-tier-map"><span class="vb-tier-code">T3</span></div>
+                            <b class="vb-tier-name">Дикая территория</b>
+                            <span class="vb-tier-sub">Глухие участки</span>
+                            <span class="vb-tier-threat">Угроза · высокая</span>
+                          </div>
+                        </div>
+                        <div class="vb-random">
+                          <span class="vb-random-icon"><svg class="icon"><use href="#i-shuffle"></use></svg></span>
+                          <div class="vb-random-main"><span>Точка высадки</span><b>Случайная локация</b><i>Выбран тир T1 · Южные территории · низкая угроза</i></div>
+                          <div class="vb-random-action"><span class="vb-button">В рейд <svg class="icon"><use href="#i-arrow"></use></svg></span><i>Локация станет известна после выхода</i></div>
+                        </div>
+                        <div class="vb-active">
+                          <div class="vb-active-head"><b>Контракты · 7</b><span>активные</span></div>
+                          <div class="vb-active-list">
+                            <span class="vb-active-item"><svg class="icon"><use href="#i-compass"></use></svg>Компас<i>в работе</i></span>
+                            <span class="vb-active-item"><svg class="icon"><use href="#i-target"></use></svg>Ликвидация: Бандиты<i>в работе</i></span>
+                          </div>
+                          <span class="vb-active-more">ещё 5</span>
+                        </div>
+                      </section>
+
+                      <section class="vb-screen vb-contracts" data-screen-panel="contracts" hidden aria-label="Контракты">
+                        <div class="vb-head"><h2>Контракты</h2><span class="vb-note">8 заказов · 1 доступен</span></div>
+                        <div class="vb-filters">
+                          <span class="vb-filter is-on">Все 8</span><span class="vb-filter">В работе 7</span><span class="vb-filter">Доступные 1</span>
+                          <span class="vb-rotation"><svg class="icon"><use href="#i-refresh"></use></svg>ОБНОВЛЕНИЕ 03:50</span>
+                        </div>
+                        <div class="vb-table">
+                          <div class="vb-thead"><span>Заказчик</span><span>Задание</span><span>Сдано</span><span>Награда</span><span>Статус</span></div>
+                          <div class="vb-trow is-selected">
+                            <span class="vb-cust"><svg class="icon"><use href="#i-mask"></use></svg>Сталкерский канал</span>
+                            <span class="vb-task"><b>Документы</b><i>Сдать 5 · документы</i></span>
+                            <span class="vb-prog">4 / 5</span><span class="vb-money">13 000 ₽</span><span class="vb-state is-active">В работе</span>
+                          </div>
+                          <div class="vb-trow">
+                            <span class="vb-cust"><svg class="icon"><use href="#i-atom"></use></svg>Учёные</span>
+                            <span class="vb-task"><b>Пустой шприц</b><i>Сдать 4 · медицина</i></span>
+                            <span class="vb-prog">3 / 4</span><span class="vb-money">17 500 ₽</span><span class="vb-state is-active">В работе</span>
+                          </div>
+                          <div class="vb-trow">
+                            <span class="vb-cust"><svg class="icon"><use href="#i-paw"></use></svg>Торговая Ассоциация</span>
+                            <span class="vb-task"><b>Коготь кота</b><i>Сдать 5 · трофеи</i></span>
+                            <span class="vb-prog">0 / 5</span><span class="vb-money">34 500 ₽</span><span class="vb-state is-active">В работе</span>
+                          </div>
+                          <div class="vb-trow">
+                            <span class="vb-cust"><svg class="icon"><use href="#i-eagle"></use></svg>MercNET</span>
+                            <span class="vb-task"><b>Военное присутствие</b><i>10 целей · любые рейды</i></span>
+                            <span class="vb-prog">—</span><span class="vb-money">21 000 ₽</span><span class="vb-state is-offer">Предложение</span>
+                          </div>
+                          <div class="vb-trow">
+                            <span class="vb-cust"><svg class="icon"><use href="#i-mask"></use></svg>Сталкерский канал</span>
+                            <span class="vb-task"><b>Медная проволока</b><i>Сдать 5 · материалы</i></span>
+                            <span class="vb-prog">2 / 5</span><span class="vb-money">9 000 ₽</span><span class="vb-state is-active">В работе</span>
+                          </div>
+                        </div>
+                        <div class="vb-inspector">
+                          <div class="vb-insp-main"><span class="vb-insp-eyebrow">Выбрано · Сталкерский канал</span><h3>Документы</h3><p>Сдать 5 шт. из «Документы». Подойдут: связка ключей с бирками, пропуск в учреждение, жёсткий диск.</p></div>
+                          <div class="vb-insp-progress"><div class="vb-insp-label"><span>Сдано</span><b>4 / 5</b></div><div class="vb-segments"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="vb-insp-hint">Можно сдавать частями<br>в убежище</span></div>
+                          <div class="vb-insp-action"><div class="vb-insp-reward"><span>Награда</span><b>13 000 ₽</b><i class="vb-insp-rating">+20 рейтинга</i></div><span class="vb-button">Сдать предметы <svg class="icon"><use href="#i-arrow"></use></svg></span><span class="vb-insp-sub">Отказаться</span></div>
+                        </div>
+                      </section>
+                    </div>
+                  </div>
+                  <div class="screen-glare"></div>
+                  <div class="grid-overlay"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="review-notes">
+        <div class="note-card note-card--accent-b">
+          <h3>Принцип</h3>
+          <p>Прибор должен ощущаться как рабочий инструмент. Навигация и статус живут в постоянном рельсе, данные — в таблице, выбранная строка — в отдельной нижней полосе.</p>
+          <ul>
+            <li><b>Рельс</b> освобождает вертикаль и держит контекст раздела.</li>
+            <li><b>Тиры</b> заменяют выбор конкретной локации: игрок задаёт только сложность.</li>
+            <li><b>Случайность</b> показана честно: точка высадки остаётся неизвестной до выхода.</li>
+          </ul>
+        </div>
+        <div class="note-card">
+          <h3>Что меняется</h3>
+          <ul>
+            <li><b>Плотность:</b> пять-шесть заказов одновременно, у каждой строки общие колонки «сдано», «награда», «статус».</li>
+            <li><b>Действие:</b> нижний инспектор связан с выбранной строкой; награда и кнопка стоят рядом.</li>
+            <li><b>Цвет:</b> тёплый янтарный акцент вместо серо-зелёного — он хорошо читается на графите и связывает ПДА с инвентарём и сводкой рейда.</li>
+            <li><b>Рейд:</b> крупные карточки доступных тиров T1–T2; T3 — задел на будущее. Выбор конкретной территории убран.</li>
+          </ul>
+        </div>
+        <div class="note-card">
+          <h3>Цена решения</h3>
+          <p>Это большая переработка: меняется навигационная модель, экран высадки, таблица и инспектор. Больше кода и проверки на длинных названиях, пустых состояниях и малом GUI Scale.</p>
+          <div class="swatches">
+            <span class="swatch"><i style="background:#0B100E"></i><span>#0B100E</span></span>
+            <span class="swatch"><i style="background:#111815"></i><span>#111815</span></span>
+            <span class="swatch"><i style="background:#F0EEE6"></i><span>#F0EEE6</span></span>
+            <span class="swatch"><i style="background:#D6BD8C"></i><span>#D6BD8C</span></span>
+            <span class="swatch"><i style="background:#29322D"></i><span>#29322D</span></span>
+          </div>
+          <p class="note-plain">Янтарный акцент выбран как основа. Этот вариант можно развивать дальше: он уже показывает и тиры, и карточки, и общую палитру.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CONTRACT CARD EXPERIMENTS ================= -->
+    <section class="review card-lab" id="cards" data-review>
+      <div class="review-head">
+        <div class="review-index">B+</div>
+        <div>
+          <p class="eyebrow">Эксперимент · карточки контрактов</p>
+          <h2>Три карточки</h2>
+        </div>
+        <p class="review-summary">Один и тот же заказ «Документы» в трёх формах. Во всех сохраняются заказчик, статус, цель, прогресс, награда и одно действие; меняются плотность и точка внимания.</p>
+        <span class="review-tag review-tag--b">янтарный</span>
+      </div>
+
+      <div class="card-lab-grid">
+        <div class="lab-item">
+          <div class="lab-caption"><span>A</span><b>Компактная · выбрано</b><i>3 колонки · 218 px · радиус 6</i></div>
+          <div class="lab-stage">
+            <article class="cc cc-compact">
+              <div class="cc-head"><svg class="icon"><use href="#i-mask"></use></svg><span>Сталкерский канал</span><span class="cc-state">В работе</span></div>
+              <h4>Документы</h4>
+              <p>Сдать 5 шт. из «Документы». Подойдут: связка ключей с бирками, пропуск в учреждение, жёсткий диск.</p>
+              <div class="cc-target"><span>Сдать 5 · документы</span><span class="cc-count">4 / 5</span></div>
+              <div class="cc-segments"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+              <div class="cc-reward"><div><span class="cc-label">Награда</span><b class="cc-money">13 000 ₽</b></div><span class="cc-rating">+20 рейтинга</span></div>
+              <span class="cc-action">Сдать предметы <svg class="icon"><use href="#i-arrow"></use></svg></span>
+            </article>
+          </div>
+          <p class="lab-note"><b>Плотнее текущей.</b> 218 px вместо 274: на экране одна полная строка и 68 px следующей. Подходит, если доска контрактов остаётся сеткой.</p>
+        </div>
+
+        <div class="lab-item">
+          <div class="lab-caption"><span>B</span><b>Талон</b><i>2 колонки · 196 px</i></div>
+          <div class="lab-stage">
+            <article class="cc cc-ticket">
+              <div class="cc-ticket-main">
+                <div class="cc-head"><svg class="icon"><use href="#i-mask"></use></svg><span>Сталкерский канал</span><span class="cc-state">В работе</span></div>
+                <h4>Документы</h4>
+                <p>Сдать 5 шт. из «Документы». Подойдут: связка ключей с бирками, пропуск в учреждение, жёсткий диск.</p>
+                <div class="cc-target"><span>Сдать 5 · документы</span><span class="cc-count">4 / 5</span></div>
+                <div class="cc-segments"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+              </div>
+              <div class="cc-ticket-side">
+                <span class="cc-label">Награда</span>
+                <b class="cc-money">13 000 ₽</b>
+                <span class="cc-rating">+20 рейтинга</span>
+                <span class="cc-action">Сдать предметы <svg class="icon"><use href="#i-arrow"></use></svg></span>
+              </div>
+            </article>
+          </div>
+          <p class="lab-note"><b>Акцент на награде.</b> 196 px: на экране одна полная строка и 90 px следующей. Награда и действие вынесены в правую колонку.</p>
+        </div>
+
+        <div class="lab-item">
+          <div class="lab-caption"><span>C</span><b>Строка-досье</b><i>список · 112 px</i></div>
+          <div class="lab-stage">
+            <article class="cc cc-row is-selected">
+              <div class="cc-row-index"><b>01</b><svg class="icon"><use href="#i-mask"></use></svg></div>
+              <div class="cc-row-main">
+                <div class="cc-head"><span>Сталкерский канал</span><span class="cc-state">В работе</span></div>
+                <h4>Документы</h4>
+                <p>Любая локация · сдача частями</p>
+                <div class="cc-target"><span>Сдать 5 · документы</span><span class="cc-count">4 / 5</span></div>
+                <div class="cc-segments"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+              </div>
+              <div class="cc-row-side">
+                <span class="cc-label">Награда</span>
+                <b class="cc-money">13 000 ₽</b>
+                <span class="cc-rating">+20 рейтинга</span>
+                <span class="cc-action">Сдать предметы <svg class="icon"><use href="#i-arrow"></use></svg></span>
+              </div>
+            </article>
+          </div>
+          <p class="lab-note"><b>Плотный список.</b> 112 px: две полные строки и часть третьей; при прокрутке — 5–6 заказов. Компромисс между сеткой и таблицей.</p>
+        </div>
+      </div>
+
+      <div class="lab-summary"><svg class="icon"><use href="#i-info"></use></svg><p><b>Если сохранять текущую доску — A.</b> Если строить экран вокруг выбранного заказа — B. Если нужен плотный список без таблицы — C. Состояния «Предложение» и «Цель выполнена» меняют статус и подпись действия, но не структуру карточки.</p></div>
+    </section>
+
+    <section class="decision">
+      <p class="eyebrow">Реализовано</p>
+      <h2>Что уже в игре</h2>
+      <div class="decision-grid">
+        <div class="decision-card decision-card--b">
+          <span class="tag">Палитра</span>
+          <h3>Янтарь</h3>
+          <p><strong>Фон #0B100E, поверхности #111815, акцент #D6BD8C.</strong> Палитра перенесена в текущую компоновку ПДА и карту; курсор и служебные подписи используют тот же тёплый акцент.</p>
+        </div>
+        <div class="decision-card decision-card--b">
+          <span class="tag">Структура</span>
+          <h3>Тиры и карточки</h3>
+          <p><strong>Две карточки T1–T2, выбор локации на сервере и компактная карточка контракта 218 px.</strong> Сейчас T1 — Агропром, T2 — Свалка; T3 появится с новой территорией. Радиус 6, два разделителя, сегментированный прогресс и заполненное основное действие.</p>
+        </div>
+      </div>
+      <div class="decision-foot"><svg class="icon"><use href="#i-info"></use></svg><span>В игре обновлены палитра, доступные тиры T1–T2, серверный выбор локации и компактные карточки контрактов; T3 пока нет. Физический корпус, карта, пять разделов и серверные действия сохранены. Числа и названия заказов в макетах — примеры для проверки плотности. Сборка и неигровые проверки прошли, игровое тестирование не выполнялось.</span></div>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <span>Project Y · дизайн-ревью ПДА · 11.11.2026</span>
+    <span>HTML-прототип · код реализован · игровое тестирование не выполнялось</span>
+  </footer>
+</div>
+
+<div class="zoom-layer" id="zoomLayer" hidden>
+  <div class="zoom-backdrop" data-close></div>
+  <div class="zoom-inner">
+    <div class="zoom-bar"><span id="zoomTitle">ПДА</span><button class="zoom-close" type="button" data-close><svg class="icon"><use href="#i-close"></use></svg>Закрыть · Esc</button></div>
+    <div class="zoom-host" id="zoomHost"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var devices = Array.prototype.slice.call(document.querySelectorAll('[data-device]'));
+  var currentScreen = 'raid';
+
+  function fitDevices(root){
+    (root || document).querySelectorAll('[data-device]').forEach(function(device){
+      var width = device.clientWidth;
+      device.style.setProperty('--device-scale', (width / 1040).toFixed(5));
+    });
+  }
+
+  function setScreen(name){
+    currentScreen = name;
+    document.querySelectorAll('[data-screen-button]').forEach(function(button){
+      button.setAttribute('aria-selected', String(button.getAttribute('data-screen-button') === name));
+    });
+    document.querySelectorAll('.ui').forEach(function(ui){
+      ui.setAttribute('data-active', name);
+    });
+    document.querySelectorAll('[data-screen-panel]').forEach(function(panel){
+      panel.hidden = panel.getAttribute('data-screen-panel') !== name;
+    });
+  }
+
+  document.addEventListener('click', function(event){
+    var goto = event.target.closest('[data-goto]');
+    if (goto) {
+      setScreen(goto.getAttribute('data-goto'));
+      return;
+    }
+    var screenButton = event.target.closest('[data-screen-button]');
+    if (screenButton) {
+      setScreen(screenButton.getAttribute('data-screen-button'));
+    }
+  });
+
+  document.querySelectorAll('[data-anchor]').forEach(function(button){
+    button.addEventListener('click', function(){
+      var target = document.getElementById(button.getAttribute('data-anchor'));
+      if (target) target.scrollIntoView({behavior: 'smooth', block: 'start'});
+    });
+  });
+
+  var gridToggle = document.getElementById('gridToggle');
+  gridToggle.addEventListener('click', function(){
+    var on = document.body.classList.toggle('show-grid');
+    gridToggle.setAttribute('aria-pressed', String(on));
+  });
+
+  var zoomLayer = document.getElementById('zoomLayer');
+  var zoomHost = document.getElementById('zoomHost');
+  var zoomTitle = document.getElementById('zoomTitle');
+  var lastFocus = null;
+
+  function closeZoom(){
+    if (zoomLayer.hidden) return;
+    zoomLayer.hidden = true;
+    zoomHost.innerHTML = '';
+    document.body.style.overflow = '';
+    if (lastFocus) lastFocus.focus();
+  }
+
+  document.querySelectorAll('[data-zoom]').forEach(function(button){
+    button.addEventListener('click', function(){
+      var review = button.closest('[data-review]');
+      var source = review ? review.querySelector('[data-device]') : null;
+      if (!source) return;
+      lastFocus = button;
+      zoomTitle.textContent = button.getAttribute('data-zoom') || 'ПДА';
+      zoomHost.innerHTML = '';
+      var clone = source.cloneNode(true);
+      zoomHost.appendChild(clone);
+      zoomLayer.hidden = false;
+      document.body.style.overflow = 'hidden';
+      fitDevices(zoomLayer);
+      var close = zoomLayer.querySelector('[data-close]');
+      if (close) close.focus();
+    });
+  });
+
+  zoomLayer.addEventListener('click', function(event){
+    if (event.target.closest('[data-close]')) closeZoom();
+  });
+
+  document.addEventListener('keydown', function(event){
+    if (event.key === 'Escape') {
+      if (!zoomLayer.hidden) { closeZoom(); return; }
+    }
+    var tag = (event.target && event.target.tagName) ? event.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if ((event.target && event.target.closest && event.target.closest('.zoom-layer'))) return;
+    if (event.key === '1') { setScreen('raid'); }
+    if (event.key === '2') { setScreen('contracts'); }
+    if (event.key.toLowerCase() === 'g') { gridToggle.click(); }
+  });
+
+  var sections = Array.prototype.slice.call(document.querySelectorAll('[data-review]'));
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('[data-anchor]'));
+  if ('IntersectionObserver' in window) {
+    var observer = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (!entry.isIntersecting) return;
+        navLinks.forEach(function(link){
+          link.classList.toggle('is-active', link.getAttribute('data-anchor') === entry.target.id);
+        });
+      });
+    }, {rootMargin: '-25% 0px -60% 0px', threshold: 0});
+    sections.forEach(function(section){ observer.observe(section); });
+  }
+
+  var resizeTimer;
+  window.addEventListener('resize', function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){ fitDevices(document); fitDevices(zoomLayer); }, 60);
+  });
+
+  fitDevices(document);
+  if ('ResizeObserver' in window) {
+    var ro = new ResizeObserver(function(){ fitDevices(document); });
+    devices.forEach(function(device){ ro.observe(device); });
+  }
+  setScreen('raid');
+})();
+</script>
+</body>
+</html>

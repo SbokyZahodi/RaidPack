@@ -39,7 +39,7 @@ public final class PdaDeviceGripTest {
                 ModelPart arm = root.getChild(right ? "right_arm" : "left_arm");
                 ModelPart sleeve = root.getChild(right ? "right_sleeve" : "left_sleeve");
                 Mesh skin = mesh(arm, right, slim, null);
-                require(contactGap(skin.vertices, right) < .08F, "The skin must contact the lower backplate: slim=" + slim + " right=" + right);
+                require(contactGap(skin.vertices, right) < .08F, "The cuboid skin must contact the authored palm support: slim=" + slim + " right=" + right);
                 for (float[] size : new float[][]{{1920,1080},{960,540},{5120,1440},{1024,768},{800,1200}}) {
                     for (boolean dominantRight : new boolean[]{false, true}) {
                         PdaDeviceMotion motion = new PdaDeviceMotion();
@@ -63,7 +63,7 @@ public final class PdaDeviceGripTest {
             }
         }
         require(legacyOverlaps > 0, "The original screenshot's cuff/glass overlap must be reproduced");
-        System.out.println("PDA grip: real normal/slim arms and inflated sleeves, lower-backplate contact, " + checked
+        System.out.println("PDA grip: real fingerless normal/slim arms and inflated sleeves, authored palm-support contact, " + checked
                 + " mirrored/aspect/idle/walking projections clear the glass; reproduced " + legacyOverlaps
                 + " old overlapping faces. No game, GL or UI rendering started.");
     }
@@ -89,17 +89,31 @@ public final class PdaDeviceGripTest {
     }
 
     private static float contactGap(List<Vector3f> vertices, boolean right) {
+        String support = right ? "palm_support_right" : "palm_support_left";
+        List<PdaDeviceMesh.Face> pads = PdaDeviceMesh.bundled().faces.stream()
+                .filter(face -> face.part().equals(support) && face.nz() < -.99F).toList();
+        require(!pads.isEmpty(), "Authored case needs an actual rear-facing palm support");
         float min = Float.POSITIVE_INFINITY;
         for (int face = 0; face < vertices.size(); face += 4) {
             Vector3f a = vertices.get(face), b = vertices.get(face + 1), d = vertices.get(face + 3);
             for (int u = 0; u <= 10; u++) for (int v = 0; v <= 10; v++) {
                 Vector3f p = new Vector3f(a).fma(u / 10F, new Vector3f(b).sub(a)).fma(v / 10F, new Vector3f(d).sub(a));
-                float x = right ? p.x : -p.x;
-                if (x >= 6 && x <= 8.10F && p.y >= -4.59F * PdaDeviceProjection.SHELL_HEIGHT_SCALE
-                        && p.y <= -3.6F * PdaDeviceProjection.SHELL_HEIGHT_SCALE) min = Math.min(min, Math.abs(p.z + .59F));
+                for (PdaDeviceMesh.Face pad : pads) {
+                    var a0 = pad.vertices().get(0);
+                    var b0 = pad.vertices().get(1);
+                    var c0 = pad.vertices().get(2);
+                    float ab = cross(a0,b0,p.x,p.y), bc = cross(b0,c0,p.x,p.y), ca = cross(c0,a0,p.x,p.y);
+                    if (Math.max(ab,Math.max(bc,ca)) <= .0001F || Math.min(ab,Math.min(bc,ca)) >= -.0001F) {
+                        min = Math.min(min,Math.abs(p.z-a0.z()));
+                    }
+                }
             }
         }
         return min;
+    }
+
+    private static float cross(PdaDeviceMesh.Vertex a, PdaDeviceMesh.Vertex b, float x, float y) {
+        return (b.x()-a.x())*(y-a.y())-(b.y()-a.y())*(x-a.x());
     }
 
     private static int overlaps(List<Vector3f> vertices, PdaDeviceProjection frame, float width, float height) {

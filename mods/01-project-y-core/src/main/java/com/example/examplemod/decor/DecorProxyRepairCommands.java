@@ -124,7 +124,7 @@ public final class DecorProxyRepairCommands {
         ServerLevel level = player.serverLevel();
         if (!initReflection()) {
             context.getSource().sendFailure(Component.literal(
-                    "[Project Y] ZCraft Decorations не найден — восстановление прокси невозможно."));
+                    "[RaidPack] ZCraft Decorations не найден — восстановление прокси невозможно."));
             return 0;
         }
 
@@ -173,7 +173,7 @@ public final class DecorProxyRepairCommands {
         final int placedProxies = placed;
         final int repairedAnchors = anchors;
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Хранилища: восстановлено " + placedProxies + " прокси у " + repairedAnchors
+                        "[RaidPack] Хранилища: восстановлено " + placedProxies + " прокси у " + repairedAnchors
                                 + " контейнеров (радиус " + SCAN_RADIUS + ").")
                 .withStyle(placedProxies > 0 ? ChatFormatting.GREEN : ChatFormatting.GOLD), false);
         return 1;

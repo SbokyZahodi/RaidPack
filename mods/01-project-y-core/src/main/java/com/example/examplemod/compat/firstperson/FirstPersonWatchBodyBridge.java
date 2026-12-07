@@ -1,67 +1,61 @@
 package com.example.examplemod.compat.firstperson;
 
+import com.example.examplemod.ai.corpse.client.SkinningClient;
 import com.example.examplemod.client.watch.WatchClient;
 import dev.tr7zw.firstperson.FirstPersonModelCore;
 import dev.tr7zw.firstperson.versionless.mixinbase.ModelPartBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
-/**
- * Hides only the left body arm while the watch scene owns the left hand.
- *
- * <p>First-person Model either hides both body arms or neither. During inspection the
- * left arm is replaced by the raised watch arm from the hand pass, while the right arm
- * and its held item keep their usual first-person body pose.</p>
- *
- * <p>Loaded reflectively from {@link FirstPersonModelSetup} only when First-person Model
- * is present, so this class must never be referenced from common code.</p>
- */
+/** Keeps the lowered right arm and its sleeve on the local first-person body. */
 public final class FirstPersonWatchBodyBridge {
-    private static boolean installed;
-    private static ModelPart hiddenLeftArm;
+    private static Visibility pending;
 
     private FirstPersonWatchBodyBridge() { }
 
     public static void install() {
-        if (!installed) {
-            installed = true;
-            MinecraftForge.EVENT_BUS.register(FirstPersonWatchBodyBridge.class);
-        }
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
-        // Only FPM's dedicated first-person body pass is touched; third person keeps both arms.
-        if (!FirstPersonModelCore.isRenderingPlayer || hiddenLeftArm != null) {
-            return;
-        }
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || event.getEntity() != player || !WatchClient.ownsHands(player)) {
-            return;
-        }
-        PlayerRenderer renderer = event.getRenderer();
-        ModelPart leftArm = renderer.getModel().leftArm;
-        ModelPartBase base = (ModelPartBase) (Object) leftArm;
-        // FPM may already hide both arms for this pass; only the visible left arm needs removing.
-        if (base.isHidden()) {
-            return;
-        }
-        base.setHidden();
-        hiddenLeftArm = leftArm;
+        MinecraftForge.EVENT_BUS.register(FirstPersonWatchBodyBridge.class);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
-        ModelPart leftArm = hiddenLeftArm;
-        hiddenLeftArm = null;
-        if (leftArm != null) {
-            ((ModelPartBase) (Object) leftArm).showAgain();
+    public static void beforeModel(RenderLivingEvent.Pre<?, ?> event) {
+        pending = null;
+        var player = Minecraft.getInstance().player;
+        if (!FirstPersonModelCore.isRenderingPlayer || player == null || event.getEntity() != player
+                || !WatchClient.ownsHands(player) || SkinningClient.ownsHands(player)
+                || !WatchClient.frame(player, event.getPartialTick()).showsRightBodyArm()
+                || !(event.getRenderer() instanceof PlayerRenderer renderer)) {
+            return;
         }
+        var model = renderer.getModel();
+        // Armor may already cover the skin, and the player's sleeve may be disabled.
+        pending = new Visibility(renderer, player, model.rightArm.visible, model.rightSleeve.visible);
     }
+
+    public static void apply(LivingEntityRenderer<?, ?> renderer, LivingEntity entity) {
+        Visibility visibility = pending;
+        if (visibility == null || renderer != visibility.renderer() || entity != visibility.entity()) return;
+        pending = null;
+        var model = visibility.renderer().getModel();
+        show(model.rightArm, visibility.arm());
+        show(model.rightSleeve, visibility.sleeve());
+        model.rightArm.xRot = 0;
+        model.rightArm.yRot = 0;
+        model.rightArm.zRot = 0;
+        model.rightSleeve.copyFrom(model.rightArm);
+    }
+
+    private static void show(ModelPart part, boolean visible) {
+        ((ModelPartBase) (Object) part).showAgain();
+        part.visible = visible;
+    }
+
+    private record Visibility(PlayerRenderer renderer, LivingEntity entity, boolean arm, boolean sleeve) { }
 }

@@ -12,7 +12,7 @@ public final class NpcNameEncodingTest {
             require(NpcNameEncoding.repair(corrupted).equals(name), "Saved name was not repaired: " + name);
             require(NpcNameEncoding.repair(name).equals(name), "Correct name changed: " + name);
         }
-        for (String name : new String[] {"", "SbokyZahodi", "Бандит-штурмовик (Новичок)",
+        for (String name : new String[] {"", "NomadStalker", "Бандит-штурмовик (Новичок)",
                 "Сталкер", "Роман", "Сидорович", "Stalker // Сталкер", "Р\uFFFD", "Р🚀"}) {
             require(NpcNameEncoding.repair(name).equals(name), "Unrelated name changed: " + name);
         }

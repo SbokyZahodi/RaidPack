@@ -1,6 +1,8 @@
 package com.example.examplemod.simulation.runtime;
 
 import com.example.examplemod.simulation.api.NpcAdapter;
+import com.example.examplemod.simulation.model.PopulationSettings.LoadoutPools;
+import com.example.examplemod.simulation.model.ReinforcementPlan;
 import com.example.examplemod.simulation.model.SimulationProfile;
 import com.example.examplemod.simulation.model.SimulationProfile.GroupSpec;
 import com.example.examplemod.simulation.api.EncounterRules;
@@ -113,17 +115,44 @@ public final class SimulationRuntime {
     private final Map<UUID, Body> bodies = new LinkedHashMap<>();
     private final Random combatRandom;
     private final Random soundRandom;
+    private final Random reinforcementRandom;
+    private final ReinforcementPlan reinforcements;
+    private final LoadoutPools loadouts;
+    private final Set<String> usedReserves = new HashSet<>();
+    private final List<VacantAnchor> vacantAnchors = new ArrayList<>();
+    private final int initialLiving, initialMutantLiving;
+    private int reinforcementsUsed, reinforcedBodies;
+    private long nextReinforcementTick;
+    private String lastReinforcement = "";
+    private static final long VACANT_TTL = 12000;
+    private static final int MAX_VACANT = 16;
+    private record VacantAnchor(Position position, long tick) {}
 
     public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors) {
-        this(profile, adapter, behaviors, new Random(), new Random());
+        this(profile, adapter, behaviors, ReinforcementPlan.NONE, new LoadoutPools(null),
+                new Random(), new Random(0xA11FEL), new Random());
     }
     public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors, Random random) {
         this(profile, adapter, behaviors, random, new Random(0xA11FEL));
     }
     public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors,
                              Random random, Random soundRandom) {
+        this(profile, adapter, behaviors, ReinforcementPlan.NONE, new LoadoutPools(null),
+                random, soundRandom, new Random());
+    }
+    public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors,
+                             ReinforcementPlan reinforcements, LoadoutPools loadouts) {
+        this(profile, adapter, behaviors, reinforcements, loadouts,
+                new Random(), new Random(0xA11FEL), new Random());
+    }
+    public SimulationRuntime(SimulationProfile profile, NpcAdapter adapter, BehaviorRegistry behaviors,
+                             ReinforcementPlan reinforcements, LoadoutPools loadouts,
+                             Random random, Random soundRandom, Random reinforcementRandom) {
         combatRandom = Objects.requireNonNull(random);
         this.soundRandom = Objects.requireNonNull(soundRandom);
+        this.reinforcementRandom = Objects.requireNonNull(reinforcementRandom);
+        this.reinforcements = Objects.requireNonNull(reinforcements);
+        this.loadouts = Objects.requireNonNull(loadouts);
         this.profile = Objects.requireNonNull(profile); this.adapter = Objects.requireNonNull(adapter);
         this.behaviors = Objects.requireNonNull(behaviors);
         // Route choices share the raid seed, but neither consume damage rolls
@@ -135,6 +164,18 @@ public final class SimulationRuntime {
             spec.memberTemplates().forEach(adapter::requireTemplate);
             groups.add(new Group(spec, adapter, new Random(routeSeeds.nextLong()), patrolLedger));
         }
+        for (ReinforcementPlan.Reserve reserve : reinforcements.reserves()) {
+            behaviors.require(reserve.behavior());
+            adapter.requireTemplate(reserve.template());
+        }
+        int living = 0, mutants = 0;
+        for (Group group : groups) {
+            living += group.members.size();
+            if (group.spec.template().startsWith("mutant_")) mutants += group.members.size();
+        }
+        initialLiving = living;
+        initialMutantLiving = mutants;
+        nextReinforcementTick = reinforcements.minTicks();
     }
     public UUID session() { return session; }
     public long tickCount() { return tick; }
@@ -185,11 +226,168 @@ public final class SimulationRuntime {
     public void clearAttraction() {
         for (Group group : groups) { group.attraction = null; group.attractionUntil = 0; }
     }
+    /**
+     * Finite reserve activation. Waits for a real population drop, picks the
+     * emptiest pre-checked anchor and adds the group as virtual; the existing
+     * materialization checks still own the actual appearance.
+     */
+    private void reinforce(Position observer) {
+        if (!reinforcements.enabled() || finished || initialLiving == 0) return;
+        if (reinforcementsUsed >= reinforcements.maxPerRaid() || reinforcedBodies >= reinforcements.maxBodies()) return;
+        if (tick < nextReinforcementTick) return;
+        int living = livingBodies();
+        int threshold = Math.max(reinforcements.minLiving(),
+                (int) Math.ceil(initialLiving * reinforcements.triggerLivingShare()));
+        if (living > threshold) return;
+        ReinforcementPlan.Reserve reserve = chooseReserve(living);
+        if (reserve == null) { nextReinforcementTick = tick + reinforcements.retryTicks(); return; }
+        Position anchor = chooseAnchor(reserve, observer);
+        if (anchor == null) { nextReinforcementTick = tick + reinforcements.retryTicks(); return; }
+        Group group = activate(reserve, anchor);
+        if (group == null) { nextReinforcementTick = tick + reinforcements.retryTicks(); return; }
+        reinforcementsUsed++;
+        reinforcedBodies += group.members.size();
+        lastReinforcement = group.spec.name() + " (" + (int) anchor.x() + ", " + (int) anchor.z() + ")";
+        nextReinforcementTick = tick + reinforcements.cooldownTicks();
+    }
+    private ReinforcementPlan.Reserve chooseReserve(int living) {
+        int remaining = reinforcements.maxBodies() - reinforcedBodies;
+        List<ReinforcementPlan.Reserve> available = reinforcements.reserves().stream()
+                .filter(reserve -> !usedReserves.contains(reserve.id()))
+                .filter(reserve -> reserve.sizeMin() <= remaining).toList();
+        if (available.isEmpty()) return null;
+        double target = initialLiving == 0 ? .5 : initialMutantLiving / (double) initialLiving;
+        double current = living == 0 ? 0 : mutantLiving() / (double) living;
+        int bias = com.example.examplemod.world.ActiveRaidState.current().reserveBias();
+        boolean wantMutant;
+        if (bias > 0 && available.stream().anyMatch(ReinforcementPlan.Reserve::mutant)) {
+            wantMutant = true;
+        } else if (bias < 0 && available.stream().anyMatch(r -> !r.mutant())) {
+            wantMutant = false;
+        } else if (current < target - .07) wantMutant = true;
+        else if (current > target + .07) wantMutant = false;
+        else wantMutant = reinforcementRandom.nextBoolean();
+        List<ReinforcementPlan.Reserve> role = available.stream()
+                .filter(reserve -> reserve.mutant() == wantMutant).toList();
+        if (role.isEmpty()) role = available;
+        int total = role.stream().mapToInt(ReinforcementPlan.Reserve::weight).sum();
+        int roll = reinforcementRandom.nextInt(total);
+        for (ReinforcementPlan.Reserve reserve : role) {
+            roll -= reserve.weight();
+            if (roll < 0) return reserve;
+        }
+        return role.get(role.size() - 1);
+    }
+    private Position chooseAnchor(ReinforcementPlan.Reserve reserve, Position observer) {
+        LinkedHashSet<Position> candidates = new LinkedHashSet<>(reserve.anchors());
+        for (VacantAnchor vacant : vacantAnchors) if (tick - vacant.tick() <= VACANT_TTL) {
+            candidates.add(vacant.position());
+        }
+        Position best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (Position candidate : candidates) {
+            double distance = horizontal(candidate, observer);
+            if (distance < reinforcements.spawnBandMin() || distance > reinforcements.spawnBandMax()) continue;
+            if (adapter.restricted(candidate)) continue;
+            if (reserve.pois().stream().anyMatch(poi -> poi.distance(candidate) > 1024)) continue;
+            double nearest = Double.MAX_VALUE;
+            int nearby = 0;
+            for (Group group : groups) {
+                if (group.presence == Presence.FINISHED) continue;
+                int alive = living(group);
+                if (alive == 0) continue;
+                double groupDistance = horizontal(group.position, candidate);
+                nearest = Math.min(nearest, groupDistance);
+                if (groupDistance < reinforcements.densityRadius()) nearby += alive;
+            }
+            if (nearest < reinforcements.minGroupDistance()) continue;
+            double score = nearby * 1000 - Math.min(nearest, 1000);
+            if (score < bestScore) { bestScore = score; best = candidate; }
+        }
+        return best;
+    }
+    private Group activate(ReinforcementPlan.Reserve reserve, Position anchor) {
+        int size = reserve.rollSize(reinforcementRandom);
+        if (reinforcedBodies + size > reinforcements.maxBodies()) return null;
+        String name = uniqueName(reserve);
+        try {
+            GroupSpec spec = reserve.instantiate(name, anchor, size, loadouts, reinforcementRandom);
+            Group group = new Group(spec, adapter, new Random(reinforcementRandom.nextLong()), patrolLedger);
+            group.lastTick = tick;
+            group.nextAttempt = tick + 100;
+            groups.add(group);
+            usedReserves.add(reserve.id());
+            return group;
+        } catch (RuntimeException error) {
+            failures++;
+            lastError = error.toString();
+            usedReserves.add(reserve.id());
+            return null;
+        }
+    }
+    private String uniqueName(ReinforcementPlan.Reserve reserve) {
+        String base = reserve.id();
+        int suffix = reinforcementsUsed + 1;
+        String name = base + "_r" + suffix;
+        while (true) {
+            String candidate = name;
+            if (groups.stream().noneMatch(group -> group.spec.name().equals(candidate))) break;
+            suffix++;
+            name = base + "_r" + suffix;
+        }
+        if (name.length() > 48) {
+            String tail = "_r" + suffix;
+            name = base.substring(0, Math.max(1, 48 - tail.length())) + tail;
+        }
+        return name;
+    }
+    private void finishGroup(Group group) {
+        if (group.presence == Presence.FINISHED) return;
+        group.presence = Presence.FINISHED;
+        group.lookTarget = null;
+        vacantAnchors.add(new VacantAnchor(group.position, tick));
+        vacantAnchors.removeIf(anchor -> tick - anchor.tick() > VACANT_TTL);
+        while (vacantAnchors.size() > MAX_VACANT) vacantAnchors.remove(0);
+    }
+    private static double horizontal(Position first, Position second) {
+        return Math.hypot(first.x() - second.x(), first.z() - second.z());
+    }
+    private static int living(Group group) {
+        int alive = 0;
+        for (Member member : group.members) if (member.alive) alive++;
+        return alive;
+    }
+    public int livingBodies() {
+        int alive = 0;
+        for (Group group : groups) {
+            if (group.presence != Presence.FINISHED) alive += living(group);
+        }
+        return alive;
+    }
+    private int mutantLiving() {
+        int alive = 0;
+        for (Group group : groups) {
+            if (group.presence != Presence.FINISHED && group.spec.template().startsWith("mutant_")) {
+                alive += living(group);
+            }
+        }
+        return alive;
+    }
+    public int reinforcementsUsed() { return reinforcementsUsed; }
+    public int reinforcedBodies() { return reinforcedBodies; }
+    public String reinforcementSummary() {
+        if (!reinforcements.enabled()) return "резерв: нет";
+        return "резерв=" + reinforcementsUsed + "/" + reinforcements.maxPerRaid()
+                + " тел=" + reinforcedBodies + "/" + reinforcements.maxBodies()
+                + " живых=" + livingBodies() + "/" + initialLiving
+                + (lastReinforcement.isEmpty() ? "" : " последний=" + lastReinforcement);
+    }
     public void tick(Position observer) {
         if (finished) return;
         tick++;
         advanceEncounters(observer);
         if (tick % 20 == 0) findEncounters(observer);
+        reinforce(observer);
         for (int count = 0; count < Math.min(profile.maxGroupsPerTick(), groups.size()); count++) {
             Group group = groups.get(cursor++ % groups.size());
             if (cursor == Integer.MAX_VALUE) cursor = 0;
@@ -229,7 +427,7 @@ public final class SimulationRuntime {
         long elapsed = Math.min(100, tick - group.lastTick);
         group.lastTick = tick;
         if (group.presence == Presence.FINISHED) return;
-        if (group.members.stream().noneMatch(member -> member.alive)) { group.presence = Presence.FINISHED; group.lookTarget = null; return; }
+        if (group.members.stream().noneMatch(member -> member.alive)) { finishGroup(group); return; }
         if (group.presence == Presence.ACTIVE) {
             boolean complete = capture(group);
             if (!complete) return;
@@ -408,7 +606,7 @@ public final class SimulationRuntime {
                 bodies.put(body.id, body); encounter.bodies.add(body.id); member.payload = "";
             }
         }
-        if (group.view().living() == 0) group.presence = Presence.FINISHED;
+        if (living(group) == 0) finishGroup(group);
     }
     private void queueLoot(Group group, List<UUID> ids) {
         if (EncounterRules.mutant(group.spec.template())) return;
@@ -577,6 +775,7 @@ public final class SimulationRuntime {
         for (Group group : groups) if (group.id.equals(identity.group()) && group.generation == identity.generation()) {
             for (Member member : group.members) if (member.id.equals(identity.member()) && member.alive && entity.equals(member.entity)) {
                 member.alive = false; member.health = 0; member.entity = null; member.payload = "";
+                if (living(group) == 0) finishGroup(group);
                 return true;
             }
         }
@@ -588,7 +787,7 @@ public final class SimulationRuntime {
     public void finish() {
         if (finished) return;
         finished = true;
-        encounters.clear(); bodies.clear();
+        encounters.clear(); bodies.clear(); vacantAnchors.clear();
         for (Group group : groups) {
             group.presence = Presence.FINISHED;
             group.lookTarget = null;

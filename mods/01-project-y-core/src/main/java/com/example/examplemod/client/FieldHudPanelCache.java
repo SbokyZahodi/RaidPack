@@ -106,7 +106,7 @@ final class FieldHudPanelCache {
         } catch (RuntimeException | LinkageError exception) {
             failed = true;
             if (builder.building()) builder.end().release();
-            com.mojang.logging.LogUtils.getLogger().warn("Project Y HUD panel cache unavailable; drawing instruments live", exception);
+            com.mojang.logging.LogUtils.getLogger().warn("RaidPack HUD panel cache unavailable; drawing instruments live", exception);
             return false;
         } finally {
             state.restore();

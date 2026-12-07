@@ -47,25 +47,147 @@ public final class AnomalyZoneDensityTest {
         checkMixedZones();
         checkTierTokens();
         checkLongTypeRoundTrips();
-        System.out.println("Anomaly zones: legacy/dense budgets, mixed populations, refills and persistence/packet round-trips passed.");
+        checkTreeFreeKisselPlacement();
+        System.out.println("Anomaly zones: legacy/dense budgets, mixed populations, refills, tree-free kissel placement and persistence/packet round-trips passed.");
+    }
+
+    private static void checkTreeFreeKisselPlacement() {
+        AnomalyZoneSpawner.SurfaceProbe flatGround = new AnomalyZoneSpawner.SurfaceProbe() {
+            @Override
+            public AnomalyZoneSpawner.SurfaceBlock block(int x, int y, int z) {
+                return y < 64 ? AnomalyZoneSpawner.SurfaceBlock.SOLID : AnomalyZoneSpawner.SurfaceBlock.AIR;
+            }
+
+            @Override
+            public int height(int x, int z) {
+                return 64;
+            }
+        };
+        if (!AnomalyZoneSpawner.isTreeFreeSpot(flatGround, 0, 64, 0, -64, 320, AnomalyType.KISSEL, 2)) {
+            throw new AssertionError("Flat open ground must allow kissel");
+        }
+
+        // Shallow marsh water with solid bed underneath remains valid.
+        AnomalyZoneSpawner.SurfaceProbe shallowWater = new AnomalyZoneSpawner.SurfaceProbe() {
+            @Override
+            public AnomalyZoneSpawner.SurfaceBlock block(int x, int y, int z) {
+                if (y == 63) return AnomalyZoneSpawner.SurfaceBlock.FLUID;
+                return y < 63 ? AnomalyZoneSpawner.SurfaceBlock.SOLID : AnomalyZoneSpawner.SurfaceBlock.AIR;
+            }
+
+            @Override
+            public int height(int x, int z) {
+                return 64;
+            }
+        };
+        if (!AnomalyZoneSpawner.isTreeFreeSpot(shallowWater, 0, 64, 0, -64, 320, AnomalyType.KISSEL, 2)) {
+            throw new AssertionError("Shallow marsh water must allow kissel");
+        }
+
+        // High tree canopy far above ground must still allow kissel on the ground below.
+        AnomalyZoneSpawner.SurfaceProbe highCanopy = new AnomalyZoneSpawner.SurfaceProbe() {
+            @Override
+            public AnomalyZoneSpawner.SurfaceBlock block(int x, int y, int z) {
+                if (y >= 70 && y <= 76) return AnomalyZoneSpawner.SurfaceBlock.TREE;
+                return y < 64 ? AnomalyZoneSpawner.SurfaceBlock.SOLID : AnomalyZoneSpawner.SurfaceBlock.AIR;
+            }
+
+            @Override
+            public int height(int x, int z) {
+                return 64;
+            }
+        };
+        if (!AnomalyZoneSpawner.isTreeFreeSpot(highCanopy, 0, 64, 0, -64, 320, AnomalyType.KISSEL, 2)) {
+            throw new AssertionError("High canopy well above ground must not block ground kissel");
+        }
+
+        // Branch or trunk top at surface - 1 is rejected for every anomaly type, including kissel.
+        AnomalyZoneSpawner.SurfaceProbe onBranch = new AnomalyZoneSpawner.SurfaceProbe() {
+            @Override
+            public AnomalyZoneSpawner.SurfaceBlock block(int x, int y, int z) {
+                if (x == 0 && z == 0 && y == 74) return AnomalyZoneSpawner.SurfaceBlock.TREE;
+                return y < 64 ? AnomalyZoneSpawner.SurfaceBlock.SOLID : AnomalyZoneSpawner.SurfaceBlock.AIR;
+            }
+
+            @Override
+            public int height(int x, int z) {
+                return (x == 0 && z == 0) ? 75 : 64;
+            }
+        };
+        if (AnomalyZoneSpawner.isTreeFreeSpot(onBranch, 0, 75, 0, -64, 320, AnomalyType.KISSEL, 1)
+                || AnomalyZoneSpawner.isTreeFreeSpot(onBranch, 0, 75, 0, -64, 320, AnomalyType.ELECTRA, 1)) {
+            throw new AssertionError("Tree branch/trunk top must reject spawn for all types");
+        }
+
+        // Snow or non-log cap sitting on top of leaves/logs in canopy is rejected.
+        AnomalyZoneSpawner.SurfaceProbe cappedBranch = new AnomalyZoneSpawner.SurfaceProbe() {
+            @Override
+            public AnomalyZoneSpawner.SurfaceBlock block(int x, int y, int z) {
+                if (x == 0 && z == 0 && y == 74) return AnomalyZoneSpawner.SurfaceBlock.SOLID;
+                if (x == 0 && z == 0 && y == 73) return AnomalyZoneSpawner.SurfaceBlock.TREE;
+                return y < 64 ? AnomalyZoneSpawner.SurfaceBlock.SOLID : AnomalyZoneSpawner.SurfaceBlock.AIR;
+            }
+
+            @Override
+            public int height(int x, int z) {
+                return (x == 0 && z == 0) ? 75 : 64;
+            }
+        };
+        if (AnomalyZoneSpawner.isTreeFreeSpot(cappedBranch, 0, 75, 0, -64, 320, AnomalyType.KISSEL, 1)) {
+            throw new AssertionError("Cap over tree blocks must reject kissel");
+        }
+
+        // Thin non-log canopy/perch suspended in air is rejected for kissel.
+        AnomalyZoneSpawner.SurfaceProbe suspendedPerch = new AnomalyZoneSpawner.SurfaceProbe() {
+            @Override
+            public AnomalyZoneSpawner.SurfaceBlock block(int x, int y, int z) {
+                if (x == 0 && z == 0 && y == 74) return AnomalyZoneSpawner.SurfaceBlock.SOLID;
+                return y < 64 ? AnomalyZoneSpawner.SurfaceBlock.SOLID : AnomalyZoneSpawner.SurfaceBlock.AIR;
+            }
+
+            @Override
+            public int height(int x, int z) {
+                return (x == 0 && z == 0) ? 75 : 64;
+            }
+        };
+        if (AnomalyZoneSpawner.isTreeFreeSpot(suspendedPerch, 0, 75, 0, -64, 320, AnomalyType.KISSEL, 1)) {
+            throw new AssertionError("Suspended canopy perch must reject kissel");
+        }
+
+        // Low spruce foliage or trunk inside the pool footprint rejects kissel.
+        AnomalyZoneSpawner.SurfaceProbe lowFoliageInFootprint = new AnomalyZoneSpawner.SurfaceProbe() {
+            @Override
+            public AnomalyZoneSpawner.SurfaceBlock block(int x, int y, int z) {
+                if (x == 2 && z == 0 && y == 65) return AnomalyZoneSpawner.SurfaceBlock.TREE;
+                return y < 64 ? AnomalyZoneSpawner.SurfaceBlock.SOLID : AnomalyZoneSpawner.SurfaceBlock.AIR;
+            }
+
+            @Override
+            public int height(int x, int z) {
+                return 64;
+            }
+        };
+        if (AnomalyZoneSpawner.isTreeFreeSpot(lowFoliageInFootprint, 0, 64, 0, -64, 320, AnomalyType.KISSEL, 2)) {
+            throw new AssertionError("Low tree blocks inside footprint must reject kissel");
+        }
     }
 
     private static void checkMixedZones() {
-        List<AnomalyType> types = List.of(AnomalyType.KISSEL, AnomalyType.FUNNEL);
-        for (String token : List.of("anomaly_zone_kissel_funnel", " ANOMALY_ZONE_KISSEL_FUNNEL_DENSE ",
-                "anomaly_zone_kissel_funnel_kissel")) {
+        List<AnomalyType> types = List.of(AnomalyType.KISSEL, AnomalyType.TRAMPOLINE);
+        for (String token : List.of("anomaly_zone_kissel_trampoline", " ANOMALY_ZONE_KISSEL_TRAMPOLINE_DENSE ",
+                "anomaly_zone_kissel_trampoline_kissel")) {
             if (!AnomalyZoneSpawner.zoneAnomalyTypes(token).equals(types)) throw new AssertionError(token);
         }
         for (String token : List.of("anomaly_zone_kissel_typo", "anomaly_zone_kissel_",
                 "anomaly_zone__kissel", "anomaly_zone_", "anomaly_zone_dense")) {
             if (!AnomalyZoneSpawner.zoneAnomalyTypes(token).isEmpty()) throw new AssertionError(token);
         }
-        if (AnomalyZoneSpawner.zoneAnomalyType("anomaly_zone_kissel_funnel") != null) {
+        if (AnomalyZoneSpawner.zoneAnomalyType("anomaly_zone_kissel_trampoline") != null) {
             throw new AssertionError("A mixed zone must not be reduced to one type");
         }
-        ZoneRegion mixed = box("anomaly_zone_kissel_funnel", 80, 160);
+        ZoneRegion mixed = box("anomaly_zone_kissel_trampoline", 80, 160);
         if (AnomalyZoneSpawner.totalTargetCount(mixed) != 44
-                || AnomalyZoneSpawner.totalTargetCount(box("anomaly_zone_kissel_funnel_dense", 80, 160)) != 192) {
+                || AnomalyZoneSpawner.totalTargetCount(box("anomaly_zone_kissel_trampoline_dense", 80, 160)) != 192) {
             throw new AssertionError("Each selected type must retain its population budget");
         }
         EnumMap<AnomalyType, Integer> counts = new EnumMap<>(AnomalyType.class);
@@ -73,27 +195,27 @@ public final class AnomalyZoneDensityTest {
             AnomalyType next = AnomalyZoneSpawner.nextZoneType(types, t -> counts.getOrDefault(t, 0));
             counts.merge(next, 1, Integer::sum);
         }
-        if (counts.get(AnomalyType.KISSEL) != 22 || counts.get(AnomalyType.FUNNEL) != 22) {
+        if (counts.get(AnomalyType.KISSEL) != 22 || counts.get(AnomalyType.TRAMPOLINE) != 22) {
             throw new AssertionError("One population starved the other: " + counts);
         }
-        counts.put(AnomalyType.FUNNEL, 12);
+        counts.put(AnomalyType.TRAMPOLINE, 12);
         for (int i = 0; i < 10; i++) {
             AnomalyType next = AnomalyZoneSpawner.nextZoneType(types, counts::get);
-            if (next != AnomalyType.FUNNEL) throw new AssertionError("Expired funnels were replaced by kissel");
+            if (next != AnomalyType.TRAMPOLINE) throw new AssertionError("Expired trampolines were replaced by kissel");
             counts.merge(next, 1, Integer::sum);
         }
         EnumMap<InfectionType, Integer> channels = new EnumMap<>(InfectionType.class);
         for (AnomalyType t : types) channels.merge(t.infectionType(), t.infectionPerTick(), Math::max);
-        if (channels.size() != 2 || !channels.containsKey(InfectionType.BIO) || !channels.containsKey(InfectionType.PSI)) {
+        if (channels.size() != 2 || !channels.containsKey(InfectionType.BIO) || !channels.containsKey(InfectionType.RADIATION)) {
             throw new AssertionError("Mixed swamp needs both infection channels");
         }
     }
 
     /** Trailing {@code _t<1-4>} suffixes set the zone footprint tier. */
     private static void checkTierTokens() {
-        List<AnomalyType> types = List.of(AnomalyType.KISSEL, AnomalyType.FUNNEL);
-        for (String token : List.of("anomaly_zone_kissel_funnel_t2",
-                "anomaly_zone_kissel_funnel_dense_t2", "anomaly_zone_kissel_funnel_t2_dense")) {
+        List<AnomalyType> types = List.of(AnomalyType.KISSEL, AnomalyType.TRAMPOLINE);
+        for (String token : List.of("anomaly_zone_kissel_trampoline_t2",
+                "anomaly_zone_kissel_trampoline_dense_t2", "anomaly_zone_kissel_trampoline_t2_dense")) {
             if (!AnomalyZoneSpawner.zoneAnomalyTypes(token).equals(types)
                     || AnomalyZoneSpawner.zoneTier(token) != InfectionTier.TIER_2) {
                 throw new AssertionError(token + " must keep types and carry tier 2");

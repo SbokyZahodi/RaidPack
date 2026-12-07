@@ -11,13 +11,17 @@ public final class MutantCombatRules {
     public static final int FEAR_TICKS = 80;
     /** Kin that can see a stampede break with it. */
     public static final double PANIC_RADIUS = 24;
+    static final float ATTACK_ACCELERATION = .55F;
+    static final float ATTACK_BRAKING = .65F;
+    private static final double MELEE_ADVANCE_LIMIT = 3.6;
+    private static final double MELEE_CONTACT_BUFFER = .4;
     private MutantCombatRules() {}
 
     public static double baseSpeed(String kind) {
         return switch (kind) {
             case "boar" -> .32;
             case "flesh" -> .29;
-            case "dog", "pseudodog" -> .38;
+            case "dog", "pseudodog" -> .30;
             case "snork" -> .34;
             case "krovosos" -> .36;
             case "chimera" -> .37;
@@ -78,5 +82,17 @@ public final class MutantCombatRules {
 
     public static boolean canCharge(double distance, double heightDifference, boolean visible) {
         return visible && distance >= 4 && distance <= 16 && Math.abs(heightDifference) <= 2;
+    }
+
+    /** A committed attack covers the 60-degree arc on either side of its initial heading. */
+    static boolean inMeleeArc(double forward, double horizontalDistanceSqr) {
+        return forward >= 0 && forward * forward >= horizontalDistanceSqr * .25;
+    }
+
+    /** The windup can carry a few steps forward, stopping short of overshooting the target. */
+    static double meleeAdvance(double forwardGap, double travelled, double reach, double movementSpeed) {
+        double room = Math.min(MELEE_ADVANCE_LIMIT - Math.max(0, travelled),
+                forwardGap - (reach - MELEE_CONTACT_BUFFER));
+        return Math.max(0, Math.min(room, Math.min(.38, movementSpeed * 1.15)));
     }
 }

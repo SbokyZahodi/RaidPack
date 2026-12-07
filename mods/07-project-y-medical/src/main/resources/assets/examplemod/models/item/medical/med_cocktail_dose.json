@@ -1,8 +1,11 @@
 {
-  "gui_light": "side",
-  "textures": {"shell":"examplemod:item/med_cocktail_shell","grip":"examplemod:item/med_cocktail_grip","needle":"examplemod:item/med_cocktail_needle","chamber":"examplemod:item/med_cocktail_chamber","label":"examplemod:item/med_cocktail_label","particle":"examplemod:item/med_cocktail_shell"},
-  "elements": [
-    {"name":"front_window","from":[5.7,6.82,6.57],"to":[9.8,9.18,6.6],"faces":{"down":{"texture":"#chamber","uv":[0,0,16,16]},"up":{"texture":"#chamber","uv":[0,0,16,16]},"north":{"texture":"#chamber","uv":[0,0,16,16]},"south":{"texture":"#chamber","uv":[0,0,16,16]},"west":{"texture":"#chamber","uv":[0,0,16,16]},"east":{"texture":"#chamber","uv":[0,0,16,16]}}},
-    {"name":"rear_window","from":[5.7,6.82,9.4],"to":[9.8,9.18,9.43],"faces":{"down":{"texture":"#chamber","uv":[0,0,16,16]},"up":{"texture":"#chamber","uv":[0,0,16,16]},"north":{"texture":"#chamber","uv":[0,0,16,16]},"south":{"texture":"#chamber","uv":[0,0,16,16]},"west":{"texture":"#chamber","uv":[0,0,16,16]},"east":{"texture":"#chamber","uv":[0,0,16,16]}}}
-  ]
+  "loader": "forge:obj",
+  "model": "examplemod:models/item/medical/med_cocktail_dose.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "examplemod:item/med_cocktail/shell"
+  }
 }

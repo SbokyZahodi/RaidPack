@@ -19,7 +19,6 @@ public final class AnomalyPresentation {
             case CAROUSEL -> new Profile(0x968775, 0xC6BBA8, 28, 0.075F, 0.60F, 0.40F, 2.5F);
             case TRAMPOLINE -> new Profile(0xA0ADB0, 0xE0E6E2, 24, 0.12F, 0.70F, 0.60F, 3.5F);
             case STEAM -> new Profile(0xB8C6CC, 0xDDE8E8, 18, 0.07F, 0.30F, 0.40F, -1.5F);
-            case FUNNEL -> new Profile(0x667C8B, 0x9DAEBD, 30, 0.075F, 0.65F, 0.35F, -3.0F);
             case LIGHTER -> new Profile(0xCD6027, 0xFFBA65, 20, 0.10F, 0.70F, 0.85F, 2.5F);
             case BLACKHOLE -> new Profile(0x685477, 0x33233F, 34, 0.06F, 0.55F, 0.80F, -4.0F);
         };

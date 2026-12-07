@@ -1,6 +1,6 @@
-# Project Y — описание проекта
+# RaidPack — описание проекта
 
-Project Y — Minecraft-проект в стиле S.T.A.L.K.E.R., построенный вокруг extraction shooter-геймплея.
+RaidPack — Minecraft-проект в стиле S.T.A.L.K.E.R., построенный вокруг extraction shooter-геймплея.
 
 ## Основная идея
 

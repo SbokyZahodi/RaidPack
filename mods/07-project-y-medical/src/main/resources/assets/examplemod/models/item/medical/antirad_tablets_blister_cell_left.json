@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "model": "examplemod:models/item/medical/antirad_tablets_blister_cell_left.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "examplemod:item/medical_tablets/foil"
+  }
+}

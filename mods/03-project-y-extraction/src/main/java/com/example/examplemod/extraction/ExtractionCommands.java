@@ -43,6 +43,17 @@ public final class ExtractionCommands {
                         .then(Commands.literal("intel")
                                 .executes(ExtractionCommands::intelStatus)
                                 .then(Commands.literal("give").executes(ExtractionCommands::intelGive)))
+                        .then(Commands.literal("modifier")
+                                .executes(ExtractionCommands::modifierStatus)
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .suggests((context, builder) -> {
+                                            for (var modifier : com.example.examplemod.world.RaidModifier.values()) {
+                                                builder.suggest(modifier.id());
+                                            }
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(context -> setModifier(context,
+                                                StringArgumentType.getString(context, "id")))))
                         .then(Commands.literal("validate").executes(ExtractionCommands::validate))));
     }
 
@@ -50,7 +61,7 @@ public final class ExtractionCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] " + RaidDiscovery.diagnostic(player)), false);
+                "[RaidPack] " + RaidDiscovery.diagnostic(player)), false);
         return 1;
     }
 
@@ -59,13 +70,13 @@ public final class ExtractionCommands {
         ServerPlayer player = context.getSource().getPlayerOrException();
         var pda = RaidDiscovery.diagnosticPda(player);
         if (pda.isEmpty()) {
-            context.getSource().sendFailure(Component.literal("[Project Y] " + RaidDiscovery.diagnostic(player)));
+            context.getSource().sendFailure(Component.literal("[RaidPack] " + RaidDiscovery.diagnostic(player)));
             return 0;
         }
         var remainder = ProjectYPickupRelay.addBackpackFirst(player.getInventory(), pda);
         if (!remainder.isEmpty()) player.drop(remainder, false);
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Выдан ПДА с наводкой на существующий тайник текущего рейда."), false);
+                "[RaidPack] Выдан ПДА с наводкой на существующий тайник текущего рейда."), false);
         return 1;
     }
 
@@ -81,10 +92,10 @@ public final class ExtractionCommands {
         AgropromRaid.StartResult result = AgropromRaid.start(player, locationId);
         if (result.ok()) {
             source.sendSuccess(() -> Component.literal(
-                    "[Project Y] Рейд начат: " + locationId).withStyle(ChatFormatting.GOLD), false);
+                    "[RaidPack] Рейд начат: " + locationId).withStyle(ChatFormatting.GOLD), false);
             return 1;
         }
-        source.sendFailure(Component.literal("[Project Y] " + result.message()));
+        source.sendFailure(Component.literal("[RaidPack] " + result.message()));
         return 0;
     }
 
@@ -95,7 +106,7 @@ public final class ExtractionCommands {
         AgropromRaid.Status status = AgropromRaid.status(player);
         if (!status.active()) {
             source.sendSuccess(() -> Component.literal(
-                    "[Project Y] " + status.result() + " | радиация: " + status.radiation() + "/100"
+                    "[RaidPack] " + status.result() + " | радиация: " + status.radiation() + "/100"
             ).withStyle(ChatFormatting.GRAY), false);
             return 1;
         }
@@ -103,9 +114,31 @@ public final class ExtractionCommands {
                 ? "нет"
                 : status.channelExit() + " (" + seconds(status.channelRemainingTicks()) + "с)";
         source.sendSuccess(() -> Component.literal(
-                "[Project Y] Рейд активен | осталось " + seconds(status.remainingTicks())
+                "[RaidPack] Рейд активен (" + com.example.examplemod.world.ActiveRaidState.current().displayName()
+                        + ") | осталось " + seconds(status.remainingTicks())
                         + "с | эвакуация: " + channel + " | радиация: " + status.radiation() + "/100"
         ).withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    private static int modifierStatus(CommandContext<CommandSourceStack> context) {
+        var current = com.example.examplemod.world.ActiveRaidState.current();
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[RaidPack] Модификатор рейда: " + current.displayName() + " (" + current.id() + ")"
+        ).withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    private static int setModifier(CommandContext<CommandSourceStack> context, String rawId) {
+        var modifier = com.example.examplemod.world.RaidModifier.fromId(rawId);
+        if (!modifier.id().equalsIgnoreCase(rawId == null ? "" : rawId.trim())) {
+            context.getSource().sendFailure(Component.literal("[RaidPack] Неизвестный модификатор: " + rawId));
+            return 0;
+        }
+        com.example.examplemod.world.ActiveRaidState.queueOverride(modifier);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[RaidPack] Для следующего рейда задан модификатор: " + modifier.displayName()
+        ).withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
 
@@ -114,7 +147,7 @@ public final class ExtractionCommands {
         CommandSourceStack source = context.getSource();
         ServerPlayer player = source.getPlayerOrException();
         if (!AgropromRaid.abort(player, "Рейд остановлен администратором.")) {
-            source.sendFailure(Component.literal("[Project Y] Активного рейда нет."));
+            source.sendFailure(Component.literal("[RaidPack] Активного рейда нет."));
             return 0;
         }
         return 1;
@@ -125,7 +158,7 @@ public final class ExtractionCommands {
         CommandSourceStack source = context.getSource();
         ServerPlayer player = source.getPlayerOrException();
         if (!AgropromRaid.forceExtract(player)) {
-            source.sendFailure(Component.literal("[Project Y] Активного рейда нет."));
+            source.sendFailure(Component.literal("[RaidPack] Активного рейда нет."));
             return 0;
         }
         return 1;
@@ -136,11 +169,11 @@ public final class ExtractionCommands {
         AgropromRaid.Validation validation = AgropromRaid.validate(source.getLevel());
         if (validation.valid()) {
             source.sendSuccess(() -> Component.literal(
-                    "[Project Y] Агропром готов: сейв-зона, вход и 2 выхода найдены."
+                    "[RaidPack] Агропром готов: сейв-зона, вход и 2 выхода найдены."
             ).withStyle(ChatFormatting.GREEN), false);
             return 1;
         }
-        source.sendFailure(Component.literal("[Project Y] Не хватает объектов: "
+        source.sendFailure(Component.literal("[RaidPack] Не хватает объектов: "
                 + String.join(", ", validation.missing())));
         return 0;
     }
@@ -154,12 +187,12 @@ public final class ExtractionCommands {
         CommandSourceStack source = context.getSource();
         int filled = RaidCrateLoot.fillOnRaidStart(source.getLevel());
         if (filled < 0) {
-            source.sendFailure(Component.literal("[Project Y] Не найдена граница рейда 'raid_boundary'."));
+            source.sendFailure(Component.literal("[RaidPack] Не найдена граница рейда 'raid_boundary'."));
             return 0;
         }
         int count = filled;
         source.sendSuccess(() -> Component.literal(
-                "[Project Y] Рейдовый лут заполнен: ящиков " + count + " (safe_zone пропущена)."
+                "[RaidPack] Рейдовый лут заполнен: ящиков " + count + " (safe_zone пропущена)."
         ).withStyle(ChatFormatting.GREEN), false);
         return 1;
     }

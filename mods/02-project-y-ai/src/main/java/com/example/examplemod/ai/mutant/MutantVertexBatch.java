@@ -3,6 +3,9 @@ package com.example.examplemod.ai.mutant;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import org.joml.Matrix3f;
+import java.nio.ByteOrder;
+import java.nio.ReadOnlyBufferException;
+import org.lwjgl.system.MemoryUtil;
 
 /** Packs complete triangles for one bulk copy, including Oculus' smooth tangent attributes. */
 public final class MutantVertexBatch {
@@ -51,7 +54,7 @@ public final class MutantVertexBatch {
     }
 
     public int byteSize(boolean extended) {
-        return indices.length * (extended ? OCULUS_STRIDE : ENTITY_STRIDE);
+        return Math.multiplyExact(indices.length, extended ? OCULUS_STRIDE : ENTITY_STRIDE);
     }
 
     /** transformed contains XYZ and normal XYZ for each unique vertex. No per-corner objects. */
@@ -66,50 +69,56 @@ public final class MutantVertexBatch {
                       boolean extended, long entityIds, float[] posed, Matrix3f normalMatrix) {
         if (transformed.length != normals.length * 6 || output.capacity() < byteSize(extended))
             throw new IllegalArgumentException("Invalid vertex buffer");
+        if (output.isReadOnly()) throw new ReadOnlyBufferException();
         output.clear().limit(byteSize(extended));
         float inverseScale = extended && posed != null && prepared.length != 0 ? conformalScale(normalMatrix) : 0;
-        float[] cached = inverseScale == 0 ? null : tangents(posed);
+        // Several imported meshes carry zero normals throughout. Skinning and camera
+        // rotation preserve zero, so all three corners have the same UV tangent.
+        // Check the actual pose: replacements and meshes with smooth normals still
+        // need the independent projections, even when they use the same species ID.
+        boolean zeroNormals = extended && zeroNormals(transformed) && (inverseScale == 0 || zeroNormals(posed));
+        float[] tangentPositions = inverseScale == 0 ? transformed : posed;
+        float[] cached = inverseScale == 0 || zeroNormals ? null : tangents(posed);
         boolean templated = preparePacket(output, overlay, light, extended, entityIds);
-        for (int i = 0; i < normals.length; i++) {
-            int o = i * 6;
-            normals[i] = pack(transformed[o + 3], transformed[o + 4], transformed[o + 5], 0);
+        // The caller owns and validates the entire staging region before any
+        // native stores. Heap and non-native-order callers keep the checked path.
+        long address = output.isDirect() && output.order() == ByteOrder.nativeOrder()
+                ? MemoryUtil.memAddress(output) : 0;
+        int stride = extended ? OCULUS_STRIDE : ENTITY_STRIDE;
+        if (!zeroNormals) {
+            for (int i = 0; i < normals.length; i++) {
+                int o = i * 6;
+                normals[i] = pack(transformed[o + 3], transformed[o + 4], transformed[o + 5], 0);
+            }
         }
         for (int triangle = 0; triangle < indices.length; triangle += 3) {
             int a = indices[triangle] * 6, b = indices[triangle + 1] * 6, c = indices[triangle + 2] * 6;
             int u = triangle / 3 * 7;
             float tx = 0, ty = 0, tz = 0, bx = 0, by = 0, bz = 0;
+            int triangleTangent = 0;
             if (extended && cached == null) {
-                float e1x = transformed[b] - transformed[a], e1y = transformed[b + 1] - transformed[a + 1];
-                float e1z = transformed[b + 2] - transformed[a + 2];
-                float e2x = transformed[c] - transformed[a], e2y = transformed[c + 1] - transformed[a + 1];
-                float e2z = transformed[c + 2] - transformed[a + 2];
+                float[] positions = zeroNormals ? tangentPositions : transformed;
+                float e1x = positions[b] - positions[a], e1y = positions[b + 1] - positions[a + 1];
+                float e1z = positions[b + 2] - positions[a + 2];
+                float e2x = positions[c] - positions[a], e2y = positions[c + 1] - positions[a + 1];
+                float e2z = positions[c + 2] - positions[a + 2];
                 float f = uv[u + 4];
                 tx = f * (uv[u + 3] * e1x - uv[u + 1] * e2x);
                 ty = f * (uv[u + 3] * e1y - uv[u + 1] * e2y);
                 tz = f * (uv[u + 3] * e1z - uv[u + 1] * e2z);
-                bx = f * (uv[u] * e2x - uv[u + 2] * e1x);
-                by = f * (uv[u] * e2y - uv[u + 2] * e1y);
-                bz = f * (uv[u] * e2z - uv[u + 2] * e1z);
+                if (zeroNormals) {
+                    triangleTangent = zeroNormalTangent(tx, ty, tz, normalMatrix, inverseScale);
+                } else {
+                    bx = f * (uv[u] * e2x - uv[u + 2] * e1x);
+                    by = f * (uv[u] * e2y - uv[u + 2] * e1y);
+                    bz = f * (uv[u] * e2z - uv[u + 2] * e1z);
+                }
             }
             for (int corner = 0; corner < 3; corner++) {
                 int index = indices[triangle + corner], p = index * 6, v = index * 8;
-                int normal = normals[index];
-                if (templated) output.position((triangle + corner) * (extended ? OCULUS_STRIDE : ENTITY_STRIDE));
-                output.putFloat(transformed[p]).putFloat(transformed[p + 1]).putFloat(transformed[p + 2]);
-                if (templated) output.position(output.position() + 20);
-                else {
-                    output.putInt(-1).putFloat(vertices[v + 6]).putFloat(vertices[v + 7]);
-                    output.putInt(overlay).putInt(light);
-                }
-                output.putInt(normal);
-                if (extended) {
-                    if (templated) output.position(output.position() + 14);
-                    else {
-                        output.putShort((short) entityIds).putShort((short) (entityIds >>> 16))
-                                .putShort((short) (entityIds >>> 32));
-                        output.putFloat(uv[u + 5]).putFloat(uv[u + 6]);
-                    }
-                    int tangent;
+                int normal = zeroNormals ? 0 : normals[index];
+                int tangent = triangleTangent;
+                if (extended && !zeroNormals) {
                     if (cached == null) tangent = tangent(normal, tx, ty, tz, bx, by, bz);
                     else {
                         int t = (triangle + corner) * 4;
@@ -119,11 +128,69 @@ public final class MutantVertexBatch {
                                 (normalMatrix.m02() * x + normalMatrix.m12() * y + normalMatrix.m22() * z) * inverseScale,
                                 cached[t + 3]);
                     }
-                    output.putInt(tangent).putShort((short) 0);
+                }
+                int offset = (triangle + corner) * stride;
+                if (address != 0) {
+                    long at = address + offset;
+                    MemoryUtil.memPutFloat(at, transformed[p]);
+                    MemoryUtil.memPutFloat(at + 4, transformed[p + 1]);
+                    MemoryUtil.memPutFloat(at + 8, transformed[p + 2]);
+                    MemoryUtil.memPutInt(at + 32, normal);
+                    if (!templated) {
+                        MemoryUtil.memPutInt(at + 12, -1);
+                        MemoryUtil.memPutFloat(at + 16, vertices[v + 6]);
+                        MemoryUtil.memPutFloat(at + 20, vertices[v + 7]);
+                        MemoryUtil.memPutInt(at + 24, overlay);
+                        MemoryUtil.memPutInt(at + 28, light);
+                    }
+                    if (extended) {
+                        if (!templated) {
+                            MemoryUtil.memPutShort(at + 36, (short) entityIds);
+                            MemoryUtil.memPutShort(at + 38, (short) (entityIds >>> 16));
+                            MemoryUtil.memPutShort(at + 40, (short) (entityIds >>> 32));
+                            MemoryUtil.memPutFloat(at + 42, uv[u + 5]);
+                            MemoryUtil.memPutFloat(at + 46, uv[u + 6]);
+                        }
+                        MemoryUtil.memPutInt(at + 50, tangent);
+                        MemoryUtil.memPutShort(at + 54, (short) 0);
+                    }
+                } else {
+                    output.position(offset);
+                    output.putFloat(transformed[p]).putFloat(transformed[p + 1]).putFloat(transformed[p + 2]);
+                    if (templated) output.position(offset + 32);
+                    else output.putInt(-1).putFloat(vertices[v + 6]).putFloat(vertices[v + 7]).putInt(overlay).putInt(light);
+                    output.putInt(normal);
+                    if (extended) {
+                        if (templated) output.position(offset + 50);
+                        else output.putShort((short) entityIds).putShort((short) (entityIds >>> 16))
+                                .putShort((short) (entityIds >>> 32)).putFloat(uv[u + 5]).putFloat(uv[u + 6]);
+                        output.putInt(tangent).putShort((short) 0);
+                    }
                 }
             }
         }
-        output.flip();
+        java.lang.ref.Reference.reachabilityFence(output);
+        output.position(0).limit(byteSize(extended));
+    }
+
+    private static boolean zeroNormals(float[] pose) {
+        for (int i = 3; i < pose.length; i += 6) {
+            if (pose[i] != 0 || pose[i + 1] != 0 || pose[i + 2] != 0) return false;
+        }
+        return true;
+    }
+
+    private static int zeroNormalTangent(float x, float y, float z, Matrix3f matrix, float inverseScale) {
+        float squared = x * x + y * y + z * z;
+        if (!(squared > 0) || !Float.isFinite(squared)) return pack(0, 0, 0, 1);
+        float inv = (float) (1 / Math.sqrt(squared));
+        x *= inv;
+        y *= inv;
+        z *= inv;
+        if (inverseScale == 0) return pack(x, y, z, 1);
+        return pack((matrix.m00() * x + matrix.m10() * y + matrix.m20() * z) * inverseScale,
+                (matrix.m01() * x + matrix.m11() * y + matrix.m21() * z) * inverseScale,
+                (matrix.m02() * x + matrix.m12() * y + matrix.m22() * z) * inverseScale, 1);
     }
 
     /** UVs, colour, light and material IDs are constant over most draws. Copy
@@ -159,9 +226,10 @@ public final class MutantVertexBatch {
     /** An owned snapshot for settled bodies; mutable animation buffers keep using write(). */
     public MutantStaticMesh staticMesh(float[] pose) {
         if (pose.length != normals.length * 6) throw new IllegalArgumentException("Invalid static pose");
-        float[] tangents = new float[indices.length * 4];
-        calculateTangents(pose, tangents);
-        return new MutantStaticMesh(vertices, indices, pose, tangents);
+        boolean triangleTangents = zeroNormals(pose);
+        float[] tangents = new float[triangleTangents ? indices.length : indices.length * 4];
+        calculateTangents(pose, tangents, triangleTangents);
+        return new MutantStaticMesh(vertices, indices, pose, tangents, triangleTangents);
     }
 
     public long staticMeshBytes() {
@@ -174,14 +242,14 @@ public final class MutantVertexBatch {
         float[] copy = entry == null ? new float[pose.length] : entry.pose;
         float[] result = entry == null ? new float[indices.length * 4] : entry.tangents;
         System.arraycopy(pose, 0, copy, 0, pose.length);
-        calculateTangents(pose, result);
+        calculateTangents(pose, result, false);
         prepared[preparedCursor] = new Prepared(copy, result);
         preparedCursor = (preparedCursor + 1) % prepared.length;
         preparations++;
         return result;
     }
 
-    private void calculateTangents(float[] pose, float[] result) {
+    private void calculateTangents(float[] pose, float[] result, boolean triangleTangents) {
         for (int triangle = 0; triangle < indices.length; triangle += 3) {
             int a = indices[triangle] * 6, b = indices[triangle + 1] * 6, c = indices[triangle + 2] * 6;
             int u = triangle / 3 * 7;
@@ -191,6 +259,14 @@ public final class MutantVertexBatch {
             float tx = f * (uv[u + 3] * e1x - uv[u + 1] * e2x);
             float ty = f * (uv[u + 3] * e1y - uv[u + 1] * e2y);
             float tz = f * (uv[u + 3] * e1z - uv[u + 1] * e2z);
+            if (triangleTangents) {
+                float length = tx * tx + ty * ty + tz * tz;
+                float inv = length > 0 && Float.isFinite(length) ? (float) (1 / Math.sqrt(length)) : 0;
+                result[triangle] = inv == 0 ? 0 : tx * inv;
+                result[triangle + 1] = inv == 0 ? 0 : ty * inv;
+                result[triangle + 2] = inv == 0 ? 0 : tz * inv;
+                continue;
+            }
             float bx = f * (uv[u] * e2x - uv[u + 2] * e1x);
             float by = f * (uv[u] * e2y - uv[u + 2] * e1y);
             float bz = f * (uv[u] * e2z - uv[u + 2] * e1z);
@@ -245,6 +321,9 @@ public final class MutantVertexBatch {
     }
 
     private static int component(float value) {
-        return (int) (Math.max(-1, Math.min(1, value)) * 127) & 255;
+        // Truncation is monotone: clamping the converted integer to +/-127
+        // is identical to the float clamp, including NaN, infinity and signed
+        // zero. Integer min/max avoids float min/max's NaN work per component.
+        return Math.max(-127, Math.min(127, (int) (value * 127))) & 255;
     }
 }

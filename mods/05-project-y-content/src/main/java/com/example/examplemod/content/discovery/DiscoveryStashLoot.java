@@ -1,9 +1,9 @@
 package com.example.examplemod.content.discovery;
 
+import com.example.examplemod.armor.ArmorDurability;
 import com.example.examplemod.compat.tacz.StashWeaponAttachments;
 import com.example.examplemod.compat.tacz.UniqueWeapons;
 import com.example.examplemod.content.TradeLootContent;
-import com.example.examplemod.content.food.SyntheticDrinkContent;
 import com.example.examplemod.discovery.StashLootRules;
 import com.example.examplemod.medical.MedicalContent;
 import com.example.examplemod.pda.QuestLocation;
@@ -27,6 +27,27 @@ public final class DiscoveryStashLoot {
     /** Location whose gear rank and medicine define the random crate jackpot. */
     private static final QuestLocation JACKPOT_LOCATION = QuestLocation.AGROPROM;
 
+    /**
+     * Granit special-storage safe: independent 30% rolls for armour, a weapon
+     * and each device on top of the ordinary valuables. Gear follows the
+     * destination rank, but the weapon slot replaces far more often with a
+     * unique gun, so the vault safe is always a rich find.
+     */
+    public static final double VAULT_ARMOR_CHANCE = 0.30D;
+    public static final double VAULT_WEAPON_CHANCE = 0.30D;
+    /** 30% for each of the three vault devices, independently. */
+    public static final double VAULT_DEVICE_CHANCE = 0.30D;
+    /** Vault weapons become unique twice as often as ordinary stash weapons (20% vs 10%). */
+    public static final double VAULT_UNIQUE_GUN_CHANCE = 0.20D;
+    /** Vault valuables target: 75 000–150 000 roubles in total (inclusive upper bound). */
+    public static final int VAULT_VALUABLES_MIN = 75_000;
+    public static final int VAULT_VALUABLES_SPAN = 75_001;
+    /** Guards the valuable loop against a full container or contentless price table. */
+    private static final int VAULT_VALUABLES_MAX_STACKS = 15;
+    /** Vault devices, each with its own independent roll. */
+    public static final List<String> VAULT_DEVICE_IDS = List.of(
+            "examplemod:detector_otklik", "examplemod:makeshift_nvg", "examplemod:detector_radar");
+
     private DiscoveryStashLoot() { }
 
     /** Stash reward of a discovery clue: tagged so an invalidated clue can take it out again. */
@@ -44,9 +65,83 @@ public final class DiscoveryStashLoot {
         return fillRewards(contents, random, JACKPOT_LOCATION, null, false);
     }
 
-    /** Radio rewards are permanent, but have the same guaranteed gear as a PDA cache. */
-    public static boolean addRadioCache(ItemStackHandler contents, RandomSource random) {
-        return fillRewards(contents, random, JACKPOT_LOCATION, null, true);
+    /**
+     * Rich haul of the Granit special-storage safe. Adds to whatever the
+     * container already holds: independent 30% rolls for armour and a weapon
+     * of the location rank (the weapon is unique 20% of the time), three
+     * independent 30% device rolls, then valuables worth 75 000–150 000
+     * roubles. Ordinary crate loot and other safes are not affected.
+     */
+    public static void addVaultSafeLoot(ItemStackHandler contents, RandomSource random,
+                                        QuestLocation location) {
+        if (contents == null || random == null) return;
+        Rank gearRank = vaultGearRank(location);
+        if (random.nextDouble() < VAULT_ARMOR_CHANCE) {
+            ItemStack armor = rollGear(random, gearRank, Category.ARMOR);
+            // Vault armour arrives worn, like every other stash find.
+            ArmorDurability.applyStashWear(armor, random);
+            put(contents, armor, null);
+        }
+        if (random.nextDouble() < VAULT_WEAPON_CHANCE) {
+            ItemStack gun = rollGear(random, gearRank, Category.WEAPONS, VAULT_UNIQUE_GUN_CHANCE);
+            StashWeaponAttachments.addRandomAttachments(gun, random);
+            put(contents, gun, null);
+        }
+        // Each device rolls on its own: several may drop at once, or none.
+        for (String deviceId : VAULT_DEVICE_IDS) {
+            if (random.nextDouble() < VAULT_DEVICE_CHANCE) {
+                put(contents, rollDevice(deviceId), null);
+            }
+        }
+        int target = VAULT_VALUABLES_MIN + random.nextInt(VAULT_VALUABLES_SPAN);
+        int total = 0;
+        for (int stack = 0; stack < VAULT_VALUABLES_MAX_STACKS && total < target; stack++) {
+            if (!hasFreeSlot(contents)) return;
+            ItemStack valuable = TradeLootContent.randomValuableLoot(random);
+            int price = valuable.isEmpty() ? 0 : TradeLootContent.price(valuable.getItem());
+            // Missing content or an unregistered item must not burn the whole budget silently.
+            if (price <= 0) continue;
+            put(contents, valuable, null);
+            total += price;
+        }
+    }
+
+    /** Vault gear follows the destination rank; the unique weapon rate is the real perk. */
+    public static Rank vaultGearRank(QuestLocation location) {
+        return StashLootRules.locationRank(location == null ? QuestLocation.AGROPROM : location);
+    }
+
+    /** Registry lookup for one vault device; a missing id simply skips its own roll. */
+    private static ItemStack rollDevice(String id) {
+        try {
+            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+                    new ResourceLocation(id));
+            if (item != null && item != net.minecraft.world.item.Items.AIR) {
+                return new ItemStack(item);
+            }
+        } catch (Exception ignored) {
+            // Unknown id: this device is absent from the pack build.
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static boolean hasFreeSlot(ItemStackHandler contents) {
+        for (int slot = 0; slot < contents.getSlots(); slot++) {
+            if (contents.getStackInSlot(slot).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** One fixed bonus stack (session-tagged) beside the rolled stash rewards. */
+    public static boolean putBonus(ItemStackHandler contents, ItemStack stack, String session) {
+        if (stack.isEmpty()) return false;
+        for (int slot = 0; slot < contents.getSlots(); slot++) {
+            if (contents.getStackInSlot(slot).isEmpty()) {
+                put(contents, stack, session);
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean fillRewards(ItemStackHandler contents, RandomSource random,
@@ -70,14 +165,15 @@ public final class DiscoveryStashLoot {
         }
         // Keep the existing six-slot budget for ordinary rewards. Only a
         // successful stimulant roll reserves a seventh slot.
-        boolean synthetic = random.nextDouble() < StashLootRules.SYNTHETIC_CHANCE;
-        if (free < MAX_REWARD_STACKS + (synthetic ? 1 : 0)) return false;
+        if (free < MAX_REWARD_STACKS) return false;
         Rank localRank = StashLootRules.locationRank(location);
         Rank gearRank = StashLootRules.gearRank(location, random.nextDouble());
         ItemStack gun = guaranteedGear || random.nextDouble() < StashLootRules.GUN_CHANCE
                 ? rollGear(random, gearRank, Category.WEAPONS) : ItemStack.EMPTY;
         ItemStack armor = guaranteedGear || random.nextDouble() < StashLootRules.ARMOR_CHANCE
                 ? rollGear(random, gearRank, Category.ARMOR) : ItemStack.EMPTY;
+        // Stash armor arrives worn: random condition, never factory-new.
+        ArmorDurability.applyStashWear(armor, random);
         ItemStack ammunition = rollAmmo(random, localRank, gun);
         // Fail before touching the crate if installed content cannot supply the promised kit.
         if (guaranteedGear && (gun.isEmpty() || armor.isEmpty() || ammunition.isEmpty())) return false;
@@ -89,9 +185,6 @@ public final class DiscoveryStashLoot {
                 ? MedicalContent.ARMY_MEDKIT.get() : MedicalContent.MEDKIT.get()), session);
         put(contents, TradeLootContent.randomValuableLoot(random), session);
         put(contents, TradeLootContent.randomLoot(random), session);
-        if (synthetic) {
-            put(contents, new ItemStack(SyntheticDrinkContent.SYNTHETIC.get()), session);
-        }
         return true;
     }
 
@@ -103,10 +196,16 @@ public final class DiscoveryStashLoot {
                 || (offer.category() == Category.ARMOR && offer.itemId().equals(itemId))));
     }
 
-    /** Prefer the rolled rank, falling back only when its content is unavailable. */
+    /** Ordinary gear roll with the shared stash unique-weapon rate. */
     private static ItemStack rollGear(RandomSource random, Rank rank, Category category) {
+        return rollGear(random, rank, category, StashLootRules.UNIQUE_GUN_CHANCE);
+    }
+
+    /** Prefer the rolled rank, falling back only when its content is unavailable. */
+    private static ItemStack rollGear(RandomSource random, Rank rank, Category category,
+                                      double uniqueChance) {
         if (category == Category.WEAPONS) {
-            ItemStack unique = UniqueWeapons.rollReward(UniqueWeapons.forRank(rank), random);
+            ItemStack unique = UniqueWeapons.rollReward(UniqueWeapons.forRank(rank), random, uniqueChance);
             if (!unique.isEmpty()) return unique;
         }
         for (int tier = rank.ordinal(); tier >= 0; tier--) {

@@ -24,9 +24,9 @@ public record PdaScreenLayout(float scale, float originX, float originY) {
     public static final int DISPLAY_HEIGHT = DISPLAY_BOTTOM - DISPLAY_TOP;
 
     /** Display size as a fraction of the shorter window axis. */
-    public static final float SCREEN_FILL = 0.82F;
+    public static final float SCREEN_FILL = 0.70F;
     /** Display centre measured from the top of the window. */
-    public static final float SCREEN_CENTER_Y = 0.46F;
+    public static final float SCREEN_CENTER_Y = 0.48F;
 
     public static PdaScreenLayout compute(float width, float height) {
         float safeWidth = Math.max(1.0F, width);

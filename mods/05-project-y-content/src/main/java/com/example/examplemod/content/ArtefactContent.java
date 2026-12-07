@@ -1,6 +1,7 @@
 package com.example.examplemod.content;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.content.artefact.ArtefactItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -56,7 +57,7 @@ public final class ArtefactContent {
             artefactTab = ExampleMod.CREATIVE_MODE_TABS.register("artefacts", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.examplemod.artefacts"))
                     .icon(() -> Items.NETHER_STAR.getDefaultInstance())
-                    .displayItems((parameters, output) -> entries().stream()
+                    .displayItems((parameters, output) -> lootEntries().stream()
                             .map(Entry::item)
                             .map(RegistryObject::get)
                             .forEach(output::accept))
@@ -78,7 +79,8 @@ public final class ArtefactContent {
         List<Entry> registered = new ArrayList<>(DEFINITIONS.size());
         for (Definition definition : DEFINITIONS) {
             RegistryObject<Item> item = ExampleMod.ITEMS.register("artefact_" + definition.id(),
-                    () -> new Item(new Item.Properties().stacksTo(1).rarity(definition.rarity())));
+                    () -> new ArtefactItem(new Item.Properties().stacksTo(1).rarity(definition.rarity()),
+                            ArtefactCatalog.entry(definition.id())));
             registered.add(new Entry(definition, item));
         }
         entries = Collections.unmodifiableList(registered);
@@ -86,6 +88,12 @@ public final class ArtefactContent {
 
     public static List<Entry> entries() {
         return entries;
+    }
+
+    public static List<Entry> lootEntries() {
+        return entries.stream()
+                .filter(entry -> ArtefactCatalog.availableAsLoot(entry.definition().id()))
+                .toList();
     }
 
     public static int price(Item item) {
@@ -104,7 +112,8 @@ public final class ArtefactContent {
     static List<Definition> rareDefinitions() {
         List<Definition> rare = new ArrayList<>();
         for (Definition definition : DEFINITIONS) {
-            if (definition.rarity() == Rarity.RARE || definition.rarity() == Rarity.EPIC) {
+            if (ArtefactCatalog.availableAsLoot(definition.id())
+                    && (definition.rarity() == Rarity.RARE || definition.rarity() == Rarity.EPIC)) {
                 rare.add(definition);
             }
         }
@@ -124,7 +133,7 @@ public final class ArtefactContent {
         Definition selected = rareDefinitionForTicket(random.nextInt(totalWeight));
         for (Entry entry : entries) {
             if (entry.definition() == selected) {
-                return new ItemStack(entry.item().get());
+                return ArtefactItem.createFind(entry.item().get(), random);
             }
         }
         return ItemStack.EMPTY;

@@ -78,6 +78,32 @@ public final class MutantCombatRulesTest {
         require(MutantCombatRules.baseSpeed("dog") > MutantCombatRules.baseSpeed("flesh"), "dogs outrun flesh");
         require(MutantCombatRules.baseSpeed("boar") > MutantCombatRules.baseSpeed("pseudogigant"), "heavy apex remains slower than boar");
 
+        for (String kind : new String[]{"boar", "cat", "chimera", "dog", "flesh",
+                "krovosos", "pseudodog", "pseudogigant", "snork", "tushkan"}) {
+            var swing = MutantAttack.MELEE.timing(kind);
+            require(swing.impactTick() >= 5 && swing.impactTick() < swing.durationTicks() - 3,
+                    kind + " lands after the entrance blend and before the return");
+            require(swing.readyAt(120) == 120 + swing.durationTicks() + 16,
+                    kind + " has a full recovery after the last clip frame");
+            require(gapAtImpact(kind, swing.impactTick(), .24) <= 1.4,
+                    kind + " can reach a player walking directly backwards from the edge of melee range");
+            require(gapAtImpact(kind, swing.impactTick(), .45) > 1.4,
+                    kind + " can be outranged by a fast retreat");
+        }
+        require(MutantCombatRules.meleeAdvance(.9, 0, 1.4, .38) == 0,
+                "close stationary prey needs no forward step");
+        require(MutantCombatRules.meleeAdvance(8, 3.6, 1.4, .38) == 0,
+                "the windup cannot indefinitely follow a fleeing target");
+        require(MutantCombatRules.inMeleeArc(1, 1), "straight retreat stays in front of the attack");
+        require(!MutantCombatRules.inMeleeArc(.2, 1) && !MutantCombatRules.inMeleeArc(-1, 1),
+                "sideways and rear dodges can leave the committed attack arc");
+        var boar = MutantAttack.MELEE.timing("boar");
+        require(boar.durationTicks() == 23 && boar.impactTick() == 7,
+                "boar keeps the authored standing swing speed and impact progress");
+        var slam = MutantAttack.SLAM.timing("pseudogigant");
+        require(slam.durationTicks() == 42 && slam.impactTick() == 21,
+                "pseudogiant's stomp connects midway through the source kick");
+
         double[] slope = {0.25, 0.5, 0.75, 0.25, 0.5, 0.75, 0.25, 0.5, 0.75};
         double[] slab = {0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5};
         double[] wall = {1, 1, 1, 1, 1, 1, 1, 1, 1};
@@ -91,7 +117,23 @@ public final class MutantCombatRulesTest {
         require(!MutantSlopeRules.jump(1.0, 0.2, step, 1.6F, true, true), "a one-block ramp is stepped, not jumped");
         require(MutantSlopeRules.jump(0.2, 0.2, step, 1.6F, true, false), "embedding in a solid block still jumps free");
         require(MutantSlopeRules.jump(2.0, 0.2, step, 1.6F, true, true), "a real ledge above step height is still a jump");
-        System.out.println("Mutant combat scenarios passed: continuous pursuit decisions, threat memory/range, converging pack approaches, herd morale, mixed kin, charge conditions, prey panic thresholds and framed slopes.");
+        System.out.println("Mutant combat scenarios passed: pursuit, threat memory, pack approaches, herd morale, charge, attack timing, recovery, prey panic and framed slopes.");
+    }
+
+    private static double gapAtImpact(String kind, int windupTicks, double targetSpeed) {
+        double reach = 1.4;
+        double target = reach;
+        double attacker = 0;
+        double[] motion = new double[2];
+        for (int tick = 0; tick < windupTicks; tick++) {
+            double advance = MutantCombatRules.meleeAdvance(target - attacker, attacker, reach,
+                    MutantCombatRules.baseSpeed(kind));
+            MutantLocomotion.steerPlanar(motion[0], 0, advance, 0,
+                    MutantCombatRules.ATTACK_ACCELERATION, MutantCombatRules.ATTACK_BRAKING, motion);
+            attacker += motion[0];
+            target += targetSpeed;
+        }
+        return target - attacker;
     }
 
     private static void require(boolean condition, String message) {

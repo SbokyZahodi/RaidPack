@@ -3,6 +3,7 @@ package com.example.examplemod.client.vegetation;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.example.examplemod.client.vegetation.GrassMeshCursor.Site;
+import com.example.examplemod.region.ZoneRegion;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Predicate;
 
 /** Builds tile meshes on background threads; the render thread only validates and uploads. */
 final class GrassTileWorker {
@@ -57,6 +59,7 @@ final class GrassTileWorker {
         int endSection;
         int albedo;
         boolean tinted;
+        List<ZoneRegion> footprints = List.of();
 
         Job() {
             if (GrassVertexFormat.FORMAT.getVertexSize() != GrassVertexBatch.STRIDE)
@@ -65,10 +68,12 @@ final class GrassTileWorker {
 
         /** Re-arms a pooled job for a new tile; must be called on the dispatching thread. */
         void reset(ClientLevel level, NaturalGrassRenderer.TileKey key, int lod, GrassVerticalRange range, double density,
-                   long previousFingerprint, int previousLod, GrassVerticalRange previousRange, int albedo, boolean tinted) {
+                   long previousFingerprint, int previousLod, GrassVerticalRange previousRange, int albedo, boolean tinted,
+                   List<ZoneRegion> footprints) {
             this.level = level; this.key = key; this.lod = lod; this.range = range; this.density = density;
             this.previousFingerprint = previousFingerprint; this.previousLod = previousLod; this.previousRange = previousRange;
             this.albedo = albedo; this.tinted = tinted;
+            this.footprints = footprints;
             x0 = key.x() * NaturalGrassRenderer.TILE_SIZE; z0 = key.z() * NaturalGrassRenderer.TILE_SIZE;
             y0 = range.minY();
             sectionY = Math.floorDiv(Math.max(level.getMinBuildHeight(), y0), 16);
@@ -92,7 +97,8 @@ final class GrassTileWorker {
                     }
                 }
                 int start = sites.size();
-                NaturalGrassRenderer.scanColumn(level, chunk, scanPos, key, range, sectionY, column++, sites, albedo, tinted);
+                NaturalGrassRenderer.scanColumn(level, chunk, scanPos, key, range, sectionY, column++, sites, albedo, tinted,
+                        footprints);
                 for (int i = start; i < sites.size(); i++)
                     fingerprint = fingerprint * 31 + NaturalGrassRenderer.siteHash(sites.get(i));
                 if (column == NaturalGrassRenderer.TILE_SIZE * NaturalGrassRenderer.TILE_SIZE) { sectionY++; column = 0; }
@@ -123,7 +129,9 @@ final class GrassTileWorker {
             roots.normal(normal.x(), normal.y(), normal.z()).endVertex();
             rootCount++;
             batch.blade(site.color(), light, x, y, z, slot);
-            leaf.write(batch, seed, x, y, z, GrassGeometry.height(seed, site.kind()), segments);
+            float wx = x0 + x, wz = z0 + z;
+            float height = GrassGeometry.height(seed, site.kind(), GrassPatch.cover(wx, wz), GrassPatch.dryness(wx, wz));
+            leaf.write(batch, seed, x, y, z, height, segments);
         }
 
         /** Releases partial work so the builder buffers can be reused. */
@@ -139,7 +147,7 @@ final class GrassTileWorker {
     }
 
     private final ExecutorService pool = Executors.newFixedThreadPool(THREADS, task -> {
-        Thread thread = new Thread(task, "Project Y Grass Builder");
+        Thread thread = new Thread(task, "RaidPack Grass Builder");
         thread.setDaemon(true);
         return thread;
     });
@@ -180,9 +188,17 @@ final class GrassTileWorker {
         pendingJobs.clear();
     }
 
+    void cancel(Predicate<NaturalGrassRenderer.TileKey> affected) {
+        pendingJobs.entrySet().removeIf(entry -> {
+            if (!affected.test(entry.getKey())) return false;
+            entry.getValue().cancelled = true;
+            return true;
+        });
+    }
+
     /** Retires a drained background result and pools its buffers. */
     void release(Done done) {
-        pendingJobs.remove(done.key());
+        pendingJobs.remove(done.key(), done.job);
         done.job.close();
         recycled.add(done.job);
     }

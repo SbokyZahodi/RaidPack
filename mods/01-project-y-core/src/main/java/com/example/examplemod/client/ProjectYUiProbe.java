@@ -78,7 +78,7 @@ final class ProjectYUiProbe {
             Files.writeString(file, out.toString(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (Throwable failure) {
-            ExampleMod.LOGGER.warn("Project Y: cannot write the UI probe", failure);
+            ExampleMod.LOGGER.warn("RaidPack: cannot write the UI probe", failure);
         }
     }
 

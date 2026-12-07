@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.sound.PlaySoundEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -19,6 +20,7 @@ public final class ProjectYUiSounds {
     /** Real recordings/samples lose believability once pitch-shifted hard; keep close to native. */
     private static final float[] PITCH_VARIANTS = {0.97F, 1.0F, 1.03F};
     private static int variant = 0;
+    private static SimpleSoundInstance backpackCue;
 
     private ProjectYUiSounds() {
     }
@@ -43,15 +45,47 @@ public final class ProjectYUiSounds {
     }
 
     public static void backpackOpen() {
-        play(ExampleMod.UI_BACKPACK_OPEN, 1.0F, 0.72F);
+        playBackpackCue(ExampleMod.UI_BACKPACK_OPEN);
+    }
+
+    public static void backpackClose() {
+        playBackpackCue(ExampleMod.UI_BACKPACK_CLOSE);
+    }
+
+    /** Opening and closing are a recorded pair; a quick toggle replaces the previous gesture. */
+    private static void playBackpackCue(RegistryObject<SoundEvent> event) {
+        stopBackpackCue();
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft != null) {
+            backpackCue = SimpleSoundInstance.forUI(event.get(), 1.0F, 0.62F);
+            minecraft.getSoundManager().play(backpackCue);
+        }
+    }
+
+    public static void stopBackpackCue() {
+        if (backpackCue != null) {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft != null) {
+                minecraft.getSoundManager().stop(backpackCue);
+            }
+            backpackCue = null;
+        }
     }
 
     public static void itemPickup() {
         play(ExampleMod.UI_ITEM_PICKUP, nextPitch(), 0.66F);
     }
 
+    public static void itemPickup(ItemStack stack) {
+        LootSearchAudio.move(stack);
+    }
+
     public static void itemPlace() {
         play(ExampleMod.UI_ITEM_PLACE, nextPitch(), 0.70F);
+    }
+
+    public static void itemPlace(ItemStack stack) {
+        LootSearchAudio.move(stack);
     }
 
     public static void itemDeny() {
@@ -103,7 +137,7 @@ public final class ProjectYUiSounds {
     }
 
     public static void equipMenuSlot(int menuSlot) {
-        if (menuSlot == ProjectYInventoryMenu.ARMOR_SLOT) {
+        if (menuSlot == ProjectYInventoryMenu.ARMOR_SLOT || menuSlot == ProjectYInventoryMenu.NVG_SLOT) {
             armorEquip();
             return;
         }

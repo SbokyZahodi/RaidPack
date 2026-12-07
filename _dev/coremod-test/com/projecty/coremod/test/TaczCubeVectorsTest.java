@@ -24,6 +24,10 @@ import org.objectweb.asm.tree.analysis.*;
 public final class TaczCubeVectorsTest {
     private static final String BEDROCK = "com/tacz/guns/client/model/bedrock/";
     private static final String PREFIX = Type.getInternalName(TaczCubeVectorsTest.class) + "$";
+    public static final Vertex[] EMPTY_VERTICES = {
+            new Vertex(new Vector3f(), 0, 0), new Vertex(new Vector3f(), 0, 0),
+            new Vertex(new Vector3f(), 0, 0), new Vertex(new Vector3f(), 0, 0)
+    };
     public static final class Pose {
         final Matrix4f position;
         final Matrix3f normal;
@@ -71,18 +75,83 @@ public final class TaczCubeVectorsTest {
                 for (MethodNode method : patched.methods) {
                     if (method.instructions.size() > 0) new Analyzer<>(new BasicVerifier()).analyze(patched.name, method);
                 }
-                int fields = patched.fields.size();
+                int fields = patched.fields.size(), methods = patched.methods.size(), instructions = compile(patched).instructions.size();
                 ((Invocable) engine).invokeFunction("optimizeCube", patched);
-                require(patched.fields.size() == fields, "idempotent transform");
+                require(patched.fields.size() == fields && patched.methods.size() == methods
+                        && compile(patched).instructions.size() == instructions, "idempotent transform");
                 ClassNode unsupported = read(bytes);
                 compile(unsupported).instructions.remove(findVectorNew(compile(unsupported)));
                 int instructionCount = compile(unsupported).instructions.size(), fieldCount = unsupported.fields.size();
                 ((Invocable) engine).invokeFunction("optimizeCube", unsupported);
                 require(unsupported.fields.size() == fieldCount && compile(unsupported).instructions.size() == instructionCount, "unsupported shape unchanged");
                 compare(original, patched, suffix);
+                if (suffix.equals("BedrockCubePerFace")) {
+                    require(patched.methods.stream().anyMatch(method -> method.name.equals("projecty$visibleFaces")), "load-time face compaction installed");
+                    compareMissingFaces(original, patched);
+                    ClassNode unknownSentinel = read(bytes);
+                    unknownSentinel.fields.removeIf(field -> field.name.equals("EMPTY_VERTEX"));
+                    ((Invocable) engine).invokeFunction("optimizeCube", unknownSentinel);
+                    require(unknownSentinel.methods.stream().noneMatch(method -> method.name.equals("projecty$visibleFaces")), "unknown face representation keeps all faces");
+                }
                 System.out.println("[tacz-cube-test] " + suffix + ": bytecode verified; vertices bit-identical across 200 poses; no per-vertex/per-face vectors.");
             }
         }
+    }
+
+    private static void compareMissingFaces(ClassNode original, ClassNode patched) throws Exception {
+        Class<?> before = fixture(original, "OriginalMissingFaces"), after = fixture(patched, "PatchedMissingFaces");
+        var signature = new Class<?>[] { Pose.class, Consumer.class, int.class, int.class, float.class, float.class, float.class, float.class };
+        var oldCompile = before.getMethod("compile", signature);
+        var newCompile = after.getMethod("compile", signature);
+        var polygonsField = after.getDeclaredField("polygons");
+        polygonsField.setAccessible(true);
+        Random random = new Random(251113);
+        int omittedVertices = 0;
+        for (int mask = 0; mask < 64; mask++) {
+            Polygon[] polygons = new Polygon[6];
+            for (int face = 0; face < 6; face++) {
+                Vertex[] vertices;
+                if ((mask & (1 << face)) == 0) vertices = EMPTY_VERTICES;
+                else {
+                    vertices = new Vertex[4];
+                    for (int v = 0; v < 4; v++) vertices[v] = new Vertex(new Vector3f(v, face, v % 2), v * .25f, face * .1f);
+                }
+                polygons[face] = new Polygon(new Vector3f(0, 1, 0), vertices);
+            }
+            // Actual constructors own their arrays; the compactor may rewrite
+            // that array while retaining the order/identity of every real face.
+            Object oldCube = before.getConstructor(Polygon[].class).newInstance((Object) polygons.clone());
+            Object newCube = after.getConstructor(Polygon[].class).newInstance((Object) polygons.clone());
+            Polygon[] compacted = (Polygon[]) polygonsField.get(newCube);
+            require(compacted.length == Integer.bitCount(mask), "only sentinel faces removed during construction");
+            int real = 0;
+            for (Polygon polygon : polygons) if (polygon.vertices != EMPTY_VERTICES) require(compacted[real++] == polygon, "stable real-face identity and order");
+            for (int poseIndex = 0; poseIndex < 20; poseIndex++) {
+                Matrix4f matrix = new Matrix4f().translate(random.nextFloat(), random.nextFloat(), random.nextFloat())
+                        .rotateXYZ(random.nextFloat() * 6, random.nextFloat() * 6, random.nextFloat() * 6)
+                        .scale(poseIndex % 2 == 0 ? -1.2f : .5f, 1.7f, 2.3f);
+                Pose pose = new Pose(matrix, matrix.normal(new Matrix3f()));
+                Capture oldCapture = new Capture(), newCapture = new Capture();
+                oldCompile.invoke(oldCube, pose, oldCapture, 0x123456, 0xABCD, .27f, .81f, .53f, .91f);
+                newCompile.invoke(newCube, pose, newCapture, 0x123456, 0xABCD, .27f, .81f, .53f, .91f);
+                List<Integer> expected = new ArrayList<>();
+                for (int face = 0; face < 6; face++) if ((mask & (1 << face)) != 0) expected.addAll(oldCapture.bits.subList(face * 56, (face + 1) * 56));
+                require(newCapture.bits.equals(expected), "all real vertex attributes bit-identical for every face mask and pose");
+                require(newCapture.bits.size() == Integer.bitCount(mask) * 56, "no empty vertices reach the consumer");
+                require(polygonsField.get(newCube) == compacted, "no render-time face filtering or array replacement");
+            }
+            omittedVertices += (6 - Integer.bitCount(mask)) * 4;
+        }
+        // Coincident positions/zero UVs are not sufficient to identify a
+        // placeholder. Keep genuine degenerate or flat/stencil geometry.
+        Vertex[] realDegenerate = EMPTY_VERTICES.clone();
+        Polygon[] realFaces = { new Polygon(new Vector3f(0, 1, 0), realDegenerate) };
+        Object realCube = after.getConstructor(Polygon[].class).newInstance((Object) realFaces);
+        require(polygonsField.get(realCube) == realFaces && realFaces.length == 1, "full arrays reused; only exact sentinel identity culled");
+        Capture capture = new Capture();
+        newCompile.invoke(realCube, new Pose(new Matrix4f(), new Matrix3f()), capture, 0, 0, 1f, 1f, 1f, 1f);
+        require(capture.bits.size() == 56, "real coincident-position/zero-UV face retained");
+        System.out.println("[tacz-cube-test] All 64 missing-face masks x 20 poses: real vertices bit-identical; " + omittedVertices + " placeholder vertices omitted per mask sweep; real degenerate faces preserved.");
     }
 
     private static void compare(ClassNode original, ClassNode patched, String suffix) throws Exception {
@@ -117,8 +186,16 @@ public final class TaczCubeVectorsTest {
         ClassNode minimal = new ClassNode();
         minimal.version = Opcodes.V17; minimal.access = Opcodes.ACC_PUBLIC;
         minimal.name = source.name; minimal.superName = "java/lang/Object";
-        for (FieldNode field : source.fields) if (field.name.equals("polygons") || field.name.startsWith("projecty$")) minimal.fields.add(field);
+        for (FieldNode field : source.fields) if (field.name.equals("polygons") || field.name.equals("EMPTY_VERTEX") || field.name.startsWith("projecty$")) minimal.fields.add(field);
         minimal.methods.add(compile(source));
+        for (MethodNode method : source.methods) if (method.name.equals("projecty$visibleFaces")) minimal.methods.add(method);
+        if (source.fields.stream().anyMatch(field -> field.name.equals("EMPTY_VERTEX"))) {
+            MethodNode clinit = new MethodNode(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null);
+            clinit.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, Type.getInternalName(TaczCubeVectorsTest.class), "EMPTY_VERTICES", "[L" + PREFIX + "Vertex;"));
+            clinit.instructions.add(new FieldInsnNode(Opcodes.PUTSTATIC, source.name, "EMPTY_VERTEX", "[L" + BEDROCK + "BedrockVertex;"));
+            clinit.instructions.add(new InsnNode(Opcodes.RETURN));
+            minimal.methods.add(clinit);
+        }
         MethodNode ctor = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", "([L" + BEDROCK + "BedrockPolygon;)V", null, null);
         ctor.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
         ctor.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false));
@@ -132,6 +209,11 @@ public final class TaczCubeVectorsTest {
                     for (int j = 0; j < 4; j++) first = first.getPrevious();
                     for (AbstractInsnNode copy = first; copy != insn.getNext(); copy = copy.getNext()) ctor.instructions.add(copy.clone(new HashMap<>()));
                 }
+                if (insn instanceof MethodInsnNode call && call.name.equals("projecty$visibleFaces")) {
+                    AbstractInsnNode first = insn;
+                    for (int j = 0; j < 4; j++) first = first.getPrevious();
+                    for (AbstractInsnNode copy = first; copy != insn.getNext().getNext(); copy = copy.getNext()) ctor.instructions.add(copy.clone(new HashMap<>()));
+                }
             }
             break;
         }
@@ -139,7 +221,9 @@ public final class TaczCubeVectorsTest {
         Map<String, String> names = Map.of(source.name, PREFIX + name,
                 BEDROCK + "BedrockPolygon", PREFIX + "Polygon", BEDROCK + "BedrockVertex", PREFIX + "Vertex",
                 "com/mojang/blaze3d/vertex/PoseStack$Pose", PREFIX + "Pose", "com/mojang/blaze3d/vertex/VertexConsumer", PREFIX + "Consumer");
-        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
+        // Preserve stack-map frames, so the JVM also verifies the shipped
+        // helper's frames instead of silently regenerating them in the test.
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         minimal.accept(new ClassRemapper(writer, new SimpleRemapper(names)));
         return new Loader().define(writer.toByteArray());
     }

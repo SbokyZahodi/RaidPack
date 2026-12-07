@@ -1,7 +1,13 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.world.RaidModifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
@@ -25,6 +31,8 @@ public final class RaidTransitionClient {
     /** Fade to full black takeoff; the server teleports only after the client acks it via {@code RaidFadeCompletePacket}. */
     public static final int FADE_OUT_TICKS = 40;
     private static final int FADE_IN_TICKS = 40;
+    private static final int ARRIVAL_CUE_TICK = 8;
+    private static final ResourceLocation ARRIVAL_CUE = new ResourceLocation(ExampleMod.MODID, "raid_arrival");
     private static final int TITLE_HOLD_TICKS = 110;
     private static final int TITLE_FADE_TICKS = 25;
     private static final int CANCEL_TICKS = 20;
@@ -44,14 +52,18 @@ public final class RaidTransitionClient {
     private static volatile float transitionFrom;
     private static volatile String titleKey = "";
     private static volatile String subtitleKey = "";
+    private static volatile RaidModifier raidModifier = RaidModifier.NONE;
+    private static SoundInstance arrivalCue;
 
     private RaidTransitionClient() {
     }
 
     /** Server started the deploy sequence: fade to black and hold. */
     public static void onFadeOut() {
+        stopArrivalCue();
         titleKey = "";
         subtitleKey = "";
+        raidModifier = RaidModifier.NONE;
         transitionFrom = 0.0F;
         stage = Stage.FADING_OUT;
         stageTick = 0;
@@ -62,9 +74,10 @@ public final class RaidTransitionClient {
      * show the map title. Also works standalone (e.g. packets reordered) by
      * fading in from whatever darkness is currently shown.
      */
-    public static void onArrived(String title, String subtitle) {
+    public static void onArrived(String title, String subtitle, String modifierId) {
         titleKey = title == null ? "" : title;
         subtitleKey = subtitle == null ? "" : subtitle;
+        raidModifier = RaidModifier.fromId(modifierId);
         transitionFrom = blackAlpha();
         stage = Stage.FADING_IN;
         stageTick = 0;
@@ -75,8 +88,10 @@ public final class RaidTransitionClient {
         if (stage == Stage.IDLE) {
             return;
         }
+        stopArrivalCue();
         titleKey = "";
         subtitleKey = "";
+        raidModifier = RaidModifier.NONE;
         transitionFrom = blackAlpha();
         stage = Stage.CANCELLING;
         stageTick = 0;
@@ -117,6 +132,10 @@ public final class RaidTransitionClient {
                 : Component.translatable(subtitleKey);
     }
 
+    public static RaidModifier modifier() {
+        return raidModifier;
+    }
+
     public static boolean isTransitionActive() {
         return stage != Stage.IDLE;
     }
@@ -139,6 +158,9 @@ public final class RaidTransitionClient {
                 }
             }
             case FADING_IN -> {
+                if (stageTick == ARRIVAL_CUE_TICK) {
+                    playArrivalCue();
+                }
                 if (stageTick >= FADE_IN_TICKS) {
                     stage = Stage.TITLE_HOLD;
                     stageTick = 0;
@@ -175,12 +197,32 @@ public final class RaidTransitionClient {
         reset();
     }
 
+    private static void playArrivalCue() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (arrivalCue != null || minecraft.player == null || minecraft.isPaused()) {
+            return;
+        }
+        arrivalCue = new SimpleSoundInstance(ARRIVAL_CUE, SoundSource.MUSIC, 0.68F, 1.0F,
+                SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE,
+                0.0D, 0.0D, 0.0D, true);
+        minecraft.getSoundManager().play(arrivalCue);
+    }
+
+    private static void stopArrivalCue() {
+        if (arrivalCue != null) {
+            Minecraft.getInstance().getSoundManager().stop(arrivalCue);
+            arrivalCue = null;
+        }
+    }
+
     private static void reset() {
+        stopArrivalCue();
         stage = Stage.IDLE;
         stageTick = 0;
         transitionFrom = 0.0F;
         titleKey = "";
         subtitleKey = "";
+        raidModifier = RaidModifier.NONE;
     }
 
     private static float progress(int tick, int duration) {

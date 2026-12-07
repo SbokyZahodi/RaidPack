@@ -1,0 +1,69 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "examplemod:electrical_tape",
+      "required": false
+    },
+    {
+      "id": "examplemod:cigarettes",
+      "required": false
+    },
+    {
+      "id": "examplemod:brass_door_handle",
+      "required": false
+    },
+    {
+      "id": "examplemod:water_purification_tablets",
+      "required": false
+    },
+    {
+      "id": "examplemod:solid_fuel",
+      "required": false
+    },
+    {
+      "id": "examplemod:medkit",
+      "required": false
+    },
+    {
+      "id": "examplemod:army_medkit",
+      "required": false
+    },
+    {
+      "id": "examplemod:sci_medkit",
+      "required": false
+    },
+    {
+      "id": "examplemod:caffeine_tablets",
+      "required": false
+    },
+    {
+      "id": "examplemod:antirad_tablets",
+      "required": false
+    },
+    {
+      "id": "examplemod:bio_sorbent_tablets",
+      "required": false
+    },
+    {
+      "id": "examplemod:psi_blocker_tablets",
+      "required": false
+    },
+    {
+      "id": "examplemod:bystrin",
+      "required": false
+    },
+    {
+      "id": "examplemod:med_cocktail",
+      "required": false
+    },
+    {
+      "id": "examplemod:empty_syringe",
+      "required": false
+    },
+    {
+      "id": "examplemod:wedding_ring_box",
+      "required": false
+    }
+  ]
+}

@@ -1,8 +1,9 @@
-"""Build map badges from the approved generated symbols, without redrawing them.
+"""Build map badges from generated symbols and quest-specific contour glyphs.
 
 The same RGBA badge is used by the fullscreen map and JourneyMap minimap/web.
 Rebuild: py -3 _dev/assets-source/ui/quest-map/build-icons.py (Python 3, Pillow).
 """
+import argparse
 from math import cos, pi, sin
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -28,7 +29,7 @@ STYLES = {
 
 
 def generated_symbol(sheet, index):
-    """Keep the actual binoculars, curved claws, elongated crystal and hood."""
+    """Keep the source shapes for badges without a quest-specific contour."""
     col, row = index % 4, index // 4
     cell = sheet.crop((round(col * sheet.width / 4), round(row * sheet.height / 2),
                        round((col + 1) * sheet.width / 4), round((row + 1) * sheet.height / 2)))
@@ -40,6 +41,41 @@ def generated_symbol(sheet, index):
     coverage = coverage.crop(bounds)
     coverage.thumbnail((58 * SUPERSAMPLE, 58 * SUPERSAMPLE), Image.Resampling.LANCZOS)
     return coverage
+
+
+def search_symbol():
+    """The missing-stalker quest uses a clean outline magnifying glass."""
+    scale = SUPERSAMPLE
+    mask = Image.new('L', (58 * scale, 58 * scale))
+    draw = ImageDraw.Draw(mask)
+    draw.ellipse((3 * scale, 3 * scale, 39 * scale, 39 * scale),
+                 outline=255, width=3 * scale)
+    draw.line((34 * scale, 34 * scale, 54 * scale, 54 * scale),
+              fill=255, width=4 * scale)
+    draw.ellipse((52 * scale, 52 * scale, 56 * scale, 56 * scale), fill=255)
+    return mask
+
+
+def hunter_symbol():
+    """A broad beast skull with long canines identifies a dangerous mutant."""
+    scale = SUPERSAMPLE
+    mask = Image.new('L', (58 * scale, 58 * scale))
+    draw = ImageDraw.Draw(mask)
+
+    def points(coords):
+        return [(round(x * scale), round(y * scale)) for x, y in coords]
+
+    outline = [(8, 23), (7, 15), (12, 7), (21, 3), (37, 3),
+               (46, 7), (51, 15), (50, 23), (45, 29), (47, 35),
+               (40, 39), (37, 48), (33, 53), (25, 53), (21, 48),
+               (18, 39), (11, 35), (13, 29), (8, 23)]
+    draw.line(points(outline), fill=255, width=3 * scale, joint='curve')
+    draw.polygon(points([(13, 19), (25, 23), (23, 29), (15, 27)]), fill=255)
+    draw.polygon(points([(45, 19), (33, 23), (35, 29), (43, 27)]), fill=255)
+    draw.polygon(points([(29, 29), (25, 35), (33, 35)]), fill=255)
+    draw.polygon(points([(18, 34), (24, 37), (22, 46)]), fill=255)
+    draw.polygon(points([(40, 34), (34, 37), (36, 46)]), fill=255)
+    return mask
 
 
 def badge(sheet, index, color):
@@ -58,7 +94,13 @@ def badge(sheet, index, color):
     for segment in range(8):
         draw.arc(outer_box, segment * 45 + 3, segment * 45 + 41,
                  fill=(*color, 205), width=round(1.5 * scale))
-    mask = generated_symbol(sheet, index)
+    name = list(STYLES)[index]
+    if name == 'poteryashka':
+        mask = search_symbol()
+    elif name == 'hunter_hunt':
+        mask = hunter_symbol()
+    else:
+        mask = generated_symbol(sheet, index)
     glyph = Image.new('RGBA', mask.size, (*color, 255))
     glyph.putalpha(mask)
     canvas.alpha_composite(glyph, (round(center - mask.width / 2), round(center - mask.height / 2)))
@@ -67,9 +109,15 @@ def badge(sheet, index, color):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--only', nargs='+', choices=STYLES,
+                        help='Rebuild only the named badges.')
+    args = parser.parse_args()
     sheet = Image.open(SOURCE / 'quest-icons-source.png').convert('L')
     DEST.mkdir(parents=True, exist_ok=True)
     for index, (name, color) in enumerate(STYLES.items()):
+        if args.only and name not in args.only:
+            continue
         badge(sheet, index, color).save(DEST / f'{name}.png')
         (DEST / f'{name}.png.mcmeta').write_text(MCMETA, encoding='utf-8')
         print(f'{name}.png')

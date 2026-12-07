@@ -19,6 +19,10 @@
   пути внутри ZIP должны использовать `/`, например
   `data/tacz/index/ammo/9mm.json`. Обратные слеши вызывают ошибку
   `UnionFileSystem$NoSuchFileException` при сканировании пака Forge/TaCZ;
+- `overrides/tacz/02_project_y_extended_mags.zip` — текстуры иконок
+  обвесов расширенного магазина (`extended_mag_1..3`, `light_extended_mag_1..3`,
+  `shotgun_extended_mag_1..3`, `sniper_extended_mag_1..3`) в слот с
+  прозрачным фоном; собирается из `_dev/assets-source/tacz-extended-mags/`;
 - `overrides/shaderpacks/` — выбранные shader packs или их manifest;
 - `catalog/` — список модов, версии, назначение и обязательность.
 

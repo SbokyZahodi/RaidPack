@@ -3,7 +3,6 @@ package com.example.examplemod;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -30,6 +29,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.MissingMappingsEvent;
 import org.slf4j.Logger;
 import com.example.examplemod.ai.LootBackpackEntity;
 import com.example.examplemod.region.ZoneWandItem;
@@ -38,11 +38,11 @@ import com.example.examplemod.content.LegacyArmorContent;
 import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.content.ArtefactContent;
 import com.example.examplemod.content.food.EnergyDrinkContent;
-import com.example.examplemod.content.food.SyntheticDrinkContent;
 import com.example.examplemod.content.food.FoodSounds;
 import com.example.examplemod.medical.MedicalContent;
 
 import java.util.List;
+import java.util.Set;
 
 // The value here should match an entry in the META-INF/mods.toml file
 @Mod(ExampleMod.MODID)
@@ -50,6 +50,13 @@ public class ExampleMod
 {
     // Define mod id in a common place for everything to reference
     public static final String MODID = "examplemod";
+    private static final Set<String> REMOVED_FOODS = Set.of(
+            "example_item", "synthetic", "canned_corn", "chocolate", "protein_bar",
+            "trail_breakfast", "hearty_stew", "mushroom_buckwheat", "berry_tea");
+    private static final Set<String> REMOVED_FOOD_SOUNDS = Set.of(
+            "food_synthetic", "food_chocolate", "food_porridge", "food_tea",
+            "synthetic_twist_one", "synthetic_twist_two", "synthetic_cap_lift", "synthetic_sip_one", "synthetic_sip_two",
+            "item_pickup_flask", "item_pickup_cooked_meal", "item_pickup_tea");
     // Directly reference a slf4j logger
     public static final Logger LOGGER = LogUtils.getLogger();
     // Create a Deferred Register to hold Blocks which will all be registered under the "examplemod" namespace
@@ -70,10 +77,6 @@ public class ExampleMod
     public static final RegistryObject<Block> EXAMPLE_BLOCK = BLOCKS.register("example_block", () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.STONE)));
     // Creates a new BlockItem with the id "examplemod:example_block", combining the namespace and path
     public static final RegistryObject<Item> EXAMPLE_BLOCK_ITEM = ITEMS.register("example_block", () -> new BlockItem(EXAMPLE_BLOCK.get(), new Item.Properties()));
-
-    // Creates a new food item with the id "examplemod:example_id", nutrition 1 and saturation 2
-    public static final RegistryObject<Item> EXAMPLE_ITEM = ITEMS.register("example_item", () -> new Item(new Item.Properties().food(new FoodProperties.Builder()
-            .alwaysEat().nutrition(1).saturationMod(2f).build())));
 
     /** Creative-only authoring tool for defining server-side gameplay regions. */
     public static final RegistryObject<Item> ZONE_WAND = ITEMS.register("zone_wand", ZoneWandItem::new);
@@ -97,6 +100,14 @@ public class ExampleMod
     /** Loot PDA carried by raid NPCs; a valuable extraction item. */
     public static final RegistryObject<Item> LOOT_PDA = ITEMS.register(
             "loot_pda", () -> new Item(new Item.Properties().stacksTo(1)));
+
+    /** Sealed army case looted only from a cleared hot zone vault on the Svalka. */
+    public static final RegistryObject<Item> METAL_CASE = ITEMS.register(
+            "metal_case", () -> new Item(new Item.Properties().stacksTo(1)));
+
+    /** One-shot wax key that unseals the Granit special-storage door. */
+    public static final RegistryObject<Item> GRANIT_VAULT_KEY = ITEMS.register(
+            "granit_vault_key", () -> new Item(new Item.Properties().stacksTo(1)));
 
     /** Cash loot carried out of the raid and converted after a successful extraction. */
     public static final RegistryObject<Item> CASH_ROUBLES = ITEMS.register(
@@ -142,11 +153,6 @@ public class ExampleMod
             SOUND_EVENTS.register("notification_ping", () -> net.minecraft.sounds.SoundEvent
                     .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "notification_ping")));
 
-    /** Radio noise of the hideout receiver catching a stash signal; the station has no screen. */
-    public static final RegistryObject<net.minecraft.sounds.SoundEvent> RADIO_STATIC =
-            SOUND_EVENTS.register("radio_static", () -> net.minecraft.sounds.SoundEvent
-                    .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, "radio_static")));
-
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> NOTIFICATION_COMPLETE = uiSound("notification_complete");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> NOTIFICATION_ITEM = uiSound("notification_item");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_BACKPACK_OPEN = uiSound("ui_backpack_open");
@@ -165,6 +171,8 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_PDA_TAB = uiSound("ui_pda_tab");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_CONFIRM = uiSound("ui_confirm");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_COIN = uiSound("ui_coin");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_NVG_ON = uiSound("ui_nvg_on");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_NVG_OFF = uiSound("ui_nvg_off");
 
     /** Phase audio from Audio Expansion; source paths and processing live in audio/blowout. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_CROWS = uiSound("blowout_crows");
@@ -178,6 +186,8 @@ public class ExampleMod
     /** Failing-vitals heartbeat at critical health, played on the belt channel. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> ZONE_HEARTBEAT = uiSound("zone_heartbeat");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_BEGIN = uiSound("blowout_begin");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_DISTANT = uiSound("blowout_distant");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_SIREN = uiSound("blowout_siren");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_WIND = uiSound("blowout_wind");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_IMPACT = uiSound("blowout_impact");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_OUTRO = uiSound("blowout_outro");
@@ -244,6 +254,12 @@ public class ExampleMod
             musicTrack("ambient_zone_paranoia"),
             musicTrack("ambient_zone_dirty_rain"));
 
+    /** Shelter record player playlist, streaming long tracks in order. */
+    public static final List<RegistryObject<net.minecraft.sounds.SoundEvent>> RADIO_MUSIC = List.of(
+            musicTrack("radio_music_1"),
+            musicTrack("radio_music_2"),
+            musicTrack("radio_music_3"));
+
     public static final RegistryObject<EntityType<LootBackpackEntity>> LOOT_BACKPACK =
             ENTITY_TYPES.register("loot_backpack", () -> EntityType.Builder
                     .<LootBackpackEntity>of(LootBackpackEntity::new, MobCategory.MISC)
@@ -290,12 +306,11 @@ public class ExampleMod
     public static final RegistryObject<MenuType<com.example.examplemod.trade.ProjectYFenceMenu>> FENCE_MENU =
             MENU_TYPES.register("fence", () -> IForgeMenuType.create(com.example.examplemod.trade.ProjectYFenceMenu::new));
 
-    // Creates a creative tab with the id "examplemod:example_tab" for the example item, that is placed after the combat tab
+    // Project Y items and authoring tools.
     public static final RegistryObject<CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
             .withTabsBefore(CreativeModeTabs.COMBAT)
-            .icon(() -> EXAMPLE_ITEM.get().getDefaultInstance())
+            .icon(() -> EnergyDrinkContent.ENERGY_DRINK.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
-                output.accept(EXAMPLE_ITEM.get()); // Add the example item to the tab. For your own tabs, this method is preferred over the event
                 output.accept(ZONE_WAND.get());
                 output.accept(ANOMALY_WAND.get());
                 output.accept(LOOT_BACKPACK_ITEM.get());
@@ -304,18 +319,23 @@ public class ExampleMod
                 output.accept(MedicalContent.SCI_MEDKIT.get());
                 output.accept(MedicalContent.MED_COCKTAIL.get());
                 output.accept(MedicalContent.CAFFEINE_TABLETS.get());
+                output.accept(MedicalContent.ANTIRAD_TABLETS.get());
+                output.accept(MedicalContent.BIO_SORBENT_TABLETS.get());
+                output.accept(MedicalContent.PSI_BLOCKER_TABLETS.get());
                 output.accept(EnergyDrinkContent.ENERGY_DRINK.get());
-                output.accept(SyntheticDrinkContent.SYNTHETIC.get());
-                output.accept(com.example.examplemod.content.food.FieldFoodContent.CANNED_CORN.get());
-                output.accept(com.example.examplemod.content.food.FieldFoodContent.CHOCOLATE.get());
-                output.accept(com.example.examplemod.content.food.FieldFoodContent.PROTEIN_BAR.get());
                 output.accept(LOOT_PDA.get());
+                output.accept(METAL_CASE.get());
                 output.accept(CASH_ROUBLES.get());
                 output.accept(com.example.examplemod.content.ArtefactDetectorContent.OTKLIK.get());
+                output.accept(com.example.examplemod.content.ArtefactDetectorContent.RADAR.get());
+                output.accept(com.example.examplemod.content.NvgContent.MAKESHIFT_NVG.get());
                 output.accept(com.example.examplemod.content.ConstructionTools.SLEDGEHAMMER.get());
                 output.accept(com.example.examplemod.content.ModificationKitContent.KIT.get());
                 TradeLootContent.entries().forEach(entry -> output.accept(entry.item().get()));
-                ArtefactContent.entries().forEach(entry -> output.accept(entry.item().get()));
+                output.accept(com.example.examplemod.content.artefact.ArtefactContainerContent.MAKESHIFT.get());
+                output.accept(com.example.examplemod.content.artefact.ArtefactContainerContent.STALKER.get());
+                output.accept(com.example.examplemod.content.artefact.ArtefactContainerContent.MASTERWORK.get());
+                ArtefactContent.lootEntries().forEach(entry -> output.accept(entry.item().get()));
                 // Harvested mutant parts, sellable to the fence.
                 com.example.examplemod.ai.mutant.MutantContent.KINDS.forEach(kind ->
                         output.accept(com.example.examplemod.ai.mutant.MutantContent.part(kind.type().get())));
@@ -324,6 +344,7 @@ public class ExampleMod
     public ExampleMod(FMLJavaModLoadingContext context)
     {
         IEventBus modEventBus = context.getModEventBus();
+        MinecraftForge.EVENT_BUS.addListener(ExampleMod::onMissingMappings);
 
         // Register the wearable OFT Legacy armor catalog before the shared
         // item and creative-tab registers are attached to the mod bus.
@@ -332,21 +353,25 @@ public class ExampleMod
         com.example.examplemod.ai.events.AnomalousEventContent.register();
         com.example.examplemod.content.ModificationKitContent.register();
         ArtefactContent.register();
+        com.example.examplemod.content.artefact.ArtefactContainerContent.register();
         ArtefactContent.registerTab();
         com.example.examplemod.content.ArtefactDetectorContent.register();
+        com.example.examplemod.content.NvgContent.register();
         com.example.examplemod.content.ConstructionTools.register();
+        com.example.examplemod.content.structures.StorageTankContent.register(modEventBus);
+        com.example.examplemod.content.structures.GranitBulkheadBlock.register(modEventBus);
+        com.example.examplemod.content.structures.GranitVaultDoorBlock.register(modEventBus);
+        com.example.examplemod.content.structures.GranitGoldSafeBlock.register(modEventBus);
         // Register field medicine items on the same shared item register.
         MedicalContent.register();
         com.example.examplemod.content.MutagenContent.register();
         com.example.examplemod.medical.MedicalEffects.register(modEventBus);
         com.example.examplemod.medical.RaidMutagenEffects.register(modEventBus);
         com.example.examplemod.hideout.HideoutContent.register();
-        com.example.examplemod.content.HideoutFoodContent.register();
         EnergyDrinkContent.register();
-        SyntheticDrinkContent.register();
-        com.example.examplemod.content.food.FieldFoodContent.register();
         com.example.examplemod.medical.HideoutMealEffects.register(modEventBus);
         FoodSounds.register();
+        com.example.examplemod.content.structures.VaultSounds.register();
         com.example.examplemod.content.WeaponFlashlightContent.register();
         com.example.examplemod.ai.mutant.MutantContent.register(modEventBus);
         // Human NPC ragdolls come from Ragdollified; Project Y registers only
@@ -369,6 +394,7 @@ public class ExampleMod
         ENTITY_TYPES.register(modEventBus);
         // Register sound events (dosimeter clicks and future device audio).
         SOUND_EVENTS.register(modEventBus);
+        com.example.examplemod.inventory.LootFoleySounds.register(modEventBus);
         // Register texture-backed particle types (anomaly sparks, flames, dust).
         PARTICLE_TYPES.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
@@ -409,6 +435,23 @@ public class ExampleMod
     {
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS)
             event.accept(EXAMPLE_BLOCK_ITEM);
+    }
+
+    private static void onMissingMappings(MissingMappingsEvent event) {
+        // Old worlds may have these entries in their Forge registry snapshots.
+        for (var mapping : event.getMappings(ForgeRegistries.Keys.ITEMS, MODID)) {
+            String path = mapping.getKey().getPath();
+            if (REMOVED_FOODS.contains(path)) {
+                mapping.ignore();
+            } else if (path.equals("artefact_sc2019_25160")) {
+                // Keep already spawned or collected quest artefacts valid.
+                mapping.remap(ForgeRegistries.ITEMS.getValue(
+                        new net.minecraft.resources.ResourceLocation(MODID, "artefact_krov_kamnya")));
+            }
+        }
+        for (var mapping : event.getMappings(ForgeRegistries.Keys.SOUND_EVENTS, MODID)) {
+            if (REMOVED_FOOD_SOUNDS.contains(mapping.getKey().getPath())) mapping.ignore();
+        }
     }
 
     private static RegistryObject<net.minecraft.sounds.SoundEvent> uiSound(String name) {

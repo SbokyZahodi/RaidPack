@@ -2,7 +2,7 @@ import os, sys, json, zlib, gzip, io, struct, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nbtlib import get, get_list, nibget
 
-WORLD = r'C:\Users\sboky\Downloads\saves\STALCRAFT MAP v2'
+WORLD = os.path.expanduser(r'~\Downloads\saves\STALCRAFT MAP v2')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scan_result.json')
 
 CARP_IDS = set(range(2401, 2414))

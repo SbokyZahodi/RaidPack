@@ -8,17 +8,39 @@ import java.util.List;
 final class NotificationTimeline<T> {
     private final List<T> entries = new ArrayList<>();
     private final IdentityHashMap<T, Clock> clocks = new IdentityHashMap<>();
+    private int batchTotal;
 
     void add(T entry, boolean urgent) {
         int index = 0;
         if (!urgent) {
             while (index < entries.size() && clocks.get(entries.get(index)).urgent) index++;
         }
+        batchTotal = entries.isEmpty() ? 1 : batchTotal + 1;
         entries.add(index, entry);
         clocks.put(entry, new Clock(urgent));
     }
 
     List<T> entries() { return List.copyOf(entries); }
+
+    int total() {
+        return entries.isEmpty() ? 0 : batchTotal;
+    }
+
+    int position() {
+        return entries.isEmpty() ? 0 : Math.max(1, batchTotal - entries.size() + 1);
+    }
+
+    boolean dismissFirst() {
+        if (entries.isEmpty()) {
+            return false;
+        }
+        T removed = entries.remove(0);
+        clocks.remove(removed);
+        if (entries.isEmpty()) {
+            batchTotal = 0;
+        }
+        return true;
+    }
 
     int elapsed(T entry) {
         Clock clock = clocks.get(entry);
@@ -41,11 +63,15 @@ final class NotificationTimeline<T> {
             if (expired) clocks.remove(entry);
             return expired;
         });
+        if (entries.isEmpty()) {
+            batchTotal = 0;
+        }
     }
 
     void clear() {
         entries.clear();
         clocks.clear();
+        batchTotal = 0;
     }
 
     private static final class Clock {

@@ -25,14 +25,24 @@ public final class RaidRatingEvents {
                 || !RaidRatingRewards.eligible(player) || !AgropromRaid.isActive(player)
                 || event.getEntity().level() != player.level()) return;
         var victim = event.getEntity();
-        int points;
+        if (AgropromRaid.location(player).equals(com.example.examplemod.world.RaidLocations.SVALKA)
+                && !com.example.examplemod.pda.ContractLoot.insideSvalka(player.serverLevel(), victim.blockPosition())) return;
+        int halfPoints;
         if (victim instanceof MutantEntity) {
-            points = RaidRatingRewards.mutant(MutantContent.kind(victim.getType()).id());
+            halfPoints = 2 * RaidRatingRewards.mutant(MutantContent.kind(victim.getType()).id());
         } else if (victim instanceof AutoGunOperator npc
                 && FactionMembership.of(victim).hostileTo(FactionMembership.of(player))) {
-            points = RaidRatingRewards.npc(NpcNames.rank(npc).name());
+            halfPoints = RaidRatingRewards.npcHalfPoints(NpcNames.rank(npc).name());
         } else return;
-        if (points > 0 && RaidRatingRewards.claim(victim.getPersistentData()))
-            RaidRatingRewards.award(player, points);
+        if (halfPoints > 0 && RaidRatingRewards.claim(victim.getPersistentData())) {
+            RaidRatingRewards.awardHalfPoints(player, halfPoints);
+            if (victim instanceof AutoGunOperator) {
+                com.example.examplemod.pda.ProjectYQuestDirector.onContractKill(player,
+                        FactionMembership.of(victim).id(), victim.blockPosition());
+            } else {
+                com.example.examplemod.pda.ProjectYQuestDirector.onContractMutantKill(player,
+                        MutantContent.kind(victim.getType()).id(), victim.blockPosition());
+            }
+        }
     }
 }

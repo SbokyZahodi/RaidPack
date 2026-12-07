@@ -25,6 +25,12 @@ public final class MutantMoveControl extends MoveControl {
 
     @Override
     public void tick() {
+        if (this.mob instanceof MutantEntity mutant && mutant.isAttacking()) {
+            this.operation = Operation.WAIT;
+            this.mob.setZza(0);
+            this.mob.setXxa(0);
+            return;
+        }
         if (this.operation != Operation.MOVE_TO) {
             if (this.operation == Operation.WAIT && !(this.mob instanceof MutantEntity)) this.mob.setXxa(0);
             super.tick();

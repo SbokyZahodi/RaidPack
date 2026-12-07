@@ -18,17 +18,33 @@ final class GrassPalette {
         tinted = quad.isTinted();
     }
     static void capture(TextureAtlasSprite sprite) {
-        long r = 0, g = 0, b = 0, total = 0;
         int width = sprite.contents().width(), height = sprite.contents().height();
         int step = Math.max(1, Math.max(width, height) / 32);
+        double lumSum = 0;
+        long totalAlpha = 0;
         for (int x = 0; x < width; x += step) for (int y = 0; y < height; y += step) {
             int pixel = sprite.getPixelRGBA(0, x, y), alpha = pixel >>> 24;
-            r += (pixel & 255) * alpha;
-            g += (pixel >> 8 & 255) * alpha;
-            b += (pixel >> 16 & 255) * alpha;
+            if (alpha == 0) continue;
+            int pr = pixel & 255, pg = (pixel >> 8) & 255, pb = (pixel >> 16) & 255;
+            lumSum += (0.2126 * pr + 0.7152 * pg + 0.0722 * pb) * alpha;
+            totalAlpha += alpha;
+        }
+        if (totalAlpha == 0) { textureColor = 0x808080; return; }
+        double meanLum = lumSum / totalAlpha;
+        // Sample the grass-fiber half of the block texture so dark soil crevices do not pull blades into mud.
+        long r = 0, g = 0, b = 0, total = 0;
+        for (int x = 0; x < width; x += step) for (int y = 0; y < height; y += step) {
+            int pixel = sprite.getPixelRGBA(0, x, y), alpha = pixel >>> 24;
+            if (alpha == 0) continue;
+            int pr = pixel & 255, pg = (pixel >> 8) & 255, pb = (pixel >> 16) & 255;
+            if (0.2126 * pr + 0.7152 * pg + 0.0722 * pb + 1e-4 < meanLum) continue;
+            r += pr * alpha;
+            g += pg * alpha;
+            b += pb * alpha;
             total += alpha;
         }
-        textureColor = total == 0 ? 0x808080 : (int) (r / total) << 16 | (int) (g / total) << 8 | (int) (b / total);
+        if (total == 0) { textureColor = 0x808080; return; }
+        textureColor = (int) (r / total) << 16 | (int) (g / total) << 8 | (int) (b / total);
     }
     static int ground(int biome) {
         if (textureColor == null) {

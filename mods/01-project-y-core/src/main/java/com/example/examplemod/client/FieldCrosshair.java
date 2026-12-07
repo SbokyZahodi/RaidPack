@@ -31,6 +31,26 @@ public final class FieldCrosshair {
         }
     }
 
+    /** Offset in framebuffer pixels, independent of GUI scale and frame rate. */
+    public record Offset(float x, float y) {
+    }
+
+    /**
+     * Projects the rendered barrel direction without damping or limiting its
+     * distance from the screen centre. Off-screen coordinates stay off-screen.
+     * Returns null for invalid or rear-facing directions, which must be hidden
+     * rather than reflected onto the screen or reset to the centre.
+     */
+    public static Offset offset(float clipX, float clipY, float clipW, int width, int height) {
+        if (width <= 0 || height <= 0 || !Float.isFinite(clipW) || clipW <= 0
+                || !Float.isFinite(clipX) || !Float.isFinite(clipY)) {
+            return null;
+        }
+        float x = (float) (clipX / (double) clipW * width * 0.5);
+        float y = (float) (-clipY / (double) clipW * height * 0.5);
+        return Float.isFinite(x) && Float.isFinite(y) ? new Offset(x, y) : null;
+    }
+
     public static Geometry geometry(int framebufferWidth) {
         float scale = framebufferWidth / (float) REFERENCE_WIDTH;
         int thickness = Math.max(REFERENCE_THICKNESS, Math.round(REFERENCE_THICKNESS * scale));

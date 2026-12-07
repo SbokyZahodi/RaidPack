@@ -8,6 +8,7 @@ in vec2 flowCoord;
 out vec4 fragColor;
 
 float hash(vec2 p) {
+    p = mod(p, 64.0);
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
@@ -27,18 +28,23 @@ float fbm(vec2 p) {
 void main() {
     vec2 p = (flowCoord - 0.5) * 2.4;
     float r = length(p);
-    float shape = 0.78 + (fbm(p * 3.4) - 0.5) * 0.35;
-    float edge = 1.0 - smoothstep(shape - 0.20, shape + 0.08, r);
-    float ash = fbm(p * 10.0);
-    float cracks = abs(fbm(p * 18.0 + 2.7) - 0.5);
-    float ember = 1.0 - smoothstep(0.025, 0.10, cracks);
-    float breath = 0.72 + 0.28 * sin(FlowTime * 2.7 + ash * 11.0);
-    float heat = clamp((vertexColor.r - 0.26) * 2.2, 0.10, 1.0);
-    ember *= (1.0 - smoothstep(0.15, 0.86, r)) * heat * breath;
-    // Charred ground remains dark; only narrow fissures and individual coals glow.
-    vec3 soot = mix(vec3(0.020, 0.012, 0.009), vec3(0.090, 0.037, 0.016), ash);
-    vec3 color = soot + ember * mix(vec3(0.55, 0.075, 0.01),
-                                     vec3(1.0, 0.43, 0.07), heat);
-    float opacity = edge * (0.38 + ember * 0.5) * vertexColor.a;
-    fragColor = vec4(color * NightBrightness, opacity) * ColorModulator;
+    float shape = 0.80 + (fbm(p * 3.4) - 0.5) * 0.38;
+    float edge = 1.0 - smoothstep(shape - 0.22, shape + 0.08, r);
+    if (edge < 0.01) {
+        discard;
+    }
+    float ash = fbm(p * 9.0);
+    float cracks1 = abs(fbm(p * 14.0 + vec2(2.7, -1.3)) - 0.5);
+    float cracks2 = abs(fbm(p * 24.0 - vec2(4.1, 3.3)) - 0.5);
+    float ember = max(1.0 - smoothstep(0.018, 0.075, cracks1),
+                      (1.0 - smoothstep(0.012, 0.055, cracks2)) * 0.72);
+    float breath = 0.68 + 0.32 * sin(FlowTime * 2.4 + ash * 10.0);
+    float heat = clamp((vertexColor.r - 0.26) * 2.2, 0.12, 1.0);
+    ember *= (1.0 - smoothstep(0.18, 0.88, r)) * heat * breath;
+
+    vec3 soot = mix(vec3(0.024, 0.015, 0.012), vec3(0.095, 0.042, 0.022), ash) * NightBrightness;
+    vec3 glow = ember * mix(vec3(0.75, 0.14, 0.02), vec3(1.0, 0.52, 0.10), heat) * max(NightBrightness, 0.88);
+    vec3 color = soot + glow;
+    float opacity = edge * (0.42 + ember * 0.52) * vertexColor.a;
+    fragColor = vec4(color, opacity) * ColorModulator;
 }

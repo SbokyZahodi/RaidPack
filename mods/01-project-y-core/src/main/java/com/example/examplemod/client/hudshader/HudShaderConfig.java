@@ -14,6 +14,8 @@ public final class HudShaderConfig {
     public static final ForgeConfigSpec.DoubleValue THERMAL_STRENGTH;
     public static final ForgeConfigSpec.BooleanValue RADIATION_ENABLED;
     public static final ForgeConfigSpec.DoubleValue RADIATION_STRENGTH;
+    public static final ForgeConfigSpec.BooleanValue NVG_ENABLED;
+    public static final ForgeConfigSpec.DoubleValue NVG_BLUR_SCALE;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -39,6 +41,12 @@ public final class HudShaderConfig {
         RADIATION_ENABLED = builder.comment("Small, brief white flecks from radiation; no colored vignette.")
                 .define("enabled", true);
         RADIATION_STRENGTH = builder.defineInRange("strength", 1.0D, 0.0D, 1.5D);
+        builder.pop();
+        builder.push("nvg");
+        NVG_ENABLED = builder.comment("Enable the optical HUD shader when night vision goggles are switched on.")
+                .define("enabled", true);
+        NVG_BLUR_SCALE = builder.comment("Softness multiplier for NVG lens blur.")
+                .defineInRange("blur_scale", 1.0D, 0.0D, 2.0D);
         builder.pop();
         SPEC = builder.build();
     }

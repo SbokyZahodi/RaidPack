@@ -72,7 +72,7 @@ public final class LootSearchSessionTest {
         DecorCrateStorage storage = new DecorCrateStorage();
         BlockPos pos = new BlockPos(1, 2, 3);
         require(!storage.isSearched(pos, player) && !storage.hasHistory(pos), "untouched crate");
-        storage.getOrCreate(pos);
+        storage.getOrCreate(pos, DecorCrateStorage.CRATE_SLOTS);
         storage.markOpened(pos);
         require(storage.hasHistory(pos), "interrupted empty crate must not regenerate loot");
         require(!storage.isSearched(pos, player), "opening a crate does not finish its search");

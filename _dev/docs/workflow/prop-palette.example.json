@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "status": "example_only",
+  "site_id": "example-repair-room",
+  "character": "Учебный пример: ремонтная комната с выдачей запчастей; не описание существующего мира.",
+  "compare_sites": ["cordon-checkpoint"],
+  "history_gaps": "Показан только один документированный участок; соседи не обследованы.",
+  "selections": [
+    {
+      "area": "Ремонт",
+      "role": "Рабочее хранение инструмента",
+      "id": "wu_zi_xiang_3",
+      "count": 1,
+      "alternatives": ["sfz_gongjuxiang", "sfz_daxinggongjuxiang"],
+      "reason": "Нужны выдвижные ящики у места работы; переносной кейс и тяжёлая складская тара выполняют другую роль.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "Выдача",
+      "role": "Закрытый запас деталей",
+      "id": "sfz_peijianxiang",
+      "count": 2,
+      "alternatives": ["sfz_duidiepeijianxiang", "wu_zi_xiang_5"],
+      "reason": "Небольшой запас выдаётся по одному кейсу; готовый штабель здесь избыточен.",
+      "repeat_reason": "Два одинаковых кейса одной партии деталей."
+    }
+  ]
+}

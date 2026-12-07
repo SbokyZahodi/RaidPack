@@ -1,6 +1,7 @@
 package com.example.examplemod.hideout;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.hideout.compat.ZcraftHideoutCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -18,8 +19,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Legacy save compatibility only. New installations use complete ZCraft models, not these blocks. */
+/** Shelter-specific equipment and retained registrations for older saves. */
 public final class HideoutContent {
+    public static final String WORKSHOP_BLOCK = "hideout_workshop";
+    public static final RegistryObject<Block> WORKSHOP = ExampleMod.BLOCKS.register(WORKSHOP_BLOCK, () ->
+            ZcraftHideoutCompat.available()
+                    ? ZcraftHideoutCompat.workshopBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                            .strength(-1, 3_600_000).noOcclusion().noLootTable())
+                    : new ObjectBlock("workshop"));
     public static final RegistryObject<Block> BOARD = object("hideout_board", "board");
     public static final RegistryObject<Block> KITCHEN = object("hideout_kitchen", "kitchen");
     public static final RegistryObject<Block> LAPTOP = object("hideout_laptop", "laptop");

@@ -56,6 +56,16 @@ final class GrassBuildTest {
         require(empty.advance(new GrassWorkBudget(100, 0, time::get), (site, seed, x, y, z, slot, segments, normal) -> {
             throw new AssertionError("Empty tile emitted a root");
         }) && empty.slots() == 0, "Empty tile did not complete");
+        int sparseCount = 0, denseCount = 0, dryCount = 0;
+        for (int gx = -64; gx < 64; gx += 2) for (int gz = -64; gz < 64; gz += 2) {
+            float coverVal = GrassPatch.cover(gx + 0.5f, gz + 0.5f);
+            float dryVal = GrassPatch.dryness(gx + 0.5f, gz + 0.5f);
+            if (coverVal < 0.35f) sparseCount++;
+            if (coverVal > 0.60f) denseCount++;
+            if (dryVal > 0.50f) dryCount++;
+        }
+        require(sparseCount > 100 && denseCount > 100 && dryCount > 100,
+                "Patch field must produce both sparse openings, dense tufts and dry islands");
         System.out.println("Grass build passed: deadlines and 27 sliced/reference comparisons, 65 sites including stone occlusion/slopes/unsupported tall grass; no game or GL context.");
     }
 
@@ -69,6 +79,7 @@ final class GrassBuildTest {
             for (int blade = 0; blade < count; blade++) {
                 long leafSeed = seed + blade * 104729L;
                 float x = GrassGeometry.random(leafSeed, 7), z = GrassGeometry.random(leafSeed, 8);
+                if (!GrassPatch.keep(site.x() + x, site.z() + z, leafSeed, site.kind())) continue;
                 GrassSurface.Triangle support = site.surface().grassTriangle(x, z);
                 if (support == null) continue;
                 result.add(new Root(leafSeed, site.x() + 8 + x, site.y() - 64 + support.height(x, z) - 0.012f,

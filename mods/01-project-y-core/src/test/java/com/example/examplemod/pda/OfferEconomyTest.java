@@ -10,30 +10,33 @@ public final class OfferEconomyTest {
     }
 
     public static void main(String[] args) {
-        expect(10_000, OfferEconomy.refreshPriceFor(0), "firstRefresh");
-        expect(20_000, OfferEconomy.refreshPriceFor(1), "secondRefresh");
-        expect(30_000, OfferEconomy.refreshPriceFor(2), "thirdRefresh");
-        expect(30_000, OfferEconomy.refreshPriceFor(3), "refreshCap");
-        expect(30_000, OfferEconomy.refreshPriceFor(Integer.MAX_VALUE), "refreshCapNoOverflow");
-        expect(10_000, OfferEconomy.refreshPriceFor(-1), "refreshNegativeCount");
-        expect(10_000, OfferEconomy.refreshPriceFor(Integer.MIN_VALUE), "refreshMinCount");
+        expect(20_000, OfferEconomy.refreshPriceFor(0), "firstRefresh");
+        expect(40_000, OfferEconomy.refreshPriceFor(1), "secondRefresh");
+        expect(60_000, OfferEconomy.refreshPriceFor(2), "thirdRefresh");
+        expect(80_000, OfferEconomy.refreshPriceFor(3), "fourthRefresh");
+        expect(Integer.MAX_VALUE, OfferEconomy.refreshPriceFor(Integer.MAX_VALUE), "refreshNoOverflow");
+        expect(20_000, OfferEconomy.refreshPriceFor(-1), "refreshNegativeCount");
+        expect(20_000, OfferEconomy.refreshPriceFor(Integer.MIN_VALUE), "refreshMinCount");
 
-        // Payouts change only at rank boundaries; negative/over-cap inputs clamp.
-        int[] thresholds = {0, 1_000, 2_000, 4_000, 6_000};
-        int[] money = {6_000, 7_500, 9_000, 10_500, 12_000};
-        for (int index = 0; index < thresholds.length; index++) {
-            expect(money[index], OfferEconomy.moneyFor(6_000, thresholds[index]), "rankStart" + index);
-            if (index > 0) {
-                expect(money[index - 1], OfferEconomy.moneyFor(6_000, thresholds[index] - 1),
-                        "beforeRank" + index);
-            }
-        }
-        expect(12_000, OfferEconomy.moneyFor(6_000, 10_000), "ratingCap");
-        expect(12_000, OfferEconomy.moneyFor(6_000, Integer.MAX_VALUE), "ratingClampHigh");
-        expect(6_000, OfferEconomy.moneyFor(6_000, Integer.MIN_VALUE), "ratingClampLow");
-        expect(0, OfferEconomy.moneyFor(-1, 6_000), "negativeMoney");
-        expect(Integer.MAX_VALUE, OfferEconomy.moneyFor(Integer.MAX_VALUE, 6_000), "moneyNoOverflow");
-        expect(626, OfferEconomy.moneyFor(501, 1_000), "roundToRouble");
+        // Payouts are flat: rank gates gear, never money.
+        expect(6_000, OfferEconomy.moneyFor(6_000), "flatMoney");
+        expect(0, OfferEconomy.moneyFor(-1), "negativeMoney");
+        expect(Integer.MAX_VALUE, OfferEconomy.moneyFor(Integer.MAX_VALUE), "moneyNoOverflow");
+        expect(501, OfferEconomy.moneyFor(501), "noHiddenRounding");
+
+        // Refusing an accepted contract returns half of the payout.
+        expect(3_000, OfferEconomy.refusalCompensation(6_000), "refusalHalf");
+        expect(3_000, OfferEconomy.refusalCompensation(6_001), "refusalFloor");
+        expect(0, OfferEconomy.refusalCompensation(0), "refusalZero");
+        expect(0, OfferEconomy.refusalCompensation(-5_000), "refusalNegative");
+        expect(1_073_741_823, OfferEconomy.refusalCompensation(Integer.MAX_VALUE),
+                "refusalNoOverflow");
+        ContractCancellation.Terms normal = ContractCancellation.terms(6_000, 80);
+        expect(3_000, normal.compensation(), "refusalCompensation");
+        expect(80, normal.reputationPenalty(), "refusalKeepsPromisedReputation");
+        ContractCancellation.Terms larger = ContractCancellation.terms(12_000, 60);
+        expect(6_000, larger.compensation(), "refusalUsesPayout");
+        expect(60, larger.reputationPenalty(), "refusalReputationStaysPromised");
 
         // Base amounts.
         expect(5_000, OfferEconomy.moneyBaseFor(0.0F), "moneyMin");
@@ -60,13 +63,32 @@ public final class OfferEconomyTest {
         expect(5, OfferEconomy.itemCountFor(0.99F), "items5");
         expect(5, OfferEconomy.itemCountFor(0.999F), "items5Edge");
 
-        // Slot distribution boundaries.
-        expect(0, OfferEconomy.slotsFor(0.0F), "slotsEmpty");
-        expect(0, OfferEconomy.slotsFor(0.149F), "slotsEmptyEdge");
-        expect(1, OfferEconomy.slotsFor(0.15F), "slotsOne");
-        expect(1, OfferEconomy.slotsFor(0.749F), "slotsOneEdge");
-        expect(2, OfferEconomy.slotsFor(0.75F), "slotsTwo");
-        expect(2, OfferEconomy.slotsFor(0.999F), "slotsTwoEdge");
+        // The shared board limit counts accepted contracts, so every roll only
+        // fills the remaining slots. Ten open contracts spread 3/3/2/2 across
+        // four channels; the shuffled remainder must not always favour the first.
+        expect(10, OfferEconomy.MAX_OPEN_CONTRACTS, "openContractLimit");
+        java.util.Random slotRandom = new java.util.Random(7);
+        int[] full = OfferEconomy.slotsFor(OfferEconomy.MAX_OPEN_CONTRACTS, 4, slotRandom);
+        expect(10, sum(full), "fullBoardFillsTenContracts");
+        for (int slots : full) {
+            if (slots != 2 && slots != 3) {
+                throw new AssertionError("ten contracts must spread as 3/3/2/2, got " + slots);
+            }
+        }
+        checks++;
+        expect(0, sum(OfferEconomy.slotsFor(0, 4, slotRandom)), "emptyCapacity");
+        expect(3, sum(OfferEconomy.slotsFor(3, 4, slotRandom)), "partialCapacity");
+        expect(1, max(OfferEconomy.slotsFor(3, 4, slotRandom)), "partialCapacitySpreads");
+        expect(0, sum(OfferEconomy.slotsFor(-5, 4, slotRandom)), "negativeCapacity");
+        expect(0, OfferEconomy.slotsFor(5, 0, slotRandom).length, "noContacts");
+        boolean firstChannelVaries = false;
+        for (int seed = 0; seed < 32; seed++) {
+            if (OfferEconomy.slotsFor(10, 4, new java.util.Random(seed))[0] == 3) {
+                firstChannelVaries = true;
+                break;
+            }
+        }
+        expect(true, firstChannelVaries, "shuffledRemainder");
 
         // Levels now belong to the destination instead of a random distribution.
         expect(1, ProjectYPdaCatalog.QUEST_LOCATION.level(), "agropromLevel");
@@ -97,11 +119,27 @@ public final class OfferEconomyTest {
         checks++;
 
         expect(30L * 60L * 1000L, OfferEconomy.ROTATION_MILLIS, "rotation");
-        if (OfferEconomy.MIN_RATING_REWARD != 20 || OfferEconomy.MAX_RATING_REWARD != 50) {
-            throw new AssertionError("rating reward range must be 20..50");
+        if (OfferEconomy.MIN_RATING_REWARD != 60 || OfferEconomy.MAX_RATING_REWARD != 80) {
+            throw new AssertionError("rating reward range must be 60..80");
         }
         checks++;
         System.out.println("Offer economy: " + checks + " checks passed.");
+    }
+
+    private static int sum(int[] values) {
+        int total = 0;
+        for (int value : values) {
+            total += value;
+        }
+        return total;
+    }
+
+    private static int max(int[] values) {
+        int maximum = 0;
+        for (int value : values) {
+            maximum = Math.max(maximum, value);
+        }
+        return maximum;
     }
 
     private static void expect(long expected, long actual, String name) {

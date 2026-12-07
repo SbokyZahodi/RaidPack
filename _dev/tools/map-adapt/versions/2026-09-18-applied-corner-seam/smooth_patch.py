@@ -15,8 +15,8 @@ from nbtlib import get, get_list, set_value
 
 X, Z, SIZE = -4966, 2790, 12
 CORNERS = ((0,0),(0,1),(1,1),(1,0))
-WORLD = Path(r'C:\Users\sboky\AppData\Roaming\PrismLauncher\instances\Project Y - TaCZ\minecraft\saves\STALCRAFT Zone')
-BACKUPS = Path(r'C:\Users\sboky\Documents\Project Y Backups')
+WORLD = Path.home()/'AppData/Roaming/PrismLauncher/instances/Project Y - TaCZ/minecraft/saves/STALCRAFT Zone'
+BACKUPS = Path.home()/'Documents/Project Y Backups'
 BASE = BACKUPS/'STALCRAFT Zone-20260916-143659'
 REPORT = BACKUPS/'STALCRAFT Zone-20260916-174039-before-shared-surface-report.json'
 PREVIOUS = BACKUPS/'STALCRAFT Zone-20260916-175413-before-collapsible-patch-report.json'

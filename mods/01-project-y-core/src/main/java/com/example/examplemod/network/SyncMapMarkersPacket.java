@@ -22,14 +22,29 @@ public record SyncMapMarkersPacket(String source, String dimension, List<Marker>
     private static final int MAX_ID_CHARS = 64;
     private static final int MAX_KIND_CHARS = 32;
     private static final int MAX_LABEL_CHARS = 120;
+    private static final int MAX_RADIO_CHARS = 512;
     private static final int MAX_DIMENSION_CHARS = 128;
 
-    public record Marker(String id, String kind, String label, int x, int y, int z, int radius) {
+    public record Marker(String id, String kind, String label, int x, int y, int z, int radius,
+                         String speaker, String radioText) {
+        public Marker(String id, String kind, String label, int x, int y, int z, int radius) {
+            this(id, kind, label, x, y, z, radius, "", "");
+        }
+
         public Marker {
             id = id == null ? "" : id;
             kind = kind == null ? "" : kind;
             label = label == null ? "" : label;
             radius = Math.max(0, Math.min(256, radius));
+            speaker = bounded(speaker, MAX_LABEL_CHARS);
+            radioText = bounded(radioText, MAX_RADIO_CHARS);
+        }
+
+        private static String bounded(String value, int limit) {
+            if (value == null) return "";
+            if (value.length() <= limit) return value;
+            int end = Character.isHighSurrogate(value.charAt(limit - 1)) ? limit - 1 : limit;
+            return value.substring(0, end);
         }
     }
 
@@ -53,6 +68,8 @@ public record SyncMapMarkersPacket(String source, String dimension, List<Marker>
             buffer.writeInt(marker.y());
             buffer.writeInt(marker.z());
             buffer.writeVarInt(marker.radius());
+            buffer.writeUtf(marker.speaker(), MAX_LABEL_CHARS);
+            buffer.writeUtf(marker.radioText(), MAX_RADIO_CHARS);
         }
     }
 
@@ -64,7 +81,8 @@ public record SyncMapMarkersPacket(String source, String dimension, List<Marker>
         for (int index = 0; index < count; index++) {
             markers.add(new Marker(buffer.readUtf(MAX_ID_CHARS), buffer.readUtf(MAX_KIND_CHARS),
                     buffer.readUtf(MAX_LABEL_CHARS), buffer.readInt(), buffer.readInt(),
-                    buffer.readInt(), Math.max(0, Math.min(256, buffer.readVarInt()))));
+                    buffer.readInt(), buffer.readVarInt(), buffer.readUtf(MAX_LABEL_CHARS),
+                    buffer.readUtf(MAX_RADIO_CHARS)));
         }
         return new SyncMapMarkersPacket(source, dimension, markers);
     }

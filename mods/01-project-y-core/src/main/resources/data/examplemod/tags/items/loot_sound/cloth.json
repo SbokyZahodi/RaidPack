@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "examplemod:sewing_kit",
+      "required": false
+    },
+    {
+      "id": "examplemod:bandage",
+      "required": false
+    },
+    {
+      "id": "examplemod:tourniquet",
+      "required": false
+    },
+    {
+      "id": "minecraft:leather",
+      "required": false
+    }
+  ]
+}

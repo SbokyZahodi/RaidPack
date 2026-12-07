@@ -46,7 +46,7 @@ FramedBlocks 9.4.3 используется для скосов шин, капо
 
 Резервная копия, журнал точных замен и отчёт с контрольными суммами:
 
-`C:\Users\sboky\Documents\Project Y Backups\smooth-20261015-183035-before-tractor-rebuild`
+`%USERPROFILE%\Documents\Project Y Backups\smooth-20261015-183035-before-tractor-rebuild`
 
 Там находятся `region/r.-10.4.mca`, `block-journal.json.gz`, `report.json`.
 Эта копия намеренно сохраняется для отката. Восстановление целого региона

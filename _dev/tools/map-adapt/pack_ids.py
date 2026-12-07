@@ -1,6 +1,6 @@
 import os, json, re, sys
 
-CFG_DIR = r'C:\Users\sboky\AppData\Local\Temp\opencode\map_adapt\stalker_cfg'
+CFG_DIR = os.path.expanduser(r'~\AppData\Local\Temp\opencode\map_adapt\stalker_cfg')
 
 id_map = {}   # int id -> dict(name, collided)
 for fn in os.listdir(CFG_DIR):

@@ -1,96 +1,125 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.ExampleMod;
+import com.mojang.math.Axis;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Compact tactical glass cards in the shared field HUD coordinates.
- *
- * <p>Every kind reuses the received-item card anatomy: a frameless icon on the left,
- * an ivory title, an optional amber value on the right and a muted context line
- * under the title. A kind only changes the slot symbol and which text slots it
- * fills, so the stack reads as one instrument instead of six card styles.</p>
+ * Tilted translucent visor phosphor projection backed by bloom-baked RGBA textures,
+ * showing one active notification at a time with a queue counter and quick Alt skip.
  */
 final class NotificationHud {
-    static final int WIDTH = 230;
-    private static final int MESSAGE_WIDTH = 260;
-    private static final int MAX_VISIBLE = 3;
-    private static final int STACK_GAP = 6;
+    static final int WIDTH = 236;
+    private static final int MESSAGE_WIDTH = 248;
+    private static final int MIN_WIDTH = 132;
     private static final int PAGE_ROWS = 12;
-    private static final int BOTTOM_GAP = 10;
-    /** Received-item slot geometry; every kind aligns to the same box. */
-    private static final int SLOT = 28;
-    private static final int SLOT_INSET = 10;
-    private static final int SLOT_GLYPH = 18;
-    private static final int TEXT_LEFT = SLOT_INSET + SLOT + 10;
-    private static final int RIGHT_PAD = 12;
-    private static final int MIN_HEIGHT = 36;
-    private static final int VERTICAL_PAD = 8;
-    private static final int ROW_HEIGHT = 11;
-    private static final int CONTEXT_GAP = 3;
-    private static final float TITLE_SCALE = 0.95F;
-    private static final float CONTEXT_SCALE = 0.85F;
-    private static final float VALUE_SCALE = 0.85F;
+    private static final int HUD_LEFT = FieldHudLayout.MARGIN + 8;
+    private static final float VISOR_TILT_DEGREES = -3.8F;
+
+    private static final int PAD_LEFT = 30;
+    private static final int RIGHT_PAD = 14;
+    private static final int INLINE_ICON = 19;
+    private static final int ICON_GAP = 7;
+    private static final int ITEM_SLOT = 26;
+    private static final int ITEM_TEXT_LEFT = PAD_LEFT + ITEM_SLOT + 8;
+    private static final int TOP_PAD = 12;
+    private static final int BOTTOM_PAD = 12;
+    private static final int MIN_HEIGHT = 54;
+    private static final int ROW_HEIGHT = 13;
+    private static final int CONTEXT_GAP = 5;
+
     private static final int VALUE_GLYPH = 9;
     private static final String CONTEXT_SEPARATOR = " • ";
     private static final String MONEY_TOKEN_KEY = "pda.examplemod.notification.money_token";
-    private static final int AMBER = GlassTheme.ACCENT;
-    private static final int BODY = 0x88080B0D;
-    private static final int STASH = 0xFFB39ADD;
-    private static final int TEXT = GlassTheme.TEXT;
-    private static final int MUTED = GlassTheme.MUTED;
-    /** Text layouts are identical every frame; only width can change. */
-    private static final java.util.IdentityHashMap<TaskNotificationClient.Notification, CachedCard> LAYOUTS =
-            new java.util.IdentityHashMap<>();
+    private static final String SKIP_HINT = "Alt";
+
+    private static final ResourceLocation TEX_HAZE =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/notifications/visor_haze.png");
+    private static final ResourceLocation TEX_CORNERS =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/notifications/visor_corners.png");
+    private static final ResourceLocation TEX_ARC_TRACK =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/notifications/visor_arc_track.png");
+    private static final ResourceLocation TEX_ARC_LIT =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/notifications/visor_arc_lit.png");
+    private static final ResourceLocation TEX_WAVE =
+            new ResourceLocation(ExampleMod.MODID, "textures/gui/notifications/visor_wave.png");
+
+    private static final int PDA_CARD_BG = 0xFF111815;
+    private static final int PDA_CARD_BORDER = 0xFF29322D;
+    private static final int PDA_CARD_WARNING_BORDER = 0x88C96B5D;
+
+    private static final int ACCENT_AMBER = 0xFFFFB547;
+    private static final int ACCENT_RADIO = 0xFFFFC15E;
+    private static final int ACCENT_SAND = 0xFFD6BD8C;
+    private static final int ACCENT_WARNING = 0xFFE37E6C;
+    private static final int ACCENT_STASH = 0xFFB89FE3;
+
+    private static final int TEXT_BRIGHT = 0xFFF5F1E6;
+    private static final int TEXT_MUTED = 0xFFB8BCB7;
+    private static final int TEXT_META = 0xFFD2D5CE;
+
+    /** Text layouts are identical every frame; only width or reserved header space can change. */
+    private static final IdentityHashMap<TaskNotificationClient.Notification, CachedCard> LAYOUTS =
+            new IdentityHashMap<>();
 
     private NotificationHud() {
     }
 
     static void draw(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
-                      int screenWidth, int stackAnchorTop, float partialTick) {
+                     int screenWidth, int stackAnchorTop, float partialTick) {
         List<TaskNotificationClient.Notification> notifications = TaskNotificationClient.notifications();
-        if (notifications.isEmpty()) return;
-        int bottom = stackAnchorTop - BOTTOM_GAP;
-        int visible = Math.min(MAX_VISIBLE, notifications.size());
-        for (int index = 0; index < visible; index++) {
-            var notification = notifications.get(index);
-            boolean message = notification.kind() == TaskNotificationClient.Kind.RADIO
-                    || notification.kind() == TaskNotificationClient.Kind.MESSAGE;
-            int maxWidth = Math.min(message ? MESSAGE_WIDTH : WIDTH, screenWidth - 2 * FieldHudLayout.MARGIN);
-            if (maxWidth < 120 || bottom - MIN_HEIGHT < FieldHudLayout.MARGIN) break;
-            int width = contentWidth(font, notification, maxWidth);
-            Card full = cachedLayout(font, notification, width);
-            // Leave space for other cards even when this message needs pages.
-            int reserve = (visible - index - 1) * (MIN_HEIGHT + STACK_GAP);
-            int rows = Math.max(1, Math.min(PAGE_ROWS,
-                    (bottom - FieldHudLayout.MARGIN - reserve - 2 * VERTICAL_PAD - CONTEXT_GAP) / ROW_HEIGHT));
-            int pages = Math.max(1, (full.titles().size() + full.contexts().size() + rows - 1) / rows);
-            int pageTicks = pageTicks(notification, pages);
-            int elapsed = TaskNotificationClient.visibleTicks(notification);
-            int page = Math.min(pages - 1, elapsed / pageTicks);
-            Card layout = page(full, page * rows, rows);
-            int duration = TaskNotificationClient.isMutantPart(notification)
-                    ? TaskNotificationClient.MUTANT_PART_TICKS : pages * pageTicks;
-            TaskNotificationClient.showing(notification, duration);
-            drawCard(graphics, ui, font, notification, layout,
-                    Math.min(duration - elapsed, pageTicks - elapsed % pageTicks) - partialTick, width, bottom);
-            if (pages > 1) {
-                text(graphics, font, (page + 1) + " / " + pages, FieldHudLayout.MARGIN + width - 30,
-                        bottom - 7, MUTED, 0.6F);
-            }
-            bottom -= layout.height() + STACK_GAP;
+        if (notifications.isEmpty()) {
+            return;
         }
+        var notification = notifications.get(0);
+        int bottomGap = stackAnchorTop >= 460 ? 28 : 16;
+        int bottom = stackAnchorTop - bottomGap;
+        boolean message = notification.kind() == TaskNotificationClient.Kind.RADIO
+                || notification.kind() == TaskNotificationClient.Kind.MESSAGE;
+        int maxWidth = Math.min(message ? MESSAGE_WIDTH : WIDTH, screenWidth - HUD_LEFT - FieldHudLayout.MARGIN - 6);
+        if (maxWidth < MIN_WIDTH || bottom - MIN_HEIGHT < FieldHudLayout.MARGIN) {
+            return;
+        }
+
+        int batchTotal = TaskNotificationClient.batchTotal();
+        int batchPos = TaskNotificationClient.batchPosition();
+        String queueLabel = batchTotal > 1 ? batchPos + "/" + batchTotal : "";
+
+        int width = contentWidth(font, notification, maxWidth, queueLabel);
+        Card full = cachedLayout(font, notification, width, queueLabel);
+        int rows = Math.max(1, Math.min(PAGE_ROWS,
+                (bottom - FieldHudLayout.MARGIN - TOP_PAD - BOTTOM_PAD - CONTEXT_GAP) / ROW_HEIGHT));
+        int pages = Math.max(1, (full.titles().size() + full.contexts().size() + rows - 1) / rows);
+        int pageTicks = pageTicks(notification, pages);
+        int elapsed = TaskNotificationClient.visibleTicks(notification);
+        int page = Math.min(pages - 1, elapsed / pageTicks);
+        Card layout = page(full, page * rows, rows);
+        int duration = pages * pageTicks;
+        TaskNotificationClient.showing(notification, duration);
+        float remaining = Math.min(duration - elapsed, pageTicks - elapsed % pageTicks) - partialTick;
+        float appearTicks = (elapsed % pageTicks) + partialTick;
+        float pageFraction = clamp((pageTicks - (elapsed % pageTicks) - partialTick) / Math.max(1.0F, pageTicks));
+        String metaLabel = combineMeta(queueLabel, pages > 1 ? (page + 1) + "/" + pages : "");
+
+        drawHudVisor(graphics, ui, font, notification, layout, remaining, appearTicks, pageFraction,
+                metaLabel, HUD_LEFT, width, bottom);
+    }
+
+    private static String combineMeta(String queueLabel, String pageLabel) {
+        if (queueLabel.isEmpty()) return pageLabel;
+        if (pageLabel.isEmpty()) return queueLabel;
+        return queueLabel + " · " + pageLabel;
     }
 
     private static int pageTicks(TaskNotificationClient.Notification notification, int pages) {
-        if (TaskNotificationClient.isMutantPart(notification)) {
-            return Math.max(1, TaskNotificationClient.MUTANT_PART_TICKS / pages);
-        }
         int characters = notification.title().getString().length() + notification.rewardLabel().getString().length();
         return Math.max(TaskNotificationClient.DISPLAY_TICKS, 60 + characters * 2 / pages);
     }
@@ -101,86 +130,252 @@ final class NotificationHud {
         int contextStart = Math.max(0, start - full.titles().size());
         int contextEnd = Math.min(full.contexts().size(), Math.max(0, start + rows - full.titles().size()));
         return card(full.titles().subList(titleStart, titleEnd),
-                full.contexts().subList(contextStart, contextEnd), full.value(), full.valueIcon());
+                full.contexts().subList(contextStart, contextEnd),
+                full.value(), full.valueIcon(), full.itemCard(), full.radioBody());
     }
 
     static int cardHeight(Font font, TaskNotificationClient.Notification notification, int width) {
-        return cachedLayout(font, notification, width).height();
+        return cachedLayout(font, notification, width, "").height();
     }
 
-    /** Shared with the PDA: the same geometry, wrapping, icons and colors, without a timer. */
+    /** PDA archive card: clean flat dark card using the same icons and hierarchy. */
     static void drawHistoryCard(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
                                 TaskNotificationClient.Notification notification, int left, int top, int width) {
-        Card layout = cachedLayout(font, notification, width);
+        Card layout = cachedLayout(font, notification, width, "");
+        int right = left + width;
+        int bottom = top + layout.height();
+        boolean warning = isWarning(notification.kind());
+        int accent = accentColor(notification.kind());
+
+        GlassTheme.fillRoundRect(ui, left, top, right, bottom, PDA_CARD_BG, 4.5F);
+        ui.setColor(warning ? PDA_CARD_WARNING_BORDER : PDA_CARD_BORDER);
+        ui.setStrokeWidth(0.9F);
+        ui.strokeRoundRect(left + 0.5F, top + 0.5F, right - 0.5F, bottom - 0.5F, 4.5F);
+        ui.setStrokeWidth(1.0F);
+
+        ui.setColor(GlassTheme.withAlpha(accent, 0.85F));
+        ui.fillRoundRect(left + 6, top + 7, left + 8.5F, bottom - 7, 1.2F);
+
+        drawCardContent(graphics, ui, font, notification, layout, left, top, right, 1.0F, "", false);
+    }
+
+    private static void drawHudVisor(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
+                                     TaskNotificationClient.Notification notification, Card layout,
+                                     float remainingTicks, float appearTicks, float timerFraction,
+                                     String metaLabel, int left, int width, int bottom) {
+        float fadeOutAlpha = remainingTicks <= TaskNotificationClient.FADE_TICKS
+                ? clamp(remainingTicks / TaskNotificationClient.FADE_TICKS) : 1.0F;
+        float appear = appearTicks <= TaskNotificationClient.FADE_TICKS
+                ? smoothstep(clamp(appearTicks / TaskNotificationClient.FADE_TICKS)) : 1.0F;
+        float alpha = Math.min(fadeOutAlpha, appear);
+        // Minecraft treats tiny text alpha as unspecified, making it opaque again.
+        if (alpha < 0.04F) {
+            return;
+        }
+
+        int right = left + width;
+        int top = bottom - layout.height();
+        boolean warning = isWarning(notification.kind());
+        int accent = accentColor(notification.kind());
+
+        float pivotX = left + width * 0.5F;
+        float pivotY = top + layout.height() * 0.5F;
+
         graphics.pose().pushPose();
-        graphics.pose().translate(left - FieldHudLayout.MARGIN, 0, 0);
         try {
-            drawCard(graphics, ui, font, notification, layout, TaskNotificationClient.DISPLAY_TICKS / 2F,
-                    width, top + layout.height());
+            graphics.pose().translate(pivotX, pivotY, 0.0F);
+            graphics.pose().mulPose(Axis.ZP.rotationDegrees(VISOR_TILT_DEGREES));
+            graphics.pose().translate(-pivotX, -pivotY, 0.0F);
+
+            // 1. Soft feathered dark haze (no rectangular border)
+            float padX = 24.0F;
+            float padY = 20.0F;
+            int hx = Math.round(left - padX);
+            int hy = Math.round(top - padY);
+            int hw = Math.round(width + 2.0F * padX);
+            int hh = Math.round(layout.height() + 2.0F * padY);
+            float hazeR = warning ? 0.085F : 0.024F;
+            float hazeG = warning ? 0.025F : 0.031F;
+            float hazeB = warning ? 0.025F : 0.035F;
+            SmoothGuiTextures.drawTinted(graphics, TEX_HAZE, hazeR, hazeG, hazeB, 0.72F * alpha,
+                    () -> graphics.blit(TEX_HAZE, hx, hy, hw, hh, 0.0F, 0.0F, 512, 256, 512, 256));
+
+            float ar = ((accent >>> 16) & 0xFF) / 255.0F;
+            float ag = ((accent >>> 8) & 0xFF) / 255.0F;
+            float ab = (accent & 0xFF) / 255.0F;
+
+            // 2. Glowing corner brackets
+            int csize = 18;
+            float off = 3.0F;
+            int xL = Math.round(left - off);
+            int xR = Math.round(right + off - csize);
+            int yT = Math.round(top - off);
+            int yB = Math.round(bottom + off - csize);
+            SmoothGuiTextures.drawTinted(graphics, TEX_CORNERS, ar, ag, ab, alpha * 0.90F, () -> {
+                graphics.blit(TEX_CORNERS, xL, yT, csize, csize, 0.0F, 0.0F, 128, 128, 256, 256);
+                graphics.blit(TEX_CORNERS, xR, yT, csize, csize, 128.0F, 0.0F, 128, 128, 256, 256);
+                graphics.blit(TEX_CORNERS, xL, yB, csize, csize, 0.0F, 128.0F, 128, 128, 256, 256);
+                graphics.blit(TEX_CORNERS, xR, yB, csize, csize, 128.0F, 128.0F, 128, 128, 256, 256);
+            });
+
+            // 3. Curved 16-tick phosphor decay arc cleanly nested between left bracket and content
+            int arcH = Math.max(44, layout.height() - 10);
+            int arcW = Math.round(arcH * (112.0F / 256.0F));
+            int arcTop = Math.round((top + bottom) * 0.5F - arcH * 0.5F);
+            int arcX = Math.round(left + 1.0F);
+            SmoothGuiTextures.drawTinted(graphics, TEX_ARC_TRACK, 0.96F, 0.94F, 0.90F, alpha * 0.28F,
+                    () -> graphics.blit(TEX_ARC_TRACK, arcX, arcTop, arcW, arcH,
+                            0.0F, 0.0F, 112, 256, 112, 256));
+
+            if (timerFraction > 0.02F) {
+                float frac = clamp(timerFraction);
+                int cropY = Math.round(arcH * (1.0F - frac));
+                int litH = arcH - cropY;
+                if (litH > 0) {
+                    int vStart = Math.round(256.0F * cropY / (float) arcH);
+                    int vHeight = Math.max(1, 256 - vStart);
+                    SmoothGuiTextures.drawTinted(graphics, TEX_ARC_LIT, ar, ag, ab, alpha * 0.96F,
+                            () -> graphics.blit(TEX_ARC_LIT, arcX, arcTop + cropY, arcW, litH,
+                                    0.0F, (float) vStart, 112, vHeight, 112, 256));
+                }
+            }
+
         } finally {
             graphics.pose().popPose();
         }
+        drawCardContent(graphics, ui, font, notification, layout, left, top, right, alpha, metaLabel, true);
     }
 
-    private static Card cachedLayout(Font font, TaskNotificationClient.Notification notification, int width) {
+    private static void drawCardContent(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
+                                        TaskNotificationClient.Notification notification, Card layout,
+                                        int left, int top, int right, float alpha, String metaLabel,
+                                        boolean showSkipHint) {
+        int accent = accentColor(notification.kind());
+        boolean hasInlineHeader = !layout.itemCard() && !layout.titles().isEmpty();
+        int titleX = left + (layout.itemCard() ? ITEM_TEXT_LEFT
+                : hasInlineHeader ? PAD_LEFT + INLINE_ICON + ICON_GAP : PAD_LEFT);
+        int contextX = left + (layout.itemCard() ? ITEM_TEXT_LEFT : PAD_LEFT);
+
+        if (layout.itemCard()) {
+            drawItemSlot(graphics, font, notification, layout, left, top, alpha);
+        } else if (hasInlineHeader) {
+            int iconX = left + PAD_LEFT;
+            int iconY = Math.round(top + layout.textTop() - 4.5F);
+            if (notification.kind() == TaskNotificationClient.Kind.RADIO
+                    || notification.kind() == TaskNotificationClient.Kind.MESSAGE) {
+                float ar = ((accent >>> 16) & 0xFF) / 255.0F;
+                float ag = ((accent >>> 8) & 0xFF) / 255.0F;
+                float ab = (accent & 0xFF) / 255.0F;
+                SmoothGuiTextures.drawTinted(graphics, TEX_WAVE, ar, ag, ab, alpha,
+                        () -> graphics.blit(TEX_WAVE, iconX, iconY, INLINE_ICON, INLINE_ICON,
+                                0.0F, 0.0F, 128, 128, 128, 128));
+            } else {
+                NotificationPresentation.drawIcon(graphics, ui, notification.kind(),
+                        iconX + 1.0F, iconY + 1.0F, INLINE_ICON - 2, color(accent, alpha));
+            }
+        }
+
+        boolean radioSender = (notification.kind() == TaskNotificationClient.Kind.RADIO
+                || notification.kind() == TaskNotificationClient.Kind.MESSAGE)
+                && !layout.contexts().isEmpty();
+        int titleColor = radioSender ? accent
+                : isWarning(notification.kind()) ? 0xFFF4D5CE
+                : notification.kind() == TaskNotificationClient.Kind.STASH ? 0xFFD9CCF0
+                : TEXT_BRIGHT;
+
+        for (int row = 0; row < layout.titles().size(); row++) {
+            float y = top + layout.textTop() + row * ROW_HEIGHT;
+            text(graphics, font, layout.titles().get(row), titleX, y, color(titleColor, alpha));
+        }
+
+        drawRightSlot(graphics, ui, font, notification, layout, right, top, alpha, metaLabel, showSkipHint);
+
+        int contextColor = layout.radioBody() ? TEXT_BRIGHT : TEXT_MUTED;
+        for (int row = 0; row < layout.contexts().size(); row++) {
+            text(graphics, font, layout.contexts().get(row), contextX,
+                    top + layout.contextTop() + row * ROW_HEIGHT, color(contextColor, alpha));
+        }
+    }
+
+    private static Card cachedLayout(Font font, TaskNotificationClient.Notification notification,
+                                     int width, String metaLabel) {
+        int metaReserve = metaWidth(font, metaLabel);
         CachedCard cached = LAYOUTS.get(notification);
-        if (cached == null || cached.width() != width) {
-            Card layout = layout(font, notification, width);
+        if (cached == null || cached.width() != width || cached.metaReserve() != metaReserve) {
+            Card layout = layout(font, notification, width, metaReserve);
             if (LAYOUTS.size() > 512) {
                 LAYOUTS.clear();
             }
-            cached = new CachedCard(width, layout);
+            cached = new CachedCard(width, metaReserve, layout);
             LAYOUTS.put(notification, cached);
         }
         return cached.card();
     }
 
-    private static int contentWidth(Font font, TaskNotificationClient.Notification notification, int maximum) {
-        String value = valueText(notification);
-        int amount = value.isEmpty() ? 0 : Math.round(font.width(value) * VALUE_SCALE) + 8
-                + (valueHasGlyph(notification) ? VALUE_GLYPH + 3 : 0);
-        int text = Math.max(paragraphWidth(font, titleText(notification), TITLE_SCALE) + amount,
-                paragraphWidth(font, contextText(notification), CONTEXT_SCALE));
-        return Math.min(maximum, Math.max(176, TEXT_LEFT + text + RIGHT_PAD));
+    private static int metaWidth(Font font, String metaLabel) {
+        return (metaLabel == null || metaLabel.isEmpty())
+                ? 0 : font.width(metaLabel) + 10;
     }
 
-    private static int paragraphWidth(Font font, Component text, float scale) {
+    private static int contentWidth(Font font, TaskNotificationClient.Notification notification,
+                                    int maximum, String metaLabel) {
+        boolean itemCard = notification.receivedItem() != null;
+        String value = valueText(notification);
+        int amount = value.isEmpty() ? 0 : font.width(value) + 10
+                + (valueHasGlyph(notification) ? VALUE_GLYPH + 3 : 0);
+        int meta = metaWidth(font, metaLabel);
+        int titleLeft = itemCard ? ITEM_TEXT_LEFT : PAD_LEFT + INLINE_ICON + ICON_GAP;
+        int contextLeft = itemCard ? ITEM_TEXT_LEFT : PAD_LEFT;
+        int titleNeeded = titleLeft + paragraphWidth(font, titleText(notification))
+                + amount + meta + RIGHT_PAD;
+        int contextNeeded = contextLeft + paragraphWidth(font, contextText(notification))
+                + RIGHT_PAD + 22;
+        return Math.min(maximum, Math.max(MIN_WIDTH, Math.max(titleNeeded, contextNeeded)));
+    }
+
+    private static int paragraphWidth(Font font, Component text) {
         int width = 0;
         for (String line : NotificationPresentation.plainText(text).split("\\R")) {
-            width = Math.max(width, Math.round(font.width(line) * scale));
+            width = Math.max(width, font.width(line));
         }
         return width;
     }
 
-    private static Card layout(Font font, TaskNotificationClient.Notification notification, int width) {
+    private static Card layout(Font font, TaskNotificationClient.Notification notification,
+                               int width, int metaReserve) {
+        boolean itemCard = notification.receivedItem() != null;
+        boolean radioBody = notification.kind() == TaskNotificationClient.Kind.RADIO;
         String value = valueText(notification);
         boolean valueIcon = valueHasGlyph(notification);
         int valueWidth = value.isEmpty() ? 0
-                : Math.round(font.width(value) * VALUE_SCALE) + (valueIcon ? VALUE_GLYPH + 3 : 0);
-        // A long right-hand amount must never squeeze the headline out of the card.
-        int titleRoom = Math.max(48, width - TEXT_LEFT - RIGHT_PAD - (value.isEmpty() ? 0 : valueWidth + 8));
-        List<String> titles = NotificationPresentation.paragraphs(font, titleText(notification),
-                (int) (titleRoom / TITLE_SCALE));
+                : font.width(value) + (valueIcon ? VALUE_GLYPH + 3 : 0) + 10;
+
+        int titleLeft = itemCard ? ITEM_TEXT_LEFT : PAD_LEFT + INLINE_ICON + ICON_GAP;
+        int contextLeft = itemCard ? ITEM_TEXT_LEFT : PAD_LEFT;
+        int titleRoom = Math.max(44, width - titleLeft - RIGHT_PAD - valueWidth - metaReserve);
+        List<String> titles = NotificationPresentation.paragraphs(font, titleText(notification), titleRoom);
+
+        int contextRoom = Math.max(48, width - contextLeft - RIGHT_PAD - 18);
         List<String> contexts = NotificationPresentation.paragraphs(font, contextText(notification),
-                (int) ((width - TEXT_LEFT - RIGHT_PAD) / CONTEXT_SCALE));
-        return card(titles, contexts, value, valueIcon);
+                contextRoom);
+        return card(titles, contexts, value, valueIcon, itemCard, radioBody);
     }
 
-    private static Card card(List<String> titles, List<String> contexts, String value, boolean valueIcon) {
-        // Include the larger headline's glyphs without padding with an entire line advance.
-        int glyphHeight = Math.round(9 * (contexts.isEmpty() ? TITLE_SCALE : CONTEXT_SCALE));
+    private static Card card(List<String> titles, List<String> contexts, String value,
+                             boolean valueIcon, boolean itemCard, boolean radioBody) {
+        int glyphHeight = 9;
         int contentHeight = Math.max(0, titles.size() + contexts.size() - 1) * ROW_HEIGHT + glyphHeight
                 + (titles.isEmpty() || contexts.isEmpty() ? 0 : CONTEXT_GAP);
-        int height = Math.max(MIN_HEIGHT, contentHeight + 2 * VERTICAL_PAD);
-        int textTop = Math.max(VERTICAL_PAD, (height - contentHeight) / 2);
+        int minHeight = itemCard ? Math.max(MIN_HEIGHT, ITEM_SLOT + 16) : MIN_HEIGHT;
+        int height = Math.max(minHeight, contentHeight + TOP_PAD + BOTTOM_PAD);
+        int textTop = Math.max(TOP_PAD, (height - contentHeight) / 2);
         int contextTop = textTop + titles.size() * ROW_HEIGHT + (titles.isEmpty() ? 0 : CONTEXT_GAP);
-        return new Card(titles, contexts, textTop, contextTop, value, valueIcon, height);
+        return new Card(titles, contexts, textTop, contextTop, value, valueIcon, itemCard, radioBody, height);
     }
 
     /** Headline of the card: the event result, never a generic category label. */
     private static Component titleText(TaskNotificationClient.Notification notification) {
         return switch (notification.kind()) {
-            // Task/cash/rank labels are category text; the HUD speaks in sentence case.
             case TASK -> Component.literal(sentenceCase(notification.title()));
             case CASH, RANK_UP, RANK_DOWN -> Component.literal(sentenceCase(notification.completedLabel()));
             default -> notification.title();
@@ -215,7 +410,7 @@ final class NotificationHud {
         return rewards != null && rewards.rating() != 0;
     }
 
-    /** Muted context line: item provenance, or what a quest paid out. */
+    /** Context line: radio message text, item provenance, or quest payout. */
     private static Component contextText(TaskNotificationClient.Notification notification) {
         if (notification.kind() == TaskNotificationClient.Kind.RADIO
                 || notification.kind() == TaskNotificationClient.Kind.RANK_UP
@@ -243,74 +438,65 @@ final class NotificationHud {
         return Component.literal(text.toString());
     }
 
-    private static void drawCard(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
-                                 TaskNotificationClient.Notification notification, Card layout,
-                                 float remainingTicks, int width, int bottom) {
-        float alpha = remainingTicks <= TaskNotificationClient.FADE_TICKS
-                ? clamp(remainingTicks / TaskNotificationClient.FADE_TICKS) : 1;
-        // Minecraft treats tiny text alpha as unspecified, making it opaque again.
-        if (alpha < 0.02F) {
-            return;
-        }
-        int left = FieldHudLayout.MARGIN;
-        int right = left + width;
-        int top = bottom - layout.height();
-
-        ui.setColor(color(BODY, alpha));
-        ui.fillRoundRect(left, top, right, bottom, 4);
-
-        drawSlot(graphics, ui, font, notification, layout, left, top, alpha);
-        for (int row = 0; row < layout.titles().size(); row++) {
-            text(graphics, font, layout.titles().get(row), left + TEXT_LEFT,
-                    top + layout.textTop() + row * ROW_HEIGHT, color(TEXT, alpha), TITLE_SCALE);
-        }
-        drawValue(graphics, ui, font, layout, right, top, alpha);
-        for (int row = 0; row < layout.contexts().size(); row++) {
-            text(graphics, font, layout.contexts().get(row), left + TEXT_LEFT,
-                    top + layout.contextTop() + row * ROW_HEIGHT, color(MUTED, alpha), CONTEXT_SCALE);
-        }
-    }
-
-    /**
-     * Frameless symbols retain real item models. On a long message the icon stays
-     * beside the sender and first line rather than dropping to the card's centre.
-     */
-    private static void drawSlot(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
-                                 TaskNotificationClient.Notification notification, Card layout,
-                                 int left, int top, float alpha) {
-        int slotTop = top + Math.min((layout.height() - SLOT) / 2, layout.textTop() + 6);
-        int slotLeft = left + SLOT_INSET;
+    private static void drawItemSlot(GuiGraphics graphics, Font font,
+                                     TaskNotificationClient.Notification notification, Card layout,
+                                     int left, int top, float alpha) {
         var received = notification.receivedItem();
         if (received == null) {
-            int inset = (SLOT - SLOT_GLYPH) / 2;
-            NotificationPresentation.drawIcon(graphics, ui, notification.kind(),
-                    slotLeft + inset, slotTop + inset, SLOT_GLYPH,
-                    color(notification.kind() == TaskNotificationClient.Kind.STASH ? STASH : AMBER, alpha));
             return;
         }
-        // Quantity is drawn once, outside the item model; keep the real item/NBT appearance.
+        int slotTop = top + Math.min((layout.height() - ITEM_SLOT) / 2, layout.textTop() + 1);
+        int slotLeft = left + PAD_LEFT;
         var icon = received.stack().copy();
         icon.setCount(1);
         graphics.setColor(1, 1, 1, alpha);
         try {
-            GlassItemIcons.renderModel(graphics, font, icon, slotLeft + SLOT / 2, slotTop + SLOT / 2,
-                    SLOT - 2, SLOT - 2, 1.0F);
+            GlassItemIcons.renderModel(graphics, font, icon, slotLeft + ITEM_SLOT / 2, slotTop + ITEM_SLOT / 2,
+                    ITEM_SLOT - 2, ITEM_SLOT - 2, 1.0F);
         } finally {
             graphics.setColor(1, 1, 1, 1);
         }
     }
 
-    private static void drawValue(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font, Card layout,
-                                  int right, int top, float alpha) {
-        if (layout.value().isEmpty()) {
-            return;
+    private static void drawRightSlot(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
+                                      TaskNotificationClient.Notification notification, Card layout,
+                                      int right, int top, float alpha, String metaLabel, boolean showSkipHint) {
+        float metaShift = 0.0F;
+        if (metaLabel != null && !metaLabel.isEmpty()) {
+            int mw = font.width(metaLabel);
+            float mx = right - RIGHT_PAD - mw;
+            text(graphics, font, metaLabel, mx, top + layout.textTop() + 1.0F,
+                    color(TEXT_META, alpha * 0.90F));
+            metaShift = mw + 8.0F;
         }
-        float x = right - RIGHT_PAD - font.width(layout.value()) * VALUE_SCALE;
-        if (layout.valueIcon()) {
-            NotificationPresentation.drawRewardIcon(ui, true, x - VALUE_GLYPH - 3,
-                    top + layout.textTop() + 0.5F, VALUE_GLYPH, color(AMBER, alpha));
+        if (!layout.value().isEmpty()) {
+            int valColor = isWarning(notification.kind()) ? ACCENT_WARNING : ACCENT_AMBER;
+            float x = right - RIGHT_PAD - metaShift - font.width(layout.value());
+            if (layout.valueIcon()) {
+                NotificationPresentation.drawRewardIcon(ui, true, x - VALUE_GLYPH - 3,
+                        top + layout.textTop() + 0.5F, VALUE_GLYPH, color(valColor, alpha));
+            }
+            text(graphics, font, layout.value(), x, top + layout.textTop(), color(valColor, alpha));
         }
-        text(graphics, font, layout.value(), x, top + layout.textTop(), color(AMBER, alpha), VALUE_SCALE);
+        if (showSkipHint) {
+            float hx = right - RIGHT_PAD - font.width(SKIP_HINT);
+            float hy = top + layout.height() - 14.0F;
+            text(graphics, font, SKIP_HINT, hx, hy, color(TEXT_MUTED, alpha * 0.65F));
+        }
+    }
+
+    private static boolean isWarning(TaskNotificationClient.Kind kind) {
+        return kind == TaskNotificationClient.Kind.WARNING || kind == TaskNotificationClient.Kind.RANK_DOWN;
+    }
+
+    private static int accentColor(TaskNotificationClient.Kind kind) {
+        return switch (kind) {
+            case WARNING, RANK_DOWN -> ACCENT_WARNING;
+            case STASH -> ACCENT_STASH;
+            case RADIO, MESSAGE -> ACCENT_RADIO;
+            case MAP -> ACCENT_SAND;
+            default -> ACCENT_AMBER;
+        };
     }
 
     /** Card labels are category text in the language files; the HUD reads as a sentence. */
@@ -319,8 +505,6 @@ final class NotificationHud {
         if (text.isEmpty()) {
             return "";
         }
-        // Only shouting labels are rewritten; a name that already carries its own case
-        // (mixed words, acronyms) is left exactly as the author wrote it.
         boolean shouting = text.chars().noneMatch(Character::isLowerCase);
         if (!shouting) {
             return text;
@@ -330,15 +514,8 @@ final class NotificationHud {
     }
 
     private static void text(GuiGraphics graphics, Font font, String text,
-                              float x, float y, int color, float scale) {
-        graphics.pose().pushPose();
-        try {
-            graphics.pose().translate(x, y, 0);
-            graphics.pose().scale(scale, scale, 1);
-            graphics.drawString(font, text, 0, 0, color, true);
-        } finally {
-            graphics.pose().popPose();
-        }
+                             float x, float y, int color) {
+        graphics.drawString(font, Component.literal(text), Math.round(x), Math.round(y), color, false);
     }
 
     private static int color(int color, float alpha) {
@@ -349,9 +526,15 @@ final class NotificationHud {
         return Math.max(0, Math.min(1, value));
     }
 
-    private record Card(List<String> titles, List<String> contexts, int textTop, int contextTop,
-                        String value, boolean valueIcon, int height) {
+    private static float smoothstep(float value) {
+        float clamped = clamp(value);
+        return clamped * clamped * (3.0F - 2.0F * clamped);
     }
 
-    private record CachedCard(int width, Card card) { }
+    private record Card(List<String> titles, List<String> contexts, int textTop, int contextTop,
+                        String value, boolean valueIcon, boolean itemCard, boolean radioBody, int height) {
+    }
+
+    private record CachedCard(int width, int metaReserve, Card card) {
+    }
 }

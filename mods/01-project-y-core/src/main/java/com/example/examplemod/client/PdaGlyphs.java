@@ -10,7 +10,8 @@ public final class PdaGlyphs {
         COIN, CRATE, TOOL, COMPASS, SCOUT, FOG, ACTIVITY, SIGNAL,
         WEAPON, ARMOR, MEDICAL, FURNITURE, RANK, ALL_ITEMS, AMMUNITION,
         TARGET, RADIO, CRYSTAL, CLAWS, HOODED, REFRESH, NOTES,
-        NAVIGATION, EVACUATION, CALENDAR, CLOCK, GAS_MASK, EAGLE, ATOM
+        NAVIGATION, EVACUATION, CALENDAR, CLOCK, GAS_MASK, EAGLE, ATOM,
+        PARACHUTE, WAVEFORM, RIFT, RADIATION, PERIMETER, HAZARD
     }
 
     private PdaGlyphs() {
@@ -24,14 +25,55 @@ public final class PdaGlyphs {
         ui.setStrokeWidth(1.15F);
         try {
             switch (icon) {
+                case PARACHUTE -> {
+                    arc(ui, 8, 7, 6.5F, 180, 360, 0.575F);
+                    path(ui, 1.5F, 7, 14.5F, 7, 10.5F, 11);
+                    line(ui, 1.5F, 7, 5.5F, 11);
+                    ui.strokeRoundRect(5, 11, 11, 15, 0.7F);
+                }
+                case WAVEFORM -> {
+                    line(ui, 2, 6.5F, 2, 9.5F);
+                    line(ui, 5, 4, 5, 12);
+                    line(ui, 8, 1, 8, 15);
+                    line(ui, 11, 5, 11, 11);
+                    line(ui, 14, 6.5F, 14, 9.5F);
+                }
+                case RIFT -> {
+                    arc(ui, 8, 8, 6.5F, 167, 432, 0.575F);
+                    arc(ui, 8.5F, 7.5F, 3.8F, -48, 235, 0.575F);
+                    ui.fillCircle(8.5F, 7.5F, 1.0F);
+                }
+                case RADIATION -> {
+                    for (int angle = 0; angle < 360; angle += 120) {
+                        for (float radius = 4; radius <= 6.5F; radius += 1.25F) {
+                            arc(ui, 8, 8, radius, angle - 115, angle - 65, 0.72F);
+                        }
+                    }
+                    ui.fillCircle(8, 8, 1.5F);
+                }
+                case PERIMETER -> {
+                    path(ui, 1, 6, 1, 2, 5, 2);
+                    path(ui, 11, 2, 15, 2, 15, 6);
+                    path(ui, 15, 10, 15, 14, 11, 14);
+                    path(ui, 5, 14, 1, 14, 1, 10);
+                    path(ui, 4, 10, 7, 7, 9, 9, 12, 6);
+                }
+                case HAZARD -> {
+                    path(ui, 8, 1, 15, 8, 8, 15, 1, 8, 8, 1);
+                    line(ui, 8, 5, 8, 8.5F);
+                    ui.fillCircle(8, 11, 0.7F);
+                }
                 case GAS_MASK -> {
-                    path(ui, 3, 9, 2, 5, 4, 1.5F, 12, 1.5F, 14, 5, 13, 9,
-                            11, 12, 10, 12);
-                    path(ui, 3, 9, 5, 12, 6, 12);
-                    ui.strokeCircle(5, 6, 2);
-                    ui.strokeCircle(11, 6, 2);
-                    ui.strokeRoundRect(5.5F, 10, 10.5F, 14.5F, 1.5F);
-                    line(ui, 7.5F, 12.2F, 8.5F, 12.2F);
+                    // Smooth full-face shell with two lens ports and a chin filter canister.
+                    ui.setStrokeWidth(0.95F);
+                    spline(ui, true, 0.475F,
+                            8, 0.9F, 11.5F, 1.1F, 13.5F, 2.9F, 14, 5.7F, 13.5F, 8.4F,
+                            11.8F, 10.2F, 9.9F, 10.8F, 8, 11, 6.1F, 10.8F, 4.2F, 10.2F,
+                            2.5F, 8.4F, 2, 5.7F, 2.5F, 2.9F, 4.5F, 1.1F);
+                    ui.strokeCircle(5, 5, 1.8F);
+                    ui.strokeCircle(11, 5, 1.8F);
+                    ui.strokeCircle(8, 12.1F, 1.5F);
+                    ui.strokeCircle(8, 12.1F, 0.62F);
                 }
                 case EAGLE -> {
                     // Open wings and a hooked beak distinguish the eagle from a chevron.
@@ -131,9 +173,19 @@ public final class PdaGlyphs {
                     path(ui, 5, 11, 7, 6, 11, 5, 9, 10, 5, 11);
                 }
                 case SCOUT -> {
-                    path(ui, 1, 9, 4, 4, 7, 4, 7, 12, 1, 12, 1, 9);
-                    path(ui, 9, 4, 12, 4, 15, 9, 15, 12, 9, 12, 9, 4);
-                    line(ui, 7, 7, 9, 7);
+                    // Front-view binoculars with round objective lenses, matching the
+                    // territory marker on the quest map. Flat barrels read as lungs in
+                    // the 18 px HUD slot, so the two round lenses carry the silhouette.
+                    ui.setStrokeWidth(0.9F);
+                    ui.strokeCircle(4.35F, 10.4F, 3.1F);
+                    ui.strokeCircle(11.65F, 10.4F, 3.1F);
+                    arc(ui, 6.35F, 5.65F, 1.05F, 180, 360, 0.45F);
+                    arc(ui, 9.65F, 5.65F, 1.05F, 180, 360, 0.45F);
+                    line(ui, 5.3F, 5.65F, 2.87F, 7.68F, 0.45F);
+                    line(ui, 10.7F, 5.65F, 13.13F, 7.68F, 0.45F);
+                    line(ui, 7.35F, 5.95F, 8.65F, 5.95F, 0.45F);
+                    line(ui, 8.0F, 5.95F, 8.0F, 8.15F, 0.45F);
+                    line(ui, 6.7F, 8.15F, 9.3F, 8.15F, 0.45F);
                 }
                 case FOG -> {
                     line(ui, 2, 4, 11, 4);
@@ -233,6 +285,24 @@ public final class PdaGlyphs {
         }
     }
 
+    /** Samples a partial circle with the same rounded stroke used by the glyph lines. */
+    static void arc(ExtendedGuiGraphics ui, float centerX, float centerY, float radius,
+                            float startDegrees, float endDegrees, float halfWidth) {
+        int steps = Math.max(4, Math.round(Math.abs(endDegrees - startDegrees) / 15.0F));
+        double start = Math.toRadians(startDegrees);
+        double sweep = Math.toRadians(endDegrees - startDegrees);
+        float previousX = centerX + radius * (float) Math.cos(start);
+        float previousY = centerY + radius * (float) Math.sin(start);
+        for (int step = 1; step <= steps; step++) {
+            double angle = start + sweep * step / steps;
+            float x = centerX + radius * (float) Math.cos(angle);
+            float y = centerY + radius * (float) Math.sin(angle);
+            line(ui, previousX, previousY, x, y, halfWidth);
+            previousX = x;
+            previousY = y;
+        }
+    }
+
     /** Sample each orbit in the same rounded strokes used by the other glyphs. */
     private static void ellipse(ExtendedGuiGraphics ui, float radiusX, float radiusY, float rotation) {
         float cosine = (float) Math.cos(rotation);
@@ -251,13 +321,54 @@ public final class PdaGlyphs {
         }
     }
 
+    /** A closed Catmull-Rom contour sampled into ordinary rounded strokes. */
+    private static void spline(ExtendedGuiGraphics ui, boolean closed, float halfWidth,
+                               float... points) {
+        int count = points.length / 2;
+        int segments = closed ? count : count - 1;
+        for (int segment = 0; segment < segments; segment++) {
+            int previous = closed ? (segment - 1 + count) % count : Math.max(0, segment - 1);
+            int next = (segment + 1) % count;
+            int following = closed ? (segment + 2) % count : Math.min(count - 1, segment + 2);
+            float x0 = points[previous * 2];
+            float y0 = points[previous * 2 + 1];
+            float x1 = points[segment * 2];
+            float y1 = points[segment * 2 + 1];
+            float x2 = points[next * 2];
+            float y2 = points[next * 2 + 1];
+            float x3 = points[following * 2];
+            float y3 = points[following * 2 + 1];
+            float fromX = x1;
+            float fromY = y1;
+            for (int step = 1; step <= 5; step++) {
+                float t = step / 5.0F;
+                float t2 = t * t;
+                float t3 = t2 * t;
+                float x = 0.5F * (2 * x1 + (-x0 + x2) * t
+                        + (2 * x0 - 5 * x1 + 4 * x2 - x3) * t2
+                        + (-x0 + 3 * x1 - 3 * x2 + x3) * t3);
+                float y = 0.5F * (2 * y1 + (-y0 + y2) * t
+                        + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2
+                        + (-y0 + 3 * y1 - 3 * y2 + y3) * t3);
+                line(ui, fromX, fromY, x, y, halfWidth);
+                fromX = x;
+                fromY = y;
+            }
+        }
+    }
+
     /** Rotated rounded strokes keep diagonals as smooth as circles and outlines. */
     private static void line(ExtendedGuiGraphics ui, float x1, float y1, float x2, float y2) {
+        line(ui, x1, y1, x2, y2, 0.575F);
+    }
+
+    static void line(ExtendedGuiGraphics ui, float x1, float y1, float x2, float y2,
+                             float halfWidth) {
         float length = (float) Math.hypot(x2 - x1, y2 - y1);
         ui.pose().pushPose();
         ui.pose().translate(x1, y1, 0);
         ui.pose().mulPose(Axis.ZP.rotation((float) Math.atan2(y2 - y1, x2 - x1)));
-        ui.fillRoundRect(-0.575F, -0.575F, length + 0.575F, 0.575F, 0.575F);
+        ui.fillRoundRect(-halfWidth, -halfWidth, length + halfWidth, halfWidth, halfWidth);
         ui.pose().popPose();
     }
 }

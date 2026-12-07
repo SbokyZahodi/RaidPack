@@ -9,9 +9,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +24,6 @@ public final class TaskNotificationClient {
     public static final int DISPLAY_TICKS = 240;
     public static final int FADE_TICKS = 10;
 
-    static final int MUTANT_PART_TICKS = 100;
     private static final java.util.Map<String, Long> RECENT = new java.util.LinkedHashMap<>();
     /** Newest entries sit at the end of the log; the cap trims the oldest. */
     private static final int MAX_HISTORY = 500;
@@ -125,7 +126,7 @@ public final class TaskNotificationClient {
                         NotificationPresentation.signedNumber(amount)), Component.empty()));
     }
 
-    /** A rank crossing names the new rank, the exact rating and its payout multiplier. */
+    /** A rank crossing names the new rank and the exact rating. */
     public static void showRankChanged(RatingProgression.Rank rank, int rating, boolean promoted) {
         if (rank == null) {
             return;
@@ -135,8 +136,7 @@ public final class TaskNotificationClient {
                 : "pda.examplemod.notification.rank_down");
         Component rankName = Component.translatable(rank.titleKey());
         Component context = Component.translatable("pda.examplemod.notification.rank_context",
-                NotificationPresentation.groupedNumber(rating),
-                NotificationPresentation.shortDecimal(rank.moneyMultiplier()));
+                NotificationPresentation.groupedNumber(rating));
         enqueue(new Notification(promoted ? Kind.RANK_UP : Kind.RANK_DOWN,
                 label, rankName, context));
     }
@@ -233,6 +233,36 @@ public final class TaskNotificationClient {
         return NOTIFICATIONS.entries();
     }
 
+    static int batchPosition() {
+        return NOTIFICATIONS.position();
+    }
+
+    static int batchTotal() {
+        return NOTIFICATIONS.total();
+    }
+
+    static boolean dismissCurrent() {
+        return NOTIFICATIONS.dismissFirst();
+    }
+
+    @SubscribeEvent
+    public static void onKeyInput(InputEvent.Key event) {
+        if (event.getAction() != GLFW.GLFW_PRESS) {
+            return;
+        }
+        if (event.getKey() != GLFW.GLFW_KEY_LEFT_ALT && event.getKey() != GLFW.GLFW_KEY_RIGHT_ALT) {
+            return;
+        }
+        if ((event.getModifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)) != 0) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.screen != null || minecraft.player == null || minecraft.options.hideGui) {
+            return;
+        }
+        dismissCurrent();
+    }
+
     /** Newest-first snapshot of the persistent notification log for the PDA. */
     public static List<HistoryEntry> history() {
         List<HistoryEntry> result = new ArrayList<>(HISTORY.size());
@@ -290,13 +320,7 @@ public final class TaskNotificationClient {
     static int visibleTicks(Notification notification) { return NOTIFICATIONS.elapsed(notification); }
 
     static void showing(Notification notification, int duration) {
-        NOTIFICATIONS.showing(notification, isMutantPart(notification) ? Math.min(duration, MUTANT_PART_TICKS) : duration);
-    }
-
-    static boolean isMutantPart(Notification notification) {
-        if (notification.kind() != Kind.ITEM || notification.receivedItem() == null) return false;
-        var id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(notification.receivedItem().stack().getItem());
-        return id != null && ExampleMod.MODID.equals(id.getNamespace()) && id.getPath().startsWith("mutant_part_");
+        NOTIFICATIONS.showing(notification, duration);
     }
 
     @SubscribeEvent

@@ -68,6 +68,96 @@
       }
     ]
   },
+  "reinforcements": {
+    "maxPerRaid": 4,
+    "maxBodies": 20,
+    "cooldownSeconds": 180,
+    "retrySeconds": 30,
+    "minSeconds": 180,
+    "triggerLivingShare": 0.4,
+    "minLiving": 6,
+    "densityRadius": 128,
+    "spawnBandMin": 120,
+    "spawnBandMax": 360,
+    "minGroupDistance": 96,
+    "candidates": 3,
+    "reserves": [
+      {
+        "id": "reserve_dogs_east",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 4,
+        "pois": ["poi_11"],
+        "spawnRadius": 64,
+        "holdSeconds": 90,
+        "weight": 3
+      },
+      {
+        "id": "reserve_dogs_farm",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 4,
+        "pois": [{"id": "poi_01", "offsetX": 40, "offsetZ": 110}],
+        "spawnRadius": 64,
+        "holdSeconds": 90,
+        "weight": 2
+      },
+      {
+        "id": "reserve_bandits_road",
+        "faction": "bandit",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "sizeMin": 3,
+        "sizeMax": 4,
+        "pois": ["poi_05"],
+        "spawnRadius": 48,
+        "holdSeconds": 120,
+        "loadoutPool": "agroprom_t1",
+        "weight": 2
+      },
+      {
+        "id": "reserve_stalkers_west",
+        "faction": "stalker",
+        "template": "project_y_novice",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "sizeMin": 3,
+        "sizeMax": 4,
+        "pois": ["poi_09"],
+        "spawnRadius": 48,
+        "holdSeconds": 120,
+        "loadoutPool": "agroprom_t1",
+        "weight": 2
+      },
+      {
+        "id": "reserve_snorks_roar",
+        "modifier": "scary_roar",
+        "template": "mutant_snork",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.15,
+        "size": 3,
+        "pois": ["poi_11", "poi_12"],
+        "spawnRadius": 64,
+        "holdSeconds": 90,
+        "weight": 2
+      },
+      {
+        "id": "reserve_krovosos_roar",
+        "modifier": "scary_roar",
+        "template": "mutant_krovosos",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.12,
+        "size": 1,
+        "pois": ["poi_06", "poi_09"],
+        "spawnRadius": 64,
+        "holdSeconds": 150,
+        "weight": 2
+      }
+    ]
+  },
   "groups": [
     {
       "id": "squad_alpha",
@@ -543,6 +633,50 @@
       ],
       "spawnRadius": 56,
       "holdSeconds": 120
+    },
+    {
+      "id": "pack_snorks_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_snork",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.15,
+      "size": 3,
+      "pois": [
+        {
+          "id": "poi_04",
+          "offsetX": -40,
+          "offsetZ": -45
+        },
+        {
+          "id": "poi_05",
+          "offsetX": 55,
+          "offsetZ": -55
+        }
+      ],
+      "spawnRadius": 56,
+      "holdSeconds": 120
+    },
+    {
+      "id": "lone_krovosos_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_krovosos",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.12,
+      "size": 1,
+      "pois": [
+        {
+          "id": "poi_06",
+          "offsetX": 65,
+          "offsetZ": -60
+        },
+        {
+          "id": "poi_09",
+          "offsetX": -55,
+          "offsetZ": -70
+        }
+      ],
+      "spawnRadius": 64,
+      "holdSeconds": 180
     }
   ]
 }

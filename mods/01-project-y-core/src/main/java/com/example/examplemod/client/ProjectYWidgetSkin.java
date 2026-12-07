@@ -235,7 +235,7 @@ final class ProjectYWidgetSkin {
             return value instanceof Double number ? number : Double.NaN;
         } catch (Throwable failure) {
             sliderValueUnavailable = true;
-            ExampleMod.LOGGER.warn("Project Y: slider values stay vanilla, cannot read "
+            ExampleMod.LOGGER.warn("RaidPack: slider values stay vanilla, cannot read "
                     + SLIDER_VALUE_FIELD, failure);
             return Double.NaN;
         }

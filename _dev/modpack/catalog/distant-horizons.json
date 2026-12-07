@@ -1,0 +1,19 @@
+{
+  "profile": "project-y-dh-test-v1",
+  "minecraft": "1.20.1",
+  "loader": "forge",
+  "optional": true,
+  "integration": "Project Y 05 content: compat/distanthorizons/FramedLodMaterial and coremods/dh_framed_material.js; primary FramedBlocks camo only, verified against DH 3.3.3",
+  "releasePage": "https://modrinth.com/mod/distanthorizons/version/6UnEfsRQ",
+  "config": "optional/distant-horizons/DistantHorizons.toml",
+  "files": [
+    {
+      "name": "Distant Horizons",
+      "modId": "distanthorizons",
+      "version": "3.3.3",
+      "path": "mods/DistantHorizons-3.3.3-1.20.1-fabric-forge.jar",
+      "url": "https://cdn.modrinth.com/data/uCdwusMi/versions/6UnEfsRQ/DistantHorizons-3.3.3-1.20.1-fabric-forge.jar",
+      "sha512": "2ac0a2fd34fe17bb3a3764bb53838f00595998a7e0b4bd70c5068aa9244626c6b0e622af548f97a1614dbb0b7c3df29b6d313edfc890d572dc361591c2a176c0"
+    }
+  ]
+}

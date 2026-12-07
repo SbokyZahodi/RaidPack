@@ -3,6 +3,7 @@ package com.example.examplemod.network;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.extraction.RaidFadeCompletePacket;
 import com.example.examplemod.extraction.StartRaidPacket;
+import com.example.examplemod.extraction.StartRaidTierPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkRegistry;
@@ -13,8 +14,8 @@ import java.util.Optional;
 
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
-    // Station snapshots include all upgrades, inventory armor choices and separate radio map markers.
-    private static final String PROTOCOL_VERSION = "63";
+    // The full Project Y backpack uses sparse server-to-client updates.
+    private static final String PROTOCOL_VERSION = "73";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -27,6 +28,9 @@ public final class ModNetworking {
     }
 
     public static void register() {
+        CHANNEL.registerMessage(nextPacketId++, PdaTaskResultPacket.class,
+                PdaTaskResultPacket::encode, PdaTaskResultPacket::decode, PdaTaskResultPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, HubNpcStatePacket.class,
                 HubNpcStatePacket::encode, HubNpcStatePacket::decode, HubNpcStatePacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
@@ -104,6 +108,12 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, SyncRemoteArmorPacket.class,
                 SyncRemoteArmorPacket::encode, SyncRemoteArmorPacket::decode,
                 SyncRemoteArmorPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, SyncNvgPacket.class,
+                SyncNvgPacket::encode, SyncNvgPacket::decode,
+                SyncNvgPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, ToggleNvgPacket.class,
+                ToggleNvgPacket::encode, ToggleNvgPacket::decode,
+                ToggleNvgPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, SetInventoryGridPositionPacket.class,
                 SetInventoryGridPositionPacket::encode, SetInventoryGridPositionPacket::decode,
                 SetInventoryGridPositionPacket::handle);
@@ -133,6 +143,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, StartPdaTaskPacket.class,
                 StartPdaTaskPacket::encode, StartPdaTaskPacket::decode,
                 StartPdaTaskPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, RefusePdaTaskPacket.class,
+                RefusePdaTaskPacket::encode, RefusePdaTaskPacket::decode,
+                RefusePdaTaskPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(nextPacketId++, SyncTaskNotificationPacket.class,
                 SyncTaskNotificationPacket::encode, SyncTaskNotificationPacket::decode,
                 SyncTaskNotificationPacket::handle);
@@ -148,6 +161,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, DropInventoryItemPacket.class,
                 DropInventoryItemPacket::encode, DropInventoryItemPacket::decode,
                 DropInventoryItemPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, UseInventoryConsumablePacket.class,
+                UseInventoryConsumablePacket::encode, UseInventoryConsumablePacket::decode,
+                UseInventoryConsumablePacket::handle);
         CHANNEL.registerMessage(nextPacketId++, OpenTraderPacket.class,
                 OpenTraderPacket::encode, OpenTraderPacket::decode, OpenTraderPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, SyncTraderPacket.class,
@@ -181,6 +197,8 @@ public final class ModNetworking {
                 SyncBlowoutPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, StartRaidPacket.class,
                 StartRaidPacket::encode, StartRaidPacket::decode, StartRaidPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, StartRaidTierPacket.class,
+                StartRaidTierPacket::encode, StartRaidTierPacket::decode, StartRaidTierPacket::handle);
         CHANNEL.registerMessage(nextPacketId++, RaidFadeCompletePacket.class,
                 RaidFadeCompletePacket::encode, RaidFadeCompletePacket::decode,
                 RaidFadeCompletePacket::handle);
@@ -229,6 +247,11 @@ public final class ModNetworking {
                 com.example.examplemod.detector.DetectorFlashPacket::decode,
                 com.example.examplemod.detector.DetectorFlashPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.detector.RadarContactsPacket.class,
+                com.example.examplemod.detector.RadarContactsPacket::encode,
+                com.example.examplemod.detector.RadarContactsPacket::decode,
+                com.example.examplemod.detector.RadarContactsPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.content.watch.WatchInspectPacket.class,
                 com.example.examplemod.content.watch.WatchInspectPacket::encode,
                 com.example.examplemod.content.watch.WatchInspectPacket::decode,
@@ -248,6 +271,13 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, SyncMapMarkersPacket.class,
                 SyncMapMarkersPacket::encode, SyncMapMarkersPacket::decode,
                 SyncMapMarkersPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.example.examplemod.ai.events.EventFlyoverPacket.class,
+                com.example.examplemod.ai.events.EventFlyoverPacket::encode,
+                com.example.examplemod.ai.events.EventFlyoverPacket::decode,
+                com.example.examplemod.ai.events.EventFlyoverPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, MoveArtefactEquipmentPacket.class,
+                MoveArtefactEquipmentPacket::encode, MoveArtefactEquipmentPacket::decode,
+                MoveArtefactEquipmentPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static void sendToServer(Object packet) {

@@ -41,8 +41,8 @@ public final class BlowoutCommands {
         BlowoutDirector.Status status = BlowoutDirector.status(source.getServer());
         BlowoutPhase phase = BlowoutPhase.fromId(status.phaseId());
         String text = phase.active()
-                ? "[Project Y] Выброс: " + status.phaseId() + ", осталось " + status.secondsLeft() + "с."
-                : "[Project Y] Выбросов нет. Следующий примерно через " + status.nextInSeconds() + "с.";
+                ? "[RaidPack] Выброс: " + status.phaseId() + ", осталось " + status.secondsLeft() + "с."
+                : "[RaidPack] Выбросов нет. Следующий примерно через " + status.nextInSeconds() + "с.";
         if (status.fertileSecondsLeft() > 0L) {
             text += " Плодородие: " + status.fertileSecondsLeft() + "с, артефактов "
                     + status.artefactsSpawned() + "/" + status.artefactsCap() + ".";
@@ -66,14 +66,15 @@ public final class BlowoutCommands {
 
     private static int startWith(CommandContext<CommandSourceStack> context, int warningSec, int strikeSec) {
         CommandSourceStack source = context.getSource();
+        int effectiveWarningSec = Math.min(warningSec, BlowoutBalance.MAX_WARNING_SECONDS);
         String error = BlowoutDirector.startNow(source.getServer(),
-                (long) warningSec * 20L, (long) strikeSec * 20L);
+                (long) effectiveWarningSec * 20L, (long) strikeSec * 20L);
         if (!error.isEmpty()) {
-            source.sendFailure(Component.literal("[Project Y] " + error));
+            source.sendFailure(Component.literal("[RaidPack] " + error));
             return 0;
         }
         source.sendSuccess(() -> Component.literal(
-                "[Project Y] Выброс запущен: предупреждение " + warningSec
+                "[RaidPack] Выброс запущен: предупреждение " + effectiveWarningSec
                         + "с, удар " + strikeSec + "с.").withStyle(ChatFormatting.RED), false);
         return 1;
     }
@@ -82,11 +83,11 @@ public final class BlowoutCommands {
         CommandSourceStack source = context.getSource();
         String error = BlowoutDirector.stopNow(source.getServer());
         if (!error.isEmpty()) {
-            source.sendFailure(Component.literal("[Project Y] " + error));
+            source.sendFailure(Component.literal("[RaidPack] " + error));
             return 0;
         }
         source.sendSuccess(() -> Component.literal(
-                "[Project Y] Выброс остановлен.").withStyle(ChatFormatting.GREEN), false);
+                "[RaidPack] Выброс остановлен.").withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
 
@@ -96,8 +97,8 @@ public final class BlowoutCommands {
         ServerPlayer player = source.getPlayerOrException();
         boolean sheltered = BlowoutShelter.isSheltered(player.serverLevel(), player.blockPosition());
         String text = sheltered
-                ? "[Project Y] Вы в укрытии: выброс вас не достанет."
-                : "[Project Y] Вы на открытом месте: ищите крышу над головой!";
+                ? "[RaidPack] Вы в укрытии: выброс вас не достанет."
+                : "[RaidPack] Вы на открытом месте: ищите крышу над головой!";
         source.sendSuccess(() -> Component.literal(text)
                 .withStyle(sheltered ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         return sheltered ? 1 : 0;

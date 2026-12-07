@@ -3,6 +3,7 @@ package com.example.examplemod.client;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.PdaOfferBoardPacket;
+import com.example.examplemod.network.RefusePdaTaskPacket;
 import com.example.examplemod.network.StartPdaTaskPacket;
 import com.example.examplemod.network.SyncPdaRatingPacket;
 import com.example.examplemod.pda.RatingProgression;
@@ -42,10 +43,12 @@ public final class PdaClient {
     private static List<SyncPdaRatingPacket.OfferSnapshot> offers = List.of();
     private static long nextRotationAt;
     private static long boardRevision;
-    private static int refreshPrice = 10_000;
+    private static int refreshPrice = 20_000;
     private static int roubles;
     private static boolean refreshAllowed;
     private static boolean refreshPending;
+    private static String refreshedOfferId = "";
+    private static String taskMessage = "";
     private static final CopyOnWriteArrayList<Runnable> TASK_MAP_LISTENERS =
             new CopyOnWriteArrayList<>();
 
@@ -182,37 +185,58 @@ public final class PdaClient {
         return refreshAllowed && !RaidHudClient.snapshot().active();
     }
 
-    public static boolean canRefreshOffers() {
-        return refreshAllowed() && !refreshPending && roubles >= refreshPrice;
+    public static boolean canRefreshOffer(String offerId) {
+        return refreshAllowed() && !refreshPending && offers.stream()
+                .anyMatch(offer -> offer.offerId().equals(offerId) && roubles >= offer.refreshPrice()
+                        && hasReplacement(offer));
+    }
+
+    private static boolean hasReplacement(SyncPdaRatingPacket.OfferSnapshot offer) {
+        var excluded = new java.util.HashSet<String>();
+        for (var other : offers) {
+            excluded.add(com.example.examplemod.pda.ContractRules.key(
+                    com.example.examplemod.pda.ProjectYPdaCatalog.typeOf(other.type()),
+                    new com.example.examplemod.pda.ContractRules.Objective(other.contractTarget(), other.required())));
+        }
+        for (var active : activeTasks) if (com.example.examplemod.pda.ContractRules.isContract(active.type())) {
+            excluded.add(com.example.examplemod.pda.ContractRules.key(
+                    com.example.examplemod.pda.ProjectYPdaCatalog.typeOf(active.type()),
+                    new com.example.examplemod.pda.ContractRules.Objective(active.contractTarget(), active.required())));
+        }
+        return com.example.examplemod.pda.ContractRules.available(offer.factionIndex(), excluded, offer.tier());
     }
 
     public static void requestBoardSync() {
         ModNetworking.sendToServer(new PdaOfferBoardPacket(false, 0L, 0));
     }
 
-    public static void requestRefreshOffers() {
-        if (canRefreshOffers()) {
+    public static void requestRefreshOffer(String offerId) {
+        if (canRefreshOffer(offerId)) {
+            var offer = offers.stream().filter(row -> row.offerId().equals(offerId)).findFirst().orElseThrow();
             refreshPending = true;
-            ModNetworking.sendToServer(new PdaOfferBoardPacket(true, boardRevision, refreshPrice));
+            refreshedOfferId = offerId;
+            taskMessage = "";
+            ModNetworking.sendToServer(new PdaOfferBoardPacket(true, boardRevision, offer.refreshPrice(), offerId));
         }
     }
 
-    /** Rank-scaled money preview for one offer at the current rank. */
+    public static String taskMessage() { return taskMessage; }
+    public static void acceptTaskResult(String message) { taskMessage = message == null ? "" : message; }
+
+    /** Money preview for one offer; the character's rank does not change it. */
     public static int predictedMoney(SyncPdaRatingPacket.OfferSnapshot offer) {
         if (offer == null) {
             return 0;
         }
-        return com.example.examplemod.pda.OfferEconomy.moneyFor(
-                offer.baseMoney(), rating());
+        return com.example.examplemod.pda.OfferEconomy.moneyFor(offer.baseMoney());
     }
 
-    /** Rank-scaled money preview for one active quest. */
+    /** Money preview for one active quest; the character's rank does not change it. */
     public static int predictedMoney(SyncPdaRatingPacket.TaskSnapshot task) {
         if (task == null) {
             return 0;
         }
-        return com.example.examplemod.pda.OfferEconomy.moneyFor(
-                task.baseMoney(), rating());
+        return com.example.examplemod.pda.OfferEconomy.moneyFor(task.baseMoney());
     }
 
     /** Registers a client callback for changes that affect the JourneyMap task area. */
@@ -221,7 +245,14 @@ public final class PdaClient {
     }
 
     public static void requestStartTask(String taskId) {
+        taskMessage = "";
         ModNetworking.sendToServer(new StartPdaTaskPacket(taskId));
+    }
+
+    /** Refuses one accepted contract; the server validates the base, funds and penalties. */
+    public static void requestRefuseTask(String taskId, int expectedCompensation) {
+        taskMessage = "";
+        ModNetworking.sendToServer(new RefusePdaTaskPacket(taskId, expectedCompensation));
     }
 
     public static void acceptSync(int value, List<Integer> nextFactionReputations,
@@ -232,6 +263,14 @@ public final class PdaClient {
                                   int nextRefreshPrice, int nextRoubles, boolean nextRefreshAllowed) {
         List<SyncPdaRatingPacket.TaskSnapshot> nextTaskStates = nextActiveTasks == null
                 ? List.of() : List.copyOf(nextActiveTasks);
+        // A single-card reroll gets a fresh security id but keeps its visual slot.
+        if (refreshPending && nextOffers != null && nextBoardRevision == boardRevision + 1
+                && nextOffers.size() == offers.size()
+                && nextOffers.stream().noneMatch(offer -> offer.offerId().equals(refreshedOfferId))) {
+            var added = nextOffers.stream().filter(offer -> offers.stream()
+                    .noneMatch(old -> old.offerId().equals(offer.offerId()))).toList();
+            if (added.size() == 1) ProjectYPdaScreen.replaceContractId(refreshedOfferId, added.get(0).offerId());
+        }
         boolean taskMapChanged = !sameTaskMap(nextTaskStates, activeTasks);
         rating = RatingProgression.clamp(value);
         factionReputations = nextFactionReputations == null
@@ -246,6 +285,7 @@ public final class PdaClient {
         TraderClient.acceptSync(TraderClient.traderId(), rating, roubles);
         refreshAllowed = nextRefreshAllowed;
         refreshPending = false;
+        refreshedOfferId = "";
         if (taskMapChanged) {
             for (Runnable listener : TASK_MAP_LISTENERS) {
                 listener.run();

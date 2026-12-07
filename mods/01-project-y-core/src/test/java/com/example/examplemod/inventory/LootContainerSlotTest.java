@@ -21,6 +21,12 @@ public final class LootContainerSlotTest {
         net.minecraft.core.registries.BuiltInRegistries.bootStrap();
         net.minecraftforge.registries.GameData.vanillaSnapshot();
 
+        LootGridLayout large = LootGridLayout.pack(LootGridLayout.COLUMNS,
+                java.util.Collections.nCopies(LootGridLayout.MAX_CAPACITY, null));
+        LootGridLayout.Cell last = large.slots().get(LootGridLayout.MAX_CAPACITY - 1);
+        require(large.capacityRows() == 12 && last.visible() && last.x() == 5 && last.y() == 11,
+                "72-cell container places its last cell in the twelfth row");
+
         SimpleContainer crate = new SimpleContainer(30);
         ItemStack rifle = sized(3, 2);
         require(new LootContainerSlot(crate, 0).mayPlace(rifle), "empty crate accepts a rifle");

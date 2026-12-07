@@ -12,12 +12,12 @@
   script was provisional and assigned icons by anomaly group without checking
   the images, which shifted them.
 .PARAMETER ReferenceDir
-  Root of the unpacked reference client, e.g. 'C:\Users\sboky\Downloads\stalcraft_pre (1)'.
+  Root of the unpacked reference client, e.g. "$env:USERPROFILE\Downloads\stalcraft_pre (1)".
 .PARAMETER Force
   Overwrite existing outputs.
 #>
 param(
-    [string]$ReferenceDir = 'C:\Users\sboky\Downloads\stalcraft_pre (1)',
+    [string]$ReferenceDir = "$env:USERPROFILE\Downloads\stalcraft_pre (1)",
     [switch]$Force
 )
 

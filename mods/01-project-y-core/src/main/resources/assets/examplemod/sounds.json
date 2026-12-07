@@ -1,29 +1,71 @@
 {
-  "food_synthetic": {
-    "sounds": ["examplemod:food/synthetic"]
+  "rain_wet_step": {
+    "sounds": [
+      "examplemod:weather/wet_step_1",
+      "examplemod:weather/wet_step_2",
+      "examplemod:weather/wet_step_3",
+      "examplemod:weather/wet_step_4",
+      "examplemod:weather/wet_step_5",
+      "examplemod:weather/wet_step_6",
+      "examplemod:weather/wet_step_7",
+      "examplemod:weather/wet_step_8"
+    ]
+  },
+  "vault_unseal": {
+    "sounds": [
+      "examplemod:structures/vault/vault_unseal"
+    ]
+  },
+  "vault_open": {
+    "sounds": [
+      "examplemod:structures/vault/vault_open"
+    ]
+  },
+  "vault_refuse": {
+    "sounds": [
+      "examplemod:structures/vault/vault_refuse"
+    ]
   },
   "infection_cough": {
     "subtitle": "subtitles.examplemod.infection_cough",
-    "sounds": ["examplemod:infection/cough_1", "examplemod:infection/cough_2", "examplemod:infection/cough_3"]
+    "sounds": [
+      "examplemod:infection/cough_1",
+      "examplemod:infection/cough_2",
+      "examplemod:infection/cough_3"
+    ]
   },
   "infection_groan": {
     "subtitle": "subtitles.examplemod.infection_groan",
-    "sounds": ["examplemod:infection/groan_1", "examplemod:infection/groan_2", "examplemod:infection/groan_3"]
+    "sounds": [
+      "examplemod:infection/groan_1",
+      "examplemod:infection/groan_2",
+      "examplemod:infection/groan_3"
+    ]
   },
   "medical_medkit_open": {
-    "sounds": ["examplemod:medical/medkit_open"]
+    "sounds": [
+      "examplemod:medical/medkit_open"
+    ]
   },
   "medical_medkit_close": {
-    "sounds": ["examplemod:medical/medkit_close"]
+    "sounds": [
+      "examplemod:medical/medkit_close"
+    ]
   },
   "medical_tablets_handle": {
-    "sounds": ["examplemod:medical/tablets_handle"]
+    "sounds": [
+      "examplemod:medical/tablets_handle"
+    ]
   },
   "medical_tablets_pop": {
-    "sounds": ["examplemod:medical/tablets_pop"]
+    "sounds": [
+      "examplemod:medical/tablets_pop"
+    ]
   },
   "medical_tablets_swallow": {
-    "sounds": ["examplemod:medical/tablets_swallow"]
+    "sounds": [
+      "examplemod:medical/tablets_swallow"
+    ]
   },
   "geiger_click": {
     "sounds": [
@@ -38,10 +80,15 @@
     ]
   },
   "contamination_bio": {
-    "sounds": ["examplemod:contamination/biological"]
+    "sounds": [
+      "examplemod:contamination/biological"
+    ]
   },
   "contamination_psi": {
-    "sounds": ["examplemod:contamination/psy_voices_1", "examplemod:contamination/psy_voices_2"]
+    "sounds": [
+      "examplemod:contamination/psy_voices_1",
+      "examplemod:contamination/psy_voices_2"
+    ]
   },
   "loot_search": {
     "sounds": [
@@ -64,7 +111,7 @@
   },
   "notification_ping": {
     "sounds": [
-      "examplemod:notification/terminal_note"
+      "examplemod:notification/double_pulse"
     ]
   },
   "notification_complete": {
@@ -78,55 +125,145 @@
     ]
   },
   "anomaly_electra": {
-    "sounds": ["examplemod:anomalies/field/electra"]
+    "sounds": [
+      "examplemod:anomalies/field/electra"
+    ]
   },
   "anomaly_electra_hit": {
-    "sounds": [{"name": "examplemod:anomalies/impacts/electra_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/electra_2", "attenuation_distance": 28}]
+    "sounds": [
+      {
+        "name": "examplemod:anomalies/impacts/electra_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "examplemod:anomalies/impacts/electra_2",
+        "attenuation_distance": 28
+      }
+    ]
   },
   "anomaly_kissel": {
-    "sounds": ["examplemod:anomalies/field/kissel"]
+    "sounds": [
+      "examplemod:anomalies/field/kissel"
+    ]
   },
   "anomaly_kissel_hit": {
-    "sounds": [{"name": "examplemod:anomalies/impacts/kissel_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/kissel_2", "attenuation_distance": 28}]
+    "sounds": [
+      {
+        "name": "examplemod:anomalies/impacts/kissel_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "examplemod:anomalies/impacts/kissel_2",
+        "attenuation_distance": 28
+      }
+    ]
   },
   "anomaly_carousel_hit": {
-    "sounds": [{"name": "examplemod:anomalies/impacts/carousel_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/carousel_2", "attenuation_distance": 28}]
+    "sounds": [
+      {
+        "name": "examplemod:anomalies/impacts/carousel_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "examplemod:anomalies/impacts/carousel_2",
+        "attenuation_distance": 28
+      }
+    ]
   },
   "anomaly_carousel": {
-    "sounds": ["examplemod:anomalies/field/carousel"]
+    "sounds": [
+      "examplemod:anomalies/field/carousel"
+    ]
   },
   "anomaly_carousel_bolt": {
-    "sounds": ["examplemod:anomalies/carousel_bolt"]
+    "sounds": [
+      "examplemod:anomalies/carousel_bolt"
+    ]
   },
   "anomaly_trampoline": {
-    "sounds": ["examplemod:anomalies/field/trampoline"]
+    "sounds": [
+      "examplemod:anomalies/field/trampoline"
+    ]
   },
   "anomaly_trampoline_hit": {
-    "sounds": [{"name": "examplemod:anomalies/impacts/trampoline_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/trampoline_2", "attenuation_distance": 28}]
+    "sounds": [
+      {
+        "name": "examplemod:anomalies/impacts/trampoline_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "examplemod:anomalies/impacts/trampoline_2",
+        "attenuation_distance": 28
+      }
+    ]
   },
   "anomaly_steam": {
-    "sounds": ["examplemod:anomalies/field/steam"]
+    "sounds": [
+      "examplemod:anomalies/field/steam"
+    ]
   },
   "anomaly_steam_hit": {
-    "sounds": [{"name": "examplemod:anomalies/impacts/steam_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/steam_2", "attenuation_distance": 28}]
+    "sounds": [
+      {
+        "name": "examplemod:anomalies/impacts/steam_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "examplemod:anomalies/impacts/steam_2",
+        "attenuation_distance": 28
+      }
+    ]
   },
   "anomaly_funnel_hit": {
-    "sounds": [{"name": "examplemod:anomalies/impacts/funnel_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/funnel_2", "attenuation_distance": 28}]
+    "sounds": [
+      {
+        "name": "examplemod:anomalies/impacts/funnel_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "examplemod:anomalies/impacts/funnel_2",
+        "attenuation_distance": 28
+      }
+    ]
   },
   "anomaly_funnel": {
-    "sounds": ["examplemod:anomalies/field/funnel"]
+    "sounds": [
+      "examplemod:anomalies/field/funnel"
+    ]
   },
   "anomaly_blackhole": {
-    "sounds": ["examplemod:anomalies/field/blackhole"]
+    "sounds": [
+      "examplemod:anomalies/field/blackhole"
+    ]
   },
   "anomaly_blackhole_active": {
-    "sounds": [{"name": "examplemod:anomalies/impacts/blackhole_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/blackhole_2", "attenuation_distance": 28}]
+    "sounds": [
+      {
+        "name": "examplemod:anomalies/impacts/blackhole_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "examplemod:anomalies/impacts/blackhole_2",
+        "attenuation_distance": 28
+      }
+    ]
   },
   "anomaly_lighter_hit": {
-    "sounds": [{"name": "examplemod:anomalies/impacts/lighter_1", "attenuation_distance": 28}, {"name": "examplemod:anomalies/impacts/lighter_2", "attenuation_distance": 28}]
+    "sounds": [
+      {
+        "name": "examplemod:anomalies/impacts/lighter_1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "examplemod:anomalies/impacts/lighter_2",
+        "attenuation_distance": 28
+      }
+    ]
   },
   "anomaly_lighter": {
-    "sounds": ["examplemod:anomalies/field/lighter"]
+    "sounds": [
+      "examplemod:anomalies/field/lighter"
+    ]
   },
   "zone_distant_roar": {
     "sounds": [
@@ -145,46 +282,106 @@
     ]
   },
   "zone_heartbeat": {
-    "sounds": ["examplemod:zone/heartbeat_1"]
+    "sounds": [
+      "examplemod:zone/heartbeat_1"
+    ]
   },
   "blowout_rumble": {
-    "sounds": [{"name": "examplemod:blowout/rumble", "stream": true}]
+    "sounds": [
+      {
+        "name": "examplemod:blowout/rumble",
+        "stream": true
+      }
+    ]
+  },
+  "blowout_distant": {
+    "sounds": [
+      "examplemod:blowout/distant_1",
+      "examplemod:blowout/distant_2"
+    ]
+  },
+  "blowout_siren": {
+    "sounds": [
+      "examplemod:blowout/siren"
+    ]
   },
   "blowout_strike": {
-    "sounds": ["examplemod:blowout/strike_1", "examplemod:blowout/strike_2", "examplemod:blowout/strike_3"]
+    "sounds": [
+      "examplemod:blowout/strike_1",
+      "examplemod:blowout/strike_2",
+      "examplemod:blowout/strike_3"
+    ]
   },
   "blowout_wave": {
-    "sounds": ["examplemod:blowout/wave_1", "examplemod:blowout/wave_2"]
+    "sounds": [
+      "examplemod:blowout/wave_1",
+      "examplemod:blowout/wave_2"
+    ]
   },
   "blowout_storm": {
-    "sounds": [{"name": "examplemod:blowout/storm", "stream": true}]
+    "sounds": [
+      {
+        "name": "examplemod:blowout/storm",
+        "stream": true
+      }
+    ]
   },
   "blowout_crows": {
-    "sounds": ["examplemod:blowout/crow_1", "examplemod:blowout/crow_2", "examplemod:blowout/crow_3"]
+    "sounds": [
+      "examplemod:blowout/crow_1",
+      "examplemod:blowout/crow_2",
+      "examplemod:blowout/crow_3"
+    ]
   },
   "blowout_begin": {
-    "sounds": [{"name": "examplemod:blowout/begin", "stream": true}]
+    "sounds": [
+      {
+        "name": "examplemod:blowout/begin",
+        "stream": true
+      }
+    ]
   },
   "blowout_wind": {
-    "sounds": [{"name": "examplemod:blowout/wind", "stream": true}]
+    "sounds": [
+      {
+        "name": "examplemod:blowout/wind",
+        "stream": true
+      }
+    ]
   },
   "blowout_impact": {
-    "sounds": ["examplemod:blowout/impact"]
+    "sounds": [
+      "examplemod:blowout/impact"
+    ]
   },
   "blowout_outro": {
-    "sounds": [{"name": "examplemod:blowout/outro", "stream": true}]
+    "sounds": [
+      {
+        "name": "examplemod:blowout/outro",
+        "stream": true
+      }
+    ]
   },
   "blowout_psy": {
-    "sounds": ["examplemod:blowout/psy"]
+    "sounds": [
+      "examplemod:blowout/psy"
+    ]
   },
   "zone_combat_tension": {
-    "sounds": ["examplemod:zone/tension_1", "examplemod:zone/tension_2"]
+    "sounds": [
+      "examplemod:zone/tension_1",
+      "examplemod:zone/tension_2"
+    ]
   },
   "ui_backpack_open": {
-    "sounds": ["examplemod:ui/backpack_open"]
+    "sounds": [
+      "examplemod:ui/inventory_open"
+    ]
   },
   "ui_backpack_close": {
-    "sounds": ["examplemod:ui/backpack_close"]
+    "sounds": [
+      "examplemod:ui/inventory_close"
+    ]
   },
   "ui_item_pickup": {
     "sounds": [
@@ -200,13 +397,19 @@
     ]
   },
   "ui_item_deny": {
-    "sounds": ["examplemod:ui/item_deny"]
+    "sounds": [
+      "examplemod:ui/item_deny"
+    ]
   },
   "ui_item_drop": {
-    "sounds": ["examplemod:ui/drop"]
+    "sounds": [
+      "examplemod:ui/drop"
+    ]
   },
   "ui_armor_equip": {
-    "sounds": ["examplemod:ui/armor_1"]
+    "sounds": [
+      "examplemod:ui/armor_1"
+    ]
   },
   "ui_weapon_draw": {
     "sounds": [
@@ -222,25 +425,39 @@
     ]
   },
   "ui_click": {
-    "sounds": ["examplemod:ui/pda_tab"]
+    "sounds": [
+      "examplemod:ui/click_smooth"
+    ]
   },
   "ui_sort": {
-    "sounds": ["examplemod:ui/sort"]
+    "sounds": [
+      "examplemod:ui/sort"
+    ]
   },
   "ui_pda_open": {
-    "sounds": ["examplemod:ui/pda_open"]
+    "sounds": [
+      "examplemod:ui/pda_open"
+    ]
   },
   "ui_pda_close": {
-    "sounds": ["examplemod:ui/pda_close"]
+    "sounds": [
+      "examplemod:ui/pda_close"
+    ]
   },
   "ui_pda_tab": {
-    "sounds": ["examplemod:ui/pda_tab"]
+    "sounds": [
+      "examplemod:ui/pda_tab"
+    ]
   },
   "ui_confirm": {
-    "sounds": ["examplemod:ui/confirm"]
+    "sounds": [
+      "examplemod:ui/confirm"
+    ]
   },
   "ui_coin": {
-    "sounds": ["examplemod:ui/coin"]
+    "sounds": [
+      "examplemod:ui/coin"
+    ]
   },
   "combat_flesh_hit": {
     "sounds": [
@@ -258,19 +475,29 @@
     ]
   },
   "food_bread": {
-    "sounds": ["examplemod:food/bread"]
+    "sounds": [
+      "examplemod:food/bread"
+    ]
   },
   "food_sausage": {
-    "sounds": ["examplemod:food/sausage"]
+    "sounds": [
+      "examplemod:food/sausage"
+    ]
   },
   "food_stew": {
-    "sounds": ["examplemod:food/stew"]
+    "sounds": [
+      "examplemod:food/stew"
+    ]
   },
   "food_energy": {
-    "sounds": ["examplemod:food/energy"]
+    "sounds": [
+      "examplemod:food/energy"
+    ]
   },
   "combat_ear_ring": {
-    "sounds": ["examplemod:combat/ear_ring"]
+    "sounds": [
+      "examplemod:combat/ear_ring"
+    ]
   },
   "combat_armor_hit": {
     "sounds": [
@@ -279,39 +506,723 @@
       "examplemod:combat/armor_3"
     ]
   },
+  "raid_arrival": {
+    "sounds": [
+      "examplemod:ambient/raid_arrival"
+    ]
+  },
   "ambient_zone_empty_city": {
     "category": "music",
     "stream": true,
-    "sounds": ["examplemod:ambient/zone_empty_city"]
+    "sounds": [
+      "examplemod:ambient/zone_empty_city"
+    ]
   },
   "ambient_zone_stalker": {
     "category": "music",
     "stream": true,
-    "sounds": ["examplemod:ambient/zone_stalker"]
+    "sounds": [
+      "examplemod:ambient/zone_stalker"
+    ]
   },
   "ambient_zone_creep": {
     "category": "music",
     "stream": true,
-    "sounds": ["examplemod:ambient/zone_creep"]
+    "sounds": [
+      "examplemod:ambient/zone_creep"
+    ]
   },
   "ambient_zone_corrupt": {
     "category": "music",
     "stream": true,
-    "sounds": ["examplemod:ambient/zone_corrupt"]
+    "sounds": [
+      "examplemod:ambient/zone_corrupt"
+    ]
   },
   "ambient_zone_paranoia": {
     "category": "music",
     "stream": true,
-    "sounds": ["examplemod:ambient/zone_paranoia"]
+    "sounds": [
+      "examplemod:ambient/zone_paranoia"
+    ]
   },
   "ambient_zone_dirty_rain": {
     "category": "music",
     "stream": true,
-    "sounds": ["examplemod:ambient/zone_dirty_rain"]
-  },
-  "radio_static": {
     "sounds": [
-      "examplemod:radio/receiver_noise"
+      "examplemod:ambient/zone_dirty_rain"
+    ]
+  },
+  "radio_music_1": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      {
+        "name": "examplemod:radio/music/radio_music_1",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "radio_music_2": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      {
+        "name": "examplemod:radio/music/radio_music_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "radio_music_3": {
+    "category": "music",
+    "stream": true,
+    "sounds": [
+      {
+        "name": "examplemod:radio/music/radio_music_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "airdrop_descent": {
+    "subtitle": "subtitles.examplemod.airdrop_descent",
+    "sounds": [
+      {
+        "name": "examplemod:events/airdrop_descent",
+        "attenuation_distance": 512
+      }
+    ]
+  },
+  "airdrop_land": {
+    "subtitle": "subtitles.examplemod.airdrop_land",
+    "sounds": [
+      {
+        "name": "examplemod:events/airdrop_land",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "loot_foley_search_bag_10": {
+    "sounds": [
+      "examplemod:search/foley/bag/10_1",
+      "examplemod:search/foley/bag/10_2",
+      "examplemod:search/foley/bag/10_3"
+    ]
+  },
+  "loot_foley_search_bag_23": {
+    "sounds": [
+      "examplemod:search/foley/bag/23_1",
+      "examplemod:search/foley/bag/23_2",
+      "examplemod:search/foley/bag/23_3"
+    ]
+  },
+  "loot_foley_search_bag_25": {
+    "sounds": [
+      "examplemod:search/foley/bag/25_1",
+      "examplemod:search/foley/bag/25_2",
+      "examplemod:search/foley/bag/25_3"
+    ]
+  },
+  "loot_foley_search_bag_33": {
+    "sounds": [
+      "examplemod:search/foley/bag/33_1",
+      "examplemod:search/foley/bag/33_2",
+      "examplemod:search/foley/bag/33_3"
+    ]
+  },
+  "loot_foley_search_bag_36": {
+    "sounds": [
+      "examplemod:search/foley/bag/36_1",
+      "examplemod:search/foley/bag/36_2",
+      "examplemod:search/foley/bag/36_3"
+    ]
+  },
+  "loot_foley_search_contents_10": {
+    "sounds": [
+      "examplemod:search/foley/contents/10_1",
+      "examplemod:search/foley/contents/10_2",
+      "examplemod:search/foley/contents/10_3"
+    ]
+  },
+  "loot_foley_search_contents_23": {
+    "sounds": [
+      "examplemod:search/foley/contents/23_1",
+      "examplemod:search/foley/contents/23_2",
+      "examplemod:search/foley/contents/23_3"
+    ]
+  },
+  "loot_foley_search_contents_25": {
+    "sounds": [
+      "examplemod:search/foley/contents/25_1",
+      "examplemod:search/foley/contents/25_2",
+      "examplemod:search/foley/contents/25_3"
+    ]
+  },
+  "loot_foley_search_contents_33": {
+    "sounds": [
+      "examplemod:search/foley/contents/33_1",
+      "examplemod:search/foley/contents/33_2",
+      "examplemod:search/foley/contents/33_3"
+    ]
+  },
+  "loot_foley_search_contents_36": {
+    "sounds": [
+      "examplemod:search/foley/contents/36_1",
+      "examplemod:search/foley/contents/36_2",
+      "examplemod:search/foley/contents/36_3"
+    ]
+  },
+  "loot_foley_search_tools_10": {
+    "sounds": [
+      "examplemod:search/foley/tools/10_1",
+      "examplemod:search/foley/tools/10_2",
+      "examplemod:search/foley/tools/10_3"
+    ]
+  },
+  "loot_foley_search_tools_23": {
+    "sounds": [
+      "examplemod:search/foley/tools/23_1",
+      "examplemod:search/foley/tools/23_2",
+      "examplemod:search/foley/tools/23_3"
+    ]
+  },
+  "loot_foley_search_tools_25": {
+    "sounds": [
+      "examplemod:search/foley/tools/25_1",
+      "examplemod:search/foley/tools/25_2",
+      "examplemod:search/foley/tools/25_3"
+    ]
+  },
+  "loot_foley_search_tools_33": {
+    "sounds": [
+      "examplemod:search/foley/tools/33_1",
+      "examplemod:search/foley/tools/33_2",
+      "examplemod:search/foley/tools/33_3"
+    ]
+  },
+  "loot_foley_search_tools_36": {
+    "sounds": [
+      "examplemod:search/foley/tools/36_1",
+      "examplemod:search/foley/tools/36_2",
+      "examplemod:search/foley/tools/36_3"
+    ]
+  },
+  "loot_foley_search_metal_10": {
+    "sounds": [
+      "examplemod:search/foley/metal/10_1",
+      "examplemod:search/foley/metal/10_2",
+      "examplemod:search/foley/metal/10_3"
+    ]
+  },
+  "loot_foley_search_metal_23": {
+    "sounds": [
+      "examplemod:search/foley/metal/23_1",
+      "examplemod:search/foley/metal/23_2",
+      "examplemod:search/foley/metal/23_3"
+    ]
+  },
+  "loot_foley_search_metal_25": {
+    "sounds": [
+      "examplemod:search/foley/metal/25_1",
+      "examplemod:search/foley/metal/25_2",
+      "examplemod:search/foley/metal/25_3"
+    ]
+  },
+  "loot_foley_search_metal_33": {
+    "sounds": [
+      "examplemod:search/foley/metal/33_1",
+      "examplemod:search/foley/metal/33_2",
+      "examplemod:search/foley/metal/33_3"
+    ]
+  },
+  "loot_foley_search_metal_36": {
+    "sounds": [
+      "examplemod:search/foley/metal/36_1",
+      "examplemod:search/foley/metal/36_2",
+      "examplemod:search/foley/metal/36_3"
+    ]
+  },
+  "loot_foley_search_wood_10": {
+    "sounds": [
+      "examplemod:search/foley/wood/10_1",
+      "examplemod:search/foley/wood/10_2",
+      "examplemod:search/foley/wood/10_3"
+    ]
+  },
+  "loot_foley_search_wood_23": {
+    "sounds": [
+      "examplemod:search/foley/wood/23_1",
+      "examplemod:search/foley/wood/23_2",
+      "examplemod:search/foley/wood/23_3"
+    ]
+  },
+  "loot_foley_search_wood_25": {
+    "sounds": [
+      "examplemod:search/foley/wood/25_1",
+      "examplemod:search/foley/wood/25_2",
+      "examplemod:search/foley/wood/25_3"
+    ]
+  },
+  "loot_foley_search_wood_33": {
+    "sounds": [
+      "examplemod:search/foley/wood/33_1",
+      "examplemod:search/foley/wood/33_2",
+      "examplemod:search/foley/wood/33_3"
+    ]
+  },
+  "loot_foley_search_wood_36": {
+    "sounds": [
+      "examplemod:search/foley/wood/36_1",
+      "examplemod:search/foley/wood/36_2",
+      "examplemod:search/foley/wood/36_3"
+    ]
+  },
+  "loot_foley_item_paper": {
+    "sounds": [
+      "examplemod:search/foley/items/paper_1",
+      "examplemod:search/foley/items/paper_2"
+    ]
+  },
+  "loot_foley_item_packaging": {
+    "sounds": [
+      "examplemod:search/foley/items/packaging_1",
+      "examplemod:search/foley/items/packaging_2"
+    ]
+  },
+  "loot_foley_item_cloth": {
+    "sounds": [
+      "examplemod:search/foley/items/cloth_1",
+      "examplemod:search/foley/items/cloth_2"
+    ]
+  },
+  "loot_foley_item_metal": {
+    "sounds": [
+      "examplemod:search/foley/items/metal_1",
+      "examplemod:search/foley/items/metal_2"
+    ]
+  },
+  "loot_foley_item_glass": {
+    "sounds": [
+      "examplemod:search/foley/items/glass_1",
+      "examplemod:search/foley/items/glass_2"
+    ]
+  },
+  "loot_foley_item_ammo": {
+    "sounds": [
+      "examplemod:search/foley/items/ammo_1",
+      "examplemod:search/foley/items/ammo_2"
+    ]
+  },
+  "loot_foley_item_electronic": {
+    "sounds": [
+      "examplemod:search/foley/items/electronic_1",
+      "examplemod:search/foley/items/electronic_2"
+    ]
+  },
+  "loot_foley_item_can": {
+    "sounds": [
+      "examplemod:search/foley/items/can_1",
+      "examplemod:search/foley/items/can_2"
+    ]
+  },
+  "loot_foley_item_generic": {
+    "sounds": [
+      "examplemod:search/foley/items/generic_1",
+      "examplemod:search/foley/items/generic_2"
+    ]
+  },
+  "item_pickup_medkit": {
+    "sounds": [
+      "examplemod:items/pickup/medkit_case_contact"
+    ]
+  },
+  "item_pickup_tablets": {
+    "sounds": [
+      "examplemod:items/pickup/tablet_blister_contact"
+    ]
+  },
+  "item_pickup_stim": {
+    "sounds": [
+      "examplemod:items/pickup/injector_body_contact"
+    ]
+  },
+  "item_pickup_syringe": {
+    "sounds": [
+      "examplemod:items/pickup/empty_syringe_contact"
+    ]
+  },
+  "item_pickup_energy_drink": {
+    "sounds": [
+      "examplemod:items/pickup/energy_can_contact"
+    ]
+  },
+  "item_pickup_water_bottle": {
+    "sounds": [
+      "examplemod:items/pickup/water_glass_contact"
+    ]
+  },
+  "item_pickup_glass_bottle": {
+    "sounds": [
+      "examplemod:items/pickup/glass_bottle_contact"
+    ]
+  },
+  "item_pickup_bread": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_bread"
+    ]
+  },
+  "item_pickup_canned_food": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_cannedmeat",
+      "examplemod:items/pickup/efp_can_pickup"
+    ]
+  },
+  "item_pickup_snack": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_snack2",
+      "examplemod:items/pickup/efp_snack_pickup"
+    ]
+  },
+  "item_pickup_cigarettes": {
+    "sounds": [
+      "examplemod:items/pickup/cigarette_pack_contact"
+    ]
+  },
+  "item_pickup_lighter": {
+    "sounds": [
+      "examplemod:items/pickup/lighter_body_contact"
+    ]
+  },
+  "item_pickup_tape": {
+    "sounds": [
+      "examplemod:items/pickup/tape_roll_contact"
+    ]
+  },
+  "item_pickup_sewing": {
+    "sounds": [
+      "examplemod:items/pickup/sewing_pouch_contact"
+    ]
+  },
+  "item_pickup_toolkit": {
+    "sounds": [
+      "examplemod:items/pickup/bits_case_contact_1",
+      "examplemod:items/pickup/bits_case_contact_2"
+    ]
+  },
+  "item_pickup_repairkit": {
+    "sounds": [
+      "examplemod:items/pickup/modification_case_contact"
+    ]
+  },
+  "item_pickup_battery": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_largebattery_1",
+      "examplemod:items/pickup/inv_items_largebattery_2"
+    ]
+  },
+  "item_pickup_radio": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_radio"
+    ]
+  },
+  "item_pickup_usb": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_usb"
+    ]
+  },
+  "item_pickup_laptop": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_laptop"
+    ]
+  },
+  "item_pickup_electronics": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_device",
+      "examplemod:items/pickup/inv_items_miscelectronics_1",
+      "examplemod:items/pickup/inv_items_miscelectronics_2"
+    ]
+  },
+  "item_pickup_optics": {
+    "sounds": [
+      "examplemod:items/pickup/binocular_body_contact"
+    ]
+  },
+  "item_pickup_nightvision": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_nightvision"
+    ]
+  },
+  "item_pickup_filter": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_filter",
+      "examplemod:items/pickup/inv_items_filtercan"
+    ]
+  },
+  "item_pickup_gun_oil": {
+    "sounds": [
+      "examplemod:items/pickup/oil_tin_contact"
+    ]
+  },
+  "item_pickup_keys": {
+    "sounds": [
+      "examplemod:items/pickup/efp_key_pickup"
+    ]
+  },
+  "item_pickup_jewelry": {
+    "sounds": [
+      "examplemod:items/pickup/chain_contact"
+    ]
+  },
+  "item_pickup_documents": {
+    "sounds": [
+      "examplemod:items/pickup/document_contact"
+    ]
+  },
+  "item_pickup_container": {
+    "sounds": [
+      "examplemod:items/pickup/artefact_case_contact"
+    ]
+  },
+  "item_pickup_artefact": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_artefact_1",
+      "examplemod:items/pickup/inv_items_artefact_2",
+      "examplemod:items/pickup/inv_items_artefact_3",
+      "examplemod:items/pickup/inv_items_artefact_4",
+      "examplemod:items/pickup/inv_items_artefact_5"
+    ]
+  },
+  "item_pickup_armor": {
+    "sounds": [
+      "examplemod:items/pickup/efp_armor_pickup",
+      "examplemod:items/pickup/inv_items_lightarmor",
+      "examplemod:items/pickup/inv_items_mediumarmor"
+    ]
+  },
+  "item_pickup_helmet": {
+    "sounds": [
+      "examplemod:items/pickup/efp_helmet_pickup"
+    ]
+  },
+  "item_pickup_weapon_pistol": {
+    "sounds": [
+      "examplemod:items/pickup/efp_pistol_pickup"
+    ]
+  },
+  "item_pickup_weapon_rifle": {
+    "sounds": [
+      "examplemod:items/pickup/efp_rifle_pickup",
+      "examplemod:items/pickup/efp_ar_pickup"
+    ]
+  },
+  "item_pickup_weapon_shotgun": {
+    "sounds": [
+      "examplemod:items/pickup/efp_pump_pickup"
+    ]
+  },
+  "item_pickup_weapon_dmr": {
+    "sounds": [
+      "examplemod:items/pickup/efp_dmr_pickup"
+    ]
+  },
+  "item_pickup_ammo": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_ammo_1",
+      "examplemod:items/pickup/inv_items_ammo_2",
+      "examplemod:items/pickup/inv_items_ammo_3"
+    ]
+  },
+  "item_pickup_attachment": {
+    "sounds": [
+      "examplemod:items/pickup/efp_attachment_pickup",
+      "examplemod:items/pickup/inv_items_attchmetal"
+    ]
+  },
+  "item_pickup_magazine": {
+    "sounds": [
+      "examplemod:items/pickup/inv_items_magazine_1",
+      "examplemod:items/pickup/inv_items_magazine_2"
+    ]
+  },
+  "item_pickup_parts": {
+    "sounds": [
+      "examplemod:items/pickup/spark_plug_contact"
+    ]
+  },
+  "item_pickup_small_pack": {
+    "sounds": [
+      "examplemod:items/pickup/fuel_packet_contact"
+    ]
+  },
+  "item_pickup_tablet_sachet": {
+    "sounds": [
+      "examplemod:items/pickup/tablet_sachet_contact"
+    ]
+  },
+  "item_pickup_canteen": {
+    "sounds": [
+      "examplemod:items/pickup/covered_canteen_contact"
+    ]
+  },
+  "item_pickup_compass": {
+    "sounds": [
+      "examplemod:items/pickup/compass_contact"
+    ]
+  },
+  "item_pickup_optical_module": {
+    "sounds": [
+      "examplemod:items/pickup/optical_module_contact"
+    ]
+  },
+  "item_pickup_dog_tag": {
+    "sounds": [
+      "examplemod:items/pickup/dog_tag_contact"
+    ]
+  },
+  "item_pickup_ring_box": {
+    "sounds": [
+      "examplemod:items/pickup/ring_box_contact"
+    ]
+  },
+  "item_pickup_metal_case": {
+    "sounds": [
+      "examplemod:items/pickup/cigarette_case_contact"
+    ]
+  },
+  "item_pickup_card_pass": {
+    "sounds": [
+      "examplemod:items/pickup/pass_card_contact"
+    ]
+  },
+  "item_pickup_leather_book": {
+    "sounds": [
+      "examplemod:items/pickup/bound_book_contact"
+    ]
+  },
+  "item_pickup_flight_recorder": {
+    "sounds": [
+      "examplemod:items/pickup/recorder_body_contact"
+    ]
+  },
+  "item_pickup_dosimeter": {
+    "sounds": [
+      "examplemod:items/pickup/dosimeter_body_contact"
+    ]
+  },
+  "item_pickup_watch": {
+    "sounds": [
+      "examplemod:items/pickup/watch_strap_contact"
+    ]
+  },
+  "item_pickup_cassette": {
+    "sounds": [
+      "examplemod:items/pickup/cassette_shell_contact"
+    ]
+  },
+  "item_pickup_sealed_can": {
+    "sounds": [
+      "examplemod:items/pickup/sealed_can_contact"
+    ]
+  },
+  "item_pickup_wire": {
+    "sounds": [
+      "examplemod:items/pickup/wire_coil_contact"
+    ]
+  },
+  "airdrop_rotor": {
+    "subtitle": "subtitles.examplemod.airdrop_rotor",
+    "sounds": [
+      {
+        "name": "examplemod:events/airdrop_rotor",
+        "attenuation_distance": 512
+      }
+    ]
+  },
+  "airdrop_canopy": {
+    "subtitle": "subtitles.examplemod.airdrop_canopy",
+    "sounds": [
+      {
+        "name": "examplemod:events/airdrop_canopy",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "airdrop_fabric_settle": {
+    "subtitle": "subtitles.examplemod.airdrop_fabric_settle",
+    "sounds": [
+      {
+        "name": "examplemod:events/airdrop_fabric_settle",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "rift_idle": {
+    "subtitle": "subtitles.examplemod.rift_idle",
+    "sounds": [
+      {
+        "name": "examplemod:events/rift_idle",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "rift_running": {
+    "subtitle": "subtitles.examplemod.rift_running",
+    "sounds": [
+      {
+        "name": "examplemod:events/rift_running",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "rift_start": {
+    "subtitle": "subtitles.examplemod.rift_start",
+    "sounds": [
+      {
+        "name": "examplemod:events/rift_start",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "rift_wave": {
+    "subtitle": "subtitles.examplemod.rift_wave",
+    "sounds": [
+      {
+        "name": "examplemod:events/rift_wave",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "rift_finish": {
+    "subtitle": "subtitles.examplemod.rift_finish",
+    "sounds": [
+      {
+        "name": "examplemod:events/rift_finish",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "ui_nvg_on": {
+    "sounds": [
+      "examplemod:ui/nvg_on"
+    ]
+  },
+  "ui_nvg_off": {
+    "sounds": [
+      "examplemod:ui/nvg_off"
+    ]
+  },
+  "radar_power_on": {
+    "sounds": [
+      "examplemod:radar/radar_power_on"
+    ]
+  },
+  "radar_ping": {
+    "sounds": [
+      "examplemod:radar/radar_ping"
+    ]
+  },
+  "radar_ping_rare": {
+    "sounds": [
+      "examplemod:radar/radar_ping_rare"
     ]
   }
 }

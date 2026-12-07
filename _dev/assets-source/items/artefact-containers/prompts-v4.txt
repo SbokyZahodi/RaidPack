@@ -1,0 +1,27 @@
+Project Y / artifact-container icon concepts v4
+Built-in ImageGen, transparent background enabled.
+
+makeshift-container-v4.png
+Edit target: makeshift-container-v3.png
+
+Use case: precise-object-edit. Make a new view of this exact Project Y item icon. The input image is the only object reference. Change the viewing direction only.
+Rotate the same closed three-chamber container to face the camera perfectly straight and level left-to-right. Make a centered orthographic front elevation with the same slight tilt down (about 34 degrees) as the reference so all three tops remain visible. Set horizontal yaw to exactly zero and roll to exactly zero. The front is fully symmetrical in perspective; no left or right turn, no diagonal recession, and neither side is closer to the camera. The three closed lid centers line up on a single perfectly horizontal line, as do the three front catches. Keep all three bays the same size, with a level base and rear frame. The left and right outer shapes should be mirrors in silhouette; retain subtle natural variations in the surface finish.
+Preserve the exact build, tier identity, three cap shapes, chamber proportions, gaskets, fasteners, rear bracket, side mounts, colors, surface finish, scuffs, lighting style and number of elements. Keep all lids fully closed. This is a new camera angle for the existing item, not an item redesign. Same square framing, similarly centered size and transparent PNG background. No floor shadow, crop, background, or new details.
+Preserve this specific makeshift unit: three warm galvanized rounded cans with riveted domed caps, solid latch on each, common riveted rail, and narrow tan webbing ends. Keep the mild wear.
+
+stalker-container-v4.png
+Edit target: stalker-container-v3.png
+
+Use case: precise-object-edit. Make a new view of this exact Project Y item icon. The input image is the only object reference. Change the viewing direction only.
+Rotate the same closed three-chamber container to face the camera perfectly straight and level left-to-right. Make a centered orthographic front elevation with the same slight tilt down (about 34 degrees) as the reference so all three tops remain visible. Set horizontal yaw to exactly zero and roll to exactly zero. The front is fully symmetrical in perspective; no left or right turn, no diagonal recession, and neither side is closer to the camera. The three closed lid centers line up on a single perfectly horizontal line, as do the three front catches. Keep all three bays the same size, with a level base and rear frame. The left and right outer shapes should be mirrors in silhouette; retain subtle natural variations in the surface finish.
+Preserve the exact build, tier identity, three cap shapes, chamber proportions, gaskets, fasteners, rear bracket, side mounts, colors, surface finish, scuffs, lighting style and number of elements. Keep all lids fully closed. This is a new camera angle for the existing item, not an item redesign. Same square framing, similarly centered size and transparent PNG background. No floor shadow, crop, background, or new details.
+Preserve this specific stalker unit: olive-painted rounded three-lobed body, olive caps with a silver worn rim, charcoal gasket at each lid, silver latches, dark rubber bottom, and two olive mounting ears.
+
+masterwork-container-v4.png
+Edit target: masterwork-container-v3.png
+
+Use case: precise-object-edit. Make a new view of this exact Project Y item icon. The input image is the only object reference. Change the viewing direction only.
+Rotate the same closed three-chamber container to face the camera perfectly straight and level left-to-right. Make a centered orthographic front elevation with the same slight tilt down (about 34 degrees) as the reference so all three tops remain visible. Set horizontal yaw to exactly zero and roll to exactly zero. The front is fully symmetrical in perspective; no left or right turn, no diagonal recession, and neither side is closer to the camera. The three closed lid centers line up on a single perfectly horizontal line, as do the three front catches. Keep all three bays the same size, with a level base and rear frame. The left and right outer shapes should be mirrors in silhouette; retain subtle natural variations in the surface finish.
+Preserve the exact build, tier identity, three cap shapes, chamber proportions, gaskets, fasteners, rear bracket, side mounts, colors, surface finish, scuffs, lighting style and number of elements. Keep all lids fully closed. This is a new camera angle for the existing item, not an item redesign. Same square framing, similarly centered size and transparent PNG background. No floor shadow, crop, background, or new details.
+Preserve this specific masterwork unit: three dark slate faceted deep chambers with octagonal closed caps, bright steel collars, compact cam tabs, the fitted base rail, and the machined rear bracket with its mounting ears.
+

@@ -2,8 +2,8 @@ package com.example.examplemod.hideout;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.hideout.compat.ZcraftHideoutCompat;
-import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.network.ModNetworking;
+import com.example.examplemod.network.ProjectYNotifications;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,7 +12,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -27,6 +26,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class HideoutEvents {
     private HideoutEvents() { }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void interact(PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)
@@ -47,10 +47,13 @@ public final class HideoutEvents {
         if (!kind.isBlank()) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
-            if (event.getHand() == InteractionHand.MAIN_HAND) HideoutSessions.open(player, kind, event.getPos());
-            return;
+            if (event.getHand() == InteractionHand.MAIN_HAND) {
+                if (kind.equals("radio")) HideoutRadio.use(player, event.getPos(), player.isShiftKeyDown());
+                else HideoutSessions.open(player, kind, event.getPos());
+            }
         }
     }
+
     private static String conflict(ServerLevel level, BlockState state, BlockPos pos) {
         try {
             var reservation = HideoutReservations.conflict(ZcraftHideoutCompat.occupiedCells(state, pos));
@@ -61,6 +64,7 @@ public final class HideoutEvents {
                     ? "Не удалось проверить размеры мебели." : null;
         }
     }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void placed(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !HideoutService.applicable(level)) return;
@@ -75,6 +79,7 @@ public final class HideoutEvents {
             if (event.getEntity() instanceof ServerPlayer player) ProjectYNotifications.notify(player, reason);
         }
     }
+
     public static boolean protectedBlock(ServerLevel level, BlockPos pos) {
         if (HideoutService.managed(level, pos)) return true;
         for (var site : HideoutLayout.SITES) for (var equipment : HideoutLayout.equipment(site.id()))
@@ -87,6 +92,7 @@ public final class HideoutEvents {
         }
         return false;
     }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void broken(BlockEvent.BreakEvent event) {
         if (event.getLevel() instanceof ServerLevel level && HideoutService.applicable(level)
@@ -94,17 +100,20 @@ public final class HideoutEvents {
             event.setCanceled(true);
         }
     }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void explosion(ExplosionEvent.Detonate event) {
         if (event.getLevel() instanceof ServerLevel level && HideoutService.applicable(level))
             event.getAffectedBlocks().removeIf(pos -> protectedBlock(level, pos));
     }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void piston(PistonEvent.Pre event) {
         if (event.getLevel() instanceof ServerLevel level && HideoutService.applicable(level)
                 && HideoutReservations.near(event.getPos(), 13))
             event.setCanceled(true);
     }
+
     @SubscribeEvent
     public static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
@@ -112,27 +121,31 @@ public final class HideoutEvents {
             if (!com.example.examplemod.extraction.AgropromRaid.isActive(player)) HideoutService.ensureBase(player);
             syncReservations(player);
         }
-        var state = HideoutService.state(player);
-        long remaining = state.getLong("KitchenRemaining");
-        if (state.getBoolean("kitchen") && remaining > 0) {
-            state.putLong("KitchenRemaining", HideoutRules.advanceKitchen(remaining, 1));
-            if (remaining == 1 || player.tickCount % 20 == 0) HideoutData.get(player.serverLevel()).setDirty();
-        }
         HideoutSessions.tick(player);
         HideoutRadio.tick(player);
     }
+
     private static void syncReservations(ServerPlayer player) {
         ModNetworking.sendToPlayer(player, new HideoutReservationsPacket(HideoutService.applicable(player.serverLevel())));
     }
+
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) { HideoutService.ensureBase(player); syncReservations(player); }
+        if (event.getEntity() instanceof ServerPlayer player) {
+            HideoutService.ensureBase(player);
+            syncReservations(player);
+            HideoutRadio.resume(player);
+        }
     }
+
     @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) syncReservations(player);
     }
+
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) syncReservations(player);
     }
+
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) { HideoutSessions.close(event.getEntity().getUUID()); }
+
     @SubscribeEvent public static void stop(ServerStoppedEvent event) { HideoutSessions.clear(); }
 }

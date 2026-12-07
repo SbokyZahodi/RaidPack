@@ -27,7 +27,6 @@ import net.minecraftforge.eventbus.api.IEventBus;
 /** AI-domain mutants registered through Core's shared registries. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class MutantContent {
-    private static final float SIZE_SCALE = 1.5F;
     public record Kind(String id, float width, float height, double health, double speed,
                        double damage, RegistryObject<EntityType<MutantEntity>> type,
                        RegistryObject<? extends Item> egg) {}
@@ -39,24 +38,27 @@ public final class MutantContent {
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, "projecty_mutants");
     private static final Map<String, RegistryObject<SoundEvent>> SOUND_EVENTS = new HashMap<>();
     public static void register(IEventBus bus) {
-        add("boar", 1.1F, 1.0F, 100, 7, 2_000);
-        add("flesh", 1.1F, 1.1F, 75, 4, 1_800);
-        add("dog", .65F, .7F, 40, 4, 2_200);
-        add("pseudodog", .8F, .85F, 70, 6, 3_500);
-        add("snork", .75F, 1.1F, 90, 7, 5_000);
-        add("krovosos", .8F, 1.9F, 150, 9, 8_000);
-        add("chimera", 1.3F, 1.5F, 250, 12, 12_000);
-        add("pseudogigant", 1.8F, 2.1F, 500, 16, 15_000);
-        add("tushkan", .4F, .35F, 15, 2, 800);
-        add("cat", .6F, .6F, 35, 3, 1_200);
+        // Collision boxes are the STALCRAFT 2019 setSize values from its
+        // EntityXxx constructors; the heights are raised only where the visible
+        // idle mesh is taller than the source box. Models are authored in metres
+        // and rendered 1:1, so these numbers do not scale the mesh.
+        add("boar", 1.2F, 1.2F, 100, 7, basePartPrice("boar"));
+        add("flesh", 1.2F, 1.3F, 75, 4, basePartPrice("flesh"));
+        add("dog", .75F, 1.0F, 40, 4, basePartPrice("dog"));
+        add("pseudodog", .99F, .95F, 70, 6, basePartPrice("pseudodog"));
+        add("snork", .75F, .8F, 90, 7, basePartPrice("snork"));
+        add("krovosos", .8F, 1.85F, 150, 9, basePartPrice("krovosos"));
+        add("chimera", 1.3F, 1.2F, 250, 12, basePartPrice("chimera"));
+        add("pseudogigant", .9F, 1.9F, 500, 16, basePartPrice("pseudogigant"));
+        add("tushkan", .45F, .65F, 15, 2, basePartPrice("tushkan"));
+        add("cat", .75F, 1.05F, 35, 3, basePartPrice("cat"));
         SOUNDS.register(bus);
     }
-    private static void add(String id, float baseWidth, float baseHeight, double hp, double damage, int partPrice) {
-        // The humanoid bloodsucker keeps its original 1.9 m height. Scaling it
-        // like the other mutants made its mesh, hitbox and corpse 2.85 m tall.
-        float sizeScale = "krovosos".equals(id) ? 1.0F : SIZE_SCALE;
-        float width = baseWidth * sizeScale;
-        float height = baseHeight * sizeScale;
+    /** Base trophy value without requiring item/entity registration. */
+    public static int basePartPrice(String kind) {
+        return MutantPartPrices.price(kind);
+    }
+    private static void add(String id, float width, float height, double hp, double damage, int partPrice) {
         var type = ExampleMod.ENTITY_TYPES.register("mutant_" + id, () -> EntityType.Builder
                 .<MutantEntity>of(MutantEntity::new, MobCategory.MONSTER).sized(width, height)
                 .clientTrackingRange(10).updateInterval(3).build("mutant_" + id));

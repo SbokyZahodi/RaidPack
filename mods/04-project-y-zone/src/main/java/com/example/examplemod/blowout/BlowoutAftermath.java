@@ -6,6 +6,7 @@ import com.example.examplemod.anomalies.AnomalyPlacementStore;
 import com.example.examplemod.anomalies.AnomalyType;
 import com.example.examplemod.anomalies.AnomalyZoneSpawner;
 import com.example.examplemod.content.ArtefactContent;
+import com.example.examplemod.content.artefact.ArtefactItem;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
 import net.minecraft.core.BlockPos;
@@ -153,7 +154,7 @@ public final class BlowoutAftermath {
     private static boolean spawnInField(ServerLevel overworld, AnomalyInstance instance,
                                         java.util.Random rng) {
         String artefactId = ArtefactDropTable.rollArtefactId(rng, instance.type().id());
-        ItemStack stack = stackFor(artefactId);
+        ItemStack stack = stackFor(overworld, artefactId);
         if (stack.isEmpty()) {
             return false;
         }
@@ -177,10 +178,10 @@ public final class BlowoutAftermath {
         return true;
     }
 
-    private static ItemStack stackFor(String artefactId) {
+    private static ItemStack stackFor(ServerLevel level, String artefactId) {
         for (ArtefactContent.Entry entry : ArtefactContent.entries()) {
             if (entry.definition().id().equals(artefactId)) {
-                return new ItemStack(entry.item().get());
+                return ArtefactItem.createFind(entry.item().get(), level.random);
             }
         }
         List<ArtefactContent.Entry> catalog = ArtefactContent.entries();
@@ -188,7 +189,7 @@ public final class BlowoutAftermath {
             return ItemStack.EMPTY;
         }
         // Registry not ready or id renamed: fall back instead of dropping the roll.
-        return new ItemStack(catalog.get(0).item().get());
+        return ArtefactItem.createFind(catalog.get(0).item().get(), level.random);
     }
 
     private static BlockPos findLanding(ServerLevel overworld, AnomalyInstance instance) {

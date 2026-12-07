@@ -14,7 +14,8 @@ public final class TradeRankTest {
         for (var offer : ProjectYTradeCatalog.all()) {
             boolean exempt = offer.category() == ProjectYTradeCatalog.Category.CONSUMABLES
                     || offer.category() == ProjectYTradeCatalog.Category.FURNITURE
-                    || offer.category() == ProjectYTradeCatalog.Category.DEVICES
+                    || (offer.category() == ProjectYTradeCatalog.Category.DEVICES
+                            && offer.sub() != ProjectYTradeCatalog.Sub.ARTEFACT_CONTAINERS)
                     || offer.sub() == ProjectYTradeCatalog.Sub.AMMO;
             if (exempt) {
                 require(offer.minRank() == Rank.NOVICE, "Exempt offer has a rank gate: " + offer.id());
@@ -23,7 +24,8 @@ public final class TradeRankTest {
                 }
             } else {
                 require(offer.category() == ProjectYTradeCatalog.Category.WEAPONS
-                        || offer.category() == ProjectYTradeCatalog.Category.ARMOR, "Unknown gated category");
+                        || offer.category() == ProjectYTradeCatalog.Category.ARMOR
+                        || offer.sub() == ProjectYTradeCatalog.Sub.ARTEFACT_CONTAINERS, "Unknown gated category");
                 int threshold = offer.minRank().threshold();
                 require(offer.isUnlocked(threshold), "Offer locked at its required rank: " + offer.id());
                 if (threshold > 0) {
@@ -33,8 +35,10 @@ public final class TradeRankTest {
                             "Downgrade must close purchases: " + offer.id());
                 }
                 require(offer.isUnlocked(RatingProgression.MAX_RATING), "Legend cannot buy: " + offer.id());
-                (offer.category() == ProjectYTradeCatalog.Category.ARMOR ? armorRanks : weaponRanks)
-                        .add(offer.minRank());
+                if (offer.sub() != ProjectYTradeCatalog.Sub.ARTEFACT_CONTAINERS) {
+                    (offer.category() == ProjectYTradeCatalog.Category.ARMOR ? armorRanks : weaponRanks)
+                            .add(offer.minRank());
+                }
             }
             checked++;
         }
@@ -58,8 +62,18 @@ public final class TradeRankTest {
         var device = new ProjectYTradeCatalog.Offer("future_detector", ProjectYTradeCatalog.Category.DEVICES,
                 ProjectYTradeCatalog.Sub.DETECTORS, "examplemod:detector_otklik", 1, 15_000, Rank.LEGEND);
         require(device.isUnlocked(0), "Devices must remain available to novices");
+        container("makeshift_artefact_container", Rank.NOVICE, 100_000);
+        container("stalker_artefact_container", Rank.EXPERIENCED, 350_000);
+        container("masterwork_artefact_container", Rank.VETERAN, 500_000);
         System.out.println("Trade ranks: " + checked
                 + " catalog offers, thresholds, downgrade, starter gear and exemptions passed (no game started).");
+    }
+
+    private static void container(String id, Rank minRank, int price) {
+        var offer = ProjectYTradeCatalog.byId(id);
+        require(offer != null && offer.sub() == ProjectYTradeCatalog.Sub.ARTEFACT_CONTAINERS
+                && offer.minRank() == minRank && offer.price() == price && offer.count() == 1,
+                "Container purchase terms: " + id);
     }
 
     private static void require(boolean condition, String message) {

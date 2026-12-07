@@ -1,0 +1,9 @@
+# Project Y — «Разлом», концепт v2
+
+Создано встроенным image_gen. Источник: project-y-logo-breach-v1.png.
+Правка: убрать повторную Y, вписать PROJECT в левую нижнюю часть полукруга.
+
+## Промпт
+
+Use case: logo-brand edit. Edit the supplied PROJECT Y logo following this specific layout revision. Preserve the existing amber Y emblem with its precise thick three branches and broken circular perimeter, existing warm off-white industrial stencil typography style, and dark graphite background. Remove the whole separate wordmark on the right, including its redundant standalone Y. There must be only ONE Y in the entire design: the large central amber emblem.
+Recompose into one centered integrated logo. Place the exact word "PROJECT" horizontally in the LOWER LEFT quadrant of the emblem: it enters the circle from outside on the left, through a deliberate gap in the lower-left circular arc, with the last letters extending INSIDE the left semicircle toward the vertical Y stem. The word sits below the left upper diagonal branch of the Y, around the lower third of the circular emblem. PROJECT should be a modest size that can fit this space, warm off-white, same industrial stencil letter style as reference. Interrupt/trim only the part of the lower-left arc needed to give PROJECT a clear entry gap and prevent line/text collisions. Text should end just before the central Y stem with a small clear gap. The intact lower-right circular arc and the upper arc remain as in the source. This is an interlocking integrated emblem-and-word composition: PROJECT flows from the left into the lower-left semicircle, the large Y completes the name visually. Keep all letters straight on one horizontal baseline, not curved around the rim. Preserve the established visual identity; no other new symbols or embellishments, no extra text. Enlarge and center the resulting single logo on the dark canvas with balanced margins.

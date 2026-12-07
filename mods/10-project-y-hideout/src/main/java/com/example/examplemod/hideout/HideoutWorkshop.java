@@ -1,6 +1,5 @@
 package com.example.examplemod.hideout;
 
-import com.example.examplemod.armor.ArmorModifications;
 import com.example.examplemod.content.ModificationKitContent;
 import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYArmorSync;
@@ -31,37 +30,85 @@ public final class HideoutWorkshop {
         for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(ModificationKitContent.KIT.get())) count += inv.getItem(i).getCount();
         return count;
     }
-    /**
-     * Opens one kit and applies the module the server rolls.
-     *
-     * <p>The client only names the suit: the module comes from
-     * {@link ArmorModifications#randomId} and always replaces whatever the suit already carries.
-     * A legacy {@code "slot:module"} argument is tolerated but its module is ignored, so older
-     * screens cannot pick the outcome.</p>
-     */
+    /** The item preview and session revision bind a purchase to one unchanged real suit. */
     public static String install(ServerPlayer player, String argument, List<Armor> expected) {
-        if (!HideoutService.state(player).getBoolean("workshop")) return "Мастерская ещё не установлена.";
-        String[] args = argument.split(":", -1);
+        if (!HideoutService.state(player).getBoolean("workshop")) return "Мастерская недоступна.";
+        String[] args = argument.split(":", 2);
+        if (args.length != 2) return "Выберите улучшение.";
         int slot;
-        try { slot = Integer.parseInt(args[0].trim()); } catch (NumberFormatException error) { return "Выберите броню."; }
+        try { slot = Integer.parseInt(args[0]); } catch (NumberFormatException error) { return "Костюм недоступен."; }
         var preview = expected.stream().filter(a -> a.slot == slot).findFirst().orElse(null);
         var inventory = ProjectYBackpackInventory.of(player);
         var worn = ProjectYArmorStorage.loadFor(player);
-        if (slot < WORN || slot >= inventory.getContainerSize() || preview == null) return "Броня недоступна.";
+        if (slot < WORN || slot >= inventory.getContainerSize() || preview == null) return "Костюм недоступен.";
         ItemStack armor = slot == WORN ? worn.getArmor() : inventory.getItem(slot);
-        if (!ItemStack.matches(armor, preview.stack)) return "Броня изменилась. Выберите её заново.";
-        int kitSlot = -1;
-        for (int i = 0; i < inventory.getContainerSize(); i++) if (inventory.getItem(i).is(ModificationKitContent.KIT.get())) { kitSlot = i; break; }
-        if (kitSlot < 0) return "Нужен набор модификаций из рейда.";
-        String current = ArmorModifications.module(armor);
-        String rolled = ArmorModifications.randomId(current, player.getRandom());
-        if (rolled == null || rolled.isBlank()) return "Набор не удалось вскрыть. Попробуйте позже.";
-        ItemStack result = ArmorModifications.install(armor, rolled);
-        // All validation and the roll precede the mutation; the suit itself needs no extra space.
-        inventory.removeItem(kitSlot, 1);
+        if (!ItemStack.matches(armor, preview.stack)) return "Костюм изменился.";
+        var profile = com.example.examplemod.armor.ArmorProgression.profile(armor);
+        var node = com.example.examplemod.armor.ArmorProgression.node(profile, args[1]);
+        if (!com.example.examplemod.armor.ArmorProgression.canInstall(profile,
+                com.example.examplemod.armor.ArmorProgression.state(armor), node)) return "Улучшение недоступно.";
+        int price = com.example.examplemod.armor.ArmorProgression.price(profile, node);
+        var data = HideoutService.state(player);
+        int credit = Math.max(0, data.getInt("WorkshopCredit"));
+        int kitCount = kits(player);
+        Quote quote = quote(price, credit, kitCount);
+        int due = quote.roubles();
+        if (com.example.examplemod.inventory.ProjectYCurrency.getRoubles(player) < due) return "Недостаточно рублей.";
+        ItemStack result = com.example.examplemod.armor.ArmorProgression.install(armor, node);
+        if (quote.kits() > 0) {
+            ItemStack consumed = ItemStack.EMPTY;
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                if (inventory.getItem(i).is(ModificationKitContent.KIT.get())) {
+                    consumed = inventory.removeItem(i, 1);
+                    break;
+                }
+            }
+            if (consumed.isEmpty() || consumed.getCount() != 1 || !consumed.is(ModificationKitContent.KIT.get()))
+                return "Не удалось использовать набор модификации.";
+        }
+        if (quote.credit() > 0) {
+            data.putInt("WorkshopCredit", credit - quote.credit());
+            HideoutData.get(player.serverLevel()).setDirty();
+        }
+        if (due > 0) com.example.examplemod.inventory.ProjectYCurrency.addRoubles(player, -due);
         if (slot == WORN) { worn.setItem(0, result); ProjectYArmorSync.syncPlayer(player); }
         else inventory.setItem(slot, result);
         inventory.setChanged(); player.inventoryMenu.broadcastChanges();
         return "";
+    }
+
+    /** Repairs a worn or carried suit completely or up to the player's available roubles. */
+    public static String repair(ServerPlayer player, String argument, List<Armor> expected) {
+        if (!HideoutService.state(player).getBoolean("workshop")) return "Мастерская недоступна.";
+        String[] args = argument.split(":", 2);
+        int slot;
+        try { slot = Integer.parseInt(args[0]); } catch (NumberFormatException error) { return "Костюм недоступен."; }
+        boolean partial = args.length > 1 && "partial".equals(args[1]);
+        var preview = expected.stream().filter(a -> a.slot == slot).findFirst().orElse(null);
+        var inventory = ProjectYBackpackInventory.of(player);
+        var worn = ProjectYArmorStorage.loadFor(player);
+        if (slot < WORN || slot >= inventory.getContainerSize() || preview == null) return "Костюм недоступен.";
+        ItemStack armor = slot == WORN ? worn.getArmor() : inventory.getItem(slot);
+        if (!ItemStack.matches(armor, preview.stack)) return "Костюм изменился.";
+        if (!armor.isDamageableItem() || !armor.isDamaged()) return "Костюм не нуждается в ремонте.";
+        int roubles = com.example.examplemod.inventory.ProjectYCurrency.getRoubles(player);
+        int fullCost = com.example.examplemod.armor.ArmorDurability.repairCost(armor);
+        if (!partial && roubles < fullCost) return "Недостаточно рублей.";
+        var repaired = com.example.examplemod.armor.ArmorDurability.repair(armor, partial ? roubles : fullCost);
+        if (repaired.restoredPoints() <= 0 || repaired.spentRoubles() <= 0) return "Недостаточно рублей.";
+        com.example.examplemod.inventory.ProjectYCurrency.addRoubles(player, -repaired.spentRoubles());
+        if (slot == WORN) { worn.setItem(0, repaired.stack()); ProjectYArmorSync.syncPlayer(player); }
+        else inventory.setItem(slot, repaired.stack());
+        inventory.setChanged(); player.inventoryMenu.broadcastChanges();
+        return "";
+    }
+    public record Quote(int roubles, int kits, int credit) { }
+
+    public static Quote quote(int price, int credit, int kits) {
+        int cost = Math.max(0, price);
+        if (cost == 0) return new Quote(0, 0, 0);
+        if (kits > 0) return new Quote(0, 1, 0);
+        int creditUsed = Math.min(cost, Math.max(0, credit));
+        return new Quote(cost - creditUsed, 0, creditUsed);
     }
 }

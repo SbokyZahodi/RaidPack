@@ -1,12 +1,17 @@
 package com.example.examplemod.ai.events;
 
+import com.example.examplemod.blowout.ArtefactDropTable;
 import com.example.examplemod.compat.tacz.TaczAttachmentPool;
 import com.example.examplemod.content.ArtefactCatalog;
+import com.example.examplemod.content.artefact.ArtefactItem;
+import net.minecraft.world.item.Item;
 import com.example.examplemod.pda.RatingProgression.Rank;
 import com.example.examplemod.trade.FieldTrade;
 import com.example.examplemod.trade.ProjectYTradeCatalog;
 import com.example.examplemod.trade.ProjectYTradeCatalog.Category;
 import com.example.examplemod.trade.ProjectYTradeCatalog.Sub;
+import com.example.examplemod.world.RaidTier;
+import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -16,34 +21,88 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Supplier;
 
 /** Rolls once per event, using the installed content rather than placeholder items. */
 final class RaidEventLoot {
     private RaidEventLoot() {}
-    private static ProjectYTradeCatalog.Offer gear(ServerLevel level, Category category) {
+
+    /** Military calibres carried by the drop; rare launcher rounds are excluded. */
+    private static final List<String> AIRDROP_AMMO_IDS = List.of(
+            "tacz:9mm", "tacz:45acp", "tacz:12g", "tacz:556x45", "tacz:762x39",
+            "tacz:57x28", "tacz:58x42", "tacz:308", "tacz:792x57", "tacz:30_06");
+
+    /** Field rations of the military drop, one stack per roll. */
+    private static final List<String> AIRDROP_FOOD_IDS = List.of(
+            "ration_bread", "ration_beef", "ration_sausage", "ration_energy_drink");
+    private static ProjectYTradeCatalog.Offer gear(ServerLevel level, Category category,
+                                                    Rank minRank, Rank maxRank) {
         var pool = ProjectYTradeCatalog.all().stream().filter(offer -> offer.category() == category)
                 .filter(offer -> category != Category.WEAPONS || offer.gunId() != null)
                 .filter(offer -> category != Category.ARMOR || offer.sub() != Sub.ARMOR_CLOTHING)
-                .filter(offer -> offer.minRank().ordinal() >= Rank.EXPERIENCED.ordinal()
-                        && offer.minRank().ordinal() <= Rank.MASTER.ordinal())
+                .filter(offer -> offer.minRank().ordinal() >= minRank.ordinal()
+                        && offer.minRank().ordinal() <= maxRank.ordinal())
                 .filter(ProjectYTradeCatalog.Offer::isAvailable).toList();
         return pool.isEmpty() ? null : pool.get(level.random.nextInt(pool.size()));
     }
-    static List<ItemStack> airdrop(ServerLevel level) {
-        var weapon = gear(level, Category.WEAPONS);
-        var armor = gear(level, Category.ARMOR);
-        if (weapon == null || armor == null) return List.of();
+    private static ProjectYTradeCatalog.Offer gear(ServerLevel level, Category category) {
+        return gear(level, category, Rank.EXPERIENCED, Rank.MASTER);
+    }
+    private static ProjectYTradeCatalog.Offer gear(ServerLevel level, Category category, Rank exactRank) {
+        return gear(level, category, exactRank, exactRank);
+    }
+    /**
+     * Fills the military drop: gear is a chance roll that may be skipped,
+     * while ammo, food and medicine always arrive. The worst roll stays
+     * within 28 stacks of the 30-slot crate capacity (2 gear, 2 ammo,
+     * 3 food, 21 medicine stacks).
+     */
+    static List<ItemStack> airdrop(ServerLevel level, int locationLevel) {
+        Rank gearRank = RaidEventBalance.airdropGearRank(locationLevel);
         List<ItemStack> items = new ArrayList<>();
-        items.add(weapon.createStack());
-        items.add(armor.createStack());
-        medicine(items, "army_medkit", 5 + level.random.nextInt(3));
-        medicine(items, "med_cocktail", 3 + level.random.nextInt(2));
-        medicine(items, "sci_medkit", 2 + level.random.nextInt(2));
+        if (level.random.nextDouble() < RaidEventBalance.airdropWeaponChance(locationLevel)) {
+            var weapon = gear(level, Category.WEAPONS, gearRank);
+            if (weapon != null) items.add(weapon.createStack());
+        }
+        if (level.random.nextDouble() < RaidEventBalance.airdropArmorChance(locationLevel)) {
+            var armor = gear(level, Category.ARMOR, gearRank);
+            if (armor != null) items.add(armor.createStack());
+        }
+        for (int i = 0; i < 2; i++) {
+            ItemStack ammo = ammoStack(level, 30 + level.random.nextInt(31));
+            if (!ammo.isEmpty()) items.add(ammo);
+        }
+        for (int i = 0, rolls = 2 + level.random.nextInt(2); i < rolls; i++) {
+            stacks(items, AIRDROP_FOOD_IDS.get(level.random.nextInt(AIRDROP_FOOD_IDS.size())), 1);
+        }
+        stacks(items, "army_medkit", 4 + level.random.nextInt(2));
+        stacks(items, "med_cocktail", 3);
+        stacks(items, "sci_medkit", 2);
+        stacks(items, "antirad_tablets", 2 + level.random.nextInt(2));
+        stacks(items, "bio_sorbent_tablets", 2 + level.random.nextInt(2));
+        stacks(items, "psi_blocker_tablets", 1 + level.random.nextInt(2));
+        stacks(items, "caffeine_tablets", 2 + level.random.nextInt(2));
         return items.stream().anyMatch(ItemStack::isEmpty) ? List.of() : items;
     }
-    private static void medicine(List<ItemStack> items, String id, int count) {
+    /** One random military ammo stack of {@code count} rounds, or empty when the calibre is absent. */
+    private static ItemStack ammoStack(ServerLevel level, int count) {
+        String ammoId = AIRDROP_AMMO_IDS.get(level.random.nextInt(AIRDROP_AMMO_IDS.size()));
+        try {
+            ItemStack ammo = AmmoItemBuilder.create()
+                    .setId(new ResourceLocation(ammoId))
+                    .setCount(count)
+                    .build();
+            if (ammo == null || ammo.isEmpty()) return ItemStack.EMPTY;
+            if (ammo.getCount() > ammo.getMaxStackSize()) ammo.setCount(ammo.getMaxStackSize());
+            return ammo;
+        } catch (Exception ignored) {
+            return ItemStack.EMPTY;
+        }
+    }
+    /** Adds {@code count} purchased stacks of one catalogue offer; a missing offer fails the roll. */
+    private static void stacks(List<ItemStack> items, String id, int count) {
         var offer = ProjectYTradeCatalog.byId(id);
-        if (offer == null || !offer.isAvailable()) throw new IllegalStateException("Missing military medicine: " + id);
+        if (offer == null || !offer.isAvailable()) throw new IllegalStateException("Missing military loot: " + id);
         for (int i = 0; i < count; i++) items.add(offer.createStack());
     }
     static List<FieldTrade.Entry> roamer(ServerLevel level) {
@@ -72,12 +131,12 @@ final class RaidEventLoot {
         int category = level.random.nextInt(4);
         if (category == 0) {
             var artefact = artefact(level);
-            return List.of(new FieldTrade.Entry("find", artefactStack(artefact), discount(artefact.price()),
+            return List.of(new FieldTrade.Entry("find", ArtefactItem.createFind(artefactItem(artefact), level.random), discount(artefact.price()),
                     1, Category.DEVICES, Sub.ARTEFACTS));
         }
         ProjectYTradeCatalog.Offer offer;
         if (category == 3) {
-            var pool = ProjectYTradeCatalog.all().stream().filter(o -> o.category() == Category.DEVICES)
+            var pool = ProjectYTradeCatalog.all().stream().filter(o -> o.category() == Category.DEVICES && o.sub() != Sub.ARTEFACT_CONTAINERS)
                     .filter(ProjectYTradeCatalog.Offer::isAvailable).toList();
             if (pool.isEmpty()) return List.of();
             offer = pool.get(level.random.nextInt(pool.size()));
@@ -90,30 +149,79 @@ final class RaidEventLoot {
         int roll = level.random.nextInt(100);
         var tier = roll < 65 ? ArtefactCatalog.Tier.COMMON : roll < 90 ? ArtefactCatalog.Tier.UNCOMMON
                 : roll < 99 ? ArtefactCatalog.Tier.RARE : ArtefactCatalog.Tier.EPIC;
-        var pool = ArtefactCatalog.entries().stream().filter(entry -> entry.tier() == tier)
-                .filter(entry -> !artefactStack(entry).isEmpty()).toList();
+        var pool = ArtefactCatalog.lootEntries().stream().filter(entry -> entry.tier() == tier)
+                .filter(entry -> artefactItem(entry) instanceof ArtefactItem).toList();
         if (pool.isEmpty()) throw new IllegalStateException("Missing artefact tier " + tier);
         return pool.get(level.random.nextInt(pool.size()));
     }
-    private static ItemStack artefactStack(ArtefactCatalog.Entry entry) {
-        var item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("examplemod", "artefact_" + entry.id()));
-        return item == null ? ItemStack.EMPTY : new ItemStack(item);
+    private static Item artefactItem(ArtefactCatalog.Entry entry) {
+        return ForgeRegistries.ITEMS.getValue(new ResourceLocation("examplemod", "artefact_" + entry.id()));
     }
-    static List<ItemStack> reward(ServerLevel level) {
-        return List.of(artefactStack(artefact(level)), artefactStack(artefact(level)));
+    static List<ItemStack> assistanceArtifacts(ServerLevel level) {
+        return List.of(ArtefactItem.createFind(artefactItem(artefact(level)), level.random),
+                ArtefactItem.createFind(artefactItem(artefact(level)), level.random));
     }
-    static List<ItemStack> eventArtefacts(ServerLevel level, boolean unstable) {
+    /**
+     * The rift pays artefacts of the anomaly field that actually opened:
+     * three distinct finds from that type's thematic pool, preferred in the
+     * location's reward tier. A type whose pool has too few tier entries
+     * falls back to the whole pool so the case is never short.
+     */
+    static List<ItemStack> riftArtefacts(ServerLevel level, int locationLevel,
+                                         com.example.examplemod.anomalies.AnomalyType type) {
+        var tier = AnomalousEventRules.riftRewardTier(locationLevel);
+        List<ArtefactDropTable.WeightedDrop> pool = ArtefactDropTable.poolFor(type.id());
+        List<ArtefactDropTable.WeightedDrop> tiered = pool.stream()
+                .filter(drop -> ArtefactCatalog.entry(drop.artefactId()).tier() == tier).toList();
+        List<ArtefactDropTable.WeightedDrop> source = tiered.size() >= AnomalousEventRules.RIFT_ARTEFACTS
+                ? tiered : pool;
         List<ItemStack> result = new ArrayList<>();
-        for (int i = 0; i < (unstable ? 1 : AnomalousEventRules.CASE_SLOTS); i++) {
-            if (!unstable) result.add(artefactStack(artefact(level)));
-            else {
-                var tier = AnomalousEventRules.epicUnstableReward(level.random.nextInt(100))
-                        ? ArtefactCatalog.Tier.EPIC : ArtefactCatalog.Tier.RARE;
-                var pool = ArtefactCatalog.entries().stream().filter(e -> e.tier() == tier)
-                        .filter(e -> !artefactStack(e).isEmpty()).toList();
-                if (pool.isEmpty()) throw new IllegalStateException("Missing event artefact tier " + tier);
-                result.add(artefactStack(pool.get(level.random.nextInt(pool.size()))));
+        // One entry per artefact id, so the three finds are always distinct.
+        List<ArtefactDropTable.WeightedDrop> remaining = new ArrayList<>();
+        for (ArtefactDropTable.WeightedDrop drop : source) {
+            if (remaining.stream().noneMatch(other -> other.artefactId().equals(drop.artefactId())))
+                remaining.add(drop);
+        }
+        while (result.size() < AnomalousEventRules.RIFT_ARTEFACTS && !remaining.isEmpty()) {
+            int total = ArtefactDropTable.totalWeight(remaining);
+            int ticket = level.random.nextInt(Math.max(1, total));
+            int picked = remaining.size() - 1;
+            for (int i = 0; i < remaining.size(); i++) {
+                ticket -= Math.max(1, remaining.get(i).weight());
+                if (ticket < 0) { picked = i; break; }
             }
+            ArtefactDropTable.WeightedDrop drop = remaining.remove(picked);
+            result.add(ArtefactItem.createFind(
+                    artefactItem(ArtefactCatalog.entry(drop.artefactId())), level.random));
+        }
+        // Last resort: the thematic pool is shorter than the case, take the
+        // remaining matching entries from the global pool without weights.
+        if (result.size() < AnomalousEventRules.RIFT_ARTEFACTS) {
+            for (ArtefactCatalog.Entry entry : ArtefactCatalog.lootEntries()) {
+                if (result.size() >= AnomalousEventRules.RIFT_ARTEFACTS) break;
+                if (entry.tier() != tier) continue;
+                if (pool.stream().anyMatch(drop -> drop.artefactId().equals(entry.id()))) continue;
+                if (artefactItem(entry) instanceof ArtefactItem item)
+                    result.add(ArtefactItem.createFind(item, level.random));
+            }
+        }
+        return result;
+    }
+    static List<ItemStack> unstableArtefacts(ServerLevel level, RaidTier raidTier) {
+        return distinctArtefacts(level, AnomalousEventRules.UNSTABLE_ARTEFACTS,
+                () -> AnomalousEventRules.unstableRewardTier(raidTier, level.random.nextInt(100)));
+    }
+    private static List<ItemStack> distinctArtefacts(ServerLevel level, int count, Supplier<ArtefactCatalog.Tier> rollTier) {
+        List<ItemStack> result = new ArrayList<>();
+        List<ArtefactCatalog.Entry> available = new ArrayList<>(ArtefactCatalog.lootEntries());
+        for (int i = 0; i < count; i++) {
+            var tier = rollTier.get();
+            var pool = available.stream().filter(entry -> entry.tier() == tier)
+                    .filter(entry -> artefactItem(entry) instanceof ArtefactItem).toList();
+            if (pool.isEmpty()) throw new IllegalStateException("Missing event artefact tier " + tier);
+            var picked = pool.get(level.random.nextInt(pool.size()));
+            available.remove(picked);
+            result.add(ArtefactItem.createFind(artefactItem(picked), level.random));
         }
         return result;
     }

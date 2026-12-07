@@ -1,0 +1,246 @@
+{
+  "format": 1,
+  "status": "applied",
+  "site_id": "svalka-motor-yard",
+  "character": "Abandoned vehicle repair and dismantling yard in southern Svalka, beside the vehicle cemetery. Civil technical stock, later sheltered scavenger camp.",
+  "compare_sites": [
+    "cordon-checkpoint"
+  ],
+  "history_gaps": "History is partial. Surveyed the 17 existing prop types here before rebuilding: old shelving, generic wooden crates and repeated cardboard. Replacing that office/storage kit with repair operations and different full/empty shelf states.",
+  "selections": [
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "abandoned unloading by southern canopy door",
+      "id": "di_niu_1",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "engine work bench, west wall",
+      "id": "gong_zuo_tai_2",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "electrical parts counter, annex end",
+      "id": "gong_zuo_tai_3",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "shelved technical stock, northern store",
+      "id": "huo_jia_3",
+      "count": 2,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "camp seat faces table; dispatch seat faces desk",
+      "id": "sfz_dengzi",
+      "count": 2,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "fallen masonry below stripped canopy; roof/wall damage on mezzanine",
+      "id": "sfz_dishangsanluodezhuantou",
+      "count": 2,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "recovered working parts separated from scrap; sealed spares behind dispatch; second parts batch in annex",
+      "id": "sfz_duidiepeijianxiang",
+      "count": 3,
+      "alternatives": [
+        "mu_xiang",
+        "sfz_cangkuxiangzi",
+        "sfz_zhixiangdui"
+      ],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "isolated generator beside outer wall",
+      "id": "sfz_fadianji",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "cut pipe awaiting separation under remaining roof",
+      "id": "sfz_gangguandui",
+      "count": 2,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "later stash below roof opening; portable tools beside inspection pit; salvagers tools on open canopy edge",
+      "id": "sfz_gongjuxiang",
+      "count": 3,
+      "alternatives": [
+        "mu_xiang",
+        "sfz_cangkuxiangzi",
+        "sfz_zhixiangdui"
+      ],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "camp packaging beside shelter; counter discards; debris accumulated in inspection pit; discarded tool packaging",
+      "id": "sfz_laji",
+      "count": 4,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "generator maintenance waste; outer dismantling apron; repair offcuts by workbench; unpacking by long component crate",
+      "id": "sfz_laji_3",
+      "count": 4,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "empty packing by annex shelf; scrap sorting trail; vise work scraps",
+      "id": "sfz_laji_4",
+      "count": 3,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "vise bench in rear service corner",
+      "id": "sfz_lantugongjutai",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "issued parts on dry workshop floor",
+      "id": "sfz_peijianxiang",
+      "count": 3,
+      "alternatives": [
+        "mu_xiang",
+        "sfz_cangkuxiangzi",
+        "sfz_zhixiangdui"
+      ],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "abandoned dispatch paperwork",
+      "id": "sfz_sanluodebaozhi",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "single bottle away from main route",
+      "id": "sfz_shuipinglaji",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "records cabinet on mezzanine",
+      "id": "sfz_wenjiangui",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "dry personal supplies by shelter; opened packing process in dry store",
+      "id": "sfz_zhixiang",
+      "count": 2,
+      "alternatives": [
+        "mu_xiang",
+        "sfz_cangkuxiangzi",
+        "sfz_zhixiangdui"
+      ],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "later sheltered camp table; mezzanine dispatch desk",
+      "id": "sfz_zhuozi_5",
+      "count": 2,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "picked-over adjacent empty shelving",
+      "id": "tie_jia_1",
+      "count": 2,
+      "alternatives": [],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "long components in dry annex",
+      "id": "wu_zi_xiang_11",
+      "count": 2,
+      "alternatives": [
+        "mu_xiang",
+        "sfz_cangkuxiangzi",
+        "sfz_zhixiangdui"
+      ],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    },
+    {
+      "area": "Workshop / mezzanine / parts store / dismantling / camp",
+      "role": "counter tools; mobile tools serving work bench",
+      "id": "wu_zi_xiang_3",
+      "count": 2,
+      "alternatives": [
+        "mu_xiang",
+        "sfz_cangkuxiangzi",
+        "sfz_zhixiangdui"
+      ],
+      "reason": "Inspected textured assembled variants: mobile tools at work benches, flat technical parts cases, long timber crate in a dry parts annex. Generic cargo crates and cardboard cannot replace tools and components.",
+      "repeat_reason": "Matching technical cases form a batch split between storage and issue. Workbenches and full/empty shelves differ by activity. Small floor traces follow local sources."
+    }
+  ],
+  "checked_on": "2026-11-13",
+  "evidence": "%USERPROFILE%\\Documents\\Project Y Backups\\svalka-motor-yard-refine-20261112T232519Z\\report.json",
+  "count_unit": "block_anchor"
+}

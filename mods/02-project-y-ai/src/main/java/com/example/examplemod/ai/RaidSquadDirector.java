@@ -100,7 +100,7 @@ public final class RaidSquadDirector {
         int attempts = preferredAnchor == null ? QUEST_SQUAD_ATTEMPTS : QUEST_SQUAD_RETRIES;
         for (int attempt = 0; attempt < attempts; attempt++) {
             BlockPos anchor = preferredAnchor == null
-                    ? ProjectYQuestDirector.randomPositionInRaid(level)
+                    ? ProjectYQuestDirector.randomPositionInRaid(owner)
                     : anchorNear(level, preferredAnchor, attempt);
             if (anchor == null) {
                 continue;
@@ -109,7 +109,7 @@ public final class RaidSquadDirector {
             List<UUID> members = new ArrayList<>();
             for (Role role : ROLES) {
                 BlockPos position = findSpawnPosition(level, anchor, role.offsetX(), role.offsetZ());
-                if (position == null || !ProjectYQuestDirector.isInsideRaid(level, position)
+                if (position == null || !ProjectYQuestDirector.isInsideRaid(owner, position)
                         || com.example.examplemod.world.RaidSpawnSafety.protectedSpawn(level, position)) {
                     continue;
                 }
@@ -311,7 +311,7 @@ public final class RaidSquadDirector {
         for (ServerLevel level : player.getServer().getAllLevels()) {
             for (LootBackpackEntity backpack
                     : level.getEntities(ExampleMod.LOOT_BACKPACK.get(), candidate -> true)) {
-                if (backpack.isQuestBackpack() || backpack.isRadioStash()) {
+                if (backpack.isQuestBackpack()) {
                     continue;
                 }
                 UUID lootOwner = backpack.getLootOwner();
@@ -332,7 +332,7 @@ public final class RaidSquadDirector {
             List<LootBackpackEntity> finished = new ArrayList<>();
             for (LootBackpackEntity backpack
                     : level.getEntities(ExampleMod.LOOT_BACKPACK.get(), candidate -> true)) {
-                if (backpack.isQuestBackpack() || backpack.isRadioStash()) {
+                if (backpack.isQuestBackpack()) {
                     continue;
                 }
                 UUID lootOwner = backpack.getLootOwner();

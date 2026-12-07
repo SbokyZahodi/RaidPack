@@ -27,6 +27,8 @@ _dev/backups/
 # These packs are rebuilt from _dev/assets-source by the install scripts.
 _dev/modpack/overrides/resourcepacks/Project_Y_Atmosphere.zip
 _dev/modpack/overrides/shaderpacks/Project_Y_Zone_Lite.zip
+# Hysteria shaderpack zips are rebuilt locally from shader sources; never commit.
+_dev/modpack/overrides/shaderpacks/Hysteria-*.zip
 # Download archive duplicates the extracted, versioned audio sources.
 _dev/assets-source/audio/ambient-music/paranoid_truth_mp3.7z
 # Main-menu video is kept locally, outside Git history.
@@ -70,3 +72,15 @@ _dev/logs/
 /00_project_y_ammo_boxes.zip
 # BlueMap's portable runtime, resource copies and generated 3D map.
 _dev/tools/bluemap/.local/
+
+# Local OpenCode session database — never commit.
+opencode.sqlite
+opencode.sqlite-wal
+opencode.sqlite-shm
+
+# Copyrighted radio music sources stay local; packs are rebuilt from them.
+_dev/assets-source/radio-music/*.mp3
+
+# Old tree-lab BlueMap cutouts live in E:\project-y-trees-archive, not in Git.
+_dev/tools/bluemap/compat/framedblocks/resources/projecty/*.parts.json
+_dev/tools/bluemap/compat/framedblocks/resources/projecty/*.parts.json.gz

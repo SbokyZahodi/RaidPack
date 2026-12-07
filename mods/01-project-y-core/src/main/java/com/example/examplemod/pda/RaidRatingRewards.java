@@ -1,5 +1,7 @@
 package com.example.examplemod.pda;
 
+import com.example.examplemod.extraction.AgropromRaid;
+import com.example.examplemod.world.RaidTier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -11,12 +13,12 @@ public final class RaidRatingRewards {
 
     private RaidRatingRewards() {}
 
-    public static int npc(String rank) {
+    public static int npcHalfPoints(String rank) {
         return switch (rank) {
             case "NOVICE" -> 5;
             case "SKILLED" -> 8;
-            case "VETERAN" -> 12;
-            case "MASTER" -> 20;
+            case "VETERAN" -> 24;
+            case "MASTER" -> 40;
             default -> 5;
         };
     }
@@ -50,9 +52,14 @@ public final class RaidRatingRewards {
 
     /** Field points update the PDA silently; the raid summary reports the total. */
     public static void award(ServerPlayer player, int points) {
+        awardHalfPoints(player, points * 2L);
+    }
+
+    public static void awardHalfPoints(ServerPlayer player, long points) {
         if (!eligible(player) || points <= 0) return;
         int before = ProjectYRating.get(player);
-        if (ProjectYRating.change(player, points) <= before) return;
+        int tier = RaidTier.ratingTier(AgropromRaid.location(player).id());
+        if (ProjectYRating.awardField(player, points, tier) <= before) return;
         ProjectYRating.sync(player);
     }
 }

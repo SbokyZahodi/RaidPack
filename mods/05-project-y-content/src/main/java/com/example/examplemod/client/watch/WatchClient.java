@@ -153,7 +153,7 @@ public final class WatchClient {
                     Class.forName("com.example.examplemod.compat.playeranimator.WatchPlayerAnimator")
                             .getMethod("register").invoke(null);
                 } catch (ReflectiveOperationException exception) {
-                    LogUtils.getLogger().warn("Project Y: unable to register watch body pose", exception);
+                    LogUtils.getLogger().warn("RaidPack: unable to register watch body pose", exception);
                 }
             });
         }

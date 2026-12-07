@@ -1,0 +1,73 @@
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+
+$size = 128
+$outline = [Drawing.PointF[]]@(
+    [Drawing.PointF]::new(32, 1)
+    [Drawing.PointF]::new(96, 1)
+    [Drawing.PointF]::new(103, 4)
+    [Drawing.PointF]::new(125, 26)
+    [Drawing.PointF]::new(127, 31)
+    [Drawing.PointF]::new(127, 77)
+    [Drawing.PointF]::new(124, 84)
+    [Drawing.PointF]::new(101, 103)
+    [Drawing.PointF]::new(101, 124)
+    [Drawing.PointF]::new(96, 127)
+    [Drawing.PointF]::new(87, 127)
+    [Drawing.PointF]::new(87, 115)
+    [Drawing.PointF]::new(80, 115)
+    [Drawing.PointF]::new(80, 127)
+    [Drawing.PointF]::new(68, 127)
+    [Drawing.PointF]::new(68, 115)
+    [Drawing.PointF]::new(60, 115)
+    [Drawing.PointF]::new(60, 127)
+    [Drawing.PointF]::new(48, 127)
+    [Drawing.PointF]::new(48, 115)
+    [Drawing.PointF]::new(41, 115)
+    [Drawing.PointF]::new(41, 127)
+    [Drawing.PointF]::new(32, 127)
+    [Drawing.PointF]::new(27, 124)
+    [Drawing.PointF]::new(27, 103)
+    [Drawing.PointF]::new(4, 84)
+    [Drawing.PointF]::new(1, 77)
+    [Drawing.PointF]::new(1, 31)
+    [Drawing.PointF]::new(3, 26)
+    [Drawing.PointF]::new(25, 4)
+)
+$leftEye = [Drawing.PointF[]]@(
+    [Drawing.PointF]::new(21, 46)
+    [Drawing.PointF]::new(44, 46)
+    [Drawing.PointF]::new(51, 53)
+    [Drawing.PointF]::new(51, 74)
+    [Drawing.PointF]::new(45, 80)
+    [Drawing.PointF]::new(21, 80)
+    [Drawing.PointF]::new(15, 74)
+    [Drawing.PointF]::new(15, 53)
+)
+$rightEye = [Drawing.PointF[]]@($leftEye | ForEach-Object { [Drawing.PointF]::new($size - $_.X, $_.Y) })
+$nose = [Drawing.PointF[]]@(
+    [Drawing.PointF]::new(64, 76)
+    [Drawing.PointF]::new(53, 93)
+    [Drawing.PointF]::new(75, 93)
+)
+
+$asset = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../../mods/01-project-y-core/src/main/resources/assets/examplemod/textures/gui/raid/summary_skull.png'))
+[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($asset)) | Out-Null
+$bitmap = [Drawing.Bitmap]::new($size, $size, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$graphics = [Drawing.Graphics]::FromImage($bitmap)
+$path = [Drawing.Drawing2D.GraphicsPath]::new([Drawing.Drawing2D.FillMode]::Alternate)
+$ink = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(0xC9, 0x6B, 0x5D))
+try {
+    $graphics.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $path.AddPolygon($outline)
+    $path.AddPolygon($leftEye)
+    $path.AddPolygon($rightEye)
+    $path.AddPolygon($nose)
+    $graphics.FillPath($ink, $path)
+    $bitmap.Save($asset, [Drawing.Imaging.ImageFormat]::Png)
+} finally {
+    $ink.Dispose()
+    $path.Dispose()
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}

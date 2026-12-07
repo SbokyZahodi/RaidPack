@@ -1,6 +1,7 @@
 package com.example.examplemod.client.model;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.compat.render.EntityQuadBufferCompat;
 import com.example.examplemod.content.LegacyArmorContent;
 import com.example.examplemod.content.LegacyArmorDefinition;
 import com.example.examplemod.client.watch.ArmorWristMount;
@@ -21,11 +22,17 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import com.mojang.blaze3d.shaders.Uniform;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL;
 import org.slf4j.Logger;
 
 import java.io.BufferedReader;
@@ -41,7 +48,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -62,23 +68,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>A software emission path is kept as a fallback in case GL baking is
  * unavailable or fails, so rendering never breaks outright.</p>
  */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class LegacyArmorModel extends Model {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final float MODEL_SCALE = 1.0F / 16.0F;
     private static final float MODEL_Y_OFFSET = 24.2F * MODEL_SCALE;
-    private static final float FIT_SCALE = 1.015F;
-    /** Slightly expanded modern armor shell for the torso and limbs. */
-    private static final float MODERN_ARMOR_SHELL = 0.875F * MODEL_SCALE;
-    /** Helmets need extra clearance for the player's enlarged hat layer. */
-    private static final float HELMET_ARMOR_SHELL = 1.25F * MODEL_SCALE;
-    private static final Set<String> HUMANOID_GROUPS = Set.of(
-            "head", "body", "arm_r", "arm_l", "leg_r", "leg_l");
     private static final Map<String, ParsedModel> CACHE = new ConcurrentHashMap<>();
     /** Servo/hose detail groups are skipped beyond this distance from the camera. */
     public static final float DETAIL_DISTANCE_SQR = 48.0F * 48.0F;
-    /** Cached GPU bakes keyed by model id; each holds a few lighting variants. */
+    /** GPU geometry is shared by all wearers of the same suit. */
     private static final Map<String, BakedSuit> BAKED = new ConcurrentHashMap<>();
-    /** Number of distinct light states retained per suit before the oldest is evicted. */
+    /** Compatibility path for drivers/layouts without per-instance attributes. */
     private static final int MAX_BAKED_LIGHT_STATES = 4;
 
     private final String modelId;
@@ -90,6 +90,14 @@ public final class LegacyArmorModel extends Model {
         super(RenderType::armorCutoutNoCull);
         this.modelId = modelId;
         this.modelResourcePath = modelResourcePath;
+    }
+
+    @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
+            BAKED.values().forEach(BakedSuit::disable);
+            BAKED.clear();
+            CACHE.clear();
+        });
     }
 
     public void setPoseSource(HumanoidModel<?> poseSource) {
@@ -123,25 +131,49 @@ public final class LegacyArmorModel extends Model {
         return hasVertices(model.groups.get(group));
     }
 
-    /** End of the sleeve/glove in neutral player space; skin is only exposed beyond it. */
-    public float firstPersonSkinStart(HumanoidArm arm) {
+    public boolean coversFace() {
+        return CACHE.computeIfAbsent(modelId, ignored -> loadModel(modelResourcePath)).coversFace;
+    }
+
+    private static boolean coversFace(MeshGroup head) {
+        if (!hasVertices(head)) return false;
+        // A full mask covers the central face from chin to brow. A hood,
+        // hat or half mask leaves at least one of these points open.
+        for (float height : new float[]{1.3F, 2.8F, 4.3F, 5.8F}) {
+            float y = MODEL_Y_OFFSET + height * MODEL_SCALE;
+            for (float across : new float[]{-2.5F, 0, 2.5F}) {
+                if (!coversFacePoint(head, across * MODEL_SCALE, y)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean coversFacePoint(MeshGroup head, float x, float y) {
+        for (int i = 0; i < head.vertices.size(); i += 3) {
+            MeshVertex a = head.vertices.get(i);
+            MeshVertex b = head.vertices.get(i + 1);
+            MeshVertex c = head.vertices.get(i + 2);
+            if (Math.max(a.z, Math.max(b.z, c.z)) <= 0) continue;
+            float abX = b.x - a.x, abY = b.y - a.y;
+            float acX = c.x - a.x, acY = c.y - a.y;
+            float area = abX * acY - abY * acX;
+            if (Math.abs(area) < 1.0E-8F) continue;
+            float dx = x - a.x, dy = y - a.y;
+            float u = (dx * acY - dy * acX) / area;
+            float v = (abX * dy - abY * dx) / area;
+            if (u >= -1.0E-5F && v >= -1.0E-5F && u + v <= 1.0F + 1.0E-5F
+                    && a.z + u * (b.z - a.z) + v * (c.z - a.z) > 0) return true;
+        }
+        return false;
+    }
+
+    /** Where to render exposed skin, or null when the authored arm is closed. */
+    public ArmorSleeveCuff handCuff(HumanoidArm arm) {
         ParsedModel model = CACHE.computeIfAbsent(modelId, ignored -> loadModel(modelResourcePath));
-        return arm == HumanoidArm.RIGHT ? model.rightSkinStart : model.leftSkinStart;
+        return arm == HumanoidArm.RIGHT ? model.rightCuff : model.leftCuff;
     }
 
-    private static float skinStart(Map<String, MeshGroup> groups, String groupName) {
-        MeshGroup sleeve = groups.get(groupName);
-        if (!hasVertices(sleeve)) {
-            return 0.0F;
-        }
-        float end = 0.0F;
-        for (MeshVertex vertex : sleeve.vertices) {
-            end = Math.max(end, MODEL_Y_OFFSET - vertex.y * FIT_SCALE);
-        }
-        return end;
-    }
-
-    /** Cached fit uses the expanded, transformed triangles shared by GPU and software armor rendering. */
+    /** Cached fit uses the authored triangles in the same player space as the rendered sleeve. */
     public ArmorWristMount leftWristMount() {
         return leftWristMount(modelId, modelResourcePath);
     }
@@ -150,25 +182,23 @@ public final class LegacyArmorModel extends Model {
         return CACHE.computeIfAbsent(modelId, ignored -> loadModel(resourcePath)).leftWrist;
     }
 
-    private static ArmorWristMount fitLeftWrist(Map<String, MeshGroup> groups) {
+    private static float[] playerSpaceTriangles(MeshGroup... groups) {
         int count = 0;
-        for (String name : List.of("arm_l", "servo_l")) {
-            MeshGroup group = groups.get(name);
+        for (MeshGroup group : groups) {
             if (group != null) count += group.vertices.size();
         }
         float[] triangles = new float[count * 3];
         int offset = 0;
-        for (String name : List.of("arm_l", "servo_l")) {
-            MeshGroup group = groups.get(name);
+        for (MeshGroup group : groups) {
             if (group == null) continue;
             for (MeshVertex vertex : group.vertices) {
                 // Identical to the constant transform baked into BakedSuit's arm buffers.
-                triangles[offset++] = vertex.x * FIT_SCALE;
-                triangles[offset++] = MODEL_Y_OFFSET - vertex.y * FIT_SCALE;
-                triangles[offset++] = -vertex.z * FIT_SCALE;
+                triangles[offset++] = vertex.x;
+                triangles[offset++] = MODEL_Y_OFFSET - vertex.y;
+                triangles[offset++] = -vertex.z;
             }
         }
-        return ArmorWristMount.fit(triangles);
+        return triangles;
     }
 
     /** Renders one authored arm into Forge's already-positioned first-person arm matrix. */
@@ -214,6 +244,17 @@ public final class LegacyArmorModel extends Model {
     public void renderToBuffer(PoseStack poseStack, VertexConsumer consumer, int packedLight,
                                int packedOverlay, float red, float green, float blue, float alpha,
                                ResourceLocation textureOverride) {
+        renderToBuffer(poseStack, consumer, packedLight, packedOverlay, red, green, blue, alpha, textureOverride, true);
+    }
+
+    /** GUI previews use vanilla buffered lighting, independent of cached world shader uniforms. */
+    public void renderPreview(PoseStack poseStack, VertexConsumer consumer, int packedLight, int packedOverlay) {
+        renderToBuffer(poseStack, consumer, packedLight, packedOverlay, 1, 1, 1, 1, null, false);
+    }
+
+    private void renderToBuffer(PoseStack poseStack, VertexConsumer consumer, int packedLight,
+                               int packedOverlay, float red, float green, float blue, float alpha,
+                               ResourceLocation textureOverride, boolean baked) {
         HumanoidModel<?> humanoid = poseSource;
         if (humanoid == null) {
             return;
@@ -224,7 +265,7 @@ public final class LegacyArmorModel extends Model {
             return;
         }
 
-        if (renderBaked(model, humanoid, poseStack, packedLight, textureOverride)) {
+        if (baked && renderBaked(model, humanoid, poseStack, packedLight, textureOverride)) {
             return;
         }
 
@@ -477,10 +518,8 @@ public final class LegacyArmorModel extends Model {
     /**
      * GPU-resident copy of one suit. Each parsed group is baked into its own
      * buffer with the constant legacy transform pre-applied, in TRIANGLES mode
-     * so no degenerate quads are needed. A few lighting variants are cached per
-     * suit because the packed light is baked into the lightmap attribute;
-     * entities standing in different light levels then share the bake instead
-     * of thrashing it.
+     * so no degenerate quads are needed. On GL 3.3 each limb reads light and
+     * material IDs from the same per-draw record, independently of the mesh.
      */
     private static final class BakedSuit {
         private final String modelId;
@@ -490,6 +529,8 @@ public final class LegacyArmorModel extends Model {
         private volatile RenderType renderType;
         private volatile boolean disabled;
         private Map<String, VertexBuffer> active;
+        private VertexFormat drawFormat;
+        private ArmorDrawAttributes attributes;
 
         private BakedSuit(String modelId, ParsedModel model) {
             this.modelId = modelId;
@@ -499,6 +540,17 @@ public final class LegacyArmorModel extends Model {
         /** Permanently switches this suit to the software path after a GL failure. */
         private void disable() {
             this.disabled = true;
+            clearBuffers();
+            if (attributes != null) {
+                attributes.close();
+                attributes = null;
+            }
+        }
+
+        private void clearBuffers() {
+            byLight.values().forEach(groups -> groups.values().forEach(LegacyArmorModel::closeQuietly));
+            byLight.clear();
+            active = null;
         }
 
         private RenderType renderType() {
@@ -515,9 +567,20 @@ public final class LegacyArmorModel extends Model {
             return renderType;
         }
 
-        /** Ensures buffers exist for this light state; false when baking failed. */
         private boolean prepare(int packedLight) {
-            Map<String, VertexBuffer> buffers = byLight.get(packedLight);
+            VertexFormat format = GL.getCapabilities().OpenGL33 ? EntityQuadBufferCompat.currentEntityFormat() : null;
+            if (format != drawFormat) {
+                clearBuffers();
+                drawFormat = format;
+            }
+            int key = packedLight;
+            if (drawFormat != null) {
+                if (attributes == null) attributes = new ArmorDrawAttributes();
+                attributes.update(packedLight, format == DefaultVertexFormat.NEW_ENTITY ? 0 : EntityQuadBufferCompat.ids());
+                if (active != null) return true;
+                key = 0;
+            }
+            Map<String, VertexBuffer> buffers = byLight.get(key);
             if (buffers != null) {
                 active = buffers;
                 return true;
@@ -526,7 +589,7 @@ public final class LegacyArmorModel extends Model {
             if (baked == null) {
                 return false;
             }
-            byLight.put(packedLight, baked);
+            byLight.put(key, baked);
             while (byLight.size() > MAX_BAKED_LIGHT_STATES) {
                 Iterator<Map.Entry<Integer, Map<String, VertexBuffer>>> iterator =
                         byLight.entrySet().iterator();
@@ -552,15 +615,12 @@ public final class LegacyArmorModel extends Model {
                         continue;
                     }
                     builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
-                    // Constant legacy transform baked into the vertices: the
-                    // X-flip, model-space Y offset and fit scale never change,
-                    // so the per-draw matrix only carries the limb animation.
+                    // Bake the rotation around X and the vertical offset into
+                    // the vertices. The per-draw matrix carries the limb pose.
                     for (int index = 0; index + 2 < group.vertices.size(); index += 3) {
                         for (int corner = 0; corner < 3; corner++) {
                             MeshVertex vertex = group.vertices.get(index + corner);
-                            builder.vertex(vertex.x * FIT_SCALE,
-                                            MODEL_Y_OFFSET - vertex.y * FIT_SCALE,
-                                            -vertex.z * FIT_SCALE)
+                            builder.vertex(vertex.x, MODEL_Y_OFFSET - vertex.y, -vertex.z)
                                     .color(255, 255, 255, 255)
                                     .uv(vertex.u, vertex.v)
                                     .overlayCoords(OverlayTexture.NO_OVERLAY)
@@ -571,13 +631,18 @@ public final class LegacyArmorModel extends Model {
                     }
                     BufferBuilder.RenderedBuffer rendered = builder.end();
                     VertexBuffer vbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                    vbo.bind();
-                    // VertexBuffer.upload consumes and releases the rendered
-                    // buffer itself in 1.20.1; releasing it again here throws
-                    // "Buffer has already been released!".
-                    vbo.upload(rendered);
-                    VertexBuffer.unbind();
                     out.put(entry.getKey(), vbo);
+                    vbo.bind();
+                    try {
+                        vbo.upload(rendered);
+                        if (drawFormat != null) {
+                            if (vbo.getFormat() != drawFormat) throw new IllegalStateException("Unexpected armor vertex format");
+                            var names = drawFormat.getElementAttributeNames();
+                            attributes.attach(names.indexOf("UV2"), names.indexOf("iris_Entity"));
+                        }
+                    } finally {
+                        VertexBuffer.unbind();
+                    }
                 }
                 return out;
             } catch (Throwable error) {
@@ -626,7 +691,6 @@ public final class LegacyArmorModel extends Model {
     private static void applyLegacyModelTransform(PoseStack poseStack) {
         poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
         poseStack.translate(0.0D, -MODEL_Y_OFFSET, 0.0D);
-        poseStack.scale(FIT_SCALE, FIT_SCALE, FIT_SCALE);
     }
 
     private static void emitGroup(PoseStack poseStack, VertexConsumer consumer, int packedLight,
@@ -745,12 +809,6 @@ public final class LegacyArmorModel extends Model {
 
         groups.remove("default");
         groups.values().removeIf(group -> group.vertices.isEmpty());
-        groups.forEach((name, group) -> {
-            if (HUMANOID_GROUPS.contains(name)) {
-                group.expandAsModernArmorShell(
-                        "head".equals(name) ? HELMET_ARMOR_SHELL : MODERN_ARMOR_SHELL);
-            }
-        });
         return new ParsedModel(groups);
     }
 
@@ -817,67 +875,18 @@ public final class LegacyArmorModel extends Model {
     }
 
     private record ParsedModel(Map<String, MeshGroup> groups, ArmorWristMount leftWrist,
-                               float rightSkinStart, float leftSkinStart) {
+                               ArmorSleeveCuff rightCuff, ArmorSleeveCuff leftCuff, boolean coversFace) {
         private ParsedModel(Map<String, MeshGroup> groups) {
-            this(groups, fitLeftWrist(groups), skinStart(groups, "arm_r"), skinStart(groups, "arm_l"));
+            this(groups, ArmorWristMount.fit(playerSpaceTriangles(groups.get("arm_l"), groups.get("servo_l"))),
+                    ArmorSleeveCuff.find(playerSpaceTriangles(groups.get("arm_r"))),
+                    ArmorSleeveCuff.find(playerSpaceTriangles(groups.get("arm_l"))),
+                    LegacyArmorModel.coversFace(groups.get("head")));
         }
         private static final ParsedModel EMPTY = new ParsedModel(Map.of());
     }
 
     private static final class MeshGroup {
         private final List<MeshVertex> vertices = new ArrayList<>();
-
-        /**
-         * The OFT meshes were authored directly on the old player body. A
-         * modern skin has additional outer cubes, so an unchanged import is
-         * depth-hidden by the player's hat, jacket, sleeves and pants. Bake a
-         * small, topology-preserving expansion around each rigid body group;
-         * unlike a global render scale this does not move the limb pivots.
-         */
-        private void expandAsModernArmorShell(float shellExpansion) {
-            float minX = Float.POSITIVE_INFINITY;
-            float minY = Float.POSITIVE_INFINITY;
-            float minZ = Float.POSITIVE_INFINITY;
-            float maxX = Float.NEGATIVE_INFINITY;
-            float maxY = Float.NEGATIVE_INFINITY;
-            float maxZ = Float.NEGATIVE_INFINITY;
-            for (MeshVertex vertex : vertices) {
-                minX = Math.min(minX, vertex.x);
-                minY = Math.min(minY, vertex.y);
-                minZ = Math.min(minZ, vertex.z);
-                maxX = Math.max(maxX, vertex.x);
-                maxY = Math.max(maxY, vertex.y);
-                maxZ = Math.max(maxZ, vertex.z);
-            }
-
-            float centerX = (minX + maxX) * 0.5F;
-            float centerY = (minY + maxY) * 0.5F;
-            float centerZ = (minZ + maxZ) * 0.5F;
-            float scaleX = shellScale(maxX - centerX, shellExpansion);
-            float scaleY = shellScale(maxY - centerY, shellExpansion);
-            float scaleZ = shellScale(maxZ - centerZ, shellExpansion);
-            vertices.replaceAll(vertex -> {
-                float normalX = vertex.nx / scaleX;
-                float normalY = vertex.ny / scaleY;
-                float normalZ = vertex.nz / scaleZ;
-                float normalLength = (float) Math.sqrt(
-                        normalX * normalX + normalY * normalY + normalZ * normalZ);
-                if (normalLength > 1.0E-6F) {
-                    normalX /= normalLength;
-                    normalY /= normalLength;
-                    normalZ /= normalLength;
-                }
-                return new MeshVertex(
-                        centerX + (vertex.x - centerX) * scaleX,
-                        centerY + (vertex.y - centerY) * scaleY,
-                        centerZ + (vertex.z - centerZ) * scaleZ,
-                        vertex.u, vertex.v, normalX, normalY, normalZ);
-            });
-        }
-
-        private static float shellScale(float radius, float shellExpansion) {
-            return radius > 1.0E-5F ? (radius + shellExpansion) / radius : 1.0F;
-        }
     }
 
     private record FaceVertex(float[] position, float[] uv, float[] normal) {

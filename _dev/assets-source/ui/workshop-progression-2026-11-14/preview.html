@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Концепт мастерской Project Y</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: var(--font-sans, "Segoe UI"), sans-serif; }
+figure { margin: 0 0 22px; }
+.mockup { display: block; width: 100%; height: auto; border-radius: var(--radius); }
+figcaption { margin-top: 8px; color: var(--muted-foreground); font-size: 13px; line-height: 1.5; }
+figcaption strong { color: var(--foreground); font-weight: 600; }
+.budgets { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.label { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.group + .group { margin-top: 22px; }
+.row { display: grid; grid-template-columns: 110px minmax(0,1fr) 78px; gap: 12px; align-items: center; margin: 10px 0; font-size: 13px; }
+.track { height: 15px; border-radius: 3px; background: var(--secondary); }
+.bar { height: 15px; border-radius: 3px; background: var(--chart-1); min-width: 3px; }
+.weapon .bar { background: var(--chart-2); }
+.legend .bar { background: transparent; border: 1px dashed var(--muted-foreground); }
+.amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { color: var(--muted-foreground); font-size: 12px; line-height: 1.5; margin: 10px 0 0; }
+.axis { display: flex; justify-content: space-between; margin: 8px 90px 0 122px; color: var(--muted-foreground); font-size: 11px; }
+@media (max-width: 480px) {
+  .row { grid-template-columns: 88px minmax(0,1fr) 66px; gap: 8px; font-size: 12px; }
+  .axis { margin-left: 96px; margin-right: 74px; }
+}
+</style>
+</head>
+<body>
+<figure>
+  <img class="mockup" src="F:/project-y/_dev/assets-source/ui/workshop-progression-2026-11-14/armor-workshop.png" alt="Набросок мастерской костюма: Булат, четыре направления улучшений, выбранные композитные пластины и заказ за 17 тысяч рублей">
+  <figcaption><strong>Костюм.</strong> Постоянное дерево, сравнение характеристик и оплата выбранных узлов. Пример: «Булат», 47,6 → 53,2% пулестойкости за 17 000 ₽. Модель костюма условная.</figcaption>
+</figure>
+<figure>
+  <img class="mockup" src="F:/project-y/_dev/assets-source/ui/workshop-progression-2026-11-14/weapon-workshop.png" alt="Набросок оружейной мастерской: HK416D на верстаке, слоты обвесов, выбор магазина и итоговая стоимость сборки">
+  <figcaption><strong>Оружие.</strong> Слоты вокруг модели, совместимые детали справа, итог заказа снизу. Изображения — концепты интерфейсов; код игры ещё не изменён.</figcaption>
+</figure>
+<div class="budgets" aria-label="Сравнение предложенных бюджетов полной прокачки">
+  <div class="group">
+    <div class="label">Полная прокачка костюма</div>
+    <div class="row"><span>Новичок</span><div class="track"><div class="bar" style="width:5%"></div></div><span class="amount">15 000 ₽</span></div>
+    <div class="row"><span>Опытный</span><div class="track"><div class="bar" style="width:26.6667%"></div></div><span class="amount">80 000 ₽</span></div>
+    <div class="row"><span>Ветеран</span><div class="track"><div class="bar" style="width:40%"></div></div><span class="amount">120 000 ₽</span></div>
+    <div class="row"><span>Мастер</span><div class="track"><div class="bar" style="width:66.6667%"></div></div><span class="amount">200 000 ₽</span></div>
+    <div class="row legend"><span>Легендарный</span><div class="track"><div class="bar" style="width:100%"></div></div><span class="amount">300 000 ₽</span></div>
+    <p class="note">Новичок — только утилитарные свойства. Легендарный — ориентир на будущее, сейчас прокачка не разрабатывается.</p>
+  </div>
+  <div class="group weapon">
+    <div class="label">Обвесы оружия · примеры на шесть слотов</div>
+    <div class="row"><span>Недорогие</span><div class="track"><div class="bar" style="width:26.6667%"></div></div><span class="amount">80 000 ₽</span></div>
+    <div class="row"><span>Средние</span><div class="track"><div class="bar" style="width:40%"></div></div><span class="amount">120 000 ₽</span></div>
+    <div class="row"><span>Дорогие</span><div class="track"><div class="bar" style="width:50%"></div></div><span class="amount">150 000 ₽</span></div>
+    <div class="axis"><span>0</span><span>100k</span><span>200k</span><span>300k ₽</span></div>
+    <p class="note">Общая шкала для сравнения. Суммы — за выбранный полный путь/набор; сам костюм и оружие покупаются отдельно. Найденные детали уменьшают оплату.</p>
+  </div>
+</div>
+</body>
+</html>

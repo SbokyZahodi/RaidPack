@@ -6,8 +6,8 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /** Server-authoritative extraction countdown in the shared field HUD coordinates. */
 final class ExtractionHud {
-    private static final int WIDTH = 280;
-    private static final int HEIGHT = 66;
+    private static final int WIDTH = 246;
+    private static final int HEIGHT = 52;
     // Matches AgropromRaid.EXTRACTION_CHANNEL_TICKS; no local extraction completion.
     private static final int CHANNEL_SECONDS = 8;
 
@@ -19,38 +19,45 @@ final class ExtractionHud {
         if (!raid.active() || raid.channelExit().isBlank()) {
             return;
         }
-        int top = raid.outsideBoundary() ? RaidBoundaryHud.BOTTOM + 8 : 18;
+        int top = 18;
         int width = Math.min(WIDTH, screenWidth - 2 * FieldHudLayout.MARGIN);
         int left = (screenWidth - width) / 2;
         int right = left + width;
-        ui.setColor(0xD9101518);
-        ui.fillRoundRect(left, top, right, top + HEIGHT, 5);
-        ui.setColor(0x99626A6C);
-        ui.setStrokeWidth(1);
-        ui.strokeRoundRect(left + 0.5F, top + 0.5F, right - 0.5F, top + HEIGHT - 0.5F, 5);
+        FieldInventoryTheme.panel(graphics, ui, left, top, right, top + HEIGHT);
 
-        PdaGlyphs.draw(ui, PdaGlyphs.Icon.ARROW, left + 14, top + 14, 18, GlassTheme.ACCENT);
-        text(graphics, font, "ВЫХОД ИЗ РЕЙДА", left + 42, top + 13, GlassTheme.TEXT, 0.9F);
+        float centerX = left + 29;
+        float centerY = top + HEIGHT / 2.0F;
+        float progress = Math.max(0, Math.min(1, 1 - raid.channelRemainingSeconds() / (float) CHANNEL_SECONDS));
+        countdownRing(ui, centerX, centerY, 17.5F, progress);
+        ExtractionFlareGlyph.draw(ui, centerX - 13, centerY - 13, 26, GlassTheme.ACCENT);
 
         String countdown = Math.max(0, raid.channelRemainingSeconds()) + " с";
-        float countdownScale = 1.7F;
-        float countdownLeft = right - 14 - font.width(countdown) * countdownScale;
-        text(graphics, font, countdown, countdownLeft, top + 15, GlassTheme.ACCENT, countdownScale);
+        float countdownScale = 1.35F;
+        float countdownLeft = right - 12 - font.width(countdown) * countdownScale;
+        text(graphics, font, countdown, countdownLeft, top + 19, GlassTheme.ACCENT, countdownScale);
 
+        int textLeft = left + 59;
+        int availableWidth = Math.max(0, (int) (countdownLeft - textLeft - 10));
+        String title = NotificationPresentation.fit(font, "ВЫХОД ИЗ РЕЙДА", (int) (availableWidth / 0.9F));
+        text(graphics, font, title, textLeft, top + 13, GlassTheme.TEXT, 0.9F);
         String exit = NotificationPresentation.fit(font, exitLabel(raid.channelExit()),
-                (int) ((countdownLeft - left - 54) / 0.85F));
-        text(graphics, font, exit, left + 42, top + 32, GlassTheme.MUTED, 0.85F);
+                (int) (availableWidth / 0.85F));
+        text(graphics, font, exit, textLeft, top + 30, GlassTheme.MUTED, 0.85F);
+    }
 
-        int barLeft = left + 14;
-        int barRight = right - 14;
-        int barTop = top + HEIGHT - 15;
+    /** A subdued track and a clockwise amber arc display the actual channel progress. */
+    private static void countdownRing(ExtendedGuiGraphics ui, float x, float y, float radius, float progress) {
         ui.setColor(GlassTheme.HUD_BAR_BACKGROUND);
-        ui.fillRoundRect(barLeft, barTop, barRight, barTop + 3, 1.5F);
-        float progress = Math.max(0, Math.min(1, 1 - raid.channelRemainingSeconds() / (float) CHANNEL_SECONDS));
-        if (progress > 0) {
-            ui.setColor(GlassTheme.ACCENT);
-            ui.fillRoundRect(barLeft, barTop, barLeft + (barRight - barLeft) * progress,
-                    barTop + 3, 1.5F);
+        ui.setStrokeWidth(1.4F);
+        ui.strokeCircle(x, y, radius);
+        ui.setStrokeWidth(1.0F);
+        int segments = (int) Math.ceil(progress * 64);
+        for (int i = 0; i < segments; i++) {
+            double a = -Math.PI / 2 + Math.PI * 2 * progress * i / segments;
+            double b = -Math.PI / 2 + Math.PI * 2 * progress * (i + 1) / segments;
+            FieldHudArt.line(ui, x + (float) Math.cos(a) * radius, y + (float) Math.sin(a) * radius,
+                    x + (float) Math.cos(b) * radius, y + (float) Math.sin(b) * radius,
+                    1.4F, GlassTheme.ACCENT);
         }
     }
 

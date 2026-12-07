@@ -8,7 +8,8 @@ public enum QuestLocation {
     /** Second-level location: experienced crews, heavy mutants and better reward ceilings. */
     SVALKA("svalka", 2, Rank.VETERAN),
     KISHKA("kishka", 2, Rank.VETERAN),
-    CORDON("cordon", 1, Rank.EXPERIENCED);
+    CORDON("cordon", 1, Rank.EXPERIENCED),
+    DARK_VALLEY("dark_valley", 2, Rank.VETERAN);
 
     private final String id;
     private final int level;

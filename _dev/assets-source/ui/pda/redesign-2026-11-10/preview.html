@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Вариант ПДА — 10 ноября 2026</title>
+<style>
+:root {color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:var(--font-sans,system-ui,sans-serif);color:var(--foreground)}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+button{font:inherit;font-size:13px;color:var(--muted-foreground,var(--foreground));background:var(--secondary);border:1px solid var(--border);border-radius:var(--radius,6px);padding:8px 12px;cursor:pointer}
+button[aria-selected="true"]{color:var(--foreground);border-color:var(--primary);background:var(--accent)}
+button:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+.zoom-control{margin-left:auto}
+.viewer{width:100%;overflow:auto;border-radius:var(--radius,6px);line-height:0}
+.viewer img{display:block;width:100%;height:auto}
+.viewer.zoom img{width:1672px;max-width:none}
+.note{font-size:12px;line-height:1.5;color:var(--muted-foreground,var(--foreground));margin:10px 0 0}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="controls" role="tablist" aria-label="Макеты ПДА">
+<button id="tab-contracts" type="button" role="tab" aria-selected="true" aria-controls="panel-contracts" onclick="selectScreen('contracts')">Контракты</button>
+<button id="tab-raid" type="button" role="tab" aria-selected="false" aria-controls="panel-raid" onclick="selectScreen('raid')">Выбор рейда</button>
+<button class="zoom-control" type="button" id="zoom" aria-pressed="false" onclick="toggleZoom()">Увеличить</button>
+</div>
+<div class="viewer" id="viewer">
+<div id="panel-contracts" role="tabpanel" aria-labelledby="tab-contracts"><img src="F:/project-y/_dev/assets-source/ui/pda/redesign-2026-11-10/contracts-v1.png" alt="Контракты: пять строк слева, подробности выбранного заказа справа; при нуле предметов в рюкзаке сдача недоступна"></div>
+<div id="panel-raid" role="tabpanel" aria-labelledby="tab-raid" hidden><img src="F:/project-y/_dev/assets-source/ui/pda/redesign-2026-11-10/raid-v1.png" alt="Выбор рейда: четыре локации слева, превью Агропрома и кнопка В рейд справа"></div>
+</div>
+<p class="note">Концепт интерфейса. Часть значений — примеры для макета; игровая реализация не изменена.</p>
+<script>
+function selectScreen(id){
+for(const name of ['contracts','raid']){
+document.getElementById('tab-'+name).setAttribute('aria-selected',String(id===name));
+document.getElementById('panel-'+name).hidden=id!==name;
+}
+document.getElementById('viewer').scrollLeft=0;
+}
+function toggleZoom(){
+const on=document.getElementById('viewer').classList.toggle('zoom');
+const b=document.getElementById('zoom');b.setAttribute('aria-pressed',String(on));b.textContent=on?'Вписать':'Увеличить';
+}
+document.querySelector('[role="tablist"]').addEventListener('keydown',function(e){
+if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+if(e.target.getAttribute('role')!=='tab')return;
+e.preventDefault();
+const next=e.key==='Home'?'contracts':e.key==='End'?'raid':document.getElementById('panel-raid').hidden?'raid':'contracts';
+selectScreen(next);document.getElementById('tab-'+next).focus();
+});
+</script></body></html>

@@ -9,8 +9,10 @@ import com.example.examplemod.content.TradeLootContent;
 import com.example.examplemod.compat.tacz.GeneratedGunMode;
 import com.example.examplemod.content.discovery.DiscoveryStashLoot;
 import com.example.examplemod.medical.MedicalContent;
+import com.example.examplemod.pda.QuestLocation;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
+import com.example.examplemod.world.RaidLocations;
 import com.mojang.logging.LogUtils;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
@@ -52,7 +54,8 @@ import java.util.Optional;
  *   bonus, supply boxes hold food, backpacks hold a personal mix;</li>
  *   <li>independently of the category, one 0.5% roll per filled crate adds a
  *   stash-grade jackpot ({@link CrateJackpotRules}) on top of the ordinary
- *   contents, using the same reward set as a discovery stash.</li>
+ *   contents, using the same reward set as a discovery stash; the Granit vault
+ *   safe is excepted and gets its own rich haul instead.</li>
  * </ul>
  */
 public final class RaidCrateLoot {
@@ -77,13 +80,13 @@ public final class RaidCrateLoot {
     /** Valuable loot-PDA chance for generic crates. */
     private static final double PDA_CHANCE = 0.02D;
 
-    /** Generic food bonus chance. */
-    private static final double GENERIC_FOOD_CHANCE = 0.15D;
+    /** Generic food bonus chance: food is a rare find, the crate itself is not a pantry. */
+    private static final double GENERIC_FOOD_CHANCE = 0.08D;
 
     /** Medical crates: 1-2 medicine, junk/food as small bonuses. */
     private static final double MEDICAL_SECOND_CHANCE = 0.35D;
     private static final double MEDICAL_JUNK_CHANCE = 0.15D;
-    private static final double MEDICAL_FOOD_CHANCE = 0.10D;
+    private static final double MEDICAL_FOOD_CHANCE = 0.04D;
 
     /**
      * Weapon crates: 1-2 ammo guaranteed, guns very rare, attachments are the
@@ -115,13 +118,22 @@ public final class RaidCrateLoot {
     private static final double SAFE_PDA_CHANCE = 0.075D;
     private static final double SAFE_ARTEFACT_CHANCE = 0.04D;
 
-    /** Supply crates: food guaranteed plus common junk. */
-    private static final double SUPPLY_SECOND_FOOD_CHANCE = 0.60D;
+    /**
+     * One-shot seal keys for the Granit special-storage door. Roughly ten to
+     * fifteen matching crates spawn per raid, so one flat percent each yields
+     * about one key card every six to eight raids.
+     */
+    private static final double VAULT_KEY_SAFE_CHANCE = 0.01D;
+    private static final double VAULT_KEY_ARCHIVE_CHANCE = 0.01D;
+    private static final double VAULT_KEY_WEAPON_CHANCE = 0.01D;
+
+    /** Supply crates: one food guaranteed, the second stack is much less common. */
+    private static final double SUPPLY_SECOND_FOOD_CHANCE = 0.25D;
     private static final double SUPPLY_JUNK_CHANCE = 0.40D;
     private static final double SUPPLY_PDA_CHANCE = 0.01D;
 
-    /** Backpacks and suitcases: personal mix of food/junk, rare PDA. */
-    private static final double PERSONAL_FOOD_CHANCE = 0.45D;
+    /** Backpacks and suitcases: personal mix of junk and occasional food, rare PDA. */
+    private static final double PERSONAL_FOOD_CHANCE = 0.18D;
     private static final double PERSONAL_JUNK_CHANCE = 0.50D;
     private static final double PERSONAL_PDA_CHANCE = 0.02D;
     private static final double PERSONAL_MEDS_CHANCE = 0.05D;
@@ -185,6 +197,7 @@ public final class RaidCrateLoot {
         Optional<ZoneRegion> safeZone = regions.find(SAFE_ZONE_ID);
         ZoneRegion bounds = boundary.get();
         String dimensionId = level.dimension().location().toString();
+        QuestLocation location = questLocationForBoundary(boundaryId);
 
         long started = System.nanoTime();
         int filled = 0;
@@ -252,10 +265,13 @@ public final class RaidCrateLoot {
                             if (!bounds.containsHorizontal(dimensionId, pos)) {
                                 continue;
                             }
-                            ItemStackHandler handler = storage.getOrCreate(pos);
+                            ItemStackHandler handler = storage.getOrCreate(pos, CrateCapacity.forBlock(state.getBlock()));
                             clearHandler(handler);
                             storage.clearSearchHistory(pos);
-                            fill(handler, level.random, state.getBlock());
+                            fill(handler, level.random, state.getBlock(), location);
+                            if (boundaryId.equals(com.example.examplemod.world.RaidLocations.SVALKA.boundaryId())) {
+                                markContractLoot(handler);
+                            }
                             RaidIntelEvent.annotateContents(level, handler);
                             filled++;
                         }
@@ -289,20 +305,26 @@ public final class RaidCrateLoot {
         if (storage.isPlayerPlaced(pos) || storage.hasHistory(pos) || !storage.isEmptyAt(pos)) {
             return false;
         }
-        ItemStackHandler handler = storage.getOrCreate(pos);
-        fill(handler, level.random, block);
+        ItemStackHandler handler = storage.getOrCreate(pos, CrateCapacity.forBlock(block));
+        fill(handler, level.random, block, questLocationForBoundary(activeBoundaryId(level)));
+        if (com.example.examplemod.pda.ContractLoot.insideSvalka(level, pos)) markContractLoot(handler);
         RaidIntelEvent.annotateContents(level, handler);
         return true;
+    }
+
+    private static void markContractLoot(ItemStackHandler handler) {
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack stack = handler.getStackInSlot(slot);
+            if (stack.getItem() instanceof TradeLootContent.LootItem) {
+                com.example.examplemod.pda.ContractLoot.markFound(stack);
+            }
+        }
     }
 
     /** A crate takes part in raid loot: inside the boundary, outside safe zone. */
     public static boolean isRaidLootPos(ServerLevel level, BlockPos pos) {
         ZoneRegionStore regions = ZoneRegionStore.get(level);
-        String boundaryId = level.players().stream()
-                .filter(player -> player.getPersistentData().getBoolean("project_y_raid_active"))
-                .findFirst().map(player -> com.example.examplemod.world.RaidLocations.saved(
-                        player.getPersistentData().getString(com.example.examplemod.world.RaidLocations.RAID_ID_KEY))
-                        .boundaryId()).orElse(RAID_BOUNDARY_ID);
+        String boundaryId = activeBoundaryId(level);
         Optional<ZoneRegion> boundary = regions.find(boundaryId);
         if (boundary.isEmpty()) {
             return false;
@@ -316,6 +338,31 @@ public final class RaidCrateLoot {
     }
 
     /**
+     * Boundary of the raid currently running in this level; Agroprom when no
+     * player carries an active raid. Shared by the position check and the lazy
+     * refill so both resolve the same destination.
+     */
+    private static String activeBoundaryId(ServerLevel level) {
+        return level.players().stream()
+                .filter(player -> player.getPersistentData().getBoolean("project_y_raid_active"))
+                .findFirst().map(player -> RaidLocations.saved(
+                        player.getPersistentData().getString(RaidLocations.RAID_ID_KEY))
+                        .boundaryId()).orElse(RAID_BOUNDARY_ID);
+    }
+
+    /** Quest destination behind a raid boundary; unknown custom boundaries keep Agroprom loot. */
+    private static QuestLocation questLocationForBoundary(String boundaryId) {
+        if (boundaryId != null) {
+            for (RaidLocations.Location location : RaidLocations.ALL) {
+                if (boundaryId.equals(location.boundaryId())) {
+                    return QuestLocation.fromId(location.id());
+                }
+            }
+        }
+        return QuestLocation.AGROPROM;
+    }
+
+    /**
      * Rolls crate contents. The handler must be empty (the caller clears it).
      * Empty slots stay empty on purpose: loot is scattered across the available slots
      * instead of being stacked from the first one.
@@ -326,7 +373,27 @@ public final class RaidCrateLoot {
 
     /** Category-aware roll: the block decides which loot table applies. */
     public static void fill(ItemStackHandler handler, RandomSource random, Block block) {
+        fill(handler, random, block, QuestLocation.AGROPROM);
+    }
+
+    /**
+     * Location-aware roll: the vault safe scales its gear and valuables with
+     * the raid destination, ordinary crates keep their category table
+     * regardless of the location.
+     */
+    public static void fill(ItemStackHandler handler, RandomSource random, Block block,
+                            QuestLocation location) {
+        if (isVaultSafe(block)) {
+            DiscoveryStashLoot.addVaultSafeLoot(handler, random, location);
+            return;
+        }
         fill(handler, random, categoryFor(block));
+    }
+
+    /** The brass safe of the Granit vault: a rich location-scaled haul. */
+    public static boolean isVaultSafe(Block block) {
+        ResourceLocation name = ForgeRegistries.BLOCKS.getKey(block);
+        return name != null && "examplemod:granit_gold_safe".equals(name.toString());
     }
 
     /** Category-aware roll, directly by category (tests and bulk fill). */
@@ -373,6 +440,9 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < MEDICAL_SECOND_CHANCE) {
             placeScatter(handler, rollMeds(random), random);
         }
+        if (random.nextDouble() < 0.40D) {
+            placeScatter(handler, rollInfectionTablet(random), random);
+        }
         if (random.nextDouble() < MEDICAL_JUNK_CHANCE) {
             placeScatter(handler, TradeLootContent.randomMedicalJunkLoot(random), random);
         }
@@ -400,6 +470,9 @@ public final class RaidCrateLoot {
         }
         if (random.nextDouble() < WEAPON_JUNK_CHANCE) {
             placeScatter(handler, TradeLootContent.randomWeaponJunkLoot(random), random);
+        }
+        if (random.nextDouble() < VAULT_KEY_WEAPON_CHANCE) {
+            placeScatter(handler, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()), random);
         }
         if (isEmpty(handler)) {
             placeScatter(handler, rollAmmo(random, AMMO_MIN, AMMO_MAX), random);
@@ -443,6 +516,9 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < SAFE_ARTEFACT_CHANCE) {
             placeScatter(handler, ArtefactContent.randomRareLoot(random), random);
         }
+        if (random.nextDouble() < VAULT_KEY_SAFE_CHANCE) {
+            placeScatter(handler, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()), random);
+        }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomValuableLoot(random), random);
         }
@@ -457,6 +533,9 @@ public final class RaidCrateLoot {
         }
         if (random.nextDouble() < SAFE_ARTEFACT_CHANCE) {
             placeScatter(handler, ArtefactContent.randomRareLoot(random), random);
+        }
+        if (random.nextDouble() < VAULT_KEY_ARCHIVE_CHANCE) {
+            placeScatter(handler, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()), random);
         }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomArchiveLoot(random), random);
@@ -518,6 +597,9 @@ public final class RaidCrateLoot {
 
     private static ItemStack rollMeds(RandomSource random) {
         double roll = random.nextDouble();
+        if (roll < 0.14D) {
+            return rollInfectionTablet(random);
+        }
         if (roll < MEDS_COCKTAIL) {
             return new ItemStack(MedicalContent.MED_COCKTAIL.get());
         }
@@ -528,6 +610,13 @@ public final class RaidCrateLoot {
             return new ItemStack(MedicalContent.ARMY_MEDKIT.get());
         }
         return new ItemStack(MedicalContent.SCI_MEDKIT.get());
+    }
+
+    private static ItemStack rollInfectionTablet(RandomSource random) {
+        int pick = random.nextInt(100);
+        if (pick < 40) return new ItemStack(MedicalContent.ANTIRAD_TABLETS.get());
+        if (pick < 72) return new ItemStack(MedicalContent.BIO_SORBENT_TABLETS.get());
+        return new ItemStack(MedicalContent.PSI_BLOCKER_TABLETS.get());
     }
 
     private static ItemStack rollFood(RandomSource random) {
@@ -658,7 +747,8 @@ public final class RaidCrateLoot {
             "zcraft_decorations:sfz_kong_ju_zi",
             "zcraft_decorations:sfz_mu_yi_ju_guan",
             "zcraft_decorations:sfz_wenjiangui",
-            "zcraft_decorations:sfz_caidanxiang");
+            "zcraft_decorations:sfz_caidanxiang",
+            "examplemod:granit_gold_safe");
 
     public static boolean isLootCrate(Block block) {
         ResourceLocation name = ForgeRegistries.BLOCKS.getKey(block);

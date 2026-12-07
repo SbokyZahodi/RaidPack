@@ -35,7 +35,7 @@ public final class ArtefactModelsTest {
                     id + ": verified icon PNG must exist");
             checked++;
         }
-        check(checked == 59, "expected 59 artefacts, got " + checked);
+        check(checked == 56, "expected 56 artefacts, got " + checked);
         for (String id : Stalcraft2019Artefacts.IDS) {
             check(ArtefactCatalog.entry(id).price() > 0, id + ": imported item has economy metadata");
         }

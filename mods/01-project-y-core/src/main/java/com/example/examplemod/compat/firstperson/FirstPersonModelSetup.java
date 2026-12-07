@@ -2,6 +2,8 @@ package com.example.examplemod.compat.firstperson;
 
 import com.example.examplemod.ExampleMod;
 import com.mojang.logging.LogUtils;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -23,26 +25,46 @@ public final class FirstPersonModelSetup {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String WATCH_BRIDGE_CLASS =
             "com.example.examplemod.compat.firstperson.FirstPersonWatchBodyBridge";
+    private static final String DETECTOR_BRIDGE_CLASS =
+            "com.example.examplemod.compat.firstperson.FirstPersonDetectorBodyBridge";
     private static final String BRIDGE_CLASS =
             "com.example.examplemod.compat.firstperson.FirstPersonModelBridge";
+    private static boolean watchBridgeInstalled;
+    private static boolean detectorBridgeInstalled;
 
     private FirstPersonModelSetup() {
+    }
+
+    /**
+     * Shared body-pose pass for the bridges: called after model animation and FPM's arm hiding,
+     * before the skin and layers draw.
+     */
+    public static void applyWatchBodyPose(LivingEntityRenderer<?, ?> renderer, LivingEntity entity) {
+        if (watchBridgeInstalled) FirstPersonWatchBodyBridge.apply(renderer, entity);
+        if (detectorBridgeInstalled) FirstPersonDetectorBodyBridge.apply(renderer, entity);
     }
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             if (!ModList.get().isLoaded("firstperson")) {
-                LOGGER.info("Project Y first-person bridge: firstperson absent, TaCZ keeps its own view");
+                LOGGER.info("RaidPack first-person bridge: firstperson absent, TaCZ keeps its own view");
                 return;
             }
             try {
                 Class.forName(WATCH_BRIDGE_CLASS).getMethod("install").invoke(null);
+                watchBridgeInstalled = true;
             } catch (ReflectiveOperationException exception) {
-                LOGGER.warn("Project Y first-person bridge: unable to install the watch body pass", exception);
+                LOGGER.warn("RaidPack first-person bridge: unable to install the watch body pass", exception);
+            }
+            try {
+                Class.forName(DETECTOR_BRIDGE_CLASS).getMethod("install").invoke(null);
+                detectorBridgeInstalled = true;
+            } catch (ReflectiveOperationException exception) {
+                LOGGER.warn("RaidPack first-person bridge: unable to install the detector body pass", exception);
             }
             if (!ModList.get().isLoaded("tacz")) {
-                LOGGER.info("Project Y first-person bridge: tacz absent, TaCZ keeps its own view");
+                LOGGER.info("RaidPack first-person bridge: tacz absent, TaCZ keeps its own view");
                 return;
             }
             try {
@@ -51,9 +73,9 @@ public final class FirstPersonModelSetup {
                     Class.forName("com.example.examplemod.compat.firstperson.TaczBodyAnimationBridge")
                             .getMethod("install").invoke(null);
                 }
-                LOGGER.info("Project Y first-person bridge: FPM keeps the body and hides side arms; TaCZ body animations are masked in the FPM pass");
+                LOGGER.info("RaidPack first-person bridge: FPM keeps the body and hides side arms; TaCZ body animations are masked in the FPM pass");
             } catch (ReflectiveOperationException exception) {
-                LOGGER.warn("Project Y first-person bridge: unable to install", exception);
+                LOGGER.warn("RaidPack first-person bridge: unable to install", exception);
             }
         });
     }

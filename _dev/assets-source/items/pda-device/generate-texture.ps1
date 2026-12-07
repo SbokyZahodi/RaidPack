@@ -67,4 +67,5 @@ $graphics.Dispose()
 $scratchPen.Dispose()
 $bitmap.Save((Join-Path $textureDir 'pda_device.png'), [Drawing.Imaging.ImageFormat]::Png)
 $bitmap.Dispose()
+Copy-Item -LiteralPath (Join-Path $textureDir 'pda_device.png') -Destination (Join-Path $PSScriptRoot 'hardware-atlas.png')
 Write-Output 'PDA device: 256x256 shell atlas written to textures/entity/pda_device.png'

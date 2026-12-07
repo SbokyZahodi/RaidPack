@@ -29,11 +29,11 @@ public final class AnomalyMotionTest {
             require(Math.abs(cycle - AnomalyMotion.cycle(24137.25, lane)) < 1e-10,
                     "Fragment time wrap jump");
         }
-        var bottom = AnomalyMotion.point(AnomalyType.FUNNEL, 0, 0, 0);
-        var top = AnomalyMotion.point(AnomalyType.FUNNEL, 1, 0, 0);
+        var bottom = AnomalyMotion.point(AnomalyType.CAROUSEL, 0, 0, 0);
+        var top = AnomalyMotion.point(AnomalyType.CAROUSEL, 1, 0, 0);
         require(top.y() > bottom.y() && Math.hypot(top.x(), top.z()) > Math.hypot(bottom.x(), bottom.z()),
-                "Funnel must widen upward");
-        System.out.println("Anomaly motion: bounds, continuity, time wrap and funnel shape passed.");
+                "Carousel vortex must widen upward");
+        System.out.println("Anomaly motion: bounds, continuity, time wrap and carousel shape passed.");
     }
 
     private static double distance(AnomalyMotion.Point a, AnomalyMotion.Point b) {

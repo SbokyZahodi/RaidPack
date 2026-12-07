@@ -164,7 +164,7 @@
 981 другой файл мира сохранён по SHA-256. Инструмент:
 `seat_forest_bunker_body.py`. Актуальная резервная копия перед этой правкой:
 
-`C:/Users/sboky/Documents/Project Y Backups/forest-bunker-seat-20261019T083559Z`.
+`%USERPROFILE%/Documents/Project Y Backups/forest-bunker-seat-20261019T083559Z`.
 
 Ниже сохранены сведения о первоначальном сюжетном оформлении.
 
@@ -187,7 +187,7 @@
 
 Резервная копия и выборочный журнал:
 
-`C:/Users/sboky/Documents/Project Y Backups/forest-bunker-horror-20261019T082555Z`.
+`%USERPROFILE%/Documents/Project Y Backups/forest-bunker-horror-20261019T082555Z`.
 
 Сборка модов не требовалась: код и ресурсы модов не менялись.
 

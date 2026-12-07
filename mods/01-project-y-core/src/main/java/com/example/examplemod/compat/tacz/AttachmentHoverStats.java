@@ -37,6 +37,19 @@ public final class AttachmentHoverStats {
                 .orElse("");
     }
 
+    public static String headerMeta(ItemStack stack) {
+        IAttachment attachment = IAttachment.getIAttachmentOrNull(stack);
+        if (attachment == null) {
+            return "";
+        }
+        return TimelessAPI.getClientAttachmentIndex(attachment.getAttachmentId(stack))
+                .map(index -> index.getData())
+                .filter(data -> data != null && Float.isFinite(data.getWeight()) && data.getWeight() > 0)
+                .map(data -> Component.translatable("ui.examplemod.hover.weight").getString()
+                        + " " + number(data.getWeight()))
+                .orElse("");
+    }
+
     public static void addRows(ItemStack stack, List<GlassHoverCard.Row> rows) {
         IAttachment attachment = IAttachment.getIAttachmentOrNull(stack);
         if (attachment == null) {
@@ -47,10 +60,7 @@ public final class AttachmentHoverStats {
             if (data == null) {
                 return;
             }
-            if (Float.isFinite(data.getWeight()) && data.getWeight() > 0) {
-                rows.add(GlassHoverCard.row("ui.examplemod.hover.weight",
-                        number(data.getWeight()), GlassTheme.TEXT));
-            }
+            boolean hasBaseWeight = Float.isFinite(data.getWeight()) && data.getWeight() > 0;
             if (attachment.getType(stack) == AttachmentType.SCOPE && index.getZoom() != null) {
                 StringBuilder zoom = new StringBuilder();
                 for (float value : index.getZoom()) {
@@ -73,11 +83,12 @@ public final class AttachmentHoverStats {
                         Integer.toString(data.getExtendedMagLevel()), GlassTheme.TEXT));
             }
             data.getModifier().entrySet().stream().sorted(Map.Entry.comparingByKey())
-                    .forEach(entry -> addModifierRows(entry.getValue(), rows));
+                    .forEach(entry -> addModifierRows(entry.getValue(), hasBaseWeight, rows));
         });
     }
 
-    private static void addModifierRows(JsonProperty<?> property, List<GlassHoverCard.Row> rows) {
+    private static void addModifierRows(JsonProperty<?> property, boolean skipWeight, List<GlassHoverCard.Row> rows) {
+        String weightLabel = Component.translatable("ui.examplemod.hover.weight").getString();
         for (Component component : property.getComponents()) {
             String text = plain(component).strip();
             if (text.isBlank()) {
@@ -88,16 +99,68 @@ public final class AttachmentHoverStats {
             String value = relativeChange(modifierOf(property.getValue(), key));
             boolean signed = text.startsWith("+") || text.startsWith("-") || text.startsWith("−");
             if (signed) {
+                String label = key.contains("aim_inaccuracy")
+                        ? Component.translatable("ui.examplemod.hover.aim_inaccuracy").getString()
+                        : text.substring(1).strip();
+                if (skipWeight && (key.contains(".weight.") || label.equalsIgnoreCase(weightLabel))) {
+                    continue;
+                }
                 if (value.isEmpty()) {
                     value = key.endsWith(".increase") ? "↑"
                             : key.endsWith(".decrease") ? "↓" : text.substring(0, 1);
                 }
-                rows.add(new GlassHoverCard.Row(text.substring(1).strip(), value, GlassTheme.TEXT));
+                GlassHoverCard.Tone tone = modifierTone(key, text, value);
+                rows.add(GlassHoverCard.Row.of(label, value, colorForTone(tone), tone));
             } else {
-                rows.add(GlassHoverCard.row("ui.examplemod.hover.attachment_effect",
-                        text, GlassTheme.TEXT));
+                GlassHoverCard.Tone tone = key.contains("silence")
+                        ? GlassHoverCard.Tone.POSITIVE : GlassHoverCard.Tone.NEUTRAL;
+                rows.add(GlassHoverCard.Row.of(
+                        Component.translatable("ui.examplemod.hover.attachment_effect").getString(),
+                        text, colorForTone(tone), tone));
             }
         }
+    }
+
+    static GlassHoverCard.Tone modifierTone(String key, String rawText, String value) {
+        String lower = key == null ? "" : key.toLowerCase(java.util.Locale.ROOT);
+        boolean hasNumericPlus = value != null && value.startsWith("+");
+        boolean hasNumericMinus = value != null && (value.startsWith("-") || value.startsWith("−"));
+        boolean increased;
+        boolean decreased;
+        if (hasNumericPlus || hasNumericMinus) {
+            increased = hasNumericPlus;
+            decreased = hasNumericMinus;
+        } else {
+            increased = lower.endsWith(".increase") || "↑".equals(value) || rawText.startsWith("+");
+            decreased = lower.endsWith(".decrease") || "↓".equals(value)
+                    || rawText.startsWith("-") || rawText.startsWith("−");
+        }
+        if (!increased && !decreased) {
+            return GlassHoverCard.Tone.NEUTRAL;
+        }
+        // Penalties when higher: ADS time, spread/inaccuracy, recoil (pitch/yaw), weight, sound distance.
+        if (lower.contains("aim_time") || lower.contains("ads_time") || lower.contains(".ads.")
+                || lower.contains("inaccuracy") || lower.contains(".pitch.") || lower.contains(".yaw.")
+                || lower.contains("recoil") || lower.contains("weight") || lower.contains("sound_distance")) {
+            return decreased ? GlassHoverCard.Tone.POSITIVE : GlassHoverCard.Tone.NEGATIVE;
+        }
+        if (lower.contains("effective_range") || lower.contains("damage") || lower.contains("ads_speed")
+                || lower.contains("aim_speed") || lower.contains("movement_speed") || lower.contains("reload_speed")
+                || lower.contains("ammo_speed") || lower.contains("armor_ignore") || lower.contains("rpm")
+                || lower.contains("fire_rate") || lower.contains("pierce") || lower.contains("head_shot")
+                || lower.contains("headshot") || lower.contains("silence") || lower.contains("ignite")) {
+            return increased ? GlassHoverCard.Tone.POSITIVE : GlassHoverCard.Tone.NEGATIVE;
+        }
+        return GlassHoverCard.Tone.NEUTRAL;
+    }
+
+    private static int colorForTone(GlassHoverCard.Tone tone) {
+        return switch (tone) {
+            case POSITIVE -> GlassHoverCard.POSITIVE_COLOR;
+            case NEGATIVE -> GlassHoverCard.NEGATIVE_COLOR;
+            case ACCENT -> GlassTheme.ACCENT;
+            case NEUTRAL -> GlassTheme.TEXT;
+        };
     }
 
     private static Modifier modifierOf(Object value, String key) {

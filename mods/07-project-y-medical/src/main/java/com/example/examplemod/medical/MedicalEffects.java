@@ -1,8 +1,10 @@
 package com.example.examplemod.medical;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.content.artefact.ArtefactProperties.Stat;
 import com.example.examplemod.infection.InfectionType;
 import com.example.examplemod.infection.PlayerInfections;
+import com.example.examplemod.inventory.ArtefactEquipment;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -37,18 +39,27 @@ public final class MedicalEffects {
         @Override
         public void applyEffectTick(LivingEntity entity, int amplifier) {
             if (!entity.level().isClientSide) {
-                entity.heal(MedicalBalance.treatmentHealPerTick(entity.getMaxHealth(), amplifier));
-                if (entity instanceof ServerPlayer player
+                float lining = entity instanceof ServerPlayer player ? player.getPersistentData()
+                        .getFloat(com.example.examplemod.armor.ArmorProgression.TREATMENT_BONUS_KEY) : 0;
+                if (!Float.isFinite(lining)) lining = 0;
+                float healing = MedicalBalance.treatmentHealPerTick(entity.getMaxHealth(), amplifier)
+                        * (1 + Math.max(0, Math.min(.18F, lining)));
+                if (entity instanceof ServerPlayer player) {
+                    healing = ArtefactEquipment.scale(player, Stat.HEALING, healing);
+                }
+                entity.heal(healing);
+                if (entity instanceof ServerPlayer player && amplifier == 3
+                        && entity.tickCount % (MedicalBalance.TREATMENT_CURE_PERIOD_TICKS
+                                / MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND) == 0) {
+                    PlayerInfections.reduce(player, InfectionType.RADIATION, 1);
+                    PlayerInfections.reduce(player, InfectionType.BIO, 1);
+                } else if (entity instanceof ServerPlayer player && amplifier != 3
                         && entity.tickCount % MedicalBalance.TREATMENT_CURE_PERIOD_TICKS == 0) {
                     // Passive trickle, not an instant cleanse: the dose must
                     // still outrun this thin per-second drain to matter.
                     int radiation = MedicalBalance.treatmentRadiationPerSecond(amplifier);
                     if (radiation > 0) {
                         PlayerInfections.reduce(player, InfectionType.RADIATION, radiation);
-                    }
-                    if (amplifier == 3) {
-                        PlayerInfections.reduce(player, InfectionType.BIO, MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND);
-                        PlayerInfections.reduce(player, InfectionType.PSI, MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND);
                     }
                 }
             }

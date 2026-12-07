@@ -1,12 +1,11 @@
 package com.example.examplemod.client;
 
-import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffects;
 
-/** Fine 12-unit line symbols for common effects; no raster assets or backing panels. */
-final class StatusEffectGlyphs {
+/** Authored 12-unit line symbols, shared with the physical watch display. */
+public final class StatusEffectGlyphs {
     private static final int HARMFUL = 0xFFE1806E;
     private static final float[][] LIGHTNING = {{7, 0, 2, 7, 6, 7, 4, 12, 10, 4, 6, 4, 7, 0}};
     private static final float[][] CROSS = {{4, 0, 8, 0, 8, 4, 12, 4, 12, 8, 8, 8,
@@ -64,7 +63,7 @@ final class StatusEffectGlyphs {
     }
 
     /** Icon colour the glyph would draw with, or 0 when there is no authored symbol. */
-    static int color(MobEffect effect) {
+    public static int color(MobEffect effect) {
         float[][] paths = paths(effect);
         if (paths == null) {
             return 0;
@@ -78,21 +77,31 @@ final class StatusEffectGlyphs {
         return color;
     }
 
-    static boolean draw(ExtendedGuiGraphics ui, MobEffect effect, float x, float y) {
+    @FunctionalInterface
+    public interface Stroke {
+        void line(float x1, float y1, float x2, float y2);
+    }
+
+    /** Reuse the authored 12-unit symbols on a physical display, without a GUI render pass. */
+    public static boolean draw(MobEffect effect, Stroke stroke) {
         float[][] paths = paths(effect);
-        if (paths == null) {
-            return false;
+        if (paths == null) return false;
+        for (float[] path : paths) {
+            for (int point = 2; point < path.length; point += 2) {
+                stroke.line(path[point - 2], path[point - 1], path[point], path[point + 1]);
+            }
         }
-        int color = color(effect);
-        stroke(ui, paths, x + 0.5F, y + 0.5F, 0x80000000);
-        stroke(ui, paths, x, y, color);
         if (effect == MobEffects.WEAKNESS || effect == MobEffects.DIG_SLOWDOWN
                 || effect == MobEffects.BLINDNESS || effect == MobEffects.DARKNESS || effect == MobEffects.UNLUCK) {
-            FieldHudArt.line(ui, x, y + 12, x + 12, y, 0.8F, color);
+            stroke.line(0, 12, 12, 0);
         }
         if (paths == RADIATION) {
-            ui.setColor(FieldHudArt.AMBER);
-            ui.fillCircle(x + 6, y + 6, 1.2F);
+            for (int i = 0; i < 8; i++) {
+                double angle = i * Math.PI / 4;
+                double next = (i + 1) * Math.PI / 4;
+                stroke.line(6 + 1.2F * (float) Math.cos(angle), 6 + 1.2F * (float) Math.sin(angle),
+                        6 + 1.2F * (float) Math.cos(next), 6 + 1.2F * (float) Math.sin(next));
+            }
         }
         return true;
     }
@@ -133,12 +142,4 @@ final class StatusEffectGlyphs {
         return null;
     }
 
-    private static void stroke(ExtendedGuiGraphics ui, float[][] paths, float x, float y, int color) {
-        for (float[] path : paths) {
-            for (int point = 2; point < path.length; point += 2) {
-                FieldHudArt.line(ui, x + path[point - 2], y + path[point - 1],
-                        x + path[point], y + path[point + 1], 0.8F, color);
-            }
-        }
-    }
 }

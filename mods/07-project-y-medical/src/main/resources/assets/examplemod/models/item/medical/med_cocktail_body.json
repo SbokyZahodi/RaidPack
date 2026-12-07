@@ -1,12 +1,11 @@
 {
-  "gui_light": "side",
-  "textures": {"shell":"examplemod:item/med_cocktail_shell","grip":"examplemod:item/med_cocktail_grip","needle":"examplemod:item/med_cocktail_needle","chamber":"examplemod:item/med_cocktail_chamber","label":"examplemod:item/med_cocktail_label","particle":"examplemod:item/med_cocktail_shell"},
-  "elements": [
-    {"name":"needle","from":[0.1,7.86,7.86],"to":[3.65,8.14,8.14],"faces":{"down":{"texture":"#needle","uv":[0,0,16,16]},"up":{"texture":"#needle","uv":[0,0,16,16]},"north":{"texture":"#needle","uv":[0,0,16,16]},"south":{"texture":"#needle","uv":[0,0,16,16]},"west":{"texture":"#needle","uv":[0,0,16,16]},"east":{"texture":"#needle","uv":[0,0,16,16]}}},
-    {"name":"needle_hub","from":[3.65,7.4,7.4],"to":[4.85,8.6,8.6],"faces":{"down":{"texture":"#grip","uv":[0,0,16,16]},"up":{"texture":"#grip","uv":[0,0,16,16]},"north":{"texture":"#grip","uv":[0,0,16,16]},"south":{"texture":"#grip","uv":[0,0,16,16]},"west":{"texture":"#grip","uv":[0,0,16,16]},"east":{"texture":"#grip","uv":[0,0,16,16]}}},
-    {"name":"front_collar","from":[4.85,6.6,6.6],"to":[5.45,9.4,9.4],"faces":{"down":{"texture":"#needle","uv":[0,0,16,16]},"up":{"texture":"#needle","uv":[0,0,16,16]},"north":{"texture":"#needle","uv":[0,0,16,16]},"south":{"texture":"#needle","uv":[0,0,16,16]},"west":{"texture":"#needle","uv":[0,0,16,16]},"east":{"texture":"#needle","uv":[0,0,16,16]}}},
-    {"name":"barrel","from":[5.45,6.4,6.6],"to":[12.05,9.6,9.4],"faces":{"down":{"texture":"#shell","uv":[0,0,16,16]},"up":{"texture":"#shell","uv":[0,0,16,16]},"north":{"texture":"#shell","uv":[0,0,16,16]},"south":{"texture":"#shell","uv":[0,0,16,16]},"west":{"texture":"#shell","uv":[0,0,16,16]},"east":{"texture":"#shell","uv":[0,0,16,16]}}},
-    {"name":"medical_label","from":[10,6.4,6.55],"to":[12.05,9.6,9.45],"faces":{"down":{"texture":"#shell","uv":[0,0,16,16]},"up":{"texture":"#shell","uv":[0,0,16,16]},"north":{"texture":"#label","uv":[0,0,16,16]},"south":{"texture":"#label","uv":[0,0,16,16]},"west":{"texture":"#shell","uv":[0,0,16,16]},"east":{"texture":"#shell","uv":[0,0,16,16]}}},
-    {"name":"finger_flange","from":[12.05,5.8,6.3],"to":[12.6,10.2,9.7],"faces":{"down":{"texture":"#grip","uv":[0,0,16,16]},"up":{"texture":"#grip","uv":[0,0,16,16]},"north":{"texture":"#grip","uv":[0,0,16,16]},"south":{"texture":"#grip","uv":[0,0,16,16]},"west":{"texture":"#grip","uv":[0,0,16,16]},"east":{"texture":"#grip","uv":[0,0,16,16]}}}
-  ]
+  "loader": "forge:obj",
+  "model": "examplemod:models/item/medical/med_cocktail_body.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "examplemod:item/med_cocktail/shell"
+  }
 }

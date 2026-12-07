@@ -1,10 +1,12 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.world.RaidModifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -28,8 +30,10 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class RaidTransitionOverlay {
-    private static final int TITLE_COLOR = 0xFFFFFF;
-    private static final int SUBTITLE_COLOR = 0xFFB347;
+    private static final ResourceLocation TITLE_FONT = new ResourceLocation(ExampleMod.MODID, "raid_title");
+    private static final int SUBTITLE_COLOR = 0xDFBE89;
+    private static final int MODIFIER_TITLE_COLOR = 0xE89B4D;
+    private static final int MODIFIER_SUMMARY_COLOR = 0xC7C2B6;
 
     private RaidTransitionOverlay() {
     }
@@ -86,29 +90,63 @@ public final class RaidTransitionOverlay {
 
     private static void drawTitleCard(GuiGraphics graphics, Font font, int width, int height,
                                       float alpha) {
-        Component name = RaidTransitionClient.title();
-        Component subtitle = RaidTransitionClient.subtitle();
         int textAlpha = Math.round(alpha * 255.0F);
-        int titleY = Math.round(height * 0.24F);
+        // Minecraft treats a text alpha below four as an unspecified (opaque) alpha.
+        if (textAlpha < 4) {
+            return;
+        }
+
+        float uiScale = Math.min(width / 960.0F, height / 540.0F);
+        float centerX = width * 0.5F;
+        float titleY = height * 0.24F;
+        float maxWidth = width * 0.8F;
+        int alphaBits = textAlpha << 24;
+
+        Component name = RaidTransitionClient.title().copy().withStyle(style -> style.withFont(TITLE_FONT));
+        drawCenteredText(graphics, font, name, centerX, titleY, 5.0F * uiScale, maxWidth,
+                alphaBits | 0xFFFFFF);
+
+        Component subtitle = RaidTransitionClient.subtitle();
+        boolean hasSubtitle = !subtitle.getString().isBlank();
+        if (hasSubtitle) {
+            drawCenteredText(graphics, font, subtitle, centerX, titleY + 54.0F * uiScale, 1.8F * uiScale,
+                    maxWidth, alphaBits | SUBTITLE_COLOR);
+        }
+
+        RaidModifier modifier = RaidTransitionClient.modifier();
+        if (modifier != null && modifier.isActive()) {
+            float blockY = titleY + (hasSubtitle ? 76.0F : 54.0F) * uiScale;
+            int dividerAlpha = Math.max(4, Math.round(alpha * 96.0F));
+            int dividerHalf = Math.max(24, Math.round(72.0F * uiScale));
+            int dividerX = Math.round(centerX);
+            int dividerY = Math.round(blockY);
+            graphics.fill(dividerX - dividerHalf, dividerY, dividerX + dividerHalf, dividerY + 1,
+                    (dividerAlpha << 24) | SUBTITLE_COLOR);
+
+            Component modHeading = Component.translatable("raid.examplemod.modifier.heading",
+                    Component.translatable(modifier.titleKey()));
+            drawCenteredText(graphics, font, modHeading, centerX, blockY + 9.0F * uiScale,
+                    1.35F * uiScale, maxWidth, alphaBits | MODIFIER_TITLE_COLOR);
+
+            Component modSummary = Component.translatable(modifier.summaryKey());
+            drawCenteredText(graphics, font, modSummary, centerX, blockY + 25.0F * uiScale,
+                    1.05F * uiScale, maxWidth, alphaBits | MODIFIER_SUMMARY_COLOR);
+        }
+    }
+
+    private static void drawCenteredText(GuiGraphics graphics, Font font, Component text, float x, float y,
+                                         float scale, float maxWidth, int color) {
+        int textWidth = font.width(text);
+        float fittedScale = Math.min(scale, maxWidth / Math.max(1, textWidth));
 
         graphics.pose().pushPose();
-        graphics.pose().translate(width / 2.0F, titleY, 0.0F);
-        graphics.pose().scale(2.0F, 2.0F, 1.0F);
         try {
-            int titleWidth = font.width(name);
-            graphics.drawString(font, name, -titleWidth / 2, 0,
-                    (textAlpha << 24) | TITLE_COLOR, true);
+            graphics.pose().translate(x - textWidth * fittedScale * 0.5F, y, 0.0F);
+            graphics.pose().scale(fittedScale, fittedScale, 1.0F);
+            graphics.drawString(font, text, 0, 0, color, true);
         } finally {
             graphics.pose().popPose();
         }
-
-        int subtitleY = titleY + 30;
-        if (!subtitle.getString().isBlank()) {
-            int subtitleWidth = font.width(subtitle);
-            graphics.drawString(font, subtitle, width / 2 - subtitleWidth / 2, subtitleY,
-                    (textAlpha << 24) | SUBTITLE_COLOR, true);
-        }
-
     }
 
     private static float clamp(float value) {

@@ -10,24 +10,30 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/**
- * Server push of the fifteen extra backpack cells. They live outside the
- * vanilla player item handler, so the client needs an explicit mirror for
- * TaCZ's local reload and ammunition checks.
- */
+/** A null entry is unchanged; an empty stack explicitly clears a cell. */
 public record SyncBackpackExtraPacket(ItemStack[] stacks) {
     public static void encode(SyncBackpackExtraPacket packet, FriendlyByteBuf buffer) {
-        buffer.writeByte(packet.stacks.length);
+        long changed = 0;
+        for (int slot = 0; slot < packet.stacks.length; slot++) {
+            if (packet.stacks[slot] != null) {
+                changed |= 1L << slot;
+            }
+        }
+        buffer.writeLong(changed);
         for (ItemStack stack : packet.stacks) {
-            buffer.writeItem(stack);
+            if (stack != null) {
+                buffer.writeItem(stack);
+            }
         }
     }
 
     public static SyncBackpackExtraPacket decode(FriendlyByteBuf buffer) {
-        int count = buffer.readUnsignedByte();
-        ItemStack[] stacks = new ItemStack[ProjectYBackpackInventory.EXTRA_SLOTS];
+        long changed = buffer.readLong();
+        ItemStack[] stacks = new ItemStack[ProjectYBackpackInventory.BACKPACK_SLOTS];
         for (int slot = 0; slot < stacks.length; slot++) {
-            stacks[slot] = slot < count ? buffer.readItem() : ItemStack.EMPTY;
+            if ((changed & (1L << slot)) != 0) {
+                stacks[slot] = buffer.readItem();
+            }
         }
         return new SyncBackpackExtraPacket(stacks);
     }

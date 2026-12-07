@@ -1,6 +1,7 @@
 package com.example.examplemod.pda;
 
 import com.example.examplemod.network.PdaOfferBoardPacket;
+import com.example.examplemod.network.RefusePdaTaskPacket;
 import com.example.examplemod.network.SyncPdaRatingPacket;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
@@ -11,6 +12,12 @@ import java.util.List;
 public final class PdaOfferBoardPacketTest {
     public static void main(String[] args) {
         requestRoundTrip(new PdaOfferBoardPacket(false, 0L, 0));
+        requestRoundTrip(new PdaOfferBoardPacket(true, 42L, 40_000, "one_contract"));
+        refusalRoundTrip(new RefusePdaTaskPacket("", 0));
+        refusalRoundTrip(new RefusePdaTaskPacket("of0c1abcde", 3_250));
+        refusalRoundTrip(new RefusePdaTaskPacket("ra_0123456789abcdef0123456789abcdef",
+                Integer.MAX_VALUE));
+        rolledTargetsRoundTrip();
         for (int count : new int[]{0, 1, 2, 3, Integer.MAX_VALUE}) {
             int price = OfferEconomy.refreshPriceFor(count);
             requestRoundTrip(new PdaOfferBoardPacket(true, 42L + count, price));
@@ -33,6 +40,34 @@ public final class PdaOfferBoardPacketTest {
         }
     }
 
+    private static void refusalRoundTrip(RefusePdaTaskPacket request) {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            RefusePdaTaskPacket.encode(request, buffer);
+            if (!request.equals(RefusePdaTaskPacket.decode(buffer)) || buffer.isReadable()) {
+                throw new AssertionError("Refusal request changed in transit: " + request);
+            }
+        } finally {
+            buffer.release();
+        }
+    }
+
+    private static void rolledTargetsRoundTrip() {
+        var gear = List.of(new SyncPdaRatingPacket.ItemView("rifle_sks", 1));
+        var active = new SyncPdaRatingPacket.TaskSnapshot("rolled_active", 3, 7, "progress",
+                0, 0, 0, 0, List.of(), "CONTRACT_NPC", 2, 2, 22_000, 40, "", 0, gear, "military");
+        var offer = new SyncPdaRatingPacket.OfferSnapshot("rolled_offer", 3, "CONTRACT_ITEMS", 2,
+                42_000, 45, "", gear, 60_000, "examplemod:sealed_research_container", 1);
+        var packet = new SyncPdaRatingPacket(100, List.of(0, 0, 0, 0), List.of(), List.of(active),
+                List.of(offer), 123L, 42L, 20_000, 80_000, true);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            SyncPdaRatingPacket.encode(packet, buffer);
+            if (!packet.equals(SyncPdaRatingPacket.decode(buffer)) || buffer.isReadable())
+                throw new AssertionError("Rolled target, quantity or promised gear changed in transit");
+        } finally { buffer.release(); }
+    }
+
     private static void snapshotRoundTrip(int price, int balance, boolean allowed) {
         var items = List.of(new SyncPdaRatingPacket.ItemView("medkit", 2));
         var active = List.of(new SyncPdaRatingPacket.TaskSnapshot(
@@ -40,7 +75,7 @@ public final class PdaOfferBoardPacketTest {
                 "TERRITORY_CHECK", 0, QuestLocation.AGROPROM.level(), 500, 40,
                 "URGENT", 1, items));
         var offers = List.of(new SyncPdaRatingPacket.OfferSnapshot(
-                "available_offer", 1, "MUTANT_HUNT", 1, 5_000, 20, "URGENT", items));
+                "available_offer", 1, "CONTRACT_DOSIMETERS", 1, 30_000, 40, "", items, 40_000));
         for (int rating : new int[]{0, 999, 1_000, 1_999, 2_000, 3_999, 4_000, 5_999, 6_000, 10_000}) {
             var reputations = List.of(0, 1_234, 10_000, rating);
             var snapshot = new SyncPdaRatingPacket(rating, reputations, List.of(),

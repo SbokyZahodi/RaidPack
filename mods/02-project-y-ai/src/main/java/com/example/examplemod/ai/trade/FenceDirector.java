@@ -96,11 +96,11 @@ public final class FenceDirector {
         if (!spawnFence(level, new BlockPos((int) Math.floor(x), (int) Math.floor(y),
                 (int) Math.floor(z)), player.getYRot())) {
             context.getSource().sendFailure(Component.literal(
-                    "[Project Y] Мир отклонил появление скупщика."));
+                    "[RaidPack] Мир отклонил появление скупщика."));
             return 0;
         }
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Скупщик поставлен на базу.")
+                        "[RaidPack] Скупщик поставлен на базу.")
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
@@ -130,12 +130,12 @@ public final class FenceDirector {
         }
         if (removed == 0) {
             context.getSource().sendFailure(Component.literal(
-                    "[Project Y] Рядом нет скупщиков."));
+                    "[RaidPack] Рядом нет скупщиков."));
             return 0;
         }
         int finalRemoved = removed;
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Убрано скупщиков: " + finalRemoved + ".")
+                        "[RaidPack] Убрано скупщиков: " + finalRemoved + ".")
                 .withStyle(ChatFormatting.YELLOW), true);
         return 1;
     }

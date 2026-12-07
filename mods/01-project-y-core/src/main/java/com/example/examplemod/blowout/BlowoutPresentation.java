@@ -1,6 +1,6 @@
 package com.example.examplemod.blowout;
 
-/** Shared phase curves; warning color ramps over elapsed time rather than the full shelter window. */
+/** Shared phase curves; warning color reaches its peak at the end of the shelter window. */
 public final class BlowoutPresentation {
     private BlowoutPresentation() { }
 
@@ -20,9 +20,10 @@ public final class BlowoutPresentation {
     }
 
     private static float warningIntensity(float progress, long totalTicks) {
-        // Normal warnings take 20 seconds; deliberately short operator previews fit their duration.
+        // Redden during the final 20 seconds before the dangerous phase.
         long rampTicks = Math.min(20L * 20L, Math.max(1L, totalTicks));
-        return 0.90F * smooth(progress * Math.max(0L, totalTicks) / rampTicks);
+        float elapsed = progress * Math.max(0L, totalTicks);
+        return 0.90F * smooth((elapsed - (totalTicks - rampTicks)) / rampTicks);
     }
 
     /** Background shake; warning impulses are scheduled separately with the audio. */

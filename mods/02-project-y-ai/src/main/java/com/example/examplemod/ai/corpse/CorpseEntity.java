@@ -37,6 +37,7 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Vector3f;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.function.BiConsumer;
 
 /**
  * Server-authoritative corpse: one entity is both the dead body and the loot
@@ -60,6 +61,8 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     private int poseTick;
     private AABB corpseBounds;
     private List<CorpseRig.Box> lastTerrain = List.of();
+    private boolean reservedLoot;
+    private BiConsumer<ServerPlayer, ItemStack> lootTaken;
     protected static final int LOOT_SLOTS = LootGridLayout.DEFAULT_CAPACITY;
 
     protected final NonNullList<ItemStack> loot =
@@ -99,6 +102,12 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         publishPose();
     }
 
+    /** Advance the usual collapse before adding a body that was dead on arrival. */
+    public void settleBeforeSpawn() {
+        for (int tick = 0; tick < 60 && !rig.asleep(); tick++) advancePhysics();
+        publishPose();
+    }
+
     /** Initial velocities use solver units (metres/second); clients only receive poses. */
     protected CorpseRig createRig(float yaw, Vector3f velocity) {
         return new CorpseRig(corpseSkeleton(), corpseScale(), yaw, velocity);
@@ -120,31 +129,26 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
                 if (corpseBounds != null) setBoundingBox(corpseBounds);
                 return;
             }
-            List<CorpseRig.Box> terrain = new ArrayList<>();
-            // A tight shell is enough: corners are swept between substeps, so
-            // thin walls cannot be tunneled. The old 1.1 shell pulled in
-            // distant blocks, woke bodies on unrelated edits and fed the
-            // solver dozens of far boxes every tick.
-            for (var shape : level().getBlockCollisions(this, corpseBounds.inflate(0.35))) {
-                for (var box : shape.toAabbs()) terrain.add(new CorpseRig.Box(
-                        (float) (box.minX - originX), (float) (box.minY - originY), (float) (box.minZ - originZ),
-                        (float) (box.maxX - originX), (float) (box.maxY - originY), (float) (box.maxZ - originZ)));
-            }
-            terrain = CorpseRig.mergeTerrain(terrain);
-            // Waking every tick while the body is already moving resets the sleep
-            // averagers (quietTicks/speedAverage) and the corpse never falls asleep.
-            // Only a sleeping body needs a wake-up when blocks around it change.
-            if (wasAsleep && !terrain.equals(lastTerrain)) rig.wake();
-            lastTerrain = terrain;
-            wasAsleep = rig.asleep();
-            rig.tick(terrain);
-            updatePhysicsBounds();
-            // Every-tick frames while moving: 10 Hz updates interpolate into visible
-            // steps on a one-second fall (reported as "4 fps"). 20 Hz costs little
-            // because bodies stop publishing entirely once asleep.
-            if (!wasAsleep) publishPose();
+            if (advancePhysics()) publishPose();
         }
         if (corpseBounds != null) setBoundingBox(corpseBounds);
+    }
+
+    private boolean advancePhysics() {
+        List<CorpseRig.Box> terrain = new ArrayList<>();
+        // Corners are swept between substeps, so only nearby terrain is needed.
+        for (var shape : level().getBlockCollisions(this, corpseBounds.inflate(0.35))) {
+            for (var box : shape.toAabbs()) terrain.add(new CorpseRig.Box(
+                    (float) (box.minX - originX), (float) (box.minY - originY), (float) (box.minZ - originZ),
+                    (float) (box.maxX - originX), (float) (box.maxY - originY), (float) (box.maxZ - originZ)));
+        }
+        terrain = CorpseRig.mergeTerrain(terrain);
+        if (rig.asleep() && !terrain.equals(lastTerrain)) rig.wake();
+        lastTerrain = terrain;
+        if (rig.asleep()) return false;
+        rig.tick(terrain);
+        updatePhysicsBounds();
+        return true;
     }
 
     @Override
@@ -254,6 +258,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
         var armor = ProjectYArmorStorage.loadFor(player);
+        var nvg = com.example.examplemod.inventory.ProjectYNvgStorage.loadFor(player);
         var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
         Component title = getCustomName() == null
                 ? Component.literal("Останки") : getCustomName();
@@ -262,16 +267,20 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         LootNpcIdentity identity = lootNpcIdentity();
         LootContainerKind kind = skinning ? LootContainerKind.MUTANT : LootContainerKind.BODY;
 
-        MenuProvider provider = new SimpleMenuProvider(
-                (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.serverLoot(
-                        containerId, inventory, roubles, layout, armor, weaponLoadout,
-                        this, blockPosition(), title, alreadySearched, skinning, identity, kind)
-                                .whenLootSearchCompleted(() -> LootSearchHistory.markSearched(
-                                        getPersistentData(), player.getUUID())), title);
+        MenuProvider provider = new SimpleMenuProvider((containerId, inventory, menuPlayer) -> {
+            ProjectYInventoryMenu menu = ProjectYInventoryMenu.serverLoot(
+                    containerId, inventory, roubles, layout, armor, weaponLoadout,
+                    this, blockPosition(), title, alreadySearched, skinning, identity, kind)
+                    .whenLootSearchCompleted(() -> LootSearchHistory.markSearched(
+                            getPersistentData(), player.getUUID()));
+            if (lootTaken != null) menu.whenLootTaken(stack -> lootTaken.accept(player, stack));
+            return menu;
+        }, title);
         NetworkHooks.openScreen(player, provider, buffer -> {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
             ProjectYArmorStorage.write(armor, buffer);
+            com.example.examplemod.inventory.ProjectYNvgStorage.write(nvg, buffer);
             ProjectYWeaponLoadout.write(weaponLoadout, buffer);
             buffer.writeBoolean(true);
             buffer.writeVarInt(getContainerSize());
@@ -283,6 +292,19 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
 
     protected LootNpcIdentity lootNpcIdentity() {
         return null;
+    }
+
+    public void whenLootTaken(BiConsumer<ServerPlayer, ItemStack> onTaken) {
+        lootTaken = onTaken;
+    }
+
+    /** Encounter supplies stay on the body until a player searches it. */
+    public void reserveLoot() {
+        reservedLoot = true;
+    }
+
+    public boolean hasReservedLoot() {
+        return reservedLoot;
     }
 
     // ---- Container ----

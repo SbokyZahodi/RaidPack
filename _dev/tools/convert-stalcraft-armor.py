@@ -39,7 +39,8 @@ def read_ol(path: Path) -> Image.Image:
         return image.convert('RGBA')
 
 
-def texture_atlas(root: Path, entry: dict, meshes: list, destination: Path):
+def texture_atlas(root: Path, entry: dict, meshes: list, destination: Path,
+                  max_texture_size: int = 2048):
     """Create material tiles and return each material's atlas rectangle."""
     materials = entry['materials']
     names = list(dict.fromkeys(mesh.material for mesh in meshes))
@@ -109,17 +110,25 @@ def texture_atlas(root: Path, entry: dict, meshes: list, destination: Path):
                       (y * height + .5) / (height * rows),
                       (width - 1) / (width * columns),
                       (height - 1) / (height * rows))
+    if max_texture_size and max(atlas.size) > max_texture_size:
+        # UVs and the normalized atlas rectangles are already final, so a
+        # uniform resize keeps them valid. The half-texel inset shrinks with
+        # the image but stays positive at the supported sizes.
+        scale = max_texture_size / max(atlas.size)
+        atlas = atlas.convert('RGBa').resize(
+            (max(1, round(atlas.width * scale)), max(1, round(atlas.height * scale))),
+            Image.Resampling.LANCZOS).convert('RGBA')
     atlas.save(destination, optimize=True)
     return {name: rects[key] for name, key in material_keys.items()}
 
 
-def convert_model(source: Path, entry: dict, output: Path):
+def convert_model(source: Path, entry: dict, output: Path, max_texture_size: int = 2048):
     with McsaDecoder(source / 'models' / 'armor' / entry['model'], Options(skeleton=True)) as decoder:
         scene = decoder.decode().scene
     if not scene.skeleton.bones:
         raise ValueError(f"{entry['item_id']}: model has no skeleton")
     output.mkdir(parents=True, exist_ok=True)
-    rects = texture_atlas(source, entry, scene.meshes, output / 'texture.png')
+    rects = texture_atlas(source, entry, scene.meshes, output / 'texture.png', max_texture_size)
     groups = {part: [] for part in PARTS}
     lines = [f"# Source: {entry['model']}; ID {entry['item_id']}\n"]
     offset = 1
@@ -195,6 +204,8 @@ def main():
     parser.add_argument('source', type=Path, help='Original assets/stalker directory')
     parser.add_argument('output', type=Path, help='Staging output directory')
     parser.add_argument('ids', nargs='+', help='Original numeric item IDs')
+    parser.add_argument('--max-texture-size', type=int, default=2048,
+                        help='Cap the staged atlas at N px on the longest side (0 disables).')
     args = parser.parse_args()
     catalog = json.loads(subprocess.check_output(
         ['node', str(ROOT / '_dev/tools/extract-stalcraft-armor.cjs'), str(args.source)],
@@ -206,7 +217,7 @@ def main():
         entry = entries[item_id]
         if not entry['materials']:
             raise SystemExit(f"Missing material library: {entry['material_source']}")
-        groups = convert_model(args.source, entry, args.output / item_id)
+        groups = convert_model(args.source, entry, args.output / item_id, args.max_texture_size)
         print(f"{item_id}: {entry['name']}: {groups}")
 
 

@@ -3,7 +3,9 @@ package com.example.examplemod.ai.corpse;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Offline checks for the NPC death sequence: the tone layer that sits between
@@ -31,6 +33,7 @@ public final class NpcDeathSequenceTest {
         checkDriveKinds();
         checkDriveDeterminism();
         checkCollapses();
+        checkRestingSilhouettes();
         checkProppedCollapse();
         checkWallSupport();
         checkCollapseDirections();
@@ -240,6 +243,46 @@ public final class NpcDeathSequenceTest {
 
     private static NpcCollapseDrive drive(NpcDeathKind kind, int seed) {
         return new NpcCollapseDrive(kind, seed, .4F, new Vector3f(0, 0, 1), new Vector3f(.4F, 0, .2F));
+    }
+
+    /** Measure limb directions, so axial twists and root yaw cannot count as different silhouettes. */
+    private static void checkRestingSilhouettes() {
+        Random seeds = new Random(19843);
+        List<Vector3f[]> distinct = new ArrayList<>();
+        Vector3f hit = new Vector3f(0, 0, -1);
+        int spreadArms = 0;
+        int offsetLegs = 0;
+        for (int sample = 0; sample < 32; sample++) {
+            int seed = seeds.nextInt();
+            CorpseRig rig = new CorpseRig(CorpseSkeleton.NPC, 1, 0, ZERO,
+                    new NpcCorpseMotion(seed, 0, ZERO, hit),
+                    new NpcCollapseDrive(NpcDeathKind.TORSO, seed, 0, hit, ZERO));
+            for (int tick = 0; tick < 600 && !rig.asleep(); tick++) rig.tick(FLOOR);
+            require(rig.asleep(), "NPC did not settle after a torso hit: seed=" + seed);
+
+            Quaternionf toTorso = new Quaternionf(rig.bodies[0].rotation).conjugate();
+            Vector3f[] limbs = new Vector3f[4];
+            for (int limb = 0; limb < limbs.length; limb++) {
+                limbs[limb] = new Vector3f(0, -1, 0).rotate(rig.bodies[limb + 2].rotation).rotate(toTorso);
+            }
+            if (limbs[0].x > .5F || limbs[1].x < -.5F) spreadArms++;
+            if (limbs[2].angle(limbs[3]) > Math.toRadians(15)) offsetLegs++;
+            if (distinct.stream().noneMatch(previous -> similarSilhouette(previous, limbs))) distinct.add(limbs);
+        }
+        System.out.printf("NPC torso hits from one direction: %d/32 distinct silhouettes, %d spread arms, %d offset legs.%n",
+                distinct.size(), spreadArms, offsetLegs);
+        require(distinct.size() >= 12 && spreadArms >= 4 && offsetLegs >= 2,
+                "Same-direction torso hits left too many NPCs with matching limb positions");
+    }
+
+    private static boolean similarSilhouette(Vector3f[] a, Vector3f[] b) {
+        double squaredAngles = 0;
+        for (int i = 0; i < a.length; i++) {
+            float angle = a[i].angle(b[i]);
+            squaredAngles += angle * angle;
+        }
+        double tolerance = Math.toRadians(10);
+        return squaredAngles < a.length * tolerance * tolerance;
     }
 
     /** A body can lose its momentum with straight legs still carrying the bent trunk. */

@@ -80,7 +80,7 @@ public final class ZoneCommands {
             player.drop(wand, false);
         }
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Инструмент выделения выдан. ЛКМ — позиция 1, ПКМ — позиция 2.")
+                "[RaidPack] Инструмент выделения выдан. ЛКМ — позиция 1, ПКМ — позиция 2.")
                 .withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
@@ -277,7 +277,7 @@ public final class ZoneCommands {
             final int stalePointCount = removedPoints.size();
             final int staleMarkerCount = removedMarkers.size();
             context.getSource().sendSuccess(() -> Component.literal(
-                    "[Project Y] Синхронизация с project_y_zones.json завершена: регионов "
+                    "[RaidPack] Синхронизация с project_y_zones.json завершена: регионов "
                             + regionCount + " (удалено " + staleRegionCount
                             + "), точек " + pointCount + " (удалено " + stalePointCount
                             + "), меток " + markerCount + " (удалено " + staleMarkerCount
@@ -303,7 +303,7 @@ public final class ZoneCommands {
         String preview = String.join(", ", removed.subList(0, shown))
                 + (removed.size() > shown ? " … и ещё " + (removed.size() - shown) : "");
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Удалено " + what + ": " + preview), false);
+                "[RaidPack] Удалено " + what + ": " + preview), false);
     }
 
     private static BlockPos readJsonPosition(JsonObject object) {
@@ -368,11 +368,11 @@ public final class ZoneCommands {
         ServerLevel level = source.getLevel();
         List<ZoneRegion> regions = List.copyOf(ZoneRegionStore.get(level).all());
         if (regions.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("[Project Y] Сохранённых зон нет."), false);
+            source.sendSuccess(() -> Component.literal("[RaidPack] Сохранённых зон нет."), false);
             return 0;
         }
 
-        source.sendSuccess(() -> Component.literal("[Project Y] Зоны (" + regions.size() + "):")
+        source.sendSuccess(() -> Component.literal("[RaidPack] Зоны (" + regions.size() + "):")
                 .withStyle(ChatFormatting.YELLOW), false);
         for (ZoneRegion region : regions) {
             source.sendSuccess(() -> Component.literal("- " + region.id() + " [" + region.type() + "] "
@@ -384,7 +384,7 @@ public final class ZoneCommands {
 
     private static int types(CommandContext<CommandSourceStack> context) {
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Рекомендуемые типы: " + String.join(", ", COMMON_TYPES)
+                "[RaidPack] Рекомендуемые типы: " + String.join(", ", COMMON_TYPES)
                         + ". Можно использовать собственный type."), false);
         return COMMON_TYPES.size();
     }
@@ -395,11 +395,11 @@ public final class ZoneCommands {
                 .findContaining(player.serverLevel(), player.blockPosition());
         if (regions.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.literal(
-                    "[Project Y] В текущей позиции зон нет."), false);
+                    "[RaidPack] В текущей позиции зон нет."), false);
             return 0;
         }
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] В текущей позиции: " + regions.stream()
+                "[RaidPack] В текущей позиции: " + regions.stream()
                         .map(region -> region.id() + " [" + region.type() + "]")
                         .collect(java.util.stream.Collectors.joining(", "))), false);
         return regions.size();
@@ -425,7 +425,7 @@ public final class ZoneCommands {
         }
         ZoneRegionSync.broadcast(context.getSource().getServer());
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Зона '" + id + "' удалена."), true);
+                "[RaidPack] Зона '" + id + "' удалена."), true);
         return 1;
     }
 
@@ -433,12 +433,12 @@ public final class ZoneCommands {
         ServerPlayer player = context.getSource().getPlayerOrException();
         ZoneSelectionManager.clear(player.getUUID());
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Текущее выделение очищено."), false);
+                "[RaidPack] Текущее выделение очищено."), false);
         return 1;
     }
 
     private static Component formatRegion(String prefix, ZoneRegion region) {
-        return Component.literal("[Project Y] " + prefix + ": " + region.id()
+        return Component.literal("[RaidPack] " + prefix + ": " + region.id()
                 + " [" + region.type() + "] " + region.dimensionId()
                 + " min=" + coordinates(region.min())
                 + " max=" + coordinates(region.max())

@@ -8,10 +8,13 @@ final class PdaDeviceGrip {
     private PdaDeviceGrip() { }
 
     static void apply(PoseStack pose, boolean right, boolean slim) {
+        PdaDeviceMesh.Grip grip = PdaDeviceMesh.bundled().grip;
         float side = right ? 1 : -1;
-        pose.translate(side * 6.9F, -PdaDeviceProjection.HALF_HEIGHT - 1.55F, -2.1F);
-        pose.mulPose(Axis.ZP.rotationDegrees(side * 19));
-        pose.mulPose(Axis.XP.rotationDegrees(-30));
+        // Flat cuboid palms support the lower back pads. No wrap-around
+        // fingers or independent hand animation are introduced.
+        pose.translate(side * grip.x(), -PdaDeviceProjection.HALF_HEIGHT - grip.drop(), grip.z());
+        pose.mulPose(Axis.ZP.rotationDegrees(side * grip.roll()));
+        pose.mulPose(Axis.XP.rotationDegrees(grip.pitch()));
         // Keep hand size relative to the device. Cancelling the scene scale
         // made the cuffs disproportionately large at narrow aspect ratios.
         pose.scale(16, 16, 16);

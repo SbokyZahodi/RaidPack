@@ -63,7 +63,7 @@ public final class FieldHudRingCache {
                     new ResourceLocation(ExampleMod.MODID, "hud_ring_cached"), DefaultVertexFormat.POSITION_TEX), s -> replayShader = s);
         } catch (IOException | RuntimeException exception) {
             failed = true;
-            com.mojang.logging.LogUtils.getLogger().warn("Project Y compass cache shaders unavailable; using Modern UI geometry", exception);
+            com.mojang.logging.LogUtils.getLogger().warn("RaidPack compass cache shaders unavailable; using Modern UI geometry", exception);
         }
     }
 
@@ -117,7 +117,7 @@ public final class FieldHudRingCache {
         } catch (RuntimeException | LinkageError exception) {
             failed = true;
             if (builder.building()) builder.end().release();
-            com.mojang.logging.LogUtils.getLogger().warn("Project Y compass cache unavailable; using Modern UI geometry", exception);
+            com.mojang.logging.LogUtils.getLogger().warn("RaidPack compass cache unavailable; using Modern UI geometry", exception);
         } finally {
             state.restore();
         }

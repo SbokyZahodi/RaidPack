@@ -1,6 +1,7 @@
 package com.example.examplemod.compat.tacz;
 
 import com.example.examplemod.ExampleMod;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.tacz.guns.api.client.other.KeepingItemRenderer;
 import com.tacz.guns.api.item.IGun;
@@ -18,6 +19,8 @@ import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 import java.lang.reflect.Field;
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 /** TaCZ 1.1.8 reads the global buffer instead of the hand buffer supplied by Oculus.
  * Its per-model endBatch then sorts/flushed the entire FullyBuffered source.
@@ -25,11 +28,19 @@ import java.lang.reflect.Field;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class OculusGunBuffers {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Object NO_SCOPE = new Object();
+    private static final ThreadLocal<Deque<Object>> ITEM_SCOPES = ThreadLocal.withInitial(ArrayDeque::new);
+    private static final Class<?> FULLY_BUFFERED_SOURCE = fullyBufferedSourceClass();
     private static MultiBufferSource.BufferSource gunBuffer, npcBuffer;
     private static Field bufferField;
     private static Field batchingDepth;
     private static boolean unavailable, active;
     private OculusGunBuffers() { }
+
+    private static Class<?> fullyBufferedSourceClass() {
+        try { return Class.forName("net.irisshaders.batchedentityrendering.impl.FullyBufferedMultiBufferSource"); }
+        catch (ClassNotFoundException | LinkageError ignored) { return null; }
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void render(RenderHandEvent event) {
@@ -54,12 +65,35 @@ public final class OculusGunBuffers {
         return begin(true);
     }
 
+    /** Routes 3rd-person, shadow-pass, GUI and ground TaCZ renders into the small
+     * gun buffer so attachment sub-renders never flush FullyBufferedMultiBufferSource. */
+    public static RenderScope beginItemRender() {
+        if (unavailable || !OculusCompat.isUsingRenderPack()) return null;
+        return begin(false);
+    }
+
+    /** ASM coremod entry for TaCZ item/gun renderers; pairs with {@link #exitItemScope()}. */
+    public static void enterItemScope() {
+        RenderScope scope = beginItemRender();
+        ITEM_SCOPES.get().push(scope != null ? scope : NO_SCOPE);
+    }
+
+    /** ASM coremod exit paired with {@link #enterItemScope()}. */
+    public static void exitItemScope() {
+        Deque<Object> stack = ITEM_SCOPES.get();
+        if (!stack.isEmpty() && stack.pop() instanceof RenderScope scope) {
+            scope.close();
+        }
+    }
+
     private static RenderScope begin(boolean npc) {
+        if (FULLY_BUFFERED_SOURCE == null) return null;
+        if (!RenderSystem.isOnRenderThread()) return null;
         Minecraft mc = Minecraft.getInstance();
         RenderBuffers buffers = mc.renderBuffers();
         MultiBufferSource.BufferSource original = buffers.bufferSource();
         // Only the costly Oculus source needs routing; GUI/vanilla rendering keeps its normal path.
-        if (!original.getClass().getName().equals("net.irisshaders.batchedentityrendering.impl.FullyBufferedMultiBufferSource")) return null;
+        if (original.getClass() != FULLY_BUFFERED_SOURCE) return null;
         try {
             // Oculus replaces the getter while its nesting counter is nonzero;
             // swapping the vanilla field alone would not change that getter.
@@ -92,7 +126,7 @@ public final class OculusGunBuffers {
             return new RenderScope(new GunBufferScope(buffers, bufferField, batchingDepth, replacement), replacement);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             unavailable = true;
-            LOGGER.warn("Project Y gun buffer optimization unavailable; keeping TaCZ renderer", exception);
+            LOGGER.warn("RaidPack gun buffer optimization unavailable; keeping TaCZ renderer", exception);
             return null;
         }
     }

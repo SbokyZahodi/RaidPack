@@ -15,11 +15,17 @@ public final class RaidSpawnSafety {
      */
     public static final List<String> ENTRY_POINT_IDS = RaidLocations.AGROPROM.entries();
     public static final double RADIUS = 64;
+    /** Clearance around the fixed character spawn so newborns are not attacked on arrival. */
+    public static final double CHARACTER_SPAWN_RADIUS = 160;
 
     private RaidSpawnSafety() {}
 
     public static boolean near(double x, double z, double originX, double originZ) {
-        return Math.hypot(x - originX, z - originZ) < RADIUS;
+        return near(x, z, originX, originZ, RADIUS);
+    }
+
+    public static boolean near(double x, double z, double originX, double originZ, double radius) {
+        return Math.hypot(x - originX, z - originZ) < radius;
     }
 
     public static boolean protectedEntry(ServerLevel level, BlockPos pos) {
@@ -36,8 +42,16 @@ public final class RaidSpawnSafety {
         return false;
     }
 
+    /** Character spawn protection applies in the overworld only. */
+    public static boolean protectedCharacterSpawn(ServerLevel level, BlockPos pos) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return false;
+        return near(pos.getX() + .5, pos.getZ() + .5,
+                ProjectYCharacterSpawn.X + .5, ProjectYCharacterSpawn.Z + .5, CHARACTER_SPAWN_RADIUS);
+    }
+
     public static boolean protectedSpawn(ServerLevel level, BlockPos pos) {
         if (protectedEntry(level, pos)) return true;
+        if (protectedCharacterSpawn(level, pos)) return true;
         return level.players().stream().anyMatch(player -> near(pos.getX() + .5, pos.getZ() + .5,
                 player.getX(), player.getZ()));
     }

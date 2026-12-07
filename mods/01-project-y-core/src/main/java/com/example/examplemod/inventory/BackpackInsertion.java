@@ -22,6 +22,40 @@ public final class BackpackInsertion {
         return prepare(current, player.getInventory().selected, layout, incoming);
     }
 
+    /** Plan a refit against the post-consumption inventory, returning old parts/ammo atomically. */
+    public static BackpackInsertion prepareRefit(Player player, int consumedSlot, ItemStack gun,
+                                                 List<ItemStack> returned) {
+        return prepareRefit(player, consumedSlot, player.getInventory().selected, gun, returned);
+    }
+
+    /** targetSlot -1 keeps all backpack weapons in place (the edited gun is in dedicated equipment). */
+    public static BackpackInsertion prepareRefit(Player player, int consumedSlot, int targetSlot, ItemStack gun,
+                                                 List<ItemStack> returned) {
+        var inventory = ProjectYBackpackInventory.of(player);
+        List<ItemStack> current = new ArrayList<>();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) current.add(inventory.getItem(slot).copy());
+        return prepareRefit(current, player.getInventory().selected, ProjectYInventoryLayout.loadFor(player), consumedSlot, targetSlot, gun, returned);
+    }
+
+    static BackpackInsertion prepareRefit(List<ItemStack> source, int hand,
+                                          Map<Integer, ProjectYInventoryLayout.Placement> layout, int consumedSlot,
+                                          ItemStack gun, List<ItemStack> returned) {
+        return prepareRefit(source, hand, layout, consumedSlot, hand, gun, returned);
+    }
+
+    static BackpackInsertion prepareRefit(List<ItemStack> source, int hand,
+                                          Map<Integer, ProjectYInventoryLayout.Placement> layout, int consumedSlot,
+                                          int targetSlot, ItemStack gun, List<ItemStack> returned) {
+        List<ItemStack> current = source.stream().map(ItemStack::copy).collect(java.util.stream.Collectors.toList());
+        if (consumedSlot >= 0) {
+            if (consumedSlot >= current.size() || current.get(consumedSlot).isEmpty()) return null;
+            RaidLootTracker.split(current.get(consumedSlot), 1);
+        }
+        if (targetSlot >= current.size() || targetSlot < -1 || consumedSlot >= 0 && consumedSlot == targetSlot) return null;
+        if (targetSlot >= 0) current.set(targetSlot, gun.copy());
+        return prepare(current, hand, layout, returned);
+    }
+
     static BackpackInsertion prepare(List<ItemStack> current, int hand,
                                       Map<Integer, ProjectYInventoryLayout.Placement> layout,
                                       List<ItemStack> incoming) {
@@ -62,7 +96,11 @@ public final class BackpackInsertion {
     /** Commit immediately on the same server thread, after the checked world removal succeeds. */
     public void commit(Player player) {
         var inventory = ProjectYBackpackInventory.of(player);
-        for (int slot = 0; slot < result.size(); slot++) inventory.setItem(slot, result.get(slot));
+        for (int slot = 0; slot < result.size(); slot++) {
+            if (!ItemStack.matches(inventory.getItem(slot), result.get(slot))) {
+                inventory.setItem(slot, result.get(slot));
+            }
+        }
         inventory.setChanged();
         ProjectYInventoryLayout.loadFor(player);
         player.inventoryMenu.broadcastChanges();

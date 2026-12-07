@@ -5,6 +5,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -17,6 +19,8 @@ import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.Collections;
 import com.example.examplemod.hideout.HideoutFootprint;
+import com.example.examplemod.hideout.HideoutContent;
+import com.example.examplemod.ExampleMod;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.example.examplemod.geometry.StaticBlockModelGeometry;
@@ -33,8 +37,33 @@ public final class ZcraftHideoutCompat {
         boundsMethod = cache.getMethod("getOrCreateIntBounds", String.class, Direction.class);
         localShapeMethod = cache.getMethod("getOrCreateLocalShape", String.class, Direction.class, int.class, int.class, int.class);
     }
+    public static boolean available() {
+        return net.minecraftforge.fml.ModList.get().isLoaded("zcraft_decorations");
+    }
+
+    public static Block workshopBlock(BlockBehaviour.Properties properties) {
+        try {
+            Class<?> type = Class.forName("com.zcraft.decorations.block.ModelBasedFacingBlock");
+            return (Block) type.getConstructor(String.class, BlockBehaviour.Properties.class, boolean.class, boolean.class)
+                    .newInstance(HideoutContent.WORKSHOP_BLOCK, properties, false, true);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot create the wall-side workshop block", error);
+        }
+    }
+
+    public static ResourceLocation equipmentId(String block) {
+        return new ResourceLocation(block.equals(HideoutContent.WORKSHOP_BLOCK) ? ExampleMod.MODID : "zcraft_decorations", block);
+    }
+
+    private static boolean usesZcraftGeometry(ResourceLocation id) {
+        return id != null && (id.getNamespace().equals("zcraft_decorations")
+                || id.equals(equipmentId(HideoutContent.WORKSHOP_BLOCK)));
+    }
+
     public static BlockState state(String block, Direction facing) {
-        ResourceLocation id = new ResourceLocation("zcraft_decorations", block);
+        ResourceLocation id = equipmentId(block);
+        if (block.equals(HideoutContent.WORKSHOP_BLOCK) && !available())
+            throw new IllegalStateException("Не найдено оборудование ZCraft: " + block + ".");
         if (!ForgeRegistries.BLOCKS.containsKey(id)) throw new IllegalStateException("Не найдено оборудование ZCraft: " + block + ".");
         BlockState state = ForgeRegistries.BLOCKS.getValue(id).defaultBlockState();
         return state.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? state.setValue(BlockStateProperties.HORIZONTAL_FACING, facing) : state;
@@ -50,7 +79,7 @@ public final class ZcraftHideoutCompat {
     }
     public static List<BlockPos> cells(BlockState state, BlockPos origin) {
         ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-        if (id == null || !id.getNamespace().equals("zcraft_decorations")) return List.of(origin);
+        if (!usesZcraftGeometry(id)) return List.of(origin);
         try {
             resolveMethods();
             if (boundsMethod == null) throw new IllegalStateException("ZCraft footprint API unavailable");
@@ -73,6 +102,8 @@ public final class ZcraftHideoutCompat {
                     if (!shape.isEmpty()) result.add(pos.immutable());
                 }
             }
+            if (id.getPath().equals(HideoutContent.WORKSHOP_BLOCK) && result.size() == 1)
+                throw new IllegalStateException("ZCraft did not load the wall-side workbench geometry");
             return result;
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Cannot verify ZCraft furniture footprint", failure);
@@ -81,7 +112,7 @@ public final class ZcraftHideoutCompat {
     public static Set<BlockPos> occupiedCells(BlockState state, BlockPos origin) {
         Set<BlockPos> result = new LinkedHashSet<>(cells(state, origin));
         var id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-        if (id != null && id.getNamespace().equals("zcraft_decorations"))
+        if (usesZcraftGeometry(id))
             result.addAll(HideoutFootprint.cells(VISUAL.computeIfAbsent(state, s -> visualParts(s, id))
                     .stream().map(box -> box.move(origin)).toList()));
         return Collections.unmodifiableSet(result);
@@ -90,14 +121,14 @@ public final class ZcraftHideoutCompat {
         AABB result = new AABB(origin);
         for (BlockPos cell : cells(state, origin)) result = result.minmax(new AABB(cell));
         var id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-        if (id != null && id.getNamespace().equals("zcraft_decorations")) {
+        if (usesZcraftGeometry(id)) {
             for (AABB visual : VISUAL.computeIfAbsent(state, s -> visualParts(s, id))) result = result.minmax(visual.move(origin));
         }
         return result;
     }
     public static List<AABB> modelBoxes(BlockState state, BlockPos origin) {
         var id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-        if (id == null || !id.getNamespace().equals("zcraft_decorations")) return List.of(new AABB(origin));
+        if (!usesZcraftGeometry(id)) return List.of(new AABB(origin));
         return VISUAL.computeIfAbsent(state, s -> visualParts(s, id)).stream().map(b -> b.move(origin)).toList();
     }
     private static List<AABB> visualParts(BlockState state, ResourceLocation id) {

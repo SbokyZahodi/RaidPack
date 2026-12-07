@@ -1,0 +1,26 @@
+# Project Y: optional first DH test, not part of normal atmosphere sync.
+# Keys, enum values and destinations verified against the pinned 3.3.3 JAR.
+_version = 5
+
+[client.advanced.graphics.quality]
+lodChunkRenderDistanceRadius = 128
+horizontalQuality = "MEDIUM"
+verticalQuality = "MEDIUM"
+transparency = "COMPLETE"
+
+[client.advanced.graphics.genericRendering]
+# Keep the approved Hysteria sky as the only cloud renderer.
+enableCloudRendering = false
+
+[client.advanced.autoUpdater]
+enableAutoUpdater = false
+enableSilentUpdates = false
+
+[common.worldGenerator]
+# Use saved custom-map chunks; never approximate or generate new terrain.
+generatorPlan = "CHUNKS_ONLY"
+chunkGeneratorMode = "PRE_EXISTING_ONLY"
+
+[common.multiThreading]
+numberOfThreads = 2
+threadRunTimeRatio = 0.5

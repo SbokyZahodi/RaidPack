@@ -1,9 +1,9 @@
 package com.example.examplemod.blowout;
 
 import com.example.examplemod.armor.ArmorStats;
+import com.example.examplemod.infection.InfectionChannel;
 import com.example.examplemod.infection.InfectionLevels;
 import com.example.examplemod.infection.InfectionTier;
-import com.example.examplemod.infection.InfectionType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -68,10 +68,32 @@ public final class BlowoutLogicTest {
         check(!BlowoutBalance.timetableUnreachable(50000L, 225000L, 0L, 7200L),
                 "large configured interval keeps its full horizon");
 
-        // The strike contaminates instead of hitting: every tick on open ground
-        // adds a fixed dose, with no ramp and no instant hit.
-        check(BlowoutBalance.RADIATION_PER_TICK == 2,
-                "the emission adds two units of radiation per tick");
+        long warningTicks = BlowoutBalance.warningDuration(3000L);
+        check(warningTicks == 1800L, "the warning opens the strike after ninety seconds");
+        check(BlowoutBalance.warningRemaining(1201L, 3000L) == 1L
+                        && BlowoutBalance.warningRemaining(1200L, 3000L) == 0L,
+                "a saved 150-second warning transitions on the same tick");
+        check(BlowoutBalance.warningDuration(100L) == 100L, "a short operator preview keeps its timing");
+        check(BlowoutBalance.radiationPerSecond(BlowoutPhase.WARNING, warningTicks, warningTicks) == 0,
+                "the warning opens without radiation");
+        check(BlowoutBalance.radiationPerSecond(BlowoutPhase.WARNING, 901L, warningTicks) == 0,
+                "the first half of the default warning stays safe");
+        check(BlowoutBalance.radiationPerSecond(BlowoutPhase.WARNING, 900L, warningTicks) == 2,
+                "low radiation starts halfway through the default warning");
+        check(BlowoutBalance.radiationPerSecond(BlowoutPhase.WARNING, 51L, 100L) == 0
+                        && BlowoutBalance.radiationPerSecond(BlowoutPhase.WARNING, 50L, 100L) == 2,
+                "a short operator warning starts giving a dose at its own midpoint");
+        check(BlowoutBalance.radiationPerSecond(BlowoutPhase.WARNING, 1L, warningTicks) == 2,
+                "low radiation continues until the strike");
+        check(BlowoutBalance.radiationPerSecond(BlowoutPhase.STRIKE, 1200L, warningTicks) == 100
+                        && BlowoutBalance.radiationPerSecond(BlowoutPhase.STRIKE, 1L, warningTicks) == 100,
+                "the strike holds the full 100-unit rate");
+        check(BlowoutBalance.radiationPerSecond(BlowoutPhase.FADING, 300L, warningTicks) == 100
+                        && BlowoutBalance.radiationPerSecond(BlowoutPhase.FADING, 1L, warningTicks) == 100,
+                "the full rate stays through the last tick of fading");
+        check(BlowoutBalance.radiationPerSecond(BlowoutPhase.FADING, 0L, warningTicks) == 0
+                        && BlowoutBalance.radiationPerSecond(BlowoutPhase.IDLE, 300L, warningTicks) == 0,
+                "radiation stops as soon as the active phases are over");
 
         // Trading no suit for a roof: the emission outranks every suit tier,
         // so the dose always lands and only a shelter stops it.
@@ -80,45 +102,31 @@ public final class BlowoutLogicTest {
                         < BlowoutBalance.RADIATION_TIER.requiredLevel(),
                 "no suit reaches the emission tier, so radiation always builds outside");
 
-        int openGround = 0;
-        int secondsToHurt = -1;
-        for (int tick = 1; tick <= 60 * 20; tick++) {
-            openGround += BlowoutBalance.RADIATION_PER_TICK;
-            openGround -= InfectionLevels.clearanceFor(InfectionType.RADIATION, 1, tick);
-            openGround = Math.max(0, Math.min(InfectionLevels.MAX_VALUE, openGround));
-            if (secondsToHurt < 0 && openGround >= InfectionLevels.DAMAGE_THRESHOLD) {
-                secondsToHurt = (tick + 19) / 20;
+        InfectionChannel openGround = new InfectionChannel(0, 0);
+        InfectionChannel sealed = new InfectionChannel(0, 0);
+        int peakRate = BlowoutBalance.PEAK_RADIATION_PER_SECOND;
+        for (int tick = 1; tick <= 40; tick++) {
+            openGround = openGround.expose(peakRate, 1.0F / 20.0F);
+            sealed = sealed.expose(peakRate, (1.0F - ArmorStats.MAX_PROTECTION) / 20.0F);
+            if (tick == 20) {
+                check(openGround.level() == 100 && sealed.level() == 5,
+                        "first second gives 100 units on open ground and 5 at max filtration");
             }
         }
-        check(secondsToHurt >= 3 && secondsToHurt <= 10,
-                "open ground starts to hurt within the first seconds, not on the first tick: "
-                        + secondsToHurt);
-        check(openGround >= InfectionLevels.CRITICAL_THRESHOLD,
-                "a full strike on open ground leaves the survivor critical");
-
-        // A sealed suit never collects a dose at all, which keeps late-game gear
-        // meaningful while the roof stays the only hard counter.
-        float sealed = 0.0F;
-        for (int tick = 1; tick <= 60 * 20; tick++) {
-            sealed = Math.max(0.0F, sealed
-                    + BlowoutBalance.RADIATION_PER_TICK * (1.0F - ArmorStats.MAX_PROTECTION)
-                    - InfectionLevels.clearanceFor(InfectionType.RADIATION, 1, tick));
-        }
-        check(sealed == 0.0F, "a fully sealed suit shrugs the emission off");
+        check(openGround.level() == InfectionLevels.DAMAGE_THRESHOLD,
+                "two unprotected seconds at peak reach the damage threshold from zero");
 
         // Overlay intensity stays in readable bands.
         check(BlowoutBalance.intensity(BlowoutPhase.STRIKE, 100L, 1200L) == 1.0F, "strike holds full red");
         float warnStart = BlowoutBalance.intensity(BlowoutPhase.WARNING, 3000L, 3000L);
         float warnEnd = BlowoutBalance.intensity(BlowoutPhase.WARNING, 0L, 3000L);
         check(warnStart == 0.0F, "warning opens without an instant red grade");
-        check(Math.abs(BlowoutBalance.intensity(BlowoutPhase.WARNING, 2800L, 3000L) - 0.45F) < 0.001F,
-                "warning is halfway red after ten seconds");
-        check(BlowoutBalance.intensity(BlowoutPhase.WARNING, 2700L, 3000L) < 0.89F,
-                "warning is still reddening after fifteen seconds");
-        check(BlowoutBalance.intensity(BlowoutPhase.WARNING, 2600L, 3000L) >= 0.89F,
-                "warning reaches its red grade after twenty seconds");
-        check(Math.abs(BlowoutBalance.intensity(BlowoutPhase.WARNING, 11800L, 12000L) - 0.45F) < 0.001F,
-                "longer shelter windows keep the twenty-second color ramp");
+        check(BlowoutBalance.intensity(BlowoutPhase.WARNING, 400L, 1800L) == 0.0F,
+                "the sky starts reddening twenty seconds before the strike");
+        check(Math.abs(BlowoutBalance.intensity(BlowoutPhase.WARNING, 200L, 1800L) - 0.45F) < 0.001F,
+                "the sky is halfway red ten seconds before the strike");
+        check(BlowoutBalance.intensity(BlowoutPhase.WARNING, 1L, 1800L) >= 0.89F,
+                "the sky reaches red as peak radiation begins");
         check(BlowoutBalance.intensity(BlowoutPhase.WARNING, 0L, 100L) >= 0.89F,
                 "short operator previews reach red before the strike");
         check(warnEnd >= 0.89F && warnEnd <= 0.91F, "warning nearly reaches strike red");
@@ -176,6 +184,15 @@ public final class BlowoutLogicTest {
         saved.setAftermathRainUntil(0L);
         check(BlowoutSavedData.load(saved.save(new CompoundTag())).aftermathRainUntil() == 0L,
                 "manual stop/new emission cancels the persisted deadline");
+        CompoundTag oldStrike = new CompoundTag();
+        oldStrike.putString("phase", "strike");
+        oldStrike.putLong("phaseEnd", 4500L);
+        oldStrike.putLong("warningTicks", 3000L);
+        BlowoutSavedData resumed = BlowoutSavedData.load(oldStrike);
+        check(resumed.phase() == BlowoutPhase.WARNING
+                        && BlowoutBalance.warningRemaining(resumed.phaseEndGameTime() - 4400L,
+                                resumed.warningTicks()) == 100L,
+                "resuming a saved strike preserves the warning grace");
 
         // Shelter column: any sturdy ceiling within reach counts, trees do not.
         check(!BlowoutShelter.columnSheltered(null), "null column is open sky");

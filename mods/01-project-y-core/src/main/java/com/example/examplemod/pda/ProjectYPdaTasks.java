@@ -23,9 +23,9 @@ public final class ProjectYPdaTasks {
     }
 
     /**
-     * Completes one accepted quest and awards its offer-bound rating,
-     * reputation with the issuing faction, rank-scaled money and rolled item
-     * stacks. Items land in the backpack first (same path as trader
+     * Completes one accepted quest and awards its tier-adjusted rating,
+     * reputation with the issuing faction, money and rolled item stacks.
+     * Items land in the backpack first (same path as trader
      * purchases); whatever does not fit drops at the player's feet —
      * completion always happens at the base.
      */
@@ -42,26 +42,28 @@ public final class ProjectYPdaTasks {
         if (meta == null) {
             return CompletionResult.failure("Неизвестное задание: " + activeId);
         }
-        int scaledMoney = OfferEconomy.moneyFor(meta.baseMoney(),
-                ProjectYRating.get(player));
+        int money = OfferEconomy.moneyFor(meta.baseMoney());
         int ratingBefore = ProjectYRating.get(player);
-        int rating = ProjectYRating.change(player, meta.ratingReward());
+        int rating = ProjectYRating.applyWork(player, meta.ratingReward(), meta.contractTier());
         int ratingDelta = rating - ratingBefore;
         // Faction reputation grows with the work that faction issued; it has
         // no benefits yet, so the award never touches the global rating rules.
         int reputationDelta = ProjectYFactionReputation.add(player, meta.factionIndex(),
                 meta.ratingReward());
-        int money = ProjectYCurrency.addRoubles(player, scaledMoney);
+        int credited = ProjectYCurrency.addRoubles(player, money);
         grantItems(player, meta.items());
         ProjectYRating.sync(player);
         String factionId = ProjectYPdaCatalog.factionId(meta.factionIndex());
         if (notify) {
+            String titleKey = ContractRules.isCategory(meta.type())
+                    ? ContractRules.categoryLabelKey(meta.objective().targetId())
+                    : ProjectYPdaCatalog.titleKey(meta.type());
             ModNetworking.sendToPlayer(player,
-                    new SyncTaskNotificationPacket(ProjectYPdaCatalog.titleKey(meta.type()),
-                            ratingDelta, scaledMoney, packetItems(meta.items())));
+                    new SyncTaskNotificationPacket(titleKey,
+                            ratingDelta, money, packetItems(meta.items())));
         }
         return CompletionResult.success(activeId, factionId, reputationDelta, ratingDelta,
-                scaledMoney, rating, money);
+                money, rating, credited);
     }
 
     private static List<com.example.examplemod.network.SyncPdaRatingPacket.ItemView> packetItems(

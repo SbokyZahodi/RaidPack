@@ -95,7 +95,7 @@ public final class AnomalyCommands {
         }
         final int total = count;
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Неучтённых блоков света: " + total + ". " + String.join("; ", found)
+                "[RaidPack] Неучтённых блоков света: " + total + ". " + String.join("; ", found)
                         + ". Это могут быть старые аномалии или освещение карты. "
                         + "Точечное удаление: /projecty anomaly lights remove <x> <y> <z>"), false);
         return count;
@@ -117,7 +117,7 @@ public final class AnomalyCommands {
             return 0;
         }
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Неучтённый блок света удалён: "
+                "[RaidPack] Неучтённый блок света удалён: "
                         + pos.getX() + " " + pos.getY() + " " + pos.getZ()), true);
         return 1;
     }
@@ -131,7 +131,7 @@ public final class AnomalyCommands {
             player.drop(wand, false);
         }
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Пробник аномалий выдан. ПКМ по блоку — поставить, "
+                "[RaidPack] Пробник аномалий выдан. ПКМ по блоку — поставить, "
                         + "Shift+ПКМ — убрать, Shift+ЛКМ — выбор типа.")
                 .withStyle(ChatFormatting.GREEN), false);
         return 1;
@@ -158,7 +158,7 @@ public final class AnomalyCommands {
         }
         AnomalyWandItem.setType(held, type);
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Пробник: " + type.title())
+                "[RaidPack] Пробник: " + type.title())
                 .withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
@@ -177,7 +177,7 @@ public final class AnomalyCommands {
         BlockPos center = player.blockPosition().relative(player.getDirection(), 3);
         ZoneRegion region = AnomalySingles.placeSingle(player.serverLevel(), center, type);
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Аномалия " + type.title() + " создана рядом с вами: " + region.id())
+                "[RaidPack] Аномалия " + type.title() + " создана рядом с вами: " + region.id())
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
@@ -194,7 +194,7 @@ public final class AnomalyCommands {
         }
 
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Аномалия " + nearest.type().title()
+                "[RaidPack] Аномалия " + nearest.type().title()
                         + " удалена: " + nearest.region().id())
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
@@ -205,12 +205,12 @@ public final class AnomalyCommands {
         CommandSourceStack source = context.getSource();
         if (instances.isEmpty()) {
             source.sendSuccess(() -> Component.literal(
-                    "[Project Y] Аномальных полей нет. Поставьте аномалию пробником "
+                    "[RaidPack] Аномальных полей нет. Поставьте аномалию пробником "
                             + "или командой /projecty anomaly spawn <тип>: " + String.join(", ", TYPE_IDS)), false);
             return 0;
         }
         source.sendSuccess(() -> Component.literal(
-                "[Project Y] Аномальные поля (" + instances.size() + "):")
+                "[RaidPack] Аномальные поля (" + instances.size() + "):")
                 .withStyle(ChatFormatting.YELLOW), false);
         for (AnomalyInstance instance : instances) {
             source.sendSuccess(() -> Component.literal("- " + instance.region().id()
@@ -235,11 +235,11 @@ public final class AnomalyCommands {
         }
         if (hits.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.literal(
-                    "[Project Y] В текущей позиции аномалий нет."), false);
+                    "[RaidPack] В текущей позиции аномалий нет."), false);
             return 0;
         }
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Вы внутри аномалии: " + String.join(", ", hits)), false);
+                "[RaidPack] Вы внутри аномалии: " + String.join(", ", hits)), false);
         return hits.size();
     }
 
@@ -249,11 +249,11 @@ public final class AnomalyCommands {
         String dimensionId = source.getLevel().dimension().location().toString();
         if (instances.isEmpty()) {
             source.sendSuccess(() -> Component.literal(
-                    "[Project Y] Аномальных полей нет."), false);
+                    "[RaidPack] Аномальных полей нет."), false);
             return 0;
         }
         source.sendSuccess(() -> Component.literal(
-                "[Project Y] Фазы полей (" + instances.size() + "):")
+                "[RaidPack] Фазы полей (" + instances.size() + "):")
                 .withStyle(ChatFormatting.YELLOW), false);
         for (AnomalyInstance instance : instances) {
             String state = AnomalyManager.describe(dimensionId, instance.region().id());

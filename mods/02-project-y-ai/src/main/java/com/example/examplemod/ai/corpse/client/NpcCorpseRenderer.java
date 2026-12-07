@@ -3,6 +3,7 @@ package com.example.examplemod.ai.corpse.client;
 import com.example.examplemod.ai.corpse.CorpsePose;
 import com.example.examplemod.ai.corpse.NpcCorpseEntity;
 import com.example.examplemod.ai.corpse.NpcCorpseTransform;
+import com.example.examplemod.client.ArmorPlayerSkin;
 import com.example.examplemod.client.model.LegacyArmorModel;
 import com.example.examplemod.content.LegacyArmorContent;
 import com.example.examplemod.content.LegacyArmorDefinition;
@@ -29,9 +30,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * the physical fall is driven by the same six-bone rig as the offline tests.
  */
 public final class NpcCorpseRenderer extends EntityRenderer<NpcCorpseEntity> {
-    private static final Map<String, LegacyArmorModel> ARMOR_MODELS = new ConcurrentHashMap<>();
     private static final Map<String, ResourceLocation> ARMOR_TEXTURES = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Boolean> TEXTURE_EXISTS = new ConcurrentHashMap<>();
+    /** Same range gating as MutantCorpseRenderer: static bodies leave the
+     * per-frame budget at range; the shadow pass cuts off earlier. */
+    private static final double MAIN_FAR_SQR = 64 * 64;
+    private static final double SHADOW_FAR_SQR = 48 * 48;
     private final PlayerModel<LivingEntity> wide;
     private final PlayerModel<LivingEntity> slim;
 
@@ -56,9 +60,23 @@ public final class NpcCorpseRenderer extends EntityRenderer<NpcCorpseEntity> {
                 Minecraft.getInstance().getResourceManager().getResource(key).isPresent());
     }
 
+    private static double distSqr(NpcCorpseEntity entity) {
+        try {
+            var at = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            double dx = entity.getX() - at.x, dy = entity.getY() - at.y, dz = entity.getZ() - at.z;
+            return dx * dx + dy * dy + dz * dz;
+        } catch (RuntimeException ignored) {
+            return 0;
+        }
+    }
+
     @Override
     public void render(NpcCorpseEntity entity, float yaw, float partial, PoseStack pose,
                        MultiBufferSource buffers, int light) {
+        double distSqr = distSqr(entity);
+        if (distSqr > MAIN_FAR_SQR) return;
+        boolean shadowPass = com.example.examplemod.compat.oculus.ShadowPassState.active();
+        if (shadowPass && distSqr > SHADOW_FAR_SQR) return;
         CorpsePose frame = entity.interpolatedPose(partial);
         if (frame == null || frame.rotations.length < 6) {
             return;
@@ -92,26 +110,27 @@ public final class NpcCorpseRenderer extends EntityRenderer<NpcCorpseEntity> {
         int bloodVariant = Math.floorMod(entity.getUUID().hashCode(),
                 com.example.examplemod.ai.corpse.CorpseBloodPattern.VARIANTS);
         ResourceLocation skin = CorpseBloodTextures.texture(getTextureLocation(entity), bloodVariant, true);
-        model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(skin)),
-                light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
         // The articulated suit mesh is the most expensive corpse detail and its
         // shadow contribution at shadow-map resolution is negligible.
-        if (!com.example.examplemod.compat.oculus.ShadowPassState.active()) {
-            renderArmor(entity, model, pose, buffers, light, bloodVariant);
+        LegacyArmorDefinition definition = shadowPass
+                ? null : LegacyArmorContent.definition(entity.getArmorSuit());
+        LegacyArmorModel armor = definition == null ? null : ArmorPlayerSkin.model(definition);
+        try (var coverage = armor == null ? null : ArmorPlayerSkin.hideCovered(model, armor, definition.profile().breathing())) {
+            model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(skin)),
+                    light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+            if (armor != null) {
+                ArmorPlayerSkin.renderHands(pose, buffers, light, model, armor, skin, entity.isSlim());
+                renderArmor(definition, armor, model, pose, buffers, light, bloodVariant);
+            }
+        } finally {
+            pose.popPose();
         }
-        pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
     }
 
     /** Renders the same custom Legacy suit that the living NPC wore. */
-    private static void renderArmor(NpcCorpseEntity entity, PlayerModel<LivingEntity> poseModel,
+    private static void renderArmor(LegacyArmorDefinition definition, LegacyArmorModel armor, PlayerModel<?> poseModel,
                                     PoseStack pose, MultiBufferSource buffers, int light, int bloodVariant) {
-        LegacyArmorDefinition definition = LegacyArmorContent.definition(entity.getArmorSuit());
-        if (definition == null) {
-            return;
-        }
-        LegacyArmorModel armor = ARMOR_MODELS.computeIfAbsent(definition.id(), id ->
-                new LegacyArmorModel(id, definition.modelResourcePath()));
         armor.setPoseSource(poseModel);
         armor.setDetailGroupsEnabled(true);
         ResourceLocation texture = CorpseBloodTextures.texture(

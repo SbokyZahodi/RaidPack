@@ -2,6 +2,8 @@ package com.example.examplemod.compat.playeranimator;
 
 import com.example.examplemod.compat.firstperson.FirstPersonAnimationMask;
 import com.example.examplemod.content.ArtefactDetectorContent;
+import com.example.examplemod.movement.SprintClientMotion;
+import com.example.examplemod.movement.SprintMotion;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.TransformType;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
@@ -57,7 +59,7 @@ public final class DetectorPlayerAnimator {
             if (layer == null) continue;
             // Reading the inventory directly also works during FPM equipment interception.
             boolean held = player.isAlive() && !player.isSpectator() && !player.isUsingItem()
-                    && player.getInventory().getSelected().is(ArtefactDetectorContent.OTKLIK.get());
+                    && ArtefactDetectorContent.isAnyDetector(player.getInventory().getSelected());
             if (!held) {
                 if (layer.getAnimation() != null && FADING.add(player)) layer.replaceAnimationWithFade(
                         AbstractFadeModifier.standardFadeIn(6, Ease.INOUTSINE), null);
@@ -65,11 +67,11 @@ public final class DetectorPlayerAnimator {
             }
             FADING.remove(player);
             boolean right = player.getMainArm() == HumanoidArm.RIGHT;
-            boolean low = player.isSprinting() || player.isSwimming() || player.isFallFlying();
+            boolean low = player.isSwimming() || player.isFallFlying();
             KeyframeAnimation wanted = POSES[(right ? 1 : 0) + (low ? 2 : 0)];
             if (layer.getAnimation() instanceof KeyframeAnimationPlayer current && current.getData() == wanted) continue;
             layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(8, Ease.INOUTSINE),
-                    createPlayer(right, low));
+                    createPlayer(player, right, low));
         }
     }
 
@@ -79,15 +81,36 @@ public final class DetectorPlayerAnimator {
     }
 
     public static KeyframeAnimationPlayer createPlayer(boolean right, boolean lowered) {
+        return createPlayer(null, right, lowered);
+    }
+
+    public static KeyframeAnimationPlayer createPlayer(AbstractClientPlayer owner, boolean right, boolean lowered) {
         KeyframeAnimation wanted = POSES[(right ? 1 : 0) + (lowered ? 2 : 0)];
         String holding = right ? "rightArm" : "leftArm";
+        float side = right ? 1.0F : -1.0F;
         return new KeyframeAnimationPlayer(wanted) {
             @Override
             public Vec3f get3DTransform(String part, TransformType type, float delta, Vec3f original) {
                 // KeyframeAnimationPlayer normalizes even unanimated bend vectors. Pass unrelated
                 // channels through verbatim so this idle layer cannot disturb another animation.
-                return holding.equals(part) && type == TransformType.ROTATION
-                        ? super.get3DTransform(part, type, delta, original) : original;
+                if (!holding.equals(part) || type != TransformType.ROTATION) {
+                    return original;
+                }
+                Vec3f base = super.get3DTransform(part, type, delta, original);
+                if (owner == null || lowered) {
+                    return base;
+                }
+                SprintMotion.Frame sprintFrame = SprintClientMotion.frame(owner, delta);
+                float run = sprintFrame.sprint() * sprintFrame.gait();
+                if (run <= 0.002F) {
+                    return base;
+                }
+                float cycle = owner.walkAnimation.position(delta) * 0.6662F;
+                float swing = (float) Math.cos(cycle);
+                return new Vec3f(
+                        base.getX() - swing * 0.14F * run,
+                        base.getY() + side * swing * 0.04F * run,
+                        base.getZ() + side * (float) Math.sin(cycle) * 0.05F * run);
             }
         };
     }

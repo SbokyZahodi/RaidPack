@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Actual expanded suit meshes, sampled without Minecraft, GL or any visual/game test. */
+/** Authored suit meshes, sampled without Minecraft, GL or any visual/game test. */
 public final class ArmorWristMountTest {
     public static void main(String[] args) throws Exception {
         syntheticSleeve();
@@ -49,9 +49,9 @@ public final class ArmorWristMountTest {
                 Field verticesField = group.getClass().getDeclaredField("vertices");
                 verticesField.setAccessible(true);
                 List<?> vertices = (List<?>) verticesField.get(group);
-                // Independently apply the software renderer's constant matrix to the expanded OBJ vertices.
+                // Independently apply the software renderer's constant matrix to the OBJ vertices.
                 Matrix4f transform = new Matrix4f().rotateX((float) Math.PI)
-                        .translate(0, -24.2F / 16F, 0).scale(1.015F);
+                        .translate(0, -24.2F / 16F, 0);
                 for (int triangle = 0; triangle < vertices.size(); triangle += 3) {
                     Vector3f a = vertex(vertices.get(triangle), transform);
                     Vector3f b = vertex(vertices.get(triangle + 1), transform);
@@ -88,7 +88,7 @@ public final class ArmorWristMountTest {
     /** Independently check whether a short sleeve actually crosses the watch band. */
     private static boolean reachesWrist(Map<?, ?> groups) throws Exception {
         Matrix4f transform = new Matrix4f().rotateX((float) Math.PI)
-                .translate(0, -24.2F / 16F, 0).scale(1.015F);
+                .translate(0, -24.2F / 16F, 0);
         float low = ArmorWristMount.WRIST_Y - ArmorWristMount.HALF_HEIGHT;
         float high = ArmorWristMount.WRIST_Y + ArmorWristMount.HALF_HEIGHT;
         for (String name : List.of("arm_l", "servo_l")) {

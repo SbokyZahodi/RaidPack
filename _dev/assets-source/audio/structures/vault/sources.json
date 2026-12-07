@@ -1,0 +1,14 @@
+{
+  "note": "Procedurally synthesized; no external samples. Generator: generate_vault_audio.py",
+  "sounds": {
+    "vault_unseal": {
+      "duration": 1.15
+    },
+    "vault_open": {
+      "duration": 1.65
+    },
+    "vault_refuse": {
+      "duration": 0.52
+    }
+  }
+}

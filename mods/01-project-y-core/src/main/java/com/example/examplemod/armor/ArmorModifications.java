@@ -21,11 +21,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * One module belongs to the physical suit. Detached equipment is the only worn armor source.
- *
- * <p>The module is a single NBT string on the suit stack, so it travels with the
- * suit through storage, trade and sync. Four ids exist; every effect is applied
- * from the server tick and stops the moment the suit leaves the body.</p>
+ * Runtime bridge for item-owned armor upgrades. Project suits use ArmorProgression;
+ * the four legacy module IDs remain readable for old saves and unsupported armor.
+ * Player defenses and utility effects come from the same tree; NPCs retain stock stats.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class ArmorModifications {
@@ -153,7 +151,7 @@ public final class ArmorModifications {
             if (entity == null) {
                 return null;
             }
-            return adjusted(module(wornArmor(entity)), ArmorStats.wornStats(entity));
+            return entity instanceof Player ? ArmorProgression.effective(wornArmor(entity)) : ArmorStats.wornStats(entity);
         } catch (Exception ignored) {
             // Registry/NBT not bootstrapped (unit tests): treat as no armor.
             return null;
@@ -166,10 +164,20 @@ public final class ArmorModifications {
             return;
         }
         boolean active = player.isAlive() && !player.isSpectator();
-        String id = active ? module(ProjectYArmorStorage.loadFor(player).getArmor()) : "";
-        updateSpeed(player, id);
-        regen(player, id);
-        ionScrub(player, id);
+        ItemStack armor = ProjectYArmorStorage.loadFor(player).getArmor();
+        ArmorProfile profile = ArmorProgression.profile(armor);
+        if (profile != null) {
+            boolean intact = active && ArmorDurability.protectionFactor(armor) > 0.0F;
+            updateSpeed(player, intact ? ArmorProgression.speedBonus(profile, ArmorProgression.state(armor)) : 0);
+            // Legacy effects no longer stack with the deterministic tree.
+            player.getPersistentData().remove(REGEN_ACC);
+            player.getPersistentData().remove(ION_TICKS);
+        } else {
+            String id = active ? module(armor) : "";
+            updateSpeed(player, "lightweight".equals(id) ? SPEED_BONUS : 0);
+            regen(player, id);
+            ionScrub(player, id);
+        }
     }
 
     /** Mirrors {@link ArmorStats#wornSuitId} so the module is read from the suit it belongs to. */
@@ -183,21 +191,14 @@ public final class ArmorModifications {
         return entity.getItemBySlot(EquipmentSlot.CHEST);
     }
 
-    private static void updateSpeed(ServerPlayer player, String id) {
+    private static void updateSpeed(ServerPlayer player, float bonus) {
         var attribute = player.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (attribute == null) {
-            return;
-        }
-        if (!"lightweight".equals(id)) {
-            // Taking the suit off or swapping the module must drop the bonus.
-            attribute.removeModifier(SPEED);
-            return;
-        }
-        if (attribute.getModifier(SPEED) == null) {
-            attribute.addTransientModifier(new AttributeModifier(SPEED,
-                    "project_y_armor_lightweight", SPEED_BONUS,
-                    AttributeModifier.Operation.MULTIPLY_TOTAL));
-        }
+        if (attribute == null) return;
+        var current = attribute.getModifier(SPEED);
+        if (current != null && Math.abs(current.getAmount() - bonus) < 1e-6) return;
+        attribute.removeModifier(SPEED);
+        if (bonus > 0) attribute.addTransientModifier(new AttributeModifier(SPEED,
+                "project_y_armor_mobility", bonus, AttributeModifier.Operation.MULTIPLY_TOTAL));
     }
 
     private static void regen(ServerPlayer player, String id) {

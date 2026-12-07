@@ -60,6 +60,33 @@ public final class PopulationSettings {
         return new Position(anchor.x() + Math.cos(angle) * distance, anchor.y(),
                 anchor.z() + Math.sin(angle) * distance);
     }
+    /** Wedge formation offsets relative to the group anchor; the leader is the anchor itself. */
+    public static List<Position> formation(int size) {
+        return switch (size) {
+            case 1 -> List.of(new Position(0, 0, 0));
+            case 2 -> List.of(new Position(0, 0, 0), new Position(1.5, 0, 1.5));
+            case 3 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2));
+            case 4 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2), new Position(0, 0, 4));
+            case 5 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4));
+            case 6 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4));
+            case 7 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                    new Position(0, 0, 6));
+            case 8 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                    new Position(0, 0, 6), new Position(2, 0, 6));
+            case 9 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                    new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6));
+            case 10 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
+                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
+                    new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6),
+                    new Position(0, 0, 8));
+            default -> throw new IllegalArgumentException("Invalid group size: " + size);
+        };
+    }
 
     private record Loadout(String template, int weight, String quota, int limit) {}
     public static final class LoadoutPools {

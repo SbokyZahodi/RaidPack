@@ -18,14 +18,18 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Hand-held, server-authoritative Pisklya: only loose artefacts in this dimension. */
+/** Hand-held, server-authoritative artefact detectors: only loose artefacts in this dimension. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class ArtefactDetector {
     private static final Map<ServerPlayer, Long> LAST_BEEP = new WeakHashMap<>();
     private static final Map<ServerPlayer, Boolean> CONTACT = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Boolean> RADAR_HAD_TARGETS = new WeakHashMap<>();
 
     private ArtefactDetector() { }
 
@@ -35,12 +39,34 @@ public final class ArtefactDetector {
                 || player.tickCount % ArtefactDetectorSignal.SCAN_TICKS != 0) {
             return;
         }
-        if (!player.isAlive() || player.isSpectator() || !isDetectorDrawn(player)) {
-            LAST_BEEP.remove(player);
-            syncContact(player, false);
+        if (!player.isAlive() || player.isSpectator() || !isQuickSlotActive(player)) {
+            clearPlayer(player);
             return;
         }
+        ItemStack main = player.getMainHandItem();
+        if (main.is(ArtefactDetectorContent.OTKLIK.get())) {
+            clearRadarTargets(player);
+            tickOtklik(player);
+        } else if (main.is(ArtefactDetectorContent.RADAR.get())) {
+            tickRadar(player);
+        } else {
+            clearPlayer(player);
+        }
+    }
 
+    private static void clearPlayer(ServerPlayer player) {
+        LAST_BEEP.remove(player);
+        syncContact(player, false);
+        clearRadarTargets(player);
+    }
+
+    private static void clearRadarTargets(ServerPlayer player) {
+        if (Boolean.TRUE.equals(RADAR_HAD_TARGETS.remove(player))) {
+            ModNetworking.sendToPlayer(player, new RadarContactsPacket(List.of()));
+        }
+    }
+
+    private static void tickOtklik(ServerPlayer player) {
         double nearestSquared = Double.POSITIVE_INFINITY;
         AABB search = new AABB(player.position(), player.position()).inflate(ArtefactDetectorSignal.RANGE);
         for (ItemEntity entity : player.serverLevel().getEntitiesOfClass(ItemEntity.class, search,
@@ -61,6 +87,54 @@ public final class ArtefactDetector {
             // One lamp blink per beep, for the holder and every observer.
             ModNetworking.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),
                     new DetectorFlashPacket(player.getId()));
+        }
+    }
+
+    private record FoundArtefact(RadarContactsPacket.Target target, double distSq) { }
+
+    private static void tickRadar(ServerPlayer player) {
+        AABB search = new AABB(player.position(), player.position()).inflate(RadarSignal.RANGE);
+        List<FoundArtefact> found = new ArrayList<>();
+        double nearestSq = Double.POSITIVE_INFINITY;
+        int nearestTier = 0;
+
+        for (ItemEntity entity : player.serverLevel().getEntitiesOfClass(ItemEntity.class, search,
+                item -> item.isAlive() && artefactTier(item.getItem()) >= 0)) {
+            double distSq = player.distanceToSqr(entity);
+            if (distSq > RadarSignal.RANGE * RadarSignal.RANGE) continue;
+            byte tier = (byte) artefactTier(entity.getItem());
+            found.add(new FoundArtefact(new RadarContactsPacket.Target(
+                    (float) entity.getX(), (float) entity.getY(), (float) entity.getZ(), tier), distSq));
+            if (distSq < nearestSq) {
+                nearestSq = distSq;
+                nearestTier = tier;
+            }
+        }
+
+        if (found.isEmpty()) {
+            clearRadarTargets(player);
+        } else {
+            found.sort(Comparator.comparingDouble(FoundArtefact::distSq));
+            int limit = Math.min(RadarSignal.MAX_TARGETS, found.size());
+            List<RadarContactsPacket.Target> payload = new ArrayList<>(limit);
+            for (int i = 0; i < limit; i++) payload.add(found.get(i).target());
+            RADAR_HAD_TARGETS.put(player, true);
+            ModNetworking.sendToPlayer(player, new RadarContactsPacket(payload));
+        }
+
+        int interval = RadarSignal.intervalTicks(nearestSq);
+        syncContact(player, interval > 0);
+        if (interval == 0) {
+            LAST_BEEP.remove(player);
+            return;
+        }
+        long now = player.serverLevel().getGameTime();
+        if (RadarSignal.shouldBeep(now, LAST_BEEP.get(player), interval)) {
+            var sound = RadarSignal.isRareTier(nearestTier)
+                    ? ArtefactDetectorContent.RADAR_PING_RARE.get()
+                    : ArtefactDetectorContent.RADAR_PING.get();
+            player.playNotifySound(sound, SoundSource.PLAYERS, 0.38F, 1.0F);
+            LAST_BEEP.put(player, now);
         }
     }
 
@@ -86,25 +160,27 @@ public final class ArtefactDetector {
         if (event.getEntity() instanceof ServerPlayer player) {
             CONTACT.remove(player);
             LAST_BEEP.remove(player);
+            RADAR_HAD_TARGETS.remove(player);
         }
     }
 
-    private static boolean isDetectorDrawn(ServerPlayer player) {
-        if (!player.getMainHandItem().is(ArtefactDetectorContent.OTKLIK.get())) {
-            return false;
-        }
+    private static boolean isQuickSlotActive(ServerPlayer player) {
         ProjectYWeaponLoadout loadout = player.containerMenu instanceof ProjectYInventoryMenu menu
                 ? menu.getWeaponLoadout() : ProjectYWeaponLoadout.loadFor(player);
-        return loadout.getActiveSlot() >= ProjectYWeaponLoadout.QUICK_SLOT_START
+        return loadout.getActiveSlot() >= ProjectYWeaponLoadout.WEAPON_SLOT_COUNT
                 && loadout.isActiveWeaponAt(player.getInventory().selected);
     }
 
     private static boolean isArtefact(ItemStack stack) {
+        return artefactTier(stack) >= 0;
+    }
+
+    private static int artefactTier(ItemStack stack) {
         for (ArtefactContent.Entry entry : ArtefactContent.entries()) {
             if (stack.is(entry.item().get())) {
-                return true;
+                return entry.definition().rarity().ordinal();
             }
         }
-        return false;
+        return -1;
     }
 }

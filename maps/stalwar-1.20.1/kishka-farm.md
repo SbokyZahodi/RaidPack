@@ -46,7 +46,7 @@
 Четыре основных маршрута проверены с габаритом 0.8 × 1.9 м.
 Прочие данные мира и защищённая база совпали по SHA-256.
 Резервная копия и журнал:
-`C:/Users/sboky/Documents/Project Y Backups/kishka-south-farm-20261102T005822Z`.
+`%USERPROFILE%/Documents/Project Y Backups/kishka-south-farm-20261102T005822Z`.
 Северная ферма (X −2855, Z 3628) сохранена.
 Проверка: `_dev/tools/map-adapt/verify_kishka_south_farm.py`.
 BlueMap обновлён; перечитаны 4751 ячейка и BlockEntity, в двух тайлах найдены

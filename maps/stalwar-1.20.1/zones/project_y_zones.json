@@ -2,8 +2,74 @@
   "format": "project-y-zone-studio",
   "version": 1,
   "worldName": "smooth",
-  "updatedAt": "2026-10-23T00:50:28.180Z",
+  "updatedAt": "2026-11-21T05:29:41.214Z",
   "objects": [
+    {
+      "kind": "region",
+      "id": "svalka_dead_grove_carousel_dense",
+      "type": "anomaly_zone_carousel_dense",
+      "label": "Свалка — мёртвая роща: Карусель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -3930,
+          "y": -64,
+          "z": 1930
+        },
+        {
+          "x": -3904,
+          "y": -64,
+          "z": 1930
+        },
+        {
+          "x": -3864,
+          "y": -64,
+          "z": 1940
+        },
+        {
+          "x": -3844,
+          "y": -64,
+          "z": 1954
+        },
+        {
+          "x": -3838,
+          "y": -64,
+          "z": 1966
+        },
+        {
+          "x": -3842,
+          "y": -64,
+          "z": 2006
+        },
+        {
+          "x": -3854,
+          "y": -64,
+          "z": 2010
+        },
+        {
+          "x": -3878,
+          "y": -64,
+          "z": 2004
+        },
+        {
+          "x": -3928,
+          "y": -64,
+          "z": 1992
+        }
+      ],
+      "min": {
+        "x": -3930,
+        "y": -64,
+        "z": 1930
+      },
+      "max": {
+        "x": -3838,
+        "y": 120,
+        "z": 2010
+      },
+      "chunks": []
+    },
     {
       "kind": "region",
       "id": "svalka_carousel_dense",
@@ -163,6 +229,45 @@
       "radius": 4
     },
     {
+      "kind": "point",
+      "id": "raid_spawn_west",
+      "type": "spawn",
+      "label": "Точка высадки: Запад",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5526,
+        "y": 81,
+        "z": 2301
+      },
+      "radius": 4
+    },
+    {
+      "kind": "point",
+      "id": "raid_spawn_south",
+      "type": "spawn",
+      "label": "Точка высадки: Юг",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5190,
+        "y": 70,
+        "z": 2740
+      },
+      "radius": 4
+    },
+    {
+      "kind": "point",
+      "id": "raid_spawn_east",
+      "type": "spawn",
+      "label": "Точка высадки: Восток",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4871,
+        "y": 80,
+        "z": 2451
+      },
+      "radius": 4
+    },
+    {
       "kind": "region",
       "id": "exfil_north",
       "type": "extraction",
@@ -305,6 +410,45 @@
         "x": -5352,
         "y": 72,
         "z": 2504
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "raid_spawn_west_marker",
+      "type": "spawn",
+      "label": "Высадка: Запад",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5526,
+        "y": 81,
+        "z": 2301
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "raid_spawn_south_marker",
+      "type": "spawn",
+      "label": "Высадка: Юг",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -5190,
+        "y": 70,
+        "z": 2740
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "raid_spawn_east_marker",
+      "type": "spawn",
+      "label": "Высадка: Восток",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4871,
+        "y": 80,
+        "z": 2451
       },
       "radius": 0
     },
@@ -3049,9 +3193,19 @@
           "z": 4166
         },
         {
-          "x": -4299,
+          "x": -4258,
           "y": -64,
-          "z": 4176
+          "z": 4194
+        },
+        {
+          "x": -4260,
+          "y": -64,
+          "z": 4292
+        },
+        {
+          "x": -4408,
+          "y": -64,
+          "z": 4292
         },
         {
           "x": -4425,
@@ -3132,7 +3286,7 @@
       "max": {
         "x": -3619,
         "y": 320,
-        "z": 4176
+        "z": 4292
       },
       "chunks": []
     },
@@ -3335,6 +3489,597 @@
         "x": -4220,
         "y": 87,
         "z": 3470
+      },
+      "radius": 12
+    },
+    {
+      "kind": "region",
+      "id": "svalka_forest_kissel",
+      "type": "anomaly_zone_kissel_dense_t2",
+      "label": "Гнилая чаша: Кисель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "min": {
+        "x": -3628,
+        "y": 54,
+        "z": 2047
+      },
+      "max": {
+        "x": -3587,
+        "y": 71,
+        "z": 2082
+      },
+      "chunks": [],
+      "points": [
+        {
+          "x": -3621,
+          "y": 54,
+          "z": 2047
+        },
+        {
+          "x": -3599,
+          "y": 54,
+          "z": 2047
+        },
+        {
+          "x": -3587,
+          "y": 54,
+          "z": 2059
+        },
+        {
+          "x": -3589,
+          "y": 54,
+          "z": 2073
+        },
+        {
+          "x": -3604,
+          "y": 54,
+          "z": 2082
+        },
+        {
+          "x": -3620,
+          "y": 54,
+          "z": 2079
+        },
+        {
+          "x": -3628,
+          "y": 54,
+          "z": 2067
+        },
+        {
+          "x": -3627,
+          "y": 54,
+          "z": 2055
+        }
+      ]
+    },
+    {
+      "kind": "region",
+      "id": "svalka_trampoline_rocks",
+      "type": "anomaly_zone_trampoline",
+      "label": "Свалка — аномальная зона: Батут",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -3897,
+          "y": -64,
+          "z": 2299
+        },
+        {
+          "x": -3885,
+          "y": -64,
+          "z": 2300
+        },
+        {
+          "x": -3873,
+          "y": -64,
+          "z": 2315
+        },
+        {
+          "x": -3873,
+          "y": -64,
+          "z": 2330
+        },
+        {
+          "x": -3880,
+          "y": -64,
+          "z": 2337
+        },
+        {
+          "x": -3889,
+          "y": -64,
+          "z": 2338
+        },
+        {
+          "x": -3893,
+          "y": -64,
+          "z": 2352
+        },
+        {
+          "x": -3910,
+          "y": -64,
+          "z": 2358
+        },
+        {
+          "x": -3924,
+          "y": -64,
+          "z": 2366
+        },
+        {
+          "x": -3936,
+          "y": -64,
+          "z": 2362
+        },
+        {
+          "x": -3937,
+          "y": -64,
+          "z": 2350
+        },
+        {
+          "x": -3925,
+          "y": -64,
+          "z": 2342
+        },
+        {
+          "x": -3914,
+          "y": -64,
+          "z": 2338
+        },
+        {
+          "x": -3920,
+          "y": -64,
+          "z": 2330
+        },
+        {
+          "x": -3921,
+          "y": -64,
+          "z": 2317
+        },
+        {
+          "x": -3913,
+          "y": -64,
+          "z": 2307
+        }
+      ],
+      "min": {
+        "x": -3937,
+        "y": -64,
+        "z": 2299
+      },
+      "max": {
+        "x": -3873,
+        "y": 320,
+        "z": 2366
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "svalka_gornilo",
+      "type": "anomaly_zone_lighter_dense_t2",
+      "label": "Архианомалия: Горнило",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "min": {
+        "x": -4517,
+        "y": -64,
+        "z": 2078
+      },
+      "max": {
+        "x": -4473,
+        "y": 320,
+        "z": 2119
+      },
+      "chunks": [],
+      "points": [
+        {
+          "x": -4517,
+          "y": -64,
+          "z": 2088
+        },
+        {
+          "x": -4510,
+          "y": -64,
+          "z": 2080
+        },
+        {
+          "x": -4497,
+          "y": -64,
+          "z": 2078
+        },
+        {
+          "x": -4481,
+          "y": -64,
+          "z": 2082
+        },
+        {
+          "x": -4473,
+          "y": -64,
+          "z": 2093
+        },
+        {
+          "x": -4474,
+          "y": -64,
+          "z": 2108
+        },
+        {
+          "x": -4486,
+          "y": -64,
+          "z": 2119
+        },
+        {
+          "x": -4502,
+          "y": -64,
+          "z": 2119
+        },
+        {
+          "x": -4516,
+          "y": -64,
+          "z": 2110
+        }
+      ]
+    },
+    {
+      "kind": "region",
+      "id": "dark_valley_boundary",
+      "type": "raid",
+      "label": "Рейд: Тёмная долина",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -3250,
+          "y": -64,
+          "z": 1978
+        },
+        {
+          "x": -3115,
+          "y": -64,
+          "z": 1978
+        },
+        {
+          "x": -3075,
+          "y": -64,
+          "z": 2028
+        },
+        {
+          "x": -2980,
+          "y": -64,
+          "z": 2070
+        },
+        {
+          "x": -2910,
+          "y": -64,
+          "z": 2140
+        },
+        {
+          "x": -2888,
+          "y": -64,
+          "z": 2250
+        },
+        {
+          "x": -2894,
+          "y": -64,
+          "z": 2360
+        },
+        {
+          "x": -2928,
+          "y": -64,
+          "z": 2475
+        },
+        {
+          "x": -2980,
+          "y": -64,
+          "z": 2560
+        },
+        {
+          "x": -3074,
+          "y": -64,
+          "z": 2652
+        },
+        {
+          "x": -3160,
+          "y": -64,
+          "z": 2710
+        },
+        {
+          "x": -3248,
+          "y": -64,
+          "z": 2740
+        },
+        {
+          "x": -3294,
+          "y": -64,
+          "z": 2788
+        },
+        {
+          "x": -3356,
+          "y": -64,
+          "z": 2788
+        },
+        {
+          "x": -3391,
+          "y": -64,
+          "z": 2720
+        },
+        {
+          "x": -3484,
+          "y": -64,
+          "z": 2710
+        },
+        {
+          "x": -3540,
+          "y": -64,
+          "z": 2664
+        },
+        {
+          "x": -3552,
+          "y": -64,
+          "z": 2560
+        },
+        {
+          "x": -3514,
+          "y": -64,
+          "z": 2490
+        },
+        {
+          "x": -3484,
+          "y": -64,
+          "z": 2430
+        },
+        {
+          "x": -3516,
+          "y": -64,
+          "z": 2340
+        },
+        {
+          "x": -3520,
+          "y": -64,
+          "z": 2260
+        },
+        {
+          "x": -3500,
+          "y": -64,
+          "z": 2210
+        },
+        {
+          "x": -3552,
+          "y": -64,
+          "z": 2153
+        },
+        {
+          "x": -3552,
+          "y": -64,
+          "z": 2072
+        },
+        {
+          "x": -3460,
+          "y": -64,
+          "z": 2064
+        },
+        {
+          "x": -3390,
+          "y": -64,
+          "z": 2040
+        },
+        {
+          "x": -3320,
+          "y": -64,
+          "z": 2034
+        }
+      ],
+      "min": {
+        "x": -3552,
+        "y": -64,
+        "z": 1978
+      },
+      "max": {
+        "x": -2888,
+        "y": 320,
+        "z": 2788
+      },
+      "chunks": []
+    },
+    {
+      "kind": "point",
+      "id": "dark_valley_spawn_west",
+      "type": "spawn",
+      "label": "Тёмная долина — Западная опушка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3493,
+        "y": 87,
+        "z": 2305
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "dark_valley_spawn_west_marker",
+      "type": "spawn",
+      "label": "Тёмная долина — Западная опушка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3493,
+        "y": 87,
+        "z": 2305
+      }
+    },
+    {
+      "kind": "point",
+      "id": "dark_valley_spawn_east",
+      "type": "spawn",
+      "label": "Тёмная долина — Восточный склон",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3010,
+        "y": 79,
+        "z": 2410
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "dark_valley_spawn_east_marker",
+      "type": "spawn",
+      "label": "Тёмная долина — Восточный склон",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3010,
+        "y": 79,
+        "z": 2410
+      }
+    },
+    {
+      "kind": "point",
+      "id": "dark_valley_spawn_south",
+      "type": "spawn",
+      "label": "Тёмная долина — Южная низина",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3332,
+        "y": 75,
+        "z": 2621
+      },
+      "radius": 0
+    },
+    {
+      "kind": "marker",
+      "id": "dark_valley_spawn_south_marker",
+      "type": "spawn",
+      "label": "Тёмная долина — Южная низина",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3332,
+        "y": 75,
+        "z": 2621
+      }
+    },
+    {
+      "kind": "region",
+      "id": "dark_valley_exfil_north",
+      "type": "extraction",
+      "label": "Тёмная долина — Северная дорога",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -3196,
+        "y": 59,
+        "z": 2002
+      },
+      "max": {
+        "x": -3182,
+        "y": 72,
+        "z": 2016
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "dark_valley_exfil_north_marker",
+      "type": "extraction",
+      "label": "Тёмная долина — Северная дорога",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3189,
+        "y": 64,
+        "z": 2009
+      }
+    },
+    {
+      "kind": "region",
+      "id": "dark_valley_exfil_south",
+      "type": "extraction",
+      "label": "Тёмная долина — Южная дорога",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -3328,
+        "y": 69,
+        "z": 2733
+      },
+      "max": {
+        "x": -3314,
+        "y": 82,
+        "z": 2747
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "dark_valley_exfil_south_marker",
+      "type": "extraction",
+      "label": "Тёмная долина — Южная дорога",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3321,
+        "y": 74,
+        "z": 2740
+      }
+    },
+    {
+      "kind": "point",
+      "id": "dark_valley_poi_factory",
+      "type": "poi",
+      "label": "Тёмная долина — Ворота северной фабрики",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3331,
+        "y": 74,
+        "z": 2155
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "dark_valley_poi_road",
+      "type": "poi",
+      "label": "Тёмная долина — Дорога между заводами",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3196,
+        "y": 74,
+        "z": 2277
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "dark_valley_poi_x18",
+      "type": "poi",
+      "label": "Тёмная долина — Двор комплекса Х-18",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3182,
+        "y": 74,
+        "z": 2438
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "dark_valley_poi_sands",
+      "type": "poi",
+      "label": "Тёмная долина — Песчаная выемка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3015,
+        "y": 69,
+        "z": 2286
+      },
+      "radius": 14
+    },
+    {
+      "kind": "point",
+      "id": "dark_valley_poi_wetland",
+      "type": "poi",
+      "label": "Тёмная долина — Низина у заводской дороги",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3270,
+        "y": 72,
+        "z": 2558
       },
       "radius": 12
     }

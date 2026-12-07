@@ -1,0 +1,42 @@
+<style>
+#pda-compact { --p-bg:#0b100e; --p-panel:#111815; --p-active:#20261b; --p-line:#29322d; --p-accent:#d6bd8c; --p-text:#f0eee6; --p-muted:#91968e; font-family:Arial,sans-serif; color:var(--p-text); background:var(--p-bg); border-radius:8px; padding:16px; }
+#pda-compact * { box-sizing:border-box; }
+#pda-compact nav { display:flex; gap:30px; align-items:center; min-height:32px; font-size:12px; color:var(--p-muted); }
+#pda-compact nav b { color:var(--p-accent); font-weight:500; }
+#pda-compact time { margin-left:auto; font-size:11px; }
+#pda-compact h2 { font-size:16px; font-weight:500; margin:22px 0 27px; }
+#pda-compact .directions { display:flex; gap:10px; width:85%; margin:auto; }
+#pda-compact .direction { text-align:left; flex:1; min-width:0; height:184px; color:var(--p-text); background:var(--p-panel); border:1px solid var(--p-line); border-radius:5px; padding:19px; cursor:pointer; font-family:inherit; }
+#pda-compact .direction[aria-pressed=true] { background:var(--p-active); border-color:var(--p-accent); }
+#pda-compact .card-head { display:flex; justify-content:space-between; align-items:center; color:var(--p-muted); font-size:12px; }
+#pda-compact .direction[aria-pressed=true] .card-head, #pda-compact .direction[aria-pressed=true] strong { color:var(--p-accent); }
+#pda-compact .card-head svg { width:27px; height:27px; stroke-width:1.2; }
+#pda-compact h3 { margin:32px 0 27px; font-size:17px; font-weight:400; }
+#pda-compact .threat { font-size:11px; color:var(--p-muted); }
+#pda-compact strong { display:block; font-size:13px; font-weight:400; margin-top:5px; }
+#pda-compact .check { float:right; font-size:18px; color:var(--p-accent); visibility:hidden; }
+#pda-compact [aria-pressed=true] .check { visibility:visible; }
+#pda-compact .action { display:flex; justify-content:flex-end; padding:28px 0 10px; }
+#pda-compact .launch { width:124px; height:34px; background:var(--p-accent); border:0; border-radius:4px; color:var(--p-bg); font-size:11px; display:flex; align-items:center; justify-content:center; gap:16px; }
+#pda-compact footer { display:flex; align-items:center; gap:18px; font-size:11px; color:var(--p-muted); padding-top:18px; }
+#pda-compact footer strong { color:var(--p-text); font-size:12px; }
+#pda-compact .rating { width:130px; height:3px; background:var(--p-line); }
+#pda-compact .balance { margin-left:auto; }
+@media(max-width:500px) { #pda-compact nav { gap:12px; flex-wrap:wrap; } #pda-compact .directions { width:100%; } #pda-compact .direction { padding:13px; height:190px; } #pda-compact h3 { font-size:16px; min-height:38px; margin:24px 0 20px; } #pda-compact .rating { width:60px; } }
+</style>
+<div id="pda-compact">
+ <nav><b>Рейд</b><span>Контракты</span><span>Контакты</span><span>История</span><span>Сообщения</span><time>11:24</time></nav>
+ <h2>Выход в Зону</h2>
+ <div class="directions" aria-label="Направление рейда">
+  <button class="direction" aria-pressed="true"><div class="card-head"><i data-lucide="map" aria-hidden="true"></i><span>T1</span></div><h3>Южные территории</h3><span class="check" aria-hidden="true">✓</span><div class="threat">Угроза</div><strong>Низкая</strong></button>
+  <button class="direction" aria-pressed="false"><div class="card-head"><i data-lucide="map" aria-hidden="true"></i><span>T2</span></div><h3>Средняя полоса</h3><span class="check" aria-hidden="true">✓</span><div class="threat">Угроза</div><strong>Средняя</strong></button>
+ </div>
+ <div class="action"><button class="launch" aria-disabled="true">→ <span>В РЕЙД</span></button></div>
+ <footer><div>Новичок<strong>0 / 10 000</strong></div><div class="rating" role="meter" aria-label="Рейтинг" aria-valuenow="0" aria-valuemin="0" aria-valuemax="10000"></div><div class="balance">Баланс<strong>30 000 ₽</strong></div></footer>
+</div>
+<script>
+const pda = document.getElementById('pda-compact');
+pda.querySelectorAll('.direction').forEach(button => button.addEventListener('click', () => {
+ pda.querySelectorAll('.direction').forEach(card => card.setAttribute('aria-pressed', String(card === button)));
+}));
+</script>

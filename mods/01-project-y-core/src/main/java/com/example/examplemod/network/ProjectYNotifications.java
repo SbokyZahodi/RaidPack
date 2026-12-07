@@ -76,7 +76,7 @@ public final class ProjectYNotifications {
         }
     }
 
-    /** Server-confirmed rank crossing; the client localizes rank and multiplier. */
+    /** Server-confirmed rank crossing; the client localizes the rank name. */
     public static void rankChanged(ServerPlayer player, RatingProgression.Rank rank,
                                    int rating, boolean promoted) {
         if (player != null && rank != null) {

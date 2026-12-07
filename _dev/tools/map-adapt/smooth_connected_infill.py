@@ -22,6 +22,8 @@ from nbtlib import get, get_list, set_value
 
 CORNERS=p.CORNERS
 INCIDENT=tuple((-dx,-dz,i) for i,(dx,dz) in enumerate(CORNERS))
+EDGES = ((1, 0, (3, 2), (0, 1)), (0, 1, (1, 2), (0, 3)),
+         (-1, 0, (0, 1), (3, 2)), (0, -1, (0, 3), (1, 2)))
 FRAME_NAMES={'framedblocks:'+n for n in ('framed_collapsible_block','framed_slope',
                                         'framed_corner_slope','framed_inner_corner_slope')}
 
@@ -141,14 +143,110 @@ def read_surface(bounds=None):
     return cells,digests,stats
 
 
+def fit_vertex(layers, heights, editable):
+    """Fit the four incident corners in NW, SW, SE, NE order."""
+    fitted = list(heights)
+    remaining = set(range(4))
+    while remaining:
+        start = remaining.pop()
+        group = [start]
+        for i in group:
+            for j in ((i - 1) % 4, (i + 1) % 4):
+                if j in remaining and abs(layers[i] - layers[j]) <= 1:
+                    remaining.remove(j)
+                    group.append(j)
+
+        # A fixed surface at the same ground level anchors that part of the
+        # join. Never open a new gap where two different fixed profiles meet.
+        fixed = {}
+        for i in group:
+            if not editable[i]:
+                fixed.setdefault(layers[i], set()).add(heights[i])
+        if any(len(values) > 1 for values in fixed.values()):
+            continue
+        limits = {}
+        for i in group:
+            base = 16 * layers[i]
+            if not editable[i]:
+                limits[i] = heights[i], heights[i]
+            elif layers[i] in fixed:
+                anchor = next(iter(fixed[layers[i]]))
+                anchor = max(base, min(base + 16, anchor))
+                limits[i] = anchor, anchor
+            else:
+                limits[i] = base, base + 16
+
+        low = max(lo for lo, _ in limits.values())
+        high = min(hi for _, hi in limits.values())
+        if low <= high:
+            preferred = round(sum(heights[i] for i in group) / len(group))
+            target = max(low, min(high, preferred))
+        else:
+            # At a diagonal rise the interval can be empty even though
+            # each shared edge rises just one block. Split the unavoidable
+            # step between the layers instead of dropping an entire cell.
+            target = (low + high) // 2
+        for i, (lo, hi) in limits.items():
+            fitted[i] = max(lo, min(hi, target))
+    return fitted
+
+
+def reconcile_joins(cells, planned, repair=False):
+    """Close manufactured steps and fit the nearby one-block transitions."""
+    vertices = set()
+    patch = set()
+    anchors = (q for q, cell in cells.items() if cell.get('existing_infill')) if repair else cells
+    for x, z in anchors:
+        q = x, z
+        cell = cells[q]
+        for dx, dz, ours, theirs in (EDGES if repair else EDGES[:2]):
+            n = x + dx, z + dz
+            neighbor = cells.get(n)
+            if neighbor is None or not (cell['editable'] or neighbor['editable']):
+                continue
+            step = abs(cell['y'] - neighbor['y'])
+            if step == 1 and not repair and cell['editable'] and neighbor['editable']:
+                vertices.update((x + CORNERS[i][0], z + CORNERS[i][1]) for i in ours)
+            if step == 0 and (repair or q in planned or n in planned):
+                a = planned.get(q, cell['heights'])
+                b = planned.get(n, neighbor['heights'])
+                if any(a[i] != b[j] for i, j in zip(ours, theirs)):
+                    patch.update((q, n))
+
+    # Include the neighboring transition so removing a notch does not push
+    # a full-block triangular face to the next tread of the same slope.
+    for x, z in patch:
+        for dx, dz in ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)):
+            q = x + dx, z + dz
+            cell = cells.get(q)
+            if cell and cell['editable'] and abs(cell['y'] - cells[x, z]['y']) <= 1:
+                vertices.update((q[0] + ox, q[1] + oz) for ox, oz in CORNERS)
+
+    result = {}
+    for x, z in sorted(vertices):
+        positions = [(x - dx, z - dz) for dx, dz in CORNERS]
+        if any(q not in cells for q in positions):
+            continue
+        layers = [cells[q]['y'] + 1 for q in positions]
+        heights = [planned.get(q, cells[q]['heights'])[i] for i, q in enumerate(positions)]
+        fitted = fit_vertex(layers, heights, [cells[q]['editable'] for q in positions])
+        for i, q in enumerate(positions):
+            if fitted[i] != heights[i]:
+                if q not in result:
+                    result[q] = list(planned.get(q, cells[q]['heights']))
+                result[q][i] = fitted[i]
+    return result
+
+
 def plan(cells):
-    """Upper surface envelope, half-block runout, then exact fixed-edge constraints."""
+    """Add a half-block runout and fit shared corners at changes of layer."""
     floor={}
     for (x,z),cell in cells.items():
         for (dx,dz),h in zip(CORNERS,cell['heights']):
             v=x+dx,z+dz
             floor[v]=max(h,floor.get(v,h))
     target=dict(floor)
+    del floor
     # Two grid steps suffice for a one-block stair with a 1:2 ramp.
     for _ in range(2):
         target={q:max(h,*(target.get((q[0]+dx,q[1]+dz),h)-8
@@ -198,17 +296,25 @@ def plan(cells):
                 if n in active: queue.append(n)
     result={q:heights(q) for q in sorted(active)}
     assert all(h is not None for h in result.values())
-    # Validate against both planned surfaces and every unchanged adjacent cell.
+    for q, hs in reconcile_joins(cells, result).items():
+        if max(hs) == 16 * (cells[q]['y'] + 1):
+            result.pop(q, None)
+        else:
+            result[q] = hs
+
+    # Some genuine one-block or protected steps cannot share both endpoints.
     edges=0
     for (x,z),hs in result.items():
-        for dx,dz,ours,theirs in ((1,0,(3,2),(0,1)),(-1,0,(0,1),(3,2)),
-                                  (0,1,(1,2),(0,3)),(0,-1,(0,3),(1,2))):
+        base = 16 * (cells[x,z]['y'] + 1)
+        assert base <= min(hs) <= max(hs) <= base + 16
+        for dx,dz,ours,theirs in EDGES:
             q=x+dx,z+dz
+            if q not in cells:
+                continue
             other=result.get(q,cells[q]['heights'])
-            if q in result:
-                assert [hs[i] for i in ours]==[other[i] for i in theirs]
-            elif [hs[i] for i in ours]!=[other[i] for i in theirs]:
-                stats['fixed_boundary_step_edges']+=1
+            if [hs[i] for i in ours]!=[other[i] for i in theirs]:
+                key = 'remaining_layer_step_edges' if q in result else 'fixed_boundary_step_edges'
+                stats[key] += 1
             edges+=1
     stats['planned_columns']=len(result)
     stats['checked_directed_edges']=edges

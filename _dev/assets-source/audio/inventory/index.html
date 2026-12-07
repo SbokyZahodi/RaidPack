@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Y — звук инвентаря</title>
+<style>
+:root{
+  --bg:#0b0f10;
+  --bg-2:#111719;
+  --panel:#151c1e;
+  --panel-2:#1a2325;
+  --line:#2b3638;
+  --line-strong:#3c4a4c;
+  --text:#eee9dc;
+  --muted:#9aa4a1;
+  --muted-2:#747f7d;
+  --amber:#ffaf32;
+  --amber-soft:#ffcf86;
+  --amber-dim:rgba(255,175,50,.12);
+  --green:#8fbd8a;
+  --red:#d98b7a;
+  --radius:14px;
+  --sans:"Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{
+  margin:0;
+  min-height:100vh;
+  color:var(--text);
+  background:
+    radial-gradient(900px 520px at 18% -10%, rgba(255,175,50,.10), transparent 62%),
+    radial-gradient(800px 500px at 92% 8%, rgba(86,124,112,.12), transparent 58%),
+    linear-gradient(180deg,#0c1112 0%,var(--bg) 55%,#080b0c 100%);
+  font-family:var(--sans);
+  font-size:14px;
+  line-height:1.5;
+}
+body:before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  opacity:.22;
+  background-image:
+    linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
+  background-size:64px 64px;
+  mask-image:linear-gradient(180deg,black,transparent 80%);
+}
+.page{position:relative;width:min(1120px,calc(100% - 36px));margin:0 auto;padding:44px 0 56px}
+.hero{display:flex;flex-direction:column;gap:10px;margin-bottom:26px}
+.eyebrow{
+  font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);
+  display:flex;align-items:center;gap:10px;
+}
+.eyebrow:before{content:"";width:26px;height:1px;background:var(--amber);opacity:.7}
+h1{margin:0;font-size:clamp(28px,4vw,42px);line-height:1.08;font-weight:650;letter-spacing:-.02em}
+h1 span{color:var(--amber-soft);font-weight:450}
+.lede{max-width:760px;margin:0;color:var(--muted);font-size:14px}
+.lede b{color:var(--text);font-weight:550}
+.lede code{font-family:var(--mono);font-size:12px;color:var(--amber-soft);background:rgba(255,175,50,.08);padding:1px 5px;border-radius:4px}
+
+.controls{
+  display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;
+  padding:15px 18px;margin-bottom:18px;
+  background:linear-gradient(180deg,rgba(23,31,33,.96),rgba(18,25,27,.96));
+  border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:0 18px 50px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.03);
+}
+.control{display:flex;align-items:center;gap:10px;min-height:34px}
+.control-label{font-size:12px;color:var(--muted);white-space:nowrap}
+.control-label b{color:var(--text);font-weight:550;font-family:var(--mono);font-size:12px}
+input[type=range]{
+  appearance:none;width:190px;height:4px;border-radius:999px;background:#2c383a;outline:none;
+}
+input[type=range]::-webkit-slider-thumb{
+  appearance:none;width:15px;height:15px;border-radius:50%;background:var(--amber);
+  border:2px solid #141a1b;box-shadow:0 0 0 1px rgba(255,175,50,.45),0 0 16px rgba(255,175,50,.25);
+  cursor:pointer;
+}
+input[type=range]::-moz-range-thumb{
+  width:13px;height:13px;border-radius:50%;background:var(--amber);
+  border:2px solid #141a1b;box-shadow:0 0 0 1px rgba(255,175,50,.45);
+  cursor:pointer;
+}
+.switch{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
+.switch input{position:absolute;opacity:0;pointer-events:none}
+.switch-track{
+  position:relative;width:36px;height:20px;border-radius:999px;background:#2b3638;
+  border:1px solid #3a4648;transition:.18s;flex:none;
+}
+.switch-track:after{
+  content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;
+  background:#8d9896;transition:.18s;
+}
+.switch input:checked + .switch-track{background:rgba(255,175,50,.2);border-color:rgba(255,175,50,.55)}
+.switch input:checked + .switch-track:after{left:18px;background:var(--amber)}
+.switch input:focus-visible + .switch-track{outline:2px solid var(--amber);outline-offset:2px}
+.control-note{font-size:11px;color:var(--muted-2);max-width:330px;line-height:1.35}
+.control-actions{margin-left:auto;display:flex;gap:8px}
+button{font:inherit;color:inherit}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:32px;padding:6px 12px;border-radius:8px;border:1px solid var(--line-strong);
+  background:#1b2426;color:var(--text);font-size:12px;cursor:pointer;
+  transition:border-color .15s,background .15s,transform .15s,color .15s;
+}
+.btn:hover{border-color:#5a6a6c;background:#202b2d}
+.btn:active{transform:translateY(1px)}
+.btn.primary{border-color:rgba(255,175,50,.5);background:rgba(255,175,50,.12);color:var(--amber-soft)}
+.btn.primary:hover{background:rgba(255,175,50,.18);border-color:rgba(255,175,50,.72)}
+.btn.ghost{background:transparent}
+.btn.danger{color:#e4a495;border-color:rgba(217,139,122,.35)}
+.btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.btn[disabled]{opacity:.42;cursor:default;transform:none}
+.btn .ico{font-size:11px;line-height:1;opacity:.9}
+
+.status{
+  min-height:20px;margin:0 2px 14px;font-size:12px;color:var(--muted);
+  display:flex;align-items:center;gap:8px;
+}
+.status:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--amber);opacity:.0;transition:.2s}
+.status.on:before{opacity:1;box-shadow:0 0 9px rgba(255,175,50,.7)}
+
+.section-head{display:flex;align-items:baseline;gap:12px;margin:22px 2px 10px}
+.section-head h2{margin:0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.section-head .rule{flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.section-head .count{font-family:var(--mono);font-size:11px;color:var(--muted-2)}
+
+.card{
+  position:relative;display:flex;flex-direction:column;gap:13px;
+  padding:17px 18px 15px;border-radius:var(--radius);
+  background:linear-gradient(180deg,rgba(24,32,34,.96),rgba(18,25,27,.97));
+  border:1px solid var(--line);
+  box-shadow:0 16px 44px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.025);
+  transition:border-color .18s,transform .18s,box-shadow .18s;
+}
+.card:hover{border-color:#415052;transform:translateY(-1px);box-shadow:0 20px 52px rgba(0,0,0,.27)}
+.card.current{border-color:rgba(255,175,50,.42);background:
+  radial-gradient(700px 120px at 0% 0%,rgba(255,175,50,.08),transparent 70%),
+  linear-gradient(180deg,rgba(27,35,36,.98),rgba(19,26,28,.98));}
+.card.recommended{border-color:rgba(143,189,138,.38)}
+.card.chosen{border-color:var(--amber);box-shadow:0 0 0 1px rgba(255,175,50,.18),0 20px 52px rgba(0,0,0,.28)}
+.card.playing{border-color:rgba(255,175,50,.72)}
+.card.playing .wave{color:var(--amber)}
+.card-head{display:flex;align-items:flex-start;gap:12px}
+.card-index{
+  flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;
+  font-family:var(--mono);font-size:12px;color:var(--amber-soft);
+  background:rgba(255,175,50,.08);border:1px solid rgba(255,175,50,.24);
+}
+.card.current .card-index{background:rgba(217,139,122,.1);border-color:rgba(217,139,122,.3);color:#e4a495}
+.card-title{min-width:0;flex:1}
+.card-name{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.badge{
+  display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;
+  font-size:9px;letter-spacing:.09em;text-transform:uppercase;font-weight:600;
+}
+.badge.current{color:#e4a495;background:rgba(217,139,122,.1);border:1px solid rgba(217,139,122,.28)}
+.badge.rec{color:#a9d2a4;background:rgba(143,189,138,.1);border:1px solid rgba(143,189,138,.3)}
+.card-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.tag{
+  font-size:10px;color:var(--muted);padding:2px 7px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(255,255,255,.018);
+}
+.wave-wrap{
+  height:46px;padding:1px 0;color:#778583;
+  border-radius:7px;background:linear-gradient(180deg,rgba(0,0,0,.16),rgba(0,0,0,.04));
+  overflow:hidden;
+}
+.wave{display:block;width:100%;height:44px;color:inherit}
+.wave rect{fill:currentColor;opacity:.62}
+.card.playing .wave rect{opacity:.92}
+.card.current .wave{color:#a57968}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.stat{
+  padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.018);
+  border:1px solid rgba(255,255,255,.035);
+}
+.stat-k{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-2);white-space:nowrap}
+.stat-v{font-family:var(--mono);font-size:12px;color:var(--text);margin-top:1px;white-space:nowrap}
+.card-desc{margin:0;font-size:12px;color:var(--muted);line-height:1.5;flex:1}
+.source{font-size:10px;color:var(--muted-2);line-height:1.4;margin-top:-2px}
+.source a{color:var(--muted);text-decoration:none;border-bottom:1px dotted rgba(255,175,50,.35)}
+.source a:hover{color:var(--amber-soft)}
+.card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding-top:2px}
+.card-actions .spacer{flex:1}
+.cycle-count{font-family:var(--mono);font-size:11px;color:var(--amber-soft);min-width:30px;text-align:right}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.current-wrap{margin-bottom:14px}
+
+.legend{
+  display:flex;flex-wrap:wrap;gap:10px 20px;margin:18px 2px 0;padding:12px 14px;
+  border:1px dashed var(--line);border-radius:10px;color:var(--muted-2);font-size:11px;
+}
+.legend b{color:var(--muted);font-weight:550}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:6px;height:6px;border-radius:50%;background:var(--amber);opacity:.7}
+
+.foot{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted-2);font-size:11px;line-height:1.6}
+.foot code{font-family:var(--mono);font-size:10px;color:var(--amber-soft)}
+.foot b{color:var(--muted);font-weight:550}
+.empty{
+  padding:28px;border:1px dashed rgba(217,139,122,.4);border-radius:var(--radius);
+  color:#e4a495;background:rgba(217,139,122,.05);font-size:13px;
+}
+@media (max-width:640px){
+  .page{width:min(100% - 24px,1120px);padding-top:28px}
+  .controls{padding:13px}
+  input[type=range]{width:150px}
+  .control-actions{margin-left:0;width:100%}
+  .control-actions .btn{flex:1}
+  .grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{padding:15px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div class="eyebrow">Project Y · UI audio</div>
+    <h1>Звук инвентаря <span>— варианты</span></h1>
+    <p class="lede">
+      Раньше при открытии рюкзака играла <b>«Bag Opening»</b>: 0,87 с, −16 dBFS RMS.
+      Это на 6–9 дБ громче остальных UI-звуков, поэтому при частом открытии он быстро утомлял.
+      Сейчас по умолчанию стоит новый вариант <b>«Рюкзак»</b> — запись Fission9 с Freesound (CC0).
+      Ниже семь новых внешних записей, которых раньше не было в проекте; старый звук оставлен
+      только для сравнения. Слушайте в наушниках при той громкости, с которой играете.
+    </p>
+  </header>
+
+  <section class="controls" aria-label="Настройки прослушивания">
+    <label class="control" for="volume">
+      <span class="control-label">Громкость <b id="volume-value">62%</b></span>
+      <input id="volume" type="range" min="0" max="100" value="62" step="1">
+    </label>
+    <label class="switch" for="equalize">
+      <input id="equalize" type="checkbox" checked>
+      <span class="switch-track" aria-hidden="true"></span>
+      <span class="control-label">Выровнять громкость</span>
+    </label>
+    <div class="control-note" id="equalize-note">
+      Все варианты приведены к одному уровню. Выключите, чтобы услышать реальную разницу со старым звуком.
+    </div>
+    <div class="control-actions">
+      <button class="btn ghost" id="stop" type="button"><span class="ico">■</span> Стоп</button>
+    </div>
+  </section>
+
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="section-head">
+    <h2>Было в игре</h2>
+    <div class="rule"></div>
+    <div class="count">эталон для сравнения</div>
+  </div>
+  <div class="current-wrap" id="current-card"></div>
+
+  <div class="section-head">
+    <h2>Варианты</h2>
+    <div class="rule"></div>
+    <div class="count" id="candidate-count"></div>
+  </div>
+  <div class="grid" id="candidates"></div>
+
+  <div class="legend">
+    <span><i></i><b>верх</b> — доля энергии выше 4 кГц; меньше = мягче</span>
+    <span><i></i><b>атака</b> — разница пика и среднего уровня; меньше = спокойнее</span>
+    <span><i></i><b>A/B</b> — сначала старый, затем этот вариант</span>
+    <span><i></i><b>×8</b> — восемь повторов подряд для проверки утомляемости</span>
+  </div>
+
+  <footer class="foot">
+    <b>Источники.</b> Все варианты — новые записи с Freesound (CC0), не из проекта:
+    Fission9, Rickplayer, Nox_Sound, breadparticles, Lukeo135, Err0rC0de и j1987.
+    Ссылки и номера записей — в <code>sources-freesound/sources.json</code> и на карточках.
+    Страница работает локально и ничего не отправляет.
+    Пересобрать варианты: <code>py -3 _dev/assets-source/audio/inventory/prepare_inventory_audio.py</code>.
+    Сейчас в игре стоит «Рюкзак»; если хотите другой вариант, скажите его название.
+    Выбор на странице запоминается в браузере, но сам игру не меняет.
+  </footer>
+</div>
+
+<script src="candidates/manifest.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const TARGET_RMS = -23.7;
+  const STORAGE_KEY = "projecty.inventorySoundChoice";
+  const data = Array.isArray(window.INVENTORY_SOUNDS) ? window.INVENTORY_SOUNDS : null;
+
+  const $ = (id) => document.getElementById(id);
+  const currentWrap = $("current-card");
+  const grid = $("candidates");
+  const statusEl = $("status");
+  const volumeInput = $("volume");
+  const volumeValue = $("volume-value");
+  const equalizeInput = $("equalize");
+  const equalizeNote = $("equalize-note");
+
+  if (!data || !data.length) {
+    currentWrap.innerHTML = '<div class="empty">Не найден <code>candidates/manifest.js</code>. Запустите <code>prepare_inventory_audio.py</code> из этой папки.</div>';
+    return;
+  }
+
+  const byId = new Map(data.map((entry) => [entry.id, entry]));
+  const currentEntry = data.find((entry) => entry.current) || data[0];
+  const candidates = data.filter((entry) => entry !== currentEntry);
+  const players = new Map();
+  let master = 0.62;
+  let equalize = true;
+  let token = 0;
+  let chosenId = null;
+
+  try { chosenId = localStorage.getItem(STORAGE_KEY); } catch (_) { /* file:// may block storage */ }
+  if (chosenId && !byId.has(chosenId)) chosenId = null;
+  if (!chosenId) {
+    const recommended = data.find((entry) => entry.recommended);
+    chosenId = recommended ? recommended.id : null;
+  }
+
+  function fmtDb(value) {
+    const sign = value < 0 ? "\u2212" : "";
+    return sign + Math.abs(value).toFixed(1) + " dBFS";
+  }
+
+  function volumeFor(entry) {
+    let gain = 1;
+    if (equalize) {
+      gain = Math.pow(10, (TARGET_RMS - entry.rmsDb) / 20);
+      const peak = Math.pow(10, entry.peakDb / 20);
+      gain = Math.min(gain, 0.98 / Math.max(peak, 0.0001));
+    }
+    return Math.max(0, Math.min(1, master * gain));
+  }
+
+  function playerFor(entry) {
+    let audio = players.get(entry.id);
+    if (!audio) {
+      audio = new Audio(encodeURI(entry.file));
+      audio.preload = "auto";
+      audio.addEventListener("ended", () => {
+        const card = document.querySelector(`[data-sound="${entry.id}"]`);
+        if (card) card.classList.remove("playing");
+        const button = card && card.querySelector("[data-play]");
+        if (button) button.innerHTML = '<span class="ico">▶</span> Слушать';
+        if (statusEl.dataset.playing === entry.id) {
+          statusEl.dataset.playing = "";
+          setStatus("");
+        }
+      });
+      players.set(entry.id, audio);
+    }
+    audio.volume = volumeFor(entry);
+    return audio;
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text || "";
+    statusEl.classList.toggle("on", Boolean(text));
+  }
+
+  function pauseAll() {
+    players.forEach((audio) => {
+      audio.pause();
+      audio.currentTime = 0;
+    });
+    statusEl.dataset.playing = "";
+    document.querySelectorAll(".card.playing").forEach((card) => card.classList.remove("playing"));
+    document.querySelectorAll("[data-play]").forEach((button) => {
+      button.innerHTML = '<span class="ico">▶</span> Слушать';
+    });
+    document.querySelectorAll("[data-cycle-count]").forEach((el) => { el.textContent = ""; });
+  }
+
+  function cancelAll() {
+    token += 1;
+    pauseAll();
+  }
+
+  function playAudio(entry) {
+    const audio = playerFor(entry);
+    audio.currentTime = 0;
+    audio.volume = volumeFor(entry);
+    const card = document.querySelector(`[data-sound="${entry.id}"]`);
+    if (card) {
+      card.classList.add("playing");
+      const button = card.querySelector("[data-play]");
+      if (button) button.innerHTML = '<span class="ico">■</span> Стоп';
+    }
+    statusEl.dataset.playing = entry.id;
+    setStatus("Играет: " + entry.name);
+    const promise = audio.play();
+    if (promise && typeof promise.catch === "function") {
+      promise.catch(() => {
+        if (card) card.classList.remove("playing");
+        setStatus("Браузер заблокировал воспроизведение — нажмите ещё раз.");
+      });
+    }
+  }
+
+  function delay(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function playEntry(entry) {
+    cancelAll();
+    playAudio(entry);
+  }
+
+  async function cycle(entry) {
+    cancelAll();
+    const my = token;
+    const card = document.querySelector(`[data-sound="${entry.id}"]`);
+    const counter = card && card.querySelector("[data-cycle-count]");
+    for (let i = 1; i <= 8; i++) {
+      if (my !== token) return;
+      if (counter) counter.textContent = i + "/8";
+      playAudio(entry);
+      await delay(entry.duration * 1000 + 120);
+      if (my !== token) return;
+      await delay(120);
+    }
+    if (my !== token) return;
+    if (counter) counter.textContent = "";
+    setStatus("Цикл завершён: " + entry.name);
+  }
+
+  async function ab(entry) {
+    cancelAll();
+    const my = token;
+    playAudio(currentEntry);
+    await delay(currentEntry.duration * 1000 + 260);
+    if (my !== token) return;
+    await delay(260);
+    if (my !== token) return;
+    playAudio(entry);
+  }
+
+  function choose(entry) {
+    chosenId = entry.id;
+    try { localStorage.setItem(STORAGE_KEY, chosenId); } catch (_) { /* ignore */ }
+    document.querySelectorAll("[data-sound]").forEach((card) => {
+      const isChosen = card.dataset.sound === chosenId;
+      const isCurrent = card.dataset.sound === currentEntry.id;
+      card.classList.toggle("chosen", isChosen);
+      const button = card.querySelector("[data-choose]");
+      if (button) button.textContent = isChosen ? "Выбрано" : (isCurrent ? "Оставить старый" : "Выбрать");
+    });
+    setStatus(entry.current ? "Оставлен старый звук" : "Выбрано: " + entry.name);
+  }
+
+  function waveformSvg(values) {
+    const ns = "http://www.w3.org/2000/svg";
+    const width = 280;
+    const height = 44;
+    const gap = 1.2;
+    const slot = width / values.length;
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("class", "wave");
+    svg.setAttribute("aria-hidden", "true");
+    values.forEach((value, index) => {
+      const barHeight = Math.max(1.5, Math.min(1, value) * (height - 3));
+      const rect = document.createElementNS(ns, "rect");
+      rect.setAttribute("x", (index * slot + gap / 2).toFixed(2));
+      rect.setAttribute("y", ((height - barHeight) / 2).toFixed(2));
+      rect.setAttribute("width", Math.max(1, slot - gap).toFixed(2));
+      rect.setAttribute("height", barHeight.toFixed(2));
+      rect.setAttribute("rx", "0.6");
+      svg.appendChild(rect);
+    });
+    return svg;
+  }
+
+  function stat(label, value, title) {
+    const el = document.createElement("div");
+    el.className = "stat";
+    if (title) el.title = title;
+    const key = document.createElement("div");
+    key.className = "stat-k";
+    key.textContent = label;
+    const val = document.createElement("div");
+    val.className = "stat-v";
+    val.textContent = value;
+    el.append(key, val);
+    return el;
+  }
+
+  function makeButton(text, attributes, handler, className) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn " + (className || "");
+    button.innerHTML = text;
+    Object.entries(attributes || {}).forEach(([key, value]) => button.setAttribute(key, value));
+    button.addEventListener("click", handler);
+    return button;
+  }
+
+  function buildCard(entry, index, isCurrent) {
+    const card = document.createElement("article");
+    card.className = "card" + (isCurrent ? " current" : "") + (entry.recommended ? " recommended" : "");
+    card.dataset.sound = entry.id;
+
+    const head = document.createElement("div");
+    head.className = "card-head";
+
+    const indexEl = document.createElement("div");
+    indexEl.className = "card-index";
+    indexEl.textContent = isCurrent ? "★" : String(index).padStart(2, "0");
+
+    const title = document.createElement("div");
+    title.className = "card-title";
+    const name = document.createElement("div");
+    name.className = "card-name";
+    name.textContent = entry.name;
+    if (isCurrent) {
+      const badge = document.createElement("span");
+      badge.className = "badge current";
+      badge.textContent = "старый";
+      name.appendChild(badge);
+    }
+    if (entry.recommended) {
+      const badge = document.createElement("span");
+      badge.className = "badge rec";
+      badge.textContent = "рекомендую";
+      name.appendChild(badge);
+    }
+    const sub = document.createElement("div");
+    sub.className = "card-sub";
+    sub.textContent = isCurrent
+      ? "Старый звук для сравнения: громче и длиннее остальных"
+      : `${entry.duration.toFixed(2)} с · ${entry.tags[0] || "звук"}`;
+    title.append(name, sub);
+
+    const tags = document.createElement("div");
+    tags.className = "tags";
+    entry.tags.forEach((tag) => {
+      const pill = document.createElement("span");
+      pill.className = "tag";
+      pill.textContent = tag;
+      tags.appendChild(pill);
+    });
+    title.appendChild(tags);
+
+    head.append(indexEl, title);
+
+    const waveWrap = document.createElement("div");
+    waveWrap.className = "wave-wrap";
+    waveWrap.appendChild(waveformSvg(entry.waveform || []));
+
+    const stats = document.createElement("div");
+    stats.className = "stats";
+    stats.append(
+      stat("длина", entry.duration.toFixed(2) + " с"),
+      stat("уровень", fmtDb(entry.rmsDb), "Средний уровень записи (RMS)"),
+      stat("верх", entry.hfPercent.toFixed(0) + "%", "Доля энергии выше 4 кГц: меньше — мягче"),
+      stat("атака", entry.crestDb.toFixed(0) + " дБ", "Разница пика и среднего уровня: меньше — спокойнее")
+    );
+
+    const desc = document.createElement("p");
+    desc.className = "card-desc";
+    desc.textContent = entry.description;
+
+    const actions = document.createElement("div");
+    actions.className = "card-actions";
+
+    const playButton = makeButton('<span class="ico">▶</span> Слушать', { "data-play": "", "aria-label": "Слушать " + entry.name }, () => {
+      const audio = players.get(entry.id);
+      if (audio && !audio.paused) {
+        cancelAll();
+        setStatus("");
+        return;
+      }
+      playEntry(entry);
+    }, isCurrent ? "" : "primary");
+
+    const cycleButton = makeButton('<span class="ico">×8</span> Повтор', { "data-cycle": "", "aria-label": "Повторить " + entry.name + " восемь раз" }, () => cycle(entry));
+    const counter = document.createElement("span");
+    counter.className = "cycle-count";
+    counter.dataset.cycleCount = "";
+    counter.setAttribute("aria-live", "polite");
+
+    actions.append(playButton, cycleButton, counter);
+
+    if (!isCurrent) {
+      const abButton = makeButton("A/B", { "data-ab": "", "aria-label": "Сравнить со старым звуком" }, () => ab(entry), "ghost");
+      actions.appendChild(abButton);
+    }
+
+    const spacer = document.createElement("span");
+    spacer.className = "spacer";
+    actions.appendChild(spacer);
+
+    const chooseButton = makeButton(isCurrent ? "Оставить старый" : "Выбрать", { "data-choose": "" }, () => choose(entry), "ghost");
+    actions.appendChild(chooseButton);
+
+    card.append(head, waveWrap, stats, desc);
+    if (entry.sourceUrl) {
+      const source = document.createElement("div");
+      source.className = "source";
+      const link = document.createElement("a");
+      link.href = entry.sourceUrl;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      link.title = entry.sourceTitle || entry.name;
+      link.textContent = `${entry.author} · Freesound #${entry.freesoundId}`;
+      source.append(link, document.createTextNode(" · CC0"));
+      card.append(source);
+    }
+    card.append(actions);
+    if (entry.id === chosenId) {
+      card.classList.add("chosen");
+      chooseButton.textContent = "Выбрано";
+    }
+    return card;
+  }
+
+  currentWrap.appendChild(buildCard(currentEntry, 0, true));
+  candidates.forEach((entry, index) => grid.appendChild(buildCard(entry, index + 1, false)));
+  $("candidate-count").textContent = candidates.length + " новых записей";
+
+  volumeInput.addEventListener("input", () => {
+    master = Number(volumeInput.value) / 100;
+    volumeValue.textContent = volumeInput.value + "%";
+    players.forEach((audio, id) => {
+      const entry = byId.get(id);
+      if (entry) audio.volume = volumeFor(entry);
+    });
+  });
+
+  equalizeInput.addEventListener("change", () => {
+    equalize = equalizeInput.checked;
+    equalizeNote.textContent = equalize
+      ? "Все варианты приведены к одному уровню. Выключите, чтобы услышать реальную разницу со старым звуком."
+      : "Показана реальная громкость файлов: старый звук заметно громче вариантов.";
+    players.forEach((audio, id) => {
+      const entry = byId.get(id);
+      if (entry) audio.volume = volumeFor(entry);
+    });
+  });
+
+  $("stop").addEventListener("click", () => {
+    cancelAll();
+    setStatus("");
+  });
+
+  // Preload quietly so the first click is instant, without autoplaying.
+  data.forEach((entry) => playerFor(entry));
+})();
+</script>
+</body>
+</html>

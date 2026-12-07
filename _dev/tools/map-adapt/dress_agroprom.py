@@ -511,7 +511,7 @@ def verify_changed(before, after, chunk, allowed, expected, bes):
         p: v for p, v in bes.items() if p in allowed}
 
 
-def stage_plan(plan, stage):
+def stage_plan(plan, stage, compact_palette=False):
     v = plan.view
     changed = defaultdict(set)
     roots = {}
@@ -539,6 +539,13 @@ def stage_plan(plan, stage):
                     pal.append(copy.deepcopy(block))
                 x, y, z = pos
                 ids[(y & 15) * 256 + (z & 15) * 16 + (x & 15)] = pal.index(block)
+            if compact_palette:
+                # Drop unused states after replacements. Besides keeping NBT
+                # small, this avoids ambiguous 11-bit storage inference in
+                # readers which infer width from the long-array length.
+                used=sorted(set(ids));remap={old:new for new,old in enumerate(used)}
+                pal[:]=[pal[index] for index in used]
+                ids=[remap[index] for index in ids]
             set_value(bs, 'data', 12, terrain.pack(ids, terrain.bits_for(len(pal))))
         entities = [be for be in get_list(root, 'block_entities')
                     if tuple(get(be, k) for k in ('x', 'y', 'z')) not in changed[key]]

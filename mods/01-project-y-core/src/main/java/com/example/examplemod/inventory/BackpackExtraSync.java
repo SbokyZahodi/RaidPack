@@ -14,10 +14,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Keeps the client mirror of the extra backpack cells in step with the
- * server-authoritative container. TaCZ checks ammunition locally before it
- * asks the server to reload, and its item handler only covers the vanilla
- * inventory, armor and offhand cells.
+ * Synchronizes the backpack whether or not its menu is open. TaCZ needs it
+ * locally before sending a reload or refit request.
  */
 @Mod.EventBusSubscriber
 public final class BackpackExtraSync {
@@ -26,9 +24,31 @@ public final class BackpackExtraSync {
     private BackpackExtraSync() {
     }
 
-    /** Sends the current extra cells immediately. */
+    /** Sends changed cells immediately, before refreshing the refit screen. */
     public static void syncPlayer(ServerPlayer player) {
-        send(player);
+        var backpack = ProjectYBackpackInventory.of(player);
+        ItemStack[] last = LAST_SYNCED.get(player.getUUID());
+        boolean full = last == null;
+        if (full) {
+            last = new ItemStack[ProjectYBackpackInventory.BACKPACK_SLOTS];
+        }
+        ItemStack[] changed = null;
+        for (int slot = 0; slot < last.length; slot++) {
+            ItemStack current = backpack.getItem(slot + 1);
+            if (full || !ItemStack.matches(current, last[slot])) {
+                if (changed == null) {
+                    changed = new ItemStack[last.length];
+                }
+                last[slot] = current.copy();
+                changed[slot] = last[slot];
+            }
+        }
+        if (changed != null) {
+            // Some item APIs edit their existing stack in place.
+            backpack.setChanged();
+            ModNetworking.sendToPlayer(player, new SyncBackpackExtraPacket(changed));
+            LAST_SYNCED.put(player.getUUID(), last);
+        }
     }
 
     @SubscribeEvent
@@ -64,53 +84,8 @@ public final class BackpackExtraSync {
             return;
         }
         for (ServerPlayer player : playerList()) {
-            ItemStack[] current = snapshot(player);
-            if (!same(current, LAST_SYNCED.get(player.getUUID()))) {
-                send(player, current);
-            }
+            syncPlayer(player);
         }
-    }
-
-    private static void send(ServerPlayer player) {
-        send(player, snapshot(player));
-    }
-
-    private static void send(ServerPlayer player, ItemStack[] current) {
-        // An ammo box consumed in place never calls setChanged, so this tick
-        // comparison is also the persistence point for such mutations.
-        ProjectYBackpackInventory.of(player).setChanged();
-        ModNetworking.sendToPlayer(player, new SyncBackpackExtraPacket(current));
-        LAST_SYNCED.put(player.getUUID(), copy(current));
-    }
-
-    private static ItemStack[] snapshot(ServerPlayer player) {
-        ProjectYBackpackInventory backpack = ProjectYBackpackInventory.of(player);
-        ItemStack[] stacks = new ItemStack[ProjectYBackpackInventory.EXTRA_SLOTS];
-        for (int slot = 0; slot < stacks.length; slot++) {
-            stacks[slot] = backpack.getItem(
-                    ProjectYBackpackInventory.VANILLA_SLOTS + slot).copy();
-        }
-        return stacks;
-    }
-
-    private static ItemStack[] copy(ItemStack[] stacks) {
-        ItemStack[] copy = new ItemStack[stacks.length];
-        for (int slot = 0; slot < stacks.length; slot++) {
-            copy[slot] = stacks[slot].copy();
-        }
-        return copy;
-    }
-
-    private static boolean same(ItemStack[] first, ItemStack[] second) {
-        if (second == null || first.length != second.length) {
-            return false;
-        }
-        for (int slot = 0; slot < first.length; slot++) {
-            if (!ItemStack.matches(first[slot], second[slot])) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static Iterable<ServerPlayer> playerList() {

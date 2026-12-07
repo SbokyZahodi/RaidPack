@@ -54,12 +54,12 @@ import java.util.Locale;
 @JourneyMapPlugin(apiVersion = "2.0.0")
 public final class ProjectYJourneyMapPlugin implements IClientPlugin {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String OVERLAY_GROUP = "Project Y zones";
-    private static final String QUEST_OVERLAY_GROUP = "Project Y quests";
-    private static final String BOSS_OVERLAY_GROUP = "Project Y bosses";
-    private static final String INTEL_OVERLAY_GROUP = "Project Y discoveries";
-    private static final String EXTRACT_OVERLAY_GROUP = "Project Y exits";
-    private static final String SQUAD_OVERLAY_GROUP = "Project Y squads";
+    private static final String OVERLAY_GROUP = "RaidPack zones";
+    private static final String QUEST_OVERLAY_GROUP = "RaidPack quests";
+    private static final String BOSS_OVERLAY_GROUP = "RaidPack bosses";
+    private static final String INTEL_OVERLAY_GROUP = "RaidPack discoveries";
+    private static final String EXTRACT_OVERLAY_GROUP = "RaidPack exits";
+    private static final String SQUAD_OVERLAY_GROUP = "RaidPack squads";
     private static final ResourceLocation MAP_ICON = new ResourceLocation("minecraft", "textures/item/map.png");
     private static final ResourceLocation HOUSE_ICON =
             new ResourceLocation("journeymap", "textures/waypoint/icon/01_structures/jwi31house_full.png");
@@ -92,7 +92,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
         FullscreenEventRegistry.ADDON_BUTTON_DISPLAY_EVENT.subscribe(ExampleMod.MODID, this::addEditorButton);
         FullscreenEventRegistry.FULLSCREEN_POPUP_MENU_EVENT.subscribe(ExampleMod.MODID, this::addPopupItem);
         refreshOverlays();
-        LOGGER.info("Project Y JourneyMap read-only overlay initialized");
+        LOGGER.info("RaidPack JourneyMap read-only overlay initialized");
     }
 
     @Override
@@ -114,7 +114,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
         }
         event.getThemeButtonDisplay().addThemeButton(
                 ExampleMod.MODID,
-                "Project Y: зоны",
+                "RaidPack: зоны",
                 MAP_ICON,
                 button -> ZoneEditorClient.open());
     }
@@ -124,7 +124,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
             return;
         }
         ModPopupMenu menu = event.getPopupMenu();
-        menu.addMenuItem("Открыть редактор зон Project Y", ignored -> ZoneEditorClient.open());
+        menu.addMenuItem("Открыть редактор зон RaidPack", ignored -> ZoneEditorClient.open());
     }
 
     private static boolean isGameplayType(String type) {
@@ -185,7 +185,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                     }
                 }
             } catch (Exception exception) {
-                LOGGER.warn("Unable to show Project Y zone {} in JourneyMap", region.id(), exception);
+                LOGGER.warn("Unable to show RaidPack zone {} in JourneyMap", region.id(), exception);
             }
         }
 
@@ -214,7 +214,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                             journeyMap.show(border);
                         }
                     } catch (Exception exception) {
-                        LOGGER.warn("Unable to show Project Y quest area in JourneyMap", exception);
+                        LOGGER.warn("Unable to show RaidPack quest area in JourneyMap", exception);
                     }
                 }
                 MarkerOverlay questPin = showPin
@@ -224,16 +224,36 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                     try {
                         journeyMap.show(questPin);
                     } catch (Exception exception) {
-                        LOGGER.warn("Unable to show Project Y quest marker in JourneyMap", exception);
+                        LOGGER.warn("Unable to show RaidPack quest marker in JourneyMap", exception);
                     }
                 }
             }
         }
 
-        if (markersAccepted) {
+        if (markersAccepted || polygonsAccepted) {
             for (var marker : MapMarkerClient.markers(dimensionId)) {
                 try {
-                    int color = "boss".equals(marker.kind()) ? 0xFF7A6B : 0xD9A657;
+                    int color = switch (marker.kind()) {
+                        case "boss", "hotzone" -> 0xFF7A6B;
+                        case "rift" -> 0xCBBDE1;
+                        default -> 0xD9A657;
+                    };
+                    if (marker.radius() > 0) {
+                        if (!polygonsAccepted) continue;
+                        var polygon = new MapPolygonWithHoles(new MapPolygon(
+                                createCircle(marker.x(), mapY, marker.z(), marker.radius())), List.of());
+                        var shape = new ShapeProperties().setFillColor(color).setFillOpacity(.14f)
+                                .setStrokeColor(color).setStrokeWidth(1.5f)
+                                .setStrokeOpacity("unstable".equals(marker.kind()) ? .25f : .8f);
+                        var area = new PolygonOverlay(ExampleMod.MODID, dimension, shape, polygon);
+                        area.setOverlayGroupName(BOSS_OVERLAY_GROUP);
+                        area.setTitle(marker.label());
+                        area.setLabel(marker.label());
+                        area.setDisplayOrder(220);
+                        journeyMap.show(area);
+                        continue;
+                    }
+                    if (!markersAccepted) continue;
                     MapImage icon = new MapImage(QUEST_ICON, 16, 16)
                             .setDisplayWidth(ICON_DISPLAY_SIZE).setDisplayHeight(ICON_DISPLAY_SIZE)
                             .setColor(color).centerAnchors();
@@ -246,7 +266,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                     pin.setDisplayOrder(220);
                     journeyMap.show(pin);
                 } catch (Exception exception) {
-                    LOGGER.warn("Unable to show Project Y world marker in JourneyMap", exception);
+                    LOGGER.warn("Unable to show RaidPack world marker in JourneyMap", exception);
                 }
             }
         }
@@ -284,17 +304,16 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                     journeyMap.show(pin);
                 }
             } catch (Exception exception) {
-                LOGGER.warn("Unable to show Project Y discovery area in JourneyMap", exception);
+                LOGGER.warn("Unable to show RaidPack discovery area in JourneyMap", exception);
             }
         }
 
-        for (var shipment : List.of(com.example.examplemod.hideout.client.HideoutClient.delivery(),
-                com.example.examplemod.hideout.client.HideoutClient.radio())) {
+        var shipment = com.example.examplemod.hideout.client.HideoutClient.delivery();
         if (shipment.active() && shipment.dimension().equals(dimensionId)) {
             try {
                 int color = 0xFFAF32;
-                String title = shipment.radio() ? "Радиосхрон" : "Заказ снаряжения";
-                String group = shipment.radio() ? "Project Y radio cache" : "Project Y shipment";
+                String title = "Заказ снаряжения";
+                String group = "RaidPack shipment";
                 if (polygonsAccepted) {
                     MapPolygonWithHoles polygon = new MapPolygonWithHoles(
                             new MapPolygon(createCircle(shipment.pos().getX(), mapY, shipment.pos().getZ(), 24)), List.of());
@@ -315,7 +334,6 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                 }
             } catch (Exception exception) { LOGGER.warn("Unable to show shipment in JourneyMap", exception); }
         }
-        }
 
         SimulationSquadClient.Snapshot squadSnapshot = SimulationSquadClient.snapshot();
         if (MapDevOverlayClient.isEnabled() && squadSnapshot.dimension().equals(dimensionId)) {
@@ -326,7 +344,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                 try {
                     journeyMap.show(createSquadMarker(squad, dimension));
                 } catch (Exception exception) {
-                    LOGGER.warn("Unable to show Project Y squad {} in JourneyMap", squad.name(), exception);
+                    LOGGER.warn("Unable to show RaidPack squad {} in JourneyMap", squad.name(), exception);
                 }
             }
         }
@@ -544,7 +562,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
             PolygonOverlay overlay = new PolygonOverlay(
                     ExampleMod.MODID, dimension, shape, polygon);
             overlay.setOverlayGroupName(OVERLAY_GROUP);
-            overlay.setTitle("Project Y zone");
+            overlay.setTitle("RaidPack zone");
             overlay.setLabel(region.id() + " [" + region.type() + "]");
             overlay.setTextProperties(text);
             overlay.setDisplayOrder(100);
@@ -578,7 +596,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
             PolygonOverlay overlay = new PolygonOverlay(
                     ExampleMod.MODID, dimension, shape, polygon);
             overlay.setOverlayGroupName(OVERLAY_GROUP);
-            overlay.setTitle("Project Y zone");
+            overlay.setTitle("RaidPack zone");
             overlay.setLabel(id + " [" + type + "]");
             overlay.setTextProperties(text);
             overlay.setDisplayOrder(100);

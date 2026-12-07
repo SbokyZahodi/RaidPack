@@ -33,7 +33,7 @@ public final class ZoneWeatherSkyHandler {
         if (blowout.active()) {
             return;
         }
-        float blend = ZoneWeatherClient.blend() * ZoneWeatherClient.state().fogColorBlend;
+        float blend = ZoneWeatherClient.blend();
         if (blend <= 0.01F) {
             return;
         }

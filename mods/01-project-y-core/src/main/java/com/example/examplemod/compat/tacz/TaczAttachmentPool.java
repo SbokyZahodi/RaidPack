@@ -2,8 +2,10 @@ package com.example.examplemod.compat.tacz;
 
 import com.mojang.logging.LogUtils;
 import com.tacz.guns.api.DefaultAssets;
+import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.index.CommonAttachmentIndex;
+import com.tacz.guns.resource.pojo.data.attachment.AttachmentData;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 
@@ -15,14 +17,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Every attachment the running TaCZ pack knows about, for loot rolls.
+ * Rollable loot and workshop attachments from the active TaCZ packs.
  *
  * <p>The pool is read from the server-side common index
- * ({@code CommonAssetsManager.getAllAttachments()}), so weapon crates and
- * quest caches drop exactly the attachments the gun smith table shows: the
- * built-in TaCZ pack, custom gun packs from the instance {@code tacz} folder
- * and project attachments declared in a mod data folder. A pack update or a
- * new attachment therefore needs no code change.</p>
+ * ({@code CommonAssetsManager.getAllAttachments()}). The pool includes parts
+ * from bundled and custom packs, and excludes magazines that change ammunition
+ * properties.</p>
  *
  * <p>The index only exists after the first datapack reload, so a curated list
  * acts as a fallback and keeps early raid fills working. Unknown ids resolve
@@ -30,6 +30,8 @@ import java.util.Set;
  */
 public final class TaczAttachmentPool {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Set<String> AMMO_MODIFIERS = Set.of(
+            "armor_ignore", "pierce", "damage", "head_shot", "ammo_speed", "ignite", "explosion");
 
     /**
      * Curated fallback used before the TaCZ index is loaded: the attachments
@@ -46,7 +48,7 @@ public final class TaczAttachmentPool {
     }
 
     /**
-     * Ids of every attachment available right now, sorted for a stable roll.
+     * Eligible attachment ids, sorted for a stable roll.
      * Falls back to {@link #fallback()} while the TaCZ index is missing.
      */
     public static List<ResourceLocation> ids() {
@@ -76,7 +78,10 @@ public final class TaczAttachmentPool {
             }
             List<ResourceLocation> raw = new ArrayList<>(all.size());
             for (Map.Entry<ResourceLocation, CommonAttachmentIndex> entry : all) {
-                raw.add(entry.getKey());
+                CommonAttachmentIndex index = entry.getValue();
+                if (!hasAmmoModifiers(index.getType(), index.getData())) {
+                    raw.add(entry.getKey());
+                }
             }
             return prepare(raw);
         } catch (Throwable e) {
@@ -85,11 +90,19 @@ public final class TaczAttachmentPool {
         }
     }
 
-    /** Drops placeholder ids and sorts the rest so rolls stay reproducible. */
+    static boolean hasAmmoModifiers(AttachmentType type, AttachmentData data) {
+        return type == AttachmentType.EXTENDED_MAG && data != null
+                && !Collections.disjoint(data.getModifier().keySet(), AMMO_MODIFIERS);
+    }
+
+    /** Drops placeholders and TaCZ's built-in ammunition conversions. */
     static List<ResourceLocation> prepare(Collection<ResourceLocation> raw) {
         List<ResourceLocation> ids = new ArrayList<>(raw.size());
         for (ResourceLocation id : raw) {
             if (id == null || DefaultAssets.isEmptyAttachmentId(id)) {
+                continue;
+            }
+            if (id.getNamespace().equals("tacz") && id.getPath().startsWith("ammo_mod_")) {
                 continue;
             }
             ids.add(id);

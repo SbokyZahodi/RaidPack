@@ -1,0 +1,596 @@
+{
+  "format": 1,
+  "coverage": "partial_documented_history",
+  "count_unit": "block_anchor",
+  "sites": [
+    {
+      "id": "agroprom-hideout-workshop",
+      "map": "projecty-world",
+      "label": "Agroprom shelter workshop",
+      "checked_on": "2026-12-07",
+      "status": "documented",
+      "evidence": "_dev/docs/workflow/hideout.md",
+      "note": "Shelter equipment is installed on purchase or migration. The staged BlueMap copy shows the planned anchors. Tools and parts stay on the shelf next to the bench; the entrance and front working aisle stay clear.",
+      "props": [
+        {
+          "id": "examplemod:hideout_workshop",
+          "role": "Wall-side bench with open drawers and controls",
+          "count": 1
+        },
+        {
+          "id": "sfz_huojiaman",
+          "role": "Reachable storage for tools, cable and parts beside the bench",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "cordon-checkpoint",
+      "map": "projecty-world",
+      "label": "КПП Кордона: оружейный склад, ремонт, снабжение и караул",
+      "checked_on": "2026-11-12",
+      "status": "documented",
+      "evidence": "_dev/tools/map-adapt/CORDON_CHECKPOINT_PROPS.md",
+      "note": "Перенос точных ID из таблицы отчёта, без чтения мира. Численность и текущее сохранение не подтверждены; wildcard-варианты не развёрнуты.",
+      "props": [
+        {
+          "id": "sfz_duidiewuqimuxiang",
+          "role": "Партии оружейного склада",
+          "count": null
+        },
+        {
+          "id": "sfz_daxingwuqixiang",
+          "role": "Транспортный запас оружейной",
+          "count": null
+        },
+        {
+          "id": "sfz_lvsewuqixiang",
+          "role": "Оружейный запас",
+          "count": null
+        },
+        {
+          "id": "sfz_qiangguizi",
+          "role": "Оружейный шкаф",
+          "count": null
+        },
+        {
+          "id": "sfz_qiangjiazi",
+          "role": "Оружейная стойка",
+          "count": null
+        },
+        {
+          "id": "sfz_tiejiazichang",
+          "role": "Складские ряды",
+          "count": null
+        },
+        {
+          "id": "sfz_huowujia",
+          "role": "Груз на поддоне",
+          "count": null
+        },
+        {
+          "id": "sfz_diancangbandui",
+          "role": "Пустые поддоны у разгрузки",
+          "count": null
+        },
+        {
+          "id": "sfz_zmzhuozi",
+          "role": "Служебная стойка и рабочие поверхности",
+          "count": null
+        },
+        {
+          "id": "sfz_csdanyaoxiang",
+          "role": "Патронные ящики на выдаче",
+          "count": null
+        },
+        {
+          "id": "sfz_duidiepeijianxiang",
+          "role": "Группа запчастей у ремонта",
+          "count": null
+        },
+        {
+          "id": "sfz_daxinggongjuxiang",
+          "role": "Тяжёлая тара у ремонта",
+          "count": null
+        },
+        {
+          "id": "sfz_fadianji",
+          "role": "Генератор с подходом обслуживания",
+          "count": null
+        },
+        {
+          "id": "sfz_tiejiachuang",
+          "role": "Казарменные койки",
+          "count": null
+        },
+        {
+          "id": "sfz_huangsetiepigui",
+          "role": "Личное хранение",
+          "count": null
+        },
+        {
+          "id": "sfz_laoshishouyinji",
+          "role": "Рабочие места охраны",
+          "count": null
+        },
+        {
+          "id": "sfz_wenjiangui",
+          "role": "Хранение служебных документов",
+          "count": null
+        }
+      ]
+    },
+    {
+      "id": "svalka-motor-yard",
+      "map": "projecty-world",
+      "label": "Svalka southern motor-repair yard",
+      "checked_on": "2026-11-13",
+      "status": "applied",
+      "evidence": "_dev/tools/map-adapt/SVALKA_MOTOR_YARD.md",
+      "receipt": "%USERPROFILE%\\Documents\\Project Y Backups\\svalka-motor-yard-refine-20261112T232519Z\\report.json",
+      "note": "Furniture block anchors reread after final revision; structural roof and fence modules are excluded. Visual/game acceptance is separate.",
+      "props": [
+        {
+          "id": "di_niu_1",
+          "role": "abandoned unloading by southern canopy door",
+          "count": 1
+        },
+        {
+          "id": "gong_zuo_tai_2",
+          "role": "engine work bench, west wall",
+          "count": 1
+        },
+        {
+          "id": "gong_zuo_tai_3",
+          "role": "electrical parts counter, annex end",
+          "count": 1
+        },
+        {
+          "id": "huo_jia_3",
+          "role": "retained boxed parts on mezzanine shelf; shelved technical stock, northern store",
+          "count": 2
+        },
+        {
+          "id": "sfz_dengzi",
+          "role": "camp seat faces table; dispatch seat faces desk",
+          "count": 2
+        },
+        {
+          "id": "sfz_dishangsanluodezhuantou",
+          "role": "fallen masonry below stripped canopy; roof/wall damage on mezzanine",
+          "count": 2
+        },
+        {
+          "id": "sfz_duidiepeijianxiang",
+          "role": "recovered working parts separated from scrap; sealed spares behind dispatch; second parts batch in annex",
+          "count": 3
+        },
+        {
+          "id": "sfz_fadianji",
+          "role": "isolated generator beside outer wall",
+          "count": 1
+        },
+        {
+          "id": "sfz_gangguandui",
+          "role": "cut pipe awaiting separation under remaining roof; second sorted pipe batch beside receiving",
+          "count": 2
+        },
+        {
+          "id": "sfz_gongjuxiang",
+          "role": "later stash below roof opening; portable tools beside inspection pit; salvagers tools on open canopy edge",
+          "count": 3
+        },
+        {
+          "id": "sfz_laji",
+          "role": "camp packaging beside shelter; counter discards; debris accumulated in inspection pit; discarded tool packaging",
+          "count": 4
+        },
+        {
+          "id": "sfz_laji_3",
+          "role": "generator maintenance waste; outer dismantling apron; repair offcuts by workbench; unpacking by long component crate",
+          "count": 4
+        },
+        {
+          "id": "sfz_laji_4",
+          "role": "empty packing by annex shelf; scrap sorting trail; vise work scraps",
+          "count": 3
+        },
+        {
+          "id": "sfz_lantugongjutai",
+          "role": "vise bench in rear service corner",
+          "count": 1
+        },
+        {
+          "id": "sfz_peijianxiang",
+          "role": "issued parts on dry workshop floor; opened issue batch near dispatch desk; recovered component case under surviving canopy",
+          "count": 3
+        },
+        {
+          "id": "sfz_sanluodebaozhi",
+          "role": "abandoned dispatch paperwork",
+          "count": 1
+        },
+        {
+          "id": "sfz_shuipinglaji",
+          "role": "single bottle away from main route",
+          "count": 1
+        },
+        {
+          "id": "sfz_wenjiangui",
+          "role": "records cabinet on mezzanine",
+          "count": 1
+        },
+        {
+          "id": "sfz_zhixiang",
+          "role": "dry personal supplies by shelter; opened packing process in dry store",
+          "count": 2
+        },
+        {
+          "id": "sfz_zhuozi_5",
+          "role": "later sheltered camp table; mezzanine dispatch desk",
+          "count": 2
+        },
+        {
+          "id": "tie_jia_1",
+          "role": "empty mezzanine technical shelf against north wall; picked-over adjacent empty shelving",
+          "count": 2
+        },
+        {
+          "id": "wu_zi_xiang_11",
+          "role": "long components in dry annex; long vehicle components in northern dry store",
+          "count": 2
+        },
+        {
+          "id": "wu_zi_xiang_3",
+          "role": "counter tools; mobile tools serving work bench",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "svalka-electrical-yard",
+      "map": "projecty-world",
+      "label": "Svalka electrical salvage and instrument workshop",
+      "checked_on": "2026-11-13",
+      "status": "applied",
+      "evidence": "_dev/tools/map-adapt/SVALKA_ELECTRICAL_YARD.md",
+      "receipt": "_dev\\backups\\svalka-electrical-yard-refine-20261112T232751Z\\report.json",
+      "note": "Furniture block anchors reread after final revision; structural roof and fence modules are excluded. Visual/game acceptance is separate.",
+      "props": [
+        {
+          "id": "dian_xiang_5",
+          "role": "yard receiving: rejected devices and accumulators",
+          "count": 1
+        },
+        {
+          "id": "dian_xiang_6",
+          "role": "rewinding hall: south wall repair benches, north machinery strip",
+          "count": 1
+        },
+        {
+          "id": "dian_xiang_8",
+          "role": "rewinding hall: south wall repair benches, north machinery strip; yard receiving: rejected devices and accumulators",
+          "count": 2
+        },
+        {
+          "id": "dian_xiang_9",
+          "role": "rewinding hall: south wall repair benches, north machinery strip",
+          "count": 1
+        },
+        {
+          "id": "gong_zuo_tai_1",
+          "role": "rewinding hall: south wall repair benches, north machinery strip",
+          "count": 1
+        },
+        {
+          "id": "gong_zuo_tai_2",
+          "role": "instrument room: recovered apparatus and clean parts desk",
+          "count": 1
+        },
+        {
+          "id": "guang_bo_3",
+          "role": "instrument room: recovered apparatus and clean parts desk",
+          "count": 1
+        },
+        {
+          "id": "sfz_cangkuxiangzi",
+          "role": "dry store: few closed parts cases with reach from the doorway",
+          "count": 1
+        },
+        {
+          "id": "sfz_dengshanbao",
+          "role": "late sleeping platform: original bed, personal bag and packing traces",
+          "count": 1
+        },
+        {
+          "id": "sfz_dianping",
+          "role": "rewinding hall: south wall repair benches, north machinery strip; yard receiving: rejected devices and accumulators",
+          "count": 3
+        },
+        {
+          "id": "sfz_dishangsanluodemuban",
+          "role": "covered receiving: metal and cable stock, distinct from repair desks; instrument room: recovered apparatus and clean parts desk; rewinding hall: south wall repair benches, north machinery strip",
+          "count": 3
+        },
+        {
+          "id": "sfz_gangguandui",
+          "role": "rewinding hall: south wall repair benches, north machinery strip; yard receiving: rejected devices and accumulators",
+          "count": 2
+        },
+        {
+          "id": "sfz_gangjingdui",
+          "role": "covered receiving: metal and cable stock, distinct from repair desks",
+          "count": 1
+        },
+        {
+          "id": "sfz_gongjuxiang",
+          "role": "gallery: discarded packaging at the inspection recess; rewinding hall: south wall repair benches, north machinery strip",
+          "count": 2
+        },
+        {
+          "id": "sfz_laji_3",
+          "role": "covered receiving: metal and cable stock, distinct from repair desks; dry store: few closed parts cases with reach from the doorway; late sleeping platform: original bed, personal bag and packing traces; rewinding hall: south wall repair benches, north machinery strip",
+          "count": 4
+        },
+        {
+          "id": "sfz_laji_4",
+          "role": "gallery: discarded packaging at the inspection recess; instrument room: recovered apparatus and clean parts desk; rewinding hall: south wall repair benches, north machinery strip; yard receiving: rejected devices and accumulators",
+          "count": 4
+        },
+        {
+          "id": "sfz_laji_5",
+          "role": "covered receiving: metal and cable stock, distinct from repair desks; rewinding hall: south wall repair benches, north machinery strip; yard receiving: rejected devices and accumulators",
+          "count": 3
+        },
+        {
+          "id": "sfz_mubanchuang_2",
+          "role": "late sleeping platform: recovered wooden cot",
+          "count": 1
+        },
+        {
+          "id": "sfz_mutouxiangzi",
+          "role": "covered receiving: metal and cable stock, distinct from repair desks",
+          "count": 1
+        },
+        {
+          "id": "sfz_peijianxiang",
+          "role": "dry store: few closed parts cases with reach from the doorway",
+          "count": 1
+        },
+        {
+          "id": "sfz_tiejiazi",
+          "role": "dry store: few closed parts cases with reach from the doorway",
+          "count": 1
+        },
+        {
+          "id": "shi_ti_jia_7",
+          "role": "covered receiving: metal and cable stock, distinct from repair desks",
+          "count": 1
+        },
+        {
+          "id": "tie_ban",
+          "role": "covered receiving: metal and cable stock, distinct from repair desks",
+          "count": 1
+        },
+        {
+          "id": "wu_zi_xiang_3",
+          "role": "rewinding hall: south wall repair benches, north machinery strip",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "granit-bulkhead",
+      "map": "projecty-world",
+      "label": "ГРАНИТ: подход к гермодвери в конце подземного коридора",
+      "checked_on": "2026-11-30",
+      "status": "applied",
+      "evidence": "_dev/tools/map-adapt/granit-bulkhead-palette.json",
+      "receipt": "_dev/backups/granit-bulkhead-20261130T093937Z/report.json",
+      "note": "Сохранённый ZCraft-якорь сверен после записи; центральный подход свободен.",
+      "props": [
+        {
+          "id": "sfz_dengshanbao_2",
+          "role": "Снаряжение у левой боковины, x=-5478, y=67, z=2069",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "granit-access",
+      "map": "projecty-world",
+      "label": "Гранит: служебный подъезд к бункеру",
+      "checked_on": "2026-12-03",
+      "status": "retired",
+      "evidence": "_dev/tools/map-adapt/granit-access-palette.json",
+      "receipt": "_dev/backups/granit-access-revision-2-20261203T114612Z/report.json",
+      "note": "Служебный карман на обочине, отдельно от бетонного двора. Якоря и повороты сверены после записи.",
+      "props": [
+        {
+          "id": "sfz_fadianji",
+          "role": "Генератор, x=-5455, y=73, z=2239, фасад на юг",
+          "count": 1
+        },
+        {
+          "id": "sfz_gongjuxiang",
+          "role": "Инструмент у генератора, x=-5453, y=73, z=2240, фасад на запад",
+          "count": 1
+        },
+        {
+          "id": "sfz_laji_5",
+          "role": "Смятая упаковка у края площадки, x=-5453, y=73, z=2236, фасад на юг",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "granit-surroundings",
+      "map": "projecty-world",
+      "label": "Гранит: территория перед бункером, КПП, дорога к центру карты",
+      "checked_on": "2026-12-04",
+      "status": "retired",
+      "evidence": "_dev/tools/map-adapt/granit-surroundings-palette.json",
+      "receipt": "%USERPROFILE%/Documents/Project Y Backups/granit-surroundings-20261204T012530Z/report.json",
+      "note": "Откачено по запросу пользователя: все правки мира возвращены к состоянию before-sha256.json.",
+      "props": [
+        {
+          "id": "conwallblocker_2",
+          "role": "Бетонные блоки сужения проезда у выезда от Гранита",
+          "count": 2
+        },
+        {
+          "id": "sfz_lantiepiweilan",
+          "role": "Ржавое фланговое ограждение внешнего рубежа",
+          "count": 4
+        },
+        {
+          "id": "tie_si_wang_1",
+          "role": "Проволочные заграждения на флангах КПП",
+          "count": 4
+        },
+        {
+          "id": "zheng_peng_1",
+          "role": "Камуфлированная палатка полевого поста",
+          "count": 1
+        },
+        {
+          "id": "sfz_xiao_sha_qiang",
+          "role": "Мешки с песком (3 у КПП и 2 у засады напротив грузовика)",
+          "count": 5
+        },
+        {
+          "id": "wu_zi_xiang_7",
+          "role": "Ящик снаряжения у палатки поста",
+          "count": 1
+        },
+        {
+          "id": "lin_di_1",
+          "role": "Прицепной дизель-генератор КПП",
+          "count": 1
+        },
+        {
+          "id": "shui_xiang_1",
+          "role": "Еврокуб воды за палаткой поста",
+          "count": 1
+        },
+        {
+          "id": "sfz_lajidai",
+          "role": "Мусорные мешки на краю площадки поста",
+          "count": 2
+        },
+        {
+          "id": "sfz_shuiniguan",
+          "role": "Бетонные трубы (у канавы КПП и на развилке трассы)",
+          "count": 2
+        },
+        {
+          "id": "wu_zi_xiang_1",
+          "role": "Выгруженный ящик снабжения у грузовика",
+          "count": 1
+        },
+        {
+          "id": "sfz_gongjuxiang",
+          "role": "Инструментальный ящик у борта грузовика",
+          "count": 1
+        },
+        {
+          "id": "sfz_dishangdeqiyoutong",
+          "role": "Топливная канистра у кабины грузовика",
+          "count": 1
+        },
+        {
+          "id": "sfz_dishangsanluodemuban",
+          "role": "Доски под колёсами на обочине у грузовика",
+          "count": 2
+        },
+        {
+          "id": "lu_zhang_2",
+          "role": "Бетонный отбойник на обочине у выезда к центральной дороге",
+          "count": 1
+        },
+        {
+          "id": "sfz_gouhuo",
+          "role": "Потухший костёр привала у западной тропы",
+          "count": 1
+        },
+        {
+          "id": "sfz_lvsebeibao",
+          "role": "Рюкзак у привала",
+          "count": 1
+        },
+        {
+          "id": "sfz_dishangguantou_1",
+          "role": "Консервные банки у кострища",
+          "count": 1
+        },
+        {
+          "id": "sfz_shuipinglaji",
+          "role": "Пустая бутылка у кострища",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "granit-vault",
+      "map": "projecty-world",
+      "label": "Спецхранилище «Гранита»: комната за западной стеной оружейной, особый золотой сейф и запасы охраны",
+      "checked_on": "2026-12-05",
+      "status": "applied",
+      "evidence": "_dev/tools/map-adapt/granit-vault-palette.json",
+      "note": "Комната записана build_granit_vault.py (первый прогон), затем дверь перенесена в центр стены z 2127..2129, пять sea_lantern заменены местной кладкой stone_bricks (комната намеренно тёмная), а стеллажи оружейной выстроены симметричными парами относительно z 2128 в прогоне rework_granit_vault_v2.py; снимок персонажа не изменён.",
+      "props": [
+        {
+          "id": "sfz_baoxiangui",
+          "role": "сейф у западной стены, z 2123",
+          "count": 1
+        },
+        {
+          "id": "sfz_baoxianxiang",
+          "role": "сейф-шкаф у западной стены, z 2133",
+          "count": 1
+        },
+        {
+          "id": "sfz_qiangguizi",
+          "role": "Два стеллажа в хранилище, x -5507/-5503 z 2122; четыре стеллажа охраны в оружейной, x -5495 z 2123/2125/2130/2132 (зеркальные пары относительно двери z 2128)",
+          "count": 6
+        },
+        {
+          "id": "sfz_daxingwuqixiang",
+          "role": "крупный ящик у южной стены, x -5500 z 2134",
+          "count": 1
+        },
+        {
+          "id": "sfz_csdanyaoxiang",
+          "role": "ящик боеприпасов у южной стены, x -5510 z 2134",
+          "count": 1
+        },
+        {
+          "id": "sfz_jcqb",
+          "role": "низкий ящик у южной стены, x -5505 z 2134",
+          "count": 1
+        },
+        {
+          "id": "sfz_zmzhuozi",
+          "role": "стол учёта у входа, x -5501 z 2130",
+          "count": 1
+        },
+        {
+          "id": "sfz_wenjian_33",
+          "role": "бумаги на столе x -5501 y 74 z 2130 и на полу x -5510 z 2133",
+          "count": 2
+        },
+        {
+          "id": "sfz_laji_5",
+          "role": "мусор в северо-западном углу, x -5511 z 2122",
+          "count": 1
+        },
+        {
+          "id": "sfz_lajidai",
+          "role": "мешок у двери, x -5499 z 2125",
+          "count": 1
+        }
+      ],
+      "receipt": "_dev/backups/granit_vault_v220261205T093711Z/report.json"
+    }
+  ]
+}

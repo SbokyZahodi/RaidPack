@@ -1,0 +1,1 @@
+Built-in image generation: folded scarred pseudogiant hide, brown leathery skin, isolated inventory icon on transparent background. Source is source.png; game texture is resized to 128x128 with transparent margins.

@@ -133,11 +133,11 @@ public final class TraderDirector {
         if (!spawnTrader(level, new BlockPos((int) Math.floor(x), (int) Math.floor(y),
                 (int) Math.floor(z)), player.getYRot())) {
             context.getSource().sendFailure(Component.literal(
-                    "[Project Y] Мир отклонил появление торгового представителя."));
+                    "[RaidPack] Мир отклонил появление торгового представителя."));
             return 0;
         }
         Component displayName = TraderTrade.displayName(TraderTrade.MERCHANT_TRADER_ID);
-        context.getSource().sendSuccess(() -> Component.literal("[Project Y] ")
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] ")
                         .append(displayName)
                         .append(Component.literal(" — торговый представитель поставлен на базу."))
                         .withStyle(ChatFormatting.GREEN), true);
@@ -183,7 +183,7 @@ public final class TraderDirector {
         TraderEntity keeper = chooseMerchantKeeper(player, traders);
         if (traders.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.literal(
-                            "[Project Y] Торговцы не найдены — мир не изменён.")
+                            "[RaidPack] Торговцы не найдены — мир не изменён.")
                     .withStyle(ChatFormatting.YELLOW), true);
             return 1;
         }
@@ -197,7 +197,7 @@ public final class TraderDirector {
         if (keeper == null) {
             int finalRemoved = removed;
             context.getSource().sendSuccess(() -> Component.literal(
-                            "[Project Y] Торговый представитель не найден —"
+                            "[RaidPack] Торговый представитель не найден —"
                                     + " убрано всех торговцев: " + finalRemoved + "."
                                     + " На базе не осталось ни одного торговца.")
                     .withStyle(ChatFormatting.YELLOW), true);
@@ -209,7 +209,7 @@ public final class TraderDirector {
         keeper.setInvulnerable(true);
         keeper.setCanPickUpLoot(false);
         int finalRemoved = removed;
-        context.getSource().sendSuccess(() -> Component.literal("[Project Y] ")
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] ")
                         .append(TraderTrade.displayName(TraderTrade.MERCHANT_TRADER_ID))
                         .append(Component.literal(": торговый представитель оставлен на базе."
                                 + " Убрано лишних торговцев: " + finalRemoved + "."))
@@ -257,12 +257,12 @@ public final class TraderDirector {
         }
         if (removed == 0) {
             context.getSource().sendFailure(Component.literal(
-                    "[Project Y] Рядом нет торговцев."));
+                    "[RaidPack] Рядом нет торговцев."));
             return 0;
         }
         int finalRemoved = removed;
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Убрано торговцев: " + finalRemoved + ".")
+                        "[RaidPack] Убрано торговцев: " + finalRemoved + ".")
                 .withStyle(ChatFormatting.YELLOW), true);
         return 1;
     }

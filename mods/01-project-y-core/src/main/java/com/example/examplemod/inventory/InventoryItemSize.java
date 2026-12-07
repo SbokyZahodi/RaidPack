@@ -42,7 +42,9 @@ public record InventoryItemSize(int width, int height) {
             return new InventoryItemSize(2, 2);
         }
         if (stack.getItem() instanceof com.example.examplemod.content.ModificationKitContent.KitItem
-                || stack.getItem() instanceof ArmorItem) {
+                || stack.getItem() instanceof ArmorItem
+                || stack.getItem() instanceof com.example.examplemod.ai.events.AnomalousContainerItem
+                || stack.getItem() instanceof com.example.examplemod.content.artefact.ArtefactContainerItem) {
             return new InventoryItemSize(2, 2);
         }
         if (stack.getItem() instanceof IGun) {

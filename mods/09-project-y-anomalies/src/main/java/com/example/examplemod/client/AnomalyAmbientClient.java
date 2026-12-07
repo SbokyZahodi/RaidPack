@@ -61,36 +61,26 @@ public final class AnomalyAmbientClient {
         double x = center.x + Math.cos(angle) * radius * instance.region().sizeX() * 0.5;
         double z = center.z + Math.sin(angle) * radius * instance.region().sizeZ() * 0.5;
         double y = AnomalyGround.surface(minecraft.level, x, z, instance.region().min().getY()) + 0.12;
+        long gameTime = minecraft.level.getGameTime();
         return switch (instance.type()) {
-            case ELECTRA, CAROUSEL, TRAMPOLINE, STEAM, FUNNEL, KISSEL -> {
-                // Type-specific procedural geometry carries these fields without smoke sprites.
-                yield 0;
-            }
+            case ELECTRA, KISSEL, CAROUSEL, TRAMPOLINE, STEAM, BLACKHOLE -> 0;
             case LIGHTER -> {
-                // Stalker Burner at rest: no campfire. Hot air is carried by
-                // the idle haze geometry; motes are only rare stray sparks and
-                // an occasional thin smoke thread so the field stays sneaky.
-                long gameTime = minecraft.level.getGameTime();
+                // Stalker Burner at rest: hot air is carried by the idle haze geometry;
+                // motes are only rare stray sparks and an occasional thin smoke thread.
                 int spawned = 0;
-                if (gameTime % 8 == 0) {
+                if (gameTime % 10 == 0) {
                     double drift = (minecraft.level.random.nextDouble() - 0.5D) * 0.02D;
                     mote(minecraft, AnomalyParticles.SPARK, x, y + 0.1D, z,
                             drift, 0.10D + minecraft.level.random.nextDouble() * 0.08D, -drift);
                     spawned++;
                 }
-                if (gameTime % 24 == 0) {
+                if (gameTime % 26 == 0) {
                     double drift = (minecraft.level.random.nextDouble() - 0.5D) * 0.008D;
                     mote(minecraft, AnomalyParticles.SMOKE, center.x, y + 0.45D, center.z,
                             drift, 0.018D, -drift);
                     spawned++;
                 }
                 yield spawned;
-            }
-            case BLACKHOLE -> {
-                double vx = (center.x - x) * 0.04D - Math.sin(angle) * 0.045;
-                double vz = (center.z - z) * 0.04D + Math.cos(angle) * 0.045;
-                mote(minecraft, AnomalyParticles.GLOW, x, center.y, z, vx, 0.0D, vz);
-                yield 1;
             }
         };
     }

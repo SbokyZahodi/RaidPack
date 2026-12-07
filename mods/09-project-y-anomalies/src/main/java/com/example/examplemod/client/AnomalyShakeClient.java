@@ -31,7 +31,7 @@ public final class AnomalyShakeClient {
                     roll += power * Math.sin(t * 3.7) * 2.0;
                 }
                 case TRAMPOLINE -> pitch -= power * 4.5;
-                case CAROUSEL, FUNNEL, BLACKHOLE -> {
+                case CAROUSEL, BLACKHOLE -> {
                     roll += (power * 2.8 + pressure * 0.65) * Math.sin(t * 0.22);
                     yaw += power * Math.sin(t * 0.37) * 1.8;
                     pitch += power * Math.cos(t * 0.29);

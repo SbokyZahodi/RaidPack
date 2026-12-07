@@ -1,0 +1,1743 @@
+{
+  "credit": "Audio Expansion, Aphrodite_child et al.; existing private-project usage, not a new CC0 recording pack.",
+  "archive": "%USERPROFILE%\\Downloads\\Audio_Expansion.8.7z",
+  "groups": 56,
+  "sources": [
+    {
+      "file": "sources/efp_ar_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_ar_pickup.ogg",
+      "sha256": "d9e5014c6e077a94916a8bcf51135a277c1359a111a6031a199ad37b8db452c4"
+    },
+    {
+      "file": "sources/efp_armor_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_armor_pickup.ogg",
+      "sha256": "5d375a1c63ee030a4ac2fa1983675cb5bca485397f5272717ffa09d1fbeef86c"
+    },
+    {
+      "file": "sources/efp_attachment_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_attachment_pickup.ogg",
+      "sha256": "8d6a54bd49ca64bb002fbfffaa23e9b990b23c584d1a188e8f13f3e1f34aa278"
+    },
+    {
+      "file": "sources/efp_can_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_can_pickup.ogg",
+      "sha256": "281365984edb073169673caf21e3477a92a673bfc46bada2890c22c5fe0c4f86"
+    },
+    {
+      "file": "sources/efp_dmr_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_dmr_pickup.ogg",
+      "sha256": "8f2059693dcfdac1e4d86937dce3d2ddab50d0dd229c90347a8f8d3263d0fcdf"
+    },
+    {
+      "file": "sources/efp_glassbottle_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_glassbottle_pickup.ogg",
+      "sha256": "5af3a2c1d0ba5e1773d6997fa2c2477997c8d913c52d73c2e1fdb1e9c0c3b2ba"
+    },
+    {
+      "file": "sources/efp_helmet_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_helmet_pickup.ogg",
+      "sha256": "784b83184e0af3e2a27fa2f1be52441185dca3d4f5f3d5be74142921f68782f4"
+    },
+    {
+      "file": "sources/efp_key_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_key_pickup.ogg",
+      "sha256": "9d3f95b90398615cd4992ce6db483d9007e8ad9cd0b429649e883aec3ea4d66c"
+    },
+    {
+      "file": "sources/efp_pistol_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_pistol_pickup.ogg",
+      "sha256": "571edb9fe3798a39e3631e10edebca492b1efb8a268b5c3f38b3d4ea101eb1c7"
+    },
+    {
+      "file": "sources/efp_pump_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_pump_pickup.ogg",
+      "sha256": "b28f83eb67a3af85367874c749f9daae6e430c3f0f97a79a8714d7cfc76449c8"
+    },
+    {
+      "file": "sources/efp_rifle_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_rifle_pickup.ogg",
+      "sha256": "877eb0a3d32fcf8178969e883c5286fd2871186444eeb279e585632761241ab6"
+    },
+    {
+      "file": "sources/efp_snack_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_snack_pickup.ogg",
+      "sha256": "dfac1c019d75c5e4f9ce4ab3d621926cebc3edc215d805e8bc8c2f11712aa4c4"
+    },
+    {
+      "file": "sources/efp_stim_pickup.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/efp_stim_pickup.ogg",
+      "sha256": "3949ca8f3d0a953ef7d17719530dbb8042fc4d6778e1ff913d00a346222e472a"
+    },
+    {
+      "file": "sources/inv_items_ammo_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_ammo_1.ogg",
+      "sha256": "822275c7d760d4b5062014811f72345a9a2a220f6aaf90c35fcd1993ecccd6aa"
+    },
+    {
+      "file": "sources/inv_items_ammo_2.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_ammo_2.ogg",
+      "sha256": "0cca783a7b0a589dc3130cf2b43d1566ea30cdae90de3de4a9e747636ca37a06"
+    },
+    {
+      "file": "sources/inv_items_ammo_3.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_ammo_3.ogg",
+      "sha256": "ef07d30863b065f5dc6529d7a59a91a7c375def29b6c06b7117ba92e4db1696e"
+    },
+    {
+      "file": "sources/inv_items_artefact_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_artefact_1.ogg",
+      "sha256": "a6b12f4732211ded40cec659da1b58d8e5834a74a44028df17db6f2c7e0cec20"
+    },
+    {
+      "file": "sources/inv_items_artefact_2.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_artefact_2.ogg",
+      "sha256": "6fb058ee6c5ed50bdc42b2eea2a2c3f24a52df6bb9d8c517619ae660b20989dc"
+    },
+    {
+      "file": "sources/inv_items_artefact_3.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_artefact_3.ogg",
+      "sha256": "c596dcfce6381f07dbf05fbb7c2d2f1d3d6afb996d438aa608e93c61b7281b58"
+    },
+    {
+      "file": "sources/inv_items_artefact_4.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_artefact_4.ogg",
+      "sha256": "b3b57c87ca5a2bd24be7d75192ce25d217523dd9e1e3b79427ed1f079f874c01"
+    },
+    {
+      "file": "sources/inv_items_artefact_5.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_artefact_5.ogg",
+      "sha256": "6ee6e1cef0811c59386263264830ecdc3d6258272e3c4d648d7f25ac449d977c"
+    },
+    {
+      "file": "sources/inv_items_attchmetal.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_attchmetal.ogg",
+      "sha256": "0b0f1653e5d9d14bffdd2def0c3fc73f1f0363830ce459b4a6dd6c725284f6b7"
+    },
+    {
+      "file": "sources/inv_items_binos.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_binos.ogg",
+      "sha256": "f5abdcfba2988358a260eb2664d631f8e277c1b113f2df2b0682644090f26480"
+    },
+    {
+      "file": "sources/inv_items_book_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_book_1.ogg",
+      "sha256": "fe9b038e687199fd1975eb6be9d89f35d8de1e5affc97ba5da26dc5e37620fd5"
+    },
+    {
+      "file": "sources/inv_items_bread.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_bread.ogg",
+      "sha256": "efaf6e73b3e63c43203e02035ab246bc1b37244f6c13b31649168cb7e0843bf3"
+    },
+    {
+      "file": "sources/inv_items_cannedmeat.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_cannedmeat.ogg",
+      "sha256": "0a48b86e40d467638f3c23e6cb5dd252f364c371d599e89386166ca39e042857"
+    },
+    {
+      "file": "sources/inv_items_cards.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_cards.ogg",
+      "sha256": "3ea1d14235e76e28d1fdc109c5e32378c587784f227af5629090580a081606ca"
+    },
+    {
+      "file": "sources/inv_items_cigarette.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_cigarette.ogg",
+      "sha256": "f32972fc49f5eb2c8dde994f5d6b671fd3973ffae664626536ba412d95d32190"
+    },
+    {
+      "file": "sources/inv_items_containerm.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_containerm.ogg",
+      "sha256": "1db2de339f02aec9d64ad25633ebb705b06cdbabd2b40eea9e35ab299605f375"
+    },
+    {
+      "file": "sources/inv_items_containerp.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_containerp.ogg",
+      "sha256": "56b2bce59eb1f747f80945b414868f1af2d3a8b3a781b564cf75b2586b7af363"
+    },
+    {
+      "file": "sources/inv_items_device.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_device.ogg",
+      "sha256": "c79e7cad140fb822bdcb75cbd6c1ba408780e9fd38cebaf84d86ea2b27611da5"
+    },
+    {
+      "file": "sources/inv_items_filter.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_filter.ogg",
+      "sha256": "33eb4424541dd377697fcab87629e1d083c7d0d792d049d5ab0e0b004cef6967"
+    },
+    {
+      "file": "sources/inv_items_filtercan.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_filtercan.ogg",
+      "sha256": "d46f118bc02bdaf4c4be2865722e0e0046069a293ea14ccd1c27edbfe6b8271a"
+    },
+    {
+      "file": "sources/inv_items_heavybag_2.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_heavybag_2.ogg",
+      "sha256": "e9ce4ce4ae9652ccdf3ca3e76e95510a1e13b3dc036877b81a5781279d9cb535"
+    },
+    {
+      "file": "sources/inv_items_laptop.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_laptop.ogg",
+      "sha256": "d92328d3dda2e146b48641575f4cf632474140bf5ca5bce510994b9ee3804c91"
+    },
+    {
+      "file": "sources/inv_items_largebattery_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_largebattery_1.ogg",
+      "sha256": "02d50a101bb4d1c99ea27b40c60e26cd7955240ef7c88326d134f03b91f63ad2"
+    },
+    {
+      "file": "sources/inv_items_largebattery_2.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_largebattery_2.ogg",
+      "sha256": "f42e9c18b049c154d2c8373fcff356e9802250e1f3d51086068c04f56edff9a8"
+    },
+    {
+      "file": "sources/inv_items_leadcont_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_leadcont_1.ogg",
+      "sha256": "7cdf5612ac3d11c0a297422bed4ef2fea2a0d301b0407496d83b9403fda2ed90"
+    },
+    {
+      "file": "sources/inv_items_lightarmor.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_lightarmor.ogg",
+      "sha256": "992514ee510488bbdb5f400b3ec61ccff4190644629b37e33dade6f0aead5046"
+    },
+    {
+      "file": "sources/inv_items_magazine_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_magazine_1.ogg",
+      "sha256": "924541c6d54f452168747da288656e2073c90e066dbe77c2acb0592c37254f7a"
+    },
+    {
+      "file": "sources/inv_items_magazine_2.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_magazine_2.ogg",
+      "sha256": "769ae48fd778e7d7ee1a2f7d899d16fe4ab4cc7a5ca07144ca8ae378114852d5"
+    },
+    {
+      "file": "sources/inv_items_matchbox.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_matchbox.ogg",
+      "sha256": "025a0c5ebededd6926cdd3b6d8c0c428506f3db84423ac4b22a6975fba8e6832"
+    },
+    {
+      "file": "sources/inv_items_mediumarmor.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_mediumarmor.ogg",
+      "sha256": "cad4fc49d2d821f32a37622ea2b0fd5e7aa1d01ec15930c196053950440f3328"
+    },
+    {
+      "file": "sources/inv_items_metalcan.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_metalcan.ogg",
+      "sha256": "7456af1845989c44701879ac56d7d21a73db1686cd84f9fc7f7b8e764f312a06"
+    },
+    {
+      "file": "sources/inv_items_metaltools.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_metaltools.ogg",
+      "sha256": "a29ca5f2c44f2e12f4b6710cf343bfe336bf6b53ae73321716399b7f4dd81819"
+    },
+    {
+      "file": "sources/inv_items_miscelectronics_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_miscelectronics_1.ogg",
+      "sha256": "1c3ca63991a1dcf6443292d8bf5e5841fa86c39c67a39bfa16039f92d08813d0"
+    },
+    {
+      "file": "sources/inv_items_miscelectronics_2.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_miscelectronics_2.ogg",
+      "sha256": "9e6f49848f402ef2086bd7c21152d195add8c98985f0882bc41ebe7a880b04c1"
+    },
+    {
+      "file": "sources/inv_items_miscleather_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_miscleather_1.ogg",
+      "sha256": "ec7239db2c079b1f767773223c284ca606acb0fb6c0e87430f176785c7599792"
+    },
+    {
+      "file": "sources/inv_items_miscplastic.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_miscplastic.ogg",
+      "sha256": "3e8ea70efe11487fd7cab95339ebb670187884aef5726f13d4948ac1caa13514"
+    },
+    {
+      "file": "sources/inv_items_miscscope.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_miscscope.ogg",
+      "sha256": "36b176b9aeef34ae578a1b3d3bc05c6327e4274973c90395cec5eb434bf95f17"
+    },
+    {
+      "file": "sources/inv_items_nightvision.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_nightvision.ogg",
+      "sha256": "0acd25362ce590f573aa62041f920989a40b98fcb00d37fdd16c25c8945250cd"
+    },
+    {
+      "file": "sources/inv_items_parts_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_parts_1.ogg",
+      "sha256": "4c10a99c0150e9c6affc3ed8016c44f0bcd38018bd58c2c6ab6cc9307da3ba57"
+    },
+    {
+      "file": "sources/inv_items_radio.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_radio.ogg",
+      "sha256": "1eeea9abc8c168cc6971b2c2d01f904254624e0ce699357e78fb0ab206071f7b"
+    },
+    {
+      "file": "sources/inv_items_sewing_1.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_sewing_1.ogg",
+      "sha256": "bf79a9a95cc384ff077b11ad0d46dc7e397ffb844c76904794766f702d96c916"
+    },
+    {
+      "file": "sources/inv_items_snack2.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_snack2.ogg",
+      "sha256": "9a9e428d05a10b156f9e25c0e8d418d502e201a5e854eba114e150e3a708836c"
+    },
+    {
+      "file": "sources/inv_items_soda.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_soda.ogg",
+      "sha256": "fce4f0b3762748e647ca8a7f2d011b5307f2eb18217f22aa39fe06ae2a26458f"
+    },
+    {
+      "file": "sources/inv_items_syringe.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_syringe.ogg",
+      "sha256": "c565d9054a78c323b8d837d33a5fab5f19be260de2c3a5f06154c2ad4b62d39b"
+    },
+    {
+      "file": "sources/inv_items_usb.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/items/inv_items_usb.ogg",
+      "sha256": "442c8cfc4ee462b13f7132e97505114745f42b47b8eaed2535af29618f39da64"
+    }
+  ],
+  "files": [
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/medkit_case_contact.ogg",
+      "duration": 0.28,
+      "rms": 0.03779,
+      "peak": 0.499094,
+      "sha256": "374330bceca3d9374f0af1b9d185b4f7f7cb5a1a6695dd9cebfea2fa614c8910"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/tablet_blister_contact.ogg",
+      "duration": 0.28,
+      "rms": 0.02641,
+      "peak": 0.474068,
+      "sha256": "a82dcb854808ad3202d375b3fd5838d8bf43f1d3579eff99add2b26683596f3c"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/injector_body_contact.ogg",
+      "duration": 0.22,
+      "rms": 0.017965,
+      "peak": 0.453335,
+      "sha256": "84d1e417bfc818c0e1250faa425056cc74be5564b1891e1c8de1cb3ecdfdccba"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/empty_syringe_contact.ogg",
+      "duration": 0.26,
+      "rms": 0.036045,
+      "peak": 0.460057,
+      "sha256": "77b6ead94b9ff60aeabd01706ee1b403d9acfc0c52e21b1b6a6a06e7ac3102ee"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/energy_can_contact.ogg",
+      "duration": 0.28,
+      "rms": 0.033741,
+      "peak": 0.500616,
+      "sha256": "ac70d5f5202d8106617220f4a33f54c273eba5042e01d6cc8e0f1135aead29c9"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/water_glass_contact.ogg",
+      "duration": 0.32,
+      "rms": 0.044247,
+      "peak": 0.460431,
+      "sha256": "f0343e707ba2d987626fa55dbe4eb442c32c1e827dfe034f2e61065482b4dac7"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/glass_bottle_contact.ogg",
+      "duration": 0.32,
+      "rms": 0.044247,
+      "peak": 0.460431,
+      "sha256": "eb06aeb512e8dd9c05d4208ec38d3210fbed4d9c4a8b4385e78504848aa50d84"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_bread.ogg",
+      "duration": 0.457333,
+      "rms": 0.040999,
+      "peak": 0.457307,
+      "sha256": "bb0188940ed757992e14868043994cc237df41fa376361d381f5a6bfe337f5cf"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_cannedmeat.ogg",
+      "duration": 0.761437,
+      "rms": 0.030176,
+      "peak": 0.469532,
+      "sha256": "4dcc73e0ff8110710e9f4284e98e27296044ac503814920228fd650c0e32095a"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_can_pickup.ogg",
+      "duration": 0.524583,
+      "rms": 0.033245,
+      "peak": 0.470764,
+      "sha256": "c1db957c59ee6a236adc134650f1bdd6961e0893fb936b8261ee66d9cb3518ae"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_snack2.ogg",
+      "duration": 0.733833,
+      "rms": 0.016552,
+      "peak": 0.459998,
+      "sha256": "58b0f71029456d4c5efe18a36394ce216a7ca34991b840aa4a07ee041714dbed"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_snack_pickup.ogg",
+      "duration": 0.450188,
+      "rms": 0.029402,
+      "peak": 0.474068,
+      "sha256": "212eafbf22ab0643adcafaadc0d9555055dbbefa8ee87cef696759ca6ac14574"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/cigarette_pack_contact.ogg",
+      "duration": 0.32,
+      "rms": 0.031695,
+      "peak": 0.460199,
+      "sha256": "4cdc87315c56a9b32a56f909e3a1426fb9d810ca835ad44c3206b6641f1d89d5"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/lighter_body_contact.ogg",
+      "duration": 0.23,
+      "rms": 0.041845,
+      "peak": 0.475199,
+      "sha256": "271b875de0fc8a8787ef1f8cbd0a285620a29941dc618aeddbda8a4208015e85"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/tape_roll_contact.ogg",
+      "duration": 0.26,
+      "rms": 0.037341,
+      "peak": 0.488066,
+      "sha256": "5c44c5d38dc823f7d4f295dc36ac9da1557f8765927486d946ab8002994eb2f5"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/sewing_pouch_contact.ogg",
+      "duration": 0.3,
+      "rms": 0.04525,
+      "peak": 0.285289,
+      "sha256": "2a4ee40c1ae6aa98b0db646f6ef3df64af8f6f68157eba1d9732e92ef8dfeee2"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/bits_case_contact_1.ogg",
+      "duration": 0.26,
+      "rms": 0.040429,
+      "peak": 0.499094,
+      "sha256": "460ce597491f202e299cb40e400e90bcd50fb778c06014dc0c49b038e43a350b"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/bits_case_contact_2.ogg",
+      "duration": 0.28,
+      "rms": 0.038582,
+      "peak": 0.500172,
+      "sha256": "7df2c4aeeb06b814c0b4c4a89e6ed09a5a4f50e05c8c0b042c2daa63a707e931"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/modification_case_contact.ogg",
+      "duration": 0.3,
+      "rms": 0.037078,
+      "peak": 0.499094,
+      "sha256": "23824121600f92c9db92d0cdc63524035a808bf73e6f4906f2e204d7bb5d2954"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_largebattery_1.ogg",
+      "duration": 0.650167,
+      "rms": 0.043732,
+      "peak": 0.492565,
+      "sha256": "75e91c1cc95c01c3f5181dc0374c2f62612083f426d47ecaa2f10fae21c4d87c"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_largebattery_2.ogg",
+      "duration": 0.650167,
+      "rms": 0.025412,
+      "peak": 0.463473,
+      "sha256": "0501bc522d648cea4d89f1541d9a51f1090f6c1a926860914f9c4fbd6d21a0bb"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_radio.ogg",
+      "duration": 0.537292,
+      "rms": 0.040993,
+      "peak": 0.511886,
+      "sha256": "94497c26129b12f6ef2fe504e90b6b62230da276bff9dc178d8938bb32ee1868"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_usb.ogg",
+      "duration": 0.406375,
+      "rms": 0.02027,
+      "peak": 0.471914,
+      "sha256": "b4910d228330b865b2a76d7cea455e4d3a129c26bf2ef2750c3262284ddbf98e"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_laptop.ogg",
+      "duration": 0.367146,
+      "rms": 0.027775,
+      "peak": 0.461916,
+      "sha256": "e5d3f88c07dd7cf709702f71457e6e46c12284e900376e1db12e31316a2896e4"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_device.ogg",
+      "duration": 0.223979,
+      "rms": 0.043077,
+      "peak": 0.369884,
+      "sha256": "838894253b190f2f11d3addd6f6beea848fe3df763c307954bd2033dbf5af32e"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_miscelectronics_1.ogg",
+      "duration": 0.571708,
+      "rms": 0.043531,
+      "peak": 0.330592,
+      "sha256": "d16a5cad299978b17d0d9c60cd9b49ee7b60fba02ed758d59fa41928d6117df5"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_miscelectronics_2.ogg",
+      "duration": 0.75325,
+      "rms": 0.043138,
+      "peak": 0.458826,
+      "sha256": "76cb4650cb3a921144e1999b4d753418b93a2d3250fcd7def6507a0ffff2f3ff"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/binocular_body_contact.ogg",
+      "duration": 0.4,
+      "rms": 0.033874,
+      "peak": 0.486635,
+      "sha256": "3638b42d594db3e174066944febbaa80df7d07c9cb18571d5490ce2b5225be42"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_nightvision.ogg",
+      "duration": 1.139958,
+      "rms": 0.014136,
+      "peak": 0.486546,
+      "sha256": "05d7a06909b4e8b19e57cad66c1c87ec462d6e7eb0754f53b4aca487677a16d3"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_filter.ogg",
+      "duration": 0.592396,
+      "rms": 0.04357,
+      "peak": 0.470219,
+      "sha256": "8c6d49c717156b27a2e0a4ba504f7716fcddb0265afb63927a3c4a6df9cdf219"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_filtercan.ogg",
+      "duration": 0.81625,
+      "rms": 0.045128,
+      "peak": 0.470794,
+      "sha256": "a0b9328a3f5f0d32bff7e15a69a422cecee7737f5456607fe6b547bde4c390ed"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/oil_tin_contact.ogg",
+      "duration": 0.28,
+      "rms": 0.044785,
+      "peak": 0.319208,
+      "sha256": "ee6d89536b16c6a651fdcbeb3d80e4125181bbd47b155078330316015ba44f51"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_key_pickup.ogg",
+      "duration": 0.479271,
+      "rms": 0.018691,
+      "peak": 0.473137,
+      "sha256": "50de779aefde61bcd3fac7cc3f37ca5c96063094bcc668f53ca583a7ac734cf7"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/chain_contact.ogg",
+      "duration": 0.24,
+      "rms": 0.02295,
+      "peak": 0.417821,
+      "sha256": "3fdf94bce91ac82c2380395018817b6f937114ce7b6445ab3fe1bf8f300f744f"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/document_contact.ogg",
+      "duration": 0.34,
+      "rms": 0.043539,
+      "peak": 0.316857,
+      "sha256": "45a463b1244ec93cc2f8350cea2d19f7ea981a9623a0a4fe68a249488b812fa8"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/artefact_case_contact.ogg",
+      "duration": 0.35,
+      "rms": 0.043085,
+      "peak": 0.497242,
+      "sha256": "01aaebac5875380d818b07bc907db7b1448f25ac90e1a93593b6fc6757378224"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_artefact_1.ogg",
+      "duration": 1.695479,
+      "rms": 0.042646,
+      "peak": 0.50061,
+      "sha256": "4705e9934c4db30f64d10d2688d0d6dbabc6748fe0c79055679d9365a5c5143d"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_artefact_2.ogg",
+      "duration": 1.842854,
+      "rms": 0.042712,
+      "peak": 0.514796,
+      "sha256": "eb2076cf4c582109205ab0742586a68e16f769a9a3fcc7e254033c2709d8d058"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_artefact_3.ogg",
+      "duration": 1.85975,
+      "rms": 0.03194,
+      "peak": 0.50797,
+      "sha256": "df81bbae1c23ef242889ba7bda2ba0aff1dc6ae473a2e67c317aa426fed682b3"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_artefact_4.ogg",
+      "duration": 1.875,
+      "rms": 0.045011,
+      "peak": 0.377119,
+      "sha256": "e54a225f8ddbd533d50544d6c39d0b6d4ceeb94d9fa8912d527b612162fea2e4"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_artefact_5.ogg",
+      "duration": 1.875,
+      "rms": 0.030407,
+      "peak": 0.504326,
+      "sha256": "57ab6ced8744d887b7a1a94cf2872cefb7aa44dcdb6b74bea5b5476d19bec360"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_armor_pickup.ogg",
+      "duration": 1.0,
+      "rms": 0.044961,
+      "peak": 0.337963,
+      "sha256": "c379c5830145c32aa787f015cddbf31c6ebcb75e664c5ff1b530fffd415d3989"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_lightarmor.ogg",
+      "duration": 0.683333,
+      "rms": 0.025618,
+      "peak": 0.477395,
+      "sha256": "9cda9d29b1a34c3cf5a8e4038f96f7e970e30f9b44c679f102505c0dd2c11bd0"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_mediumarmor.ogg",
+      "duration": 1.088771,
+      "rms": 0.043852,
+      "peak": 0.446256,
+      "sha256": "0c2d8fff5197eb523d1835244b0e4cfb5b31f333bd66b379420043ecde05ecbe"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_helmet_pickup.ogg",
+      "duration": 1.185021,
+      "rms": 0.036785,
+      "peak": 0.51277,
+      "sha256": "cffdedcda1cbf71e39365da72007444d6456202ee3ac31ddda9593452433f690"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_pistol_pickup.ogg",
+      "duration": 0.376479,
+      "rms": 0.024186,
+      "peak": 0.499213,
+      "sha256": "ca86d96af00e3a1b96ae4724d717085b6e0c8c479b977c103caeb4d51662d803"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_rifle_pickup.ogg",
+      "duration": 0.454937,
+      "rms": 0.037961,
+      "peak": 0.478479,
+      "sha256": "86126753d692ae4864633598ada1d04671bb37cbdc9aa5c0add249b1e80930b7"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_ar_pickup.ogg",
+      "duration": 0.726042,
+      "rms": 0.018838,
+      "peak": 0.417451,
+      "sha256": "19c9edfdf8dca843d8a78db7d1267aa4f9d6172433261f2b4e61e29a1a1084d6"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_pump_pickup.ogg",
+      "duration": 0.687958,
+      "rms": 0.032754,
+      "peak": 0.506587,
+      "sha256": "dac487ad97e369739e8b98c2c301847d27f0ae3e2216eebab2d96c2aa590e771"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_dmr_pickup.ogg",
+      "duration": 0.847792,
+      "rms": 0.025947,
+      "peak": 0.50466,
+      "sha256": "626d222157da4cc56145498a813d080f517367de8dc3eff0c9fb905e2d8eec31"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_ammo_1.ogg",
+      "duration": 0.652771,
+      "rms": 0.044545,
+      "peak": 0.366168,
+      "sha256": "9cf1260fe7a3f2ed9a44a7af2bb5878bfa22b5a802c0b1500dc8e8bd65e6658f"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_ammo_2.ogg",
+      "duration": 0.644646,
+      "rms": 0.034458,
+      "peak": 0.454047,
+      "sha256": "d6d554616876da3a65eeaa59644c154a7aac6203ab1defd2ac811d18b578d4be"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_ammo_3.ogg",
+      "duration": 0.584521,
+      "rms": 0.044955,
+      "peak": 0.399116,
+      "sha256": "053fe908f18ee2a985f52ae60f7df2a93b3b1ec2361fb2c218a0a0e95efa8889"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/efp_attachment_pickup.ogg",
+      "duration": 0.308917,
+      "rms": 0.036114,
+      "peak": 0.475199,
+      "sha256": "66ebb657c2e51272116b6d7f49efae603e01daf539f887b26cfe19d0972e77d6"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_attchmetal.ogg",
+      "duration": 0.511958,
+      "rms": 0.041079,
+      "peak": 0.469901,
+      "sha256": "ba0a114453591bb722ccfc03e9775617d5338afbc5ad113052f549c1743c547f"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_magazine_1.ogg",
+      "duration": 0.530396,
+      "rms": 0.019938,
+      "peak": 0.480621,
+      "sha256": "9c00b62737d2d3c53cb7968520b9f63863fb373351e4bae93995a85f8fbaf27d"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/inv_items_magazine_2.ogg",
+      "duration": 0.548708,
+      "rms": 0.016201,
+      "peak": 0.486266,
+      "sha256": "645ab93dc7448c2cf37058581aac59a33656028700623f9a1cbeb3a954810786"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/spark_plug_contact.ogg",
+      "duration": 0.27,
+      "rms": 0.02132,
+      "peak": 0.489955,
+      "sha256": "b3f477dbf22d618bd1cb9d169c4aa583fdcb75b90a7c32565c4507c262e05e54"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/fuel_packet_contact.ogg",
+      "duration": 0.277854,
+      "rms": 0.027029,
+      "peak": 0.460634,
+      "sha256": "afe51bba1acc843921332afe5a6b8e954d6b09edc2b3a7828c21006f7de2ea5b"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/tablet_sachet_contact.ogg",
+      "duration": 0.23,
+      "rms": 0.022472,
+      "peak": 0.474068,
+      "sha256": "9d0d5b584b566bfa5f9a534f02d04f5442575373d8da800718e7fa79e13fd693"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/covered_canteen_contact.ogg",
+      "duration": 0.34,
+      "rms": 0.04587,
+      "peak": 0.313398,
+      "sha256": "400fb8f0496e42eb2b95e4511a3df89e155fee0880735a12f79d4df5102001f4"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/compass_contact.ogg",
+      "duration": 0.2,
+      "rms": 0.043319,
+      "peak": 0.471222,
+      "sha256": "0b3db174277314297464fb7756d3f93af127c032e56647f73bc681a6ee8a36cc"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/optical_module_contact.ogg",
+      "duration": 0.28,
+      "rms": 0.031029,
+      "peak": 0.455166,
+      "sha256": "5304a22a70b195969dc610c79578d10ffccd81ff23021277a20bdb7042a8699a"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/dog_tag_contact.ogg",
+      "duration": 0.18,
+      "rms": 0.043209,
+      "peak": 0.430315,
+      "sha256": "1269abdf9fa6820e15b77a8f9737269edcc86ac2cffe797a5f325cf3ab5bd252"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/ring_box_contact.ogg",
+      "duration": 0.28,
+      "rms": 0.044806,
+      "peak": 0.314955,
+      "sha256": "0458a421035f5c5933a72e0dacaa2379b904a333b89e00339f48165f6fe30865"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/cigarette_case_contact.ogg",
+      "duration": 0.25,
+      "rms": 0.044555,
+      "peak": 0.340248,
+      "sha256": "940ba2db98b37f20350dc1195f3aaf9c50b8ed1af51f6611c332df8703cf8966"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/pass_card_contact.ogg",
+      "duration": 0.24,
+      "rms": 0.021089,
+      "peak": 0.469623,
+      "sha256": "3ea1966796cfadff9682251f420089c23f73f25b68d315e881d21d94cc194b0c"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/bound_book_contact.ogg",
+      "duration": 0.32,
+      "rms": 0.044308,
+      "peak": 0.309526,
+      "sha256": "fc5b45836b1bdb86c61bb5cf00b8c0ca0313f01f2f769d5fbd8d251f4e67b442"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/recorder_body_contact.ogg",
+      "duration": 0.32,
+      "rms": 0.035351,
+      "peak": 0.499094,
+      "sha256": "1ef4df84a01da3b6bc61c7f914a0392fa29cb3d84b3b244ccc43598f7efef873"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/dosimeter_body_contact.ogg",
+      "duration": 0.28,
+      "rms": 0.037369,
+      "peak": 0.488066,
+      "sha256": "be90b798ea87c8c43b0fb74d2376de0ae8eac536e8f32b96273feda3158f0966"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/watch_strap_contact.ogg",
+      "duration": 0.25,
+      "rms": 0.044421,
+      "peak": 0.288463,
+      "sha256": "ba0ba3d6287e20b6a35ba5deb545c2cdb340797c17b1c30e9bd2f00c05e612d4"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/cassette_shell_contact.ogg",
+      "duration": 0.22,
+      "rms": 0.038141,
+      "peak": 0.488066,
+      "sha256": "6a8795a76941ec5c34cda337fc764054a8c3c94873ce75148e9b0d2301f89fb7"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/sealed_can_contact.ogg",
+      "duration": 0.3,
+      "rms": 0.045076,
+      "peak": 0.333707,
+      "sha256": "55ba884f1eb309f7e3a4c9f059810198e3a3f44804777a1ddd88959d8c7be926"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/items/pickup/wire_coil_contact.ogg",
+      "duration": 0.17,
+      "rms": 0.043386,
+      "peak": 0.424049,
+      "sha256": "e858d236c41049283bbefe6e8aab124c7d99958d04ce2faaee822e61831b1b64"
+    }
+  ],
+  "events": {
+    "item_pickup_medkit": {
+      "sounds": [
+        "examplemod:items/pickup/medkit_case_contact"
+      ]
+    },
+    "item_pickup_tablets": {
+      "sounds": [
+        "examplemod:items/pickup/tablet_blister_contact"
+      ]
+    },
+    "item_pickup_stim": {
+      "sounds": [
+        "examplemod:items/pickup/injector_body_contact"
+      ]
+    },
+    "item_pickup_syringe": {
+      "sounds": [
+        "examplemod:items/pickup/empty_syringe_contact"
+      ]
+    },
+    "item_pickup_energy_drink": {
+      "sounds": [
+        "examplemod:items/pickup/energy_can_contact"
+      ]
+    },
+    "item_pickup_water_bottle": {
+      "sounds": [
+        "examplemod:items/pickup/water_glass_contact"
+      ]
+    },
+    "item_pickup_glass_bottle": {
+      "sounds": [
+        "examplemod:items/pickup/glass_bottle_contact"
+      ]
+    },
+    "item_pickup_bread": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_bread"
+      ]
+    },
+    "item_pickup_canned_food": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_cannedmeat",
+        "examplemod:items/pickup/efp_can_pickup"
+      ]
+    },
+    "item_pickup_snack": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_snack2",
+        "examplemod:items/pickup/efp_snack_pickup"
+      ]
+    },
+    "item_pickup_cigarettes": {
+      "sounds": [
+        "examplemod:items/pickup/cigarette_pack_contact"
+      ]
+    },
+    "item_pickup_lighter": {
+      "sounds": [
+        "examplemod:items/pickup/lighter_body_contact"
+      ]
+    },
+    "item_pickup_tape": {
+      "sounds": [
+        "examplemod:items/pickup/tape_roll_contact"
+      ]
+    },
+    "item_pickup_sewing": {
+      "sounds": [
+        "examplemod:items/pickup/sewing_pouch_contact"
+      ]
+    },
+    "item_pickup_toolkit": {
+      "sounds": [
+        "examplemod:items/pickup/bits_case_contact_1",
+        "examplemod:items/pickup/bits_case_contact_2"
+      ]
+    },
+    "item_pickup_repairkit": {
+      "sounds": [
+        "examplemod:items/pickup/modification_case_contact"
+      ]
+    },
+    "item_pickup_battery": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_largebattery_1",
+        "examplemod:items/pickup/inv_items_largebattery_2"
+      ]
+    },
+    "item_pickup_radio": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_radio"
+      ]
+    },
+    "item_pickup_usb": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_usb"
+      ]
+    },
+    "item_pickup_laptop": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_laptop"
+      ]
+    },
+    "item_pickup_electronics": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_device",
+        "examplemod:items/pickup/inv_items_miscelectronics_1",
+        "examplemod:items/pickup/inv_items_miscelectronics_2"
+      ]
+    },
+    "item_pickup_optics": {
+      "sounds": [
+        "examplemod:items/pickup/binocular_body_contact"
+      ]
+    },
+    "item_pickup_nightvision": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_nightvision"
+      ]
+    },
+    "item_pickup_filter": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_filter",
+        "examplemod:items/pickup/inv_items_filtercan"
+      ]
+    },
+    "item_pickup_gun_oil": {
+      "sounds": [
+        "examplemod:items/pickup/oil_tin_contact"
+      ]
+    },
+    "item_pickup_keys": {
+      "sounds": [
+        "examplemod:items/pickup/efp_key_pickup"
+      ]
+    },
+    "item_pickup_jewelry": {
+      "sounds": [
+        "examplemod:items/pickup/chain_contact"
+      ]
+    },
+    "item_pickup_documents": {
+      "sounds": [
+        "examplemod:items/pickup/document_contact"
+      ]
+    },
+    "item_pickup_container": {
+      "sounds": [
+        "examplemod:items/pickup/artefact_case_contact"
+      ]
+    },
+    "item_pickup_artefact": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_artefact_1",
+        "examplemod:items/pickup/inv_items_artefact_2",
+        "examplemod:items/pickup/inv_items_artefact_3",
+        "examplemod:items/pickup/inv_items_artefact_4",
+        "examplemod:items/pickup/inv_items_artefact_5"
+      ]
+    },
+    "item_pickup_armor": {
+      "sounds": [
+        "examplemod:items/pickup/efp_armor_pickup",
+        "examplemod:items/pickup/inv_items_lightarmor",
+        "examplemod:items/pickup/inv_items_mediumarmor"
+      ]
+    },
+    "item_pickup_helmet": {
+      "sounds": [
+        "examplemod:items/pickup/efp_helmet_pickup"
+      ]
+    },
+    "item_pickup_weapon_pistol": {
+      "sounds": [
+        "examplemod:items/pickup/efp_pistol_pickup"
+      ]
+    },
+    "item_pickup_weapon_rifle": {
+      "sounds": [
+        "examplemod:items/pickup/efp_rifle_pickup",
+        "examplemod:items/pickup/efp_ar_pickup"
+      ]
+    },
+    "item_pickup_weapon_shotgun": {
+      "sounds": [
+        "examplemod:items/pickup/efp_pump_pickup"
+      ]
+    },
+    "item_pickup_weapon_dmr": {
+      "sounds": [
+        "examplemod:items/pickup/efp_dmr_pickup"
+      ]
+    },
+    "item_pickup_ammo": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_ammo_1",
+        "examplemod:items/pickup/inv_items_ammo_2",
+        "examplemod:items/pickup/inv_items_ammo_3"
+      ]
+    },
+    "item_pickup_attachment": {
+      "sounds": [
+        "examplemod:items/pickup/efp_attachment_pickup",
+        "examplemod:items/pickup/inv_items_attchmetal"
+      ]
+    },
+    "item_pickup_magazine": {
+      "sounds": [
+        "examplemod:items/pickup/inv_items_magazine_1",
+        "examplemod:items/pickup/inv_items_magazine_2"
+      ]
+    },
+    "item_pickup_parts": {
+      "sounds": [
+        "examplemod:items/pickup/spark_plug_contact"
+      ]
+    },
+    "item_pickup_small_pack": {
+      "sounds": [
+        "examplemod:items/pickup/fuel_packet_contact"
+      ]
+    },
+    "item_pickup_tablet_sachet": {
+      "sounds": [
+        "examplemod:items/pickup/tablet_sachet_contact"
+      ]
+    },
+    "item_pickup_canteen": {
+      "sounds": [
+        "examplemod:items/pickup/covered_canteen_contact"
+      ]
+    },
+    "item_pickup_compass": {
+      "sounds": [
+        "examplemod:items/pickup/compass_contact"
+      ]
+    },
+    "item_pickup_optical_module": {
+      "sounds": [
+        "examplemod:items/pickup/optical_module_contact"
+      ]
+    },
+    "item_pickup_dog_tag": {
+      "sounds": [
+        "examplemod:items/pickup/dog_tag_contact"
+      ]
+    },
+    "item_pickup_ring_box": {
+      "sounds": [
+        "examplemod:items/pickup/ring_box_contact"
+      ]
+    },
+    "item_pickup_metal_case": {
+      "sounds": [
+        "examplemod:items/pickup/cigarette_case_contact"
+      ]
+    },
+    "item_pickup_card_pass": {
+      "sounds": [
+        "examplemod:items/pickup/pass_card_contact"
+      ]
+    },
+    "item_pickup_leather_book": {
+      "sounds": [
+        "examplemod:items/pickup/bound_book_contact"
+      ]
+    },
+    "item_pickup_flight_recorder": {
+      "sounds": [
+        "examplemod:items/pickup/recorder_body_contact"
+      ]
+    },
+    "item_pickup_dosimeter": {
+      "sounds": [
+        "examplemod:items/pickup/dosimeter_body_contact"
+      ]
+    },
+    "item_pickup_watch": {
+      "sounds": [
+        "examplemod:items/pickup/watch_strap_contact"
+      ]
+    },
+    "item_pickup_cassette": {
+      "sounds": [
+        "examplemod:items/pickup/cassette_shell_contact"
+      ]
+    },
+    "item_pickup_sealed_can": {
+      "sounds": [
+        "examplemod:items/pickup/sealed_can_contact"
+      ]
+    },
+    "item_pickup_wire": {
+      "sounds": [
+        "examplemod:items/pickup/wire_coil_contact"
+      ]
+    }
+  },
+  "edits": {
+    "medkit_case_contact": [
+      {
+        "asset": "medkit_case_contact",
+        "name": "inv_items_containerp",
+        "contact": 0.28
+      }
+    ],
+    "tablet_blister_contact": [
+      {
+        "asset": "tablet_blister_contact",
+        "name": "efp_snack_pickup",
+        "contact": 0.28
+      }
+    ],
+    "injector_body_contact": [
+      {
+        "asset": "injector_body_contact",
+        "name": "efp_stim_pickup",
+        "contact": 0.3
+      }
+    ],
+    "empty_syringe_contact": [
+      {
+        "asset": "empty_syringe_contact",
+        "name": "inv_items_syringe",
+        "contact": 0.26
+      }
+    ],
+    "energy_can_contact": [
+      {
+        "asset": "energy_can_contact",
+        "name": "inv_items_soda",
+        "contact": 0.28
+      }
+    ],
+    "water_glass_contact": [
+      {
+        "asset": "water_glass_contact",
+        "name": "efp_glassbottle_pickup",
+        "contact": 0.32
+      }
+    ],
+    "glass_bottle_contact": [
+      {
+        "asset": "glass_bottle_contact",
+        "name": "efp_glassbottle_pickup",
+        "contact": 0.32
+      }
+    ],
+    "inv_items_bread": [
+      {
+        "name": "inv_items_bread"
+      }
+    ],
+    "inv_items_cannedmeat": [
+      {
+        "name": "inv_items_cannedmeat"
+      }
+    ],
+    "efp_can_pickup": [
+      {
+        "name": "efp_can_pickup"
+      }
+    ],
+    "inv_items_snack2": [
+      {
+        "name": "inv_items_snack2"
+      }
+    ],
+    "efp_snack_pickup": [
+      {
+        "name": "efp_snack_pickup"
+      }
+    ],
+    "cigarette_pack_contact": [
+      {
+        "asset": "cigarette_pack_contact",
+        "name": "inv_items_cigarette",
+        "contact": 0.32
+      }
+    ],
+    "lighter_body_contact": [
+      {
+        "asset": "lighter_body_contact",
+        "name": "efp_attachment_pickup",
+        "contact": 0.23
+      }
+    ],
+    "tape_roll_contact": [
+      {
+        "asset": "tape_roll_contact",
+        "name": "inv_items_miscplastic",
+        "contact": 0.26
+      }
+    ],
+    "sewing_pouch_contact": [
+      {
+        "name": "inv_items_heavybag_2",
+        "contact": 0.3,
+        "gain": 0.85
+      },
+      {
+        "name": "inv_items_sewing_1",
+        "contact": 0.18,
+        "at": 0.08,
+        "gain": 0.18
+      }
+    ],
+    "bits_case_contact_1": [
+      {
+        "name": "inv_items_containerp",
+        "contact": 0.26,
+        "gain": 0.8
+      },
+      {
+        "name": "efp_attachment_pickup",
+        "contact": 0.18,
+        "at": 0.08,
+        "gain": 0.22
+      }
+    ],
+    "bits_case_contact_2": [
+      {
+        "name": "inv_items_miscplastic",
+        "contact": 0.28,
+        "gain": 0.8
+      },
+      {
+        "name": "inv_items_metaltools",
+        "start": 0.12,
+        "duration": 0.2,
+        "at": 0.07,
+        "gain": 0.16
+      }
+    ],
+    "modification_case_contact": [
+      {
+        "name": "inv_items_containerp",
+        "contact": 0.3,
+        "gain": 0.85
+      },
+      {
+        "name": "inv_items_containerm",
+        "contact": 0.18,
+        "at": 0.07,
+        "gain": 0.16
+      }
+    ],
+    "inv_items_largebattery_1": [
+      {
+        "name": "inv_items_largebattery_1"
+      }
+    ],
+    "inv_items_largebattery_2": [
+      {
+        "name": "inv_items_largebattery_2"
+      }
+    ],
+    "inv_items_radio": [
+      {
+        "name": "inv_items_radio"
+      }
+    ],
+    "inv_items_usb": [
+      {
+        "name": "inv_items_usb"
+      }
+    ],
+    "inv_items_laptop": [
+      {
+        "name": "inv_items_laptop"
+      }
+    ],
+    "inv_items_device": [
+      {
+        "name": "inv_items_device"
+      }
+    ],
+    "inv_items_miscelectronics_1": [
+      {
+        "name": "inv_items_miscelectronics_1"
+      }
+    ],
+    "inv_items_miscelectronics_2": [
+      {
+        "name": "inv_items_miscelectronics_2"
+      }
+    ],
+    "binocular_body_contact": [
+      {
+        "asset": "binocular_body_contact",
+        "name": "inv_items_binos",
+        "contact": 0.4
+      }
+    ],
+    "inv_items_nightvision": [
+      {
+        "name": "inv_items_nightvision"
+      }
+    ],
+    "inv_items_filter": [
+      {
+        "name": "inv_items_filter"
+      }
+    ],
+    "inv_items_filtercan": [
+      {
+        "name": "inv_items_filtercan"
+      }
+    ],
+    "oil_tin_contact": [
+      {
+        "asset": "oil_tin_contact",
+        "name": "inv_items_metalcan",
+        "contact": 0.28
+      }
+    ],
+    "efp_key_pickup": [
+      {
+        "name": "efp_key_pickup"
+      }
+    ],
+    "chain_contact": [
+      {
+        "asset": "chain_contact",
+        "name": "efp_key_pickup",
+        "start": 0.03,
+        "duration": 0.24
+      }
+    ],
+    "document_contact": [
+      {
+        "asset": "document_contact",
+        "name": "inv_items_book_1",
+        "contact": 0.34
+      }
+    ],
+    "artefact_case_contact": [
+      {
+        "asset": "artefact_case_contact",
+        "name": "inv_items_leadcont_1",
+        "contact": 0.35
+      }
+    ],
+    "inv_items_artefact_1": [
+      {
+        "name": "inv_items_artefact_1"
+      }
+    ],
+    "inv_items_artefact_2": [
+      {
+        "name": "inv_items_artefact_2"
+      }
+    ],
+    "inv_items_artefact_3": [
+      {
+        "name": "inv_items_artefact_3"
+      }
+    ],
+    "inv_items_artefact_4": [
+      {
+        "name": "inv_items_artefact_4"
+      }
+    ],
+    "inv_items_artefact_5": [
+      {
+        "name": "inv_items_artefact_5"
+      }
+    ],
+    "efp_armor_pickup": [
+      {
+        "name": "efp_armor_pickup"
+      }
+    ],
+    "inv_items_lightarmor": [
+      {
+        "name": "inv_items_lightarmor"
+      }
+    ],
+    "inv_items_mediumarmor": [
+      {
+        "name": "inv_items_mediumarmor"
+      }
+    ],
+    "efp_helmet_pickup": [
+      {
+        "name": "efp_helmet_pickup"
+      }
+    ],
+    "efp_pistol_pickup": [
+      {
+        "name": "efp_pistol_pickup"
+      }
+    ],
+    "efp_rifle_pickup": [
+      {
+        "name": "efp_rifle_pickup"
+      }
+    ],
+    "efp_ar_pickup": [
+      {
+        "name": "efp_ar_pickup"
+      }
+    ],
+    "efp_pump_pickup": [
+      {
+        "name": "efp_pump_pickup"
+      }
+    ],
+    "efp_dmr_pickup": [
+      {
+        "name": "efp_dmr_pickup"
+      }
+    ],
+    "inv_items_ammo_1": [
+      {
+        "name": "inv_items_ammo_1"
+      }
+    ],
+    "inv_items_ammo_2": [
+      {
+        "name": "inv_items_ammo_2"
+      }
+    ],
+    "inv_items_ammo_3": [
+      {
+        "name": "inv_items_ammo_3"
+      }
+    ],
+    "efp_attachment_pickup": [
+      {
+        "name": "efp_attachment_pickup"
+      }
+    ],
+    "inv_items_attchmetal": [
+      {
+        "name": "inv_items_attchmetal"
+      }
+    ],
+    "inv_items_magazine_1": [
+      {
+        "name": "inv_items_magazine_1"
+      }
+    ],
+    "inv_items_magazine_2": [
+      {
+        "name": "inv_items_magazine_2"
+      }
+    ],
+    "spark_plug_contact": [
+      {
+        "asset": "spark_plug_contact",
+        "name": "inv_items_parts_1",
+        "contact": 0.27
+      }
+    ],
+    "fuel_packet_contact": [
+      {
+        "asset": "fuel_packet_contact",
+        "name": "inv_items_matchbox",
+        "contact": 0.28
+      }
+    ],
+    "tablet_sachet_contact": [
+      {
+        "asset": "tablet_sachet_contact",
+        "name": "efp_snack_pickup",
+        "contact": 0.23
+      }
+    ],
+    "covered_canteen_contact": [
+      {
+        "asset": "covered_canteen_contact",
+        "name": "inv_items_heavybag_2",
+        "contact": 0.34
+      }
+    ],
+    "compass_contact": [
+      {
+        "asset": "compass_contact",
+        "name": "efp_attachment_pickup",
+        "contact": 0.2
+      }
+    ],
+    "optical_module_contact": [
+      {
+        "asset": "optical_module_contact",
+        "name": "inv_items_miscscope",
+        "contact": 0.28
+      }
+    ],
+    "dog_tag_contact": [
+      {
+        "asset": "dog_tag_contact",
+        "name": "efp_attachment_pickup",
+        "contact": 0.18
+      }
+    ],
+    "ring_box_contact": [
+      {
+        "asset": "ring_box_contact",
+        "name": "inv_items_miscleather_1",
+        "contact": 0.28
+      }
+    ],
+    "cigarette_case_contact": [
+      {
+        "asset": "cigarette_case_contact",
+        "name": "inv_items_containerm",
+        "contact": 0.25
+      }
+    ],
+    "pass_card_contact": [
+      {
+        "asset": "pass_card_contact",
+        "name": "inv_items_cards",
+        "contact": 0.24
+      }
+    ],
+    "bound_book_contact": [
+      {
+        "asset": "bound_book_contact",
+        "name": "inv_items_miscleather_1",
+        "contact": 0.32
+      }
+    ],
+    "recorder_body_contact": [
+      {
+        "asset": "recorder_body_contact",
+        "name": "inv_items_containerp",
+        "contact": 0.32
+      }
+    ],
+    "dosimeter_body_contact": [
+      {
+        "asset": "dosimeter_body_contact",
+        "name": "inv_items_miscplastic",
+        "contact": 0.28
+      }
+    ],
+    "watch_strap_contact": [
+      {
+        "name": "inv_items_miscleather_1",
+        "contact": 0.25,
+        "gain": 0.8
+      },
+      {
+        "name": "efp_attachment_pickup",
+        "contact": 0.14,
+        "at": 0.07,
+        "gain": 0.15
+      }
+    ],
+    "cassette_shell_contact": [
+      {
+        "asset": "cassette_shell_contact",
+        "name": "inv_items_miscplastic",
+        "contact": 0.22
+      }
+    ],
+    "sealed_can_contact": [
+      {
+        "asset": "sealed_can_contact",
+        "name": "inv_items_metalcan",
+        "contact": 0.3
+      }
+    ],
+    "wire_coil_contact": [
+      {
+        "asset": "wire_coil_contact",
+        "name": "efp_attachment_pickup",
+        "contact": 0.17
+      }
+    ]
+  },
+  "visualEvidence": {
+    "examplemod:item/medkit_ai_icon": {
+      "file": "mods/07-project-y-medical/src/main/resources/assets/examplemod/textures/item/medkit_ai_icon.png",
+      "sha256": "35c885bc5b74c4f97c31a4322aa849b878a9547d4856986d618c9b1bba53e482"
+    },
+    "examplemod:item/army_medkit_ai_icon": {
+      "file": "mods/07-project-y-medical/src/main/resources/assets/examplemod/textures/item/army_medkit_ai_icon.png",
+      "sha256": "50d11fa21a309a9ab3bdfd469bf41095f1ea6419eed45f512a2f6da2a80e504c"
+    },
+    "examplemod:item/sci_medkit_ai_icon": {
+      "file": "mods/07-project-y-medical/src/main/resources/assets/examplemod/textures/item/sci_medkit_ai_icon.png",
+      "sha256": "061020467da461dcb3af383564a321f562b7d619593e8cda6ed75d862088fccf"
+    },
+    "examplemod:item/trade_loot/empty_syringe": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/empty_syringe.png",
+      "sha256": "5bf1f63be568242195bf30759079a9770640555337f42df1fb8b0ce0fe590acc"
+    },
+    "examplemod:item/trade_loot/cigarettes": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/cigarettes.png",
+      "sha256": "87f6d5466079db67a2e722b5bae066696ead787b7a14f8130494f1799f85c2ad"
+    },
+    "examplemod:item/trade_loot/lighter": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/lighter.png",
+      "sha256": "9831d3634c79087415731e620bee6180336cabeba7906cd1f32d9b750a6743e1"
+    },
+    "examplemod:item/trade_loot/electrical_tape": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/electrical_tape.png",
+      "sha256": "d0969c94fd4ac5559023ba63e49d71b8dfb6e35ff04028a9d6112e138c9ba09e"
+    },
+    "examplemod:item/trade_loot/sewing_kit": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/sewing_kit.png",
+      "sha256": "f21d8017241000058f94c3bdfe9f10ba1164a498b82e865462debe65b5199e49"
+    },
+    "examplemod:item/trade_loot/precision_screwdriver_set": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/precision_screwdriver_set.png",
+      "sha256": "69b0ae2e0872c32626fada17214077dd0b0a11abda223341793c8c3775580887"
+    },
+    "examplemod:item/modification_kit": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/modification_kit.png",
+      "sha256": "d23f7da3344177a608b0189d4cfbccce4aeec73ddbdc5b4ab631d9a250a68df4"
+    },
+    "examplemod:item/trade_loot/hard_drive": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/hard_drive.png",
+      "sha256": "b69ae77540a081e6418b42662987ac91bf4db771b752810608e69b5d851a8707"
+    },
+    "examplemod:item/trade_loot/field_binoculars": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/field_binoculars.png",
+      "sha256": "501cf044af47dbf2191011bd9c16127cb332c9c3e7ce1d55a5b0b4fcbc3721e3"
+    },
+    "examplemod:item/trade_loot/gun_oil": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/gun_oil.png",
+      "sha256": "85891a91b0902117415bd41a692bb3736b509c95b5d43330a43f78acbf1a4e7b"
+    },
+    "examplemod:item/trade_loot/tagged_keys": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/tagged_keys.png",
+      "sha256": "33375e82d6158dd2c41852b261f4887813e3031e0ea01a73a1fcd15685ba6134"
+    },
+    "examplemod:item/trade_loot/gold_chain": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/gold_chain.png",
+      "sha256": "af4d3f8bf20bbc7afa47304cbd8ae2055b79a846a51b4b8d226c51ebe946c39b"
+    },
+    "examplemod:item/trade_loot/technical_blueprints": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/technical_blueprints.png",
+      "sha256": "0367d0c916db2a2faff823a0b45bdc46438f46ea8b623fca19422d233ed158e0"
+    },
+    "examplemod:item/trade_loot/building_plan": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/building_plan.png",
+      "sha256": "0b67bb41c7dcfdeb47abd0edfa2cfc1d650a40b64cc8d5aa9637d882a3c0003d"
+    },
+    "examplemod:item/trade_loot/secret_file": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/secret_file.png",
+      "sha256": "4fa748a5af44adf53d6d199ec7c2cec4bb0bb282a21c7fec5417d72923af316f"
+    },
+    "examplemod:item/trade_loot/spark_plug": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/spark_plug.png",
+      "sha256": "d6e0b21de087cd458361caa45ed66e03a7c00f8c358e0f5f29614df91f3f890b"
+    },
+    "examplemod:item/trade_loot/solid_fuel": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/solid_fuel.png",
+      "sha256": "73cb04726303332a2f26030cfcd43897396ae8b5ee9c21a925967c50ade0ea39"
+    },
+    "examplemod:item/trade_loot/water_purification_tablets": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/water_purification_tablets.png",
+      "sha256": "3b554f8c26eeed8e857f3bca1c8495faf17a5e6fd607480dfbee8730118baf6a"
+    },
+    "examplemod:item/trade_loot/army_canteen": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/army_canteen.png",
+      "sha256": "9f8635c1113eb58e877470924c386cd50cb19994f8a7b0b94a6cdc2c3df02a00"
+    },
+    "examplemod:item/trade_loot/field_compass": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/field_compass.png",
+      "sha256": "586f300aba37ebab70fbda038cc0d2bb343c8cdc9971835d037f77f7bab9c3bc"
+    },
+    "examplemod:item/trade_loot/optical_lens_set": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/optical_lens_set.png",
+      "sha256": "9f1b80f2d67b1700500f102a2efeecffe0f5427f7d074ea540ff5faa1ce31053"
+    },
+    "examplemod:item/trade_loot/personal_dog_tag": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/personal_dog_tag.png",
+      "sha256": "b12565e128f63861c69b6a94ef669daf6bd3aede8683655eb894027780d9423d"
+    },
+    "examplemod:item/trade_loot/wedding_ring_box": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/wedding_ring_box.png",
+      "sha256": "7f54efe57d4eb945a0ae6286d7b813db915093d3b6aa9af6d4f4d8801eb7941e"
+    },
+    "examplemod:item/trade_loot/silver_cigarette_case": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/silver_cigarette_case.png",
+      "sha256": "e64ad5365fc840a495055dc5a129d80612b00e499437f81f6ed62c63651a2cd6"
+    },
+    "examplemod:item/trade_loot/facility_pass": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/facility_pass.png",
+      "sha256": "2a92adb6d61c4c2ffcac84cc6c6e5de2ce6f2088fa144d566cadc9e265ad9434"
+    },
+    "examplemod:item/trade_loot/object_y_folder": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/object_y_folder.png",
+      "sha256": "23d247d569d34f54c672d2a57873aca77686bbb4719eaf143ee776a4db8c1e07"
+    },
+    "examplemod:item/trade_loot/flight_recorder_module": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/flight_recorder_module.png",
+      "sha256": "d290a3748d7d443ea90c8a53c37376040e31dd7b9dde872e62e551aaba891c9b"
+    },
+    "examplemod:item/trade_loot/pocket_dosimeter": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/pocket_dosimeter.png",
+      "sha256": "c44001e6fc2ee1dafa64004fb5492f38e8a6fd2f214a708bf8f441e1b3fa7f01"
+    },
+    "examplemod:item/trade_loot/wristwatch": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/wristwatch.png",
+      "sha256": "dd6383d63354dc553c3e2f73883a777d2501a5b4efbb67b04246447d3f203969"
+    },
+    "examplemod:item/trade_loot/audio_cassette": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/audio_cassette.png",
+      "sha256": "1d22733b62337e19d7c5a7d651a2d9749468b2732e493fe1abb991c43edbc7b9"
+    },
+    "examplemod:item/trade_loot/sealed_research_container": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/sealed_research_container.png",
+      "sha256": "b0dd2f489216250bcf2cc271080f2742a09e6cdf06dc0b77466d35ceef43794e"
+    },
+    "examplemod:item/trade_loot/copper_wire": {
+      "file": "mods/05-project-y-content/src/main/resources/assets/examplemod/textures/item/trade_loot/copper_wire.png",
+      "sha256": "99063f8f1b3128b7117e21efc306effaa35a3fc0f0d038dea2b6e507e4e02afa"
+    }
+  },
+  "excludedPickupSources": [
+    "inv_items_furncooking",
+    "inv_items_misctools",
+    "inv_items_repairkit_1",
+    "inv_items_repairkit_2",
+    "inv_items_toolkit",
+    "inv_items_upgradekit"
+  ]
+}

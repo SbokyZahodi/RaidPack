@@ -50,16 +50,16 @@ public final class WeatherCommands {
         String raw = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "state");
         ZoneWeather forced = ZoneWeather.fromId(raw.toLowerCase(Locale.ROOT));
         if (!forced.id().equals(raw.toLowerCase(Locale.ROOT))) {
-            source.sendFailure(Component.literal("[Project Y] Неизвестное состояние погоды: " + raw));
+            source.sendFailure(Component.literal("[RaidPack] Неизвестное состояние погоды: " + raw));
             return 0;
         }
         String error = WeatherDirector.setState(source.getServer(), forced);
         if (!error.isEmpty()) {
-            source.sendFailure(Component.literal("[Project Y] " + error));
+            source.sendFailure(Component.literal("[RaidPack] " + error));
             return 0;
         }
         source.sendSuccess(() -> Component.literal(
-                "[Project Y] Погода переведена в " + forced.id() + ".").withStyle(ChatFormatting.AQUA), false);
+                "[RaidPack] Погода переведена в " + forced.id() + ".").withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
 }

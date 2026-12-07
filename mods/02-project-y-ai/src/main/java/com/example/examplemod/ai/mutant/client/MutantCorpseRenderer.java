@@ -18,6 +18,15 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
     private static final ResourceLocation FALLBACK_TEXTURE =
             new ResourceLocation("projecty_mutants", "textures/boar/boar.png");
     /**
+     * Corpses are static props, but the settled packet still re-transforms
+     * every vertex against the rotating camera each frame (software skinning
+     * under Oculus), so range gating removes most of the per-frame cost of a
+     * battlefield: beyond 64 m the body is skipped entirely, and in the
+     * shadow pass (low-resolution depth map) already beyond 48 m.
+     */
+    private static final double MAIN_FAR_SQR = 64 * 64;
+    private static final double SHADOW_FAR_SQR = MutantRenderer.LOD_FAR_SQR;
+    /**
      * Settled corpses keep one skinned snapshot instead of re-skinning every
      * visible frame: the server stops publishing once the ragdoll sleeps, so
      * the interpolated frame is bit-identical and skinning would redo the
@@ -39,12 +48,15 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
     }
     @Override public void render(MutantCorpseEntity entity, float yaw, float partial, PoseStack pose,
                                  MultiBufferSource buffers, int light) {
+        double distSqr = MutantRenderer.distSqr(entity);
+        if (distSqr > MAIN_FAR_SQR) return;
+        if (com.example.examplemod.compat.oculus.ShadowPassState.active() && distSqr > SHADOW_FAR_SQR) return;
         var frame = entity.interpolatedPose(partial);
         if (frame == null) return;
         MutantModel model = MutantModel.obtain(entity.getKind());
         float scale = entity.corpseScale();
         var origin = entity.renderOrigin(partial);
-        boolean details = MutantRenderer.distSqr(entity) <= MutantRenderer.LOD_MID_SQR;
+        boolean details = distSqr <= MutantRenderer.LOD_MID_SQR;
         pose.pushPose();
         pose.translate(origin.x, origin.y, origin.z);
         pose.scale(scale, scale, scale);

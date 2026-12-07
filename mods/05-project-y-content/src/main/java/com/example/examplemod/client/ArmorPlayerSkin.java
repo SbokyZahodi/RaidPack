@@ -3,7 +3,9 @@ package com.example.examplemod.client;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.armor.ArmorProfile;
 import com.example.examplemod.client.model.ArmorSkinHand;
+import com.example.examplemod.client.model.ArmorSleeveCuff;
 import com.example.examplemod.client.model.LegacyArmorModel;
+import com.example.examplemod.content.LegacyArmorDefinition;
 import com.example.examplemod.content.LegacyArmorItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
@@ -12,7 +14,10 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderPlayerEvent;
@@ -20,7 +25,11 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Removes only skin parts replaced by the worn suit, retaining exposed hands. */
@@ -28,28 +37,37 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ArmorPlayerSkin {
     private static final Map<String, LegacyArmorModel> MODELS = new ConcurrentHashMap<>();
     private static final Map<HandKey, ArmorSkinHand> HANDS = new ConcurrentHashMap<>();
-    private static final Map<PlayerModel<?>, Visibility> VISIBILITY = new java.util.IdentityHashMap<>();
+    private static final Map<PlayerModel<?>, Visibility> VISIBILITY = new IdentityHashMap<>();
+    private static final Set<PlayerRenderer> NPC_HAND_LAYERS = Collections.newSetFromMap(new WeakHashMap<>());
 
     private ArmorPlayerSkin() { }
 
     public static LegacyArmorModel model(LegacyArmorItem item) {
-        return MODELS.computeIfAbsent(item.definition().id(), id ->
-                new LegacyArmorModel(id, item.definition().modelResourcePath()));
+        return model(item.definition());
+    }
+
+    public static LegacyArmorModel model(LegacyArmorDefinition definition) {
+        return MODELS.computeIfAbsent(definition.id(), id -> new LegacyArmorModel(id, definition.modelResourcePath()));
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void beforePlayer(RenderPlayerEvent.Pre event) {
-        if (event.isCanceled() || event.getEntity().isInvisible()
+        if (event.isCanceled() || event.getEntity().isInvisible() || event.getEntity().isSpectator()
                 || com.example.examplemod.compat.oculus.ShadowPassState.active()) return;
-        if (!(ProjectYArmorClient.armorFor(event.getEntity()).getItem() instanceof LegacyArmorItem item)) return;
-        PlayerModel<?> player = event.getRenderer().getModel();
-        VISIBILITY.put(player, hideCovered(player, model(item), item.definition().profile().breathing()));
+        boolean npc = NpcRenderContext.active();
+        var stack = npc ? event.getEntity().getItemBySlot(EquipmentSlot.CHEST)
+                : ProjectYArmorClient.armorFor(event.getEntity());
+        if (!(stack.getItem() instanceof LegacyArmorItem item)) return;
+        PlayerRenderer renderer = event.getRenderer();
+        // TaCZ constructs its own PlayerRenderers, outside Forge's AddLayers event.
+        if (npc && NPC_HAND_LAYERS.add(renderer)) renderer.addLayer(new ProjectYArmorLayer(renderer));
+        hideCovered(renderer.getModel(), model(item), item.definition().profile().breathing());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void afterPlayer(RenderPlayerEvent.Post event) {
-        Visibility visibility = VISIBILITY.remove(event.getRenderer().getModel());
-        if (visibility != null) visibility.restore();
+        Visibility visibility = VISIBILITY.get(event.getRenderer().getModel());
+        if (visibility != null) visibility.close();
     }
 
     public static Visibility hideCovered(PlayerModel<?> player, LegacyArmorModel armor,
@@ -61,46 +79,77 @@ public final class ArmorPlayerSkin {
         for (int i = 0; i < parts.length; i++) previous[i] = parts[i].visible;
         if (armor.hasBodyGroup("head")) {
             player.hat.visible = false;
-            if (breathing != ArmorProfile.Breathing.NONE) player.head.visible = false;
+            if (breathing != ArmorProfile.Breathing.NONE || armor.coversFace()) player.head.visible = false;
         }
         if (armor.hasBodyGroup("body")) { player.body.visible = false; player.jacket.visible = false; }
         if (armor.hasFirstPersonArm(HumanoidArm.RIGHT)) { player.rightArm.visible = false; player.rightSleeve.visible = false; }
         if (armor.hasFirstPersonArm(HumanoidArm.LEFT)) { player.leftArm.visible = false; player.leftSleeve.visible = false; }
         if (armor.hasBodyGroup("leg_r")) { player.rightLeg.visible = false; player.rightPants.visible = false; }
         if (armor.hasBodyGroup("leg_l")) { player.leftLeg.visible = false; player.leftPants.visible = false; }
-        return new Visibility(parts, previous);
+        Visibility visibility = new Visibility(player, parts, previous, VISIBILITY.get(player));
+        VISIBILITY.put(player, visibility);
+        return visibility;
     }
 
     /** Called with the player's model matrix after the body pose has been set. */
     public static void renderHands(PoseStack pose, MultiBufferSource buffers, int light,
                                    AbstractClientPlayer player, PlayerModel<?> model, LegacyArmorModel armor) {
+        renderHands(pose, buffers, light, model, armor, player.getSkinTextureLocation(),
+                model.leftArm.getInitialPose().y > 2.0F);
+    }
+
+    public static void renderHands(PoseStack pose, MultiBufferSource buffers, int light,
+                                   PlayerModel<?> model, LegacyArmorModel armor, ResourceLocation texture, boolean slim) {
+        Visibility visibility = VISIBILITY.get(model);
+        if (visibility == null) return;
         for (HumanoidArm side : HumanoidArm.values()) {
             if (!armor.hasFirstPersonArm(side)) continue;
             ModelPart arm = side == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
             // Spectators and other renderers may already have hidden the arm.
-            Visibility visibility = VISIBILITY.get(model);
-            if (visibility == null || !visibility.wasVisible(arm)) continue;
-            float cuff = armor.firstPersonSkinStart(side);
-            HandKey key = new HandKey(player.getModelName(), side, cuff);
+            if (!visibility.wasVisible(arm)) continue;
+            ArmorSleeveCuff cuff = armor.handCuff(side);
+            if (cuff == null) continue;
+            HandKey key = new HandKey(slim, side, cuff);
             ArmorSkinHand hand = HANDS.computeIfAbsent(key, ignored -> {
                 ModelPart root = Minecraft.getInstance().getEntityModels().bakeLayer(
-                        "slim".equals(key.model()) ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER);
+                        key.slim() ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER);
                 return ArmorSkinHand.bake(root.getChild(side == HumanoidArm.RIGHT ? "right_arm" : "left_arm"), cuff);
             });
             pose.pushPose();
-            arm.translateAndRotate(pose);
-            pose.translate((side == HumanoidArm.RIGHT ? 5.0F : -5.0F) / 16.0F, -2.0F / 16.0F, 0);
-            hand.render(pose, buffers.getBuffer(RenderType.entitySolid(player.getSkinTextureLocation())), light);
-            pose.popPose();
+            try {
+                arm.translateAndRotate(pose);
+                pose.translate((side == HumanoidArm.RIGHT ? 5.0F : -5.0F) / 16.0F, -2.0F / 16.0F, 0);
+                hand.render(pose, buffers.getBuffer(RenderType.entitySolid(texture)), light);
+            } finally {
+                pose.popPose();
+            }
         }
     }
 
-    public record Visibility(ModelPart[] parts, boolean[] values) {
-        public void restore() { for (int i = 0; i < parts.length; i++) parts[i].visible = values[i]; }
+    public static final class Visibility implements AutoCloseable {
+        private final PlayerModel<?> model;
+        private final ModelPart[] parts;
+        private final boolean[] values;
+        private final Visibility previous;
+
+        private Visibility(PlayerModel<?> model, ModelPart[] parts, boolean[] values, Visibility previous) {
+            this.model = model;
+            this.parts = parts;
+            this.values = values;
+            this.previous = previous;
+        }
+
+        @Override public void close() {
+            if (VISIBILITY.get(model) != this) return;
+            for (int i = 0; i < parts.length; i++) parts[i].visible = values[i];
+            if (previous == null) VISIBILITY.remove(model);
+            else VISIBILITY.put(model, previous);
+        }
+
         boolean wasVisible(ModelPart part) {
             for (int i = 0; i < parts.length; i++) if (parts[i] == part) return values[i];
             return false;
         }
     }
-    private record HandKey(String model, HumanoidArm side, float cuff) { }
+    private record HandKey(boolean slim, HumanoidArm side, ArmorSleeveCuff cuff) { }
 }

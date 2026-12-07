@@ -41,7 +41,7 @@ CATEGORY = {'Одежда': 'CLOTHING', 'Боевые': 'COMBAT',
             'Комбинированные': 'COMBINED', 'Научные': 'SCIENTIFIC'}
 # Source IDs removed from the Project Y catalog by design. They still exist in
 # the original assembly but must not be registered, installed or sold again.
-EXCLUDED = {'25008'}
+EXCLUDED = {'25008', '25043', '25301'}
 
 
 def number(entry, key):

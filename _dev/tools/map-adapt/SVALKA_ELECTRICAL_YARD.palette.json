@@ -1,0 +1,249 @@
+{
+  "format": 1,
+  "status": "applied",
+  "site_id": "svalka-electrical-salvage",
+  "character": "Southern Svalka electrical recovery yard: inspect donor devices, repair at a bench, sort cable and stock dry parts. Abandoned, then briefly used as a sleeping shelter.",
+  "compare_sites": [
+    "cordon-checkpoint"
+  ],
+  "history_gaps": "Partial documented history. Original compound surveyed by NBT on 2026-11-12: tool cases 2, wooden and warehouse boxes 1 each, cardboard 3, rubbish 9, backpack 1, oil drum 1. Nearby vehicle yard being rebuilt in the same task; selected scene differs by electrical benches and donor apparatus.",
+  "selections": [
+    {
+      "area": "yard receiving: rejected devices and accumulators",
+      "role": "equipment and use traces",
+      "id": "dian_xiang_5",
+      "count": 1,
+      "alternatives": [
+        "dian_xiang_6",
+        "dian_xiang_9"
+      ],
+      "reason": "One compact weathered electrical donor cabinet rejected beside the receiving route. Yellow site plant and intact power generator do not describe the recovery operation.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "dian_xiang_6",
+      "count": 1,
+      "alternatives": [
+        "dian_xiang_9"
+      ],
+      "reason": "Broader weathered control unit is inspected inside the workshop, while the small donor cabinet remains outside and the tall intact cabinet stands away from the bench.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "dian_xiang_8",
+      "count": 2,
+      "alternatives": [
+        "dian_xiang_6",
+        "dian_xiang_9"
+      ],
+      "reason": "Old paired fan unit with a low silhouette: one unit undergoing dismantling, another waiting outside; no duplicated surrounding furniture.",
+      "repeat_reason": "Same recovered batch, separated by operation; no complete scene is copied."
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "dian_xiang_9",
+      "count": 1,
+      "alternatives": [
+        "dian_xiang_6"
+      ],
+      "reason": "Single tall closed electrical cabinet at the workshop wall, with its service front toward the clear central aisle.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "gong_zuo_tai_1",
+      "count": 1,
+      "alternatives": [
+        "gong_zuo_tai_2",
+        "wu_zi_xiang_3"
+      ],
+      "reason": "Enclosed tool board above a working bench fits winding and inspection; the larger electronic desk is reserved for the instrument room, portable cases do not replace the working surface.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "instrument room: recovered apparatus and clean parts desk",
+      "role": "equipment and use traces",
+      "id": "gong_zuo_tai_2",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Electronic work bench with instrument, lamp and small work-in-progress is used once in the cleaner instrument room. The simpler tool board serves the dirtier donor hall.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "instrument room: recovered apparatus and clean parts desk",
+      "role": "equipment and use traces",
+      "id": "guang_bo_3",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Recovered rack equipment beside the instrument bench makes the clean function legible without signs. Tall antenna scenery and outdoor transformer station are not appropriate.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "dry store: few closed parts cases with reach from the doorway",
+      "role": "functional stock",
+      "id": "sfz_cangkuxiangzi",
+      "count": 1,
+      "alternatives": [],
+      "reason": "One closed stock box within the locked-off dry store is visually separate from the donor parts crate under the open shed.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "late sleeping platform: original bed, personal bag and packing traces",
+      "role": "equipment and use traces",
+      "id": "sfz_dengshanbao",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Single personal pack accompanies the retained bed on the sheltered late sleeping platform; no whole prefab camp is copied.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "sfz_dianping",
+      "count": 3,
+      "alternatives": [],
+      "reason": "Salvaged batteries support the electrical-recovery function. The three anchors are separated between current work and rejected stock, without a tiled pile.",
+      "repeat_reason": "Same recovered batch, separated by operation; no complete scene is copied."
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "sfz_dishangsanluodemuban",
+      "count": 3,
+      "alternatives": [],
+      "reason": "Low floor traces collect locally at unpacking, repairs and the sleeping platform. Different packaging and timber remnants express each operation; the gates, stairs and working fronts stay clear.",
+      "repeat_reason": "Same recovered batch, separated by operation; no complete scene is copied."
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "sfz_gangguandui",
+      "count": 2,
+      "alternatives": [],
+      "reason": "Short tied pipe batches lie in the repair/receiving margins, leaving their length aligned with use and movement. Repetition is a plausible batch rather than copied clutter.",
+      "repeat_reason": "Same recovered batch, separated by operation; no complete scene is copied."
+    },
+    {
+      "area": "covered receiving: metal and cable stock, distinct from repair desks",
+      "role": "equipment and use traces",
+      "id": "sfz_gangjingdui",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Low floor traces collect locally at unpacking, repairs and the sleeping platform. Different packaging and timber remnants express each operation; the gates, stairs and working fronts stay clear.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "functional stock",
+      "id": "sfz_gongjuxiang",
+      "count": 2,
+      "alternatives": [],
+      "reason": "Two small portable cases belong to separate operations: bench inspection and the recessed cable gallery. Their surrounding compositions differ.",
+      "repeat_reason": "Same recovered batch, separated by operation; no complete scene is copied."
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "sfz_laji_3",
+      "count": 4,
+      "alternatives": [],
+      "reason": "Low floor traces collect locally at unpacking, repairs and the sleeping platform. Different packaging and timber remnants express each operation; the gates, stairs and working fronts stay clear.",
+      "repeat_reason": "Same recovered batch, separated by operation; no complete scene is copied."
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "sfz_laji_4",
+      "count": 4,
+      "alternatives": [],
+      "reason": "Low floor traces collect locally at unpacking, repairs and the sleeping platform. Different packaging and timber remnants express each operation; the gates, stairs and working fronts stay clear.",
+      "repeat_reason": "Same recovered batch, separated by operation; no complete scene is copied."
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "equipment and use traces",
+      "id": "sfz_laji_5",
+      "count": 3,
+      "alternatives": [],
+      "reason": "Low floor traces collect locally at unpacking, repairs and the sleeping platform. Different packaging and timber remnants express each operation; the gates, stairs and working fronts stay clear.",
+      "repeat_reason": "Same recovered batch, separated by operation; no complete scene is copied."
+    },
+    {
+      "area": "covered receiving: metal and cable stock, distinct from repair desks",
+      "role": "functional stock",
+      "id": "sfz_mutouxiangzi",
+      "count": 1,
+      "alternatives": [],
+      "reason": "One received donor-parts crate under cover by the vehicle side of the shed. Military-marked weapons crates are unrelated to this site.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "dry store: few closed parts cases with reach from the doorway",
+      "role": "functional stock",
+      "id": "sfz_peijianxiang",
+      "count": 1,
+      "alternatives": [],
+      "reason": "One small closed components case in the isolated dry store. Multi-case piles would overstate the remaining stock.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "dry store: few closed parts cases with reach from the doorway",
+      "role": "equipment and use traces",
+      "id": "sfz_tiejiazi",
+      "count": 1,
+      "alternatives": [],
+      "reason": "One low-storage rack in the narrow store leaves the original double chest accessible; fully loaded ornate variants would dominate the room.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "covered receiving: metal and cable stock, distinct from repair desks",
+      "role": "equipment and use traces",
+      "id": "shi_ti_jia_7",
+      "count": 1,
+      "alternatives": [],
+      "reason": "Single rack of sorted salvage under the shed. Steel beam piles gang_mu_1/2 were rejected because authored geometry sinks below the floor and would give unreliable support.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "covered receiving: metal and cable stock, distinct from repair desks",
+      "role": "equipment and use traces",
+      "id": "tie_ban",
+      "count": 1,
+      "alternatives": [],
+      "reason": "One loose sheet-metal batch at the receiving shed, distinct from organised pipe stock and parts racks.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "rewinding hall: south wall repair benches, north machinery strip",
+      "role": "functional stock",
+      "id": "wu_zi_xiang_3",
+      "count": 1,
+      "alternatives": [],
+      "reason": "A red drawer tool trolley beside the workshop bench provides reachable work storage rather than a pile of generic transport crates.",
+      "repeat_reason": ""
+    },
+    {
+      "area": "Later sleeping platform",
+      "role": "Low reclaimed timber cot",
+      "id": "sfz_mubanchuang_2",
+      "count": 1,
+      "alternatives": [
+        "sfz_mubanchuang",
+        "sfz_tiejiachuang",
+        "chuang_2"
+      ],
+      "reason": "Viewed the assembled textured alternatives. A low timber bed with worn cloth suits a small improvised resting place; bunk beds imply an unnecessary second sleeper and add height. Replaces the overt vanilla red bed.",
+      "repeat_reason": "One unique sleeping place."
+    }
+  ],
+  "checked_on": "2026-11-13",
+  "evidence": "_dev\\backups\\svalka-electrical-yard-refine-20261112T232751Z\\report.json",
+  "count_source": "38 furnishing anchors reread from projecty-world after full application; architectural ZCraft panels are not counted as furnishing scenes",
+  "count_unit": "block_anchor"
+}

@@ -46,7 +46,7 @@ public final class FurniturePickup {
                 Object result = entity.getClass().getMethod("getOrigin").invoke(entity);
                 if (result instanceof BlockPos pos && level.hasChunkAt(pos)) return pos.immutable();
             } catch (ReflectiveOperationException error) {
-                com.mojang.logging.LogUtils.getLogger().warn("Project Y: cannot resolve furniture anchor", error);
+                com.mojang.logging.LogUtils.getLogger().warn("RaidPack: cannot resolve furniture anchor", error);
             }
             return null;
         }

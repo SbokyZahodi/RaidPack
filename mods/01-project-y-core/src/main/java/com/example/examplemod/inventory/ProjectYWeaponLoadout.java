@@ -16,19 +16,25 @@ import java.util.UUID;
 
 /**
  * The dedicated active slots shown by the Project Y equipment screen: two
- * weapon slots plus seven quick slots for any hand-held item. Their contents
- * are stored in the player's server-side persistent data so they are not tied
- * to arbitrary hotbar indices. Every slot draws its stack into the main hand
- * through the same move semantics.
+ * weapon slots, a dedicated hand slot (keys 1-3) and seven quick slots
+ * accessed from the quick-access radial menu. Their contents are stored in
+ * the player's server-side persistent data so they are not tied to arbitrary
+ * hotbar indices. Every slot draws its stack into the main hand through the
+ * same move semantics.
  */
 public final class ProjectYWeaponLoadout implements Container {
-    public static final int SLOT_COUNT = 9;
+    public static final int SLOT_COUNT = 10;
     /** The first two slots are the dedicated weapon equipment cards. */
     public static final int WEAPON_SLOT_COUNT = 2;
     public static final int PRIMARY_SLOT = 0;
     public static final int SECONDARY_SLOT = 1;
-    /** Slots from this index on accept any item, not just TaCZ weapons. */
-    public static final int QUICK_SLOT_START = WEAPON_SLOT_COUNT;
+    /** Dedicated hand slot (hotkey 3): placing an item here immediately draws it. */
+    public static final int HAND_SLOT = 2;
+    public static final int HAND_SLOT_COUNT = 1;
+    /** Numbered hotkeys 1-3 address primary, secondary and hand slots. */
+    public static final int HOTKEY_SLOT_COUNT = WEAPON_SLOT_COUNT + HAND_SLOT_COUNT;
+    /** Slots from this index on are quick slots for the radial menu. */
+    public static final int QUICK_SLOT_START = HAND_SLOT + HAND_SLOT_COUNT;
 
     private static final String DATA_KEY = "project_y_weapon_loadout";
     private static final String SLOT_PREFIX = "slot_";
@@ -37,7 +43,7 @@ public final class ProjectYWeaponLoadout implements Container {
     private static final String ACTIVE_TOKEN_KEY = "active_token";
     private static final String ACTIVE_STACK_TOKEN_KEY = "project_y_active_weapon";
     private static final String STORAGE_VERSION_KEY = "storage_version";
-    private static final int STORAGE_VERSION = 5;
+    private static final int STORAGE_VERSION = 6;
 
     private final Player player;
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
@@ -87,6 +93,21 @@ public final class ProjectYWeaponLoadout implements Container {
         return loadoutSlot >= PRIMARY_SLOT && loadoutSlot < WEAPON_SLOT_COUNT;
     }
 
+    /** True for the dedicated hand equipment card. */
+    public static boolean isHandSlot(int loadoutSlot) {
+        return loadoutSlot == HAND_SLOT;
+    }
+
+    /** True for slots bound to hotkeys 1-3 (primary, secondary, hand). */
+    public static boolean isHotkeySlot(int loadoutSlot) {
+        return loadoutSlot >= PRIMARY_SLOT && loadoutSlot < HOTKEY_SLOT_COUNT;
+    }
+
+    /** True for quick slots accessed through the radial wheel. */
+    public static boolean isQuickSlot(int loadoutSlot) {
+        return loadoutSlot >= QUICK_SLOT_START && loadoutSlot < SLOT_COUNT;
+    }
+
     /** True when every loadout index belongs to the active-slot bar. */
     public static boolean isValidSlot(int loadoutSlot) {
         return loadoutSlot >= 0 && loadoutSlot < SLOT_COUNT;
@@ -104,7 +125,7 @@ public final class ProjectYWeaponLoadout implements Container {
         if (isWeaponSlot(loadoutSlot)) {
             return isTaCZWeapon(stack);
         }
-        return !isTaCZWeapon(stack) && !isArmor(stack);
+        return !isTaCZWeapon(stack) && !isArmor(stack) && !ProjectYNvgStorage.isNvg(stack);
     }
 
     /** Armor pieces: everything wearable in a humanoid armor slot. */
@@ -528,7 +549,7 @@ public final class ProjectYWeaponLoadout implements Container {
         // one-time import. From version 2 onward, moving a gun to the backpack
         // is an explicit unequip and must never refill an empty weapon slot.
         if (storageVersion < 2) {
-            for (int loadoutSlot = 0; loadoutSlot < SLOT_COUNT; loadoutSlot++) {
+            for (int loadoutSlot = 0; loadoutSlot < WEAPON_SLOT_COUNT; loadoutSlot++) {
                 if (!items.get(loadoutSlot).isEmpty()) {
                     continue;
                 }
@@ -544,6 +565,20 @@ public final class ProjectYWeaponLoadout implements Container {
                     break;
                 }
             }
+        }
+
+        // Version 6 inserted the dedicated hand slot at index 2; shift existing
+        // quick-slot contents (formerly indices 2..8) up by one to 3..9 so
+        // saved characters keep their quick-access gear.
+        if (storageVersion >= 2 && storageVersion < 6) {
+            for (int slot = SLOT_COUNT - 1; slot > HAND_SLOT; slot--) {
+                items.set(slot, items.get(slot - 1));
+            }
+            items.set(HAND_SLOT, ItemStack.EMPTY);
+            if (activeSlot >= HAND_SLOT && activeSlot < SLOT_COUNT - 1) {
+                activeSlot++;
+            }
+            changed = true;
         }
         if (storageVersion < STORAGE_VERSION) {
             changed = true;
@@ -619,6 +654,13 @@ public final class ProjectYWeaponLoadout implements Container {
     private void markActive(ItemStack stack) {
         activeToken = UUID.randomUUID().toString();
         stack.getOrCreateTag().putString(ACTIVE_STACK_TOKEN_KEY, activeToken);
+    }
+
+    /** A detached component must not inherit the tracking identity of the item in the hand. */
+    public static ItemStack copyWithoutActiveMarker(ItemStack stack) {
+        ItemStack copy = stack.copy();
+        clearActiveMarker(copy);
+        return copy;
     }
 
     private static void clearActiveMarker(ItemStack stack) {

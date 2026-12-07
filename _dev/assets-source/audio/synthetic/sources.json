@@ -1,0 +1,54 @@
+{
+  "archive": "Audio_Expansion.8.7z",
+  "path": "Audio Expansion/Selections/Miscellaneous/ItemUsage/gamedata/sounds/interface/item_usage/new_drink_flask.ogg",
+  "usage": "Same private-project usage as the existing Audio Expansion food recordings.",
+  "sha256": "89045f4bb1196e3150464c320edc241bc67f817127a1452cd6dd8409439fcc30",
+  "processing": "Recorded flask only; mono 44100 Hz, HP 100 Hz, LP 6500 Hz, short fades, no noise synthesis or normalization boost.",
+  "cues": {
+    "twist_one": {
+      "source": [
+        0.58,
+        0.91
+      ],
+      "tick": 13,
+      "gain_db": 0,
+      "duration": 0.33
+    },
+    "twist_two": {
+      "source": [
+        0.96,
+        1.28
+      ],
+      "tick": 22,
+      "gain_db": 0,
+      "duration": 0.32
+    },
+    "cap_lift": {
+      "source": [
+        1.39,
+        1.6
+      ],
+      "tick": 30,
+      "gain_db": -4,
+      "duration": 0.21
+    },
+    "sip_one": {
+      "source": [
+        2.35,
+        2.79
+      ],
+      "tick": 56,
+      "gain_db": -1.5,
+      "duration": 0.44
+    },
+    "sip_two": {
+      "source": [
+        3.68,
+        4.16
+      ],
+      "tick": 75,
+      "gain_db": -2.5,
+      "duration": 0.48
+    }
+  }
+}

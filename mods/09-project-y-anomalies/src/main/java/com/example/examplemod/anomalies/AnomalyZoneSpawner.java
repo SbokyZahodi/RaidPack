@@ -11,6 +11,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -146,6 +148,21 @@ public final class AnomalyZoneSpawner {
     public static AnomalyType zoneAnomalyType(String regionType) {
         List<AnomalyType> types = zoneAnomalyTypes(regionType);
         return types.size() == 1 ? types.get(0) : null;
+    }
+
+    /** True when the region is an authored dense arch-anomaly zone. */
+    public static boolean isDenseZone(String regionType) {
+        ZoneProfile profile = parseProfile(regionType);
+        return profile.dense() && !profile.types().isEmpty();
+    }
+
+    /**
+     * True for major dangerous anomaly zones (dense arch-anomalies or tier 2+ fields)
+     * eligible to harbor standing artefacts outside blowouts.
+     */
+    public static boolean isArchAnomalyZone(String regionType) {
+        ZoneProfile profile = parseProfile(regionType);
+        return !profile.types().isEmpty() && (profile.dense() || profile.tier().requiredLevel() >= 2);
     }
 
     private static boolean dense(ZoneRegion zone) {
@@ -429,22 +446,33 @@ public final class AnomalyZoneSpawner {
                     || intersectsProtected(protectedRegions, dimensionId, position)
                     || !insideAnyRaidBoundary(level, dimensionId, position)
                     || com.example.examplemod.world.RaidSpawnSafety.protectedEntry(level, position)
+                    || com.example.examplemod.world.RaidSpawnSafety.protectedCharacterSpawn(level, position)
                     || tooCloseToPlayer(level, x, z)
                     || tooCloseToFields(runtime, x, z)) {
                 continue;
             }
             int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            if (surface <= level.getMinBuildHeight() + 1 || surface >= level.getMaxBuildHeight() - 2) {
-                continue;
-            }
-            if (dense(zone) && level.getBlockState(new BlockPos(x, surface - 1, z)).is(BlockTags.LOGS)) {
-                continue;
-            }
             int half = 1 + level.random.nextInt(2);
             AnomalyType spawnedType = !runtime.types.isEmpty()
                     ? nextZoneType(runtime.types, type -> (int) runtime.fields.stream()
                             .filter(field -> field.type == type).count())
                     : AnomalyType.values()[level.random.nextInt(AnomalyType.values().length)];
+            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+            SurfaceProbe probe = new SurfaceProbe() {
+                @Override
+                public SurfaceBlock block(int bx, int by, int bz) {
+                    return classify(level, cursor.set(bx, by, bz));
+                }
+
+                @Override
+                public int height(int bx, int bz) {
+                    return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+                }
+            };
+            if (!isTreeFreeSpot(probe, x, surface, z,
+                    level.getMinBuildHeight(), level.getMaxBuildHeight(), spawnedType, half)) {
+                continue;
+            }
             String id = "az_" + zone.id() + "_s" + (++spawnCounter);
             ZoneRegion field = new ZoneRegion(id, "anomaly_" + spawnedType.id(), dimensionId,
                     new BlockPos(x - half, surface, z - half),
@@ -462,6 +490,89 @@ public final class AnomalyZoneSpawner {
             return new ActiveField(field, spawnedType, runtime.tier, expireGameTime);
         }
         return null;
+    }
+
+    enum SurfaceBlock {
+        SOLID,
+        FLUID,
+        TREE,
+        AIR
+    }
+
+    interface SurfaceProbe {
+        SurfaceBlock block(int x, int y, int z);
+        int height(int x, int z);
+    }
+
+    private static SurfaceBlock classify(ServerLevel level, BlockPos pos) {
+        if (level.isOutsideBuildHeight(pos)) {
+            return SurfaceBlock.AIR;
+        }
+        BlockState state = level.getBlockState(pos);
+        if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)
+                || state.getBlock() instanceof LeavesBlock) {
+            return SurfaceBlock.TREE;
+        }
+        if (!state.getFluidState().isEmpty()) {
+            return SurfaceBlock.FLUID;
+        }
+        return state.blocksMotion() ? SurfaceBlock.SOLID : SurfaceBlock.AIR;
+    }
+
+    static boolean isTreeFreeSpot(SurfaceProbe probe, int x, int surface, int z,
+                                  int minBuildHeight, int maxBuildHeight,
+                                  AnomalyType type, int half) {
+        if (surface <= minBuildHeight + 1 || surface >= maxBuildHeight - 2) {
+            return false;
+        }
+        // Reject tree trunks, branches and foliage at or directly under the anchor
+        // for every anomaly type and every zone profile (not only _dense).
+        for (int dy = 1; dy <= 3; dy++) {
+            int y = surface - dy;
+            if (y < minBuildHeight) {
+                break;
+            }
+            if (probe.block(x, y, z) == SurfaceBlock.TREE) {
+                return false;
+            }
+        }
+        if (probe.block(x, surface, z) == SurfaceBlock.TREE) {
+            return false;
+        }
+        if (type != AnomalyType.KISSEL) {
+            return true;
+        }
+        // Kissel pools need continuous ground support, no tree blocks anywhere in
+        // their horizontal footprint, and no sharp drop-off like a canopy branch.
+        if (surface - 2 >= minBuildHeight && probe.block(x, surface - 2, z) == SurfaceBlock.AIR) {
+            return false;
+        }
+        for (int dy = 1; dy <= 3 && surface + dy < maxBuildHeight; dy++) {
+            if (probe.block(x, surface + dy, z) == SurfaceBlock.TREE) {
+                return false;
+            }
+        }
+        for (int dx = -half; dx <= half; dx++) {
+            for (int dz = -half; dz <= half; dz++) {
+                for (int y = Math.max(minBuildHeight, surface - 1);
+                     y <= Math.min(maxBuildHeight - 1, surface + 2); y++) {
+                    if (probe.block(x + dx, y, z + dz) == SurfaceBlock.TREE) {
+                        return false;
+                    }
+                }
+            }
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                if (surface - probe.height(x + dx, z + dz) > 3) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static List<ZoneRegion> protectedRegions(ServerLevel level) {

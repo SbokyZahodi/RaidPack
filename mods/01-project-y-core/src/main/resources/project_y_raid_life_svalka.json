@@ -45,6 +45,73 @@
       }
     ]
   },
+  "reinforcements": {
+    "maxPerRaid": 4,
+    "maxBodies": 22,
+    "cooldownSeconds": 180,
+    "retrySeconds": 30,
+    "minSeconds": 180,
+    "triggerLivingShare": 0.4,
+    "minLiving": 8,
+    "densityRadius": 128,
+    "spawnBandMin": 120,
+    "spawnBandMax": 360,
+    "minGroupDistance": 96,
+    "candidates": 3,
+    "reserves": [
+      {
+        "id": "reserve_snorks",
+        "template": "mutant_snork",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.14,
+        "sizeMin": 4,
+        "sizeMax": 5,
+        "pois": ["svalka_poi_hangar"],
+        "spawnRadius": 64,
+        "holdSeconds": 90,
+        "weight": 2
+      },
+      {
+        "id": "reserve_krovosos",
+        "template": "mutant_krovosos",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.13,
+        "size": 2,
+        "pois": ["svalka_poi_scrap"],
+        "spawnRadius": 56,
+        "holdSeconds": 120,
+        "weight": 2
+      },
+      {
+        "id": "reserve_mercs",
+        "faction": "mercenary",
+        "template": "project_y_veteran",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.09,
+        "sizeMin": 2,
+        "sizeMax": 3,
+        "pois": ["svalka_poi_tanks"],
+        "spawnRadius": 48,
+        "holdSeconds": 90,
+        "loadoutPool": "svalka_mercs",
+        "weight": 2
+      },
+      {
+        "id": "reserve_zombies",
+        "faction": "zombified",
+        "template": "project_y_skilled",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.05,
+        "sizeMin": 7,
+        "sizeMax": 8,
+        "pois": ["svalka_poi_vehicles"],
+        "spawnRadius": 56,
+        "holdSeconds": 150,
+        "loadoutPool": "svalka_field",
+        "weight": 1
+      }
+    ]
+  },
   "groups": [
     {
       "id": "svalka_mercs_west",
@@ -229,6 +296,25 @@
       "blocksPerTick": 0.1,
       "size": 1,
       "holdSeconds": 180
+    },
+    {
+      "id": "svalka_snorks_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_snork",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 4,
+      "sizeMax": 5,
+      "holdSeconds": 90
+    },
+    {
+      "id": "svalka_krovosos_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_krovosos",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.13,
+      "size": 2,
+      "holdSeconds": 120
     }
   ]
 }

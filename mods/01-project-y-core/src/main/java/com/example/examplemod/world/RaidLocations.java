@@ -18,7 +18,10 @@ public final class RaidLocations {
     public static final Location CORDON = new Location("cordon", "cordon", "cordon_boundary",
             List.of("cordon_spawn_west", "cordon_spawn_east", "cordon_spawn_south"),
             List.of("north", "south"), "cordon_");
-    public static final List<Location> ALL = List.of(AGROPROM, SVALKA, KISHKA, CORDON);
+    public static final Location DARK_VALLEY = new Location("dark_valley", "dark_valley", "dark_valley_boundary",
+            List.of("dark_valley_spawn_west", "dark_valley_spawn_east", "dark_valley_spawn_south"),
+            List.of("north", "south"), "dark_valley_");
+    public static final List<Location> ALL = List.of(AGROPROM, SVALKA, KISHKA, CORDON, DARK_VALLEY);
 
     private RaidLocations() { }
 

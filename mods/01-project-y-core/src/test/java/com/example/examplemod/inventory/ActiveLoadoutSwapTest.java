@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,6 +23,7 @@ import sun.misc.Unsafe;
 public final class ActiveLoadoutSwapTest {
     private static final String MARKER = "project_y_active_weapon";
     private static Item gunItem;
+    private static Item nvgItem;
 
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
@@ -34,11 +36,13 @@ public final class ActiveLoadoutSwapTest {
         net.minecraftforge.registries.GameData.unfreezeData();
         gunItem = new TestGun();
         ForgeRegistries.ITEMS.register(new ResourceLocation("projecty_test", "gun"), gunItem);
+        nvgItem = new com.example.examplemod.content.NvgContent.GogglesItem(NvgProfile.MAKESHIFT);
+        ForgeRegistries.ITEMS.register(new ResourceLocation("projecty_test", "nvg"), nvgItem);
         itemRegistry.freeze();
         net.minecraft.core.registries.BuiltInRegistries.ITEM.freeze();
         net.minecraftforge.registries.GameData.vanillaSnapshot();
 
-        for (int slot = ProjectYWeaponLoadout.QUICK_SLOT_START;
+        for (int slot = ProjectYWeaponLoadout.HAND_SLOT;
              slot < ProjectYWeaponLoadout.SLOT_COUNT; slot++) {
             verifyRepeatedSwap(slot, stack(Items.APPLE, 2, "army_medkit"),
                     stack(Items.BREAD, 1, "ai_medkit"), stack(Items.CLOCK, 1, "watch"));
@@ -49,9 +53,12 @@ public final class ActiveLoadoutSwapTest {
         verifyMovedHandCell();
         verifyRejectedSwap();
         verifyMenuExchanges();
+        verifyQuickSlotShiftClick();
+        verifyHandSlotImmediateDraw();
+        verifyStorageMigrationV5ToV6();
         verifyExactSplit();
-        System.out.println("Active loadout swaps: all 9 slots, repeated swaps, exact counts/NBT, "
-                + "token tracking, moved hand cell, persistence and rejection passed; no game launched.");
+        System.out.println("Active loadout swaps: all 10 slots, hand immediate draw, v5->v6 migration, "
+                + "repeated swaps, exact counts/NBT, token tracking, moved hand cell, persistence and rejection passed; no game launched.");
     }
 
     private static void verifyRepeatedSwap(int slot, ItemStack original,
@@ -141,6 +148,7 @@ public final class ActiveLoadoutSwapTest {
         int primary = ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT;
         int secondary = ProjectYInventoryMenu.SECONDARY_WEAPON_SLOT;
         int quick = ProjectYInventoryMenu.QUICK_SLOT_START;
+        int quickLoadout = ProjectYWeaponLoadout.QUICK_SLOT_START;
         ItemStack first = gun("first", 7);
         ItemStack second = gun("second", 23);
         loadout.setItem(0, first.copy());
@@ -155,24 +163,24 @@ public final class ActiveLoadoutSwapTest {
         require(menu.equipFromInventory(player, secondary, primary), "drawn target exchanges");
         require(ItemStack.matches(withoutMarker(backpack.getItem(0)), second)
                 && ItemStack.matches(loadout.getItem(1), first), "drawn target and source conserved");
-        loadout.setItem(2, stack(Items.APPLE, 3, "quick"));
+        loadout.setItem(quickLoadout, stack(Items.APPLE, 3, "quick"));
         require(!menu.equipFromInventory(player, primary, quick), "incompatible reverse exchange rejected");
         require(ItemStack.matches(withoutMarker(backpack.getItem(0)), second)
-                && loadout.getItem(2).getCount() == 3, "rejection preserves both stacks");
+                && loadout.getItem(quickLoadout).getCount() == 3, "rejection preserves both stacks");
         // Test the empty-backpack path with a drawn quick stack. Resolving a
         // gun's backpack footprint calls the external TaCZ runtime, which is
         // obfuscated in this standalone JVM; card-to-card guns above need no
         // weapon model registry or game runtime.
-        require(loadout.drawToMainHand(player, 2), "draw quick stack for backpack transfer");
+        require(loadout.drawToMainHand(player, quickLoadout), "draw quick stack for backpack transfer");
         ItemStack quickBefore = withoutMarker(backpack.getItem(0));
         require(menu.equipFromInventory(player, quick, 9), "drawn item moves to empty backpack");
         require(backpack.getItem(0).isEmpty() && ItemStack.matches(backpack.getItem(9), quickBefore)
                 && loadout.getActiveSlot() == -1, "hand emptied without duplicate or marker");
-        loadout.setItem(2, stack(Items.APPLE, 3, "quick"));
+        loadout.setItem(quickLoadout, stack(Items.APPLE, 3, "quick"));
         require(menu.equipFromInventory(player, quick, quick + 1), "quick item moves to empty card");
-        loadout.setItem(2, stack(Items.BREAD, 5, "other"));
+        loadout.setItem(quickLoadout, stack(Items.BREAD, 5, "other"));
         require(menu.equipFromInventory(player, quick, quick + 1), "quick stacks exchange");
-        require(loadout.getItem(2).getCount() == 3 && loadout.getItem(3).getCount() == 5,
+        require(loadout.getItem(quickLoadout).getCount() == 3 && loadout.getItem(quickLoadout + 1).getCount() == 5,
                 "quick stack counts preserved");
         armor.setItem(0, new ItemStack(Items.IRON_CHESTPLATE));
         backpack.setItem(10, new ItemStack(Items.DIAMOND_CHESTPLATE));
@@ -182,7 +190,88 @@ public final class ActiveLoadoutSwapTest {
         require(menu.equipFromInventory(player, ProjectYInventoryMenu.ARMOR_SLOT, 10), "reverse armor exchange");
         require(!menu.equipFromInventory(player, quick, ProjectYInventoryMenu.ARMOR_SLOT),
                 "food cannot replace armor");
-        System.out.println("Menu exchanges: armor, weapons, quick stacks, active source/target and rejection passed.");
+        ProjectYNvgStorage nvg = menu.getNvgStorage();
+        backpack.setItem(11, new ItemStack(nvgItem));
+        require(menu.equipFromInventory(player, 11, ProjectYInventoryMenu.NVG_SLOT), "NVG equips into NVG slot");
+        require(nvg.getNvg().getItem() == nvgItem
+                && ProjectYNvgStorage.loadFor(player).getNvg().getItem() == nvgItem
+                && backpack.getItem(11).isEmpty(), "NVG moved out of backpack");
+        nvg.setEnabled(true);
+        require(nvg.isActive() && ProjectYNvgStorage.loadFor(player).isActive(), "equipped NVG can be enabled");
+        require(!menu.equipFromInventory(player, quick, ProjectYInventoryMenu.NVG_SLOT),
+                "non-NVG item cannot enter NVG slot");
+        require(!ProjectYWeaponLoadout.accepts(2, new ItemStack(nvgItem)),
+                "NVG does not belong in quick slots");
+        require(menu.equipFromInventory(player, ProjectYInventoryMenu.NVG_SLOT, 11), "NVG returns to backpack");
+        require(!nvg.isEnabled() && nvg.isEmpty() && !ProjectYNvgStorage.loadFor(player).isEnabled(),
+                "removing NVG clears enabled state");
+        System.out.println("Menu exchanges: armor, NVG, weapons, quick stacks, active source/target and rejection passed.");
+    }
+
+    /**
+     * Shift+ЛКМ must empty a quick card like any other slot. A drawn card has
+     * its stack in the tracked hand cell, not in the empty card, so that case
+     * needs its own path; a full backpack must leave the binding untouched.
+     */
+    private static void verifyQuickSlotShiftClick() throws Exception {
+        FixturePlayer storedPlayer = fixture();
+        ProjectYWeaponLoadout storedLoadout = ProjectYWeaponLoadout.loadFor(storedPlayer);
+        ProjectYBackpackInventory storedBackpack = ProjectYBackpackInventory.of(storedPlayer);
+        ProjectYInventoryMenu storedMenu = menuFixture(storedPlayer, storedLoadout, storedBackpack,
+                ProjectYArmorStorage.loadFor(storedPlayer));
+        ItemStack storedItem = stack(Items.APPLE, 2, "stored_quick");
+        storedLoadout.setItem(3, storedItem.copy());
+        storedMenu.clicked(ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + 3, 0,
+                ClickType.QUICK_MOVE, storedPlayer);
+        require(storedLoadout.getItem(3).isEmpty(), "stored quick card empties");
+        require(findInBackpack(storedBackpack, storedItem) >= 0, "stored quick stack reaches the backpack");
+
+        FixturePlayer drawnPlayer = fixture();
+        ProjectYWeaponLoadout drawnLoadout = ProjectYWeaponLoadout.loadFor(drawnPlayer);
+        ProjectYBackpackInventory drawnBackpack = ProjectYBackpackInventory.of(drawnPlayer);
+        ProjectYInventoryMenu drawnMenu = menuFixture(drawnPlayer, drawnLoadout, drawnBackpack,
+                ProjectYArmorStorage.loadFor(drawnPlayer));
+        ItemStack drawnItem = stack(Items.BREAD, 2, "drawn_quick");
+        drawnLoadout.setItem(4, drawnItem.copy());
+        require(drawnLoadout.drawToMainHand(drawnPlayer, 4), "draw quick stack for shift-click");
+        require(drawnLoadout.getActiveSlot() == 4
+                && ItemStack.matches(withoutMarker(drawnBackpack.getItem(0)), drawnItem),
+                "drawn quick stack starts in the hand cell");
+        drawnMenu.clicked(ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + 4, 0,
+                ClickType.QUICK_MOVE, drawnPlayer);
+        require(drawnLoadout.getActiveSlot() == -1 && drawnLoadout.getItem(4).isEmpty(),
+                "shift-click releases the drawn quick card");
+        require(drawnBackpack.getItem(0).isEmpty(), "drawn quick stack leaves the hand cell");
+        require(findInBackpack(drawnBackpack, drawnItem) >= 0, "drawn quick stack reaches the backpack");
+        require(total(drawnBackpack) == drawnItem.getCount(), "drawn quick move conserves the count");
+
+        FixturePlayer fullPlayer = fixture();
+        ProjectYWeaponLoadout fullLoadout = ProjectYWeaponLoadout.loadFor(fullPlayer);
+        ProjectYBackpackInventory fullBackpack = ProjectYBackpackInventory.of(fullPlayer);
+        ProjectYInventoryMenu fullMenu = menuFixture(fullPlayer, fullLoadout, fullBackpack,
+                ProjectYArmorStorage.loadFor(fullPlayer));
+        for (int cell = 1; cell < ProjectYBackpackInventory.SLOT_COUNT; cell++) {
+            fullBackpack.setItem(cell, stack(Items.STONE, 1, "filler_" + cell));
+        }
+        ItemStack fullItem = stack(Items.BREAD, 1, "full_quick");
+        fullLoadout.setItem(5, fullItem.copy());
+        require(fullLoadout.drawToMainHand(fullPlayer, 5), "draw quick stack into a full backpack");
+        fullMenu.clicked(ProjectYInventoryMenu.PRIMARY_WEAPON_SLOT + 5, 0,
+                ClickType.QUICK_MOVE, fullPlayer);
+        require(fullLoadout.getActiveSlot() == 5
+                && fullLoadout.getItem(5).isEmpty()
+                && ItemStack.matches(withoutMarker(fullBackpack.getItem(0)), fullItem),
+                "full backpack restores the drawn quick card unchanged");
+        System.out.println("Quick-slot Shift+LMB: stored, drawn, hand-cell cleanup and full-backpack restore passed.");
+    }
+
+    private static int findInBackpack(ProjectYBackpackInventory backpack, ItemStack expected) {
+        for (int cell = 0; cell < ProjectYBackpackInventory.SLOT_COUNT; cell++) {
+            if (ItemStack.matches(withoutMarker(backpack.getItem(cell)), expected)) {
+                return cell;
+            }
+        }
+        return -1;
     }
 
     private static void verifyExactSplit() throws Exception {
@@ -239,6 +328,8 @@ public final class ActiveLoadoutSwapTest {
         setMenuField(menu, "playerInventory", player.getInventory());
         setMenuField(menu, "backpack", backpack);
         setMenuField(menu, "armorStorage", armor);
+        ProjectYNvgStorage nvgStorage = ProjectYNvgStorage.loadFor(player);
+        setMenuField(menu, "nvgStorage", nvgStorage);
         setMenuField(menu, "weaponLoadout", loadout);
         setMenuField(menu, "layout", java.util.Map.of());
         for (int slot = 0; slot < ProjectYInventoryMenu.PLAYER_SLOT_COUNT; slot++) {
@@ -248,6 +339,10 @@ public final class ActiveLoadoutSwapTest {
                 .getDeclaredConstructor(ProjectYArmorStorage.class);
         armorConstructor.setAccessible(true);
         menu.slots.add((net.minecraft.world.inventory.Slot) armorConstructor.newInstance(armor));
+        var nvgConstructor = Class.forName(ProjectYInventoryMenu.class.getName() + "$NvgSlot")
+                .getDeclaredConstructor(ProjectYNvgStorage.class);
+        nvgConstructor.setAccessible(true);
+        menu.slots.add((net.minecraft.world.inventory.Slot) nvgConstructor.newInstance(nvgStorage));
         var loadoutConstructor = Class.forName(ProjectYInventoryMenu.class.getName() + "$WeaponInventorySlot")
                 .getDeclaredConstructor(ProjectYWeaponLoadout.class, int.class);
         loadoutConstructor.setAccessible(true);
@@ -310,9 +405,73 @@ public final class ActiveLoadoutSwapTest {
         player.storage = new Inventory(player);
         player.data = new CompoundTag();
         player.data.put("project_y_weapon_loadout", new CompoundTag());
-        player.data.getCompound("project_y_weapon_loadout").putInt("storage_version", 5);
+        player.data.getCompound("project_y_weapon_loadout").putInt("storage_version", 6);
         player.logicalSide = (Level) allocator.allocateInstance(ServerLevel.class);
         return player;
+    }
+
+    private static void verifyHandSlotImmediateDraw() throws Exception {
+        FixturePlayer player = fixture();
+        ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);
+        ProjectYBackpackInventory backpack = ProjectYBackpackInventory.of(player);
+        ProjectYArmorStorage armor = ProjectYArmorStorage.loadFor(player);
+        ProjectYInventoryMenu menu = menuFixture(player, loadout, backpack, armor);
+        ItemStack rifle = gun("ak", 30);
+        loadout.setItem(ProjectYWeaponLoadout.PRIMARY_SLOT, rifle.copy());
+        require(loadout.drawToMainHand(player, ProjectYWeaponLoadout.PRIMARY_SLOT), "draw primary before placing into hand");
+
+        ItemStack medkit = stack(Items.APPLE, 2, "hand_medkit");
+        backpack.setItem(12, medkit.copy());
+        require(menu.equipFromInventory(player, 12, ProjectYInventoryMenu.HAND_SLOT),
+                "placing item into hand slot succeeds");
+        require(loadout.getActiveSlot() == ProjectYWeaponLoadout.HAND_SLOT,
+                "placing item into hand slot immediately makes hand slot active");
+        require(ItemStack.matches(withoutMarker(backpack.getItem(0)), medkit),
+                "placed hand item reaches physical hand immediately");
+        require(ItemStack.matches(loadout.getItem(ProjectYWeaponLoadout.PRIMARY_SLOT), rifle),
+                "previously active primary weapon is stowed back to primary slot");
+        require(!ProjectYWeaponLoadout.accepts(ProjectYWeaponLoadout.HAND_SLOT, gun("glock", 15)),
+                "hand slot rejects TaCZ weapons");
+
+        // Replacing via cursor pickup also immediately draws into hand.
+        ItemStack food = stack(Items.BREAD, 3, "hand_food");
+        menu.setCarried(food.copy());
+        menu.clicked(ProjectYInventoryMenu.HAND_SLOT, 0, ClickType.PICKUP, player);
+        require(ItemStack.matches(withoutMarker(backpack.getItem(0)), food)
+                && ItemStack.matches(menu.getCarried(), medkit),
+                "cursor swap on hand slot immediately updates physical hand");
+        menu.setCarried(ItemStack.EMPTY);
+
+        // Shift+LMB on drawn hand slot returns item to backpack and empties hand.
+        menu.clicked(ProjectYInventoryMenu.HAND_SLOT, 0, ClickType.QUICK_MOVE, player);
+        require(loadout.getActiveSlot() == -1 && backpack.getItem(0).isEmpty(),
+                "shift-click on hand slot empties physical hand");
+        require(findInBackpack(backpack, food) >= 0, "shift-click on hand slot returns item to backpack");
+        System.out.println("Hand slot immediate draw, weapon stow, cursor swap and shift-click passed.");
+    }
+
+    private static void verifyStorageMigrationV5ToV6() throws Exception {
+        FixturePlayer player = fixture();
+        CompoundTag legacy = new CompoundTag();
+        legacy.putInt("storage_version", 5);
+        ItemStack primary = gun("colt", 7);
+        ItemStack oldQuick0 = stack(Items.APPLE, 2, "q0");
+        ItemStack oldQuick6 = stack(Items.BREAD, 4, "q6");
+        legacy.put("slot_0", primary.save(new CompoundTag()));
+        legacy.put("slot_2", oldQuick0.save(new CompoundTag()));
+        legacy.put("slot_8", oldQuick6.save(new CompoundTag()));
+        player.data.put("project_y_weapon_loadout", legacy);
+
+        ProjectYWeaponLoadout migrated = ProjectYWeaponLoadout.loadFor(player);
+        require(ItemStack.matches(migrated.getItem(ProjectYWeaponLoadout.PRIMARY_SLOT), primary),
+                "v5->v6 preserves primary weapon");
+        require(migrated.getItem(ProjectYWeaponLoadout.HAND_SLOT).isEmpty(),
+                "v5->v6 leaves new hand slot empty");
+        require(ItemStack.matches(migrated.getItem(ProjectYWeaponLoadout.QUICK_SLOT_START), oldQuick0),
+                "v5->v6 shifts first quick slot from 2 to 3");
+        require(ItemStack.matches(migrated.getItem(ProjectYWeaponLoadout.SLOT_COUNT - 1), oldQuick6),
+                "v5->v6 shifts last quick slot from 8 to 9");
+        System.out.println("Weapon loadout v5->v6 storage migration passed.");
     }
 
     private static final class FixturePlayer extends Player {

@@ -3,6 +3,7 @@ package com.example.examplemod.ai.mutant;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ai.RaidSquadDirector;
 import com.example.examplemod.pda.ProjectYQuestDirector;
+import com.example.examplemod.world.RaidSpawnSafety;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -63,7 +64,7 @@ public final class RaidMutantDirector {
                         index, preferredAnchor.toShortString());
                 continue;
             }
-            if (!ProjectYQuestDirector.isInsideRaid(level, position)) {
+            if (!ProjectYQuestDirector.isInsideRaid(owner, position)) {
                 LOGGER.info("[ProjectY][mutant_hunt] slot {} outside raid_boundary at {}",
                         index, position.toShortString());
                 continue;
@@ -111,7 +112,7 @@ public final class RaidMutantDirector {
             return RaidSquadDirector.SpawnResult.failure("Хищники не зарегистрированы.");
         }
         BlockPos position = findSpawnPosition(level, preferredAnchor, 0);
-        if (position == null || !ProjectYQuestDirector.isInsideRaid(level, position)) {
+        if (position == null || !ProjectYQuestDirector.isInsideRaid(owner, position)) {
             return RaidSquadDirector.SpawnResult.failure(
                     "Не удалось создать хищника внутри raid_boundary.");
         }
@@ -125,6 +126,42 @@ public final class RaidMutantDirector {
         elite.setCustomNameVisible(false);
         LOGGER.info("[ProjectY][hunter_hunt] {} @{}: kind={}, difficulty {}",
                 taskId, position.toShortString(), kind.id(), level.getDifficulty());
+        return new RaidSquadDirector.SpawnResult(true, List.of(elite.getUUID()),
+                ProjectYQuestDirector.formatTarget(position), kind.id());
+    }
+
+    /**
+     * Spawns the exact apex predator a tier-2 elite-hunt contract names. The
+     * beast is tagged like a quest elite, so it cleans up with the raid, but
+     * the kill itself counts through the ordinary mutant kill path.
+     */
+    public static RaidSquadDirector.SpawnResult spawnContractElite(ServerPlayer owner, String taskId,
+                                                                   String kindId, BlockPos preferredAnchor) {
+        ServerLevel level = owner.serverLevel();
+        if (preferredAnchor == null) {
+            return RaidSquadDirector.SpawnResult.failure("Не найдена точка охоты на хищника.");
+        }
+        MutantContent.Kind kind = MutantContent.KINDS.stream()
+                .filter(candidate -> candidate.id().equals(kindId))
+                .findFirst()
+                .orElse(null);
+        if (kind == null) {
+            return RaidSquadDirector.SpawnResult.failure("Элитный мутант не зарегистрирован: " + kindId);
+        }
+        BlockPos position = findSpawnPosition(level, preferredAnchor, 0);
+        if (position == null || !ProjectYQuestDirector.isInsideRaid(owner, position)) {
+            return RaidSquadDirector.SpawnResult.failure(
+                    "Не удалось создать хищника внутри границы локации.");
+        }
+        MutantEntity elite = spawnMember(level, owner, taskId, 0, kind.type().get(), position);
+        if (elite == null) {
+            return RaidSquadDirector.SpawnResult.failure("Не удалось создать хищника.");
+        }
+        // A contract elite reads as a natural Zone mutant, not as a scripted actor.
+        elite.setCustomName(null);
+        elite.setCustomNameVisible(false);
+        LOGGER.info("[ProjectY][contract_elite] {} @{}: kind={}",
+                taskId, position.toShortString(), kind.id());
         return new RaidSquadDirector.SpawnResult(true, List.of(elite.getUUID()),
                 ProjectYQuestDirector.formatTarget(position), kind.id());
     }
@@ -198,6 +235,7 @@ public final class RaidMutantDirector {
             BlockPos position = new BlockPos(x, y, z);
             if (level.getWorldBorder().isWithinBounds(position)
                     && ProjectYQuestDirector.isStandableSpawn(level, position)
+                    && !RaidSpawnSafety.protectedCharacterSpawn(level, position)
                     && !com.example.examplemod.anomalies.AnomalyManager.insideHazard(level, position)) {
                 return position;
             }

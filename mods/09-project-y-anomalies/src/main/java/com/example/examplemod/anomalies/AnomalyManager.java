@@ -121,7 +121,9 @@ public final class AnomalyManager {
 
     /** Cooldown step, doubled while a blowout agitates the Zone. */
     private static int cooldownStep() {
-        return blowoutSurge ? SCAN_INTERVAL * 2 : SCAN_INTERVAL;
+        double step = (blowoutSurge ? SCAN_INTERVAL * 2 : SCAN_INTERVAL)
+                * com.example.examplemod.world.ActiveRaidState.current().anomalyCooldownStepScale();
+        return Math.max(SCAN_INTERVAL, (int) Math.round(step));
     }
 
     /** Opens the roughly two-minute post-blowout field glow window. */
@@ -473,16 +475,6 @@ public final class AnomalyManager {
                     }
                 }
             }
-            case FUNNEL -> {
-                for (LivingEntity entity : occupants) {
-                    Vec3 pull = instance.center().subtract(entity.position());
-                    Vec3 horizontal = new Vec3(pull.x, 0.0D, pull.z);
-                    if (horizontal.lengthSqr() > 0.25D) {
-                        applyBoundedMotion(entity, horizontal.normalize().scale(type.pullStrength())
-                                .add(0.0D, -0.18D, 0.0D));
-                    }
-                }
-            }
             default -> {
             }
         }
@@ -546,7 +538,7 @@ public final class AnomalyManager {
             }
             double x = Math.max(entity.getBoundingBox().minX, Math.min(entity.getBoundingBox().maxX, center.x));
             double z = Math.max(entity.getBoundingBox().minZ, Math.min(entity.getBoundingBox().maxZ, center.z));
-            double radius = type == AnomalyType.FUNNEL ? 0.55D : 0.9D;
+            double radius = 0.9D;
             if (AnomalyContact.horizontal(x, z, center.x, center.z,
                     instance.region().sizeX() * 0.5D, instance.region().sizeZ() * 0.5D, radius)) {
                 victims.add(entity);
@@ -637,17 +629,6 @@ public final class AnomalyManager {
                 Vec3 anchor = grounded.isEmpty() ? instance.center() : grounded.get(0).position();
                 broadcastTrigger(level, instance, anchor, false);
             }
-            case FUNNEL -> {
-                for (LivingEntity victim : victims) {
-                    // Implosion crushes downwards; the trampoline owns vertical launches.
-                    Vec3 current = victim.getDeltaMovement();
-                    setMotion(victim, new Vec3(current.x * 0.15D, -0.7D, current.z * 0.15D));
-                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 12, 1, true, false));
-                    victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1, true, false));
-                    damage(level, victim, falloffDamage(instance, victim));
-                }
-                broadcastTrigger(level, instance, instance.center(), false);
-            }
             case BLACKHOLE -> {
                 for (LivingEntity victim : victims) {
                     BlackHoleCapture.start(level, instance, victim);
@@ -695,7 +676,7 @@ public final class AnomalyManager {
     }
 
     private static void damage(ServerLevel level, LivingEntity entity, float amount) {
-        entity.hurt(level.damageSources().magic(), amount);
+        entity.hurt(new AnomalyImpactDamage(level), amount);
     }
 
     private static void playAmbientSound(ServerLevel level, AnomalyInstance instance) {
@@ -752,24 +733,13 @@ public final class AnomalyManager {
         double z = position.z;
         switch (instance.type()) {
             case ELECTRA -> {
-                // Pure geometry effect: bolts are procedural meshes, no sprite particles.
-            }
-            case KISSEL -> {
-                // Trigger packets drive the acid jets in the late, color-only world pass.
-                // Smoke sprites here interfere with shader-pack depth/atmosphere.
-            }
-            case CAROUSEL, TRAMPOLINE -> {
-                // Procedural pressure/debris trails carry the discharge without smoke sprites.
-            }
-            case STEAM -> {
-                // The trigger packet drives a smooth procedural pressure jet; no smoke sprites.
-            }
-            case FUNNEL -> {
-                if (windup) {
-                    burst(level, AnomalyParticles.GLOW, x, y, z, 6, 0.8D, 0.8D, 0.8D, 0.05D);
-                } else {
-                    burst(level, AnomalyParticles.GLOW, x, y, z, 20, 0.8D, 0.8D, 0.8D, 0.1D);
+                if (!windup) {
+                    // Procedural 3D lightning + plasma orb only; sprite bursts break under shaderpacks.
+                    // Removed legacy black-background arc sprite burst.
                 }
+            }
+            case KISSEL, CAROUSEL, TRAMPOLINE, STEAM -> {
+                // Pure procedural geometry; translucent smoke sprites break shader-pack depth/fog.
             }
             case LIGHTER -> {
                 if (windup) {
@@ -791,7 +761,7 @@ public final class AnomalyManager {
                 }
             }
             case BLACKHOLE ->
-                    burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 10 : 30, 1.0D, 1.0D, 1.0D, 0.2D);
+                    burst(level, AnomalyParticles.GLOW, x, y, z, windup ? 3 : 8, 0.8D, 0.6D, 0.8D, 0.12D);
         }
     }
 

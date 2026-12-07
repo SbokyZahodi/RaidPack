@@ -1,4 +1,8 @@
 {
+  "framedblocks:framed_post": {
+    "culling": false,
+    "occluding": false
+  },
   "framedblocks:framed_collapsible_block[face=up]": {
     "culling": false,
     "occluding": false

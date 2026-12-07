@@ -69,6 +69,7 @@ public final class PdaMovementInputTest {
     }
     public static class Screen { }
     public static final class PdaScreen extends Screen { }
+    public static final class RadialScreen extends Screen { }
     public static final class Overlay { }
     public static final class Window { public long getWindow() { return 123; } }
     public static final class Game {
@@ -124,6 +125,7 @@ public final class PdaMovementInputTest {
         bind(mapping, "net/minecraft/client/gui/screens/Screen", Screen.class);
         bind(mapping, "net/minecraft/client/gui/screens/Overlay", Overlay.class);
         bind(mapping, "com/example/examplemod/client/ProjectYPdaScreen", PdaScreen.class);
+        bind(mapping, "com/example/examplemod/client/QuickRadialScreen", RadialScreen.class);
         bind(mapping, "net/minecraft/util/Mth", Maths.class);
         bind(mapping, "net/minecraft/world/item/enchantment/EnchantmentHelper", Enchantments.class);
         bind(mapping, "net/minecraftforge/client/event/MovementInputUpdateEvent", MovementEvent.class);
@@ -219,6 +221,11 @@ public final class PdaMovementInputTest {
             update.invoke(null, event);
             require(input.forwardImpulse == .42F, "Other screens and ordinary gameplay input must be untouched");
         }
+        game.screen = new RadialScreen();
+        NativeKeys.held.add(87);
+        update.invoke(null, event);
+        require(input.up && input.forwardImpulse == 1, "Held W must move while radial wheel is open");
+        NativeKeys.held.clear();
         game.screen = new PdaScreen();
         input.forwardImpulse = .42F;
         update.invoke(null, new MovementEvent(new Player(), input));

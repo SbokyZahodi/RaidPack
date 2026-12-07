@@ -1,6 +1,8 @@
 package com.example.examplemod.extraction;
 
+import com.example.examplemod.pda.QuestLocation;
 import com.example.examplemod.world.RaidLocations;
+import com.example.examplemod.world.RaidTier;
 import com.google.gson.*;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
@@ -24,7 +26,44 @@ public final class RaidLocationsTest {
         check(RaidLocations.saved("cordon").equals(RaidLocations.CORDON), "Cordon survives saving");
         check(RaidLocations.CORDON.entries().size() == 3 && RaidLocations.CORDON.exits().size() == 2,
                 "Cordon offers three deployment approaches and two extractions");
+        check(RaidLocations.saved("dark_valley").equals(RaidLocations.DARK_VALLEY), "Dark Valley survives saving");
+        check(RaidLocations.DARK_VALLEY.entries().size() == 3 && RaidLocations.DARK_VALLEY.exits().size() == 2,
+                "Dark Valley offers three deployment approaches and two extractions");
         check(RaidLocations.find("unknown").isEmpty(), "unknown client destination rejected");
+        Set<RaidLocations.Location> grouped = new HashSet<>();
+        for (RaidTier tier : RaidTier.values()) {
+            check(tier.number() >= 1 && tier.number() <= 3, "tier number stays in the visible T1-T3 range");
+            check(!tier.locations().isEmpty(), "every visible tier has at least one destination");
+            for (RaidLocations.Location location : tier.locations()) {
+                check(RaidLocations.ALL.contains(location), "tier references a known destination");
+                check(grouped.add(location), "a destination belongs to exactly one tier");
+            }
+            FriendlyByteBuf tierBuffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                StartRaidTierPacket.encode(new StartRaidTierPacket(tier.number()), tierBuffer);
+                check(StartRaidTierPacket.decode(tierBuffer).tier() == tier.number(),
+                        "tier packet preserves the server roll request");
+                check(tierBuffer.readableBytes() == 0, "tier packet consumed exactly");
+            } finally { tierBuffer.release(); }
+        }
+        check(RaidTier.SOUTH.locations().equals(List.of(RaidLocations.AGROPROM)),
+                "T1 currently contains only Agroprom");
+        check(RaidTier.MIDDLE.locations().equals(List.of(RaidLocations.SVALKA)),
+                "T2 PDA deployment only rolls Svalka");
+        check(RaidLocations.find("dark_valley").orElseThrow().equals(RaidLocations.DARK_VALLEY),
+                "Dark Valley is registered for direct deployment");
+        check(RaidTier.ratingTier("dark_valley") == 2
+                        && QuestLocation.fromId("dark_valley") == QuestLocation.DARK_VALLEY
+                        && QuestLocation.DARK_VALLEY.level() == 2,
+                "Dark Valley uses T2 progression and loot");
+        check(!grouped.contains(RaidLocations.CORDON) && !grouped.contains(RaidLocations.KISHKA),
+                "Cordon and Kishka stay outside the tier rotation until assigned");
+        check(RaidTier.values().length == 2 && RaidTier.byNumber(3) == null,
+                "there is no T3 yet");
+        check(RaidTier.byNumber(1) == RaidTier.SOUTH && RaidTier.byNumber(2) == RaidTier.MIDDLE,
+                "visible tier numbering matches the current T1-T2 order");
+        check(RaidTier.byNumber(0) == null && RaidTier.byNumber(99) == null,
+                "invalid tier numbers never select a fallback");
         Map<String, JsonObject> objects = new HashMap<>();
         for (JsonElement element : JsonParser.parseString(Files.readString(Path.of(args[0]))).getAsJsonObject()
                 .getAsJsonArray("objects")) {
@@ -78,25 +117,15 @@ public final class RaidLocationsTest {
         }
         check(total <= profile.get("maxActive").getAsInt(), "whole finite population fits active budget");
         JsonObject cordon = objects.get(RaidLocations.CORDON.boundaryId());
-        JsonObject cordonProfile = JsonParser.parseString(Files.readString(Path.of(args[3]))).getAsJsonObject();
-        check(Files.readString(Path.of(args[3])).equals(Files.readString(Path.of(args[4]))),
-                "Cordon authored and bundled populations match");
-        Set<String> cordonPois = new HashSet<>();
-        for (JsonElement value : cordonProfile.getAsJsonArray("pois")) {
-            String id = value.getAsString();
-            cordonPois.add(id);
-            check(id.startsWith("cordon_poi_") && inside(cordon, objects.get(id).getAsJsonObject("position")),
-                    "Cordon population stays on its own territory");
+        checkLocalPopulation(RaidLocations.CORDON, objects, args[3], args[4]);
+        checkLocalPopulation(RaidLocations.DARK_VALLEY, objects, args[5], args[6]);
+        JsonObject valley = objects.get(RaidLocations.DARK_VALLEY.boundaryId());
+        for (var other : RaidLocations.ALL) {
+            if (other.equals(RaidLocations.DARK_VALLEY)) continue;
+            JsonObject otherBoundary = objects.get(other.boundaryId());
+            check(disjoint(valley, otherBoundary, "x") || disjoint(valley, otherBoundary, "z"),
+                    "Dark Valley does not overlap " + other.id());
         }
-        int cordonTotal = 0;
-        for (JsonElement value : cordonProfile.getAsJsonArray("groups")) {
-            JsonObject group = value.getAsJsonObject();
-            cordonTotal += group.get("size").getAsInt();
-            for (JsonElement poi : group.getAsJsonArray("pois")) {
-                check(cordonPois.contains(poi.getAsString()), "Cordon group references a local patrol point");
-            }
-        }
-        check(cordonTotal <= cordonProfile.get("maxActive").getAsInt(), "Cordon population fits active budget");
         for (var other : RaidLocations.ALL) {
             if (other.equals(RaidLocations.CORDON)) continue;
             JsonObject otherBoundary = objects.get(other.boundaryId());
@@ -104,9 +133,39 @@ public final class RaidLocationsTest {
                 check(!inside(otherBoundary, point.getAsJsonObject()), "Cordon does not enter another raid");
             }
         }
-        check(com.example.examplemod.pda.QuestLocation.fromId("cordon")
-                == com.example.examplemod.pda.QuestLocation.CORDON, "Cordon loot resolves its own destination");
+        check(QuestLocation.fromId("cordon") == QuestLocation.CORDON, "Cordon loot resolves its own destination");
         System.out.println("RaidLocationsTest: " + checks + " checks passed");
+    }
+
+    private static void checkLocalPopulation(RaidLocations.Location location, Map<String, JsonObject> objects,
+                                             String authoredPath, String bundledPath) throws Exception {
+        String authored = Files.readString(Path.of(authoredPath));
+        String id = location.id();
+        check(authored.equals(Files.readString(Path.of(bundledPath))), id + " authored and bundled populations match");
+        JsonObject profile = JsonParser.parseString(authored).getAsJsonObject();
+        JsonObject boundary = objects.get(location.boundaryId());
+        Set<String> pois = new HashSet<>();
+        for (JsonElement value : profile.getAsJsonArray("pois")) {
+            String poi = value.getAsString();
+            check(pois.add(poi), id + " population uses unique POIs");
+            check(poi.startsWith(location.zonePrefix() + "poi_")
+                            && inside(boundary, objects.get(poi).getAsJsonObject("position")),
+                    id + " population stays on its own territory");
+        }
+        int total = 0;
+        for (JsonElement value : profile.getAsJsonArray("groups")) {
+            JsonObject group = value.getAsJsonObject();
+            total += group.get("size").getAsInt();
+            for (JsonElement poi : group.getAsJsonArray("pois")) {
+                check(pois.contains(poi.getAsString()), id + " group references a local patrol point");
+            }
+        }
+        check(total <= profile.get("maxActive").getAsInt(), id + " population fits active budget");
+    }
+
+    private static boolean disjoint(JsonObject a, JsonObject b, String axis) {
+        return a.getAsJsonObject("max").get(axis).getAsInt() < b.getAsJsonObject("min").get(axis).getAsInt()
+                || b.getAsJsonObject("max").get(axis).getAsInt() < a.getAsJsonObject("min").get(axis).getAsInt();
     }
 
     private static boolean inside(JsonObject boundary, JsonObject point) {

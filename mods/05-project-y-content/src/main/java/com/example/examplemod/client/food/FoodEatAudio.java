@@ -44,6 +44,7 @@ public final class FoodEatAudio {
             stopAll(mc);
             return;
         }
+        if (mc.isPaused()) return;
         Set<Integer> seen = new HashSet<>();
         for (Player player : mc.level.players()) {
             int id = player.getId();

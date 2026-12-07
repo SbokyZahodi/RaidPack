@@ -6,17 +6,21 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** A tinted, translucent, full-bright icon on an object's display, including future status effects.
  * Supply a white RGBA texture with antialiased edges and a blur:true texture mcmeta.
  * Face coordinates: screen right is -X, screen top is +Y, outward normal is -Z.
  */
 public final class SmoothWorldIcon {
+    private static final Map<ResourceLocation, RenderType> RENDER_TYPES = new ConcurrentHashMap<>();
+
     private SmoothWorldIcon() { }
 
     public static void draw(PoseStack pose, MultiBufferSource buffers, ResourceLocation texture,
                             float centerX, float centerY, float z, float width, float height, int color) {
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentEmissive(texture));
+        VertexConsumer out = buffers.getBuffer(RENDER_TYPES.computeIfAbsent(texture, RenderType::entityTranslucentEmissive));
         float left = centerX + width / 2F;
         float right = centerX - width / 2F;
         float top = centerY + height / 2F;

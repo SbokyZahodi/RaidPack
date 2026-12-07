@@ -1,6 +1,9 @@
 package com.example.examplemod.client.hudshader;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.client.PdaDeviceScene;
+import com.example.examplemod.client.ProjectYInventoryScreen;
+import com.example.examplemod.client.QuickRadialScreen;
 import com.example.examplemod.infection.InfectionType;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -36,12 +39,14 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class HudShaderSystem {
     private static final Map<ResourceLocation, Pass> PASSES = new LinkedHashMap<>();
+    private static final ResourceLocation NVG_SHADER = new ResourceLocation(ExampleMod.MODID, "hud_nvg");
     private static final ResourceLocation CONTAMINATION_SHADER = new ResourceLocation(ExampleMod.MODID, "hud_contamination");
     private static TextureTarget scene;
     private static ClientLevel level;
     private static boolean registrationClosed;
 
     static {
+        register(NVG_SHADER, new NvgHudEffect());
         register(new ResourceLocation(ExampleMod.MODID, "hud_rain"), new RainHudEffect());
         register(CONTAMINATION_SHADER, new ContaminationHudEffect());
         register(new ResourceLocation(ExampleMod.MODID, "hud_head_impact"), new HeadImpactHudEffect());
@@ -69,6 +74,21 @@ public final class HudShaderSystem {
             case RADIATION -> HudShaderConfig.RADIATION_ENABLED.get() && HudShaderConfig.RADIATION_STRENGTH.get() > 0.0D;
             case PSI -> false;
         };
+    }
+
+    public static boolean canRenderNvg(Minecraft minecraft) {
+        Pass pass = PASSES.get(NVG_SHADER);
+        return canRenderWorldEffects(minecraft) && HudShaderConfig.ENABLED.get()
+                && HudShaderConfig.NVG_ENABLED.get() && pass.shader != null && !pass.failed
+                && (minecraft.screen == null || minecraft.screen instanceof QuickRadialScreen
+                        || minecraft.screen instanceof ProjectYInventoryScreen)
+                && !PdaDeviceScene.ownsHands(minecraft.player);
+    }
+
+    private static boolean canRenderWorldEffects(Minecraft minecraft) {
+        return minecraft.level != null && minecraft.player != null && !minecraft.options.hideGui
+                && minecraft.options.getCameraType().isFirstPerson()
+                && minecraft.player.isAlive() && !minecraft.player.isSpectator();
     }
 
     @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -132,12 +152,12 @@ public final class HudShaderSystem {
             releaseScene();
             return;
         }
-        if (minecraft.screen != null || minecraft.options.hideGui || !minecraft.options.getCameraType().isFirstPerson()
-                || !minecraft.player.isAlive() || minecraft.player.isSpectator()) return;
+        if (!canRenderWorldEffects(minecraft)) return;
         // Freeze sub-tick animation together with the simulation when paused.
         float partialTick = minecraft.isPaused() ? 0.0F : event.getPartialTick();
         boolean drew = false;
         for (Map.Entry<ResourceLocation, Pass> entry : PASSES.entrySet()) {
+            if (NVG_SHADER.equals(entry.getKey()) ? !canRenderNvg(minecraft) : minecraft.screen != null) continue;
             Pass pass = entry.getValue();
             if (pass.shader == null || pass.failed || !pass.effect.active(partialTick)) continue;
             event.getGuiGraphics().flush();

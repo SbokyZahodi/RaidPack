@@ -13,6 +13,59 @@
     "kishka_poi_north",
     "kishka_poi_south"
   ],
+  "reinforcements": {
+    "maxPerRaid": 3,
+    "maxBodies": 10,
+    "cooldownSeconds": 180,
+    "retrySeconds": 30,
+    "minSeconds": 180,
+    "triggerLivingShare": 0.4,
+    "minLiving": 3,
+    "densityRadius": 128,
+    "spawnBandMin": 120,
+    "spawnBandMax": 360,
+    "minGroupDistance": 96,
+    "candidates": 3,
+    "reserves": [
+      {
+        "id": "reserve_dogs",
+        "template": "mutant_dog",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.09,
+        "size": 4,
+        "pois": ["kishka_poi_hollow"],
+        "spawnRadius": 64,
+        "holdSeconds": 90,
+        "weight": 2
+      },
+      {
+        "id": "reserve_stalkers",
+        "faction": "stalker",
+        "template": "project_y_skilled",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "sizeMin": 2,
+        "sizeMax": 3,
+        "pois": ["kishka_poi_west"],
+        "spawnRadius": 48,
+        "holdSeconds": 120,
+        "weight": 1
+      },
+      {
+        "id": "reserve_bandits",
+        "faction": "bandit",
+        "template": "project_y_skilled",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "sizeMin": 2,
+        "sizeMax": 3,
+        "pois": ["kishka_poi_south"],
+        "spawnRadius": 48,
+        "holdSeconds": 120,
+        "weight": 1
+      }
+    ]
+  },
   "groups": [
     {
       "id": "kishka_bandits",
@@ -36,6 +89,24 @@
       "behavior": "project_y:roam",
       "blocksPerTick": 0.09,
       "size": 4
+    },
+    {
+      "id": "kishka_snorks_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_snork",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "size": 3,
+      "holdSeconds": 90
+    },
+    {
+      "id": "kishka_krovosos_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_krovosos",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "size": 1,
+      "holdSeconds": 150
     }
   ]
 }

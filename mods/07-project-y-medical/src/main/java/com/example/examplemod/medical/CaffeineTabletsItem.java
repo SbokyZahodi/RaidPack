@@ -16,7 +16,8 @@ public final class CaffeineTabletsItem extends MedicalItem {
     public CaffeineTabletsItem() {
         super(0.0F, MedicalBalance.CAFFEINE_USE_TICKS,
                 null, null, null,
-                "hud.examplemod.medical.caffeine_tablets", "tablets", Rarity.UNCOMMON);
+                "hud.examplemod.medical.caffeine_tablets", "tablets", Rarity.UNCOMMON,
+                0, 0, MedicalBalance.CAFFEINE_HUNGER_PERCENT);
     }
 
     @Override

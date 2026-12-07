@@ -4,6 +4,7 @@ import com.example.examplemod.inventory.ProjectYArmorStorage;
 import com.example.examplemod.inventory.ProjectYCurrency;
 import com.example.examplemod.inventory.ProjectYInventoryLayout;
 import com.example.examplemod.inventory.ProjectYInventoryMenu;
+import com.example.examplemod.inventory.ProjectYNvgStorage;
 import com.example.examplemod.inventory.ProjectYWeaponLoadout;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -31,6 +32,7 @@ public record OpenInventoryPacket() {
                 int roubles = ProjectYCurrency.getRoubles(player);
                 var layout = ProjectYInventoryLayout.loadFor(player);
                 var armor = ProjectYArmorStorage.loadFor(player);
+                var nvg = ProjectYNvgStorage.loadFor(player);
                 var weaponLoadout = ProjectYWeaponLoadout.loadFor(player);
                 MenuProvider provider = new net.minecraft.world.SimpleMenuProvider(
                         (containerId, inventory, menuPlayer) -> ProjectYInventoryMenu.server(
@@ -40,6 +42,7 @@ public record OpenInventoryPacket() {
                     buffer.writeVarInt(roubles);
                     ProjectYInventoryLayout.write(layout, buffer);
                     ProjectYArmorStorage.write(armor, buffer);
+                    ProjectYNvgStorage.write(nvg, buffer);
                     ProjectYWeaponLoadout.write(weaponLoadout, buffer);
                     buffer.writeBoolean(false);
                 });

@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Real NBT, vanilla/extra storage and packet roundtrips; no world or game launch. */
+/** Real NBT, legacy migration and backpack packet roundtrips; no world or game launch. */
 public final class LargeStackPersistenceTest {
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
@@ -38,6 +38,7 @@ public final class LargeStackPersistenceTest {
             legacy.putByte("Count", (byte) count);
             require(ItemStack.of(roundtrip(legacy)).getCount() == count, "Legacy byte count: " + count);
         }
+        verifyMigration();
         System.out.println("Large stacks passed: 127/128/255/256/300 boundaries, vanilla and extra slots, NBT, legacy saves, mixed/empty packets and exact tags; no game started.");
     }
 
@@ -76,20 +77,62 @@ public final class LargeStackPersistenceTest {
     }
 
     private static void verifyBackpackExtraPacket(ItemStack stack) {
-        ItemStack[] stacks = new ItemStack[ProjectYBackpackInventory.EXTRA_SLOTS];
-        for (int slot = 0; slot < stacks.length; slot++) stacks[slot] = ItemStack.EMPTY;
-        stacks[4] = stack.copy();
+        ItemStack[] stacks = new ItemStack[ProjectYBackpackInventory.BACKPACK_SLOTS];
+        stacks[0] = ItemStack.EMPTY;
+        stacks[49] = stack.copy();
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
             SyncBackpackExtraPacket.encode(new SyncBackpackExtraPacket(stacks), buffer);
             SyncBackpackExtraPacket decoded = SyncBackpackExtraPacket.decode(buffer);
             require(decoded.stacks().length == stacks.length, "Extra packet slot count");
             for (int slot = 0; slot < stacks.length; slot++) {
-                require(ItemStack.matches(stacks[slot], decoded.stacks()[slot]),
-                        "Extra packet stack " + slot);
+                ItemStack expected = stacks[slot];
+                require(expected == null ? decoded.stacks()[slot] == null
+                                : decoded.stacks()[slot] != null && ItemStack.matches(expected, decoded.stacks()[slot]),
+                        "Backpack packet update at slot " + slot);
             }
             require(!buffer.isReadable(), "Extra packet framing");
         } finally { buffer.release(); }
+    }
+
+    private static void verifyMigration() throws IOException {
+        Inventory vanilla = new Inventory(null);
+        ItemStack held = new ItemStack(Items.CROSSBOW);
+        held.getOrCreateTag().putString("project_y_active", "drawn");
+        vanilla.setItem(0, held);
+        vanilla.setItem(36, new ItemStack(Items.IRON_BOOTS));
+        vanilla.setItem(40, new ItemStack(Items.SHIELD));
+        ListTag legacy = new ListTag();
+        for (int slot = 1; slot < 51; slot++) {
+            ItemStack stack = new ItemStack(Items.STONE, 300);
+            stack.getOrCreateTag().putInt("origin", slot);
+            if (slot < 36) {
+                vanilla.setItem(slot, stack);
+            } else {
+                CompoundTag entry = stack.save(new CompoundTag());
+                entry.putInt("Slot", slot - 36);
+                legacy.add(entry);
+            }
+        }
+        CompoundTag data = new CompoundTag();
+        data.put("project_y_backpack_extra", legacy);
+        var storage = ProjectYBackpackInventory.createExtraStorage();
+        data = roundtrip(data);
+        ProjectYBackpackInventory.migrateLegacy(vanilla, storage, data);
+        ProjectYBackpackInventory.migrateLegacy(vanilla, storage, data);
+        var reloaded = ProjectYBackpackInventory.createExtraStorage();
+        ProjectYBackpackInventory.migrateLegacy(vanilla, reloaded, roundtrip(data));
+        for (int slot = 1; slot < 51; slot++) {
+            ItemStack stack = reloaded.getItem(slot - 1);
+            require(stack.getCount() == 300 && stack.getOrCreateTag().getInt("origin") == slot,
+                    "Migration preserves the exact stack and logical slot " + slot);
+            if (slot < 36) {
+                require(vanilla.getItem(slot).isEmpty(), "Migration clears the original carried slot " + slot);
+            }
+        }
+        require(vanilla.getItem(0) == held && vanilla.getItem(36).is(Items.IRON_BOOTS)
+                && vanilla.getItem(40).is(Items.SHIELD), "Migration retains the live hand, armor and offhand");
+        require(!data.contains("project_y_backpack_extra"), "Legacy list is removed from the updated save");
     }
 
     private static CompoundTag roundtrip(CompoundTag tag) throws IOException {

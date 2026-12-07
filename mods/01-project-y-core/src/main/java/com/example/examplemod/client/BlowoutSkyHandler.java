@@ -12,7 +12,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -25,9 +24,7 @@ import net.minecraftforge.client.event.RegisterShadersEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL14;
@@ -93,7 +90,7 @@ public final class BlowoutSkyHandler {
     }
 
     /** Called after LevelRenderer returns, before the hand pass clears world depth. */
-    public static void renderCompletedWorld(float partialTick) {
+    public static void renderCompletedWorld(float partialTick, PoseStack worldPose, Matrix4f worldProjection) {
         Minecraft mc = Minecraft.getInstance();
         BlowoutClient.Snapshot snapshot = BlowoutClient.snapshot();
         if (mc.level == null || mc.player == null || !snapshot.active()
@@ -214,7 +211,8 @@ public final class BlowoutSkyHandler {
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
                 skyboxPass.setSampler("Sampler0", skyTexture);
                 RenderSystem.setShaderTexture(0, textureId);
-                bindSkyboxUniforms(skyboxPass, mc, partialTick, projection, intensity, flashAmount, skyAlpha);
+                bindSkyboxUniforms(skyboxPass, mc, partialTick, worldProjection, worldPose.last().pose(),
+                        intensity, flashAmount, skyAlpha);
                 builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
                 builder.vertex(pose, -1.0F, 1.0F, 1.0F).endVertex();
                 builder.vertex(pose, 1.0F, 1.0F, 1.0F).endVertex();
@@ -281,44 +279,14 @@ public final class BlowoutSkyHandler {
     }
 
     private static void bindSkyboxUniforms(ShaderInstance shader, Minecraft mc, float partialTick,
-                                           Matrix4f projection, float intensity, float flash, float skyAlpha) {
-        Camera camera = mc.gameRenderer.getMainCamera();
-        // Forge's ComputeCameraAngles handler stores only yaw/pitch back into the
-        // camera (setAnglesInternal keeps the up/left/look vectors pre-shake; the
-        // roll is never stored at all). Sampling the panorama with those vectors
-        // kept the stretched sky still while the shaken terrain tilted around it,
-        // which read as the world trembling under a fixed eye. Rebuild the basis
-        // from the final pose angles: the world pose applies the roll, then
-        // pitch, then yaw, so its transposed view-basis is yaw(-y-180) * pitch(-x)
-        // * roll(-z) in world axes. With no shake this degrades exactly to the
-        // pre-shake camera vectors.
-        BlowoutOverlay.Shudder shudder = BlowoutOverlay.shudder(partialTick);
-        Matrix3f frame = new Matrix3f();
-        frame.rotationY(-Mth.DEG_TO_RAD * (camera.getYRot() + 180.0F));
-        frame.rotateX(-Mth.DEG_TO_RAD * camera.getXRot());
-        frame.rotateZ(-Mth.DEG_TO_RAD * shudder.roll());
-        Vector3f forward = frame.transform(new Vector3f(0.0F, 0.0F, -1.0F), new Vector3f());
-        Vector3f up = frame.transform(new Vector3f(0.0F, 1.0F, 0.0F), new Vector3f());
-        Vector3f right = frame.transform(new Vector3f(1.0F, 0.0F, 0.0F), new Vector3f());
-        setUniform(shader, "CameraForward", forward.x, forward.y, forward.z);
-        setUniform(shader, "CameraRight", right.x, right.y, right.z);
-        setUniform(shader, "CameraUp", up.x, up.y, up.z);
-
-        float tanHalfFov;
-        float aspect;
-        float m11 = projection.m11();
-        float m00 = projection.m00();
-        if (Math.abs(m11) > 1.0E-4F && Math.abs(m00) > 1.0E-4F) {
-            // For a standard perspective matrix m11 = 1/tan(fovY/2) and
-            // m00 = 1/(tan(fovY/2)*aspect). This tracks Oculus and FOV effects.
-            tanHalfFov = 1.0F / Math.abs(m11);
-            aspect = Math.abs(m11 / m00);
-        } else {
-            tanHalfFov = (float) Math.tan(Math.toRadians(mc.options.fov().get()) * 0.5D);
-            aspect = (float) mc.getWindow().getWidth() / Math.max(1.0F, (float) mc.getWindow().getHeight());
+                                           Matrix4f projection, Matrix4f worldView, float intensity, float flash, float skyAlpha) {
+        // Use the exact matrices submitted to LevelRenderer, including walking
+        // bob, hurt tilt, Forge camera roll and projection effects. Extracting
+        // only FOV or rebuilding yaw/pitch pins the panorama during those effects.
+        var inverse = shader.getUniform("InverseViewProjection");
+        if (inverse != null) {
+            inverse.set(BlowoutSkyView.inverseViewProjection(projection, worldView));
         }
-        setUniform(shader, "TanHalfFov", Mth.clamp(tanHalfFov, 0.05F, 5.0F));
-        setUniform(shader, "Aspect", Mth.clamp(aspect, 0.1F, 10.0F));
         setUniform(shader, "Intensity", intensity);
         setUniform(shader, "Flash", flash);
         setUniform(shader, "SkyAlpha", skyAlpha);
@@ -331,13 +299,6 @@ public final class BlowoutSkyHandler {
         var uniform = shader.getUniform(name);
         if (uniform != null) {
             uniform.set(value);
-        }
-    }
-
-    private static void setUniform(ShaderInstance shader, String name, float x, float y, float z) {
-        var uniform = shader.getUniform(name);
-        if (uniform != null) {
-            uniform.set(x, y, z);
         }
     }
 

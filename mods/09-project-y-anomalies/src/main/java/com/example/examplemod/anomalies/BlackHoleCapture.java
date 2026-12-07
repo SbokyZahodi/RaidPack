@@ -17,6 +17,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -36,6 +37,20 @@ public final class BlackHoleCapture {
         victim.stopRiding();
         ACTIVE.put(victim.getUUID(), new Capture(victim, level, field, victim.position(), level.getGameTime()));
         signal(victim, true);
+    }
+
+    /** A temporary event field cannot keep pulling or damage a victim after it disappears. */
+    public static void cancel(ServerLevel level, List<AnomalyInstance> fields) {
+        var it = ACTIVE.values().iterator();
+        while (it.hasNext()) {
+            Capture capture = it.next();
+            if (capture.level != level || !fields.contains(capture.field)) continue;
+            if (capture.victim.isAlive() && !capture.victim.isRemoved() && capture.victim.level() == level) {
+                motion(capture.victim, Vec3.ZERO);
+            }
+            signal(capture.victim, false);
+            it.remove();
+        }
     }
 
     private static void signal(LivingEntity victim, boolean active) {
@@ -65,7 +80,7 @@ public final class BlackHoleCapture {
                 if (destination != null) victim.teleportTo(destination.x, destination.y, destination.z);
                 motion(victim, Vec3.ZERO);
                 victim.fallDistance = 0;
-                victim.hurt(level.damageSources().magic(), capture.field.type().damage());
+                victim.hurt(new AnomalyImpactDamage(level), capture.field.type().damage());
                 signal(victim, false);
                 it.remove();
                 continue;

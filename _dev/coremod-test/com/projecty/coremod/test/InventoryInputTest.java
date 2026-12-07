@@ -69,7 +69,7 @@ public final class InventoryInputTest {
     }
     public static final class Hud {
         public static int active = 0;
-        public static final boolean[] items = new boolean[9];
+        public static final boolean[] items = new boolean[10];
         public static int getActiveSlot() { return active; }
         public static boolean hasItem(int slot, Player player) { return items[slot]; }
     }
@@ -97,7 +97,7 @@ public final class InventoryInputTest {
         mapping.put("com/example/examplemod/network/OpenInventoryPacket", Type.getInternalName(OpenPacket.class));
         Loader loader = new Loader();
         Path classes = Path.of(args[0]);
-        loader.define(probe(classes, CLIENT, Set.of("weaponSlotForKey"), mapping));
+        loader.define(probe(classes, CLIENT, Set.of("weaponSlotForKey", "isHotbarNumberKey"), mapping));
         Class<?> callbacks = loader.define(probe(classes, EVENTS, Set.of("onKeyInput", "onMouseScrolling"), mapping));
         Method key = callbacks.getMethod("onKeyInput", KeyEvent.class);
         Method wheel = callbacks.getMethod("onMouseScrolling", Wheel.class);
@@ -119,15 +119,21 @@ public final class InventoryInputTest {
         for (int slot = 0; slot < 9; slot++) {
             for (VanillaKey vanilla : game.options.keyHotbarSlots) vanilla.clicks = 1;
             key.invoke(null, new KeyEvent(49 + slot, 2 + slot, 1));
-            require(Network.packets.get(slot).equals(new DrawPacket(slot)), "Wrong loadout slot for " + (slot + 1));
+            if (slot < 3) {
+                require(Network.packets.size() == slot + 1 && Network.packets.get(slot).equals(new DrawPacket(slot)),
+                        "Wrong loadout slot for " + (slot + 1));
+            } else {
+                require(Network.packets.size() == 3,
+                        "Keys 4-9 must not draw quick slots directly (" + (slot + 1) + ")");
+            }
             for (VanillaKey vanilla : game.options.keyHotbarSlots) {
                 require(!vanilla.consumeClick(), "Vanilla hotbar must not change behind Project Y's loadout");
             }
         }
-        require(Network.packets.size() == 9, "One draw request per number press");
+        require(Network.packets.size() == 3, "Only keys 1-3 emit draw requests");
         game.options.keyHotbarSlots[0].clicks = 1;
         key.invoke(null, new KeyEvent(49, 2, 2));
-        require(Network.packets.size() == 9 && !game.options.keyHotbarSlots[0].consumeClick(),
+        require(Network.packets.size() == 3 && !game.options.keyHotbarSlots[0].consumeClick(),
                 "Holding a number must suppress vanilla repeats without another draw request");
         Network.packets.clear();
         key.invoke(null, new KeyEvent(258, 15, 1));
@@ -150,8 +156,8 @@ public final class InventoryInputTest {
         Wheel next = new Wheel(-1), previous = new Wheel(1);
         wheel.invoke(null, next);
         wheel.invoke(null, previous);
-        require(next.canceled && previous.canceled && Network.packets.equals(List.of(new DrawPacket(2), new DrawPacket(8))),
-                "Wheel must skip empty slots, wrap, and cancel vanilla scrolling");
+        require(next.canceled && previous.canceled && Network.packets.equals(List.of(new DrawPacket(2), new DrawPacket(2))),
+                "Wheel must cycle through primary/secondary/hand slots only, skipping quick slots, and cancel vanilla scrolling");
         Network.packets.clear();
         java.util.Arrays.fill(Hud.items, false);
         wheel.invoke(null, new Wheel(-1));

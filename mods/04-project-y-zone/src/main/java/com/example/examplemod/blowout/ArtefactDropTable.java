@@ -64,7 +64,6 @@ public final class ArtefactDropTable {
                 weighted("krov_kamnya"),
                 weighted("lomot_masa"),
                 weighted("prujina"),
-                weighted("sc2019_25160"),
                 weighted("sc2019_11350"),
                 weighted("sc2019_11352"),
                 weighted("goldfish")));
@@ -108,25 +107,9 @@ public final class ArtefactDropTable {
                 weighted("plamya"),
                 weighted("solnce"),
                 weighted("sc2019_11055"),
-                weighted("sc2019_11400"),
-                weighted("sc2019_11401"),
-                weighted("sc2019_11402"),
-                weighted("sc2019_11403"),
                 weighted("plenka"),
                 weighted("ulitka")));
-        // Funnel/Voronka: cheap gravity finds dominate rare and epic jackpots.
-        POOLS.put("funnel", List.of(
-                weighted("koluchka"),
-                weighted("lomot_masa"),
-                weighted("prujina"),
-                weighted("goldfish"),
-                weighted("gravi"),
-                weighted("vivert"),
-                weighted("yantar"),
-                weighted("sc2019_11303"),
-                weighted("sc2019_11305"),
-                weighted("kristal")));
-        // Mirror/bubble and legacy event artefacts also occur in black holes;
+        // Mirror/bubble artefacts also occur in black holes;
         // compatible existing fields keep them reachable on the current map.
         POOLS.put("blackhole", List.of(
                 weighted("koluchka"),
@@ -140,10 +123,6 @@ public final class ArtefactDropTable {
                 weighted("sc2019_11352"),
                 weighted("sc2019_11353"),
                 weighted("sc2019_11354"),
-                weighted("sc2019_11400"),
-                weighted("sc2019_11401"),
-                weighted("sc2019_11402"),
-                weighted("sc2019_11403"),
                 weighted("kristal")));
     }
 
@@ -161,9 +140,9 @@ public final class ArtefactDropTable {
         return globalPool();
     }
 
-    /** Global fallback: every artefact weighted by its sale price. */
+    /** Global fallback: every obtainable artefact weighted by its sale price. */
     public static List<WeightedDrop> globalPool() {
-        return ArtefactCatalog.entries().stream()
+        return ArtefactCatalog.lootEntries().stream()
                 .map(entry -> new WeightedDrop(entry.id(), entry.weight()))
                 .toList();
     }

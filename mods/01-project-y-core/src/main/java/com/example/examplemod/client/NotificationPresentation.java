@@ -28,7 +28,7 @@ final class NotificationPresentation {
         ui.pose().translate(x, y, 0);
         ui.pose().scale(size / 24, size / 24, 1);
         ui.setColor(color);
-        ui.setStrokeWidth(1.5F);
+        ui.setStrokeWidth(Math.max(1.5F, 22.0F / Math.max(8.0F, size)));
         try {
             if (kind == TaskNotificationClient.Kind.ITEM) {
                 PdaGlyphs.draw(ui, PdaGlyphs.Icon.CRATE, 0, 0, 24, color);
@@ -47,6 +47,7 @@ final class NotificationPresentation {
                 ui.strokeRoundRect(15, 11, 23, 16, 1.5F);
                 ui.fillCircle(18, 13.5F, 0.7F);
             } else if (kind == TaskNotificationClient.Kind.CHECKPOINT) {
+                // Same binoculars as the territory marker on the quest map.
                 PdaGlyphs.draw(ui, PdaGlyphs.Icon.SCOUT, 0, 0, 24, color);
             } else if (kind == TaskNotificationClient.Kind.STASH) {
                 // Shadow of Chernobyl's stash marker: three upright triangles in a circle.
@@ -68,11 +69,11 @@ final class NotificationPresentation {
                 ui.strokeRoundRect(7, 14, 17, 20, 2);
             } else if (kind == TaskNotificationClient.Kind.RADIO
                     || kind == TaskNotificationClient.Kind.MESSAGE) {
-                ui.fillCircle(12, 17, 1.5F);
-                line(ui, 8, 14, 6, 11); line(ui, 6, 11, 8, 8);
-                line(ui, 16, 14, 18, 11); line(ui, 18, 11, 16, 8);
-                line(ui, 5, 17, 2, 11); line(ui, 2, 11, 5, 5);
-                line(ui, 19, 17, 22, 11); line(ui, 22, 11, 19, 5);
+                drawWaveformBar(ui, 3.0F, 9.0F, 15.0F);
+                drawWaveformBar(ui, 7.0F, 5.5F, 18.5F);
+                drawWaveformBar(ui, 11.0F, 2.5F, 21.5F);
+                drawWaveformBar(ui, 15.0F, 5.5F, 18.5F);
+                drawWaveformBar(ui, 19.0F, 9.0F, 15.0F);
             } else if (kind == TaskNotificationClient.Kind.RANK_UP
                     || kind == TaskNotificationClient.Kind.RANK_DOWN) {
                 // Two chevrons: the direction is readable at the 18 px slot size.
@@ -149,6 +150,10 @@ final class NotificationPresentation {
         ui.strokeRoundRect(2, 17, 18, 23, 3);
     }
 
+    private static void drawWaveformBar(ExtendedGuiGraphics ui, float x, float top, float bottom) {
+        ui.fillRoundRect(x, top, x + 2.2F, bottom, 1.1F);
+    }
+
     /** Fixed grouping spaces keep amounts readable in every client language. */
     static String signedNumber(long value) {
         return (value >= 0 ? "+" : "") + groupedNumber(value);
@@ -157,18 +162,6 @@ final class NotificationPresentation {
     /** Unsigned grouped value for absolute numbers such as the current rating. */
     static String groupedNumber(long value) {
         return String.format(java.util.Locale.ROOT, "%,d", value).replace(',', ' ');
-    }
-
-    /** Compact multiplier: 1, 1.25, 1.5, 2. */
-    static String shortDecimal(double value) {
-        String text = String.format(java.util.Locale.ROOT, "%.2f", value);
-        while (text.endsWith("0")) {
-            text = text.substring(0, text.length() - 1);
-        }
-        if (text.endsWith(".")) {
-            text = text.substring(0, text.length() - 1);
-        }
-        return text;
     }
 
     private static void line(ExtendedGuiGraphics ui, float x1, float y1, float x2, float y2) {

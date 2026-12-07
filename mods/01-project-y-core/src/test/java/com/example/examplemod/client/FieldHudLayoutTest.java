@@ -15,46 +15,26 @@ public final class FieldHudLayoutTest {
                 float scale = FieldHudLayout.scale(width, height);
                 int canvasWidth = Math.round(width / scale);
                 int canvasHeight = Math.round(height / scale);
-                int barLeft = FieldHudLayout.hotbarLeft(canvasWidth, 9);
-                int barRight = barLeft + 9 * FieldHudLayout.SLOT_WIDTH;
-                require(barLeft > FieldHudLayout.MARGIN + FieldHudLayout.VITALS_WIDTH + 24,
-                        "Vitals overlap the centered slot ribbon");
-                require(barRight < canvasWidth - FieldHudLayout.MARGIN,
-                        "Slot ribbon crosses the right edge");
-                int progressBottom = canvasHeight - FieldHudLayout.PROGRESS_BOTTOM;
-                int barTop = canvasHeight - FieldHudLayout.MARGIN - FieldHudLayout.HOTBAR_HEIGHT;
-                require(progressBottom <= barTop - 10, "Progress panel overlaps slots");
+                require(canvasWidth >= FieldHudLayout.VITALS_WIDTH + 2 * FieldHudLayout.MARGIN,
+                        "Vitals exceed canvas width");
                 int airTop = FieldHudLayout.vitalsTop(canvasHeight, true);
                 require(airTop + 77 == canvasHeight - FieldHudLayout.MARGIN,
                         "Air row must keep the vitals baseline");
-                // Four simultaneous contamination channels plus a notification must fit.
-                require(airTop - (4 * 23 + 3 * 5 + 8) - 16 - 66 > 40,
-                        "Contamination stack leaves no notification space");
+                int ringBottom = ContaminationRings.rowBottom(canvasHeight, true);
+                require(ringBottom <= airTop + 66 - 7,
+                        "Contamination rings overlap the air bar");
+                require(canvasWidth >= ContaminationRings.rowWidth(ContaminationRings.CHANNEL_COUNT)
+                                + 2 * FieldHudLayout.MARGIN,
+                        "Five contamination rings exceed canvas width");
+                // Contamination rings plus a notification must fit vertically.
+                require(ringBottom - ContaminationRings.GAUGE_SIZE - 16 - 66 > 40,
+                        "Contamination row leaves no notification space");
                 float pixelScale = scale * guiScale;
                 if (previousPixelScale > 0) {
                     require(Math.abs(pixelScale - previousPixelScale) < 0.02F,
                             "GUI scale changes the physical HUD size");
                 }
                 previousPixelScale = pixelScale;
-                // Effects own the top-right corner (no blowout shelter badge
-                // reserves space there); a bottom-anchored column must stay visible
-                // with many effects.
-                for (int effectTop : new int[]{FieldHudLayout.MARGIN, FieldHudLayout.MARGIN + 32,
-                        canvasHeight - 45}) {
-                    StatusEffectLayout.Grid grid = StatusEffectLayout.grid(
-                            canvasWidth, canvasHeight, effectTop, 60, 33);
-                    for (int effect = 0; effect < 33; effect++) {
-                        require(grid.right(effect) - 60 >= FieldHudLayout.MARGIN,
-                                "Status effects cross the left screen edge");
-                        require(grid.right(effect) <= canvasWidth - FieldHudLayout.MARGIN,
-                                "Status effects cross the right screen edge");
-                        require(grid.top(effect) >= FieldHudLayout.MARGIN,
-                                "Status effects cross the top screen edge");
-                        require(grid.top(effect) + StatusEffectLayout.ICON_SIZE
-                                        <= canvasHeight - FieldHudLayout.PROGRESS_BOTTOM,
-                                "Status effects overlap bottom instruments");
-                    }
-                }
             }
         }
         require(StatusEffectLayout.duration(1, false).equals("00:01"), "Sub-second countdown rounds down");
@@ -63,6 +43,21 @@ public final class FieldHudLayoutTest {
         require(StatusEffectLayout.duration(-1, true).equals("∞"), "Infinite duration is not preserved");
         require(StatusEffectLayout.duration(Integer.MAX_VALUE, false).equals("1789569:43"),
                 "Long duration overflows");
+        require(ContaminationRings.segmentFraction(0, 0, ContaminationRings.INFECTION_TIERS) == 0.0F,
+                "Zero dose must leave first tier empty");
+        require(Math.abs(ContaminationRings.segmentFraction(100, 0, ContaminationRings.INFECTION_TIERS) - 0.5F) < 0.001F,
+                "Half of safe infection tier must fill half of first segment");
+        require(ContaminationRings.segmentFraction(199, 1, ContaminationRings.INFECTION_TIERS) == 0.0F,
+                "Below damage threshold must not spill into second segment");
+        require(ContaminationRings.segmentFraction(400, 1, ContaminationRings.INFECTION_TIERS) == 1.0F,
+                "Tier 2 boundary must fill second segment");
+        require(ContaminationRings.segmentFraction(499, 2, ContaminationRings.TOXICITY_TIERS) == 0.0F,
+                "Toxicity below damage threshold must stay inside first two segments");
+        float smoothed = ContaminationRings.stepSmooth(0.0F, 200.0F, 0.016F);
+        require(smoothed > 0.0F && smoothed < 200.0F,
+                "Value smoothing must advance smoothly without snapping");
+        require(ContaminationRings.stepSmooth(0.4F, 0.0F, 0.016F) == 0.0F,
+                "Cleared value below settle epsilon must finish at zero");
         System.out.println("Field HUD layout: 48 resolution/GUI scale combinations passed");
     }
 

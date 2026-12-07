@@ -22,7 +22,8 @@ public final class BystrinItem extends MedicalItem {
     public BystrinItem() {
         super(0.0F, MedicalBalance.BYSTRIN_USE_TICKS,
                 null, null, null,
-                "hud.examplemod.medical.bystrin", "medcocktail", Rarity.UNCOMMON);
+                "hud.examplemod.medical.bystrin", "medcocktail", Rarity.UNCOMMON,
+                0, 0, MedicalBalance.BYSTRIN_HUNGER_PERCENT);
     }
 
     @Override

@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Y — звуки обыска</title>
+<style>
+@layer audition-fallback {
+  :root {
+    color-scheme: light dark;
+    --foreground: light-dark(#232a28, #e6e9e6);
+    --muted-foreground: light-dark(#606965, #a2aaa5);
+    --card: light-dark(#f4f5f2, #202623);
+    --card-foreground: var(--foreground);
+    --secondary: light-dark(#e9ece8, #303832);
+    --secondary-foreground: var(--foreground);
+    --primary: light-dark(#32483c, #c5d7c3);
+    --primary-foreground: light-dark(#ffffff, #17241a);
+    --accent: light-dark(#e5eee4, #2c3b2f);
+    --border: light-dark(#d4dbd4, #3a433c);
+    --ring: light-dark(#557b5a, #97be9b);
+    --destructive: light-dark(#a52d31, #f19a9d);
+    --radius: 12px;
+    --font-sans: "Segoe UI", system-ui, sans-serif;
+    --font-mono: Consolas, monospace;
+    --font-size-base: 14px;
+  }
+  body { margin: 0; font-family: var(--font-sans); color: var(--foreground); font-size: var(--font-size-base); line-height: 1.5; }
+  .btn { font: inherit; color: var(--secondary-foreground); background: var(--secondary); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .btn-primary { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+  .form-select { font: inherit; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 7px; padding: 8px; }
+  .form-label { display: grid; gap: 6px; }
+  .form-check { display: flex; align-items: center; gap: 8px; }
+  .form-check-input { accent-color: var(--primary); }
+  .form-range { accent-color: var(--primary); }
+  .card { background: var(--card); color: var(--card-foreground); padding: 16px; border-radius: var(--radius); }
+  .text-muted { color: var(--muted-foreground); }
+  .text-small { font-size: 12px; }
+  .viz-controls, .viz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .progress { overflow: hidden; border-radius: 4px; background: var(--secondary); height: 4px; }
+  .progress-bar { height: 4px; background: var(--primary); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (pointer: coarse) { .btn { min-height: 44px; } .form-select { min-height: 44px; font-size: 16px; } .form-check { min-height: 44px; } }
+}
+#search-audition { font-family: var(--font-sans); color: var(--foreground); max-width: 960px; margin-inline: auto; display: grid; gap: 20px; }
+#search-audition * { box-sizing: border-box; }
+#search-audition h1, #search-audition p { margin: 0; }
+#search-audition h1 { font-size: inherit; font-weight: 500; }
+#search-audition .intro { display: grid; gap: 4px; padding-right: 94px; }
+#search-audition .settings { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
+#search-audition .field { display: grid; gap: 6px; flex: 1 1 190px; min-width: 0; }
+#search-audition .levels { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+#search-audition .volume { display: grid; gap: 4px; width: 190px; }
+#search-audition .volume-label { display: flex; justify-content: space-between; }
+#search-audition .variants { display: grid; }
+#search-audition .variant { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px 16px; padding-block: 16px; border-top: 1px solid var(--border); align-items: center; }
+#search-audition .variant-choice { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+#search-audition .variant-choice input { margin-top: 5px; flex: 0 0 auto; }
+#search-audition .variant-copy { display: grid; gap: 5px; }
+#search-audition .name { font-weight: 500; }
+#search-audition .number { font-family: var(--font-mono); font-weight: 400; color: var(--muted-foreground); margin-right: 8px; }
+#search-audition .description { color: var(--muted-foreground); }
+#search-audition .transport { display: grid; gap: 12px; }
+#search-audition .playing { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+#search-audition .clock { font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+#search-audition .notice { color: var(--muted-foreground); }
+#search-audition .error { color: var(--destructive); }
+#search-audition .foot { display: grid; gap: 5px; }
+@media (max-width: 460px) {
+  #search-audition { gap: 16px; }
+  #search-audition .variant { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  #search-audition .variant-actions { margin-left: 26px; }
+  #search-audition .field { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<main id="search-audition">
+  <div class="intro">
+    <h1>Звуки обыска</h1>
+    <p class="text-muted">Четыре варианта и текущий звук для сравнения.</p>
+  </div>
+
+  <div class="settings">
+    <label class="field form-label" for="container-kind">Что обыскиваем
+      <select class="form-select" id="container-kind">
+        <option value="body">Тело · 1,65 с</option>
+        <option value="backpack">Рюкзак · 1,25 с</option>
+        <option value="crate">Ящик · 1,15 с</option>
+        <option value="safe">Тайник · 1,80 с</option>
+        <option value="empty">Пустой контейнер · 0,50 с</option>
+      </select>
+    </label>
+    <label class="field form-label" for="listen-mode">Что слушаем
+      <select class="form-select" id="listen-mode">
+        <option value="full">Обыск целиком</option>
+        <option value="rustle">Отдельный шорох</option>
+        <option value="found">Появление одной вещи</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="levels">
+    <label class="volume form-label" for="volume">
+      <span class="volume-label"><span>Громкость</span><output id="volume-value" for="volume">100%</output></span>
+      <input class="form-range" id="volume" type="range" min="0" max="100" step="1" value="100">
+    </label>
+    <label class="form-check">
+      <input class="form-check-input" id="equal-level" type="checkbox">
+      <span class="form-check-label">Сравнять громкость для сравнения тембра</span>
+    </label>
+  </div>
+
+  <div class="variants" role="group" aria-label="Варианты звука"></div>
+
+  <section class="card transport" aria-label="Сравнение выбранного варианта">
+    <div class="playing">
+      <span id="play-status" role="status" aria-live="polite">Выбран вариант «Мягкая ткань»</span>
+      <span class="clock" id="play-clock">0,00 с</span>
+    </div>
+    <div class="progress" id="play-progress" role="progressbar" aria-label="Прослушивание" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar" style="width:0%"></div>
+    </div>
+    <div class="viz-controls">
+      <button class="btn btn-primary" type="button" id="compare">Текущий → выбранный</button>
+      <button class="btn" type="button" id="repeat">Повторить ×5</button>
+      <button class="btn" type="button" id="stop" disabled>Стоп</button>
+    </div>
+    <p class="text-small notice" id="context-note">Два шороха и шесть находок в примерном ритме обыска тела.</p>
+  </section>
+
+  <p class="error" id="audio-error" role="alert" hidden></p>
+  <div class="foot text-small text-muted">
+    <p>В каждом новом наборе — три вариации шороха. Повторы чередуют их.</p>
+    <p>Это демонстрация звуков и ритма: игровое окружение и настройки громкости здесь не воспроизводятся. Звуки в моде пока не заменены.</p>
+  </div>
+</main>
+<script id="search-audio-data" type="application/json">__AUDIO_MANIFEST__</script>
+<script>
+(() => {
+  'use strict';
+  const root = document.getElementById('search-audition');
+  const data = JSON.parse(document.getElementById('search-audio-data').textContent);
+  const byId = id => root.querySelector('#' + id);
+  const variants = data.variants;
+  const profiles = {
+    body: { ticks: 33, found: [3, 7, 12, 19, 24, 29], label: 'тела' },
+    backpack: { ticks: 25, found: [3, 7, 10, 13, 18, 22], label: 'рюкзака' },
+    crate: { ticks: 23, found: [3, 6, 9, 12, 16, 20], label: 'ящика' },
+    safe: { ticks: 36, found: [3, 7, 12, 17, 24, 31], label: 'тайника' },
+    empty: { ticks: 10, found: [], label: 'пустого контейнера' }
+  };
+  const state = { selected: 'cloth', profile: 'body', mode: 'full', volume: 100, equal: false };
+  let context = null, master = null, activeSource = null, generation = 0, frame = 0, audition = 0;
+  const decoded = new Map();
+  const radios = new Map(), buttons = new Map();
+  const status = byId('play-status'), clock = byId('play-clock');
+  const progress = byId('play-progress'), bar = progress.querySelector('.progress-bar');
+
+  for (const variant of variants) {
+    const row = document.createElement('div');
+    row.className = 'variant';
+    const label = document.createElement('label');
+    label.className = 'variant-choice form-check';
+    const radio = document.createElement('input');
+    radio.className = 'form-check-input';
+    radio.type = 'radio'; radio.name = 'search-variant'; radio.value = variant.id;
+    radio.setAttribute('aria-label', 'Выбрать: ' + variant.name);
+    const copy = document.createElement('span'); copy.className = 'variant-copy';
+    const name = document.createElement('span'); name.className = 'name';
+    const number = document.createElement('span'); number.className = 'number';
+    number.textContent = variant.number;
+    name.append(number, document.createTextNode(variant.name));
+    const desc = document.createElement('span'); desc.className = 'description';
+    desc.textContent = variant.description;
+    const character = document.createElement('span'); character.className = 'text-small text-muted';
+    character.textContent = variant.character;
+    copy.append(name, desc, character); label.append(radio, copy);
+    const actions = document.createElement('div'); actions.className = 'variant-actions';
+    const play = document.createElement('button'); play.type = 'button'; play.className = 'btn';
+    play.textContent = 'Слушать'; play.setAttribute('aria-label', 'Слушать: ' + variant.name);
+    play.addEventListener('click', () => { choose(variant.id); run('one').catch(showError); });
+    radio.addEventListener('change', () => choose(variant.id));
+    actions.append(play); row.append(label, actions); root.querySelector('.variants').append(row);
+    radios.set(variant.id, radio); buttons.set(variant.id, play);
+  }
+
+  function selected() { return variants.find(v => v.id === state.selected); }
+  function seconds(value) { return value.toFixed(2).replace('.', ',') + ' с'; }
+  function save() {
+    try { localStorage.setItem('project-y-search-audition-v1', JSON.stringify(state)); } catch (_) {}
+    if (window.openai?.setWidgetState) {
+      Promise.resolve(window.openai.setWidgetState({
+        modelContent: { selectedSearchSound: selected().name, selectedId: state.selected },
+        privateContent: { ...state }
+      })).catch(() => {});
+    }
+  }
+  function restore(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    if (variants.some(v => v.id === saved.selected)) state.selected = saved.selected;
+    if (profiles[saved.profile]) state.profile = saved.profile;
+    if (['full', 'rustle', 'found'].includes(saved.mode)) state.mode = saved.mode;
+    if (Number.isFinite(saved.volume)) state.volume = Math.min(100, Math.max(0, saved.volume));
+    if (typeof saved.equal === 'boolean') state.equal = saved.equal;
+  }
+  try { restore(JSON.parse(localStorage.getItem('project-y-search-audition-v1'))); } catch (_) {}
+  restore(window.openai?.widgetState?.privateContent);
+  window.addEventListener('openai:set_globals', event => {
+    if (event.detail?.globals?.widgetState) {
+      stop(); restore(event.detail.globals.widgetState.privateContent); sync();
+    }
+  });
+
+  function sync() {
+    byId('container-kind').value = state.profile;
+    byId('listen-mode').value = state.mode;
+    byId('volume').value = state.volume;
+    byId('volume-value').textContent = state.volume + '%';
+    byId('equal-level').checked = state.equal;
+    for (const variant of variants) {
+      radios.get(variant.id).checked = variant.id === state.selected;
+      const silent = state.mode === 'found' && !variant.found.length;
+      buttons.get(variant.id).disabled = silent;
+      buttons.get(variant.id).textContent = silent ? 'Без звука' : 'Слушать';
+    }
+    const silent = state.mode === 'found' && !selected().found.length;
+    byId('compare').disabled = state.selected === 'current' || silent;
+    byId('repeat').disabled = silent;
+    let note;
+    if (state.mode === 'rustle') note = 'Одно движение руки. При каждом прослушивании выбирается следующая вариация.';
+    else if (state.mode === 'found') note = 'Одно касание при появлении вещи. В «Тихом обыске» этот звук отключён.';
+    else if (state.profile === 'empty') note = 'Один шорох, без второго движения и сигналов находок.';
+    else note = 'Два шороха' + (selected().found.length ? ' и шесть находок' : ', без сигналов находок') +
+      ' в примерном ритме обыска ' + profiles[state.profile].label + '.';
+    byId('context-note').textContent = note;
+    status.textContent = 'Выбран вариант «' + selected().name + '»';
+  }
+  function choose(id) { stop(); state.selected = id; sync(); save(); }
+  function stop() {
+    generation++; cancelAnimationFrame(frame);
+    if (activeSource) {
+      activeSource.onended = null;
+      try { activeSource.stop(); } catch (_) {}
+      activeSource.disconnect(); activeSource = null;
+    }
+    bar.style.width = '0%'; progress.setAttribute('aria-valuenow', '0');
+    clock.textContent = '0,00 с'; byId('stop').disabled = true;
+    status.textContent = 'Выбран вариант «' + selected().name + '»';
+  }
+  function showError(error) {
+    stop();
+    byId('audio-error').hidden = false;
+    byId('audio-error').textContent = 'Не удалось воспроизвести звук. Откройте сохранённую страницу в современном браузере. ' + error.message;
+  }
+  async function getContext() {
+    if (!context) {
+      const Constructor = window.AudioContext || window.webkitAudioContext;
+      if (!Constructor) throw new Error('Web Audio недоступен.');
+      context = new Constructor({ sampleRate: data.sampleRate });
+      master = context.createGain(); master.connect(context.destination);
+    }
+    master.gain.value = state.volume / 100;
+    await context.resume();
+    if (context.state !== 'running') throw new Error('Браузер заблокировал аудио.');
+  }
+  function getBuffer(clip) {
+    if (!decoded.has(clip.sha256)) {
+      const binary = atob(clip.audio), bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const promise = context.decodeAudioData(bytes.buffer).catch(error => { decoded.delete(clip.sha256); throw error; });
+      decoded.set(clip.sha256, promise);
+    }
+    return decoded.get(clip.sha256);
+  }
+  async function mixPass(variant, seed, mode, profile) {
+    const events = [];
+    const add = (clips, index, time, gain, pitch = 1) => {
+      if (clips.length) events.push({ clip: clips[index % clips.length], time, gain, pitch });
+    };
+    if (mode === 'found') add(variant.found, seed, 0, variant.foundGain, 1.11);
+    else {
+      add(variant.rustles, seed, 0, variant.searchGain);
+      if (mode === 'full' && profile.ticks > 10) {
+        add(variant.rustles, seed + 2, Math.floor(profile.ticks / 2) / 20, variant.searchGain * .8);
+        profile.found.forEach((tick, i) => add(variant.found, seed + i, tick / 20,
+          variant.foundGain, 1.08 + ((i + 1) % 3) * .03));
+      }
+    }
+    if (!events.length) return null;
+    const ready = await Promise.all(events.map(async event => ({ ...event, buffer: await getBuffer(event.clip) })));
+    let duration = mode === 'full' ? profile.ticks / 20 : 0;
+    // Vorbis decoders may expose a padded final block. Use the recorded
+    // duration, and retain both channels of the original reference sounds.
+    for (const e of ready) duration = Math.max(duration, e.time + e.clip.duration / e.pitch);
+    const length = Math.ceil((duration + .08) * context.sampleRate);
+    const pcm = { channels: [new Float32Array(length), new Float32Array(length)], length };
+    for (const e of ready) {
+      const offset = Math.round(e.time * context.sampleRate);
+      const step = e.buffer.sampleRate / context.sampleRate * e.pitch;
+      const frames = Math.min(e.buffer.length, Math.round(e.clip.duration * e.buffer.sampleRate));
+      const count = Math.ceil(frames / step);
+      for (let channel = 0; channel < 2; channel++) {
+        const input = e.buffer.getChannelData(Math.min(channel, e.buffer.numberOfChannels - 1));
+        for (let i = 0; i < count && offset + i < pcm.length; i++) {
+          const pos = i * step, a = Math.floor(pos), t = pos - a;
+          const sample = (input[a] || 0) * (1 - t) + (a + 1 < frames ? input[a + 1] : 0) * t;
+          pcm.channels[channel][offset + i] += sample * e.gain;
+        }
+      }
+    }
+    return pcm;
+  }
+  function energy(pcm) {
+    let sum = 0, peak = 0;
+    for (const channel of pcm.channels) {
+      for (const value of channel) { sum += value * value; peak = Math.max(peak, Math.abs(value)); }
+    }
+    return { rms: Math.sqrt(sum / (pcm.length * pcm.channels.length)), peak };
+  }
+  async function prepared(variant, seed, mode, profile, equal) {
+    const pcm = await mixPass(variant, seed, mode, profile);
+    if (!pcm) return null;
+    if (equal && variant.id !== 'current') {
+      const reference = await mixPass(variants[0], seed, mode, profile);
+      const ref = energy(reference), own = energy(pcm);
+      const gain = Math.min(ref.rms / Math.max(own.rms, 1e-9), .85 / Math.max(own.peak, 1e-9));
+      for (const channel of pcm.channels) {
+        for (let i = 0; i < channel.length; i++) channel[i] *= gain;
+      }
+    }
+    return pcm;
+  }
+  async function run(kind) {
+    stop(); const token = generation;
+    byId('audio-error').hidden = true;
+    byId('stop').disabled = false; status.textContent = 'Подготовка звука…';
+    await getContext();
+    const variant = selected(), mode = state.mode, profile = profiles[state.profile], equal = state.equal;
+    const seed = audition++, parts = [], labels = [];
+    const make = v => prepared(v, seed, mode, profile, equal);
+    const gap = seconds => {
+      const length = Math.round(seconds * context.sampleRate);
+      return { channels: [new Float32Array(length), new Float32Array(length)], length };
+    };
+    if (kind === 'compare') {
+      parts.push(await make(variants[0]), gap(.55), await make(variant));
+      labels.push('A · Текущий звук', 'Пауза', 'B · ' + variant.name);
+    } else if (kind === 'repeat') {
+      for (let i = 0; i < 5; i++) {
+        if (i) { parts.push(gap(.38)); labels.push('Пауза'); }
+        parts.push(await prepared(variant, seed + i, mode, profile, equal));
+        labels.push(variant.name + ' · ' + (i + 1) + '/5');
+      }
+    } else { parts.push(await make(variant)); labels.push(variant.name); }
+    if (token !== generation) return;
+    if (parts.some(part => !part)) { stop(); status.textContent = 'В этом варианте звук находки отключён.'; return; }
+    const size = parts.reduce((sum, part) => sum + part.length, 0);
+    const buffer = context.createBuffer(2, size, context.sampleRate);
+    const segments = []; let cursor = 0;
+    parts.forEach((part, i) => {
+      for (let channel = 0; channel < 2; channel++) buffer.getChannelData(channel).set(part.channels[channel], cursor);
+      segments.push({ start: cursor / context.sampleRate, label: labels[i] }); cursor += part.length;
+    });
+    const node = context.createBufferSource(); node.buffer = buffer; node.connect(master); activeSource = node;
+    const begin = context.currentTime + .025;
+    let lastLabel = '';
+    node.onended = () => {
+      if (generation !== token) return;
+      cancelAnimationFrame(frame); node.disconnect(); activeSource = null;
+      bar.style.width = '100%'; progress.setAttribute('aria-valuenow', '100');
+      byId('stop').disabled = true; clock.textContent = seconds(buffer.duration);
+      status.textContent = 'Прослушано · ' + variant.name;
+    };
+    node.start(begin);
+    function tick() {
+      if (generation !== token || activeSource !== node) return;
+      const elapsed = Math.max(0, Math.min(buffer.duration, context.currentTime - begin));
+      const percent = Math.min(100, elapsed / buffer.duration * 100);
+      bar.style.width = percent + '%'; progress.setAttribute('aria-valuenow', String(Math.round(percent)));
+      clock.textContent = seconds(elapsed) + ' / ' + seconds(buffer.duration);
+      let segment = segments[0]; for (const s of segments) if (s.start <= elapsed) segment = s;
+      if (segment.label !== lastLabel) { lastLabel = segment.label; status.textContent = segment.label; }
+      frame = requestAnimationFrame(tick);
+    }
+    tick();
+  }
+  for (const [id, key] of [['container-kind', 'profile'], ['listen-mode', 'mode']]) {
+    byId(id).addEventListener('change', event => { stop(); state[key] = event.target.value; sync(); save(); });
+  }
+  byId('equal-level').addEventListener('change', event => { stop(); state.equal = event.target.checked; sync(); save(); });
+  byId('volume').addEventListener('input', event => {
+    state.volume = Number(event.target.value); byId('volume-value').textContent = state.volume + '%';
+    if (master) master.gain.setTargetAtTime(state.volume / 100, context.currentTime, .015);
+  });
+  byId('volume').addEventListener('change', save);
+  byId('compare').addEventListener('click', () => run('compare').catch(showError));
+  byId('repeat').addEventListener('click', () => run('repeat').catch(showError));
+  byId('stop').addEventListener('click', stop);
+  root.addEventListener('keydown', event => { if (event.key === 'Escape') stop(); });
+  window.addEventListener('pagehide', stop);
+  sync();
+})();
+</script>
+</body>
+</html>

@@ -2,35 +2,128 @@ package com.example.examplemod.content;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.simulation.api.Faction;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.RegistryObject;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Sell-only valuables found during raids and accepted by the fence. */
 public final class TradeLootContent {
-    public record Definition(String id, Rarity rarity, int price, int weight, boolean bulky) {
+    /**
+     * Broad item families used by category contracts. One item may belong to
+     * several families: a dosimeter is both technical and medical salvage.
+     */
+    public enum LootCategory {
+        DOCUMENTS("documents"),
+        SURVIVAL("survival"),
+        TECH("tech"),
+        MEDICAL("medical"),
+        VALUABLES("valuables"),
+        GEAR("gear");
+
+        private final String id;
+
+        LootCategory(String id) {
+            this.id = id;
+        }
+
+        /** Stable contract-target id, independent of enum order. */
+        public String id() {
+            return id;
+        }
+
+        public static LootCategory byId(String id) {
+            if (id == null || id.isBlank()) {
+                return null;
+            }
+            for (LootCategory category : values()) {
+                if (category.id.equals(id)) {
+                    return category;
+                }
+            }
+            return null;
+        }
+    }
+
+    public record Definition(String id, Rarity rarity, int price, int weight, boolean bulky,
+                             Set<LootCategory> categories) {
+        public Definition {
+            categories = categories == null || categories.isEmpty()
+                    ? Set.of() : Set.copyOf(categories);
+        }
+
         public Definition(String id, Rarity rarity, int price, int weight) {
-            this(id, rarity, price, weight, false);
+            this(id, rarity, price, weight, false, Set.of());
+        }
+
+        public Definition(String id, Rarity rarity, int price, int weight, boolean bulky) {
+            this(id, rarity, price, weight, bulky, Set.of());
+        }
+
+        public Definition(String id, Rarity rarity, int price, int weight,
+                          LootCategory... categories) {
+            this(id, rarity, price, weight, false, Set.of(categories));
+        }
+
+        public Definition(String id, Rarity rarity, int price, int weight, boolean bulky,
+                          LootCategory... categories) {
+            this(id, rarity, price, weight, bulky, Set.of(categories));
         }
     }
 
     /** The footprint belongs to the item, including stacks created with /give. */
     public static final class LootItem extends Item {
         private final boolean bulky;
+        private final Set<LootCategory> categories;
 
-        private LootItem(Properties properties, boolean bulky) {
+        private LootItem(Properties properties, Definition definition) {
             super(properties);
-            this.bulky = bulky;
+            this.bulky = definition.bulky();
+            this.categories = definition.categories();
         }
 
         public boolean isBulky() {
             return bulky;
+        }
+
+        /** Contract families this item can satisfy. */
+        public Set<LootCategory> categories() {
+            return categories;
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, @Nullable Level level,
+                                    List<Component> tooltip, TooltipFlag flag) {
+            super.appendHoverText(stack, level, tooltip, flag);
+            if (categories.isEmpty()) return;
+            MutableComponent names = Component.empty();
+            boolean first = true;
+            for (LootCategory category : LootCategory.values()) {
+                if (!categories.contains(category)) continue;
+                if (!first) names.append(", ");
+                first = false;
+                names.append(Component.translatable(categoryLabelKey(category)));
+            }
+            tooltip.add(Component.translatable("tooltip.examplemod.loot.type", names)
+                    .withStyle(ChatFormatting.GRAY));
+        }
+
+        private static String categoryLabelKey(LootCategory category) {
+            return "pda.examplemod.contract.category." + category.id();
         }
     }
 
@@ -38,47 +131,72 @@ public final class TradeLootContent {
     }
 
     private static final List<Definition> DEFINITIONS = List.of(
-            new Definition("copper_wire", Rarity.COMMON, 500, 12),
-            new Definition("battery_pack", Rarity.COMMON, 650, 12),
-            new Definition("lighter", Rarity.COMMON, 400, 12),
-            new Definition("electrical_tape", Rarity.COMMON, 700, 12),
-            new Definition("spark_plug", Rarity.COMMON, 800, 12),
-            new Definition("precision_screwdriver_set", Rarity.COMMON, 1_200, 12),
-            new Definition("cigarettes", Rarity.COMMON, 900, 12),
-            new Definition("wristwatch", Rarity.COMMON, 1_400, 12),
-            new Definition("sewing_kit", Rarity.COMMON, 600, 12),
+            new Definition("copper_wire", Rarity.COMMON, 500, 12, LootCategory.TECH),
+            new Definition("battery_pack", Rarity.COMMON, 650, 12, LootCategory.TECH),
+            new Definition("lighter", Rarity.COMMON, 400, 12, LootCategory.SURVIVAL),
+            new Definition("electrical_tape", Rarity.COMMON, 700, 12, LootCategory.TECH),
+            new Definition("spark_plug", Rarity.COMMON, 800, 12, LootCategory.TECH),
+            new Definition("precision_screwdriver_set", Rarity.COMMON, 1_200, 12, LootCategory.TECH),
+            new Definition("cigarettes", Rarity.COMMON, 900, 12, LootCategory.SURVIVAL),
+            new Definition("wristwatch", Rarity.COMMON, 1_400, 12, LootCategory.VALUABLES),
+            new Definition("sewing_kit", Rarity.COMMON, 600, 12,
+                    LootCategory.SURVIVAL, LootCategory.MEDICAL),
             // Gun oil keeps the legacy registry id so existing loot stacks survive the replacement.
-            new Definition("brass_door_handle", Rarity.COMMON, 1_100, 12),
-            new Definition("army_radio_tube", Rarity.UNCOMMON, 3_500, 4),
-            new Definition("optical_lens_set", Rarity.UNCOMMON, 4_500, 4),
-            new Definition("silver_cigarette_case", Rarity.UNCOMMON, 5_000, 4),
-            new Definition("pocket_dosimeter", Rarity.UNCOMMON, 6_500, 4),
-            new Definition("encrypted_flash_drive", Rarity.UNCOMMON, 7_000, 4),
-            new Definition("flight_recorder_module", Rarity.RARE, 16_000, 1),
-            new Definition("prototype_night_optics", Rarity.RARE, 22_000, 1),
-            new Definition("sealed_research_container", Rarity.RARE, 28_000, 1),
-            new Definition("dead_laptop", Rarity.COMMON, 4_800, 6, true),
-            new Definition("hard_drive", Rarity.COMMON, 1_500, 12),
-            new Definition("empty_magazine_box", Rarity.COMMON, 900, 12),
-            new Definition("armor_parts", Rarity.COMMON, 6_400, 6, true),
-            new Definition("empty_syringe", Rarity.COMMON, 200, 12),
-            new Definition("wedding_ring_box", Rarity.RARE, 18_000, 1),
-            new Definition("personal_dog_tag", Rarity.COMMON, 1_800, 12),
-            new Definition("field_radio", Rarity.UNCOMMON, 4_200, 4),
-            new Definition("gold_chain", Rarity.UNCOMMON, 4_500, 4),
-            new Definition("field_compass", Rarity.COMMON, 1_800, 12),
-            new Definition("gas_mask_filter", Rarity.COMMON, 1_600, 12),
-            new Definition("water_purification_tablets", Rarity.COMMON, 900, 12),
-            new Definition("solid_fuel", Rarity.COMMON, 600, 12),
-            new Definition("army_canteen", Rarity.COMMON, 1_200, 12),
-            new Definition("field_binoculars", Rarity.UNCOMMON, 3_800, 4),
-            new Definition("tagged_keys", Rarity.COMMON, 800, 12),
-            new Definition("facility_pass", Rarity.COMMON, 1_200, 12),
-            new Definition("technical_blueprints", Rarity.COMMON, 1_500, 12),
-            new Definition("audio_cassette", Rarity.UNCOMMON, 3_200, 4),
-            new Definition("building_plan", Rarity.UNCOMMON, 4_500, 4),
-            new Definition("secret_file", Rarity.RARE, 12_000, 1),
-            new Definition("object_y_folder", Rarity.RARE, 20_000, 1));
+            new Definition("brass_door_handle", Rarity.COMMON, 1_100, 12, LootCategory.VALUABLES),
+            new Definition("army_radio_tube", Rarity.UNCOMMON, 3_500, 4, LootCategory.TECH),
+            new Definition("optical_lens_set", Rarity.UNCOMMON, 4_500, 4, LootCategory.TECH),
+            new Definition("silver_cigarette_case", Rarity.UNCOMMON, 5_000, 4, LootCategory.VALUABLES),
+            new Definition("pocket_dosimeter", Rarity.UNCOMMON, 6_500, 4,
+                    LootCategory.TECH, LootCategory.MEDICAL),
+            new Definition("encrypted_flash_drive", Rarity.UNCOMMON, 7_000, 4,
+                    LootCategory.DOCUMENTS, LootCategory.TECH),
+            new Definition("flight_recorder_module", Rarity.RARE, 16_000, 1,
+                    LootCategory.DOCUMENTS, LootCategory.TECH),
+            new Definition("prototype_night_optics", Rarity.RARE, 22_000, 1,
+                    LootCategory.TECH, LootCategory.GEAR),
+            new Definition("sealed_research_container", Rarity.RARE, 28_000, 1, LootCategory.VALUABLES),
+            new Definition("dead_laptop", Rarity.COMMON, 4_800, 6, true,
+                    LootCategory.DOCUMENTS, LootCategory.TECH),
+            new Definition("hard_drive", Rarity.COMMON, 1_500, 12,
+                    LootCategory.DOCUMENTS, LootCategory.TECH),
+            new Definition("empty_magazine_box", Rarity.COMMON, 900, 12, LootCategory.GEAR),
+            new Definition("armor_parts", Rarity.COMMON, 6_400, 6, true, LootCategory.GEAR),
+            new Definition("empty_syringe", Rarity.COMMON, 200, 12, LootCategory.MEDICAL),
+            new Definition("wedding_ring_box", Rarity.RARE, 18_000, 1, LootCategory.VALUABLES),
+            new Definition("personal_dog_tag", Rarity.COMMON, 1_800, 12, LootCategory.VALUABLES),
+            new Definition("field_radio", Rarity.UNCOMMON, 4_200, 4, LootCategory.TECH, LootCategory.GEAR),
+            new Definition("gold_chain", Rarity.UNCOMMON, 4_500, 4, LootCategory.VALUABLES),
+            new Definition("field_compass", Rarity.COMMON, 1_800, 12, LootCategory.TECH, LootCategory.GEAR),
+            new Definition("gas_mask_filter", Rarity.COMMON, 1_600, 12,
+                    LootCategory.SURVIVAL, LootCategory.MEDICAL, LootCategory.GEAR),
+            new Definition("water_purification_tablets", Rarity.COMMON, 900, 12,
+                    LootCategory.SURVIVAL, LootCategory.MEDICAL),
+            new Definition("solid_fuel", Rarity.COMMON, 600, 12, LootCategory.SURVIVAL),
+            new Definition("army_canteen", Rarity.COMMON, 1_200, 12,
+                    LootCategory.SURVIVAL, LootCategory.GEAR),
+            new Definition("field_binoculars", Rarity.UNCOMMON, 3_800, 4, LootCategory.TECH, LootCategory.GEAR),
+            new Definition("tagged_keys", Rarity.COMMON, 800, 12, LootCategory.DOCUMENTS),
+            new Definition("facility_pass", Rarity.COMMON, 1_200, 12, LootCategory.DOCUMENTS),
+            new Definition("technical_blueprints", Rarity.COMMON, 1_500, 12, LootCategory.DOCUMENTS),
+            new Definition("audio_cassette", Rarity.UNCOMMON, 3_200, 4, LootCategory.DOCUMENTS),
+            new Definition("building_plan", Rarity.UNCOMMON, 4_500, 4, LootCategory.DOCUMENTS),
+            new Definition("secret_file", Rarity.RARE, 12_000, 1,
+                    LootCategory.DOCUMENTS, LootCategory.VALUABLES),
+            new Definition("object_y_folder", Rarity.RARE, 20_000, 1,
+                    LootCategory.DOCUMENTS, LootCategory.VALUABLES));
+
+    private static final Map<LootCategory, List<Definition>> BY_CATEGORY = buildCategories();
+
+    private static Map<LootCategory, List<Definition>> buildCategories() {
+        Map<LootCategory, List<Definition>> result = new EnumMap<>(LootCategory.class);
+        for (LootCategory category : LootCategory.values()) {
+            List<Definition> pool = DEFINITIONS.stream()
+                    .filter(definition -> definition.categories().contains(category))
+                    .toList();
+            result.put(category, Collections.unmodifiableList(pool));
+        }
+        return Collections.unmodifiableMap(result);
+    }
 
     private static List<Entry> entries = List.of();
 
@@ -148,7 +266,7 @@ public final class TradeLootContent {
         for (Definition definition : DEFINITIONS) {
             RegistryObject<Item> item = ExampleMod.ITEMS.register(definition.id(),
                     () -> new LootItem(new Item.Properties().stacksTo(1).rarity(definition.rarity()),
-                            definition.bulky()));
+                            definition));
             registered.add(new Entry(definition, item));
         }
         entries = Collections.unmodifiableList(registered);
@@ -157,6 +275,7 @@ public final class TradeLootContent {
     public static List<Entry> entries() {
         return entries;
     }
+
 
     public static int price(Item item) {
         for (Entry entry : entries) {
@@ -178,6 +297,27 @@ public final class TradeLootContent {
             }
         }
         return java.util.Optional.empty();
+    }
+
+    /** Contract-usable items of one family, in catalog order. */
+    public static List<Definition> definitionsInCategory(LootCategory category) {
+        return category == null ? List.of() : BY_CATEGORY.getOrDefault(category, List.of());
+    }
+
+    /** Fully-qualified item ids that satisfy a category contract. */
+    public static Set<String> itemIdsInCategory(LootCategory category) {
+        return definitionsInCategory(category).stream()
+                .map(definition -> ExampleMod.MODID + ":" + definition.id())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    public static Set<LootCategory> categoriesOf(String id) {
+        for (Definition definition : DEFINITIONS) {
+            if (definition.id().equals(id)) {
+                return definition.categories();
+            }
+        }
+        return Set.of();
     }
 
     /** Generic junk roll; faction signatures are reserved for their NPCs and themed crates. */
@@ -336,7 +476,7 @@ public final class TradeLootContent {
         throw new IllegalArgumentException("Trade-loot ticket is outside the weighted table");
     }
 
-    static List<Definition> definitions() {
+    public static List<Definition> definitions() {
         return DEFINITIONS;
     }
 }

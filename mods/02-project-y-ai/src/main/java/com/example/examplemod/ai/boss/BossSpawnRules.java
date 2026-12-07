@@ -18,12 +18,19 @@ public final class BossSpawnRules {
      * than overwriting the first boss's chance.
      */
     public static Optional<BossDefinition> roll(List<BossDefinition> definitions, IntUnaryOperator nextInt) {
+        return roll(definitions, 1.0D, nextInt);
+    }
+
+    public static Optional<BossDefinition> roll(List<BossDefinition> definitions, double chanceScale,
+                                                IntUnaryOperator nextInt) {
         if (definitions == null || definitions.isEmpty()) {
             return Optional.empty();
         }
+        double scale = Math.max(0.0D, chanceScale);
         for (BossDefinition definition : definitions) {
             int ticket = nextInt.applyAsInt(CHANCE_SCALE);
-            if (ticket < Math.round(definition.spawnChance() * CHANCE_SCALE)) {
+            long threshold = Math.min(CHANCE_SCALE, Math.round(definition.spawnChance() * scale * CHANCE_SCALE));
+            if (ticket < threshold) {
                 return Optional.of(definition);
             }
         }

@@ -3,9 +3,9 @@
     "id": "polkovnik",
     "name": "Полковник",
     "location": "agroprom",
-    "spawnChance": 0.10,
+    "spawnChance": 0.30,
     "faction": "MILITARY",
-    "template": "project_y_master__military",
+    "template": "project_y_master",
     "rank": "MASTER",
     "boss": {
       "armor": "examplemod:legacy_armor_sc2019_25353",
@@ -37,7 +37,7 @@
       "ammoCount": 60,
       "medkits": 2
     },
-    "announcement": "Сталкеры сообщают о появлении хорошо вооруженного отряда где-то в окрестностях НИИ Агропром, нужно быть осторожным",
+    "announcement": "У Агропрома замечен хорошо вооружённый отряд. Кому дорога жизнь — держится от них подальше.",
     "markerLabel": "Полковник",
     "zones": [
       {

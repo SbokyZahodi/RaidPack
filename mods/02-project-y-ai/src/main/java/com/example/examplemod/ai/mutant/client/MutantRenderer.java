@@ -15,10 +15,10 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import java.util.Map;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -30,24 +30,7 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
     /** Beyond this the animation updates less often and fur is dropped. */
     static final double LOD_MID_SQR = 24 * 24;
     static final double LOD_FAR_SQR = 48 * 48;
-    /** Meters covered by one full walk clip, including clips with several repeated steps. */
-    private static final Map<String, Float> WALK_STRIDE = Map.of(
-            "boar", 8F,
-            "flesh", 8F,
-            "dog", 5F,
-            "pseudodog", 5.5F,
-            "snork", 5F,
-            "chimera", 18F,
-            "pseudogigant", 12F,
-            "tushkan", 2.5F,
-            "cat", 4F
-    );
-    /** Full source run loops can contain several strides (notably flesh and the apexes). */
-    private static final Map<String, Float> RUN_STRIDE = Map.of(
-            "boar", 4F, "flesh", 18F, "dog", 3.2F, "pseudodog", 3.5F,
-            "snork", 4.5F, "chimera", 20F,
-            "pseudogigant", 24F, "tushkan", 1.8F, "cat", 3.5F);
-
+    private static final float ATTACK_BLEND_TICKS = 3F;
     public MutantRenderer(EntityRendererProvider.Context context) { super(context); shadowRadius = .5F; }
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
         MutantContent.KINDS.forEach(kind -> event.registerEntityRenderer(kind.type().get(), MutantRenderer::new));
@@ -79,40 +62,49 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
                 ? moving && (entity.isRunning() || speed > .10F)
                 : moving && (entity.isRunning() || speed > .19F);
         entity.setStride(moving, running);
-        float time;
-        String state = "idle"; boolean loop = true;
-        if (entity.deathTime > 0) { state = "death"; time = (entity.deathTime + partial) / 20F; loop = false; }
-        else if (entity.tickCount - entity.attackAnimationTick < 20) {
-            state = moving && model.clips.containsKey("attack_move") ? "attack_move" : "attack";
-            time = (entity.tickCount - entity.attackAnimationTick + partial) / 20F; loop = false;
-        } else if (moving) {
-            state = running && model.clips.containsKey("run") ? "run" : "walk";
-            time = locomotionTime(entity, model, kind.id(), state, partial);
-            entity.noteGait(state);
-        } else {
-            time = (entity.tickCount + partial) * .05F;
-            entity.noteGait("idle");
+        String gait = !moving ? "idle" : running && model.clips.containsKey("run") ? "run" : "walk";
+        float gaitTime = locomotionTime(entity, model, gait, partial);
+        entity.noteGait(gait);
+        String state = gait;
+        float time = gaitTime;
+        boolean loop = true;
+        float attackBlend = 0;
+        var attack = entity.activeAttack();
+        if (entity.deathTime > 0) {
+            state = "death";
+            var clip = model.clips.get(state);
+            time = (entity.deathTime + partial) / 20F;
+            if (clip != null) time *= (clip.frames() - 1) * clip.rate();
+            loop = false;
+        } else if (attack != null && model.clips.containsKey(attack.clip())) {
+            var timing = attack.timing(kind.id());
+            float age = entity.attackAge() + partial;
+            if (age < timing.durationTicks()) {
+                state = attack.clip();
+                time = age * timing.speed() / 20F;
+                loop = false;
+                attackBlend = Math.min(1F, Math.min(age, timing.durationTicks() - age) / ATTACK_BLEND_TICKS);
+            }
         }
         float hz = quantHz(distSqr);
-        if (!loop && model.clips.containsKey(state)) {
-            var clip = model.clips.get(state);
-            time *= (clip.frames() - 1) * clip.rate();
-        }
         pose.pushPose();
         float bodyYaw = entity.hasMotionYaw()
                 ? entity.motionYaw(partial)
                 : Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+        bodyYaw = Mth.rotLerp(attackBlend, bodyYaw, Mth.rotLerp(partial, entity.yRotO, entity.getYRot()));
         pose.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
-        float scale = kind.height() / (model.groundMaxY - model.groundMinY);
-        pose.scale(scale, scale, scale); pose.translate(0, -model.groundMinY, 0);
+        // MCSA sources are modelled in blocks (the StalCraft 2019 player mesh is
+        // 1.95 units tall), so the body is drawn 1:1. The hitbox only drives
+        // collisions and must not stretch the mesh.
+        pose.translate(0, -model.groundMinY, 0);
         if (entity.deathTime > 0 && !model.clips.containsKey("death"))
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(90, (entity.deathTime + partial) * 4.5F)));
         int overlay = OverlayTexture.NO_OVERLAY;
         float blend = entity.gaitBlend(partial);
         boolean crossfade = loop && details && blend < .999F && !entity.gaitFrom().equals(state);
         if (crossfade) {
-            float fromTime = locomotionTime(entity, model, kind.id(), entity.gaitFrom(), partial);
-            model.poseBlend(entity.gaitFrom(), fromTime, state, time, blend);
+            float fromTime = locomotionTime(entity, model, entity.gaitFrom(), partial);
+            model.poseBlend(entity.gaitFrom(), fromTime, state, time, true, blend);
             model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), true);
         } else if (loop) {
             if (details) {
@@ -121,6 +113,9 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
             } else if (!model.drawLooped(pose, light, overlay, state, time, hz, false)) {
                 model.renderSnapshot(pose, buffers, light, overlay, model.loopPose(state, time, hz), false);
             }
+        } else if (entity.deathTime == 0 && attackBlend < 1F) {
+            model.poseBlend(gait, gaitTime, state, time, false, attackBlend);
+            model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), details);
         } else {
             float snapped = details ? time : Math.round(time * hz) / hz;
             model.oneShot(state, snapped);
@@ -133,23 +128,15 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         super.render(entity, yaw, partial, pose, buffers, light);
     }
 
-    private static float locomotionTime(MutantEntity entity, MutantModel model, String kind, String state, float partial) {
+    private static float locomotionTime(MutantEntity entity, MutantModel model, String state, float partial) {
         var clip = model.clips.getOrDefault(state, model.clips.get("idle"));
         if (clip == null || "idle".equals(state) || !model.clips.containsKey(state)) {
             return (entity.tickCount + partial) * .05F;
         }
-        float stride = ("run".equals(state) ? RUN_STRIDE : WALK_STRIDE).getOrDefault(kind, 2F);
-        if ("snork".equals(kind)) {
-            // Authored 2019 loops: 40 walk / 30 run intervals. Low hand
-            // contacts travel about .034 / .052 model units per interval.
-            stride = ("run".equals(state) ? 1.56F : 1.36F)
-                    * MutantContent.kind(entity.getType()).height() / (model.groundMaxY - model.groundMinY);
-        } else if ("krovosos".equals(kind)) {
-            // Source toe contacts move about .058/.11 model units per frame.
-            // A full 31-frame loop covers 1.8/3.4 units before entity scaling.
-            stride = ("run".equals(state) ? 3.4F : 1.8F)
-                    * MutantContent.kind(entity.getType()).height() / (model.groundMaxY - model.groundMinY);
-        }
+        // Import-time source contacts give travel per entire clip, including
+        // multi-step loops. Model units are blocks and the mesh is drawn 1:1,
+        // so the authored travel applies unchanged.
+        float stride = "run".equals(state) ? model.runStride : model.walkStride;
         return entity.travel(partial) * clip.frames() * clip.rate() / stride;
     }
 
@@ -167,5 +154,17 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
     static float quantHz(double distSqr) {
         if (distSqr > LOD_FAR_SQR) return 10;
         return 15;
+    }
+
+    @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
+    public static final class Lifecycle {
+        @SubscribeEvent public static void endFrame(TickEvent.RenderTickEvent event) {
+            if (event.phase == TickEvent.Phase.END) MutantModel.trimIdleCorpsePackets();
+        }
+
+        @SubscribeEvent public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+            MutantModel.invalidateAll();
+            MutantCorpseRenderer.invalidateAll();
+        }
     }
 }

@@ -51,7 +51,7 @@ py -3 _dev/tools/map-adapt/dress_agroprom_tunnel.py --apply
 чанков обновлены, Heightmaps и свет сброшены для пересчёта Minecraft.
 
 Резервная копия и журнал для выборочного отката:
-`C:/Users/sboky/Documents/Project Y Backups/smooth-tunnel-20261015T084135Z`.
+`%USERPROFILE%/Documents/Project Y Backups/smooth-tunnel-20261015T084135Z`.
 Внутри находятся исходный регион, `block-journal.json.gz`, `report.json`
 и `bluemap-report.json`. Откат региона целиком отменяет последующие правки;
 при их наличии следует использовать журнал с проверкой текущих состояний.

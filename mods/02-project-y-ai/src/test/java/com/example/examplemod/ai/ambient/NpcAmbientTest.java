@@ -50,12 +50,54 @@ public final class NpcAmbientTest {
                 "the shambling gait differs from a normal march");
         check(NpcActivity.SHAMBLE.stowed() && !NpcActivity.SHAMBLE.seated(),
                 "the infected drag their weapon instead of holding it ready");
+        checkShambleFootwork();
         for (NpcActivity activity : new NpcActivity[]{NpcActivity.STRETCH, NpcActivity.CHECK_GEAR,
                 NpcActivity.TALK, NpcActivity.WARM_HANDS, NpcActivity.LIGHT_FIRE, NpcActivity.SEARCH}) {
             check(!java.util.Arrays.equals(NpcPose.sample(activity, 5, 0, 0, 0).angles(),
                     NpcPose.sample(activity, 5, 13, 0, 0).angles()), "animated activity " + activity);
         }
         System.out.println("NpcAmbientTest: threat priority, personality, wire IDs and smooth clips passed (offline)");
+    }
+
+    private static void checkShambleFootwork() {
+        float cycle = NpcPose.SHAMBLE_CYCLE_BLOCKS;
+        NpcPose.Frame first = NpcPose.shamble(0, 0, 0, 1);
+        NpcPose.Frame support = NpcPose.shamble(0, 0, cycle * .1F, 1);
+        check(Math.abs(footReach(first, 15) - footReach(support, 15) - cycle * 1.6F) < .001F,
+                "support foot moves back exactly as far as the body advances");
+        check(Math.abs(soleHeight(support, false)) < .001F, "support sole stays on the ground");
+
+        NpcPose.Frame weakSwing = NpcPose.shamble(0, 0, cycle * .38F, 1);
+        NpcPose.Frame strongSwing = NpcPose.shamble(0, 0, cycle * .80F, 1);
+        check(soleHeight(weakSwing, true) > 0 && soleHeight(weakSwing, true) < .4F,
+                "weak foot clears the ground by less than half a model pixel");
+        check(soleHeight(strongSwing, false) > 1, "strong foot clears the ground to step forward");
+        check(Math.abs(soleHeight(strongSwing, true)) < .001F, "opposite foot supports the longer step");
+
+        NpcPose.Frame mirrored = NpcPose.shamble(1, 0, cycle * .38F, 1);
+        check(weakSwing.hipShift() == -mirrored.hipShift() && weakSwing.angles()[12] == mirrored.angles()[15],
+                "personality changes which leg drags");
+        NpcPose.Frame idle = NpcPose.shamble(0, 0, cycle * .38F, 0);
+        NpcPose.Frame idleLater = NpcPose.shamble(0, 30, cycle * .82F, 0);
+        check(idle.angles()[12] == idleLater.angles()[12] && idle.angles()[15] == idleLater.angles()[15]
+                        && Math.abs(soleHeight(idle, true)) < .001F && Math.abs(soleHeight(idle, false)) < .001F,
+                "stopped footwork ignores time and stride phase");
+        NpcPose.Frame seam = NpcPose.shamble(0, 0, cycle - .00001F, 1);
+        check(Math.abs(footReach(seam, 15) - footReach(first, 15)) < .001F,
+                "the planted trajectory wraps continuously");
+    }
+
+    private static double footReach(NpcPose.Frame frame, int leg) {
+        return -NpcPose.LEG_LENGTH * Math.sin(frame.angles()[leg]);
+    }
+
+    private static double soleHeight(NpcPose.Frame frame, boolean right) {
+        int leg = right ? 12 : 15;
+        float pitch = frame.angles()[leg], roll = frame.angles()[leg + 2];
+        float offset = right ? frame.rightLegOffset() : frame.leftLegOffset();
+        double bottom = NpcPose.LEG_LENGTH * Math.cos(pitch) * Math.cos(roll);
+        double corner = 2 * (Math.abs(Math.sin(roll)) + Math.abs(Math.sin(pitch) * Math.cos(roll)));
+        return NpcPose.LEG_LENGTH - bottom - corner - frame.height() - offset;
     }
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);

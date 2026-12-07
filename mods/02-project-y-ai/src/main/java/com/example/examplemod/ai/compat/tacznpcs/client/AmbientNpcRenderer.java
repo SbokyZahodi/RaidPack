@@ -1,9 +1,11 @@
 package com.example.examplemod.ai.compat.tacznpcs.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.client.ArmorPlayerSkin;
 import com.example.examplemod.client.NpcRenderContext;
 import com.example.examplemod.ai.ambient.NpcActivity;
 import com.example.examplemod.compat.tacz.OculusGunBuffers;
+import com.example.examplemod.content.LegacyArmorItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -23,6 +25,7 @@ import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -51,6 +54,10 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
                 // Legacy armor meshes are invisible at shadow-map resolution.
                 if (com.example.examplemod.compat.oculus.ShadowPassState.active()) return;
                 super.render(pose, buffers, light, npc, stride, movement, partial, age, yaw, pitch);
+                if (!npc.isInvisible() && npc.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof LegacyArmorItem item) {
+                    ArmorPlayerSkin.renderHands(pose, buffers, light, getParentModel(), ArmorPlayerSkin.model(item),
+                            npc.getPlayerSkin(), npc.isSlim());
+                }
             }
         });
         addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()) {
@@ -96,7 +103,13 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
             return;
         }
         model = npc.isSlim() ? slim : wide;
-        super.render(npc, yaw, partial, pose, buffers, light);
+        var chest = npc.getItemBySlot(EquipmentSlot.CHEST);
+        try (var coverage = !npc.isInvisible() && !com.example.examplemod.compat.oculus.ShadowPassState.active()
+                && chest.getItem() instanceof LegacyArmorItem item
+                ? ArmorPlayerSkin.hideCovered(model, ArmorPlayerSkin.model(item), item.definition().profile().breathing())
+                : null) {
+            super.render(npc, yaw, partial, pose, buffers, light);
+        }
     }
 
     /** Covers peaceful models and TaCZ's fake-player combat model without changing entity timers. */

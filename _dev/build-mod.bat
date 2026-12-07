@@ -101,7 +101,7 @@ for %%F in ("%~dp0modpack\overrides\config\*.toml") do copy /Y "%%~fF" "%PRISM_C
 for %%F in ("%~dp0modpack\overrides\resourcepacks\*.zip") do copy /Y "%%~fF" "%PRISM_RESOURCEPACKS%\" >nul
 for %%F in ("%~dp0modpack\overrides\tacz\*.zip") do copy /Y "%%~fF" "%PRISM_TACZ%\" >nul
 
-rem Hide the JourneyMap minimap; only status effects remain in the top-right HUD.
+rem Hide the JourneyMap minimap; status effects are shown on the wristwatch.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\configure-field-hud.ps1" -InstancePath "%PRISM_INSTANCE%"
 if errorlevel 1 (
     echo Не удалось отключить миникарту JourneyMap.

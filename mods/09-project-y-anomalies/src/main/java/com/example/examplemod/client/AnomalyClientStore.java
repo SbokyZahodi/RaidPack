@@ -1,9 +1,14 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.ExampleMod;
 import com.example.examplemod.anomalies.AnomalyInstance;
 import com.example.examplemod.anomalies.AnomalyType;
 import com.example.examplemod.anomalies.AnomalyZoneSpawner;
 import com.example.examplemod.region.ZoneRegion;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * from the shared region cache, plus transient discharge effects received
  * from the server.
  */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class AnomalyClientStore {
 
     /** A one-shot anomaly event drawn and heard on the client. */
@@ -73,6 +79,15 @@ public final class AnomalyClientStore {
     /** Authored anomaly-zone footprints used for the screen effect and exposure. */
     public static List<AnomalyInstance> getExposureZones() {
         return exposureZones;
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        derived = List.of();
+        spawned = List.of();
+        exposureZones = List.of();
+        merged = List.of();
+        TRIGGERS.clear();
     }
 
     public static void addTrigger(AnomalyType type, double x, double y, double z, long gameTime, int ttlTicks, boolean windup) {

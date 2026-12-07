@@ -16,6 +16,10 @@ public final class FramedBlocksAddon implements Runnable {
                 Key.parse("framedblocks:framed_tile"), FrameEntity.class));
         BlockRendererType.REGISTRY.register(new BlockRendererType.Impl(
                 Key.parse("projecty:framedblocks"), FrameRenderer::new));
+        BlockEntityType.REGISTRY.register(new BlockEntityType.Impl(
+                Key.parse("examplemod:agroprom_storage_tank"), TankEntity.class));
+        BlockRendererType.REGISTRY.register(new BlockRendererType.Impl(
+                Key.parse("projecty:authored_tank"), StorageTankRenderer::new));
         Logger.global.logInfo("Project Y: FramedBlocks terrain renderer registered (BlueMap 5.29 / FramedBlocks 9.4.3).");
     }
 
@@ -30,5 +34,9 @@ public final class FramedBlocksAddon implements Runnable {
     public static final class Camo {
         public String type;
         public BlockState state;
+    }
+
+    public static final class TankEntity extends MCABlockEntity {
+        public int turn;
     }
 }

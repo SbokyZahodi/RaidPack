@@ -56,7 +56,7 @@ public final class ArtefactModels {
             BakedModel icon = event.getModels().get(icon(id));
             BakedModel mesh = event.getModels().get(mesh(id));
             if (icon == null || mesh == null) {
-                ExampleMod.LOGGER.warn("Project Y: artefact model not baked: {} (icon={}, mesh={})",
+                ExampleMod.LOGGER.warn("RaidPack: artefact model not baked: {} (icon={}, mesh={})",
                         id, icon != null, mesh != null);
                 continue;
             }

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([string]$PaletteFixture, [string]$OutputJar, [string]$BuildRoot)
 $ErrorActionPreference = 'Stop'
 $runtimeDirectory = Join-Path $PSScriptRoot '.local'
 $distribution = Get-Content (Join-Path $PSScriptRoot 'distribution.json') -Raw | ConvertFrom-Json
@@ -17,7 +17,8 @@ if ((Get-FileHash -LiteralPath $blueMapJar -Algorithm SHA256).Hash.ToLowerInvari
     throw 'BlueMap checksum mismatch.'
 }
 $sourceDirectory = Join-Path $PSScriptRoot 'compat/framedblocks'
-$buildDirectory = Join-Path $runtimeDirectory ('framedblocks-build-' + [guid]::NewGuid().ToString('N'))
+if (-not $BuildRoot) { $BuildRoot = $runtimeDirectory }
+$buildDirectory = Join-Path $BuildRoot ('framedblocks-build-' + [guid]::NewGuid().ToString('N'))
 $classesDirectory = Join-Path $buildDirectory 'classes'
 $testsDirectory = Join-Path $buildDirectory 'tests'
 New-Item -ItemType Directory -Path $classesDirectory, $testsDirectory -Force | Out-Null
@@ -31,7 +32,9 @@ try {
     Copy-Item -Path (Join-Path $sourceDirectory 'resources/*') -Destination $classesDirectory -Recurse
     $packDirectory = Join-Path $runtimeDirectory 'config/packs'
     New-Item -ItemType Directory -Path $packDirectory -Force | Out-Null
-    $outputJar = Join-Path $packDirectory '90-project-y-framedblocks.jar'
+    if (-not $OutputJar) { $OutputJar = Join-Path $packDirectory '90-project-y-framedblocks.jar' }
+    $outputJar = [IO.Path]::GetFullPath($OutputJar)
+    New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($outputJar)) -Force | Out-Null
     $stagedJar = Join-Path $buildDirectory 'addon.jar'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     Add-Type -AssemblyName System.IO.Compression
@@ -50,11 +53,15 @@ try {
     # cannot conceal a broken addon archive.
     & $javaExecutable -ea -classpath "$blueMapJar;$stagedJar;$testsDirectory" com.projecty.bluemap.FrameAddonTest (Join-Path $sourceDirectory 'resources/assets/framedblocks/blockProperties.json')
     if ($LASTEXITCODE -ne 0) { throw 'Packaged FramedBlocks addon tests failed.' }
+    if ($PaletteFixture) {
+        & $javaExecutable -ea -classpath "$blueMapJar;$stagedJar;$testsDirectory" com.projecty.bluemap.PaletteAccessTest ([IO.Path]::GetFullPath($PaletteFixture))
+        if ($LASTEXITCODE -ne 0) { throw 'BlueMap section palette verification failed.' }
+    }
     Copy-Item -LiteralPath $stagedJar -Destination $outputJar -Force
     Write-Host "Built and installed FramedBlocks BlueMap addon: $outputJar"
 } finally {
     $resolvedBuild = [IO.Path]::GetFullPath($buildDirectory)
-    $resolvedRoot = [IO.Path]::GetFullPath($runtimeDirectory) + [IO.Path]::DirectorySeparatorChar
+    $resolvedRoot = [IO.Path]::GetFullPath($BuildRoot).TrimEnd('\') + [IO.Path]::DirectorySeparatorChar
     if (-not $resolvedBuild.StartsWith($resolvedRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe build cleanup path.' }
     Remove-Item -LiteralPath $resolvedBuild -Recurse -Force
 }

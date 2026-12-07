@@ -38,7 +38,7 @@ py -3 _dev/tools/map-adapt/rebuild_agroprom_helicopter.py --apply
 `r.-11.4.mca` и `r.-10.4.mca`.
 
 Резервная копия исходных регионов и точный журнал блоков:
-`C:\Users\sboky\Documents\Project Y Backups\smooth-20261015-175044-before-helicopter-rebuild`.
+`%USERPROFILE%\Documents\Project Y Backups\smooth-20261015-175044-before-helicopter-rebuild`.
 В ней находятся `region/`, `block-journal.json.gz` и `report.json` с SHA-256.
 Восстановление всего региона допустимо только при закрытой игре и отсутствии
 более поздних нужных правок; для выборочного восстановления сохранён журнал.

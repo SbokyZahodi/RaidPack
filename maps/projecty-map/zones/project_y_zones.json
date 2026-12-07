@@ -940,7 +940,7 @@
       "kind": "region",
       "id": "anomaly_zone_kissel",
       "type": "anomaly_zone_kissel",
-      "label": "РђРЅРѕРјР°Р»СЊРЅР°СЏ Р·РѕРЅР°: РљРёСЃРµР»СЊ",
+      "label": "Аномальная зона: Кисель",
       "dimensionId": "minecraft:overworld",
       "shape": "polygon",
       "points": [
@@ -1091,7 +1091,7 @@
       "kind": "region",
       "id": "anomaly_zone_carousel",
       "type": "anomaly_zone_carousel",
-      "label": "РђРЅРѕРјР°Р»СЊРЅР°СЏ Р·РѕРЅР°: РљР°СЂСѓСЃРµР»СЊ",
+      "label": "Аномальная зона: Карусель",
       "dimensionId": "minecraft:overworld",
       "shape": "polygon",
       "points": [

@@ -52,6 +52,7 @@ final class GrassMeshCursor {
             long seed = siteSeed + bladeIndex * 104729L;
             int slot = slots + bladeIndex++;
             float x = GrassGeometry.random(seed, 7), z = GrassGeometry.random(seed, 8);
+            if (!GrassPatch.keep(site.x() + x, site.z() + z, seed, site.kind())) continue;
             if (!site.surface.sample(x, z, probe)) continue;
             sink.blade(site, seed, siteX + x, siteY + probe.height - 0.012f,
                     siteZ + z, slot, segments,

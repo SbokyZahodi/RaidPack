@@ -97,10 +97,9 @@ public final class PdaCommands {
         ServerPlayer player = context.getSource().getPlayerOrException();
         int value = ProjectYRating.get(player);
         RatingProgression.Rank rank = RatingProgression.rankFor(value);
-        context.getSource().sendSuccess(() -> Component.literal("[Project Y] Рейтинг: "
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Рейтинг: "
                 + value + " / " + RatingProgression.MAX_RATING + " • ")
-                .append(Component.translatable(rank.titleKey()))
-                .append(" • ×" + rank.moneyMultiplier()), false);
+                .append(Component.translatable(rank.titleKey())), false);
         return 1;
     }
 
@@ -108,7 +107,7 @@ public final class PdaCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
         context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] Репутация с группировками (максимум "
+                        "[RaidPack] Репутация с группировками (максимум "
                                 + FactionReputationData.MAX_REPUTATION + "):")
                 .withStyle(ChatFormatting.GOLD), false);
         for (int index = 0; index < ProjectYPdaCatalog.FACTIONS.size(); index++) {
@@ -135,7 +134,7 @@ public final class PdaCommands {
         int stored = ProjectYFactionReputation.set(player, index, value);
         ProjectYRating.sync(player);
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Репутация " + ProjectYPdaCatalog.factionId(index)
+                "[RaidPack] Репутация " + ProjectYPdaCatalog.factionId(index)
                         + " = " + stored + "."), true);
         return 1;
     }
@@ -151,7 +150,7 @@ public final class PdaCommands {
         int applied = ProjectYFactionReputation.add(player, index, amount);
         ProjectYRating.sync(player);
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Репутация " + ProjectYPdaCatalog.factionId(index)
+                "[RaidPack] Репутация " + ProjectYPdaCatalog.factionId(index)
                         + ": " + (applied >= 0 ? "+" : "") + applied
                         + " (итог " + ProjectYFactionReputation.get(player, index) + ")."), true);
         return 1;
@@ -163,7 +162,7 @@ public final class PdaCommands {
         int index = ProjectYPdaCatalog.factionIndex(factionId);
         if (index < 0) {
             context.getSource().sendFailure(Component.literal(
-                    "[Project Y] Неизвестная группировка: " + factionId));
+                    "[RaidPack] Неизвестная группировка: " + factionId));
         }
         return index;
     }
@@ -174,7 +173,7 @@ public final class PdaCommands {
         String taskId = StringArgumentType.getString(context, "id");
         ProjectYQuestDirector.TaskResult result = ProjectYQuestDirector.start(player, taskId);
         if (!result.ok()) {
-            context.getSource().sendFailure(Component.literal("[Project Y] " + result.message()));
+            context.getSource().sendFailure(Component.literal("[RaidPack] " + result.message()));
             return 0;
         }
         return 1;
@@ -185,7 +184,7 @@ public final class PdaCommands {
         ServerPlayer player = context.getSource().getPlayerOrException();
         ProjectYQuestDirector.TaskResult result = ProjectYQuestDirector.abandon(player);
         if (!result.ok()) {
-            context.getSource().sendFailure(Component.literal("[Project Y] " + result.message()));
+            context.getSource().sendFailure(Component.literal("[RaidPack] " + result.message()));
             return 0;
         }
         return 1;
@@ -210,19 +209,19 @@ public final class PdaCommands {
         ServerPlayer player = context.getSource().getPlayerOrException();
         if (ProjectYQuestDirector.tasksDisabled(player)) {
             context.getSource().sendSuccess(() -> Component.literal(
-                    "[Project Y] Задания отключены."), false);
+                    "[RaidPack] Задания отключены."), false);
             return 1;
         }
         var snapshots = ProjectYQuestDirector.snapshots(player);
         if (snapshots.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.literal(
-                    "[Project Y] Активных заданий нет."), false);
+                    "[RaidPack] Активных заданий нет."), false);
         } else {
             for (ProjectYQuestDirector.Snapshot snapshot : snapshots) {
                 String faction = snapshot.factionIndex() < 0 ? "?"
                         : ProjectYPdaCatalog.factionId(snapshot.factionIndex());
                 context.getSource().sendSuccess(() -> Component.literal(
-                        "[Project Y] " + snapshot.activeTaskId() + " [" + snapshot.type()
+                        "[RaidPack] " + snapshot.activeTaskId() + " [" + snapshot.type()
                                 + " от " + faction
                                 + (snapshot.urgency() != null
                                 && !snapshot.urgency().isBlank()
@@ -241,17 +240,16 @@ public final class PdaCommands {
         var offers = ProjectYOfferBoard.offers(player);
         long left = Math.max(0L, ProjectYOfferBoard.nextRotationAt(player) - System.currentTimeMillis());
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Доска офферов (" + offers.size() + "), обновление через "
+                "[RaidPack] Доска офферов (" + offers.size() + "), обновление через "
                         + (left / 60_000L) + " мин " + ((left / 1_000L) % 60L) + " с:")
                 .withStyle(ChatFormatting.GOLD), false);
         if (offers.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.literal(
-                    "[Project Y] Офферов нет — дождитесь ротации."), false);
+                    "[RaidPack] Офферов нет — дождитесь ротации."), false);
         }
         for (ProjectYOfferBoard.Offer offer : offers) {
             String factionId = ProjectYPdaCatalog.factionId(offer.factionIndex());
-            int preview = OfferEconomy.moneyFor(offer.baseMoney(),
-                    ProjectYRating.get(player));
+            int preview = OfferEconomy.moneyFor(offer.baseMoney());
             net.minecraft.network.chat.MutableComponent line = Component.literal(
                     "- " + offer.id() + " [" + offer.type() + ", тир " + offer.tier()
                             + ", " + factionId + ", " + offer.urgencyOrRegular() + "]: +"
@@ -282,7 +280,7 @@ public final class PdaCommands {
         ProjectYOfferBoard.forceRefresh(player);
         ProjectYRating.sync(player);
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Доска офферов перетасована принудительно."), false);
+                "[RaidPack] Доска офферов перетасована принудительно."), false);
         return boardList(context);
     }
 
@@ -291,7 +289,7 @@ public final class PdaCommands {
         ServerPlayer player = context.getSource().getPlayerOrException();
         ProjectYQuestDirector.TaskResult result = ProjectYQuestDirector.resetAndDisable(player);
         if (!result.ok()) {
-            context.getSource().sendFailure(Component.literal("[Project Y] " + result.message()));
+            context.getSource().sendFailure(Component.literal("[RaidPack] " + result.message()));
             return 0;
         }
         return 1;
@@ -302,7 +300,7 @@ public final class PdaCommands {
         ServerPlayer player = context.getSource().getPlayerOrException();
         ProjectYQuestDirector.TaskResult result = ProjectYQuestDirector.enable(player);
         if (!result.ok()) {
-            context.getSource().sendFailure(Component.literal("[Project Y] " + result.message()));
+            context.getSource().sendFailure(Component.literal("[RaidPack] " + result.message()));
             return 0;
         }
         return 1;
@@ -315,11 +313,11 @@ public final class PdaCommands {
         ProjectYPdaTasks.CompletionResult result = ProjectYPdaTasks.complete(player, taskId);
         if (!result.ok()) {
             context.getSource().sendFailure(Component.literal(
-                    "[Project Y] " + result.message()));
+                    "[RaidPack] " + result.message()));
             return 0;
         }
         context.getSource().sendSuccess(() -> Component.literal(
-                "[Project Y] Задание " + result.taskId() + " выполнено. "
+                "[RaidPack] Задание " + result.taskId() + " выполнено. "
                         + "Рейтинг +" + result.ratingDelta()
                         + " (итог " + result.resultingRating() + "), репутация "
                         + result.factionId() + " +" + result.factionReputationDelta()
@@ -335,7 +333,7 @@ public final class PdaCommands {
         String text = StringArgumentType.getString(context, "text").trim();
         if (text.isBlank()) {
             context.getSource().sendFailure(Component.literal(
-                    "[Project Y] Текст уведомления не может быть пустым."));
+                    "[RaidPack] Текст уведомления не может быть пустым."));
             return 0;
         }
 

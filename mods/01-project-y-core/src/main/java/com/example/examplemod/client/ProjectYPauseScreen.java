@@ -1,5 +1,8 @@
 package com.example.examplemod.client;
 
+import com.example.examplemod.ExampleMod;
+import com.mojang.blaze3d.systems.RenderSystem;
+import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
 import net.minecraft.client.gui.screens.OptionsScreen;
@@ -7,12 +10,15 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ShareToLanScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 
 /** Pause navigation using the same layout and controls as the title screen. */
 public final class ProjectYPauseScreen extends Screen {
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
+    private static final ResourceLocation WORDMARK = new ResourceLocation(
+            ExampleMod.MODID, "textures/gui/raidpack_wordmark.png");
 
     private static final ButtonSpec[] BUTTONS = {
             new ButtonSpec("ВЕРНУТЬСЯ В ЗОНУ", 64, 206, 348, 66, ButtonAction.RESUME),
@@ -28,7 +34,7 @@ public final class ProjectYPauseScreen extends Screen {
     private boolean keyboardFocus;
 
     public ProjectYPauseScreen() {
-        super(Component.literal("Project Y — Pause"));
+        super(Component.literal("RaidPack — Pause"));
     }
 
     // ---- lifecycle ----
@@ -67,13 +73,24 @@ public final class ProjectYPauseScreen extends Screen {
             for (int index = 0; index < BUTTONS.length; index++) {
                 drawButtonPlate(graphics, index, hoveredIndex);
             }
-            drawText(graphics, "ПАУЗА", 64, 98, ProjectYMenuArt.TEXT, 40);
+            drawHeader(graphics);
             for (int index = 0; index < BUTTONS.length; index++) {
                 drawButtonLabel(graphics, index, hoveredIndex);
             }
         } finally {
             graphics.pose().popPose();
         }
+    }
+
+    private void drawHeader(GuiGraphics graphics) {
+        // Same approved artwork and placement as the title screen header.
+        graphics.flush();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        graphics.blit(WORDMARK, 52, 74, 360, 120,
+                0, 0, 2172, 724, 2172, 724);
+        graphics.flush();
+        RenderSystem.disableBlend();
     }
 
     private void drawButtonPlate(GuiGraphics graphics, int index, int hoveredIndex) {
@@ -85,7 +102,7 @@ public final class ProjectYPauseScreen extends Screen {
             ProjectYMenuArt.primaryButton(graphics, button.left(), button.top(),
                     button.right(), button.bottom(), hovered, focused, enabled);
         } else {
-            ProjectYMenuArt.secondaryButton(graphics, button.left(), button.top(),
+            ProjectYMenuArt.menuActionButton(graphics, button.left(), button.top(),
                     button.right(), button.bottom(), hovered, focused, enabled);
         }
     }
@@ -97,7 +114,7 @@ public final class ProjectYPauseScreen extends Screen {
         boolean quit = button.action() == ButtonAction.QUIT_TO_TITLE;
         String hint = hint(button);
         int size = quit ? 12 : 18;
-        int availableWidth = button.width() - (quit ? 56 : 78);
+        int availableWidth = button.width() - (quit ? 74 : 78);
         while (size > 10 && Math.round(font.width(button.label()) * (size / 9.0F)) > availableWidth) {
             size--;
         }
@@ -112,9 +129,17 @@ public final class ProjectYPauseScreen extends Screen {
             drawText(graphics, hint, button.left() + 28, y + size + 3,
                     enabled ? ProjectYMenuArt.MUTED : ProjectYMenuArt.DISABLED_TEXT, 10);
         }
-        if (!quit && enabled) {
-            drawText(graphics, "→", button.right() - 38, y, color, size);
-        }
+        int iconSize = quit ? 18 : 22;
+        int iconInset = quit ? 40 : 42;
+        PauseMenuGlyphs.Icon icon = switch (button.action()) {
+            case RESUME -> PauseMenuGlyphs.Icon.PLAY;
+            case OPTIONS -> PauseMenuGlyphs.Icon.SETTINGS;
+            case LAN -> PauseMenuGlyphs.Icon.NETWORK;
+            case QUIT_TO_TITLE -> PauseMenuGlyphs.Icon.EXIT;
+        };
+        PauseMenuGlyphs.draw(new ExtendedGuiGraphics(graphics), icon,
+                button.right() - iconInset, button.top() + (button.height() - iconSize) / 2.0F,
+                iconSize, color);
     }
 
     // ---- state and labels ----

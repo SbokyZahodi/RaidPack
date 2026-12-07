@@ -36,6 +36,14 @@ final class ProjectYVanillaLoading {
     private ProjectYVanillaLoading() {
     }
 
+    /** Cheap gate for the render event: unrelated screens never need a disk probe. */
+    static boolean handles(Screen screen) {
+        if (screen == null) return false;
+        Class<?> type = screen.getClass();
+        return type == GenericDirtMessageScreen.class || type == ProgressScreen.class
+                || type == ReceivingLevelScreen.class || type == LevelLoadingScreen.class;
+    }
+
     /**
      * Paints the Project Y loading layer for the exact vanilla loading screens.
      *
@@ -86,7 +94,7 @@ final class ProjectYVanillaLoading {
         Font font = Minecraft.getInstance().font;
         int centerX = width / 2;
         int centerY = height / 2;
-        drawRotor(graphics, centerX, centerY - 22);
+        drawRotor(graphics, centerX, centerY - 22, 1.0F);
         drawCentered(graphics, font, detail, centerX, centerY + 30,
                 ProjectYMenuArt.MUTED, 10);
     }
@@ -94,28 +102,29 @@ final class ProjectYVanillaLoading {
     /**
      * The same glass disc, moving arc and rotating radiation trefoil used by
      * the Forge early screen. World loading has no reliable percentage.
+     * Menu screens reuse it at their own {@code scale} for in-panel waits.
      */
-    private static void drawRotor(GuiGraphics graphics, int centerX, int centerY) {
+    static void drawRotor(GuiGraphics graphics, int centerX, int centerY, float scale) {
         ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
         long time = Util.getMillis();
         float seconds = (time % ROTOR_PERIOD_MS) / 1000.0F;
         modern.setColor(0xE6101518);
-        modern.fillCircle(centerX, centerY, 26);
-        arc(modern, centerX, centerY, 24.5F, 0, Math.PI * 2, 2.5F, 0xFF49504D);
-        arc(modern, centerX, centerY, 24.5F, (time / 1000.0 * 1.5) % (Math.PI * 2),
-                Math.PI * 2 * 0.24, 2.5F, ROTOR_COLOR);
+        modern.fillCircle(centerX, centerY, 26 * scale);
+        arc(modern, centerX, centerY, 24.5F * scale, 0, Math.PI * 2, 2.5F * scale, 0xFF49504D);
+        arc(modern, centerX, centerY, 24.5F * scale, (time / 1000.0 * 1.5) % (Math.PI * 2),
+                Math.PI * 2 * 0.24, 2.5F * scale, ROTOR_COLOR);
         double spin = seconds / 6.0 * Math.PI * 2 - Math.PI / 2;
         for (int blade = 0; blade < 3; blade++) {
             double start = spin + blade * Math.PI * 2 / 3;
             for (int step = 0; step < 32; step++) {
                 double angle = start + Math.PI / 3 * step / 31.0;
                 float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle);
-                FieldHudArt.line(modern, centerX + cos * 6, centerY + sin * 6,
-                        centerX + cos * 17, centerY + sin * 17, 0.7F, ROTOR_COLOR);
+                FieldHudArt.line(modern, centerX + cos * 6 * scale, centerY + sin * 6 * scale,
+                        centerX + cos * 17 * scale, centerY + sin * 17 * scale, 0.7F * scale, ROTOR_COLOR);
             }
         }
         modern.setColor(ROTOR_COLOR);
-        modern.fillCircle(centerX, centerY, 3);
+        modern.fillCircle(centerX, centerY, 3 * scale);
     }
 
     private static void arc(ExtendedGuiGraphics modern, float x, float y, float radius,

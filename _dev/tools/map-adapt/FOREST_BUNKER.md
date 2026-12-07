@@ -136,7 +136,7 @@ Minecraft, метки времени MCA обновлены.
 
 Исходный регион, SHA-256, журнал до/после, схема размещения и отчёт:
 
-`C:/Users/sboky/Documents/Project Y Backups/forest-bunker-20261019T075614Z`.
+`%USERPROFILE%/Documents/Project Y Backups/forest-bunker-20261019T075614Z`.
 
 Регион находится в `region/r.-11.4.mca`, журнал — `block-journal.json.gz`,
 контрольные суммы — в `report.json`. Поздняя коррекция надписи на койках

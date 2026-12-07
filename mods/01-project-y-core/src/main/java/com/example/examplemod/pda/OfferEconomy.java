@@ -1,21 +1,27 @@
 package com.example.examplemod.pda;
 
+import java.util.Random;
+
 /**
  * Pure numbers for the contact offer board. No Minecraft dependencies on
  * purpose, so the economy stays unit-testable without bootstrapping Forge.
  *
- * <p>Money scales with the character's current rank. Rating and item
- * rewards remain flat, so rank cannot multiply its own progression.</p>
+ * <p>Money and item rewards are independent of rank. The rating payout
+ * applies regional progression rules when the work is turned in.</p>
  */
 public final class OfferEconomy {
     /** Real-time board rotation interval shared by every player. */
     public static final long ROTATION_MILLIS = 30L * 60L * 1000L;
-    public static final int REFRESH_PRICE_STEP = 10_000;
-    public static final int MAX_REFRESH_PRICE = 30_000;
-    public static final int MAX_OFFERS_PER_FACTION = 2;
+    public static final int REFRESH_PRICE_STEP = 20_000;
+    public static final int MAX_REFRESH_PRICE = Integer.MAX_VALUE;
+    /**
+     * Open contracts a character may hold at once, accepted ones included.
+     * The board only offers what the remaining capacity allows.
+     */
+    public static final int MAX_OPEN_CONTRACTS = 10;
     public static final int MAX_REWARD_ITEMS = 5;
-    public static final int MIN_RATING_REWARD = 20;
-    public static final int MAX_RATING_REWARD = 50;
+    public static final int MIN_RATING_REWARD = 60;
+    public static final int MAX_RATING_REWARD = 80;
     /** Pure-money quests roll here; quests with items pay symbolic money. */
     public static final int MIN_MONEY = 5_000;
     public static final int MAX_MONEY = 20_000;
@@ -29,10 +35,10 @@ public final class OfferEconomy {
     private OfferEconomy() {
     }
 
-    /** Paid rerolls get more expensive until the next raid ends, capped at 30k. */
+    /** A single offer's reroll chain costs 20k, 40k, 60k... without integer overflow. */
     public static int refreshPriceFor(int paidRefreshes) {
-        int maxSteps = MAX_REFRESH_PRICE / REFRESH_PRICE_STEP - 1;
-        return REFRESH_PRICE_STEP * (1 + Math.max(0, Math.min(maxSteps, paidRefreshes)));
+        return (int) Math.min(MAX_REFRESH_PRICE,
+                ((long) Math.max(0, paidRefreshes) + 1L) * REFRESH_PRICE_STEP);
     }
 
     /**
@@ -106,22 +112,52 @@ public final class OfferEconomy {
         return roll < 0.99F ? 4 : 5;
     }
 
-    /** Final money payout for a base amount at the given rating. */
-    public static int moneyFor(int baseMoney, int rating) {
-        long scaled = Math.round(Math.max(0, baseMoney)
-                * RatingProgression.rankFor(rating).moneyMultiplier());
-        return (int) Math.min(Integer.MAX_VALUE, scaled);
+    /** Final money payout; the character's rank never scales it. */
+    public static int moneyFor(int baseMoney) {
+        return Math.max(0, baseMoney);
     }
 
     /**
-     * Offer slots for one faction from a uniform {@code [0, 1)} roll:
-     * 15% empty, 60% one offer, 25% two offers.
+     * Compensation for refusing an accepted contract: half of the payout it
+     * would have brought. The client sees the same amount that the server
+     * deducts.
      */
-    public static int slotsFor(float roll) {
-        if (roll < 0.15F) {
-            return 0;
+    public static int refusalCompensation(int payout) {
+        return Math.max(0, payout) / 2;
+    }
+
+    /**
+     * Offer slots for every contact when the whole board may hold
+     * {@code capacity} contracts. Slots are spread as evenly as possible and
+     * a shuffled contact order decides who receives the remainder, so a full
+     * board never favours the first channel. The counts never exceed
+     * {@code capacity} and never go negative.
+     */
+    public static int[] slotsFor(int capacity, int factions, Random random) {
+        int contacts = Math.max(0, factions);
+        int[] slots = new int[contacts];
+        int total = Math.max(0, capacity);
+        if (contacts == 0 || total == 0) {
+            return slots;
         }
-        return roll < 0.75F ? 1 : 2;
+        int base = total / contacts;
+        int extra = total % contacts;
+        int[] order = new int[contacts];
+        for (int index = 0; index < contacts; index++) {
+            order[index] = index;
+        }
+        if (random != null) {
+            for (int index = contacts - 1; index > 0; index--) {
+                int swap = random.nextInt(index + 1);
+                int value = order[index];
+                order[index] = order[swap];
+                order[swap] = value;
+            }
+        }
+        for (int index = 0; index < contacts; index++) {
+            slots[order[index]] = base + (index < extra ? 1 : 0);
+        }
+        return slots;
     }
 
 }

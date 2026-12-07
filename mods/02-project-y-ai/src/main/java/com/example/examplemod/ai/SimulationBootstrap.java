@@ -78,7 +78,8 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
                         }
                         return false;
                     });
-            runtime = new SimulationRuntime(loaded.profile(), adapter, new BehaviorRegistry());
+            runtime = new SimulationRuntime(loaded.profile(), adapter, new BehaviorRegistry(),
+                    loaded.reinforcements(), loaded.loadouts());
             population = loaded;
             CombatAwareness.bind(level, adapter::isRestricted);
             Position spawn = new Position(entry.getX() + 0.5, entry.getY() + 1, entry.getZ() + 0.5);
@@ -222,6 +223,7 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
                 + " virtual=" + views.stream().filter(g -> g.presence() == Presence.VIRTUAL).count()
                 + " NPC=" + instance.runtime.bindings().size() + " rollbacks=" + instance.runtime.failures()
                 + " fights=" + instance.runtime.encounters().size() + " virtualBodies=" + instance.runtime.bodies().size()
+                + " " + instance.runtime.reinforcementSummary()
                 + " tickMs=" + instance.lastCostNanos / 1_000_000.0 + " maxMs=" + instance.maxCostNanos / 1_000_000.0
                 + " error=" + instance.runtime.lastError() + " TACZ: обратная виртуализация включена.";
     }

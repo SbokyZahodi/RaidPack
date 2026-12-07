@@ -15,6 +15,12 @@ public final class PdaContractBoardTest {
     }
 
     private static void geometry() {
+        check(PdaContractBoard.top(0, 0) - PdaContractBoard.TOP >= 4,
+                "first card outline has space inside the viewport");
+        double endScroll = PdaContractBoard.maxScroll(9);
+        close(PdaContractBoard.top(8, endScroll) + PdaContractBoard.HEIGHT,
+                PdaContractBoard.BOTTOM - PdaContractBoard.VIEWPORT_INSET, .001,
+                "last card outline has space inside the viewport");
         for (int count = 0; count <= 23; count++) {
             double max = PdaContractBoard.maxScroll(count);
             for (double scroll : new double[]{0, .37, 60.25, 273.9, 280.5, 286, max / 2, max}) {
@@ -37,8 +43,9 @@ public final class PdaContractBoardTest {
                                 if (x >= left && x < left + PdaContractBoard.WIDTH
                                         && y >= top && y < top + PdaContractBoard.HEIGHT) {
                                     expected = index;
-                                    double actionTop = top + PdaContractBoard.ACTION_TOP - PdaContractBoard.TOP;
-                                    action = x >= left + 16 && x < left + PdaContractBoard.WIDTH - 16
+                                    double actionTop = top + PdaContractBoard.ACTION_TOP - PdaContractBoard.CARD_TOP;
+                                    action = x >= left + PdaContractBoard.CARD_PADDING
+                                            && x < left + PdaContractBoard.WIDTH - PdaContractBoard.CARD_PADDING
                                             && y >= actionTop && y < top + PdaContractBoard.HEIGHT - 10;
                                     break;
                                 }
@@ -48,6 +55,10 @@ public final class PdaContractBoardTest {
                                 "pointer resolves rendered fractional position, gaps and viewport clipping");
                         check(PdaContractBoard.actionAt(x, y, scroll, count) == action,
                                 "clipped buttons cannot activate through header or footer");
+                        boolean reroll = action && expected >= 0 && x >= PdaContractBoard.left(expected % 3)
+                                + PdaContractBoard.WIDTH - PdaContractBoard.CARD_PADDING - PdaContractBoard.REROLL_WIDTH;
+                        check(PdaContractBoard.rerollAt(x, y, scroll, count) == reroll,
+                                "one-card reroll remains separate from accepting through fractional scrolling");
                     }
                 }
             }
@@ -55,6 +66,21 @@ public final class PdaContractBoardTest {
         double middle = PdaContractBoard.maxScroll(1_000_000) / 2;
         check(PdaContractBoard.visibleEnd(middle, 1_000_000)
                 - PdaContractBoard.firstVisible(middle, 1_000_000) <= 9, "virtual drawing stays bounded for a large board");
+
+        double y = PdaContractBoard.ACTION_TOP + 1;
+        for (int secondary : new int[]{PdaContractBoard.REROLL_WIDTH, PdaContractBoard.REFUSE_WIDTH}) {
+            int primaryRight = PdaContractBoard.actionRight(0, secondary);
+            int secondaryLeft = primaryRight + PdaContractBoard.ACTION_GAP;
+            check(PdaContractBoard.primaryActionAt(primaryRight - .01, y, 0, 3, secondary),
+                    "main action reaches its drawn right edge");
+            check(!PdaContractBoard.primaryActionAt(primaryRight, y, 0, 3, secondary)
+                            && !PdaContractBoard.primaryActionAt(secondaryLeft - .01, y, 0, 3, secondary),
+                    "gap between the visible buttons does not activate the main action");
+            check(secondary == PdaContractBoard.REROLL_WIDTH
+                            ? PdaContractBoard.rerollAt(secondaryLeft, y, 0, 3)
+                            : PdaContractBoard.refuseAt(secondaryLeft, y, 0, 3),
+                    "secondary action begins at its drawn left edge");
+        }
     }
 
     private static void smoothScroll() {
@@ -99,7 +125,8 @@ public final class PdaContractBoardTest {
         PdaContractBoard.Scroll scroll = new PdaContractBoard.Scroll();
         scroll.reveal(8, 9);
         double top = PdaContractBoard.top(8, scroll.target());
-        check(top >= PdaContractBoard.TOP && top + PdaContractBoard.HEIGHT <= PdaContractBoard.BOTTOM,
+        check(top >= PdaContractBoard.CARD_TOP
+                        && top + PdaContractBoard.HEIGHT <= PdaContractBoard.BOTTOM - PdaContractBoard.VIEWPORT_INSET,
                 "keyboard reveals the whole selected contract");
         scroll.reveal(0, 9);
         check(scroll.target() == 0, "first contract scrolls back to the top");

@@ -4,8 +4,8 @@ from nbtlib import get, get_list, nibget
 from scan_world import FastReader, read_region_chunks
 from migrate_rules import MAPPING, CARP_IDS, CARP_EXT_AIR, CARP_DEFAULT, CHEST_IDS, VANILLA_TE
 
-WORLD = r'C:\Users\sboky\Downloads\saves\STALCRAFT MAP v2'
-OUT_WORLD = r'C:\Users\sboky\AppData\Local\Temp\opencode\map_adapt\output\STALCRAFT-Zone-1.20.1'
+WORLD = os.path.expanduser(r'~\Downloads\saves\STALCRAFT MAP v2')
+OUT_WORLD = os.path.expanduser(r'~\AppData\Local\Temp\opencode\map_adapt\output\STALCRAFT-Zone-1.20.1')
 
 AIR = (0, 0)
 

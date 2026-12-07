@@ -34,6 +34,30 @@ out vec3 nativePos;
 noperspective out float edgeDistance;
 noperspective out float physicalHalfWidth;
 
+float grassHash2(vec2 p) {
+    vec2 q = mod(p, 289.0);
+    float h = mod((q.x * 34.0 + 1.0) * q.x + q.y, 289.0);
+    h = mod((h * 34.0 + 1.0) * h, 289.0);
+    return h * (1.0 / 289.0);
+}
+
+float grassNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = p - i;
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = grassHash2(i);
+    float b = grassHash2(i + vec2(1.0, 0.0));
+    float c = grassHash2(i + vec2(0.0, 1.0));
+    float d = grassHash2(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float grassDryness(vec2 world) {
+    float macro = grassNoise(world * 0.11 + vec2(-23.5, 41.2));
+    float tuft = grassNoise(world * 0.37 + vec2(5.9, -13.8));
+    return smoothstep(0.46, 0.72, 0.68 * macro + 0.32 * tuft);
+}
+
 void main() {
     float t = UV0.x;
     float height = UV0.y;
@@ -98,8 +122,31 @@ void main() {
         sceneMatched = step(0.001, exposure);
         if (exposure > 0.001) ground *= min(1.0, mix(0.06, 1.0, Daylight) / exposure);
     }
-    // Retain terrain hue and luminance, with small variation instead of bright biome-only blades.
-    float dry = fract(sin(dot(world, vec2(12.9898, 78.233))) * 43758.5453) * 0.12;
-    vec3 variation = mix(vec3(1.0), vec3(1.06, 0.98, 0.86), dry) * (0.92 + 0.14 * t);
-    leafColor = vec4(ground * variation, 1.0);
+
+    float bladeRand = fract(sin(dot(world, vec2(12.9898, 78.233))) * 43758.5453);
+    float bladeRand2 = fract(sin(dot(world, vec2(39.3468, 11.135))) * 24634.6345);
+    float dryPatch = grassDryness(world);
+    float dry = clamp(mix(dryPatch, 1.0, step(0.88, bladeRand) * 0.65) * mix(0.68, 1.04, bladeRand2), 0.0, 1.0);
+    float tipWarm = clamp(dry + (1.0 - dry) * t * 0.22, 0.0, 1.0);
+
+    vec3 baseColor = ground;
+    float luma = max(dot(baseColor, vec3(0.2126, 0.7152, 0.0722)), 0.001);
+    if (NativeMaterial > 0.5) {
+        // Compensate Hysteria's vertical-normal skylight attenuation and lift dark soil averages.
+        float targetLuma = pow(luma, 0.76) * 0.96;
+        vec3 mutedOlive = mix(baseColor, vec3(luma), 0.16) * (targetLuma / luma);
+        vec3 dryStraw = vec3(1.18, 1.01, 0.64) * max(targetLuma * 1.20, 0.34);
+        baseColor = mix(mutedOlive, dryStraw, tipWarm);
+    } else if (ShaderPack < 0.5) {
+        vec3 dryStraw = vec3(1.18, 1.01, 0.64) * max(luma * 1.15, 0.22);
+        baseColor = mix(baseColor, dryStraw, tipWarm * 0.85);
+    } else {
+        vec3 dryStraw = vec3(1.18, 1.00, 0.66) * max(luma * 1.15, 0.08);
+        baseColor = mix(baseColor, dryStraw, tipWarm * 0.72);
+    }
+    float rootTip = mix(0.58, 1.22, smoothstep(0.0, 1.0, t));
+    float bladeShade = mix(0.86, 1.14, bladeRand);
+    vec3 finalColor = max(baseColor * rootTip * bladeShade, vec3(0.0));
+    if (NativeMaterial > 0.5) finalColor = min(finalColor, vec3(1.0));
+    leafColor = vec4(finalColor, 1.0);
 }

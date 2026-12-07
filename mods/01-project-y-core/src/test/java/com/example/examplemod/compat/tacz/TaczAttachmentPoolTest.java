@@ -1,5 +1,7 @@
 package com.example.examplemod.compat.tacz;
 
+import com.tacz.guns.api.item.attachment.AttachmentType;
+import com.tacz.guns.resource.pojo.data.attachment.AttachmentData;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -8,8 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Checks the loot attachment pool without starting Minecraft: the pool must
- * cover the whole TaCZ index, drop placeholders and keep a working fallback.
+ * Checks loot and workshop eligibility without starting Minecraft.
  */
 public final class TaczAttachmentPoolTest {
     private TaczAttachmentPoolTest() {
@@ -26,22 +27,41 @@ public final class TaczAttachmentPoolTest {
         // The pool used before the TaCZ index is loaded is the fallback.
         check(TaczAttachmentPool.ids().size() >= fallback.size(), "pool is not smaller than the fallback");
 
-        // The index list keeps every real attachment and sorts them.
+        // The shared list keeps regular parts, including ordinary extended magazines.
         List<ResourceLocation> raw = new ArrayList<>();
         raw.add(new ResourceLocation("tacz:sight_t1"));
         raw.add(new ResourceLocation("tacz:scope_acog_ta31"));
         raw.add(new ResourceLocation("examplemod:weapon_flashlight"));
+        raw.add(new ResourceLocation("tacz:extended_mag_3"));
+        raw.add(new ResourceLocation("tacz:shotgun_extended_mag_2"));
+        for (String conversion : List.of("fmj", "hp", "i", "he", "slug")) {
+            raw.add(new ResourceLocation("tacz:ammo_mod_" + conversion));
+        }
         raw.add(null);
         List<ResourceLocation> prepared = TaczAttachmentPool.prepare(raw);
-        check(prepared.size() == 3, "null ids are dropped");
         Set<String> preparedIds = new HashSet<>();
         for (ResourceLocation id : prepared) {
             preparedIds.add(id.toString());
         }
         check(preparedIds.equals(Set.of("tacz:sight_t1", "tacz:scope_acog_ta31",
-                "examplemod:weapon_flashlight")), "pool keeps every attachment");
+                "examplemod:weapon_flashlight", "tacz:extended_mag_3", "tacz:shotgun_extended_mag_2")),
+                "pool excludes all five ammo conversions and null ids");
         for (int i = 1; i < prepared.size(); i++) {
             check(prepared.get(i - 1).compareTo(prepared.get(i)) <= 0, "pool is sorted");
+        }
+
+        AttachmentData packMagazine = new AttachmentData();
+        packMagazine.addModifier("ads", null);
+        check(!TaczAttachmentPool.hasAmmoModifiers(AttachmentType.EXTENDED_MAG, packMagazine),
+                "ordinary magazine handling changes are allowed");
+        for (String effect : List.of("damage", "armor_ignore", "pierce", "head_shot", "ammo_speed",
+                "ignite", "explosion")) {
+            AttachmentData conversion = new AttachmentData();
+            conversion.addModifier(effect, null);
+            check(TaczAttachmentPool.hasAmmoModifiers(AttachmentType.EXTENDED_MAG, conversion),
+                    "magazine with ammo modifier is excluded: " + effect);
+            check(!TaczAttachmentPool.hasAmmoModifiers(AttachmentType.MUZZLE, conversion),
+                    "ammo modifier on another slot does not exclude the attachment: " + effect);
         }
 
         // A pack without attachments falls back instead of failing the roll.

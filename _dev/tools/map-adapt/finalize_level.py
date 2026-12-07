@@ -3,7 +3,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nbtlib import read_nbt, write_nbt, get, get_list, nibget
 from scan_world import FastReader, read_region_chunks
 
-OUT_WORLD = r'C:\Users\sboky\AppData\Local\Temp\opencode\map_adapt\output\STALCRAFT-Zone-1.20.1'
+OUT_WORLD = os.path.expanduser(r'~\AppData\Local\Temp\opencode\map_adapt\output\STALCRAFT-Zone-1.20.1')
 SCAN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scan_result.json')
 
 WATER = {8, 9}
@@ -96,7 +96,7 @@ def main():
         sys.exit(1)
 
     # patch level.dat
-    src = os.path.join(r'C:\Users\sboky\Downloads\saves\STALCRAFT MAP v2', 'level.dat')
+    src = os.path.join(os.path.expanduser(r'~\Downloads\saves\STALCRAFT MAP v2'), 'level.dat')
     root_name, root = read_nbt(gzip.open(src, 'rb').read())
     data = get(root, 'Data')
     data['SpawnX'] = (3, spawn[0])

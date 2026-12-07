@@ -17,6 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /** Event installation, sealed hazardous case, or an opened persistent six-slot loot case. */
@@ -24,17 +26,40 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
     public static final int INSTALLATION = 0, UNSTABLE = 1, OPENED = 2;
     private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(AnomalousDeviceEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> PROGRESS = SynchedEntityData.defineId(AnomalousDeviceEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> RUN_AT = SynchedEntityData.defineId(AnomalousDeviceEntity.class, EntityDataSerializers.LONG);
     private final NonNullList<ItemStack> items = NonNullList.withSize(AnomalousEventRules.CASE_SLOTS, ItemStack.EMPTY);
+    /** Server-only cache so the wide background is not scanned every tick. */
+    private final List<UUID> backgroundPlayers = new ArrayList<>();
+    private long nextBackgroundScan;
     private UUID owner;
     private boolean raidBound;
     public AnomalousDeviceEntity(EntityType<? extends AnomalousDeviceEntity> type, Level level) {
         super(type, level); setInvulnerable(true); setNoGravity(true);
     }
-    @Override protected void defineSynchedData() { entityData.define(MODE, INSTALLATION); entityData.define(PROGRESS, 0); }
+    @Override protected void defineSynchedData() {
+        entityData.define(MODE, INSTALLATION); entityData.define(PROGRESS, 0);
+        entityData.define(RUN_AT, 0L);
+    }
     public int mode() { return entityData.get(MODE); }
+    @Override public boolean shouldRenderAtSqrDistance(double distance) {
+        return mode() == INSTALLATION ? distance < 256D * 256D : super.shouldRenderAtSqrDistance(distance);
+    }
     public int progress() { return entityData.get(PROGRESS); }
-    public void configure(int mode) { entityData.set(MODE, mode); }
+    public void configure(int mode) {
+        entityData.set(MODE, mode);
+        refreshDimensions();
+    }
     public void progress(int value) { entityData.set(PROGRESS, value); }
+    public void startPresentation() { entityData.set(RUN_AT, level().getGameTime()); }
+    public boolean running() { return entityData.get(RUN_AT) > 0 && progress() < 100; }
+    public float runningAge(float partial) { return level().getGameTime() - entityData.get(RUN_AT) + partial; }
+    @Override public EntityDimensions getDimensions(Pose pose) {
+        return mode() == INSTALLATION ? EntityDimensions.fixed(1.7F, 2.22F) : super.getDimensions(pose);
+    }
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (MODE.equals(key)) refreshDimensions();
+    }
     public void opened(ServerPlayer player, CompoundTag contents) {
         configure(OPENED); owner = player.getUUID(); raidBound = AgropromRaid.isActive(player);
         ContainerHelper.loadAllItems(contents, items);
@@ -43,17 +68,57 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
         super.tick();
         if (level().isClientSide) return;
         if (mode() == UNSTABLE && progress() < 100) {
-            for (Player nearby : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(10))) {
-                if (nearby instanceof ServerPlayer player && player.isAlive() && !player.isCreative() && !player.isSpectator()
-                        && player.distanceToSqr(this) < 100)
-                    PlayerInfections.addPerSecond(player, InfectionType.RADIATION, AnomalousEventRules.FIELD_DOSE, InfectionTier.TIER_2);
-            }
+            tickUnstableRadiation();
         } else if (mode() == OPENED) {
             if (isEmpty()) { discard(); return; }
             if (raidBound && level().getServer() != null) {
                 var player = level().getServer().getPlayerList().getPlayer(owner);
                 if (player != null && (!AgropromRaid.isActive(player) || player.level() != level())) discard();
             }
+        }
+    }
+    /**
+     * Close field dose every tick. The 48-block background list is refreshed
+     * once per {@code BACKGROUND_INTERVAL}, then each cached player receives a
+     * continuous fractional dose without a fresh wide scan. Passive clearance
+     * does not erase the trace field while the player remains in it, and no HUD
+     * notice is posted.
+     */
+    private void tickUnstableRadiation() {
+        double strongSquared = (double) AnomalousEventRules.FIELD_RADIUS * AnomalousEventRules.FIELD_RADIUS;
+        double backgroundSquared = (double) AnomalousEventRules.BACKGROUND_RADIUS * AnomalousEventRules.BACKGROUND_RADIUS;
+        long gameTime = level().getGameTime();
+        for (Player nearby : level().getEntitiesOfClass(Player.class,
+                getBoundingBox().inflate(AnomalousEventRules.FIELD_RADIUS))) {
+            if (nearby instanceof ServerPlayer player && player.isAlive() && !player.isCreative() && !player.isSpectator()
+                    && player.distanceToSqr(this) <= strongSquared)
+                PlayerInfections.addPerSecond(player, InfectionType.RADIATION,
+                        AnomalousEventRules.FIELD_DOSE, InfectionTier.TIER_2);
+        }
+        if (gameTime >= nextBackgroundScan) {
+            nextBackgroundScan = gameTime + AnomalousEventRules.BACKGROUND_INTERVAL;
+            backgroundPlayers.clear();
+            for (Player nearby : level().getEntitiesOfClass(Player.class,
+                    getBoundingBox().inflate(AnomalousEventRules.BACKGROUND_RADIUS))) {
+                if (!(nearby instanceof ServerPlayer player) || !player.isAlive() || player.isCreative()
+                        || player.isSpectator()) continue;
+                double distanceSquared = player.distanceToSqr(this);
+                if (distanceSquared > strongSquared && distanceSquared <= backgroundSquared)
+                    backgroundPlayers.add(player.getUUID());
+            }
+        }
+        if (backgroundPlayers.isEmpty()) return;
+        var server = level().getServer();
+        if (server == null) return;
+        for (UUID id : backgroundPlayers) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()
+                    || player.level() != level()) continue;
+            double distanceSquared = player.distanceToSqr(this);
+            if (distanceSquared <= strongSquared || distanceSquared > backgroundSquared) continue;
+            PlayerInfections.addContinuous(player, InfectionType.RADIATION,
+                    AnomalousEventRules.BACKGROUND_DOSE, AnomalousEventRules.BACKGROUND_INTERVAL,
+                    InfectionTier.TIER_1);
         }
     }
     @Override public InteractionResult interact(Player player, InteractionHand hand) {
@@ -69,6 +134,7 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
         var armor = ProjectYArmorStorage.loadFor(player);
+        var nvg = com.example.examplemod.inventory.ProjectYNvgStorage.loadFor(player);
         var weapons = ProjectYWeaponLoadout.loadFor(player);
         Component title = Component.literal("Контейнер с артефактами");
         NetworkHooks.openScreen(player, new SimpleMenuProvider((id, inventory, viewer) ->
@@ -77,6 +143,7 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
             buffer.writeVarInt(roubles);
             ProjectYInventoryLayout.write(layout, buffer);
             ProjectYArmorStorage.write(armor, buffer);
+            com.example.examplemod.inventory.ProjectYNvgStorage.write(nvg, buffer);
             ProjectYWeaponLoadout.write(weapons, buffer);
             buffer.writeBoolean(true);
             buffer.writeVarInt(getContainerSize());
@@ -89,11 +156,13 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
     @Override public Packet<ClientGamePacketListener> getAddEntityPacket() { return NetworkHooks.getEntitySpawningPacket(this); }
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
         configure(tag.getInt("Mode")); progress(tag.getInt("Progress"));
+        entityData.set(RUN_AT, tag.getLong("RunAt"));
         if (tag.hasUUID("Owner")) owner = tag.getUUID("Owner");
         raidBound = tag.getBoolean("RaidBound"); ContainerHelper.loadAllItems(tag, items);
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Mode", mode()); tag.putInt("Progress", progress()); tag.putBoolean("RaidBound", raidBound);
+        tag.putLong("RunAt", entityData.get(RUN_AT));
         if (owner != null) tag.putUUID("Owner", owner);
         ContainerHelper.saveAllItems(tag, items);
     }

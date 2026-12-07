@@ -2,6 +2,7 @@ package com.example.examplemod.content.watch;
 
 /** Fixed-tick, critically damped wrist inspection. Sampling never advances the scene. */
 public final class WatchInspectMotion {
+    private static final float LOWER_END = .48F;
     private float previous, position, velocity;
 
     public void tick(boolean looking) {
@@ -23,7 +24,7 @@ public final class WatchInspectMotion {
 
     public Frame sample(float partial) {
         float amount = previous + (position - previous) * clamp(partial);
-        return new Frame(amount, ease(amount / .48F), ease((amount - .48F) / .52F));
+        return new Frame(amount, ease(amount / LOWER_END), ease((amount - LOWER_END) / (1F - LOWER_END)));
     }
 
     public boolean isActive() { return position > 0 || previous > 0; }
@@ -37,5 +38,7 @@ public final class WatchInspectMotion {
     }
 
     /** Lower the native item/arms completely before bringing a second left arm into view. */
-    public record Frame(float amount, float lowered, float wrist) { }
+    public record Frame(float amount, float lowered, float wrist) {
+        public boolean showsRightBodyArm() { return amount >= LOWER_END; }
+    }
 }

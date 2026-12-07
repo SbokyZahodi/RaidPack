@@ -1,13 +1,17 @@
 package com.example.examplemod.anomalies;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Shared server/client contact surface, including stair-stepped FramedBlocks slopes. */
 public final class AnomalyGround {
     public static final int SEARCH = 4;
+    public static final double CONTACT_RADIUS = 0.95;
     private static final java.util.Map<VoxelShape, java.util.List<AABB>> SHAPES = new java.util.IdentityHashMap<>();
 
     private AnomalyGround() { }
@@ -21,7 +25,11 @@ public final class AnomalyGround {
             if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) {
                 return net.minecraft.world.phys.shapes.Shapes.empty();
             }
-            return level.getBlockState(pos).getCollisionShape(level, pos);
+            BlockState state = level.getBlockState(pos);
+            if (state.is(BlockTags.LEAVES) || state.getBlock() instanceof LeavesBlock) {
+                return net.minecraft.world.phys.shapes.Shapes.empty();
+            }
+            return state.getCollisionShape(level, pos);
         });
     }
 
@@ -74,7 +82,7 @@ public final class AnomalyGround {
             return false;
         }
         if (!AnomalyContact.horizontal(x, z, field.center().x, field.center().z,
-                region.sizeX() * 0.5, region.sizeZ() * 0.5, 0.95)) return false;
+                region.sizeX() * 0.5, region.sizeZ() * 0.5, CONTACT_RADIUS)) return false;
         double ground = surface(level, x, z, region.min().getY());
         return AnomalyContact.vertical(body.minY, body.maxY, ground, field.type().contactHeight());
     }

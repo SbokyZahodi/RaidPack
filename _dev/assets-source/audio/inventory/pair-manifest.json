@@ -1,0 +1,37 @@
+{
+  "archive": "%USERPROFILE%\\Downloads\\Audio_Expansion.8.7z",
+  "credit": "Audio Expansion, Aphrodite_child et al.; existing private-project usage, not CC0.",
+  "processing": "Full recorded gestures, native speed and pitch; mono 48 kHz, 6/35 ms fades and level matching.",
+  "files": [
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/ui/inventory_open.ogg",
+      "event": "ui_backpack_open",
+      "source": "sources-audio-expansion/inv_open.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/inv_open.ogg",
+      "sourceSha256": "bf79ce6554506968762dcdec947e48a829a1aeed8fbc5aa490a2e461d90d1973",
+      "sourceDuration": 1.088435,
+      "duration": 1.088437,
+      "sampleRate": 48000,
+      "channels": 1,
+      "gain": 1.462917,
+      "rms": 0.036637,
+      "peak": 0.617532,
+      "sha256": "021ac9139b14d85f285078a284f921251ae334276b55487dc625c4e3aeecd9b9"
+    },
+    {
+      "file": "mods/01-project-y-core/src/main/resources/assets/examplemod/sounds/ui/inventory_close.ogg",
+      "event": "ui_backpack_close",
+      "source": "sources-audio-expansion/inv_close.ogg",
+      "archivePath": "Audio Expansion/Selections/Backpack - Inventory/gamedata/sounds/interface/inv_close.ogg",
+      "sourceSha256": "2b09da00d592dda9f6bb3ae7fc27abb125b4b7d2aab47d75e950c0d0873ad674",
+      "sourceDuration": 0.804989,
+      "duration": 0.805,
+      "sampleRate": 48000,
+      "channels": 1,
+      "gain": 1.220262,
+      "rms": 0.036525,
+      "peak": 0.603241,
+      "sha256": "f3d175a627d0b1cdddaff936a69e893aeef11c7cc245989744900d42fef733ce"
+    }
+  ]
+}

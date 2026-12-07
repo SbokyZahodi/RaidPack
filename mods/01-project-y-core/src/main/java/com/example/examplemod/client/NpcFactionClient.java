@@ -53,7 +53,9 @@ public final class NpcFactionClient {
                 if (faction != null) raycastFaction = faction;
             }
         }
-        if (raycastFaction == null || raycastFaction == Faction.NONE) return;
+        // Infected stay anonymous under the crosshair: no faction emblem for them.
+        if (raycastFaction == null || raycastFaction == Faction.NONE
+                || raycastFaction == Faction.ZOMBIFIED) return;
         FactionHudGlyphs.draw(modern, raycastFaction, width / 2F - 10, height / 2F + 20);
     }
 }

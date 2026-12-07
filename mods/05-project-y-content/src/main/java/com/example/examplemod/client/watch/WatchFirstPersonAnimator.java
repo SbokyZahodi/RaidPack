@@ -1,7 +1,6 @@
 package com.example.examplemod.client.watch;
 
 import com.example.examplemod.ExampleMod;
-import com.example.examplemod.compat.tacz.WatchGunCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -22,15 +21,7 @@ import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-/**
- * Takes the watch hand for inspection; everything else keeps its native TaCZ/vanilla timeline.
- *
- * <p>The watch always sits on the left wrist, so a right-handed player keeps a normal right
- * hand and held item, and the left item is lowered below the view. A left-handed player loses
- * the main hand instead. A TaCZ gun carries both of its hands inside the model, so the whole
- * weapon is lowered below the view as one piece. When the right hand holds nothing it is
- * lowered too, leaving a single raised arm with the watch.</p>
- */
+/** Lowers the native hand pass and raises the left wrist. FPM draws the relaxed right body arm. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class WatchFirstPersonAnimator {
     private static Method vanillaHand;
@@ -47,12 +38,8 @@ public final class WatchFirstPersonAnimator {
         if (player == null || !WatchClient.ownsHands(player) || mc.getCameraEntity() != player
                 || !mc.options.getCameraType().isFirstPerson()) return;
         var frame = WatchClient.frame(player, event.getPartialTick());
-        // A TaCZ gun carries both hands inside its model: the whole weapon goes down as one piece.
-        boolean gunHeld = WatchGunCompat.holdsFirstPersonGun(player);
-        boolean rightHandEmpty = player.getItemInHand(WatchHands.rightHand(player.getMainArm())).isEmpty();
-        if (WatchHands.lowersHand(event.getHand(), player.getMainArm(), gunHeld, rightHandEmpty)
-                && !event.isCanceled()) {
-            // This hand belongs to the scene: keep its native item animation below the view.
+        if (!event.isCanceled()) {
+            // Keep the native item animation, including TaCZ's integral grip, below the view.
             event.setCanceled(true);
             PoseStack pose = event.getPoseStack();
             pose.pushPose();
@@ -69,14 +56,14 @@ public final class WatchFirstPersonAnimator {
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
         if (frame.wrist() <= 0 || !(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
         float lift = frame.wrist();
-        float time = player.tickCount + event.getPartialTick();
-        float breath = (float) Math.sin(time * .085F) * .0018F * lift;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         try {
             // The inherited first-person stack sways with steps and hits; the raised arm is anchored
-            // to the camera instead, because the watch face is read rather than carried.
-            WatchArmScene.apply(pose, lift, breath, "slim".equals(player.getModelName()));
+            // to the camera instead, because the watch face is read rather than carried. The settled
+            // hold is perfectly still: the display strokes are thin and emissive, and even a
+            // subpixel idle sway makes their resolved borders crawl and flicker.
+            WatchArmScene.apply(pose, lift, "slim".equals(player.getModelName()));
             // The skin hook mounts the watch after the final limb pose; armor attaches in its own mesh space.
             renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
         } finally { pose.popPose(); }

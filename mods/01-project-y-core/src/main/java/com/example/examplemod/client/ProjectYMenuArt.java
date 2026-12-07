@@ -2,15 +2,18 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
 import com.mojang.math.Axis;
+import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Shared visual language for the Project Y front end: flat graphite panels laid
- * over the still Project Y backdrop, with amber reserved for the way into the Zone.
+ * Shared visual language for the Project Y front end: the inventory's worn
+ * graphite material on the still Project Y backdrop, with amber reserved for
+ * the way into the Zone.
  *
- * <p>Everything here is plain {@link GuiGraphics} geometry, so a screen can draw
- * a whole layer of panels and then its labels without touching the batch order.
+ * <p>Mostly {@link GuiGraphics} geometry: a screen can draw a whole layer of
+ * panels and then its labels without touching the batch order. The action plates
+ * borrow the inventory's worn material and amber grain from the character screen.
  */
 final class ProjectYMenuArt {
     static final int TEXT = 0xFFF4F0E7;
@@ -25,6 +28,14 @@ final class ProjectYMenuArt {
     /** The one accent that means "this is the way into the Zone". */
     private static final int AMBER_FILL = 0xFFE5B565;
     private static final int AMBER_FILL_HOVER = 0xFFFFC566;
+    /** Amber enamel grain shared with the character screen's primary action. */
+    static final ResourceLocation AMBER_GRAIN = new ResourceLocation(
+            ExampleMod.MODID, "textures/gui/characters/amber_grain.png");
+
+    /** Menu action plates: the field material, scaled down to the button footprint. */
+    private static final int BUTTON_RADIUS = 4;
+    private static final int MATERIAL_EDGE = 16;
+    private static final int HOVER_WASH = 0x16F4F0E7;
 
     /** State lives in the panel fill; amber only ever means primary or selected. */
     private static final int PANEL = 0xC8141B1D;
@@ -105,17 +116,72 @@ final class ProjectYMenuArt {
         graphics.fill(left + 1, top + 1, right - 1, top + 2, 0x1AFFFFFF);
     }
 
-    /** The way into the Zone: solid amber, so hover only has to lift the enamel. */
+    /** A quiet, untextured plate for a menu action that cannot run right now. */
+    private static void disabledPlate(GuiGraphics graphics, int left, int top, int right, int bottom) {
+        ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
+        modern.setColor(PANEL_DISABLED);
+        modern.fillRoundRect(left, top, right, bottom, BUTTON_RADIUS);
+        modern.setColor(EDGE_DISABLED);
+        modern.setStrokeWidth(0.65F);
+        modern.strokeRoundRect(left + 0.5F, top + 0.5F, right - 0.5F, bottom - 0.5F, BUTTON_RADIUS);
+    }
+
+    /** The way into the Zone: solid amber enamel, so hover only has to lift the tone. */
     static void primaryButton(GuiGraphics graphics, int left, int top, int right, int bottom,
                               boolean hovered, boolean focused, boolean enabled) {
         if (!enabled) {
-            panel(graphics, left, top, right, bottom, PANEL_DISABLED, EDGE_DISABLED);
+            disabledPlate(graphics, left, top, right, bottom);
             return;
         }
-        graphics.fill(left, top, right, bottom, hovered ? AMBER_FILL_HOVER : AMBER_FILL);
-        graphics.fill(left, top, right, top + 1, 0x40FFF3DA);
+        ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
+        modern.setColor(hovered ? AMBER_FILL_HOVER : AMBER_FILL);
+        modern.fillRoundRect(left, top, right, bottom, BUTTON_RADIUS);
+        // Keep the enamel from reading as flat plastic. The inset stays inside
+        // the rounded body so no speck can spill onto the backdrop.
+        int grainLeft = left + 5;
+        int grainTop = top + 5;
+        int grainWidth = right - left - 10;
+        int grainHeight = bottom - top - 10;
+        if (grainWidth > 0 && grainHeight > 0) {
+            SmoothGuiTextures.draw(graphics, AMBER_GRAIN, 0.65F, () ->
+                    graphics.blit(AMBER_GRAIN, grainLeft, grainTop, grainWidth, grainHeight,
+                            0, 0, 468, 78, 468, 78));
+        }
+        graphics.flush();
+        graphics.fill(left + 4, top, right - 4, top + 1, 0x40FFF3DA);
         if (focused) {
             focusRing(graphics, left, top, right, bottom, TEXT);
+        }
+    }
+
+    /**
+     * A secondary menu action on the same worn material as the field screens.
+     * Layout, labels, icons and hit areas stay exactly where the screens put them.
+     */
+    static void menuActionButton(GuiGraphics graphics, int left, int top, int right, int bottom,
+                                 boolean hovered, boolean focused, boolean enabled) {
+        if (!enabled) {
+            disabledPlate(graphics, left, top, right, bottom);
+            if (focused) {
+                focusRing(graphics, left, top, right, bottom, EDGE_DISABLED);
+            }
+            return;
+        }
+        ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
+        modern.setColor(FieldInventoryTheme.PANEL);
+        modern.fillRoundRect(left, top, right, bottom, BUTTON_RADIUS);
+        FieldInventoryTheme.material(graphics, left, top, right, bottom,
+                BUTTON_RADIUS, MATERIAL_EDGE);
+        graphics.flush();
+        if (hovered) {
+            modern.setColor(HOVER_WASH);
+            modern.fillRoundRect(left + 1, top + 1, right - 1, bottom - 1, BUTTON_RADIUS - 0.5F);
+        }
+        modern.setColor(hovered ? AMBER : EDGE);
+        modern.setStrokeWidth(0.65F);
+        modern.strokeRoundRect(left + 0.5F, top + 0.5F, right - 0.5F, bottom - 0.5F, BUTTON_RADIUS);
+        if (focused) {
+            focusRing(graphics, left, top, right, bottom, AMBER);
         }
     }
 

@@ -129,7 +129,8 @@ public final class CombatAwareness {
                 || event.getShooter().level().isClientSide) {
             return;
         }
-        broadcast(event.getShooter(), event.getShooter().position(), GUNSHOT_RADIUS, null);
+        double scale = com.example.examplemod.world.ActiveRaidState.current().gunshotHearingScale();
+        broadcast(event.getShooter(), event.getShooter().position(), GUNSHOT_RADIUS * scale, null);
     }
 
     @SubscribeEvent
@@ -151,14 +152,16 @@ public final class CombatAwareness {
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
         if (victim instanceof AutoGunOperator operator && isRaidNpc(operator))
             NpcCombatGoals.noticeThreat(operator, attacker, ThreatSelectionRules.Signal.DIRECT_HIT);
-        broadcast(attacker, victim.position(), HURT_RADIUS, victim);
+        double scale = com.example.examplemod.world.ActiveRaidState.current().gunshotHearingScale();
+        broadcast(attacker, victim.position(), HURT_RADIUS * scale, victim);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onNpcDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof Mob victim) || victim.level().isClientSide) return;
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
-        broadcast(attacker, victim.position(), DEATH_RADIUS, victim);
+        double scale = com.example.examplemod.world.ActiveRaidState.current().gunshotHearingScale();
+        broadcast(attacker, victim.position(), DEATH_RADIUS * scale, victim);
     }
 
     private static void broadcast(LivingEntity threat, Vec3 noise, double radius, Mob context) {

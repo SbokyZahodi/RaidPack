@@ -13,8 +13,8 @@ import java.util.Random;
  * tipping over. This drive borrows the first 0.05-0.7 s of the fall for the part that
  * reads as a person. The heavy trunk carries the hit and leads; the head and the arms
  * are light and lag behind it; one leg tries to keep support while the other gives;
- * one hand reaches for the ground; and then the tone runs out and the rig owns the
- * body again ({@link #tone()}, {@link #active()}).</p>
+ * one hand reaches for the ground; and the loss of balance carries the slack
+ * limbs into the fall ({@link #tone()}, {@link #active()}, {@link #release}).</p>
  *
  * <p>Frames and units: bones are the six boxes of {@link CorpseSkeleton#NPC}
  * (0 trunk root, 1 head, 2/3 right/left arm, 4/5 right/left leg), the solver frame is
@@ -132,6 +132,7 @@ public final class NpcCollapseDrive implements CorpseDrive {
     private final float[] limbGain = new float[BONES];
     /** Spawn rotations, one per bone; identity where no stance is held. */
     private final Quaternionf[] stance = new Quaternionf[BONES];
+    private final Vector3f[] release = new Vector3f[BONES];
     private final int primaryArm;
     private final int firstLeg;
     private final int fallSideArm;
@@ -265,6 +266,23 @@ public final class NpcCollapseDrive implements CorpseDrive {
             highest = Math.max(highest, dropEnvelope(t) * toneAt(t, limpTicks));
         }
         dropGain = peakSpeed > 0F && highest > 1e-4F ? peakSpeed / highest : 0F;
+
+        // Pick the wider shoulder and hip independently. The smaller swing on
+        // the opposite side keeps both arms or legs from opening in unison.
+        int looseArm = random.nextBoolean() ? ARM_RIGHT : ARM_LEFT;
+        int looseLeg = random.nextBoolean() ? LEG_RIGHT : LEG_LEFT;
+        release[HEAD] = new Vector3f(signed(random), 5 * signed(random), 2 * signed(random));
+        for (int bone = ARM_RIGHT; bone <= ARM_LEFT; bone++) {
+            float side = bone == ARM_RIGHT ? 1F : -1F;
+            float spread = bone == looseArm ? 5 + 3 * random.nextFloat() : 2 * random.nextFloat();
+            release[bone] = new Vector3f(3 * signed(random), signed(random), side * spread);
+        }
+        for (int bone = LEG_RIGHT; bone <= LEG_LEFT; bone++) {
+            float side = bone == LEG_RIGHT ? 1F : -1F;
+            float spread = bone == looseLeg ? 4 + 2 * random.nextFloat() : random.nextFloat();
+            float swing = (bone == looseLeg ? 7 : 2) * signed(random);
+            release[bone] = new Vector3f(swing, signed(random), side * spread);
+        }
     }
 
     @Override
@@ -274,6 +292,16 @@ public final class NpcCollapseDrive implements CorpseDrive {
             return;
         }
         out.set(stance[bone]);
+    }
+
+    @Override
+    public void release(int bone, Vector3f out) {
+        if (bone <= TORSO || bone >= BONES) out.zero();
+        else out.set(release[bone]);
+    }
+
+    private static float signed(Random random) {
+        return 2 * random.nextFloat() - 1;
     }
 
     @Override

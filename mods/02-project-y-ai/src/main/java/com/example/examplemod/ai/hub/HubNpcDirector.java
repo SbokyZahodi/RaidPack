@@ -185,9 +185,12 @@ public final class HubNpcDirector {
                     || !(item.getItem() instanceof net.minecraft.world.item.ArmorItem)) {
                 send(player, npc, "hub.examplemod.hold_armor"); return;
             }
-            if (ProjectYCurrency.getRoubles(player) < 5000) { send(player, npc, "hub.examplemod.no_money"); return; }
-            ProjectYCurrency.addRoubles(player, -5000);
+            int baseCost = com.example.examplemod.armor.ArmorDurability.repairCost(item);
+            int cost = Math.max(100, Math.round(baseCost * 1.2F / 100.0F) * 100);
+            if (ProjectYCurrency.getRoubles(player) < cost) { send(player, npc, "hub.examplemod.no_money"); return; }
+            ProjectYCurrency.addRoubles(player, -cost);
             item.setDamageValue(0);
+            if (item.hasTag()) item.getTag().remove(com.example.examplemod.armor.ArmorDurability.WEAR_ACC_KEY);
             player.containerMenu.broadcastChanges();
             ProjectYRating.sync(player);
             send(player, npc, "");

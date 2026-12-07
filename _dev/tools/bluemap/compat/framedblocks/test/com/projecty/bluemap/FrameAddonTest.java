@@ -31,6 +31,12 @@ public final class FrameAddonTest {
             assert !properties.isCulling() : "Thin fence must retain adjacent ground faces";
             assert !properties.isOccluding() : "Thin fence must not shade as a full cube";
         }
+        for (String axis : new String[]{"x", "y", "z"}) {
+            var properties = configured.getBlockProperties(BlockState.fromString(
+                    "framedblocks:framed_post[axis=" + axis + ",solid=true,waterlogged=false]"));
+            assert !properties.isCulling() : "Quarter-width post must retain the adjacent wall face";
+            assert !properties.isOccluding() : "Quarter-width post must not shade the entire neighboring cell";
+        }
         for (String unaffected : new String[]{"framedblocks:framed_collapsible_block[face=down]", "minecraft:grass_block"}) {
             BlockState block = BlockState.fromString(unaffected);
             assert configured.getBlockProperties(block).toString().equals(baseline.getBlockProperties(block).toString())

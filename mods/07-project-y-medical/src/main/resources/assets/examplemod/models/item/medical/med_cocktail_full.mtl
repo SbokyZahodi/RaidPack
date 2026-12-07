@@ -1,0 +1,40 @@
+# Project Y high-poly Med Cocktail MK-4B
+newmtl shell
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/med_cocktail/shell
+
+newmtl shell_dark
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/med_cocktail/shell
+
+newmtl rubber
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/med_cocktail/rubber
+
+newmtl steel
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/med_cocktail/metal
+
+newmtl plunger_plastic
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/med_cocktail/shell
+
+newmtl dark
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/med_cocktail/rubber
+
+newmtl fluid
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/med_cocktail/fluid
+
+newmtl details
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/med_cocktail/details

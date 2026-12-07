@@ -1,0 +1,49 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "examplemod:battery_pack",
+      "required": false
+    },
+    {
+      "id": "examplemod:pocket_dosimeter",
+      "required": false
+    },
+    {
+      "id": "examplemod:encrypted_flash_drive",
+      "required": false
+    },
+    {
+      "id": "examplemod:flight_recorder_module",
+      "required": false
+    },
+    {
+      "id": "examplemod:prototype_night_optics",
+      "required": false
+    },
+    {
+      "id": "examplemod:dead_laptop",
+      "required": false
+    },
+    {
+      "id": "examplemod:hard_drive",
+      "required": false
+    },
+    {
+      "id": "examplemod:field_radio",
+      "required": false
+    },
+    {
+      "id": "examplemod:field_binoculars",
+      "required": false
+    },
+    {
+      "id": "examplemod:audio_cassette",
+      "required": false
+    },
+    {
+      "id": "examplemod:wristwatch",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+# Project Y high-poly Pisklya P-01
+newmtl shell
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/shell
+
+newmtl shell_dark
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/shell
+
+newmtl rubber
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/rubber
+
+newmtl steel
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/metal
+
+newmtl steel_dark
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/metal
+
+newmtl gunmetal
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/metal
+
+newmtl brass
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/brass
+
+newmtl lens
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/lens
+
+newmtl dark
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/rubber
+
+newmtl details
+Kd 1 1 1
+Ka 0 0 0
+map_Kd examplemod:item/detector_pisklya_hi/details

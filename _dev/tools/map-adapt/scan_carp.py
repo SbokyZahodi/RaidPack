@@ -9,8 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nbtlib import get, get_list, nibget
 from scan_world import FastReader, read_region_chunks
 
-WORLD = r'C:\Users\sboky\Downloads\saves\STALCRAFT MAP v2'
-OUT = r'C:\Users\sboky\AppData\Local\Temp\opencode\carp_map.json.gz'
+WORLD = os.path.expanduser(r'~\Downloads\saves\STALCRAFT MAP v2')
+OUT = os.path.expanduser(r'~\AppData\Local\Temp\opencode\carp_map.json.gz')
 
 CARP_IDS = set(range(2401, 2414))
 

@@ -9,9 +9,9 @@ import net.minecraft.client.gui.GuiGraphics;
  * <p>Minecraft has no real backdrop blur for GuiGraphics, so glass is faked
  * with the classic recipe: translucent dark body, translucent light border
  * All screens and HUD panels draw through here so the interface reads as
- * one material. Amber is the default menu/HUD and trader accent; PDA and fence
- * keep their teal/gold identity via the TEAL_* and GOLD_* constants and the
- * accent-parametric drawGlassBody/drawMenuButton overloads.</p>
+ * one material. Amber is the default menu/HUD accent; PDA keeps its own palette.
+ * Inventory, trader, fence and raid reports opt into FieldInventoryTheme's matte
+ * graphite material and sand accent without recoloring other screens.</p>
  */
 public final class GlassTheme {
     private GlassTheme() {

@@ -2,9 +2,9 @@ package com.example.examplemod.client;
 
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 
-/** Small antialiased pause-menu symbols on a 24-unit grid, drawn through Modern UI. */
+/** Shared antialiased title/pause navigation symbols on a 24-unit grid. */
 final class PauseMenuGlyphs {
-    enum Icon { PLAY, SETTINGS, NETWORK, EXIT, CHEVRON }
+    enum Icon { ZONE, PLAY, SETTINGS, NETWORK, MODS, EXIT, CHEVRON }
 
     private static final float[] GEAR_POINTS = {
             9, 1, 15, 1, 15.5F, 4, 18, 5.5F, 21, 5, 23, 10,
@@ -25,6 +25,14 @@ final class PauseMenuGlyphs {
             ui.setColor(color);
             ui.setStrokeWidth(1.25F);
             switch (icon) {
+                case ZONE -> {
+                    ui.setColor(color);
+                    ui.strokeCircle(12, 12, 1.9F);
+                    for (int blade = 0; blade < 3; blade++) {
+                        drawRadiationBlade(ui, 12, 12, 4.2F, 9.8F,
+                                180.0F + blade * 120.0F, 60.0F, color);
+                    }
+                }
                 case PLAY -> {
                     // Thin contiguous Modern UI strips make a filled triangle;
                     // no font-dependent play glyph or raster asset is required.
@@ -50,15 +58,26 @@ final class PauseMenuGlyphs {
                     line(ui, 16, 12, 18, 14, color);
                     line(ui, 9, 22, 15, 22, color);
                 }
+                case MODS -> {
+                    // A module: three visible faces, with the same thin contour as the gear.
+                    line(ui, 12, 2, 22, 7, color);
+                    line(ui, 22, 7, 22, 17, color);
+                    line(ui, 22, 17, 12, 22, color);
+                    line(ui, 12, 22, 2, 17, color);
+                    line(ui, 2, 17, 2, 7, color);
+                    line(ui, 2, 7, 12, 2, color);
+                    line(ui, 2, 7, 12, 12, color);
+                    line(ui, 12, 12, 22, 7, color);
+                    line(ui, 12, 12, 12, 22, color);
+                }
                 case EXIT -> {
-                    line(ui, 10, 1, 21, 1, color);
-                    line(ui, 21, 1, 21, 23, color);
-                    line(ui, 21, 23, 10, 23, color);
-                    line(ui, 10, 1, 10, 6, color);
-                    line(ui, 10, 18, 10, 23, color);
-                    line(ui, 1, 12, 16, 12, color);
-                    line(ui, 11, 7, 16, 12, color);
-                    line(ui, 16, 12, 11, 17, color);
+                    // Door frame on the left and an arrow leaving the doorway.
+                    line(ui, 9, 3, 3, 3, color);
+                    line(ui, 3, 3, 3, 21, color);
+                    line(ui, 3, 21, 9, 21, color);
+                    line(ui, 7, 12, 20, 12, color);
+                    line(ui, 15, 7, 20, 12, color);
+                    line(ui, 20, 12, 15, 17, color);
                 }
                 case CHEVRON -> {
                     line(ui, 9, 4, 17, 12, color);
@@ -68,6 +87,42 @@ final class PauseMenuGlyphs {
         } finally {
             ui.setStrokeWidth(previousStroke);
             ui.pose().popPose();
+        }
+    }
+
+    private static void drawRadiationBlade(ExtendedGuiGraphics ui, float cx, float cy,
+                                           float innerRadius, float outerRadius,
+                                           float startDeg, float sweepDeg, int color) {
+        double startRad = Math.toRadians(startDeg);
+        double endRad = Math.toRadians(startDeg + sweepDeg);
+        float inStartX = cx + innerRadius * (float) Math.cos(startRad);
+        float inStartY = cy + innerRadius * (float) Math.sin(startRad);
+        float outStartX = cx + outerRadius * (float) Math.cos(startRad);
+        float outStartY = cy + outerRadius * (float) Math.sin(startRad);
+        float outEndX = cx + outerRadius * (float) Math.cos(endRad);
+        float outEndY = cy + outerRadius * (float) Math.sin(endRad);
+        float inEndX = cx + innerRadius * (float) Math.cos(endRad);
+        float inEndY = cy + innerRadius * (float) Math.sin(endRad);
+
+        line(ui, inStartX, inStartY, outStartX, outStartY, color);
+        arc(ui, cx, cy, outerRadius, startDeg, startDeg + sweepDeg, 12, color);
+        line(ui, outEndX, outEndY, inEndX, inEndY, color);
+        arc(ui, cx, cy, innerRadius, startDeg + sweepDeg, startDeg, 8, color);
+    }
+
+    private static void arc(ExtendedGuiGraphics ui, float cx, float cy, float radius,
+                            float startDeg, float endDeg, int steps, int color) {
+        double start = Math.toRadians(startDeg);
+        double sweep = Math.toRadians(endDeg - startDeg);
+        float prevX = cx + radius * (float) Math.cos(start);
+        float prevY = cy + radius * (float) Math.sin(start);
+        for (int step = 1; step <= steps; step++) {
+            double angle = start + sweep * step / steps;
+            float x = cx + radius * (float) Math.cos(angle);
+            float y = cy + radius * (float) Math.sin(angle);
+            line(ui, prevX, prevY, x, y, color);
+            prevX = x;
+            prevY = y;
         }
     }
 

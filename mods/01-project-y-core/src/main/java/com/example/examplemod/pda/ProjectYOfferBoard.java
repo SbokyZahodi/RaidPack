@@ -22,15 +22,17 @@ import java.util.Set;
 /**
  * Personal per-player offer board for every grouping contact.
  *
- * <p>Each faction rolls {@code 0..2} quest offers every
- * {@link OfferEconomy#ROTATION_MILLIS} of real server time. Rolls are
- * deterministic per player and rotation index, so relogging cannot reroll a
- * bad board. The deadline urgency is rolled together with the offer, shown
- * before accepting and carried into the accepted quest unchanged. Accepted
- * offers leave the board and become active tasks owned by
- * {@link ProjectYQuestDirector}; untaken offers expire when the next rotation
- * arrives. Duplicate quest types across factions are allowed: every offer has
- * its own id and can be accepted independently.</p>
+ * <p>The whole board keeps up to {@link OfferEconomy#MAX_OPEN_CONTRACTS}
+ * contracts at once, accepted ones included; accepted offers leave the board
+ * and their slots stay taken until the rotation. Every
+ * {@link OfferEconomy#ROTATION_MILLIS} of real server time the board tops the
+ * untaken offers up to the remaining capacity, spread across the four
+ * channels. Rolls are deterministic per player and rotation index, so
+ * relogging cannot reroll a bad board. A paid replacement changes one untaken
+ * offer, carrying its increasing replacement price to the new id. Untaken
+ * offers expire when the next rotation arrives. One active contract per type
+ * prevents multiplying one set of kills or one delivery into several identical
+ * rewards.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ProjectYOfferBoard {
@@ -54,8 +56,11 @@ public final class ProjectYOfferBoard {
     private static final String REWARD_COUNT_KEY = "reward_count";
     private static final String URGENCY_KEY = "urgency";
     private static final String VERSION_KEY = "version";
-    /** Bumped when the issuing-contact model changes; old boards reroll at once. */
-    private static final int BOARD_VERSION = 2;
+    /**
+     * Bumped when contract families, their payout model or board capacity change;
+     * old boards reroll at once. Version 9 adds the artefact-family contract.
+     */
+    private static final int BOARD_VERSION = 9;
     private static final long SEED_XOR = 0x9E3779B97F4A7C15L;
 
     private ProjectYOfferBoard() {
@@ -64,7 +69,20 @@ public final class ProjectYOfferBoard {
     public record Offer(String id, int factionIndex, ProjectYPdaCatalog.Type type,
                         QuestLocation location, int baseMoney, int ratingReward,
                         List<QuestRewardTable.RewardItem> items,
-                        ProjectYPdaCatalog.Urgency urgency) {
+                        ProjectYPdaCatalog.Urgency urgency, int refreshes, ContractRules.Objective objective) {
+        public Offer(String id, int factionIndex, ProjectYPdaCatalog.Type type,
+                     QuestLocation location, int baseMoney, int ratingReward,
+                     List<QuestRewardTable.RewardItem> items, ProjectYPdaCatalog.Urgency urgency, int refreshes) {
+            this(id, factionIndex, type, location, baseMoney, ratingReward, items, urgency, refreshes,
+                    ContractRules.legacy(type));
+        }
+        public Offer(String id, int factionIndex, ProjectYPdaCatalog.Type type,
+                     QuestLocation location, int baseMoney, int ratingReward,
+                     List<QuestRewardTable.RewardItem> items, ProjectYPdaCatalog.Urgency urgency) {
+            this(id, factionIndex, type, location, baseMoney, ratingReward, items, urgency, 0);
+        }
+
+        public int refreshPrice() { return OfferEconomy.refreshPriceFor(refreshes); }
         public int tier() {
             return location.level();
         }
@@ -83,6 +101,8 @@ public final class ProjectYOfferBoard {
             tag.putInt(MONEY_KEY, baseMoney);
             tag.putInt(RATING_KEY, ratingReward);
             tag.putString(URGENCY_KEY, urgencyOrRegular().name());
+            tag.putInt("refreshes", Math.max(0, refreshes));
+            if (ContractRules.isContract(type)) objective.write(tag);
             ListTag stored = new ListTag();
             for (QuestRewardTable.RewardItem item : items) {
                 if (item == null || item.catalogId() == null || item.catalogId().isBlank()) {
@@ -105,7 +125,8 @@ public final class ProjectYOfferBoard {
                     // A board rolled before factions may contain a type that
                     // the mapped channel never issues; drop it instead of
                     // showing up under the wrong grouping contact.
-                    || !ProjectYPdaCatalog.typesFor(factionIndex).contains(type)) {
+                    || !(ContractRules.typesFor(factionIndex, location.level()).contains(ContractRules.category(type))
+                        || ProjectYPdaCatalog.typesFor(factionIndex).contains(type))) {
                 return null;
             }
             List<QuestRewardTable.RewardItem> items = new ArrayList<>();
@@ -120,10 +141,15 @@ public final class ProjectYOfferBoard {
                 }
             }
             ProjectYPdaCatalog.Urgency urgency = ProjectYPdaCatalog.Urgency.byName(tag.getString(URGENCY_KEY));
+            ContractRules.Objective objective = ContractRules.read(type, tag);
+            if (ContractRules.isContract(type) && objective.required() == 0) return null;
+            QuestLocation gearLocation = ContractRules.isContract(type)
+                    ? ContractRules.gearLocation(ContractRules.difficulty(type, objective)) : location;
             return new Offer(id, factionIndex, type, location,
                     Math.max(0, tag.getInt(MONEY_KEY)), Math.max(0, tag.getInt(RATING_KEY)),
-                    QuestRewardTable.forLocation(items, location),
-                    urgency == null ? ProjectYPdaCatalog.Urgency.REGULAR : urgency);
+                    QuestRewardTable.forLocation(items, gearLocation),
+                    urgency == null ? ProjectYPdaCatalog.Urgency.REGULAR : urgency,
+                    Math.max(0, tag.getInt("refreshes")), objective);
         }
 
         /** Reads the current faction id; falls back to the legacy contact index. */
@@ -232,8 +258,7 @@ public final class ProjectYOfferBoard {
     }
 
     public static int refreshPrice(Player player) {
-        return OfferEconomy.refreshPriceFor(player == null ? 0
-                : player.getPersistentData().getInt(PAID_REFRESHES_KEY));
+        return OfferEconomy.refreshPriceFor(0);
     }
 
     public static boolean canRefresh(ServerPlayer player) {
@@ -248,13 +273,15 @@ public final class ProjectYOfferBoard {
 
     /** Server checks the displayed price and board revision before charging exactly once. */
     public static ProjectYQuestDirector.TaskResult paidRefresh(ServerPlayer player,
-                                                              long expectedRevision, int expectedPrice) {
+                                                              String offerId, long expectedRevision, int expectedPrice) {
         if (!canRefresh(player)) {
             return ProjectYQuestDirector.TaskResult.failure(
-                    "Обновление заданий доступно только в сейв-зоне до начала рейда.");
+                    "Замена контракта доступна только в убежище до начала рейда.");
         }
         tick(player);
-        int price = refreshPrice(player);
+        Offer offer = byId(player, offerId);
+        if (offer == null) return ProjectYQuestDirector.TaskResult.failure("Контракт уже недоступен.");
+        int price = offer.refreshPrice();
         if (revision(player) != expectedRevision || price != expectedPrice) {
             return ProjectYQuestDirector.TaskResult.failure(
                     "Доска или цена уже изменились. Проверьте ПДА и нажмите ещё раз.");
@@ -263,14 +290,42 @@ public final class ProjectYOfferBoard {
             return ProjectYQuestDirector.TaskResult.failure(
                     "Недостаточно денег для обновления заданий: нужно " + price + " ₽.");
         }
-        forceRefresh(player);
+        long nextRevision = revision(player) + 1;
+        Random random = new Random(player.getUUID().getLeastSignificantBits()
+                ^ (nextRevision * SEED_XOR) ^ offerId.hashCode());
+        Set<String> excluded = activeTargetKeys(player);
+        for (Offer other : offers(player)) excluded.add(ContractRules.key(other.type(), other.objective()));
+        if (!ContractRules.available(offer.factionIndex(), excluded, offer.tier())) return ProjectYQuestDirector.TaskResult.failure(
+                "Других контрактов этого заказчика сейчас нет. Завершите действующие заказы.");
+        Set<String> ids = new HashSet<>();
+        for (Offer current : offers(player)) ids.add(current.id());
+        Offer replacement = contractOffer(random, ids, offer.factionIndex(), excluded,
+                Math.min(Integer.MAX_VALUE - 1, offer.refreshes()) + 1, offer.tier());
+        CompoundTag board = player.getPersistentData().getCompound(BOARD_KEY);
+        if (!replaceOffer(board, offerId, replacement)) {
+            return ProjectYQuestDirector.TaskResult.failure("Контракт уже изменился. Проверьте ПДА.");
+        }
+        player.getPersistentData().put(BOARD_KEY, board);
+        player.getPersistentData().putLong(ROTATION_KEY, nextRevision);
         ProjectYCurrency.addRoubles(player, -price);
-        int count = player.getPersistentData().getInt(PAID_REFRESHES_KEY);
-        player.getPersistentData().putInt(PAID_REFRESHES_KEY, Math.min(2, Math.max(0, count)) + 1);
         return ProjectYQuestDirector.TaskResult.success();
     }
 
-    /** Called only when a deployed raid ends, including death, failure and abort. */
+    /** In-place slot replacement keeps every other id, price and reward byte-for-byte intact. */
+    static boolean replaceOffer(CompoundTag board, String id, Offer replacement) {
+        ListTag stored = board.getList(OFFERS_KEY, Tag.TAG_COMPOUND);
+        for (int index = 0; index < stored.size(); index++) {
+            if (!id.equals(stored.getCompound(index).getString(ID_KEY))) continue;
+            CompoundTag entry = new CompoundTag();
+            replacement.write(entry);
+            stored.set(index, entry);
+            board.put(OFFERS_KEY, stored);
+            return true;
+        }
+        return false;
+    }
+
+    /** Removes the obsolete whole-board counter; individual prices live with each offer. */
     public static void resetRefreshPrice(ServerPlayer player) {
         if (player != null) {
             player.getPersistentData().remove(PAID_REFRESHES_KEY);
@@ -320,29 +375,22 @@ public final class ProjectYOfferBoard {
                 ^ player.getUUID().getLeastSignificantBits() ^ (rotationIndex * SEED_XOR));
         List<Offer> rolled = new ArrayList<>();
         Set<String> usedIds = new HashSet<>();
-        for (int faction = 0; faction < ProjectYPdaCatalog.FACTIONS.size(); faction++) {
-            int slots = OfferEconomy.slotsFor(random.nextFloat());
-            for (int slot = 0; slot < slots; slot++) {
-                ProjectYPdaCatalog.Type type = OfferEconomy.typeFor(faction, random.nextFloat());
-                if (type == null) {
-                    continue;
-                }
-                QuestLocation location = ProjectYPdaCatalog.QUEST_LOCATION;
-                int ratingReward = OfferEconomy.MIN_RATING_REWARD
-                        + random.nextInt(OfferEconomy.MAX_RATING_REWARD - OfferEconomy.MIN_RATING_REWARD + 1);
-                // Item quests pay symbolic money; pure-money quests roll 5k..20k.
-                List<QuestRewardTable.RewardItem> items = QuestRewardTable.roll(random, location,
-                        Math.min(OfferEconomy.itemCountFor(random.nextFloat()),
-                                OfferEconomy.MAX_REWARD_ITEMS));
-                int money = items.isEmpty()
-                        ? OfferEconomy.moneyBaseFor(random.nextFloat())
-                        : OfferEconomy.lowMoneyFor(random.nextFloat());
-                // The deadline is rolled with the offer so the journal can show
-                // it before acceptance and the accepted quest keeps it.
-                ProjectYPdaCatalog.Urgency urgency = ProjectYPdaCatalog.Urgency.random(random);
-                String id = uniqueId(random, usedIds, faction, type, location.level());
-                usedIds.add(id);
-                rolled.add(new Offer(id, faction, type, location, money, ratingReward, items, urgency));
+        Set<String> excluded = activeTargetKeys(player);
+        // Accepted contracts keep their slots, so the fresh board only fills
+        // whatever capacity is left up to the shared ten-contract limit.
+        int capacity = Math.max(0, OfferEconomy.MAX_OPEN_CONTRACTS
+                - ProjectYQuestDirector.activeContractCount(player));
+        int factionCount = ProjectYPdaCatalog.FACTIONS.size();
+        int[] slots = OfferEconomy.slotsFor(capacity, factionCount, random);
+        for (int faction = 0; faction < factionCount && rolled.size() < capacity; faction++) {
+            for (int slot = 0; slot < slots[faction] && rolled.size() < capacity; slot++) {
+                boolean middleTier = capacity == 1 ? Math.floorMod(rotationIndex, 3) == 0 : rolled.size() % 3 == 1;
+                int tier = middleTier ? 2 : 1;
+                Offer offer = contractOffer(random, usedIds, faction, excluded, 0, tier);
+                if (offer == null) offer = contractOffer(random, usedIds, faction, excluded, 0, 3 - tier);
+                if (offer == null) break;
+                rolled.add(offer);
+                excluded.add(ContractRules.key(offer.type(), offer.objective()));
             }
         }
 
@@ -357,6 +405,28 @@ public final class ProjectYOfferBoard {
         board.putInt(VERSION_KEY, BOARD_VERSION);
         data.put(BOARD_KEY, board);
         data.putLong(NEXT_KEY, now + OfferEconomy.ROTATION_MILLIS);
+    }
+
+    private static Offer contractOffer(Random random, Set<String> ids, int faction,
+                                       Set<String> excluded, int refreshes, int tier) {
+        ContractRules.Rolled terms = ContractRules.roll(random, faction, excluded, tier);
+        if (terms == null) return null;
+        String id = uniqueId(random, ids, faction, terms.type(), tier);
+        ids.add(id);
+        var gear = QuestRewardTable.rollContractGear(random, terms.difficulty(), terms.rewardLocation());
+        QuestLocation location = tier == 2 ? QuestLocation.SVALKA : QuestLocation.AGROPROM;
+        return new Offer(id, faction, terms.type(), location, terms.money(), terms.rating(), gear,
+                ProjectYPdaCatalog.Urgency.REGULAR, refreshes, terms.objective());
+    }
+
+    private static Set<String> activeTargetKeys(Player player) {
+        Set<String> result = new HashSet<>();
+        for (var task : ProjectYQuestDirector.snapshots(player)) {
+            var type = ProjectYPdaCatalog.typeOf(task.type());
+            if (ContractRules.isContract(type)) result.add(ContractRules.key(type,
+                    new ContractRules.Objective(task.contractTarget(), task.required())));
+        }
+        return result;
     }
 
     private static String uniqueId(Random random, Set<String> usedIds,
@@ -382,6 +452,10 @@ public final class ProjectYOfferBoard {
             case MUTANT_HUNT -> 'm';
             case HUNTER_HUNT -> 'e';
             case ARTIFACT_DELIVERY -> 'a';
+            case CONTRACT_MUTANT_KILL -> 'k';
+            case CONTRACT_ELITE_HUNT -> 'x';
+            case CONTRACT_HOTZONE_CASE -> 'z';
+            default -> 'c';
         };
     }
 

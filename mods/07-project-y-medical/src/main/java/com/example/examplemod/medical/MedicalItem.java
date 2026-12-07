@@ -2,6 +2,7 @@ package com.example.examplemod.medical;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.item.CooldownConsumable;
+import com.example.examplemod.survival.HungerConsequences;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -43,18 +44,28 @@ public class MedicalItem extends Item implements CooldownConsumable {
     private final int regenTicks;
     /** Treatment mode: 0 = individual, 1 = cocktail, 2 = army, 3 = scientific. */
     private final int regenAmplifier;
+    /** Hunger cost as a percentage of the vanilla food bar; 0 = free. */
+    private final int hungerPercent;
 
     public MedicalItem(float healAmount, int useTicks,
                        SoundEvent startSound, SoundEvent useTickSound, SoundEvent endSound,
                        String statusKey, String animationKey, Rarity rarity) {
         this(healAmount, useTicks, startSound, useTickSound, endSound,
-                statusKey, animationKey, rarity, 0, 0);
+                statusKey, animationKey, rarity, 0, 0, 0);
     }
 
     public MedicalItem(float healAmount, int useTicks,
                        SoundEvent startSound, SoundEvent useTickSound, SoundEvent endSound,
                        String statusKey, String animationKey, Rarity rarity,
                        int regenTicks, int regenAmplifier) {
+        this(healAmount, useTicks, startSound, useTickSound, endSound,
+                statusKey, animationKey, rarity, regenTicks, regenAmplifier, 0);
+    }
+
+    public MedicalItem(float healAmount, int useTicks,
+                       SoundEvent startSound, SoundEvent useTickSound, SoundEvent endSound,
+                       String statusKey, String animationKey, Rarity rarity,
+                       int regenTicks, int regenAmplifier, int hungerPercent) {
         super(new Item.Properties().stacksTo(MedicalBalance.STACK_SIZE).rarity(rarity));
         this.healAmount = healAmount;
         this.useTicks = useTicks;
@@ -65,6 +76,7 @@ public class MedicalItem extends Item implements CooldownConsumable {
         this.animationKey = animationKey;
         this.regenTicks = regenTicks;
         this.regenAmplifier = regenAmplifier;
+        this.hungerPercent = Math.max(0, hungerPercent);
     }
 
     /** Translation key of the application status text, e.g. {@code hud.examplemod.medical.medkit}. */
@@ -85,6 +97,11 @@ public class MedicalItem extends Item implements CooldownConsumable {
     /** Treatment mode: 0 = individual, 1 = cocktail, 2 = army, 3 = scientific. */
     public int regenAmplifier() {
         return regenAmplifier;
+    }
+
+    /** Hunger cost as a percentage of the food bar; 0 = no hunger cost. */
+    public int hungerPercent() {
+        return hungerPercent;
     }
 
     /** Fraction of maximum health restored by the treatment course. */
@@ -169,6 +186,8 @@ public class MedicalItem extends Item implements CooldownConsumable {
             if (regenTicks > 0) {
                 // One treatment at a time. Explicit replacement prevents hidden
                 // weaker courses from resuming after a faster injection expires.
+                serverPlayer.getPersistentData().putFloat(com.example.examplemod.armor.ArmorProgression.TREATMENT_BONUS_KEY,
+                        com.example.examplemod.armor.ArmorProgression.healingBonus(serverPlayer));
                 serverPlayer.removeEffect(MedicalEffects.HEALING.get());
                 serverPlayer.addEffect(new MobEffectInstance(MedicalEffects.HEALING.get(),
                         regenTicks, regenAmplifier, false, false, true));
@@ -180,8 +199,11 @@ public class MedicalItem extends Item implements CooldownConsumable {
             } else {
                 // Vanilla heal() clamps to max health; a full-health use still
                 // consumes the item so the cost stays predictable.
-                serverPlayer.heal(healAmount);
+                float healing = healAmount * (1 + com.example.examplemod.armor.ArmorProgression.healingBonus(serverPlayer));
+                serverPlayer.heal(com.example.examplemod.inventory.ArtefactEquipment.scale(serverPlayer,
+                        com.example.examplemod.content.artefact.ArtefactProperties.Stat.HEALING, healing));
             }
+            spendHunger(serverPlayer);
             if (endSound != null) {
                 level.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                         endSound, serverPlayer.getSoundSource(), 0.6F, 1.0F);
@@ -194,6 +216,15 @@ public class MedicalItem extends Item implements CooldownConsumable {
     }
 
     /**
+     * Accelerated healing and stimulants burn through the body's reserves.
+     * The cost is paid only on a completed application; an interrupted channel
+     * leaves hunger untouched.
+     */
+    protected void spendHunger(ServerPlayer player) {
+        HungerConsequences.spendFood(player, hungerPercent);
+    }
+
+    /**
      * Field medkit: open the case, take one tablet, raise it to the mouth
      * and swallow, then close and lower the case. Foley follows those phases.
      * The treatment course also eases radiation slowly.
@@ -202,7 +233,7 @@ public class MedicalItem extends Item implements CooldownConsumable {
         return new MedicalItem(0.0F, MedicalBalance.MEDKIT_USE_TICKS,
                 null, null, null,
                 "hud.examplemod.medical.medkit", "medkit", Rarity.UNCOMMON,
-                MedicalBalance.MEDKIT_HEAL_TICKS, 0);
+                MedicalBalance.MEDKIT_HEAL_TICKS, 0, MedicalBalance.MEDKIT_HUNGER_PERCENT);
     }
 
     /**
@@ -215,7 +246,7 @@ public class MedicalItem extends Item implements CooldownConsumable {
         return new MedicalItem(0.0F, MedicalBalance.ARMY_MEDKIT_USE_TICKS,
                 null, null, null,
                 "hud.examplemod.medical.army_medkit", "medkit", Rarity.RARE,
-                MedicalBalance.ARMY_MEDKIT_HEAL_TICKS, 2);
+                MedicalBalance.ARMY_MEDKIT_HEAL_TICKS, 2, MedicalBalance.ARMY_MEDKIT_HUNGER_PERCENT);
     }
 
     /**
@@ -227,7 +258,7 @@ public class MedicalItem extends Item implements CooldownConsumable {
         return new MedicalItem(0.0F, MedicalBalance.SCI_MEDKIT_USE_TICKS,
                 null, null, null,
                 "hud.examplemod.medical.sci_medkit", "medkit", Rarity.EPIC,
-                MedicalBalance.SCI_MEDKIT_HEAL_TICKS, 3);
+                MedicalBalance.SCI_MEDKIT_HEAL_TICKS, 3, MedicalBalance.SCI_MEDKIT_HUNGER_PERCENT);
     }
 
     /**
@@ -241,6 +272,6 @@ public class MedicalItem extends Item implements CooldownConsumable {
                 null, null, null,
                 "hud.examplemod.medical.med_cocktail", "medcocktail", Rarity.UNCOMMON,
                 MedicalBalance.MED_COCKTAIL_REGEN_TICKS,
-                1);
+                1, MedicalBalance.MED_COCKTAIL_HUNGER_PERCENT);
     }
 }

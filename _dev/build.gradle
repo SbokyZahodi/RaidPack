@@ -48,12 +48,20 @@ sourceSets {
     test {
         java.srcDirs = ['../mods/01-project-y-core/src/test/java', '../mods/04-project-y-zone/src/test/java',
                         '../mods/02-project-y-ai/src/test/java', '../mods/05-project-y-content/src/test/java',
+                        '../mods/06-project-y-movement/src/test/java',
                         '../mods/08-project-y-builder/src/test/java', '../mods/09-project-y-anomalies/src/test/java',
                         '../mods/10-project-y-hideout/src/test/java',
                         '../mods/03-project-y-extraction/src/test/java']
         resources.srcDirs = ['../mods/01-project-y-core/src/test/resources']
     }
 }
+
+tasks.register('storageTankGeometryTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.content.structures.StorageTankGeometryTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('storageTankGeometryTest') }
 
 tasks.register('factionHubTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -67,6 +75,13 @@ tasks.register('attachmentStatsTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.compat.tacz.AttachmentHoverStatsTest'
 }
+
+tasks.register('gunHoverStatsTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.compat.tacz.GunHoverStatsTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('gunHoverStatsTest') }
 
 tasks.register('watchInspectionTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -212,10 +227,16 @@ tasks.register('medicalBalanceTest', JavaExec) {
     mainClass = 'com.example.examplemod.medical.MedicalBalanceTest'
 }
 
+tasks.register('lowHungerTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.survival.LowHungerRulesTest'
+}
+
 tasks.named('check').configure {
     dependsOn tasks.named('infectionTest'), tasks.named('contaminationSoundProfileTest'), tasks.named('anomalyInfectionTest'),
             tasks.named('armorBalanceTest'), tasks.named('armorModifierTest'),
-            tasks.named('medicalBalanceTest')
+            tasks.named('medicalBalanceTest'), tasks.named('lowHungerTest')
 }
 
 tasks.register('anomalySteamMeshTest', JavaExec) {
@@ -233,10 +254,30 @@ tasks.register('blowoutLogicTest', JavaExec) {
 }
 tasks.named('check').configure { dependsOn tasks.named('blowoutLogicTest') }
 
+tasks.register('raidContentRulesTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.world.RaidContentRulesTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('raidContentRulesTest') }
+
+tasks.register('archAnomalyArtefactRulesTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.blowout.ArchAnomalyArtefactRulesTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('archAnomalyArtefactRulesTest') }
+
 tasks.register('simulationTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.simulation.SimulationRuntimeTest'
+}
+
+tasks.register('reinforcementTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.simulation.ReinforcementTest'
 }
 
 tasks.register('raidEventRulesTest', JavaExec) {
@@ -252,6 +293,14 @@ tasks.register('anomalousEventTest', JavaExec) {
     mainClass = 'com.example.examplemod.ai.events.AnomalousEventTest'
 }
 tasks.named('check').configure { dependsOn tasks.named('anomalousEventTest') }
+
+tasks.register('eventPresentationTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.events.EventPresentationTest'
+}
+
+tasks.named('check').configure { dependsOn tasks.named('eventPresentationTest') }
 tasks.register('standingSurfaceTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -269,7 +318,7 @@ tasks.register('patrolOrdersTest', JavaExec) {
 }
 tasks.named('check').configure {
     dependsOn tasks.named('standingSurfaceTest'), tasks.named('simulationSquadsPacketTest'), tasks.named('simulationTest'),
-            tasks.named('patrolOrdersTest')
+            tasks.named('reinforcementTest'), tasks.named('patrolOrdersTest')
 }
 tasks.register('alifeInteractionsTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -363,6 +412,12 @@ tasks.register('mutantMeshTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.ai.mutant.MutantMeshOptTest'
 }
+tasks.register('mutantPacketBenchmark', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.mutant.MutantPacketBenchmark'
+    args file(findProperty('render_baseline_jar') ?: instanceMod('projecty_jar', 'examplemod-1.0.1.jar')).absolutePath
+}
 
 tasks.register('populationProfileTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -433,13 +488,25 @@ tasks.register('artefactDropTableTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.blowout.ArtefactDropTableTest'
 }
+tasks.register('artefactEquipmentTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.inventory.ArtefactEquipmentTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('artefactEquipmentTest') }
+
 tasks.register('artefactModelsTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.content.ArtefactModelsTest'
 }
+tasks.register('artefactCatalogGroupsTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.content.ArtefactCatalogGroupsTest'
+}
 
-tasks.named('check').configure { dependsOn tasks.named('artefactDropTableTest'), tasks.named('tradeLootTest'), tasks.named('artefactModelsTest') }
+tasks.named('check').configure { dependsOn tasks.named('artefactDropTableTest'), tasks.named('tradeLootTest'), tasks.named('artefactModelsTest'), tasks.named('artefactCatalogGroupsTest') }
 tasks.register('artefactDetectorSignalTest', JavaExec) {
     dependsOn 'testClasses'
     classpath = sourceSets.test.runtimeClasspath
@@ -453,6 +520,12 @@ tasks.register('detectorHoldMotionTest', JavaExec) {
     mainClass = 'com.example.examplemod.client.detector.DetectorHoldMotionTest'
 }
 tasks.named('check').configure { dependsOn 'detectorHoldMotionTest' }
+tasks.register('sprintMotionTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.movement.SprintMotionTest'
+}
+tasks.named('check').configure { dependsOn 'sprintMotionTest' }
 tasks.register('territoryCheckTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -474,6 +547,20 @@ tasks.register('offerEconomyTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.example.examplemod.pda.OfferEconomyTest'
 }
+
+tasks.register('raidAssignmentsTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.pda.RaidAssignmentsTest'
+}
+tasks.named('check').configure { dependsOn 'raidAssignmentsTest' }
+
+tasks.register('contractGenerationTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.pda.ContractGenerationTest'
+}
+tasks.named('check').configure { dependsOn 'contractGenerationTest' }
 
 tasks.register('playerRatingTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -822,6 +909,8 @@ dependencies {
     // JourneyMap exposes its v2 API from a nested jar. It is compile-only so
     // the mod remains loadable on servers and clients that do not install it.
     compileOnly files(journeyMapApiFile)
+    // Only the optional client bridge references the DH public rendering API.
+    compileOnly files(instanceMod('distanthorizons_jar', 'DistantHorizons-3.3.3-1.20.1-fabric-forge.jar'))
     // The optional field HUD adapter reads the exact 6.0.4 minimap texture position;
     // API UIState bounds describe the renderer viewport instead of its screen anchor.
     // Only compat/journeymap references these implementation types; nothing is bundled.
@@ -1022,11 +1111,88 @@ tasks.register('taczCubeVectorsTest', JavaExec) {
 }
 tasks.named('check').configure { dependsOn 'taczCubeVectorsTest' }
 
+tasks.register('taczPartPacketsHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.TaczPartPacketsHookTest'
+    args taczJar.absolutePath, file('../mods/01-project-y-core/src/main/resources/coremods/tacz_part_packets.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
+}
+tasks.register('taczItemBuffersHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.TaczItemBuffersHookTest'
+    args taczJar.absolutePath, file('../mods/01-project-y-core/src/main/resources/coremods/tacz_item_buffers.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
+}
+tasks.register('taczRenderPerfHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.TaczRenderPerfHookTest'
+    args taczJar.absolutePath, file('../mods/01-project-y-core/src/main/resources/coremods/tacz_render_perf.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
+}
+tasks.register('taczRenderPerfTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.compat.tacz.TaczRenderPerfTest'
+}
+tasks.register('taczVertexPacketTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.compat.tacz.TaczVertexPacketTest'
+    args instanceMod('oculus_jar', 'oculus-mc1.20.1-1.8.0.jar').absolutePath
+}
+tasks.register('taczVertexPacketBenchmark', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.compat.tacz.TaczVertexPacketTest'
+    args instanceMod('oculus_jar', 'oculus-mc1.20.1-1.8.0.jar').absolutePath, '--benchmark'
+}
+tasks.named('check').configure { dependsOn 'taczPartPacketsHookTest', 'taczItemBuffersHookTest', 'taczRenderPerfHookTest', 'taczRenderPerfTest', 'taczVertexPacketTest' }
+
+tasks.register('storageTankMeshTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.client.structures.StorageTankMeshTest'
+    args file('../mods/05-project-y-content/src/main/resources/assets/examplemod/structures/agroprom_storage_tank.mesh.json').absolutePath,
+            instanceMod('oculus_jar', 'oculus-mc1.20.1-1.8.0.jar').absolutePath
+}
+tasks.register('storageTankMeshBenchmark', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.client.structures.StorageTankMeshTest'
+    args file('../mods/05-project-y-content/src/main/resources/assets/examplemod/structures/agroprom_storage_tank.mesh.json').absolutePath,
+            instanceMod('oculus_jar', 'oculus-mc1.20.1-1.8.0.jar').absolutePath, '--benchmark'
+}
+tasks.named('check').configure { dependsOn 'storageTankMeshTest' }
+tasks.register('eventEquipmentMeshTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.client.EventEquipmentModelTest'
+    args file('../mods/02-project-y-ai/src/main/resources/assets/examplemod/models/events').absolutePath,
+            instanceMod('oculus_jar', 'oculus-mc1.20.1-1.8.0.jar').absolutePath
+}
+tasks.register('eventEquipmentMeshBenchmark', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.ai.client.EventEquipmentModelTest'
+    args file('../mods/02-project-y-ai/src/main/resources/assets/examplemod/models/events').absolutePath,
+            instanceMod('oculus_jar', 'oculus-mc1.20.1-1.8.0.jar').absolutePath, '--benchmark'
+}
+tasks.named('check').configure { dependsOn 'eventEquipmentMeshTest' }
+
 tasks.register('taczAmmoInventoryTest', JavaExec) {
     dependsOn 'coremodTestClasses', 'classes'
     classpath = sourceSets.coremodTest.runtimeClasspath
     mainClass = 'com.projecty.coremod.test.TaczAmmoInventoryTest'
-    args taczJar.absolutePath, file('../mods/01-project-y-core/src/main/resources/coremods/tacz_ammo_backpack.js').absolutePath, file("${buildDir}/classes/java/main").absolutePath
+    def scripts = file('../mods/01-project-y-core/src/main/resources/coremods')
+    def forge = "${minecraft_version}-${forge_version}"
+    args taczJar.absolutePath, new File(scripts, 'tacz_ammo_backpack.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath,
+            new File(scripts, 'tacz_refit_backpack.js').absolutePath,
+            new File(scripts, 'virtual_backpack_access.js').absolutePath,
+            new File(gradle.gradleUserHomeDir, "caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/${forge}/forge-${forge}-srg.jar").absolutePath
 }
 tasks.named('check').configure { dependsOn 'taczAmmoInventoryTest' }
 
@@ -1043,6 +1209,22 @@ tasks.register('nativeWeaponFlashlightMigrationTest', Exec) {
 tasks.named('check').configure { dependsOn 'nativeWeaponFlashlightTest', 'nativeWeaponFlashlightMigrationTest' }
 
 dependencies { coremodTestImplementation files(playerAnimatorJar) }
+dependencies { coremodTestCompileOnly sourceSets.main.output }
+def coremodPolicyJar = findProperty('coremods_jar') ? file(findProperty('coremods_jar')) :
+        new File(prismInstance.parentFile.parentFile, 'libraries/net/minecraftforge/coremods/5.2.4/coremods-5.2.4.jar')
+tasks.register('npcAnimationSamplesTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath + sourceSets.main.output
+    mainClass = 'com.projecty.coremod.test.NpcAnimationSamplesTest'
+    args playerAnimatorJar.absolutePath, file('../mods/01-project-y-core/src/main/resources/coremods/npc_animation_samples.js').absolutePath, coremodPolicyJar.absolutePath
+}
+tasks.register('npcAnimationSamplesBenchmark', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath + sourceSets.main.output
+    mainClass = 'com.projecty.coremod.test.NpcAnimationSamplesTest'
+    args playerAnimatorJar.absolutePath, file('../mods/01-project-y-core/src/main/resources/coremods/npc_animation_samples.js').absolutePath, coremodPolicyJar.absolutePath, '--benchmark'
+}
+tasks.named('check').configure { dependsOn 'npcAnimationSamplesTest' }
 tasks.register('playerAnimatorFadeTest', JavaExec) {
     dependsOn 'coremodTestClasses'
     classpath = sourceSets.coremodTest.runtimeClasspath
@@ -1083,6 +1265,18 @@ tasks.register('zcraftSofaSleepTest', JavaExec) {
 }
 
 tasks.named('check').configure { dependsOn 'zcraftSofaSleepTest' }
+
+tasks.register('zcraftLightEmissionTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    onlyIf { zcraftSofaJar.isFile() }
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.ZcraftLightEmissionTest'
+    args zcraftSofaJar.absolutePath,
+            file('../mods/05-project-y-content/src/main/resources/coremods/zcraft_light_emission.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
+}
+
+tasks.named('check').configure { dependsOn 'zcraftLightEmissionTest' }
 
 tasks.register('silentSleepCoremodTest', JavaExec) {
     dependsOn 'coremodTestClasses'
@@ -1224,7 +1418,8 @@ tasks.register('wristwatchArmTest', JavaExec) {
     classpath = sourceSets.coremodTest.runtimeClasspath
     mainClass = 'com.projecty.coremod.test.WristwatchArmTest'
     args new File(gradle.gradleUserHomeDir, 'caches/forge_gradle/mcp_repo/net/minecraft/joined/1.20.1-20230612.114412/joined-1.20.1-20230612.114412-srg.jar').absolutePath,
-            file('../mods/01-project-y-core/src/main/resources/coremods/wristwatch_arm.js').absolutePath
+            file('../mods/01-project-y-core/src/main/resources/coremods/wristwatch_arm.js').absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/coremods/firstperson_item_use.js').absolutePath
 }
 tasks.named('check').configure { dependsOn 'wristwatchArmTest' }
 
@@ -1272,6 +1467,28 @@ tasks.register('lootSearchOrderTest', JavaExec) {
     mainClass = 'com.example.examplemod.inventory.LootSearchOrderTest'
 }
 tasks.named('check').configure { dependsOn 'lootSearchOrderTest' }
+
+tasks.register('lootFoleyTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.inventory.LootFoleyTest'
+}
+tasks.named('check').configure { dependsOn 'lootFoleyTest' }
+
+tasks.register('itemPickupCatalogTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.inventory.ItemPickupCatalogTest'
+}
+tasks.register('itemPickupAudioHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.ItemPickupAudioHookTest'
+    args new File(gradle.gradleUserHomeDir, 'caches/forge_gradle/mcp_repo/net/minecraft/joined/1.20.1-20230612.114412/joined-1.20.1-20230612.114412-srg.jar').absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/coremods/item_pickup_audio.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
+}
+tasks.named('check').configure { dependsOn 'itemPickupCatalogTest', 'itemPickupAudioHookTest' }
 
 tasks.register('lootNpcIdentityTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -1333,6 +1550,13 @@ tasks.register('activeLoadoutSwapTest', JavaExec) {
     mainClass = 'com.example.examplemod.inventory.ActiveLoadoutSwapTest'
 }
 tasks.named('check').configure { dependsOn 'activeLoadoutSwapTest' }
+
+tasks.register('inventoryOpenActionTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.inventory.InventoryOpenActionTest'
+}
+tasks.named('check').configure { dependsOn 'inventoryOpenActionTest' }
 
 tasks.register('pdaScreenLayoutTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -1412,6 +1636,22 @@ tasks.register('inventoryInputTest', JavaExec) {
 
 tasks.named('check').configure { dependsOn 'inventoryInputTest' }
 
+tasks.register('artefactMovementExhaustionTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.ArtefactMovementExhaustionTest'
+    doFirst {
+        def mappedForge = sourceSets.main.compileClasspath.files.find {
+            it.name == "forge-${minecraft_version}-${forge_version}_mapped_official_${minecraft_version}.jar"
+        }
+        if (mappedForge == null) throw new GradleException('Missing mapped Forge player bytecode')
+        args mappedForge.absolutePath,
+                file('../mods/01-project-y-core/src/main/resources/coremods/artefact_movement_exhaustion.js').absolutePath,
+                layout.buildDirectory.dir('classes/java/main').get().asFile.absolutePath
+    }
+}
+tasks.named('check').configure { dependsOn 'artefactMovementExhaustionTest' }
+
 tasks.register('pdaCursorTest', JavaExec) {
     dependsOn 'testClasses'
     classpath = sourceSets.test.runtimeClasspath
@@ -1451,6 +1691,13 @@ tasks.register('pdaDeviceGripTest', JavaExec) {
 
 tasks.named('check').configure { dependsOn 'pdaDeviceGripTest' }
 
+tasks.register('pdaDeviceMeshTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.client.PdaDeviceMeshTest'
+}
+tasks.named('check').configure { dependsOn 'pdaDeviceMeshTest' }
+
 // Offline regression of the raid loot mark: session ownership, save/load
 // persistence and release. No client, world or server is started.
 tasks.register('raidLootTrackerTest', JavaExec) {
@@ -1483,7 +1730,9 @@ tasks.register('raidLocationsTest', JavaExec) {
             file('../maps/stalwar-1.20.1/simulation/raid-life-svalka.json').absolutePath,
             file('../mods/01-project-y-core/src/main/resources/project_y_raid_life_svalka.json').absolutePath,
             file('../maps/stalwar-1.20.1/simulation/raid-life-cordon.json').absolutePath,
-            file('../mods/01-project-y-core/src/main/resources/project_y_raid_life_cordon.json').absolutePath
+            file('../mods/01-project-y-core/src/main/resources/project_y_raid_life_cordon.json').absolutePath,
+            file('../maps/stalwar-1.20.1/simulation/raid-life-dark-valley.json').absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/project_y_raid_life_dark_valley.json').absolutePath
 }
 tasks.named('check').configure { dependsOn 'raidLocationsTest' }
 
@@ -1537,3 +1786,67 @@ tasks.register('notificationTimelineTest', JavaExec) {
     mainClass = 'com.example.examplemod.client.NotificationTimelineTest'
 }
 tasks.named('check').configure { dependsOn tasks.named('notificationTimelineTest') }
+
+tasks.register('dhFramedMaterialTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.DhFramedMaterialTest'
+    def dhJar = instanceMod('distanthorizons_jar', 'DistantHorizons-3.3.3-1.20.1-fabric-forge.jar')
+    onlyIf { dhJar.isFile() }
+    args dhJar.absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/coremods/dh_framed_material.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath, framedBlocksJar.absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/META-INF/coremods.json').absolutePath
+}
+tasks.named('check').configure { dependsOn 'dhFramedMaterialTest' }
+
+tasks.register('oculusDhDepthTest', JavaExec) {
+    dependsOn 'coremodTestClasses'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.OculusDhDepthTest'
+    args instanceMod('oculus_jar', 'oculus-mc1.20.1-1.8.0.jar').absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/coremods/oculus_dh_depth.js').absolutePath
+}
+tasks.named('check').configure { dependsOn 'oculusDhDepthTest' }
+
+tasks.register('taczFieldCrosshairTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.TaczFieldCrosshairTest'
+    args taczJar.absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/coremods/tacz_field_crosshair.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
+}
+
+tasks.named('check').configure { dependsOn 'taczFieldCrosshairTest' }
+
+tasks.register('zcraftShapePerfHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    onlyIf { zcraftSofaJar.isFile() }
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.ZcraftShapePerfHookTest'
+    args zcraftSofaJar.absolutePath,
+            file('../mods/05-project-y-content/src/main/resources/coremods/zcraft_shape_perf.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
+}
+tasks.named('check').configure { dependsOn 'zcraftShapePerfHookTest' }
+
+tasks.register('zcraftShapePerfTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.examplemod.compat.zcraft.ZcraftShapePerfTest'
+}
+tasks.named('check').configure { dependsOn 'zcraftShapePerfTest' }
+
+def ambientSoundsJar = instanceMod('ambientsounds_jar', 'AmbientSounds_FORGE_v6.3.8_mc1.20.1.jar')
+tasks.register('ambientSoundOffsetHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses'
+    onlyIf { ambientSoundsJar.isFile() }
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.AmbientSoundOffsetHookTest'
+    args ambientSoundsJar.absolutePath,
+            file('../mods/01-project-y-core/src/main/resources/coremods/ambient_sound_offset.js').absolutePath
+}
+tasks.named('check').configure { dependsOn 'ambientSoundOffsetHookTest' }
+
+

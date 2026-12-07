@@ -40,6 +40,10 @@ public final class NpcTradeLoot {
     }
 
     public static Roll roll(SquadRank rank, Faction faction, IntUnaryOperator nextInt) {
+        return roll(rank, faction, nextInt, 0.0D);
+    }
+
+    public static Roll roll(SquadRank rank, Faction faction, IntUnaryOperator nextInt, double rareBonusOffset) {
         NpcLootBudget budget = NpcLootBudget.forFaction(rank, faction);
         Pool pool = POOLS.get(faction == null ? Faction.NONE : faction);
         int target = budget.tradeMin() + nextInt.applyAsInt(budget.tradeMax() - budget.tradeMin() + 1);
@@ -70,8 +74,9 @@ public final class NpcTradeLoot {
             }
         }
         Definition bonus = null;
+        double rareChance = Math.max(0.0D, Math.min(1.0D, budget.rareBonusChance() + rareBonusOffset));
         if (!pool.rare.isEmpty()
-                && nextInt.applyAsInt(10_000) < Math.round(budget.rareBonusChance() * 10_000)) {
+                && nextInt.applyAsInt(10_000) < Math.round(rareChance * 10_000)) {
             int total = pool.rare.stream().mapToInt(Definition::weight).sum();
             int rareTicket = nextInt.applyAsInt(total);
             for (Definition item : pool.rare) {

@@ -111,4 +111,5 @@ await writeFile(path.join(local, 'setup.json'), `${JSON.stringify({
 }, null, 2)}\n`);
 console.log(`Configured ${objects.length} markers, ${installedMods.length} mods and ${packManifest.length} active resource packs.`);
 console.log(`World: ${world}`);
-await syncRaidMaps(local, JSON.parse(await readFile(path.join(local, 'setup.json'), 'utf8')), objects);
+const setup = JSON.parse(await readFile(path.join(local, 'setup.json'), 'utf8'));
+await syncRaidMaps(local, setup, objects);

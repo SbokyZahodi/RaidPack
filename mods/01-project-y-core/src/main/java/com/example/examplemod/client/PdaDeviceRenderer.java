@@ -39,7 +39,7 @@ final class PdaDeviceRenderer implements AutoCloseable {
     void draw(GuiGraphics graphics, Consumer<GuiGraphics> content, LocalPlayer player) {
         Minecraft mc = Minecraft.getInstance();
         graphics.flush();
-        try (PdaRenderState ignored = new PdaRenderState()) {
+        try (GuiSceneRenderState ignored = new GuiSceneRenderState()) {
             int w = mc.getWindow().getWidth(), h = mc.getWindow().getHeight();
             display = target(display, w, h, true);
             scene = target(scene, w, h, true);
@@ -88,7 +88,7 @@ final class PdaDeviceRenderer implements AutoCloseable {
             drawGlass(pose);
         }
         // Composite only after the actual caller framebuffer is restored.
-        try (PdaRenderState ignored = new PdaRenderState()) {
+        try (GuiSceneRenderState ignored = new GuiSceneRenderState()) {
             RenderSystem.disableDepthTest();
             RenderSystem.depthMask(false);
             RenderSystem.disableCull();

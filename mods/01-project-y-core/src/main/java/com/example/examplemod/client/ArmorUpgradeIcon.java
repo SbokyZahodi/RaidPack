@@ -30,7 +30,8 @@ public final class ArmorUpgradeIcon {
 
     /** True when the stack carries a fitted suit module. */
     public static boolean hasModule(ItemStack stack) {
-        return stack != null && !stack.isEmpty() && !ArmorModifications.module(stack).isEmpty();
+        return stack != null && !stack.isEmpty() && (com.example.examplemod.armor.ArmorProgression.state(stack).count() > 0
+                || !ArmorModifications.module(stack).isEmpty());
     }
 
     /** Blits the glyph into an exact square, tinted by {@code argb}. */

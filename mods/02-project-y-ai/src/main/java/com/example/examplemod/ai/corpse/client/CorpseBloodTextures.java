@@ -3,11 +3,14 @@ package com.example.examplemod.ai.corpse.client;
 import com.example.examplemod.ai.corpse.CorpseBloodPattern;
 import com.example.examplemod.ai.corpse.CorpseTextureCache;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -21,10 +24,11 @@ public final class CorpseBloodTextures {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final long MAX_BYTES = 128L * 1024 * 1024;
     private static final int MAX_DIMENSION = 1024;
+    private static final long IDLE_NANOS = 30_000_000_000L;
     private record Key(ResourceLocation source, int variant, boolean playerSkin) { }
     private record Entry(ResourceLocation location, long size) { }
     private static final CorpseTextureCache<Key, Entry> CACHE = new CorpseTextureCache<>(
-            MAX_BYTES, (long) MAX_DIMENSION * MAX_DIMENSION * 4, Entry::size,
+            MAX_BYTES, (long) MAX_DIMENSION * MAX_DIMENSION * 4, IDLE_NANOS, System::nanoTime, Entry::size,
             entry -> {
                 if (entry.size() != 0) Minecraft.getInstance().getTextureManager().release(entry.location());
             });
@@ -53,13 +57,21 @@ public final class CorpseBloodTextures {
                             CorpseBloodPattern.stain(image.getPixelRGBA(x, y), alpha));
                 }
             }
-            // TextureManager owns the copy; try-with-resources closes the decoded image.
-            NativeImage copy = new NativeImage(image.getWidth(), image.getHeight(), false);
-            copy.copyFrom(image);
             ResourceLocation location = new ResourceLocation("examplemod", "corpse_blood/"
                     + (key.playerSkin ? "skin/" : "mesh/") + key.variant + "/"
                     + key.source.getNamespace() + "/" + key.source.getPath());
-            minecraft.getTextureManager().register(location, new DynamicTexture(copy));
+            // Baked pixels never change. Keep the GPU texture and close the native image after upload.
+            var texture = new AbstractTexture() {
+                @Override public void load(ResourceManager resources) { }
+            };
+            try {
+                TextureUtil.prepareImage(texture.getId(), image.getWidth(), image.getHeight());
+                image.upload(0, 0, 0, false);
+                minecraft.getTextureManager().register(location, texture);
+            } catch (RuntimeException | Error error) {
+                texture.releaseId();
+                throw error;
+            }
             return new Entry(location, size);
         } catch (IOException | RuntimeException error) {
             LOGGER.warn("Could not prepare corpse blood texture for {}", key.source, error);
@@ -87,6 +99,11 @@ public final class CorpseBloodTextures {
     @SubscribeEvent
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.END) trimAfterFrame();
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        invalidateAll();
     }
 
     public static void trimAfterFrame() {

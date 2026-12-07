@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} · Project Y</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; color: var(--foreground, CanvasText); font: 15px/1.45 var(--font-sans, system-ui, sans-serif); }
+    main { max-width: 680px; margin: 16px auto; }
+    h1 { margin: 0; font-size: 20px; font-weight: 650; }
+    .heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+    label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    input { accent-color: var(--primary, AccentColor); }
+    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+    li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; background: var(--card, ButtonFace); border: 1px solid var(--border, ButtonFace); border-radius: var(--radius, 10px); }
+    li[data-playing] { border-color: var(--ring, Highlight); }
+    button { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border, GrayText); border-radius: var(--radius, 9px); background: var(--secondary, ButtonFace); color: var(--foreground, ButtonText); cursor: pointer; }
+    button:hover { background: var(--accent, SelectedItem); color: var(--accent-foreground, SelectedItemText); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+    button::before { content: ""; border-block: 6px solid transparent; border-left: 9px solid currentColor; margin-left: 2px; }
+    li[data-playing] button::before { width: 9px; height: 9px; margin: 0; border: 0; background: currentColor; }
+    strong { font-weight: 650; }
+    p { margin: 0; font-size: 13px; opacity: .76; }
+    .duration { font-size: 12px; opacity: .76; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .error { margin-top: 8px; color: var(--destructive, CanvasText); }
+    .error:empty { display: none; }
+    @media (max-width: 740px) { main { margin-inline: 8px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="heading">
+      <h1>{{title}}</h1>
+      <label><input type="checkbox" id="repeat"> {{repeat_label}}</label>
+    </div>
+    <ul>
+{{rows}}
+    </ul>
+    <p class="error" role="status"></p>
+  </main>
+  <script>
+    const clips = /* AUDIO_DATA */;
+    const repeat = document.querySelector('#repeat');
+    const error = document.querySelector('.error');
+    let playback;
+
+    function stop() {
+      if (!playback) return;
+      const current = playback;
+      playback = undefined;
+      clearTimeout(current.timer);
+      current.audio.pause();
+      current.row.removeAttribute('data-playing');
+      current.button.setAttribute('aria-label', `Воспроизвести: ${current.name}`);
+    }
+
+    function play(current) {
+      current.audio.play().catch(() => {
+        if (playback !== current) return;
+        stop();
+        error.textContent = 'Звук не воспроизвёлся. Попробуйте нажать кнопку ещё раз.';
+      });
+    }
+
+    for (const button of document.querySelectorAll('[data-cue]')) {
+      button.addEventListener('click', () => {
+        const wasPlaying = playback?.button === button;
+        stop();
+        if (wasPlaying) return;
+        error.textContent = '';
+        const row = button.closest('li');
+        const name = row.querySelector('strong').textContent;
+        const audio = new Audio(clips[button.dataset.cue]);
+        const current = { button, row, name, audio, remaining: repeat.checked ? {{repeat_count}} : 1 };
+        playback = current;
+        audio.addEventListener('ended', () => {
+          if (playback !== current) return;
+          current.remaining -= 1;
+          if (current.remaining === 0) {
+            stop();
+            return;
+          }
+          current.timer = setTimeout(() => {
+            if (playback !== current) return;
+            audio.currentTime = 0;
+            play(current);
+          }, Math.max(0, {{repeat_interval}} - audio.duration * 1000));
+        });
+        row.setAttribute('data-playing', '');
+        button.setAttribute('aria-label', `Остановить: ${name}`);
+        play(current);
+      });
+    }
+  </script>
+</body>
+</html>

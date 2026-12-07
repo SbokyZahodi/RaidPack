@@ -1,19 +1,11 @@
 {
-  "gui_light": "side",
-  "textures": {"tablet":"examplemod:item/bandage_gauze","particle":"examplemod:item/med_cocktail_metal","accent":"examplemod:item/sci_medkit_accent","foil":"examplemod:item/med_cocktail_metal"},
-  "elements": [
-    {"from":[3,7,2],"to":[13,7.6,14],"faces":{"down":{"texture":"#foil"},"up":{"texture":"#foil"},"north":{"texture":"#foil"},"south":{"texture":"#foil"},"west":{"texture":"#foil"},"east":{"texture":"#foil"}}},
-    {"from":[3.6,7.6,2.8],"to":[6.4,8.2,5.2],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[4.0,8.2,3.2],"to":[6.0,8.5,4.8],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[3.6,7.6,6.8],"to":[6.4,8.2,9.2],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[4.0,8.2,7.2],"to":[6.0,8.5,8.8],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[8.6,7.6,2.8],"to":[11.4,8.2,5.2],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[9.0,8.2,3.2],"to":[11.0,8.5,4.8],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[8.6,7.6,6.8],"to":[11.4,8.2,9.2],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[9.0,8.2,7.2],"to":[11.0,8.5,8.8],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[8.6,7.6,10.8],"to":[11.4,8.2,13.2],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[9.0,8.2,11.2],"to":[11.0,8.5,12.8],"faces":{"down":{"texture":"#tablet"},"up":{"texture":"#tablet"},"north":{"texture":"#tablet"},"south":{"texture":"#tablet"},"west":{"texture":"#tablet"},"east":{"texture":"#tablet"}}},
-    {"from":[3.2,7.61,6.6],"to":[12.8,7.75,7.1],"faces":{"down":{"texture":"#accent"},"up":{"texture":"#accent"},"north":{"texture":"#accent"},"south":{"texture":"#accent"},"west":{"texture":"#accent"},"east":{"texture":"#accent"}}},
-    {"from":[3.2,7.61,10.6],"to":[12.8,7.75,11.1],"faces":{"down":{"texture":"#accent"},"up":{"texture":"#accent"},"north":{"texture":"#accent"},"south":{"texture":"#accent"},"west":{"texture":"#accent"},"east":{"texture":"#accent"}}}
-  ]
+  "loader": "forge:obj",
+  "model": "examplemod:models/item/medical/caffeine_blister_body.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "examplemod:item/medical_tablets/foil"
+  }
 }

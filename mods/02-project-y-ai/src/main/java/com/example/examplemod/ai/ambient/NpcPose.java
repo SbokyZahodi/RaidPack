@@ -4,9 +4,15 @@ package com.example.examplemod.ai.ambient;
 public final class NpcPose {
     private NpcPose() {}
     // body, head, right arm, left arm, right leg, left leg; xyz Euler angles per joint.
-    public record Frame(float height, float[] angles) {}
+    public record Frame(float height, float[] angles, float hipShift, float torsoFollow,
+                        float rightLegOffset, float leftLegOffset) {
+        private Frame(float height, float[] angles) {
+            this(height, angles, 0, 0, 0, 0);
+        }
+    }
 
     public static Frame sample(NpcActivity activity, long personality, float time, float stride, float movement) {
+        if (activity == NpcActivity.SHAMBLE) return shamble(personality, time, stride / 4, movement);
         float[] a = new float[18];
         int style = Math.floorMod(personality, 3);
         float phase = time + Math.floorMod(personality, 97);
@@ -47,37 +53,84 @@ public final class NpcPose {
             case SEARCH -> { a[0] = .3F; a[3] = .5F;
                 a[6] = -.95F + sin(phase * .22F) * .18F;
                 a[9] = -.8F - sin(phase * .22F) * .12F; }
-            case SHAMBLE -> {
-                // The infected walk with a forward lean, a dragging leg and slowly
-                // swinging arms that never fall into the normal march rhythm.
-                float drag = cos(stride * .38F) * Math.min(1, movement);
-                float sway = sin(stride * .19F) * Math.min(1, movement);
-                a[0] = .22F + sway * .05F;
-                a[1] = sway * .07F;
-                a[2] = sway * .10F;
-                a[3] = .16F + sin(phase * .05F) * .06F;
-                a[4] = sin(phase * .08F) * .10F;
-                a[6] = -.30F + drag * .10F;
-                a[9] = -.42F - drag * .08F;
-                a[7] = .12F; a[10] = -.12F;
-                a[8] = .18F; a[11] = -.24F;
-                a[12] = drag * .45F + .10F;
-                a[15] = -drag * .35F - .02F;
-                a[13] = .08F; a[16] = .04F;
-                a[14] = -.06F; a[17] = .10F;
-            }
             default -> { }
         }
         return new Frame(height, a);
     }
 
-    public static Frame blend(Frame first, Frame second, float fraction) {
-        float t = Math.max(0, Math.min(1, fraction));
-        t = t * t * (3 - 2 * t);
+    public static final float SHAMBLE_CYCLE_BLOCKS = .76F;
+    public static final float LEG_LENGTH = 12;
+    private static final float BOOT_HALF_SIZE = 2;
+
+    public static Frame shamble(long personality, float time, float distance, float movement) {
         float[] a = new float[18];
-        for (int i = 0; i < a.length; i++) a[i] = first.angles[i] + (second.angles[i] - first.angles[i]) * t;
-        return new Frame(first.height + (second.height - first.height) * t, a);
+        float phase = cycle(distance / SHAMBLE_CYCLE_BLOCKS);
+        float amount = ease(Math.max(0, Math.min(1, movement)));
+        int side = (personality & 1) == 0 ? 1 : -1;
+        // The stronger leg receives the weight first. The other foot stays down longer
+        // and comes forward close to the ground, landing closer to the hips.
+        Foot strong = foot(phase, .60F, 4.25F, 1.05F);
+        Foot weak = foot(cycle(phase - .55F), .66F, 2.9F, .38F);
+        float load = cos((float) (2 * Math.PI) * (phase - .15F));
+        float hipShift = side * (.22F + .52F * load * amount);
+        float height = .27F + (.21F * strong.lift + .28F * weak.lift) * amount;
+
+        // Shoulder and head response trails the weight transfer. The shorter arm swing
+        // on the weak side keeps the silhouette unbalanced even at the same speed.
+        float shoulder = sin((float) (2 * Math.PI) * (phase - .21F)) * amount;
+        float breath = sin((time + Math.floorMod(personality, 97)) * .07F);
+        a[0] = .19F + .035F * amount + .025F * shoulder;
+        a[1] = .055F * shoulder * side;
+        a[2] = side * (.045F + .04F * load * amount);
+        a[3] = .12F + .025F * breath + .035F * shoulder;
+        a[5] = side * (.065F - .025F * shoulder);
+        int strongArm = side > 0 ? 9 : 6;
+        int weakArm = side > 0 ? 6 : 9;
+        a[strongArm] = -.08F + .12F * shoulder;
+        a[weakArm] = -.17F - .05F * shoulder;
+        a[8] = .10F; a[11] = -.10F;
+
+        Foot right = side > 0 ? weak : strong;
+        Foot left = side > 0 ? strong : weak;
+        float rightOffset = placeLeg(a, 12, right, hipShift, height, amount);
+        float leftOffset = placeLeg(a, 15, left, hipShift, height, amount);
+        return new Frame(height, a, hipShift, 1, rightOffset, leftOffset);
     }
+
+    private record Foot(float reach, float lift) {}
+
+    private static Foot foot(float phase, float support, float reach, float lift) {
+        float travel = SHAMBLE_CYCLE_BLOCKS * 16;
+        if (phase <= support) return new Foot(reach - travel * phase, 0);
+        float swing = (phase - support) / (1 - support);
+        // The swing joins the planted trajectory at matching velocity at both ends.
+        float arc = 4 * swing * (1 - swing);
+        return new Foot(reach + travel * (ease(swing) - phase), lift * arc * arc);
+    }
+
+    private static float placeLeg(float[] angles, int base, Foot foot, float shift, float height, float amount) {
+        float pitch = (float) Math.asin(-foot.reach * amount / LEG_LENGTH);
+        float vertical = LEG_LENGTH * cos(pitch);
+        float roll = (float) Math.asin(shift / vertical);
+        angles[base] = pitch;
+        angles[base + 2] = roll;
+        // Contact rolls between the heel and toe of the rigid boot without sinking below the ground.
+        float lowestEdge = vertical * cos(roll)
+                + BOOT_HALF_SIZE * (Math.abs(sin(roll)) + Math.abs(sin(pitch) * cos(roll)));
+        return LEG_LENGTH - lowestEdge - height - foot.lift * amount;
+    }
+
+    public static Frame blend(Frame first, Frame second, float fraction) {
+        float t = ease(Math.max(0, Math.min(1, fraction)));
+        float[] a = new float[18];
+        for (int i = 0; i < a.length; i++) a[i] = lerp(t, first.angles[i], second.angles[i]);
+        return new Frame(lerp(t, first.height, second.height), a, lerp(t, first.hipShift, second.hipShift),
+                lerp(t, first.torsoFollow, second.torsoFollow), lerp(t, first.rightLegOffset, second.rightLegOffset),
+                lerp(t, first.leftLegOffset, second.leftLegOffset));
+    }
+    private static float cycle(float phase) { return phase - (float) Math.floor(phase); }
+    private static float ease(float t) { return t * t * (3 - 2 * t); }
+    private static float lerp(float t, float a, float b) { return a + (b - a) * t; }
     private static float sin(float a) { return (float) Math.sin(a); }
     private static float cos(float a) { return (float) Math.cos(a); }
 }

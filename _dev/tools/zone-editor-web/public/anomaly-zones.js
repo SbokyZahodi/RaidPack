@@ -1,6 +1,6 @@
 export const anomalyTypes = [
   ["electra", "Электра"], ["kissel", "Кисель"], ["carousel", "Карусель"],
-  ["trampoline", "Батут"], ["steam", "Пар"], ["funnel", "Воронка"],
+  ["trampoline", "Батут"], ["steam", "Пар"],
   ["lighter", "Жарка"], ["blackhole", "Чёрная дыра"],
 ];
 const ids = new Set(anomalyTypes.map(([id]) => id));

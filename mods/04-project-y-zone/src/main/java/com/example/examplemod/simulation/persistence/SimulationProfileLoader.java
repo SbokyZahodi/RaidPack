@@ -3,14 +3,16 @@ package com.example.examplemod.simulation.persistence;
 import com.example.examplemod.region.ZoneAnnotationStore;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
+import com.example.examplemod.simulation.model.PopulationSettings;
+import com.example.examplemod.simulation.model.ReinforcementPlan;
 import com.example.examplemod.simulation.model.SimulationProfile;
 import com.example.examplemod.simulation.model.SimulationProfile.GroupSpec;
-import com.example.examplemod.simulation.model.PopulationSettings;
 import com.example.examplemod.simulation.api.Faction;
 import com.example.examplemod.simulation.model.PopulationSettings.LoadoutPools;
 import com.example.examplemod.simulation.runtime.BehaviorRegistry;
 import com.google.gson.*;
 import net.minecraft.core.BlockPos;
+import com.example.examplemod.world.RaidSpawnSafety;
 import com.example.examplemod.world.StandingSurface;
 import com.example.examplemod.world.RaidLocations;
 import net.minecraft.server.level.ServerLevel;
@@ -31,9 +33,13 @@ import static com.example.examplemod.simulation.api.SimulationTypes.*;
  */
 public final class SimulationProfileLoader {
     public record Loaded(SimulationProfile profile, String hash, String message,
-                         LoadoutPools loadouts, String questLoadoutPool) {
+                         LoadoutPools loadouts, String questLoadoutPool, ReinforcementPlan reinforcements) {
         public Loaded(SimulationProfile profile, String hash, String message) {
-            this(profile, hash, message, new LoadoutPools(null), "");
+            this(profile, hash, message, new LoadoutPools(null), "", ReinforcementPlan.NONE);
+        }
+        public Loaded(SimulationProfile profile, String hash, String message,
+                      LoadoutPools loadouts, String questLoadoutPool) {
+            this(profile, hash, message, loadouts, questLoadoutPool, ReinforcementPlan.NONE);
         }
     }
     private static final double SPAWN_SPACING = 48;
@@ -86,10 +92,15 @@ public final class SimulationProfileLoader {
         List<Position> spawns = new ArrayList<>();
         List<GroupSpec> groups = new ArrayList<>();
         List<String> skippedRaid = new ArrayList<>();
+        List<String> skippedModifier = new ArrayList<>();
         int defaultStops = patrolStops(root.getAsJsonObject("patrol"));
         List<PendingGroup> pending = new ArrayList<>();
         for (JsonElement element : root.getAsJsonArray("groups")) {
             JsonObject group = element.getAsJsonObject();
+            if (!matchesRaidModifier(group, "группа")) {
+                skippedModifier.add(group.get("id").getAsString());
+                continue;
+            }
             ResolvedPois local = group.has("pois")
                     ? resolvePois(level, group.getAsJsonArray("pois"), boundary, dimension) : resolved;
             if (group.has("pois") && !local.skipped().isEmpty()) {
@@ -119,7 +130,13 @@ public final class SimulationProfileLoader {
             String behavior = group.get("behavior").getAsString();
             long holdTicks = group.has("holdSeconds") ? holdTicks(group.get("holdSeconds").getAsDouble()) : defaultHold;
             int size = groupSize(group, random);
-            List<Position> slots = formation(size);
+            if (template.startsWith("mutant_") && size > 1) {
+                int bonus = com.example.examplemod.world.ActiveRaidState.current().mutantPackBonus();
+                if (bonus > 0) {
+                    size = Math.min(MAX_GROUP_SIZE, size + bonus);
+                }
+            }
+            List<Position> slots = PopulationSettings.formation(size);
             double formationRadius = slots.stream().mapToDouble(slot -> Math.hypot(slot.x(), slot.z())).max().orElse(0);
             double anchorMinDistance = spawnMinDistance + formationRadius;
             Position spawn = localRadius > 0
@@ -132,6 +149,127 @@ public final class SimulationProfileLoader {
                     group.get("blocksPerTick").getAsDouble(), holdTicks, spawn,
                     slots, route, memberTemplates, faction));
         }
+        ReinforcementPlan reinforcements = ReinforcementPlan.NONE;
+        String reserveNote = "";
+        JsonObject reinforcementJson = root.has("reinforcements") ? root.getAsJsonObject("reinforcements") : null;
+        if (reinforcementJson != null) {
+            JsonArray reserveArray = reinforcementJson.getAsJsonArray("reserves");
+            if (reserveArray == null || reserveArray.isEmpty() || reserveArray.size() > 16) {
+                throw new IllegalArgumentException("reinforcements needs 1..16 reserves");
+            }
+            int candidates = reinforcementJson.has("candidates") ? reinforcementJson.get("candidates").getAsInt() : 3;
+            if (candidates < 1 || candidates > 8) throw new IllegalArgumentException("reinforcement candidates must be 1..8");
+            List<ReinforcementPlan.Reserve> reserves = new ArrayList<>();
+            List<String> skippedReserves = new ArrayList<>();
+            List<String> skippedModifierReserves = new ArrayList<>();
+            List<Position> anchorSpawns = new ArrayList<>(spawns);
+            List<Position> reservePool = !pois.isEmpty() ? pois : patrolPool;
+            for (JsonElement element : reserveArray) {
+                JsonObject group = element.getAsJsonObject();
+                String id = group.get("id").getAsString();
+                if (!id.matches("[a-z0-9_-]{1,48}")) throw new IllegalArgumentException("Invalid reserve id: " + id);
+                if (!matchesRaidModifier(group, "резерв")) {
+                    skippedModifierReserves.add(id);
+                    continue;
+                }
+                ResolvedPois local = group.has("pois")
+                        ? resolvePois(level, group.getAsJsonArray("pois"), boundary, dimension)
+                        : new ResolvedPois(reservePool, List.of());
+                if (group.has("pois") && !local.skipped().isEmpty()) {
+                    throw new IllegalArgumentException("Reserve POIs on protected ground: "
+                            + id + " / " + String.join(", ", local.skipped()));
+                }
+                int stops = group.has("patrol") ? patrolStops(group.getAsJsonObject("patrol")) : defaultStops;
+                List<Position> route = patrolRoute(local.pois(), reservePool, stops, random);
+                String template = group.get("template").getAsString();
+                Faction faction = group.has("faction") ? Faction.parse(group.get("faction").getAsString()) : Faction.legacy(template);
+                String pool = group.has("loadoutPool") ? group.get("loadoutPool").getAsString() : "";
+                if (!pool.isEmpty()) {
+                    loadouts.require(pool);
+                    if (template.startsWith("mutant_")) throw new IllegalArgumentException("Mutants cannot use loadout pools: " + id);
+                }
+                String behavior = group.get("behavior").getAsString();
+                behaviors.require(behavior);
+                double blocksPerTick = group.get("blocksPerTick").getAsDouble();
+                long groupHold = group.has("holdSeconds") ? holdTicks(group.get("holdSeconds").getAsDouble()) : defaultHold;
+                int sizeMin, sizeMax;
+                if (group.has("sizeMin") || group.has("sizeMax")) {
+                    sizeMin = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : 1;
+                    sizeMax = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : sizeMin;
+                } else if (group.has("size")) {
+                    sizeMin = sizeMax = group.get("size").getAsInt();
+                } else {
+                    throw new IllegalArgumentException("Reserve has no size: " + id);
+                }
+                if (sizeMin < 1 || sizeMax > 10 || sizeMin > sizeMax) {
+                    throw new IllegalArgumentException("Invalid reserve size: " + id);
+                }
+                int weight = group.has("weight") ? group.get("weight").getAsInt() : 1;
+                double localRadius = PopulationSettings.spawnRadius(group);
+                double formationRadius = PopulationSettings.formation(sizeMax).stream()
+                        .mapToDouble(slot -> Math.hypot(slot.x(), slot.z())).max().orElse(0);
+                double anchorMinDistance = spawnMinDistance + formationRadius;
+                List<Position> anchors = new ArrayList<>();
+                for (int candidate = 0; candidate < candidates; candidate++) {
+                    try {
+                        Position anchor = localRadius > 0
+                                ? localSpawn(level, boundary, noGo, entry, anchorMinDistance, anchorSpawns,
+                                        random, route, localRadius, "reserve:" + id)
+                                : randomSpawn(level, boundary, noGo, entry, anchorMinDistance, anchorSpawns, random);
+                        anchors.add(anchor);
+                        anchorSpawns.add(anchor);
+                    } catch (IllegalArgumentException error) {
+                        break;
+                    }
+                }
+                if (anchors.isEmpty()) { skippedReserves.add(id); continue; }
+                reserves.add(new ReinforcementPlan.Reserve(id, template, faction, behavior, blocksPerTick, groupHold,
+                        route, anchors, sizeMin, sizeMax, pool, weight));
+            }
+            if (!reserves.isEmpty()) {
+                var modifier = com.example.examplemod.world.ActiveRaidState.current();
+                int maxPerRaid = Math.min(16, (reinforcementJson.has("maxPerRaid")
+                        ? reinforcementJson.get("maxPerRaid").getAsInt() : Math.min(3, reserves.size()))
+                        + modifier.extraReinforcements());
+                int maxBodies = Math.min(128, (reinforcementJson.has("maxBodies")
+                        ? reinforcementJson.get("maxBodies").getAsInt()
+                        : Math.min(32, reserves.stream().mapToInt(ReinforcementPlan.Reserve::sizeMax).sum()))
+                        + modifier.extraReinforcements() * 4);
+                long cooldownTicks = Math.max(200L, Math.round(20L * (reinforcementJson.has("cooldownSeconds")
+                        ? reinforcementJson.get("cooldownSeconds").getAsLong() : 180)
+                        * modifier.reinforcementCooldownScale()));
+                long retryTicks = 20L * (reinforcementJson.has("retrySeconds")
+                        ? reinforcementJson.get("retrySeconds").getAsLong() : 30);
+                long minTicks = 20L * (reinforcementJson.has("minSeconds")
+                        ? reinforcementJson.get("minSeconds").getAsLong() : 180);
+                double triggerShare = reinforcementJson.has("triggerLivingShare")
+                        ? reinforcementJson.get("triggerLivingShare").getAsDouble() : .40;
+                int minLiving = reinforcementJson.has("minLiving")
+                        ? reinforcementJson.get("minLiving").getAsInt() : 6;
+                double densityRadius = reinforcementJson.has("densityRadius")
+                        ? reinforcementJson.get("densityRadius").getAsDouble() : 128;
+                double spawnBandMin = reinforcementJson.has("spawnBandMin")
+                        ? reinforcementJson.get("spawnBandMin").getAsDouble() : 120;
+                double spawnBandMax = reinforcementJson.has("spawnBandMax")
+                        ? reinforcementJson.get("spawnBandMax").getAsDouble() : Math.max(360, spawnBandMin + 1);
+                double minGroupDistance = reinforcementJson.has("minGroupDistance")
+                        ? reinforcementJson.get("minGroupDistance").getAsDouble() : 96;
+                reinforcements = new ReinforcementPlan(maxPerRaid, maxBodies, cooldownTicks, retryTicks, minTicks,
+                        triggerShare, minLiving, densityRadius, spawnBandMin, spawnBandMax, minGroupDistance, reserves);
+                int poolBodies = reserves.stream().mapToInt(ReinforcementPlan.Reserve::sizeMax).sum();
+                String reserveWord = reserves.size() == 1 ? "наряд"
+                        : reserves.size() < 5 ? "наряда" : "нарядов";
+                reserveNote = " Резерв: " + reserves.size() + " " + reserveWord + ", пул " + poolBodies
+                        + " особей, лимит " + maxBodies + ".";
+            }
+            if (!skippedReserves.isEmpty()) {
+                reserveNote += " Не размещены: " + String.join(", ", skippedReserves) + ".";
+            }
+            if (!skippedModifierReserves.isEmpty()) {
+                reserveNote += " Резервы под невыпавший модификатор не размещены: "
+                        + String.join(", ", skippedModifierReserves) + ".";
+            }
+        }
         SimulationProfile profile = new SimulationProfile(root.get("schemaVersion").getAsInt(),
                 root.get("maxActive").getAsInt(), root.get("maxGroupsPerTick").getAsInt(),
                 root.get("activationRadius").getAsDouble(), root.get("releaseRadius").getAsDouble(),
@@ -143,6 +281,8 @@ public final class SimulationProfileLoader {
                 : " Точки в защищённых зонах пропущены: " + String.join(", ", resolved.skipped());
         String raidNote = skippedRaid.isEmpty() ? ""
                 : " Группы не выброшены шансом этого рейда: " + String.join(", ", skippedRaid);
+        String modifierNote = skippedModifier.isEmpty() ? ""
+                : " Группы под невыпавший модификатор не выброшены: " + String.join(", ", skippedModifier) + ".";
         String patrolNote = defaultStops == 0 ? "" : " Обход местности: " + patrolPool.size() + " общих точек.";
         String sourceNote = bundledDefault
                 ? " Источник: актуальный стандартный профиль локации из мода."
@@ -150,8 +290,9 @@ public final class SimulationProfileLoader {
         return new Loaded(profile, hash, "Профиль: " + groups.size() + " групп, "
                 + resolved.pois().size() + " общих точек интереса, "
                 + groups.stream().mapToInt(spec -> spec.slots().size()).sum()
-                + " особей. Спавны отрядов: " + spawnList + "." + skippedNote + raidNote + patrolNote + sourceNote,
-                loadouts, questLoadoutPool);
+                + " особей. Спавны отрядов: " + spawnList + "." + skippedNote + raidNote + modifierNote
+                + patrolNote + reserveNote + sourceNote,
+                loadouts, questLoadoutPool, reinforcements);
     }
     private record ResolvedPois(List<Position> pois, List<String> skipped) {}
     private record PendingGroup(JsonObject json, List<Position> homes) {}
@@ -199,6 +340,22 @@ public final class SimulationProfileLoader {
             candidates.remove(best);
         }
         return List.copyOf(new LinkedHashSet<>(route));
+    }
+    /**
+     * Optional per-raid gate: a group or reserve with {@code modifier} joins only when
+     * that modifier is the one active for this raid. Unknown ids are authoring errors.
+     */
+    private static boolean matchesRaidModifier(JsonObject entry, String kind) {
+        if (!entry.has("modifier")) {
+            return true;
+        }
+        String raw = entry.get("modifier").getAsString();
+        if (!com.example.examplemod.world.RaidModifier.isKnown(raw)) {
+            throw new IllegalArgumentException("Неизвестный модификатор рейда: " + raw
+                    + " (" + kind + " " + entry.get("id").getAsString() + ")");
+        }
+        return com.example.examplemod.world.ActiveRaidState.current().id()
+                .equals(raw.trim().toLowerCase(java.util.Locale.ROOT));
     }
     /**
      * Optional per-raid rarity: {@code spawnChance} (percent, 0..100). Groups that
@@ -301,6 +458,7 @@ public final class SimulationProfileLoader {
         BlockPos block = new BlockPos(x, 70, z);
         if (!boundary.containsHorizontal(dimension, block)) { stats.outside++; return null; }
         if (entry != null && Math.hypot(x - entry.getX(), z - entry.getZ()) < minDistance) { stats.nearEntry++; return null; }
+        if (RaidSpawnSafety.protectedCharacterSpawn(level, block)) { stats.characterSpawn++; return null; }
         boolean crowded = false;
         for (Position other : chosen) if (Math.hypot(other.x() - x, other.z() - z) < SPAWN_SPACING) { crowded = true; break; }
         if (crowded) { stats.crowded++; return null; }
@@ -319,11 +477,12 @@ public final class SimulationProfileLoader {
 
     /** Rejection counters explaining where spawn candidates were refused; surfaced on total failure. */
     private static final class SpawnDiagnostics {
-        long total, outside, nearEntry, crowded, protectedZone, badGround, heightMismatch;
+        long total, outside, nearEntry, crowded, protectedZone, characterSpawn, badGround, heightMismatch;
         String summary() {
             return "проверено " + total + " кандидатов: вне границы=" + outside
                     + ", близко к заброске=" + nearEntry + ", рядом с другим отрядом=" + crowded
-                    + ", в защищённой зоне=" + protectedZone + ", неподходящая поверхность=" + badGround
+                    + ", в защищённой зоне=" + protectedZone + ", рядом со спавном персонажей=" + characterSpawn
+                    + ", неподходящая поверхность=" + badGround
                     + ", другой уровень высоты=" + heightMismatch;
         }
     }
@@ -336,33 +495,6 @@ public final class SimulationProfileLoader {
             }
         }
         return result;
-    }
-    /** Wedge formation offsets relative to the group anchor; the leader is the anchor itself. */
-    private static List<Position> formation(int size) {
-        return switch (size) {
-            case 1 -> List.of(new Position(0, 0, 0));
-            case 2 -> List.of(new Position(0, 0, 0), new Position(1.5, 0, 1.5));
-            case 3 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2));
-            case 4 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2), new Position(0, 0, 4));
-            case 5 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
-                    new Position(0, 0, 4), new Position(2, 0, 4));
-            case 6 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
-                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4));
-            case 7 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
-                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
-                    new Position(0, 0, 6));
-            case 8 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
-                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
-                    new Position(0, 0, 6), new Position(2, 0, 6));
-            case 9 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
-                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
-                    new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6));
-            case 10 -> List.of(new Position(0, 0, 0), new Position(2, 0, 2), new Position(-2, 0, 2),
-                    new Position(0, 0, 4), new Position(2, 0, 4), new Position(-2, 0, 4),
-                    new Position(0, 0, 6), new Position(2, 0, 6), new Position(-2, 0, 6),
-                    new Position(0, 0, 8));
-            default -> throw new IllegalArgumentException("Invalid group size: " + size);
-        };
     }
     /** Smallest/largest pack a single group may roll; singles (1) cover the apex mutants. */
     private static final int MIN_GROUP_SIZE = 1;

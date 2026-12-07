@@ -69,27 +69,15 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     private static final int TRANSFER_TOP = 446;
     private static final int TRANSFER_BOTTOM = 474;
 
-    private static final int COLOR_BACKDROP = GlassTheme.BACKDROP;
-    private static final int COLOR_SHELL = GlassTheme.SHELL;
-    private static final int COLOR_SHELL_BORDER = GlassTheme.SHELL_BORDER;
     private static final int COLOR_SHELL_SHADOW = GlassTheme.SHELL_SHADOW;
-    private static final int COLOR_PANEL = 0xD9101518;
-    private static final int COLOR_PANEL_BORDER = 0x99626A6C;
     private static final int TOOLBAR_TOP = 118;
     private static final int TOOLBAR_HEIGHT = 26;
     private static final int LOOT_MAX_CELL = 54;
-    private static final int COLOR_CELL = 0x6610171A;
-    private static final int COLOR_CELL_BORDER = 0x70414B4D;
-    private static final int COLOR_CELL_HOVER = 0xE82C3536;
-    private static final int COLOR_ITEM_CARD = 0xDA212A2C;
-    private static final int COLOR_CHIP = 0xC4182023;
-    private static final int COLOR_TEXT = GlassTheme.TEXT;
-    private static final int COLOR_MUTED = GlassTheme.MUTED;
-    private static final int COLOR_DIM = GlassTheme.DIM;
-    private static final int COLOR_ACCENT = GlassTheme.ACCENT;
-    private static final int COLOR_ACCENT_SOFT = GlassTheme.ACCENT_SOFT;
-    private static final int COLOR_ACCENT_GLOW = GlassTheme.ACCENT_GLOW;
-    private static final int COLOR_GOLD = GlassTheme.GOLD;
+    private static final int COLOR_TEXT = FieldInventoryTheme.TEXT;
+    private static final int COLOR_MUTED = FieldInventoryTheme.MUTED;
+    private static final int COLOR_DIM = FieldInventoryTheme.DIM;
+    private static final int COLOR_ACCENT = FieldInventoryTheme.ACCENT;
+    private static final int COLOR_ACCENT_SOFT = FieldInventoryTheme.ACCENT_SOFT;
 
     private float layoutScale = 1.0F;
     private float originX;
@@ -197,12 +185,12 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
             drawSellPanel(graphics, modern, designMouseX, designMouseY);
             drawBackpackPanel(graphics, modern, designMouseX, designMouseY);
-            renderFloatingStack(graphics, designMouseX, designMouseY);
+            renderFloatingStack(graphics, modern, designMouseX, designMouseY);
             ItemStack hovered = stackAt(designMouseX, designMouseY);
             if (!hovered.isEmpty()) {
-                GlassHoverCard.draw(graphics, modern, font, GlassHoverCard.ofItem(hovered),
+                GlassHoverCard.drawField(graphics, modern, font, GlassHoverCard.ofItem(hovered),
                         designMouseX, designMouseY, SHELL_LEFT, PANEL_TOP, SHELL_RIGHT, FOOTER_LINE,
-                        GlassHoverCard.AMBER, GlassHoverCard.AMBER_SOFT);
+                        COLOR_ACCENT, COLOR_ACCENT_SOFT);
 
             }
         } finally {
@@ -252,7 +240,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         int slot = slotAt(designX, designY);
         if (slot >= 0 && minecraft.gameMode != null && minecraft.player != null) {
             ItemStack carriedBefore = menu.getCarried().copy();
-            ItemStack slotBefore = menu.slots.get(slot).getItem();
+            ItemStack slotBefore = menu.slots.get(slot).getItem().copy();
             ClickType clickType = hasShiftDown() ? ClickType.QUICK_MOVE : ClickType.PICKUP;
             minecraft.gameMode.handleInventoryMouseClick(
                     menu.containerId, slot, button, clickType, minecraft.player);
@@ -263,9 +251,9 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                 ModNetworking.sendToServer(new SetInventoryGridPositionPacket(slot, column, row));
             }
             if (clickType == ClickType.QUICK_MOVE || !carriedBefore.isEmpty()) {
-                ProjectYUiSounds.itemPlace();
+                ProjectYUiSounds.itemPlace(carriedBefore.isEmpty() ? slotBefore : carriedBefore);
             } else if (!slotBefore.isEmpty()) {
-                ProjectYUiSounds.itemPickup();
+                ProjectYUiSounds.itemPickup(slotBefore);
             }
         }
         return true;
@@ -350,7 +338,9 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
     private void drawSellPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                double mouseX, double mouseY) {
-        drawPanel(modern, SELL_PANEL_LEFT, PANEL_TOP, SELL_PANEL_RIGHT, PANEL_BOTTOM);
+        FieldInventoryTheme.panel(graphics, modern, SELL_PANEL_LEFT, PANEL_TOP, SELL_PANEL_RIGHT, PANEL_BOTTOM);
+        drawPanelHeader(graphics, SELL_PANEL_LEFT, SELL_PANEL_RIGHT, PANEL_TOP,
+                Component.translatable("fence.examplemod.goods").getString());
 
         for (int row = 0; row < SELL_ROWS; row++) {
             for (int col = 0; col < SELL_COLUMNS; col++) {
@@ -359,10 +349,12 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                 boolean hovered = inside(mouseX, mouseY, left, top,
                         left + SELL_CELL, top + SELL_CELL);
                 ItemStack stack = menu.getSellContainer().getItem(row * SELL_COLUMNS + col);
-                drawFlatCell(modern, left, top, left + SELL_CELL, top + SELL_CELL,
-                        hovered, !stack.isEmpty());
+                FieldInventoryTheme.cell(modern, left, top, left + SELL_CELL, top + SELL_CELL,
+                        !stack.isEmpty(), hovered, false);
                 if (!stack.isEmpty()) {
                     drawGridStack(graphics, modern, stack, left, top, left + SELL_CELL, top + SELL_CELL, 1.0F);
+                    ContractItemMarker.drawBadge(graphics, stack, left, top,
+                            left + SELL_CELL, top + SELL_CELL);
                 }
             }
         }
@@ -371,76 +363,72 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         boolean sellHover = inside(mouseX, mouseY, SELL_BUTTON_LEFT, SELL_BUTTON_TOP,
                 SELL_BUTTON_RIGHT, SELL_BUTTON_BOTTOM);
         boolean active = payout > 0;
-        roundRect(modern, SELL_BUTTON_LEFT, SELL_BUTTON_TOP, SELL_BUTTON_RIGHT, SELL_BUTTON_BOTTOM,
-                active ? sellHover ? COLOR_GOLD : COLOR_ACCENT : COLOR_CELL_BORDER, 4.0F);
-        roundRect(modern, SELL_BUTTON_LEFT + 1, SELL_BUTTON_TOP + 1,
-                SELL_BUTTON_RIGHT - 1, SELL_BUTTON_BOTTOM - 1,
-                active ? sellHover ? 0xEB49371E : 0xDE352B19 : COLOR_CELL, 3.0F);
+        FieldInventoryTheme.control(modern, SELL_BUTTON_LEFT, SELL_BUTTON_TOP,
+                SELL_BUTTON_RIGHT, SELL_BUTTON_BOTTOM, active, sellHover, active);
         drawTextCentered(graphics, Component.literal(formatRoubles(payout) + " \u20bd"),
                 SELL_BUTTON_LEFT, SELL_BUTTON_RIGHT, SELL_BUTTON_TOP + 10,
-                active ? sellHover ? COLOR_GOLD : COLOR_ACCENT : COLOR_DIM);
+                active ? sellHover ? COLOR_ACCENT : COLOR_TEXT : COLOR_DIM);
     }
 
     private void drawBackpackPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                                    double mouseX, double mouseY) {
-        drawPanel(modern, BACK_PANEL_LEFT, PANEL_TOP, BACK_PANEL_RIGHT, PANEL_BOTTOM);
+        FieldInventoryTheme.panel(graphics, modern, BACK_PANEL_LEFT, PANEL_TOP, BACK_PANEL_RIGHT, PANEL_BOTTOM);
         String title = Component.translatable("fence.examplemod.backpack").getString();
         drawPanelHeader(graphics, BACK_PANEL_LEFT, BACK_PANEL_RIGHT, PANEL_TOP, title);
         String balance = Component.translatable("fence.examplemod.balance").getString();
         int balanceX = BACK_PANEL_LEFT + 16 + font.width(title) + 24;
         drawText(graphics, balance, balanceX, PANEL_TOP + 13, COLOR_MUTED);
         drawText(graphics, formatRoubles(menu.getRoubles()) + " \u20bd", balanceX + font.width(balance) + 6,
-                PANEL_TOP + 13, COLOR_ACCENT);
+                PANEL_TOP + 13, COLOR_TEXT);
         drawFilters(graphics, modern, mouseX, mouseY);
         drawSortButton(graphics, modern, mouseX, mouseY);
 
         for (int row = 0; row < ProjectYInventoryLayout.ROWS; row++) {
             for (int col = 0; col < ProjectYInventoryLayout.COLUMNS; col++) {
-                drawBackCell(graphics, modern, mouseX, mouseY, col,
-                        BACK_GRID_TOP + row * (BACK_CELL + BACK_GAP),
-                        ItemStack.EMPTY);
+                if (occupiedBackpackCell(col, row)) continue;
+                int left = BACK_GRID_LEFT + col * (BACK_CELL + BACK_GAP);
+                int top = BACK_GRID_TOP + row * (BACK_CELL + BACK_GAP);
+                FieldInventoryTheme.cell(modern, left, top, left + BACK_CELL, top + BACK_CELL,
+                        false, inside(mouseX, mouseY, left, top, left + BACK_CELL, top + BACK_CELL), false);
             }
         }
         for (BackpackEntry entry : backpackEntries) {
             int[] rect = backpackRect(entry);
             boolean matches = backpackFilter.matches(entry.stack());
             boolean hovered = matches && inside(mouseX, mouseY, rect[0], rect[1], rect[2], rect[3]);
-            drawFlatCell(modern, rect[0], rect[1], rect[2], rect[3], hovered, true);
+            FieldInventoryTheme.cell(modern, rect[0], rect[1], rect[2], rect[3], true, hovered, false);
             drawGridStack(graphics, modern, entry.stack(), rect[0], rect[1], rect[2], rect[3], 1.0F);
+            ContractItemMarker.drawBadge(graphics, entry.stack(), rect[0], rect[1], rect[2], rect[3]);
             if (!matches) {
                 graphics.pose().pushPose();
                 graphics.pose().translate(0.0F, 0.0F, 250.0F);
-                roundRect(modern, rect[0], rect[1], rect[2], rect[3], 0xD6101518, 4.0F);
+                roundRect(modern, rect[0], rect[1], rect[2], rect[3], 0xD61A2125, 4.0F);
                 graphics.pose().popPose();
             }
         }
 
         boolean available = backpackEntries.stream().anyMatch(entry -> ProjectYFenceCatalog.isSellable(entry.stack()));
         boolean hovered = inside(mouseX, mouseY, TRANSFER_LEFT, TRANSFER_TOP, TRANSFER_RIGHT, TRANSFER_BOTTOM);
-        drawActionButton(modern, TRANSFER_LEFT, TRANSFER_TOP,
-                TRANSFER_RIGHT, TRANSFER_BOTTOM, available && hovered);
+        FieldInventoryTheme.control(modern, TRANSFER_LEFT, TRANSFER_TOP,
+                TRANSFER_RIGHT, TRANSFER_BOTTOM, false, hovered, available);
         drawTextCentered(graphics, Component.translatable("fence.examplemod.stage_all"), TRANSFER_LEFT, TRANSFER_RIGHT,
                 TRANSFER_TOP + 10, available ? COLOR_TEXT : COLOR_DIM);
     }
 
-    private void drawBackCell(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                              double mouseX, double mouseY, int col, int top, ItemStack stack) {
-        int left = BACK_GRID_LEFT + col * (BACK_CELL + BACK_GAP);
-        boolean hovered = inside(mouseX, mouseY, left, top, left + BACK_CELL, top + BACK_CELL);
-        drawFlatCell(modern, left, top, left + BACK_CELL, top + BACK_CELL,
-                hovered, !stack.isEmpty());
-        if (!stack.isEmpty()) {
-            GlassItemIcons.renderScaled(graphics, font, stack,
-                    left + BACK_CELL / 2, top + BACK_CELL / 2 + 1,
-                    cellIconScale(BACK_CELL));
+    private boolean occupiedBackpackCell(int column, int row) {
+        for (BackpackEntry entry : backpackEntries) {
+            if (column >= entry.x() && column < entry.x() + entry.width()
+                    && row >= entry.y() && row < entry.y() + entry.height()) return true;
         }
+        return false;
     }
 
     private float cellIconScale(int cellSize) {
         return Math.max(1.0F, (cellSize - 12) / 16.0F);
     }
 
-    private void renderFloatingStack(GuiGraphics graphics, double designMouseX, double designMouseY) {
+    private void renderFloatingStack(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                      double designMouseX, double designMouseY) {
         ItemStack carried = menu.getCarried();
         if (carried.isEmpty()) {
             return;
@@ -449,8 +437,8 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         int y = (int) designMouseY;
         float scale = 2.0F;
         int half = Math.round(8.0F * scale);
-        graphics.fill(x - 1, y + 1, x + 19, y + 20, COLOR_SHELL_SHADOW);
-        graphics.fill(x - 2, y - 2, x + 18, y + 18, COLOR_ACCENT_GLOW);
+        roundRect(modern, x - 1, y + 1, x + 19, y + 20, COLOR_SHELL_SHADOW, 4.0F);
+        FieldInventoryTheme.cell(modern, x - 2, y - 2, x + 18, y + 18, true, false, true);
         GlassItemIcons.withSmoothFiltering(graphics, carried, () -> {
             graphics.pose().pushPose();
             graphics.pose().translate(x + 8, y + 8, 0.0F);
@@ -465,25 +453,8 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
                            int color, float radius) {
         GlassTheme.fillRoundRect(modern, left, top, right, bottom, color, radius);
     }
-    private void drawPanel(ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
-        roundRect(modern, left - 1, top - 1, right + 1, bottom + 1, COLOR_PANEL_BORDER, 8.0F);
-        roundRect(modern, left, top, right, bottom, COLOR_PANEL, 7.0F);
-    }
-    private void drawFlatCell(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
-                              boolean hovered, boolean occupied) {
-        if (hovered || occupied) {
-            roundRect(modern, left, top, right, bottom, hovered ? (occupied ? COLOR_ACCENT : COLOR_ACCENT_SOFT) : COLOR_PANEL_BORDER, 4.0F);
-            roundRect(modern, left + 1, top + 1, right - 1, bottom - 1, hovered ? COLOR_CELL_HOVER : COLOR_ITEM_CARD, 3.0F);
-        } else {
-            drawEmptyCell(modern, left, top, right, bottom);
-        }
-    }
     private void drawPanelHeader(GuiGraphics graphics, int left, int right, int top, String title) {
         drawText(graphics, title, left + 16, top + 14, COLOR_TEXT);
-    }
-    private void drawActionButton(ExtendedGuiGraphics modern, int left, int top, int right, int bottom, boolean hovered) {
-        roundRect(modern, left, top, right, bottom, hovered ? COLOR_ACCENT_SOFT : COLOR_CELL_BORDER, 4.0F);
-        roundRect(modern, left + 1, top + 1, right - 1, bottom - 1, hovered ? COLOR_CELL_HOVER : COLOR_CELL, 3.0F);
     }
     private int gridLeft() { return BACK_GRID_LEFT; }
     private int gridWidth() { return ProjectYInventoryLayout.COLUMNS * BACK_CELL + (ProjectYInventoryLayout.COLUMNS - 1) * BACK_GAP; }
@@ -493,12 +464,6 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
     }
     private void drawText(GuiGraphics graphics, String text, int x, int y, int color) {
         drawText(graphics, Component.literal(text), x, y, color);
-    }
-    private void drawEmptyCell(ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
-        roundRect(modern, left + 1, top + 1, right - 1, bottom - 1, COLOR_CELL, 3.0F);
-        modern.setColor(COLOR_CELL_BORDER);
-        modern.setStrokeWidth(0.6F);
-        modern.strokeRoundRect(left + 0.5F, top + 0.5F, right - 0.5F, bottom - 0.5F, 4.0F);
     }
 
     private int[] filterRect(BackpackFilter target) {
@@ -529,10 +494,8 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
             int[] rect = filterRect(filter);
             boolean selected = backpackFilter == filter;
             boolean hovered = !disabled && isInsideRect(mouseX, mouseY, rect);
-            roundRect(modern, rect[0], rect[1], rect[2], rect[3],
-                    selected ? COLOR_ACCENT : hovered ? COLOR_PANEL_BORDER : COLOR_CELL_BORDER, 4.0F);
-            roundRect(modern, rect[0] + 1, rect[1] + 1, rect[2] - 1, rect[3] - 1,
-                    selected ? 0xDE352B19 : hovered ? COLOR_CELL_HOVER : COLOR_CHIP, 3.0F);
+            FieldInventoryTheme.control(modern, rect[0], rect[1], rect[2], rect[3],
+                    selected, hovered, !disabled);
             int color = disabled ? COLOR_DIM : selected ? COLOR_ACCENT : COLOR_MUTED;
             int textLeft = rect[0] + 10;
             if (filter.icon != null) {
@@ -552,9 +515,10 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         int iconX = (left + right) / 2;
         int iconY = (iconTop + iconBottom) / 2;
         if (!caliber.isEmpty()) {
-            // Reserve the top stripe for the caliber and the lower corner for count.
-            GlassItemIcons.renderScaled(graphics, font, stack.copyWithCount(1), iconX, iconY,
-                    Math.max(1.0F, Math.min(right - left - 12, iconBottom - iconTop) / 16.0F) * popScale);
+            // The pack fills the cell; the caliber strip sits over its open top.
+            int iconSize = Math.max(16, Math.min(right - left, bottom - top) - 10);
+            GlassItemIcons.renderScaled(graphics, font, stack.copyWithCount(1),
+                    iconX, (top + bottom) / 2, iconSize / 16.0F * popScale);
             graphics.renderItemDecorations(font, stack, right - 20, bottom - 20);
         } else if (right - left <= LOOT_MAX_CELL && bottom - top <= LOOT_MAX_CELL) {
             GlassItemIcons.renderScaled(graphics, font, stack, iconX, iconY,
@@ -590,16 +554,12 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         int[] rect = sortButtonRect();
         boolean disabled = !menu.getCarried().isEmpty();
         boolean hovered = !disabled && isInsideRect(mouseX, mouseY, rect);
-        roundRect(modern, rect[0], rect[1], rect[2], rect[3],
-                hovered ? COLOR_ACCENT_SOFT : COLOR_CELL_BORDER, 4.0F);
-        roundRect(modern, rect[0] + 1, rect[1] + 1, rect[2] - 1, rect[3] - 1,
-                hovered ? COLOR_CELL_HOVER : COLOR_CELL, 3.0F);
+        FieldInventoryTheme.control(modern, rect[0], rect[1], rect[2], rect[3],
+                false, hovered, !disabled);
         int keyX = rect[0] + 7;
         int textY = rect[1] + 9;
-        roundRect(modern, keyX - 3, rect[1] + 5, keyX + font.width(SORT_KEY) + 3,
-                rect[3] - 5, disabled ? COLOR_CELL_BORDER : COLOR_ACCENT_SOFT, 2.0F);
-        roundRect(modern, keyX - 2, rect[1] + 6, keyX + font.width(SORT_KEY) + 2,
-                rect[3] - 6, COLOR_CHIP, 1.0F);
+        FieldInventoryTheme.control(modern, keyX - 3, rect[1] + 5,
+                keyX + font.width(SORT_KEY) + 3, rect[3] - 5, false, false, !disabled);
         drawText(graphics, SORT_KEY, keyX, textY,
                 disabled ? COLOR_DIM : COLOR_ACCENT);
         drawText(graphics, SORT_LABEL, keyX + font.width(SORT_KEY) + 11, textY,

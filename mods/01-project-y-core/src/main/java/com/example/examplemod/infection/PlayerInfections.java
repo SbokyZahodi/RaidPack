@@ -2,6 +2,8 @@ package com.example.examplemod.infection;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.armor.ArmorStats;
+import com.example.examplemod.content.artefact.ArtefactProperties.Stat;
+import com.example.examplemod.inventory.ArtefactEquipment;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.SyncInfectionPacket;
 import com.example.examplemod.network.SyncInfectionHealthPacket;
@@ -59,13 +61,29 @@ public final class PlayerInfections {
         return addExposure(player, type, rate, tier, 1.0F / 20.0F);
     }
 
+    /**
+     * Called once per tick by a weak continuous source expressed as whole units
+     * per interval. A trace field keeps its fractional remainder instead of
+     * rounding to zero, and keeps suppressing passive clearance while active.
+     */
+    public static InfectionLevels addContinuous(ServerPlayer player, InfectionType type, int units,
+                                                int intervalTicks, InfectionTier tier) {
+        if (player == null) {
+            return InfectionLevels.zero();
+        }
+        if (player.level().isClientSide || type == null || units <= 0 || intervalTicks <= 0) {
+            return get(player);
+        }
+        return addExposure(player, type, units, tier, 1.0F / intervalTicks);
+    }
+
     private static InfectionLevels addExposure(ServerPlayer player, InfectionType type, int amount,
                                                InfectionTier tier, float timeScale) {
         InfectionLevels current = get(player);
         if (player == null || player.level().isClientSide || type == null || amount <= 0) {
             return current;
         }
-        ArmorStats stats = ArmorStats.wornStats(player);
+        ArmorStats stats = com.example.examplemod.armor.ArmorModifications.effectiveStats(player);
         if (stats != null && stats.neutralizes(type, tier)) {
             // The suit level reaches the field tier: nothing enters, and this
             // channel keeps recovering as if the player stood outside.
@@ -75,8 +93,10 @@ public final class PlayerInfections {
         if (type == InfectionType.RADIATION) {
             data.putLong(LAST_EXTERNAL_RADIATION, player.level().getGameTime());
         }
+        // Artefact contamination protection stacks on top of the suit filter.
+        float artefactMultiplier = (float) ArtefactEquipment.effects(player).multiplier(Stat.INFECTION);
         InfectionChannel channel = channel(data, current, type)
-                .expose(amount, ArmorStats.infectionMultiplier(player, type) * timeScale);
+                .expose(amount, ArmorStats.infectionMultiplier(player, type) * artefactMultiplier * timeScale);
         storeChannel(data, type, channel);
         InfectionLevels updated = current.with(type, channel.level());
         persist(player, data, updated, !updated.equals(current));
@@ -143,12 +163,14 @@ public final class PlayerInfections {
         CompoundTag data = player.getPersistentData().getCompound(ROOT_KEY);
         InfectionLevels updated = current;
         long now = player.level().getGameTime();
-        ArmorStats stats = ArmorStats.wornStats(player);
+        ArmorStats stats = com.example.examplemod.armor.ArmorModifications.effectiveStats(player);
+        float artefactMultiplier = (float) ArtefactEquipment.effects(player).multiplier(Stat.INFECTION);
         boolean changed = false;
         for (InfectionType type : InfectionType.values()) {
             InfectionDose dose = exposureRates == null ? null : exposureRates.get(type);
             int exposure = dose == null ? 0 : dose.perTick();
-            float multiplier = stats == null ? 1.0F : 1.0F - stats.infectionProtection(type);
+            float multiplier = (stats == null ? 1.0F : 1.0F - stats.infectionProtection(type))
+                    * artefactMultiplier;
             if (exposure > 0 && stats != null && stats.neutralizes(type, dose.tier())) {
                 // Tier reached while standing in the field: the dose cannot
                 // enter, so this channel recovers as if the player left it.
@@ -213,14 +235,22 @@ public final class PlayerInfections {
         }
     }
 
-    /** Sends the authoritative four-channel snapshot to the client HUD. */
+    static void setLevels(ServerPlayer player, InfectionLevels updated) {
+        if (player == null || player.level().isClientSide || updated == null) {
+            return;
+        }
+        persist(player, updated);
+    }
+
+    /** Sends the authoritative four-channel snapshot and toxicity to the client HUD. */
     public static void sync(ServerPlayer player) {
         if (player == null || player.level().isClientSide) {
             return;
         }
         InfectionLevels levels = get(player);
         ModNetworking.sendToPlayer(player, new SyncInfectionPacket(
-                levels.bio(), levels.thermal(), levels.radiation(), levels.psi()));
+                levels.bio(), levels.thermal(), levels.radiation(), levels.psi(),
+                PlayerToxicity.get(player)));
     }
 
     private static void persist(ServerPlayer player, InfectionLevels updated) {

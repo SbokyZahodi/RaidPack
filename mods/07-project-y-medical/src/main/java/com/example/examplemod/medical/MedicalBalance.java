@@ -21,8 +21,8 @@ public final class MedicalBalance {
     /** Scientific medkit: strongest treatment with the same case/tablet choreography. */
     public static final float SCI_MEDKIT_HEAL_FRACTION = 1.0F;
     public static final int SCI_MEDKIT_HEAL_TICKS = 40 * 20;
-    /** Every second pass eases bio, radiation and psi by this much, never thermal. */
-    public static final int SCI_MEDKIT_CURE_PER_SECOND = 5;
+    /** Every second pass eases bio and radiation by this much, never psi or thermal. */
+    public static final int SCI_MEDKIT_CURE_PER_SECOND = 10;
     public static final int SCI_MEDKIT_USE_TICKS = MEDKIT_USE_TICKS;
 
     /** Server ticks between the passive detox pulses of a treatment course. */
@@ -70,6 +70,35 @@ public final class MedicalBalance {
     public static final int CAFFEINE_USE_TICKS = 40;
     public static final int CAFFEINE_SPEED_TICKS = 120 * 20;
     public static final int CAFFEINE_SPEED_AMPLIFIER = 0;
+
+    /**
+     * Hunger cost as a percentage of the vanilla 0..20 food bar. Accelerated
+     * healing and stimulants burn through the body's reserves, so full courses
+     * and the cocktail are more expensive than a single stimulant dose.
+     * 10% = 2 food points, 15% = 3, 7% = 1.4.
+     */
+    public static final int MEDKIT_HUNGER_PERCENT = 10;
+    public static final int ARMY_MEDKIT_HUNGER_PERCENT = 10;
+    public static final int SCI_MEDKIT_HUNGER_PERCENT = 15;
+    public static final int MED_COCKTAIL_HUNGER_PERCENT = 15;
+    public static final int BYSTRIN_HUNGER_PERCENT = 7;
+    public static final int CAFFEINE_HUNGER_PERCENT = 7;
+
+    /** Specialized 15-second detox tablets: clear 300 contamination over 300 ticks while adding toxicity. */
+    public static final int INFECTION_TABLET_USE_TICKS = CAFFEINE_USE_TICKS;
+    public static final int DETOX_DURATION_TICKS = 15 * 20;
+    public static final int DETOX_CURE_AMOUNT = 300;
+    public static final int DETOX_TOXICITY_DOSE = 300;
+
+    public static final int ANTIRAD_HUNGER_PERCENT = 12;
+    public static final int ANTIRAD_WEAKNESS_TICKS = 15 * 20;
+
+    public static final int BIO_SORBENT_HUNGER_PERCENT = 12;
+    public static final int BIO_SORBENT_SLOWNESS_TICKS = 15 * 20;
+
+    public static final int PSI_BLOCKER_HUNGER_PERCENT = 10;
+    public static final int PSI_BLOCKER_WEAKNESS_TICKS = 15 * 20;
+    public static final int PSI_BLOCKER_NAUSEA_TICKS = 5 * 20;
 
     /** Shared stack size for medical consumables. */
     public static final int STACK_SIZE = 16;

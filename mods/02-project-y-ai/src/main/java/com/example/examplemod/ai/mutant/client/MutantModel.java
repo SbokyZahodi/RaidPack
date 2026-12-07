@@ -1,5 +1,6 @@
 package com.example.examplemod.ai.mutant.client;
 
+import com.google.gson.JsonParser;
 import com.example.examplemod.ai.mutant.MutantMeshWeld;
 import com.example.examplemod.ai.mutant.MutantPoseCache;
 import com.example.examplemod.ai.mutant.MutantVertexBatch;
@@ -29,6 +30,8 @@ import org.slf4j.Logger;
 
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.FloatBuffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -44,8 +47,14 @@ import java.util.zip.GZIPInputStream;
 final class MutantModel {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final long MAX_GPU_BYTES = 48L * 1024 * 1024;
-    /** Shared across all species, including ordinary/shadow packet slots. */
-    private static final long MAX_STATIC_BYTES = 32L * 1024 * 1024;
+    /**
+     * Shared across all species, including ordinary/shadow packet slots.
+     * A settled boar packet is ~3.4 MB (two extended views), heavier mutants
+     * reach ~8 MB, so 32 MB capped the cheap path at roughly 5-9 bodies and
+     * pushed every further corpse into the per-frame software transform.
+     */
+    private static final long MAX_STATIC_BYTES = 96L * 1024 * 1024;
+    private static final long STATIC_PACKET_IDLE_NANOS = 10_000_000_000L;
     private static final class StaticSnapshot {
         final MutantStaticMesh[] meshes;
         final long bytes;
@@ -53,6 +62,7 @@ final class MutantModel {
         StaticSnapshot(MutantStaticMesh[] meshes, long bytes, long used) {
             this.meshes = meshes; this.bytes = bytes; this.used = used;
         }
+        void close() { for (MutantStaticMesh mesh : meshes) mesh.close(); }
     }
     private static final LinkedHashMap<float[][], StaticSnapshot> STATIC_PACKETS = new LinkedHashMap<>(16, .75F, true);
     private static long staticBytes;
@@ -65,6 +75,8 @@ final class MutantModel {
     final Matrix4f[] inverse, world, skin;
     final Mesh[] meshes;
     final Map<String, Clip> clips = new HashMap<>();
+    /** Full authored loop travel in model units (blocks); the mesh renders 1:1. */
+    final float walkStride, runStride;
     float minY = Float.POSITIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
     /** Posed feet and top from idle frame 0; grounding uses these, not the bind bounds above. */
     float groundMinY = 0, groundMaxY = 1;
@@ -96,6 +108,7 @@ final class MutantModel {
             if (model.vertexStaging != null) org.lwjgl.system.MemoryUtil.memFree(model.vertexStaging);
         }
         CACHE.clear();
+        STATIC_PACKETS.values().forEach(StaticSnapshot::close);
         STATIC_PACKETS.clear();
         staticBytes = 0;
         gpuDisabled = false;
@@ -151,6 +164,16 @@ final class MutantModel {
             }
             if (!clips.containsKey("idle") || maxY <= minY || input.read() != -1)
                 throw new IOException("Incomplete model");
+        }
+        var strideLocation = new ResourceLocation("projecty_mutants", "models/" + id + ".locomotion.json");
+        try (var reader = new InputStreamReader(Minecraft.getInstance().getResourceManager()
+                .open(strideLocation), StandardCharsets.UTF_8)) {
+            var strides = JsonParser.parseReader(reader).getAsJsonObject();
+            walkStride = strides.get("walkStride").getAsFloat();
+            runStride = strides.get("runStride").getAsFloat();
+            if (!(walkStride > 0) || !Float.isFinite(walkStride)
+                    || !(runStride > 0) || !Float.isFinite(runStride))
+                throw new IOException("Invalid mutant stride: " + id);
         }
         int boneCount = parents.length;
         scratchPos = new Vector3f[boneCount];
@@ -261,16 +284,16 @@ final class MutantModel {
         pose(state, seconds, false);
     }
     /** Blends two looped clips so a gait change does not pop the skeleton. */
-    void poseBlend(String fromState, float fromSeconds, String toState, float toSeconds, float blend) {
+    void poseBlend(String fromState, float fromSeconds, String toState, float toSeconds, boolean toLoop, float blend) {
         if (blend >= .995F || fromState.equals(toState)) {
-            pose(toState, toSeconds, true);
+            pose(toState, toSeconds, toLoop);
             return;
         }
         if (blend <= .005F) {
             pose(fromState, fromSeconds, true);
             return;
         }
-        localsAt(toState, toSeconds, true, scratchPos, scratchRot);
+        localsAt(toState, toSeconds, toLoop, scratchPos, scratchRot);
         localsAt(fromState, fromSeconds, true, blendPos, blendRot);
         for (int i = 0; i < parents.length; i++) {
             blendPos[i].lerp(scratchPos[i], blend);
@@ -423,6 +446,7 @@ final class MutantModel {
             // and evicting every visible body's packets on every frame.
             if (now - oldest.used < 2_000_000_000L) return null;
             staticBytes -= oldest.bytes;
+            oldest.close();
             iterator.remove();
         }
         MutantStaticMesh[] packets = new MutantStaticMesh[meshes.length];
@@ -432,6 +456,21 @@ final class MutantModel {
         staticBytes += bytes;
         return cached;
     }
+
+    /** Drop inactive native packets even when no new corpse needs the space. */
+    static void trimIdleCorpsePackets() {
+        if (STATIC_PACKETS.isEmpty()) return;
+        long now = System.nanoTime();
+        var iterator = STATIC_PACKETS.values().iterator();
+        while (iterator.hasNext()) {
+            StaticSnapshot cached = iterator.next();
+            if (now - cached.used < STATIC_PACKET_IDLE_NANOS) break;
+            iterator.remove();
+            staticBytes -= cached.bytes;
+            cached.close();
+        }
+    }
+
     private void renderPosed(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
                              float[][] posed, boolean details, boolean settled, int bloodVariant) {
         Matrix4f poseMatrix = pose.last().pose();

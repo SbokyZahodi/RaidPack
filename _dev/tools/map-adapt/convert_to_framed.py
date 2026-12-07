@@ -24,8 +24,8 @@ import os, sys, json, gzip, struct, zlib, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nbtlib import read_nbt, write_nbt, get, get_list, set_value
 
-WORLD = r'C:\Users\sboky\AppData\Roaming\PrismLauncher\instances\Project Y - TaCZ\minecraft\saves\STALCRAFT-Zone-1.20.1'
-CARP = r'C:\Users\sboky\AppData\Local\Temp\opencode\carp_map.json.gz'
+WORLD = os.path.expanduser(r'~\AppData\Roaming\PrismLauncher\instances\Project Y - TaCZ\minecraft\saves\STALCRAFT-Zone-1.20.1')
+CARP = os.path.expanduser(r'~\AppData\Local\Temp\opencode\carp_map.json.gz')
 COVERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cover_map.json')
 
 AIR = 'minecraft:air'

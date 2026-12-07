@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Loaded-terrain-only boss placement. The squad is staged while the player is
- * far enough away, so no chunk is generated just to create a boss.
+ * Boss placement in terrain preloaded by the raid entry transaction.
+ * The full squad is validated before the covered transition reveals the field.
  */
 final class BossSpawnPlacement {
     private static final int CENTER_ATTEMPTS = 48;

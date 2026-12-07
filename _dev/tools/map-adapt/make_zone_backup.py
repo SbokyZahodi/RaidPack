@@ -3,8 +3,8 @@ import shutil
 import smooth_surface as s
 from pathlib import Path
 
-WORLD = Path(r'C:\Users\sboky\AppData\Roaming\PrismLauncher\instances\Project Y - TaCZ\minecraft\saves\STALCRAFT Zone')
-BACKUPS = Path(r'C:\Users\sboky\Documents\Project Y Backups')
+WORLD = Path.home()/'AppData/Roaming/PrismLauncher/instances/Project Y - TaCZ/minecraft/saves/STALCRAFT Zone'
+BACKUPS = Path.home()/'Documents/Project Y Backups'
 LABEL = 'STALCRAFT Zone-20260917-103000-before-full-zone-smooth'
 backup = BACKUPS/LABEL
 

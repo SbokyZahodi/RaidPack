@@ -41,7 +41,7 @@ final class JourneyMapFieldHud {
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException error) {
-            LOGGER.warn("Could not exclude Project Y screens from JourneyMap rendering", error);
+            LOGGER.warn("Could not exclude RaidPack screens from JourneyMap rendering", error);
         }
     }
 }

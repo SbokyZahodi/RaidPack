@@ -9,6 +9,7 @@ import com.example.examplemod.ai.corpse.NpcCorpseEntity;
 import com.example.examplemod.ai.trade.InformantEntity;
 import com.example.examplemod.anomalies.AnomalyManager;
 import com.example.examplemod.content.ArtefactContent;
+import com.example.examplemod.content.artefact.ArtefactItem;
 import com.example.examplemod.extraction.AgropromRaid;
 import com.example.examplemod.inventory.ProjectYPickupRelay;
 import com.example.examplemod.inventory.ProjectYBackpackInventory;
@@ -16,6 +17,7 @@ import com.example.examplemod.inventory.ProjectYWeaponLoadout;
 import com.example.examplemod.network.ProjectYNotifications;
 import com.example.examplemod.region.ZoneRegion;
 import com.example.examplemod.region.ZoneRegionStore;
+import com.example.examplemod.world.RaidSpawnSafety;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -47,12 +49,9 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * Server-authoritative first playable PDA quests.
- *
- * <p>A quest is accepted at the safe zone, its random target is selected
- * immediately, and its world objective is created when the player enters a
- * raid. Progress is earned in the field, but completion and rewards are
- * committed only after a successful extraction.</p>
+ * Server-authoritative cumulative contracts and optional one-raid assignments.
+ * Contracts are accepted and handed in at the base; assignments are generated
+ * after arrival, shown on the map and settled once on every raid outcome.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ProjectYQuestDirector {
@@ -70,6 +69,7 @@ public final class ProjectYQuestDirector {
     private static final String ACTIVE_KEY = "project_y_quest_active";
     private static final String TASK_STATES_KEY = "project_y_quest_states";
     private static final String TASKS_DISABLED_KEY = "project_y_quest_tasks_disabled";
+    private static final String ASSIGNMENT_KEY = RaidAssignmentLedger.FLAG;
     private static final String TARGET_KEY = "project_y_quest_target";
     private static final String TARGET_X_KEY = "project_y_quest_target_x";
     private static final String TARGET_Y_KEY = "project_y_quest_target_y";
@@ -91,13 +91,12 @@ public final class ProjectYQuestDirector {
     private static final String STATE_MONEY_KEY = "project_y_quest_offer_money";
     // Keep the original storage key so existing quest rewards remain readable.
     private static final String STATE_RATING_KEY = "project_y_quest_offer_rep";
+    private static final String STATE_CONTRACT_TIER_KEY = "project_y_contract_tier";
     private static final String STATE_ITEMS_KEY = "project_y_quest_offer_items";
     private static final String STATE_REWARD_ID_KEY = "reward_id";
     private static final String STATE_REWARD_COUNT_KEY = "reward_count";
-    // Deadline pressure: rolled with the board offer and copied into the
-    // accepted quest, then the raid counter burns on every successful
-    // extraction that did not finish the objective. Urgent quests die after
-    // their first raid.
+    // Legacy deadline keys remain readable; new assignments last one raid,
+    // while cumulative contracts never receive a deadline.
     private static final String URGENCY_KEY = "project_y_quest_urgency";
     private static final String RAIDS_LEFT_KEY = "project_y_quest_raids_left";
     /** Number of field points a single territory-check quest asks to verify. */
@@ -107,6 +106,10 @@ public final class ProjectYQuestDirector {
     private static final int TERRITORY_DISTRICT_ATTEMPTS = 32;
     /** Horizontal distance at which the mutant pack is materialized in live chunks. */
     private static final int PACK_MATERIALIZE_RADIUS = 64;
+    private static final String SPAWN_ATTEMPTS_KEY = "assignment_spawn_attempts";
+    private static final String NEXT_SPAWN_KEY = "assignment_next_spawn";
+    private static final String UNAVAILABLE_KEY = "assignment_unavailable";
+    private static final int MAX_SPAWN_ATTEMPTS = 5;
     private static final String TERRITORY_POINTS_KEY = "project_y_quest_points";
     private static final String TERRITORY_CHECKED_KEY = "checked";
     // Artifact-delivery keys: the client only ever sees the broad search-zone
@@ -135,10 +138,15 @@ public final class ProjectYQuestDirector {
 
     /** Accepts one board offer while the player is standing in the configured base. */
     public static TaskResult start(ServerPlayer player, String offerId) {
+        if (player == null || !player.isAlive()) return TaskResult.failure("Контракт сейчас недоступен.");
         if (tasksDisabled(player)) {
             return TaskResult.failure("Задания отключены командой сброса. Выполните /projecty pda task enable.");
         }
         migrateLegacySupplyRun(player);
+        if (hasActiveTask(player, offerId)) {
+            return submitContract(player, offerId);
+        }
+        ProjectYOfferBoard.tick(player);
         ProjectYOfferBoard.Offer offer = ProjectYOfferBoard.byId(player, offerId);
         if (offer == null) {
             return TaskResult.failure("Доска уже обновилась. Выберите другое поручение.");
@@ -159,30 +167,23 @@ public final class ProjectYQuestDirector {
         if (AgropromRaid.isActive(player)) {
             return TaskResult.failure("Примите задание до начала рейда.");
         }
-        if (ZoneRegionStore.get(level).find(AgropromRaid.RAID_BOUNDARY_ID).isEmpty()) {
-            return TaskResult.failure("Не найдена граница рейда. Выполните /projecty zones import.");
+        if (!ContractRules.isContract(offer.type())) {
+            return TaskResult.failure("Поручения выдаются при начале рейда.");
         }
-
-        CompoundTag data = new CompoundTag();
-        // The exact objective point is issued when the raid starts; before
-        // that the PDA only shows the accepted task without a map marker.
-        data.putString(TARGET_KEY, "будет выдана при выходе в рейд");
-        data.putInt(PROGRESS_KEY, 0);
-        data.putInt(REQUIRED_KEY, initialRequiredCount(offer.type()));
-        data.putInt(REMAINING_KEY, switch (offer.type()) {
-            case SQUAD_HUNT, MUTANT_HUNT -> 3;
-            case HUNTER_HUNT -> 1;
-            default -> 0;
-        });
-        data.putBoolean(FIELD_VISITED_KEY, false);
-        data.put(ENTITY_IDS_KEY, new ListTag());
-        data.putString(STATE_TYPE_KEY, offer.type().name());
-        data.putString(STATE_FACTION_KEY, ProjectYPdaCatalog.factionId(offer.factionIndex()));
-        data.putString(STATE_LOCATION_KEY, offer.location().id());
-        data.putInt(STATE_MONEY_KEY, offer.baseMoney());
-        data.putInt(STATE_RATING_KEY, offer.ratingReward());
-        data.put(STATE_ITEMS_KEY, writeRewardItems(offer.items()));
-        applyUrgency(offer.urgency(), data);
+        if (activeTaskIds(player).stream().map(id -> metaOf(player, id))
+                .anyMatch(meta -> meta != null && ContractRules.isContract(meta.type())
+                        && ContractRules.key(meta.type(), meta.objective())
+                        .equals(ContractRules.key(offer.type(), offer.objective())))) {
+            return TaskResult.failure("Такой контракт уже в работе.");
+        }
+        if (activeContractCount(player) >= OfferEconomy.MAX_OPEN_CONTRACTS) {
+            return TaskResult.failure("Достигнут предел контрактов: "
+                    + OfferEconomy.MAX_OPEN_CONTRACTS + ". Завершите один из действующих.");
+        }
+        if (activeTaskIds(player).size() >= 32) {
+            return TaskResult.failure("Сначала завершите один из действующих контрактов.");
+        }
+        CompoundTag data = acceptedContractState(offer);
         putTaskState(player, offer.id(), data);
         ProjectYOfferBoard.consume(player, offer.id());
 
@@ -190,171 +191,256 @@ public final class ProjectYQuestDirector {
         return TaskResult.success();
     }
 
-    /** Creates every accepted world objective immediately after a raid starts. */
-    public static void onRaidStarted(ServerPlayer player) {
+    /**
+     * Voluntarily refuses one accepted contract at the base. The player gives
+     * up the promised reputation and pays the client half of the current
+     * payout; the board offer itself is already gone and is not restored.
+     */
+    public static TaskResult refuse(ServerPlayer player, String taskId, int expectedCompensation) {
+        if (player == null || !player.isAlive()) {
+            return TaskResult.failure("Контракт сейчас недоступен.");
+        }
         if (tasksDisabled(player)) {
-            return;
+            return TaskResult.failure("Задания отключены командой сброса. Выполните /projecty pda task enable.");
         }
         migrateLegacySupplyRun(player);
+        ActiveMeta meta = metaOf(player, taskId);
+        if (meta == null || !hasActiveTask(player, taskId)) {
+            return TaskResult.failure("Контракт уже недоступен.");
+        }
+        if (!ContractRules.isContract(meta.type())) {
+            return TaskResult.failure("Отказаться можно только от принятого контракта.");
+        }
+        int required = meta.objective().required();
+        int progress = Math.max(0, Math.min(required,
+                taskState(player, taskId).getInt(PROGRESS_KEY)));
+        if (required > 0 && progress >= required) {
+            return TaskResult.failure("Контракт уже выполнен. Получите награду.");
+        }
+        if (!ProjectYOfferBoard.canRefresh(player)) {
+            return TaskResult.failure("Отказаться от контракта можно только в убежище до начала рейда.");
+        }
+        ContractCancellation.Terms terms = ContractCancellation.terms(
+                meta.baseMoney(), meta.ratingReward());
+        int compensation = terms.compensation();
+        if (compensation != expectedCompensation) {
+            return TaskResult.failure(
+                    "Сумма компенсации изменилась. Проверьте ПДА и нажмите ещё раз.");
+        }
+        if (compensation > 0
+                && com.example.examplemod.inventory.ProjectYCurrency.getRoubles(player) < compensation) {
+            return TaskResult.failure(
+                    "Недостаточно денег для компенсации: нужно " + compensation + " ₽.");
+        }
+        cleanupEntities(player, taskState(player, taskId));
+        removeTaskState(player, taskId);
+        com.example.examplemod.inventory.ProjectYCurrency.addRoubles(player, -compensation);
+        ProjectYFactionReputation.add(player, meta.factionIndex(), -terms.reputationPenalty());
+        ProjectYRating.applyWork(player, -terms.reputationPenalty(), meta.contractTier());
+        ProjectYRating.sync(player);
+        return TaskResult.success();
+    }
 
-        ServerLevel level = player.serverLevel();
-        for (String activeId : activeTaskIds(player)) {
-            ActiveMeta meta = metaOf(player, activeId);
-            if (meta == null || !meta.location().id().equals(AgropromRaid.location(player).id())) {
-                continue;
-            }
+    /** Exact accepted terms; kept separate so persistence can be checked without a live player. */
+    static CompoundTag acceptedContractState(ProjectYOfferBoard.Offer offer) {
+        CompoundTag data = new CompoundTag();
+        // Cumulative contracts track ordinary encounters/items and have no spawned target.
+        data.putString(TARGET_KEY, "");
+        data.putInt(PROGRESS_KEY, 0);
+        data.putInt(REQUIRED_KEY, offer.objective().required());
+        offer.objective().write(data);
+        data.putInt(REMAINING_KEY, 0);
+        data.putBoolean(FIELD_VISITED_KEY, false);
+        data.put(ENTITY_IDS_KEY, new ListTag());
+        data.putString(STATE_TYPE_KEY, offer.type().name());
+        data.putString(STATE_FACTION_KEY, ProjectYPdaCatalog.factionId(offer.factionIndex()));
+        data.putString(STATE_LOCATION_KEY, offer.location().id());
+        data.putInt(STATE_MONEY_KEY, offer.baseMoney());
+        data.putInt(STATE_RATING_KEY, offer.ratingReward());
+        data.putInt(STATE_CONTRACT_TIER_KEY, offer.tier());
+        data.put(STATE_ITEMS_KEY, writeRewardItems(offer.items()));
+        return data;
+    }
 
-            CompoundTag data = taskState(player, activeId);
-            // A task may survive a successful extraction unfinished. Remove
-            // the previous raid's world objective before creating its next
-            // instance, while keeping the accepted task and its map target.
-            cleanupEntities(player, data);
-            data.put(ENTITY_IDS_KEY, new ListTag());
-            data.putBoolean(FIELD_VISITED_KEY, true);
-            if (meta.type() == ProjectYPdaCatalog.Type.TERRITORY_CHECK) {
-                data.putInt(PROGRESS_KEY, 0);
-            }
-            switch (meta.type()) {
-                case TERRITORY_CHECK -> {
-                    List<BlockPos> targets = randomTerritoryPoints(level);
-                    if (targets.isEmpty()) {
-                        failToStart(player, activeId, "Не удалось выбрать район проверки.");
-                        continue;
-                    }
-                    data.putInt(REQUIRED_KEY, targets.size());
-                    ListTag points = new ListTag();
-                    for (BlockPos target : targets) {
-                        CompoundTag entry = new CompoundTag();
-                        entry.putInt("x", target.getX());
-                        entry.putInt("y", target.getY());
-                        entry.putInt("z", target.getZ());
-                        entry.putBoolean(TERRITORY_CHECKED_KEY, false);
-                        points.add(entry);
-                    }
-                    data.put(TERRITORY_POINTS_KEY, points);
-                    // The primary target mirrors the first point so the legacy
-                    // target fields and command output keep showing something.
-                    saveTargetPosition(data, targets.get(0));
-                    data.putString(TARGET_KEY, TERRITORY_POINT_COUNT + " точки проверки: "
-                            + targets.stream().map(ProjectYQuestDirector::formatTarget)
-                            .collect(java.util.stream.Collectors.joining("; ")));
-                }
-                case SQUAD_HUNT -> {
-                    BlockPos target = randomPositionInRaid(level);
-                    if (target == null) {
-                        failToStart(player, activeId, "Не удалось выбрать зону охоты.");
-                        continue;
-                    }
-                    saveTargetPosition(data, target);
-                    RaidSquadDirector.SpawnResult result =
-                            RaidSquadDirector.spawnQuestSquad(player, activeId, target);
-                    if (!result.ok()) {
-                        failToStart(player, activeId, result.message());
-                        continue;
-                    }
-                    data.putInt(REQUIRED_KEY, result.memberIds().size());
-                    data.putInt(REMAINING_KEY, result.memberIds().size());
-                    data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
-                    data.putString(TARGET_KEY, result.targetId());
-                }
-                case MUTANT_HUNT -> {
-                    BlockPos target = randomPositionInRaid(level);
-                    if (target == null) {
-                        failToStart(player, activeId, "Не удалось выбрать зону охоты на фауну.");
-                        continue;
-                    }
-                    // Only the marker is issued at raid start; the pack is
-                    // materialized by trySpawnQuestMutantPack when the player
-                    // walks close enough for the chunk to be live.
-                    saveTargetPosition(data, target);
-                }
-                case HUNTER_HUNT -> {
-                    BlockPos target = randomPositionInRaid(level);
-                    if (target == null) {
-                        failToStart(player, activeId, "Не удалось выбрать зону охоты на хищника.");
-                        continue;
-                    }
-                    // Same deferred materialization as the mutant pack: the
-                    // elite is created next to the marker once the player is
-                    // close enough for its chunk to tick.
-                    saveTargetPosition(data, target);
-                }
-                case STASH_RAID -> {
-                    BlockPos spawn = randomPositionInRaid(level);
-                    if (spawn == null) {
-                        failToStart(player, activeId, "Не удалось выбрать точку тайника.");
-                        continue;
-                    }
-                    LootBackpackEntity backpack = spawnQuestStash(level, player, activeId, spawn);
-                    if (backpack == null) {
-                        failToStart(player, activeId, "Не удалось создать тайник с заданием.");
-                        continue;
-                    }
-                    saveTargetPosition(data, spawn);
-                    data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(backpack.getUUID())));
-                }
-                case INFORMANT_EXTRACTION -> {
-                    BlockPos spawn = randomPositionInRaid(level);
-                    if (spawn == null) {
-                        failToStart(player, activeId, "Не удалось выбрать точку информатора.");
-                        continue;
-                    }
-                    InformantEntity informant = spawnInformant(level, player, activeId, spawn);
-                    if (informant == null) {
-                        failToStart(player, activeId, "Не удалось создать информатора.");
-                        continue;
-                    }
-                    saveTargetPosition(data, spawn);
-                    data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(informant.getUUID())));
-                }
-                case POTERYASHKA -> {
-                    BlockPos spawn = randomPositionInRaid(level);
-                    if (spawn == null) {
-                        failToStart(player, activeId, "Не удалось выбрать точку тела.");
-                        continue;
-                    }
-                    NpcCorpseEntity corpse = spawnQuestCorpse(level, activeId, spawn);
-                    if (corpse == null) {
-                        failToStart(player, activeId, "Не удалось создать тело с контейнером.");
-                        continue;
-                    }
-                    saveTargetPosition(data, spawn);
-                    data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(corpse.getUUID())));
-                }
-                case ARTIFACT_DELIVERY -> {
-                    BlockPos spawn = randomPositionInRaid(level);
-                    if (spawn == null) {
-                        failToStart(player, activeId, "Не удалось выбрать зону поиска.");
-                        continue;
-                    }
-                    ItemEntity artefact = spawnQuestArtefact(level, player, activeId, spawn);
-                    if (artefact == null) {
-                        failToStart(player, activeId, "Не удалось создать артефакт.");
-                        continue;
-                    }
-                    saveArtefactPosition(data, spawn);
-                    // The map marker shows only the broad tip zone, offset away
-                    // from the artefact so the exact column stays hidden.
-                    saveTargetPosition(data, randomSearchCenter(level, spawn));
-                    data.putString(TARGET_KEY, "Зона поиска: наводка, артефакт где-то внутри");
-                    data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(artefact.getUUID())));
-                }
-            }
-            putTaskState(player, activeId, data);
+    /** Random work is generated only after arrival, then placed within this destination. */
+    public static void onRaidStarted(ServerPlayer player) {
+        if (tasksDisabled(player)) return;
+        migrateLegacySupplyRun(player);
+        prepareRaidAssignments(player);
+        Set<ProjectYPdaCatalog.Type> attempted = new java.util.HashSet<>();
+        for (String id : activeTaskIds(player)) {
+            ActiveMeta meta = metaOf(player, id);
+            if (meta == null || !taskState(player, id).getBoolean(ASSIGNMENT_KEY)
+                    || ContractRules.isContract(meta.type())
+                    || !meta.location().id().equals(AgropromRaid.location(player).id())) continue;
+            attempted.add(meta.type());
+            createAssignmentObjective(player, id, meta);
+        }
+        // A failed placement does not cost rating. Try another distinct type before giving up a slot.
+        QuestLocation location = QuestLocation.fromId(AgropromRaid.location(player).id());
+        for (var task : RaidAssignmentRules.roll(new java.util.Random(player.getRandom().nextLong()))) {
+            if (currentRaidTaskCount(player) >= RaidAssignmentRules.COUNT) break;
+            if (!attempted.add(task.type())) continue;
+            String id = addRaidAssignment(player, task, location);
+            createAssignmentObjective(player, id, metaOf(player, id));
         }
         ProjectYRating.sync(player);
     }
 
+    private static void createAssignmentObjective(ServerPlayer player, String activeId, ActiveMeta meta) {
+        ServerLevel level = player.serverLevel();
+        CompoundTag data = taskState(player, activeId);
+        // Legacy accepted field work may still reference an older objective.
+        cleanupEntities(player, data);
+        data.put(ENTITY_IDS_KEY, new ListTag());
+        data.putBoolean(FIELD_VISITED_KEY, true);
+        data.putInt(PROGRESS_KEY, 0);
+        data.putInt(REQUIRED_KEY, initialRequiredCount(meta.type()));
+        data.putInt(REMAINING_KEY, switch (meta.type()) {
+            case SQUAD_HUNT, MUTANT_HUNT -> 3;
+            case HUNTER_HUNT -> 1;
+            default -> 0;
+        });
+        switch (meta.type()) {
+            case TERRITORY_CHECK -> {
+                List<BlockPos> targets = randomTerritoryPoints(player);
+                if (targets.isEmpty()) {
+                    failToStart(player, activeId, "Не удалось выбрать район проверки.");
+                    return;
+                }
+                data.putInt(REQUIRED_KEY, targets.size());
+                ListTag points = new ListTag();
+                for (BlockPos target : targets) {
+                    CompoundTag entry = new CompoundTag();
+                    entry.putInt("x", target.getX());
+                    entry.putInt("y", target.getY());
+                    entry.putInt("z", target.getZ());
+                    entry.putBoolean(TERRITORY_CHECKED_KEY, false);
+                    points.add(entry);
+                }
+                data.put(TERRITORY_POINTS_KEY, points);
+                // The primary target mirrors the first point so the legacy
+                // target fields and command output keep showing something.
+                saveTargetPosition(data, targets.get(0));
+                data.putString(TARGET_KEY, TERRITORY_POINT_COUNT + " точки проверки: "
+                        + targets.stream().map(ProjectYQuestDirector::formatTarget)
+                        .collect(java.util.stream.Collectors.joining("; ")));
+            }
+            case SQUAD_HUNT -> {
+                BlockPos target = randomPositionInRaid(player);
+                if (target == null) {
+                    failToStart(player, activeId, "Не удалось выбрать зону охоты.");
+                    return;
+                }
+                saveTargetPosition(data, target);
+                RaidSquadDirector.SpawnResult result =
+                        RaidSquadDirector.spawnQuestSquad(player, activeId, target);
+                if (!result.ok()) {
+                    failToStart(player, activeId, result.message());
+                    return;
+                }
+                data.putInt(REQUIRED_KEY, result.memberIds().size());
+                data.putInt(REMAINING_KEY, result.memberIds().size());
+                data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
+                data.putString(TARGET_KEY, result.targetId());
+            }
+            case MUTANT_HUNT -> {
+                BlockPos target = randomPositionInRaid(player);
+                if (target == null) {
+                    failToStart(player, activeId, "Не удалось выбрать зону охоты на фауну.");
+                    return;
+                }
+                // Only the marker is issued at raid start; the pack is
+                // materialized by trySpawnQuestMutantPack when the player
+                // walks close enough for the chunk to be live.
+                saveTargetPosition(data, target);
+            }
+            case HUNTER_HUNT -> {
+                BlockPos target = randomPositionInRaid(player);
+                if (target == null) {
+                    failToStart(player, activeId, "Не удалось выбрать зону охоты на хищника.");
+                    return;
+                }
+                // Same deferred materialization as the mutant pack: the
+                // elite is created next to the marker once the player is
+                // close enough for its chunk to tick.
+                saveTargetPosition(data, target);
+            }
+            case STASH_RAID -> {
+                BlockPos spawn = randomPositionInRaid(player);
+                if (spawn == null) {
+                    failToStart(player, activeId, "Не удалось выбрать точку тайника.");
+                    return;
+                }
+                LootBackpackEntity backpack = spawnQuestStash(level, player, activeId, spawn);
+                if (backpack == null) {
+                    failToStart(player, activeId, "Не удалось создать тайник с заданием.");
+                    return;
+                }
+                saveTargetPosition(data, spawn);
+                data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(backpack.getUUID())));
+            }
+            case INFORMANT_EXTRACTION -> {
+                BlockPos spawn = randomPositionInRaid(player);
+                if (spawn == null) {
+                    failToStart(player, activeId, "Не удалось выбрать точку информатора.");
+                    return;
+                }
+                InformantEntity informant = spawnInformant(level, player, activeId, spawn);
+                if (informant == null) {
+                    failToStart(player, activeId, "Не удалось создать информатора.");
+                    return;
+                }
+                saveTargetPosition(data, spawn);
+                data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(informant.getUUID())));
+            }
+            case POTERYASHKA -> {
+                BlockPos spawn = randomPositionInRaid(player);
+                if (spawn == null) {
+                    failToStart(player, activeId, "Не удалось выбрать точку тела.");
+                    return;
+                }
+                NpcCorpseEntity corpse = spawnQuestCorpse(level, activeId, spawn);
+                if (corpse == null) {
+                    failToStart(player, activeId, "Не удалось создать тело с контейнером.");
+                    return;
+                }
+                saveTargetPosition(data, spawn);
+                data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(corpse.getUUID())));
+            }
+            case ARTIFACT_DELIVERY -> {
+                BlockPos spawn = randomPositionInRaid(player);
+                if (spawn == null) {
+                    failToStart(player, activeId, "Не удалось выбрать зону поиска.");
+                    return;
+                }
+                ItemEntity artefact = spawnQuestArtefact(level, player, activeId, spawn);
+                if (artefact == null) {
+                    failToStart(player, activeId, "Не удалось создать артефакт.");
+                    return;
+                }
+                saveArtefactPosition(data, spawn);
+                // The map marker shows only the broad tip zone, offset away
+                // from the artefact so the exact column stays hidden.
+                saveTargetPosition(data, randomSearchCenter(level, spawn));
+                data.putString(TARGET_KEY, "Зона поиска: наводка, артефакт где-то внутри");
+                data.put(ENTITY_IDS_KEY, writeEntityIds(List.of(artefact.getUUID())));
+            }
+        }
+        putTaskState(player, activeId, data);
+    }
+
     public static TaskResult abandon(ServerPlayer player) {
         migrateLegacySupplyRun(player);
-        List<String> taskIds = activeTaskIds(player);
+        List<String> taskIds = activeTaskIds(player).stream()
+                .filter(id -> !taskState(player, id).getBoolean(ASSIGNMENT_KEY)).toList();
         if (taskIds.isEmpty()) {
             return TaskResult.failure("Активных заданий нет.");
         }
         for (String taskId : taskIds) {
             cleanupEntities(player, taskState(player, taskId));
         }
-        clearAllTaskStates(player);
+        for (String taskId : taskIds) removeTaskState(player, taskId);
         ProjectYNotifications.notify(player, "Поручения сняты.");
         ProjectYRating.sync(player);
         return TaskResult.success();
@@ -396,58 +482,252 @@ public final class ProjectYQuestDirector {
         if (player == null || tasksDisabled(player)) {
             return List.of();
         }
-        migrateLegacySupplyRun(player);
-
-        List<String> completed = new ArrayList<>();
-        for (String taskId : activeTaskIds(player)) {
-            ActiveMeta meta = metaOf(player, taskId);
-            if (meta == null || !meta.location().id().equals(AgropromRaid.location(player).id())) {
-                continue;
-            }
-
-            CompoundTag data = taskState(player, taskId);
-            cleanupEntities(player, data);
-            if (isReadyForCompletion(player, meta.type(), taskId, data)) {
-                completed.add(taskId);
-            } else if (keepAliveAfterExtraction(player, taskId, data)) {
-                putTaskState(player, taskId, data);
-            }
-        }
-
-        List<RaidSummary.Task> results = new ArrayList<>();
-        for (String taskId : completed) {
-            RaidSummary.Task result = finish(player, taskId);
-            if (result != null) {
-                results.add(result);
-            }
-        }
+        settleContractElites(player);
+        List<RaidSummary.Task> results = settleAssignments(player, true);
         ProjectYRating.sync(player);
         return List.copyOf(results);
     }
 
-    /** Failed raids reset all active quests and remove their world objectives. */
-    public static void onRaidFailed(ServerPlayer player) {
-        onRaidFailed(player, true);
+    /** Failed raids settle assignments and clear their cargo; cumulative contracts survive. */
+    public static List<RaidSummary.Task> onRaidFailed(ServerPlayer player) {
+        return onRaidFailed(player, true);
     }
 
-    public static void onRaidFailed(ServerPlayer player, boolean notify) {
+    public static List<RaidSummary.Task> onRaidFailed(ServerPlayer player, boolean notify) {
         migrateLegacySupplyRun(player);
-        List<String> taskIds = activeTaskIds(player).stream().filter(taskId -> {
-            ActiveMeta meta = metaOf(player, taskId);
-            return meta != null && meta.location().id().equals(AgropromRaid.location(player).id());
-        }).toList();
-        if (taskIds.isEmpty()) return;
-        // The tasks are gone, so their items must not stay in the gear: a lost
-        // raid leaves neither its loot nor its quest cargo behind.
+        List<RaidSummary.Task> completed = settleAssignments(player, false);
+        settleContractElites(player);
         removeQuestItems(player);
-        for (String taskId : taskIds) {
-            cleanupEntities(player, taskState(player, taskId));
-            removeTaskState(player, taskId);
-        }
         cleanupEntities(player, player.getPersistentData());
         clearLegacyActive(player.getPersistentData());
-        if (notify) {
-            ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.WARNING, "Рейд сорван. Поручения провалены.");
+        ProjectYRating.sync(player);
+        return completed;
+    }
+
+    /** Creates up to four distinct, destination-bound objectives; old accepted field work is kept once. */
+    private static void prepareRaidAssignments(ServerPlayer player) {
+        QuestLocation location = QuestLocation.fromId(AgropromRaid.location(player).id());
+        int issued = 0;
+        Set<ProjectYPdaCatalog.Type> types = new java.util.HashSet<>();
+        List<String> selected = RaidAssignmentLedger.selectLegacy(taskStates(player), location);
+        for (String id : activeTaskIds(player)) {
+            ActiveMeta meta = metaOf(player, id);
+            if (meta == null || ContractRules.isContract(meta.type()) || meta.location() != location) continue;
+            CompoundTag data = taskState(player, id);
+            if (!selected.contains(id)) {
+                cleanupEntities(player, data);
+                data.remove(ASSIGNMENT_KEY);
+                data.remove(TARGET_X_KEY);
+                data.remove(TARGET_Y_KEY);
+                data.remove(TARGET_Z_KEY);
+                putTaskState(player, id, data);
+                continue;
+            }
+            configureAssignment(data, meta.type(), meta.factionIndex(), location);
+            putTaskState(player, id, data);
+            types.add(meta.type());
+            issued++;
+        }
+        List<ProjectYPdaCatalog.Task> pool = RaidAssignmentRules.roll(new java.util.Random(player.getRandom().nextLong()));
+        for (ProjectYPdaCatalog.Task task : pool) {
+            if (issued >= RaidAssignmentRules.COUNT) break;
+            if (!types.add(task.type())) continue;
+            addRaidAssignment(player, task, location);
+            issued++;
+        }
+        spawnContractElites(player);
+    }
+
+    /**
+     * While an elite-hunt contract is open, every Svalka raid guarantees its
+     * apex predator: the beast spawns once near a random in-boundary column
+     * and roams like a natural mutant. The kill itself counts through the
+     * ordinary mutant kill path, so a natural chimera fulfils the order too.
+     */
+    private static void spawnContractElites(ServerPlayer player) {
+        if (!com.example.examplemod.world.RaidLocations.SVALKA.equals(AgropromRaid.location(player))) return;
+        for (String id : activeTaskIds(player)) {
+            ActiveMeta meta = metaOf(player, id);
+            if (meta == null || meta.type() != ProjectYPdaCatalog.Type.CONTRACT_ELITE_HUNT
+                    || meta.contractTier() < 2) continue;
+            CompoundTag data = taskState(player, id);
+            if (data.getInt(PROGRESS_KEY) >= meta.objective().required()) continue;
+            if (!readEntityIds(data).isEmpty()) continue;
+            for (int attempt = 0; attempt < 8; attempt++) {
+                BlockPos anchor = randomPositionInRaid(player);
+                if (anchor == null) break;
+                RaidSquadDirector.SpawnResult result = RaidMutantDirector.spawnContractElite(
+                        player, id, meta.objective().targetId(), anchor);
+                if (result.ok()) {
+                    saveTargetPosition(data, anchor);
+                    data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
+                    break;
+                }
+            }
+            putTaskState(player, id, data);
+        }
+        ProjectYRating.sync(player);
+    }
+
+    /** Contract-spawned elites do not outlive their raid; the next raid spawns a fresh beast. */
+    private static void settleContractElites(ServerPlayer player) {
+        for (String id : activeTaskIds(player)) {
+            ActiveMeta meta = metaOf(player, id);
+            if (meta == null || meta.type() != ProjectYPdaCatalog.Type.CONTRACT_ELITE_HUNT) continue;
+            CompoundTag data = taskState(player, id);
+            if (readEntityIds(data).isEmpty()) continue;
+            cleanupEntities(player, data);
+            data.put(ENTITY_IDS_KEY, new ListTag());
+            putTaskState(player, id, data);
+        }
+    }
+
+    private static String addRaidAssignment(ServerPlayer player, ProjectYPdaCatalog.Task task, QuestLocation location) {
+        CompoundTag data = new CompoundTag();
+        configureAssignment(data, task.type(), task.factionIndex(), location);
+        data.putInt(REQUIRED_KEY, initialRequiredCount(task.type()));
+        data.putInt(REMAINING_KEY, switch (task.type()) {
+            case SQUAD_HUNT, MUTANT_HUNT -> 3;
+            case HUNTER_HUNT -> 1;
+            default -> 0;
+        });
+        String id = "ra_" + UUID.randomUUID().toString().replace("-", "");
+        putTaskState(player, id, data);
+        return id;
+    }
+
+    private static void configureAssignment(CompoundTag data, ProjectYPdaCatalog.Type type,
+                                            int faction, QuestLocation location) {
+        data.putBoolean(ASSIGNMENT_KEY, true);
+        data.putString(STATE_TYPE_KEY, type.name());
+        data.putString(STATE_FACTION_KEY, ProjectYPdaCatalog.factionId(faction));
+        data.putString(STATE_LOCATION_KEY, location.id());
+        int tier = com.example.examplemod.world.RaidTier.ratingTier(location.id());
+        data.putInt(STATE_MONEY_KEY, RaidAssignmentRules.money(type, tier));
+        data.putInt(STATE_RATING_KEY, RaidAssignmentRules.RATING_PER_TASK);
+        data.put(STATE_ITEMS_KEY, new ListTag());
+        data.putString(URGENCY_KEY, "URGENT");
+        data.putInt(RAIDS_LEFT_KEY, 1);
+        data.remove(SPAWN_ATTEMPTS_KEY);
+        data.remove(NEXT_SPAWN_KEY);
+        data.remove(UNAVAILABLE_KEY);
+    }
+
+    /** Removing the settled states makes death/respawn/recovery settlement idempotent. */
+    private static List<RaidSummary.Task> settleAssignments(ServerPlayer player, boolean extracted) {
+        int tier = com.example.examplemod.world.RaidTier.ratingTier(AgropromRaid.location(player).id());
+        var settlement = RaidAssignmentLedger.claim(taskStates(player), extracted,
+                entry -> isReadyForCompletion(player, entry.type(), entry.id(), entry.data()));
+        List<RaidSummary.Task> results = new ArrayList<>();
+        for (var entry : settlement.entries()) {
+            String id = entry.id();
+            CompoundTag data = entry.data();
+            ActiveMeta meta = metaFromState(data, id);
+            boolean ready = meta != null && isReadyForCompletion(player, entry.type(), id, data)
+                    && (extracted || !RaidAssignmentRules.delivery(entry.type()));
+            if (ready) {
+                int money = extracted ? OfferEconomy.moneyFor(RaidAssignmentRules.money(meta.type(), tier)) : 0;
+                if (extracted) {
+                    int before = com.example.examplemod.inventory.ProjectYCurrency.getRoubles(player);
+                    com.example.examplemod.inventory.ProjectYCurrency.addRoubles(player, money);
+                    money = com.example.examplemod.inventory.ProjectYCurrency.getRoubles(player) - before;
+                    consumeAssignmentCargo(player, meta.type(), id);
+                }
+                results.add(new RaidSummary.Task(ProjectYPdaCatalog.titleKey(meta.type()),
+                        ProjectYPdaCatalog.factionId(meta.factionIndex()), 0, 0, money, List.of()));
+            }
+            cleanupEntities(player, data);
+            removeTaskState(player, id);
+        }
+        ProjectYRating.applyWork(player, settlement.rating(), tier);
+        return List.copyOf(results);
+    }
+
+    private static void consumeAssignmentCargo(ServerPlayer player, ProjectYPdaCatalog.Type type, String id) {
+        switch (type) {
+            case STASH_RAID -> consumeQuestItem(player, id);
+            case INFORMANT_EXTRACTION -> consumeQuestPda(player, id);
+            case POTERYASHKA -> consumeQuestContainer(player, id);
+            case ARTIFACT_DELIVERY -> consumeQuestArtefact(player, id);
+            default -> { }
+        }
+    }
+
+    /**
+     * The same base-only action serves two explicit steps: while the objective
+     * is short, it hands in the carried items; once the objective reads as
+     * complete, it claims the reward. Handing in the last item only completes
+     * the objective, so the card keeps the payout until the player presses
+     * "Получить награду".
+     */
+    private static TaskResult submitContract(ServerPlayer player, String id) {
+        ActiveMeta meta = metaOf(player, id);
+        if (meta == null || !ContractRules.isContract(meta.type()) || !ProjectYOfferBoard.canRefresh(player)) {
+            return TaskResult.failure("Сдача контрактов доступна только в убежище до начала рейда.");
+        }
+        CompoundTag data = taskState(player, id);
+        int required = meta.objective().required();
+        int progress = Math.max(0, Math.min(required, data.getInt(PROGRESS_KEY)));
+        if (progress < required) {
+            Set<String> handInItems = ContractRules.handInItemIds(meta.type(), meta.objective());
+            if (handInItems.isEmpty()) {
+                return TaskResult.failure("Контракт ещё не выполнен.");
+            }
+            int handed = ContractInventory.take(player, handInItems, required - progress, meta.contractTier());
+            if (handed == 0 && meta.contractTier() >= 2) {
+                return TaskResult.failure(Component.translatable("pda.examplemod.contract.svalka.no_cargo").getString());
+            }
+            if (handed == 0) return TaskResult.failure("В рюкзаке нет предметов для этого контракта.");
+            data.putInt(PROGRESS_KEY, progress + handed);
+            putTaskState(player, id, data);
+            ProjectYRating.sync(player);
+            return TaskResult.success();
+        }
+        var result = ProjectYPdaTasks.complete(player, id, false);
+        if (!result.ok()) return TaskResult.failure(result.message());
+        removeTaskState(player, id);
+        ProjectYRating.sync(player);
+        return TaskResult.success();
+    }
+
+    /** Called only for a uniquely claimed, hostile, player-attributed NPC kill in an active raid. */
+    public static void onContractKill(ServerPlayer player, String faction, BlockPos victimPosition) {
+        if (tasksDisabled(player)) return;
+        boolean svalka = AgropromRaid.location(player).equals(com.example.examplemod.world.RaidLocations.SVALKA)
+                && ContractLoot.insideSvalka(player.serverLevel(), victimPosition);
+        for (String id : activeTaskIds(player)) {
+            ActiveMeta meta = metaOf(player, id);
+            if (meta == null || ContractRules.category(meta.type()) != ProjectYPdaCatalog.Type.CONTRACT_NPC
+                    || !meta.objective().targetId().equals(faction)
+                    || meta.contractTier() >= 2 && !svalka) continue;
+            CompoundTag data = taskState(player, id);
+            int required = meta.objective().required();
+            data.putInt(PROGRESS_KEY, Math.min(required, Math.min(required, Math.max(0, data.getInt(PROGRESS_KEY))) + 1));
+            putTaskState(player, id, data);
+        }
+        ProjectYRating.sync(player);
+    }
+
+    /**
+     * Player-attributed mutant kill in an active raid: the Svalka kill orders
+     * (mutant sweeps and the guaranteed elite hunt). Natural and quest-spawned
+     * beasts count alike; the raid-rating claim guard keeps one kill to one
+     * progress step.
+     */
+    public static void onContractMutantKill(ServerPlayer player, String mutantKind, BlockPos victimPosition) {
+        if (tasksDisabled(player) || mutantKind == null || mutantKind.isBlank()) return;
+        boolean svalka = AgropromRaid.location(player).equals(com.example.examplemod.world.RaidLocations.SVALKA)
+                && ContractLoot.insideSvalka(player.serverLevel(), victimPosition);
+        for (String id : activeTaskIds(player)) {
+            ActiveMeta meta = metaOf(player, id);
+            if (meta == null || meta.contractTier() < 2 || !svalka) continue;
+            if (meta.type() != ProjectYPdaCatalog.Type.CONTRACT_MUTANT_KILL
+                    && meta.type() != ProjectYPdaCatalog.Type.CONTRACT_ELITE_HUNT) continue;
+            if (!meta.objective().targetId().equals(mutantKind)) continue;
+            CompoundTag data = taskState(player, id);
+            int required = meta.objective().required();
+            data.putInt(PROGRESS_KEY, Math.min(required, Math.max(0, data.getInt(PROGRESS_KEY)) + 1));
+            putTaskState(player, id, data);
         }
         ProjectYRating.sync(player);
     }
@@ -473,8 +753,12 @@ public final class ProjectYQuestDirector {
         }
     }
 
-    /** True for a stack that belongs to a quest, whatever the task type is. */
-    private static boolean isQuestBound(ItemStack stack) {
+    /**
+     * True for a stack that belongs to a quest, whatever the task type is.
+     * Shared with the client hover card so bound cargo, containers, the
+     * informant PDA and quest artefacts read as quest items where they lie.
+     */
+    public static boolean isQuestBound(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
         }
@@ -634,8 +918,23 @@ public final class ProjectYQuestDirector {
     public static int currentRaidTaskCount(ServerPlayer player) {
         return (int) activeTaskIds(player).stream().filter(taskId -> {
             ActiveMeta meta = metaOf(player, taskId);
-            return meta != null && meta.location().id().equals(AgropromRaid.location(player).id());
+            return meta != null && taskState(player, taskId).getBoolean(ASSIGNMENT_KEY);
         }).count();
+    }
+
+    /**
+     * Accepted contracts held at once, including completed ones waiting for
+     * their reward. The offer board subtracts this from its shared capacity,
+     * so accepted work never raises the total above the limit.
+     */
+    public static int activeContractCount(net.minecraft.world.entity.player.Player player) {
+        int count = 0;
+        for (Snapshot snapshot : snapshots(player)) {
+            if (ContractRules.isContract(ProjectYPdaCatalog.typeOf(snapshot.type()))) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public static Snapshot snapshot(net.minecraft.world.entity.player.Player player) {
@@ -655,24 +954,30 @@ public final class ProjectYQuestDirector {
                 continue;
             }
             CompoundTag data = taskState(player, taskId);
+            if (!ContractRules.isContract(meta.type()) && !data.getBoolean(ASSIGNMENT_KEY)) continue;
             BlockPos target = targetPosition(data);
             result.add(new Snapshot(taskId,
                     Math.max(0, data.getInt(PROGRESS_KEY)),
                     Math.max(0, data.getInt(REQUIRED_KEY)),
-                    data.getString(TARGET_KEY),
+                    ContractRules.isContract(meta.type())
+                            ? (ContractRules.category(meta.type()) == ProjectYPdaCatalog.Type.CONTRACT_NPC
+                                    ? "Уничтожено противников" : "Сдано предметов")
+                            : data.getString(TARGET_KEY),
                     target == null ? 0 : target.getX(),
                     target == null ? 0 : target.getY(),
                     target == null ? 0 : target.getZ(),
                     target == null ? 0 : targetRadius(meta.type()),
                     snapshotPoints(data, meta.type()),
-                    meta.type().name(), meta.factionIndex(), meta.location().level(),
+                    meta.type().name(), meta.factionIndex(), ContractRules.isContract(meta.type()) ? meta.contractTier()
+                            : com.example.examplemod.world.RaidTier.ratingTier(meta.location().id()),
                     meta.baseMoney(), meta.ratingReward(),
                     meta.items(),
-                    urgencyOf(data).name(),
+                    ContractRules.isContract(meta.type()) ? ""
+                            : data.getBoolean(ASSIGNMENT_KEY) ? "RAID" : urgencyOf(data).name(),
                     // Legacy states predate the deadline: they are granted a
                     // fresh regular deadline on their first carry-over raid.
-                    Math.max(data.getInt(RAIDS_LEFT_KEY),
-                            urgencyOf(data).deadlineRaids())));
+                    ContractRules.isContract(meta.type()) ? 0 : data.getInt(RAIDS_LEFT_KEY),
+                    meta.objective().targetId()));
         }
         return List.copyOf(result);
     }
@@ -695,7 +1000,9 @@ public final class ProjectYQuestDirector {
         boolean changed = boardChanged;
         for (String taskId : activeTaskIds(player)) {
             ActiveMeta meta = metaOf(player, taskId);
-            if (meta != null && meta.location().id().equals(AgropromRaid.location(player).id())
+            if (meta != null && taskState(player, taskId).getBoolean(ASSIGNMENT_KEY)
+                    && !ContractRules.isContract(meta.type())
+                    && meta.location().id().equals(AgropromRaid.location(player).id())
                     && tickTask(player, taskId, meta.type())) {
                 changed = true;
             }
@@ -754,8 +1061,7 @@ public final class ProjectYQuestDirector {
                         && player.serverLevel().getGameTime() % 100L == 0L) {
                     // The point may sit on a roof or a mound: without this hint
                     // walking through the marker silently does nothing.
-                    ProjectYNotifications.notify(player,
-                            "Вы у точки, но не на её высоте.");
+                    player.displayClientMessage(Component.translatable("pda.examplemod.assignments.wrong_height"), true);
                 }
             }
             case SQUAD_HUNT -> {
@@ -788,7 +1094,6 @@ public final class ProjectYQuestDirector {
                 if (!cargo.isEmpty()) {
                     if (data.getInt(PROGRESS_KEY) != 1) {
                         data.putInt(PROGRESS_KEY, 1);
-                        ProjectYNotifications.event(player, com.example.examplemod.network.ShowNotificationPacket.Kind.STASH, "Схрон вскрыт. Груз у вас.", cargo);
                         changed = true;
                     }
                     // The opened stash stays in the world until the raid ends:
@@ -809,12 +1114,6 @@ public final class ProjectYQuestDirector {
                 if (!containerStack.isEmpty()) {
                     if (data.getInt(PROGRESS_KEY) != 1) {
                         data.putInt(PROGRESS_KEY, 1);
-                        // Report the pickup as a received-item card: the title
-                        // is the container's own name, the second line explains
-                        // that it is the container the task was about.
-                        ProjectYNotifications.itemReceived(player, containerStack.copy(),
-                                Component.translatable(
-                                        "pda.examplemod.notification.quest_container_found"));
                         changed = true;
                     }
                     // The container is safe in the inventory, but the body
@@ -838,12 +1137,6 @@ public final class ProjectYQuestDirector {
                 if (!artefactStack.isEmpty()) {
                     if (data.getInt(PROGRESS_KEY) != 1) {
                         data.putInt(PROGRESS_KEY, 1);
-                        // Report the pickup as a received-item card: the title
-                        // is the artefact's own name, the second line explains
-                        // that it is the artefact the task was about.
-                        ProjectYNotifications.itemReceived(player, artefactStack.copy(),
-                                Component.translatable(
-                                        "pda.examplemod.notification.quest_artefact_found"));
                         changed = true;
                     }
                     // Artefact is safe in the inventory: its ItemEntity copy
@@ -856,6 +1149,17 @@ public final class ProjectYQuestDirector {
                     }
                 }
             }
+        }
+        if (data.getBoolean(UNAVAILABLE_KEY)) {
+            cleanupEntities(player, data);
+            removeTaskState(player, taskId);
+            return true;
+        }
+        // Delivery progress is a live inventory check, including dropping/transferring the cargo.
+        if (RaidAssignmentRules.delivery(type)) {
+            int progress = isReadyForCompletion(player, type, taskId, data) ? 1 : 0;
+            changed |= data.getInt(PROGRESS_KEY) != progress;
+            data.putInt(PROGRESS_KEY, progress);
         }
         putTaskState(player, taskId, data);
         return changed;
@@ -872,58 +1176,15 @@ public final class ProjectYQuestDirector {
             case INFORMANT_EXTRACTION -> hasQuestPda(player, taskId);
             case POTERYASHKA -> hasQuestContainer(player, taskId);
             case ARTIFACT_DELIVERY -> hasQuestArtefact(player, taskId);
+            default -> false;
         };
-    }
-
-    private static RaidSummary.Task finish(ServerPlayer player, String taskId) {
-        CompoundTag data = taskState(player, taskId);
-        cleanupEntities(player, data);
-        ActiveMeta meta = metaOf(player, taskId);
-        ProjectYPdaCatalog.Type type = meta == null ? null : meta.type();
-        if (type == ProjectYPdaCatalog.Type.STASH_RAID) {
-            consumeQuestItem(player, taskId);
-        } else if (type == ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION) {
-            consumeQuestPda(player, taskId);
-        } else if (type == ProjectYPdaCatalog.Type.POTERYASHKA) {
-            consumeQuestContainer(player, taskId);
-        } else if (type == ProjectYPdaCatalog.Type.ARTIFACT_DELIVERY) {
-            consumeQuestArtefact(player, taskId);
-        }
-        // Complete before dropping the state: the reward snapshot (items,
-        // money, rating) lives in the task state and is read by
-        // ProjectYPdaTasks.complete through metaOf.
-        int ratingBefore = meta == null ? 0 : ProjectYRating.get(player);
-        int moneyBefore = com.example.examplemod.inventory.ProjectYCurrency.getRoubles(player);
-        ProjectYPdaTasks.CompletionResult result = ProjectYPdaTasks.complete(player, taskId, false);
-        removeTaskState(player, taskId);
-        if (!result.ok() || meta == null) {
-            return null;
-        }
-        return new RaidSummary.Task(ProjectYPdaCatalog.titleKey(type), result.factionId(),
-                result.factionReputationDelta(),
-                result.resultingRating() - ratingBefore, result.resultingMoney() - moneyBefore,
-                meta.items().stream().map(item -> new RaidSummary.Item(
-                        item.catalogId(), Math.max(1, item.count()))).toList());
     }
 
     private static void failToStart(ServerPlayer player, String taskId, String reason) {
         CompoundTag data = taskState(player, taskId);
         cleanupEntities(player, data);
         removeTaskState(player, taskId);
-        ProjectYNotifications.notify(player, "Задание сорвалось: " + reason);
-    }
-
-    /**
-     * Copies the deadline pressure rolled with the board offer into the
-     * accepted task state: an urgent quest grants a single raid, a regular one
-     * grants three. Rewards are not touched — the effort is a timing risk,
-     * not a different contract.
-     */
-    private static void applyUrgency(ProjectYPdaCatalog.Urgency urgency, CompoundTag data) {
-        ProjectYPdaCatalog.Urgency safe
-                = urgency == null ? ProjectYPdaCatalog.Urgency.REGULAR : urgency;
-        data.putString(URGENCY_KEY, safe.name());
-        data.putInt(RAIDS_LEFT_KEY, safe.deadlineRaids());
+        com.mojang.logging.LogUtils.getLogger().warn("Raid assignment {} unavailable: {}", taskId, reason);
     }
 
     /** Reads the stored urgency; legacy saves without the key count as regular. */
@@ -931,33 +1192,6 @@ public final class ProjectYQuestDirector {
         ProjectYPdaCatalog.Urgency urgency = data.contains(URGENCY_KEY)
                 ? ProjectYPdaCatalog.Urgency.byName(data.getString(URGENCY_KEY)) : null;
         return urgency == null ? ProjectYPdaCatalog.Urgency.REGULAR : urgency;
-    }
-
-    /**
-     * Applies the raid deadline after a successful extraction that did not
-     * finish the quest. A raid that the player failed to survive is already
-     * handled by {@link #onRaidFailed(ServerPlayer)}, which wipes every
-     * active quest. Returns true when the quest may carry over into another
-     * raid; the state is removed on expiry.
-     */
-    private static boolean keepAliveAfterExtraction(ServerPlayer player, String taskId,
-                                                    CompoundTag data) {
-        ProjectYPdaCatalog.Urgency urgency = urgencyOf(data);
-        int raidsLeft = data.getInt(RAIDS_LEFT_KEY);
-        // Old saves accepted before the mechanic existed: grant them one
-        // fresh full regular deadline instead of failing them at once, then
-        // start counting on the next extraction.
-        if (raidsLeft <= 0 && urgency != ProjectYPdaCatalog.Urgency.URGENT) {
-            data.putString(URGENCY_KEY, urgency.name());
-            data.putInt(RAIDS_LEFT_KEY, urgency.deadlineRaids());
-        } else {
-            data.putInt(RAIDS_LEFT_KEY, Math.max(0, raidsLeft - 1));
-        }
-        if (data.getInt(RAIDS_LEFT_KEY) <= 0) {
-            removeTaskState(player, taskId);
-            return false;
-        }
-        return true;
     }
 
     private static LootBackpackEntity spawnQuestStash(ServerLevel level, ServerPlayer owner,
@@ -1035,9 +1269,17 @@ public final class ProjectYQuestDirector {
      * inside an anomaly zone or a spawned field.
      */
     public static BlockPos randomPositionInRaid(ServerLevel level) {
+        return randomPositionInRaid(level, AgropromRaid.RAID_BOUNDARY_ID);
+    }
+
+    public static BlockPos randomPositionInRaid(ServerPlayer player) {
+        return randomPositionInRaid(player.serverLevel(), AgropromRaid.location(player).boundaryId());
+    }
+
+    private static BlockPos randomPositionInRaid(ServerLevel level, String boundaryId) {
         String dimensionId = dimensionId(level);
         ZoneRegionStore regions = ZoneRegionStore.get(level);
-        ZoneRegion boundary = regions.find(AgropromRaid.RAID_BOUNDARY_ID).orElse(null);
+        ZoneRegion boundary = regions.find(boundaryId).orElse(null);
         if (boundary == null) {
             return null;
         }
@@ -1058,6 +1300,7 @@ public final class ProjectYQuestDirector {
             if (!boundary.containsHorizontal(dimensionId, column)
                     || (safeZone != null && safeZone.containsHorizontal(dimensionId, column))
                     || (safeZone != null && safeZoneDistance(safeZone, x, z) < SAFE_ZONE_CLEARANCE)
+                    || RaidSpawnSafety.protectedCharacterSpawn(level, column)
                     || insideAnomalyHazard(anomalyHazards, dimensionId, column)) {
                 continue;
             }
@@ -1100,9 +1343,10 @@ public final class ProjectYQuestDirector {
      * apart and the district itself is wide, so the run between them is the
      * objective.
      */
-    private static List<BlockPos> randomTerritoryPoints(ServerLevel level) {
+    private static List<BlockPos> randomTerritoryPoints(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
         ZoneRegionStore regions = ZoneRegionStore.get(level);
-        ZoneRegion boundary = regions.find(AgropromRaid.RAID_BOUNDARY_ID).orElse(null);
+        ZoneRegion boundary = regions.find(AgropromRaid.location(player).boundaryId()).orElse(null);
         if (boundary == null) {
             return List.of();
         }
@@ -1111,7 +1355,7 @@ public final class ProjectYQuestDirector {
         List<ZoneRegion> anomalyHazards = AnomalyManager.hazardRegions(level);
         int radius = TerritoryCheckRules.AREA_RADIUS;
         for (int district = 0; district < TERRITORY_DISTRICT_ATTEMPTS; district++) {
-            BlockPos center = randomPositionInRaid(level);
+            BlockPos center = randomPositionInRaid(player);
             if (center == null) {
                 return List.of();
             }
@@ -1194,6 +1438,13 @@ public final class ProjectYQuestDirector {
         }
         return ZoneRegionStore.get(level).find(AgropromRaid.RAID_BOUNDARY_ID)
                 .map(boundary -> boundary.containsHorizontal(dimensionId(level), position))
+                .orElse(false);
+    }
+
+    public static boolean isInsideRaid(ServerPlayer player, BlockPos position) {
+        return position != null && ZoneRegionStore.get(player.serverLevel())
+                .find(AgropromRaid.location(player).boundaryId())
+                .map(boundary -> boundary.containsHorizontal(dimensionId(player.serverLevel()), position))
                 .orElse(false);
     }
 
@@ -1304,7 +1555,7 @@ public final class ProjectYQuestDirector {
      * original name — the hard part is finding it, not identifying it.
      */
     private static ItemStack rollQuestArtefact(ServerLevel level) {
-        List<ArtefactContent.Entry> catalog = ArtefactContent.entries().stream()
+        List<ArtefactContent.Entry> catalog = ArtefactContent.lootEntries().stream()
                 .filter(entry -> entry.definition().price() > 0)
                 .toList();
         if (catalog.isEmpty()) {
@@ -1326,7 +1577,7 @@ public final class ProjectYQuestDirector {
         for (int index = 0; index < catalog.size(); index++) {
             roll -= weights[index];
             if (roll < 0) {
-                return new ItemStack(catalog.get(index).item().get());
+                return ArtefactItem.createFind(catalog.get(index).item().get(), level.random);
             }
         }
         return ItemStack.EMPTY;
@@ -1552,12 +1803,13 @@ public final class ProjectYQuestDirector {
         long dz = (long) player.blockPosition().getZ() - target.getZ();
         boolean close = dx * dx + dz * dz <= (long) PACK_MATERIALIZE_RADIUS * PACK_MATERIALIZE_RADIUS
                 && Math.abs(player.blockPosition().getY() - target.getY()) <= 32;
-        if (!close) {
+        if (!close || level.getGameTime() < data.getLong(NEXT_SPAWN_KEY)) {
             return false;
         }
         RaidSquadDirector.SpawnResult result =
                 RaidMutantDirector.spawnQuestPack(player, taskId, target);
         if (!result.ok()) {
+            recordSpawnFailure(player, taskId, data, result.message());
             return false;
         }
         data.putInt(REQUIRED_KEY, result.memberIds().size());
@@ -1583,18 +1835,29 @@ public final class ProjectYQuestDirector {
         long dz = (long) player.blockPosition().getZ() - target.getZ();
         boolean close = dx * dx + dz * dz <= (long) PACK_MATERIALIZE_RADIUS * PACK_MATERIALIZE_RADIUS
                 && Math.abs(player.blockPosition().getY() - target.getY()) <= 32;
-        if (!close) {
+        if (!close || level.getGameTime() < data.getLong(NEXT_SPAWN_KEY)) {
             return false;
         }
         RaidSquadDirector.SpawnResult result =
                 RaidMutantDirector.spawnQuestElite(player, taskId, target);
         if (!result.ok()) {
+            recordSpawnFailure(player, taskId, data, result.message());
             return false;
         }
         data.putInt(REQUIRED_KEY, result.memberIds().size());
         data.putInt(REMAINING_KEY, result.memberIds().size());
         data.put(ENTITY_IDS_KEY, writeEntityIds(result.memberIds()));
         return true;
+    }
+
+    private static void recordSpawnFailure(ServerPlayer player, String taskId, CompoundTag data, String reason) {
+        int attempts = data.getInt(SPAWN_ATTEMPTS_KEY) + 1;
+        data.putInt(SPAWN_ATTEMPTS_KEY, attempts);
+        data.putLong(NEXT_SPAWN_KEY, player.serverLevel().getGameTime() + 20L);
+        if (attempts >= MAX_SPAWN_ATTEMPTS) {
+            data.putBoolean(UNAVAILABLE_KEY, true);
+            com.mojang.logging.LogUtils.getLogger().warn("Raid assignment {} removed after failed placement: {}", taskId, reason);
+        }
     }
 
     private static int targetRadius(ProjectYPdaCatalog.Type type) {
@@ -1604,6 +1867,7 @@ public final class ProjectYQuestDirector {
             case STASH_RAID, INFORMANT_EXTRACTION -> 10;
             case POTERYASHKA -> 10;
             case ARTIFACT_DELIVERY -> ARTEFACT_SEARCH_RADIUS;
+            default -> 0;
         };
     }
 
@@ -1803,7 +2067,16 @@ public final class ProjectYQuestDirector {
     public record ActiveMeta(ProjectYPdaCatalog.Type type, int factionIndex,
                              QuestLocation location,
                              int baseMoney, int ratingReward,
-                             List<QuestRewardTable.RewardItem> items) {
+                             List<QuestRewardTable.RewardItem> items, ContractRules.Objective objective, int contractTier) {
+        public ActiveMeta(ProjectYPdaCatalog.Type type, int factionIndex, QuestLocation location,
+                          int baseMoney, int ratingReward, List<QuestRewardTable.RewardItem> items,
+                          ContractRules.Objective objective) {
+            this(type, factionIndex, location, baseMoney, ratingReward, items, objective, 1);
+        }
+        public ActiveMeta(ProjectYPdaCatalog.Type type, int factionIndex, QuestLocation location,
+                          int baseMoney, int ratingReward, List<QuestRewardTable.RewardItem> items) {
+            this(type, factionIndex, location, baseMoney, ratingReward, items, ContractRules.legacy(type));
+        }
     }
 
     public static ActiveMeta metaOf(net.minecraft.world.entity.player.Player player, String activeId) {
@@ -1824,10 +2097,17 @@ public final class ProjectYQuestDirector {
                     return null;
                 }
                 QuestLocation location = QuestLocation.fromId(data.getString(STATE_LOCATION_KEY));
+                ContractRules.Objective objective = ContractRules.read(type, data);
+                if (ContractRules.isContract(type) && objective.required() == 0) return null;
+                boolean tieredContract = ContractRules.isContract(type) && data.contains(STATE_CONTRACT_TIER_KEY);
+                int contractTier = tieredContract && location == QuestLocation.SVALKA
+                        && data.getInt(STATE_CONTRACT_TIER_KEY) == 2 ? 2 : 1;
+                QuestLocation gearLocation = tieredContract
+                        ? ContractRules.gearLocation(ContractRules.difficulty(type, objective)) : location;
                 return new ActiveMeta(type, factionIndex, location,
                         Math.max(0, data.getInt(STATE_MONEY_KEY)),
                         Math.max(0, data.getInt(STATE_RATING_KEY)),
-                        QuestRewardTable.forLocation(readRewardItems(data), location));
+                        QuestRewardTable.forLocation(readRewardItems(data), gearLocation), objective, contractTier);
             } catch (IllegalArgumentException unknownType) {
                 return null;
             }
@@ -1954,8 +2234,12 @@ public final class ProjectYQuestDirector {
 
     /** Progress units a freshly accepted task starts with, before its field work is issued. */
     private static int initialRequiredCount(ProjectYPdaCatalog.Type type) {
-        return type == ProjectYPdaCatalog.Type.TERRITORY_CHECK
-                ? TERRITORY_POINT_COUNT : 1;
+        if (ContractRules.isContract(type)) return ContractRules.required(type);
+        return switch (type) {
+            case TERRITORY_CHECK -> TERRITORY_POINT_COUNT;
+            case SQUAD_HUNT, MUTANT_HUNT -> 3;
+            default -> 1;
+        };
     }
 
     /** One field point of a territory-check quest, as seen by clients. */
@@ -1964,6 +2248,7 @@ public final class ProjectYQuestDirector {
 
     /** Pending map targets only; completed field work stays active until extraction. */
     static List<TaskPoint> snapshotPoints(CompoundTag data, ProjectYPdaCatalog.Type type) {
+        if (ContractRules.isContract(type)) return List.of();
         int required = data.getInt(REQUIRED_KEY);
         if (required > 0 && data.getInt(PROGRESS_KEY) >= required) {
             return List.of();
@@ -1994,10 +2279,10 @@ public final class ProjectYQuestDirector {
                            List<TaskPoint> points,
                            String type, int factionIndex, int tier, int baseMoney, int ratingReward,
                            List<QuestRewardTable.RewardItem> items,
-                           String urgency, int raidsLeft) {
+                           String urgency, int raidsLeft, String contractTarget) {
         public static Snapshot empty() {
             return new Snapshot("", 0, 0, "", 0, 0, 0, 0, List.of(), "", -1, 0, 0, 0, List.of(),
-                    "", 0);
+                    "", 0, "");
         }
     }
 

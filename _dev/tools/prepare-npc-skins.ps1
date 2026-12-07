@@ -1,4 +1,8 @@
-param([switch]$VerifyOnly)
+param(
+    [switch]$VerifyOnly,
+    [ValidateSet('stalker', 'bandit', 'military', 'zombified')]
+    [string[]]$Faction = @('stalker', 'bandit', 'military', 'zombified')
+)
 
 # Technical UV conversion only. Artwork is generated with image_gen and kept
 # in assets-source/npc-skins; no game or renderer is launched by this script.
@@ -56,23 +60,23 @@ $faces = @(
 
 if (-not $VerifyOnly) {
     New-Item -ItemType Directory -Force -Path $outputRoot | Out-Null
-    foreach ($faction in @('stalker', 'bandit', 'military')) {
-        $source = [Drawing.Bitmap]::new((Join-Path $sourceRoot "$faction-source.png"))
-        $head = [Drawing.Bitmap]::new((Join-Path $sourceRoot "$faction-head-source.png"))
+    foreach ($id in @('stalker', 'bandit', 'military') | Where-Object { $Faction -contains $_ }) {
+        $source = [Drawing.Bitmap]::new((Join-Path $sourceRoot "$id-source.png"))
+        $head = [Drawing.Bitmap]::new((Join-Path $sourceRoot "$id-head-source.png"))
         $skin = [Drawing.Bitmap]::new(1024, 1024, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
         $graphics = [Drawing.Graphics]::FromImage($skin)
         try {
             if ($source.Width -ne 1254 -or $source.Height -ne 1254) {
-                throw "Unexpected source dimensions: $faction"
+                throw "Unexpected source dimensions: $id"
             }
             if ($head.Width % 2 -ne 0 -or $head.Height % 3 -ne 0 -or $head.Width / 2 -ne $head.Height / 3) {
-                throw "Expected a 2x3 sheet of square head panels: $faction"
+                throw "Expected a 2x3 sheet of square head panels: $id"
             }
             $tile = [int]($head.Width / 2)
             # The military sheet's side cells were generated in reverse order.
             # Select by front-edge orientation: right side meets front on its
             # right edge, left side on its left edge. Do not mirror the face.
-            $rightSideRow = if ($faction -eq 'military') { 1 } else { 0 }
+            $rightSideRow = if ($id -eq 'military') { 1 } else { 0 }
             $leftSideRow = 1 - $rightSideRow
             $headFaces = @(
                 @(0, (2 * $tile), $tile, $tile, 8, 0, 8, 8),
@@ -111,13 +115,41 @@ if (-not $VerifyOnly) {
                 }
               }
             }
-            $skin.Save((Join-Path $outputRoot "$faction-hd.png"), [Drawing.Imaging.ImageFormat]::Png)
-            '{"texture":{"blur":true,"clamp":true}}' | Set-Content -Encoding ASCII -LiteralPath (Join-Path $outputRoot "$faction-hd.png.mcmeta")
+            $skin.Save((Join-Path $outputRoot "$id-hd.png"), [Drawing.Imaging.ImageFormat]::Png)
+            '{"texture":{"blur":true,"clamp":true}}' | Set-Content -Encoding ASCII -LiteralPath (Join-Path $outputRoot "$id-hd.png.mcmeta")
         } finally {
             $graphics.Dispose()
             $skin.Dispose()
             $head.Dispose()
             $source.Dispose()
+        }
+    }
+
+    if ($Faction -contains 'zombified') {
+        # The existing outfit is the bandit material. Restore its natural colors and replace only the head UVs.
+        $skin = [Drawing.Bitmap]::new((Join-Path $outputRoot 'bandit-hd.png'))
+        $head = [Drawing.Bitmap]::new((Join-Path $sourceRoot 'zombified-head-source.png'))
+        $graphics = [Drawing.Graphics]::FromImage($skin)
+        try {
+            if ($head.Width -ne 1024 -or $head.Height -ne 1536) { throw 'Expected a 1024x1536 zombified head sheet' }
+            $graphics.CompositingMode = [Drawing.Drawing2D.CompositingMode]::SourceCopy
+            $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $graphics.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::Half
+            # Trim the panel seams and the cheeks at the side edges, where the front panel already shows the hood.
+            $headFaces = @(
+                @(3, 1027, 506, 506, 8, 0), @(515, 1027, 506, 506, 16, 0),
+                @(515, 515, 424, 506, 0, 8), @(3, 3, 506, 506, 8, 8),
+                @(597, 3, 424, 506, 16, 8), @(3, 515, 506, 506, 24, 8)
+            )
+            foreach ($face in $headFaces) {
+                $destination = [Drawing.Rectangle]::new($face[4] * 16, $face[5] * 16, 128, 128)
+                $graphics.DrawImage($head, $destination, $face[0], $face[1], $face[2], $face[3], [Drawing.GraphicsUnit]::Pixel)
+            }
+            $skin.Save((Join-Path $outputRoot 'zombified-hd.png'), [Drawing.Imaging.ImageFormat]::Png)
+        } finally {
+            $graphics.Dispose()
+            $head.Dispose()
+            $skin.Dispose()
         }
     }
 }
@@ -149,18 +181,20 @@ public static class NpcSkinUvCheck {
 '@ -ReferencedAssemblies System.Drawing
 
 $loadouts = Get-Content -Raw -LiteralPath (Join-Path $projectRoot '_dev/modpack/overrides/config/tacznpc_loadouts.json') | ConvertFrom-Json
-foreach ($faction in @('stalker', 'bandit', 'military')) {
-    $path = Join-Path $outputRoot "$faction-hd.png"
+foreach ($id in $Faction) {
+    $path = Join-Path $outputRoot "$id-hd.png"
     [NpcSkinUvCheck]::Check($path, [int[][]]$faces)
-    Write-Output "Verified $faction HD skin: 1024x1024, 36 solid base faces, transparent outer layers"
+    Write-Output "Verified $id HD skin: 1024x1024, 36 solid base faces, transparent outer layers"
 }
 foreach ($entry in $loadouts.PSObject.Properties) {
     if (-not $entry.Name.StartsWith('project_y_')) { continue }
     $aligned = @($entry.Value.aligned)
-    $faction = if ($aligned -contains 'project_y_stalker') { 'stalker' }
+    $id = if ($aligned -contains 'project_y_stalker') { 'stalker' }
         elseif ($aligned -contains 'project_y_military') { 'military' }
+        elseif ($aligned -contains 'project_y_mercenary') { 'mercenary' }
+        elseif ($aligned -contains 'project_y_zombified') { 'zombified' }
         else { 'bandit' }
-    $expected = "examplemod:entity/npc/$faction-hd.png"
+    $expected = "examplemod:entity/npc/$id-hd.png"
     if ($entry.Value.skin.id -ne $expected) { throw "Wrong faction skin for $($entry.Name): expected $expected" }
 }
 Write-Output 'Verified all Project Y loadout skin references'

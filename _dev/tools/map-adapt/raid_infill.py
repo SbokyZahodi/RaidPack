@@ -1,14 +1,11 @@
 """Connected terrain infill for a raid contour (the Agroprom/Svalka seam pass).
 
-Only empty blocks immediately above exposed natural terrain are written, with
-a half-block (1:2) runout envelope.  No excavation and no tile rejection:
-existing framed surfaces, structures, plants, water and gameplay zones stay
-fixed boundaries, and one-layer cliffs remain explicitly unmodified.
+Fit connected ramps within one block above exposed natural terrain. A prior
+infill journal can identify generated ramps eligible for local seam repair.
+Structures, vegetation, water and protected zones stay fixed.
 
-This is the same pass as ``svalka_infill.py``, parameterized by raid boundary
-so it can be applied to Cordon, Kishka and future raid contours.  Dry-run by
-default.  ``--apply`` locks the world, backs up every touched region, stages
-and verifies the new regions, swaps them atomically and rolls back on failure.
+Dry-run by default. --apply locks the world, backs up every touched region,
+stages and verifies the new regions, and rolls back on failure.
 """
 
 from __future__ import annotations
@@ -22,24 +19,25 @@ import shutil
 import struct
 import tempfile
 import time
-from collections import Counter, defaultdict, deque
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import smooth_patch as p
 import smooth_profile as profile
 import smooth_surface as surface
 import smooth_terrain as old
+from smooth_connected_infill import FRAME_NAMES, plan, reconcile_joins
+from terrace_seam_trial import canonical, from_json, known_entity
 from nbtlib import get, get_list, set_value
 
-CORNERS = p.CORNERS
-INCIDENT = tuple((-dx, -dz, i) for i, (dx, dz) in enumerate(CORNERS))
-FRAME_NAMES = {"framedblocks:" + n for n in (
-    "framed_collapsible_block", "framed_slope", "framed_corner_slope",
-    "framed_inner_corner_slope")}
 BACKUPS = Path(__file__).resolve().parents[2] / "backups"
 INSTANCE = Path(os.environ["APPDATA"]) / "PrismLauncher/instances/Project Y - TaCZ/minecraft"
 DEFAULT_WORLD = INSTANCE / "saves/projecty-world"
+CANONICAL_ZONES = Path(__file__).resolve().parents[3] / "maps/stalwar-1.20.1/zones/project_y_zones.json"
+COLLAPSIBLE = "framedblocks:framed_collapsible_block"
+AIR_STATE = {"Name": (8, "minecraft:air")}
 
 
 def boundary_id(zone):
@@ -82,8 +80,29 @@ def manifest(world):
             if path.is_file() and path.name != "session.lock"}
 
 
+def column_state(sections, y, local):
+    bs = get(sections.get(y // 16, {}), "block_states")
+    if not bs:
+        return AIR_STATE
+    palette = get_list(bs, "palette")
+    raw = get(bs, "data")
+    if raw is None:
+        return palette[0]
+    index = (y & 15) * 256 + local[1] * 16 + local[0]
+    bits = old.bits_for(len(palette))
+    per = 64 // bits
+    return palette[(raw[index // per] >> ((index % per) * bits)) & ((1 << bits) - 1)]
+
+
+def matching_infill(record, state, entity, support):
+    return (old.name(support) in surface.NATURAL
+            and canonical(state) == canonical(from_json(record["after"]))
+            and known_entity([entity], from_json(record["entity"]))
+            and support == get(get(entity, "camo"), "state"))
+
+
 # ------------------------------------------------------------------ surface
-def read_surface(world, polygon, exclusions):
+def read_surface(world, polygon, exclusions, history=None):
     xs = [q[0] for q in polygon]
     zs = [q[1] for q in polygon]
     bounds = (min(xs) - 4, max(xs) + 4, min(zs) - 4, max(zs) + 4)
@@ -104,8 +123,9 @@ def read_surface(world, polygon, exclusions):
                     entities = {tuple(get(b, k) for k in ("x", "y", "z")): b
                                 for b in get_list(root, "block_entities")}
                     found, obstruction = set(), {}
-                    for sec in sorted(get_list(root, "sections"), key=section_y, reverse=True):
-                        sy = section_y(sec)
+                    sections = {section_y(sec): sec for sec in get_list(root, "sections")}
+                    for sy in sorted(sections, reverse=True):
+                        sec = sections[sy]
                         if sy < 0 or len(found) == 256:
                             break
                         bs = get(sec, "block_states")
@@ -148,34 +168,27 @@ def read_surface(world, polygon, exclusions):
                                 heights = [16 * (y + 1)] * 4
                             in_zone = inside(x + .5, zz + .5, polygon)
                             protected = in_exclusion(x + .5, zz + .5, exclusions) if in_zone else True
-                            clear = True
-                            for yy in (y + 1, y + 2):
-                                above = next((t for t in get_list(root, "sections")
-                                              if section_y(t) == yy // 16), None)
-                                if above is None:
-                                    continue
-                                abs_ = get(above, "block_states")
-                                if not abs_:
-                                    continue
-                                ap = get_list(abs_, "palette")
-                                ar = get(abs_, "data")
-                                index = (yy & 15) * 256 + local[1] * 16 + local[0]
-                                if ar is None:
-                                    ai = 0
-                                else:
-                                    bits = old.bits_for(len(ap))
-                                    per = 64 // bits
-                                    ai = ((ar[index // per] & ((1 << 64) - 1))
-                                          >> ((index % per) * bits)) & ((1 << bits) - 1)
-                                if old.name(ap[ai]) not in old.AIR:
-                                    clear = False
-                            has_other_be = any(bx == x and bz == zz and (bx, by, bz) != (x, y, zz)
-                                               for bx, by, bz in entities)
-                            editable = (in_zone and not protected and not framed and not be
-                                        and clear and local not in obstruction and not has_other_be)
-                            cells[x, zz] = {"y": y, "heights": heights,
-                                            "camo": copy.deepcopy(state) if editable else None,
-                                            "editable": editable, "in_zone": in_zone}
+                            clear = all(old.name(column_state(sections, yy, local)) in old.AIR
+                                        for yy in (y + 1, y + 2))
+                            unblocked = (in_zone and not protected and clear
+                                         and local not in obstruction
+                                         and not any(bx == x and bz == zz and by != y
+                                                     for bx, by, bz in entities))
+                            editable = unblocked and not framed and not be
+                            cell = {"y": y, "heights": heights,
+                                    "camo": copy.deepcopy(state) if editable else None,
+                                    "editable": editable, "in_zone": in_zone}
+                            if history is not None and framed:
+                                support = column_state(sections, y - 1, local)
+                                if old.name(support) in surface.NATURAL:
+                                    cell["y"] = y - 1
+                                record = history.get((x, y, zz))
+                                if (record and unblocked
+                                        and matching_infill(record, state, be, support)):
+                                    cell.update(editable=True, camo=copy.deepcopy(support),
+                                                existing_infill=(state, be, from_json(record["before"])))
+                                    stats["recognized_infill"] += 1
+                            cells[x, zz] = cell
                             if in_zone:
                                 stats["terrain_columns"] += 1
                                 stats["existing_framed" if framed else "natural"] += 1
@@ -206,6 +219,7 @@ def read_surface(world, polygon, exclusions):
                                 if cell and cell["editable"]:
                                     cell["editable"] = False
                                     cell["camo"] = None
+                                    cell.pop("existing_infill", None)
                                     stats["entity_protected"] += 1
     return cells, digests, stats
 
@@ -246,87 +260,113 @@ def zones_from(path, boundary):
     return polygon, exclusions
 
 
-# --------------------------------------------------------------------- plan
-def plan(cells):
-    """Upper surface envelope, half-block runout, then exact fixed-edge constraints."""
-    floor = {}
-    for (x, zz), cell in cells.items():
-        for (dx, dz), h in zip(CORNERS, cell["heights"]):
-            v = x + dx, zz + dz
-            floor[v] = max(h, floor.get(v, h))
-    target = dict(floor)
-    del floor
-    for _ in range(2):
-        target = {q: max(h, *(target.get((q[0] + dx, q[1] + dz), h) - 8
-                             for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))))
-                  for q, h in target.items()}
-    active, stats = set(), Counter()
-    for q, cell in cells.items():
-        if not cell["editable"]:
-            continue
-        base = 16 * (cell["y"] + 1)
-        hs = [target[q[0] + dx, q[1] + dz] for dx, dz in CORNERS]
-        if max(hs) == base:
-            stats["already_flat"] += 1
-        elif min(hs) < base or max(hs) > base + 16:
-            stats["too_steep_for_infill"] += 1
-        else:
-            active.add(q)
+def load_infill_history(path):
+    raw = path.read_bytes()
+    document = json.loads(raw)
+    if document.get("status") != "applied_verified":
+        raise ValueError("Repair needs a successfully applied infill journal")
+    edits = {}
+    for edit in document["edits"]:
+        if (get(edit["after"], "Name") == COLLAPSIBLE and edit.get("entity")
+                and get(get(edit["after"], "Properties"), "face") == "up"
+                and get(edit["entity"], "face") == 1
+                and old.name(edit["before"]) in old.AIR):
+            edits[tuple(edit["pos"])] = edit
+    if not edits:
+        raise ValueError("No additive terrain ramps in the source journal")
+    import hashlib
+    backup = path.with_name(path.name.removesuffix("-report.json"))
+    if not (backup / "region").is_dir() and document.get("backup"):
+        backup = Path(document["backup"])
+    reference = backup / "region"
+    return edits, hashlib.sha256(raw).hexdigest(), reference if reference.is_dir() else None
 
-    def heights(q):
-        hs = []
-        for dx, dz in CORNERS:
-            vx, vz = q[0] + dx, q[1] + dz
-            fixed, lower, upper = [], [], []
-            for ox, oz, i in INCIDENT:
-                c = (vx + ox, vz + oz)
-                if c not in cells:
-                    return None
-                if c not in active:
-                    fixed.append(cells[c]["heights"][i])
-                else:
-                    lower.append(16 * (cells[c]["y"] + 1))
-                    upper.append(16 * (cells[c]["y"] + 2))
-            low, high = max(lower), min(upper)
-            if low > high:
-                return None
-            requested = max(fixed) if fixed else target[vx, vz]
-            hs.append(max(low, min(high, requested)))
-        base = 16 * (cells[q]["y"] + 1)
-        return hs if min(hs) >= base and max(hs) <= base + 16 and max(hs) > base else None
 
-    queue = deque(sorted(active))
-    while queue:
-        q = queue.popleft()
-        if q not in active or heights(q) is not None:
+def changed_ground(cells, planned, reference):
+    """Find new fills above terrain edited since the source run."""
+    chunks_by_region = defaultdict(lambda: defaultdict(list))
+    for x, z in planned:
+        chunks_by_region[x // 512, z // 512][x // 16, z // 16].append((x, z))
+    for (rx, rz), by_chunk in chunks_by_region.items():
+        path = reference / f"r.{rx}.{rz}.mca"
+        if not path.is_file():
+            # Region-only backups do not contain the untouched side of each join.
             continue
-        active.remove(q)
-        stats["fixed_edge_or_no_fill"] += 1
-        for dx in (-1, 0, 1):
-            for dz in (-1, 0, 1):
-                n = q[0] + dx, q[1] + dz
-                if n in active:
-                    queue.append(n)
-    result = {q: heights(q) for q in sorted(active)}
-    assert all(h is not None for h in result.values()), "planned column without heights"
-    edges = 0
-    for (x, zz), hs in result.items():
-        for dx, dz, ours, theirs in ((1, 0, (3, 2), (0, 1)), (-1, 0, (0, 1), (3, 2)),
-                                     (0, 1, (1, 2), (0, 3)), (0, -1, (0, 3), (1, 2))):
-            q = x + dx, zz + dz
-            other = result.get(q, cells[q]["heights"])
-            if q in result:
-                assert [hs[i] for i in ours] == [other[i] for i in theirs], "edge mismatch"
-            elif [hs[i] for i in ours] != [other[i] for i in theirs]:
-                stats["fixed_boundary_step_edges"] += 1
-            edges += 1
-    stats["planned_columns"] = len(result)
-    stats["checked_directed_edges"] = edges
-    return result, stats
+        blob = path.read_bytes()
+        for (cx, cz), columns in by_chunk.items():
+            entry = old.read_chunk_from_region(blob, cx, cz)
+            if entry is None:
+                yield from columns
+                continue
+            root = old.read_nbt(entry[0])[1]
+            sections = {section_y(sec): sec for sec in get_list(root, "sections")}
+            for x, z in columns:
+                cell = cells[x, z]
+                y, local = cell["y"], (x & 15, z & 15)
+                if (column_state(sections, y, local) != cell["camo"]
+                        or any(old.name(column_state(sections, yy, local)) not in old.AIR
+                               for yy in (y + 1, y + 2))):
+                    yield x, z
+
+
+def repair_plan(cells, reference=None):
+    checked = set()
+    protected = 0
+    while True:
+        planned = reconcile_joins(cells, {}, repair=True)
+        if reference is None:
+            return planned, protected
+        pending = {q for q in planned if "existing_infill" not in cells[q]} - checked
+        blocked = set(changed_ground(cells, pending, reference))
+        if not blocked:
+            return planned, protected
+        for q in blocked:
+            cells[q]["editable"] = False
+        checked.update(pending)
+        protected += len(blocked)
+
+
+def cell_edit(cell, pos, heights):
+    existing = cell.get("existing_infill")
+    if existing:
+        before_state, before_entity, air = existing
+    else:
+        before_state, before_entity = None, None
+    base = 16 * pos[1]
+    if not base <= min(heights) <= max(heights) <= base + 16:
+        raise ValueError(f"Terrain profile exceeds its supported layer: {pos}")
+    if max(heights) == base:
+        if not existing:
+            raise ValueError("Empty fill profile")
+        state, entity = air, None
+    elif min(heights) == base + 16:
+        state, entity = copy.deepcopy(cell["camo"]), None
+    else:
+        state, entity = p.deform(pos, cell["camo"], heights)
+        if existing:
+            offsets = entity["offsets"]
+            state, entity = before_state, copy.deepcopy(before_entity)
+            entity["offsets"] = offsets
+        assert profile.decode(state, entity, pos[1]) == heights
+    return before_state, before_entity, state, entity
+
+
+def replace_verified(source, target, expected):
+    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".commit-", suffix=".mca",
+                                     delete=False) as handle:
+        temp = Path(handle.name)
+    try:
+        shutil.copyfile(source, temp)
+        if digest(temp) != expected:
+            raise RuntimeError("Region copy hash mismatch")
+        os.replace(temp, target)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 # -------------------------------------------------------------------- apply
-def apply(world, cells, planned, digests, stats, label):
+def apply(world, cells, planned, digests, stats, label, source_sha=None):
+    from svalka_build import verify_chunk
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     name = world.name + "-" + stamp + "-before-" + label
     backup = BACKUPS / name
@@ -359,6 +399,8 @@ def apply(world, cells, planned, digests, stats, label):
     report = BACKUPS / (name + "-report.json")
     journal = {"backup": str(backup), "status": "preparing",
                "statistics": dict(stats), "edits": []}
+    if source_sha is not None:
+        journal.update(world=str(world), repair_source_sha256=source_sha)
     by_region = defaultdict(list)
     for q in planned:
         by_region[q[0] // 512, q[1] // 512].append(q)
@@ -376,13 +418,18 @@ def apply(world, cells, planned, digests, stats, label):
                 chunks[cx, cz] = old.read_nbt(entry[0])[1]
                 originals[cx, cz] = (str(destination), entry[1])
             sections = {}
+            section_roots = {q: {section_y(sec): sec for sec in get_list(root, "sections")}
+                             for q, root in chunks.items()}
+            positions = defaultdict(set)
+            entities = {}
+            expected = SimpleNamespace(edits={}, bes={})
             for x, zz in columns:
                 cell = cells[x, zz]
                 y, hs = cell["y"] + 1, planned[x, zz]
                 root = chunks[x // 16, zz // 16]
                 key = (x // 16, zz // 16, y // 16)
                 if key not in sections:
-                    sec = next(t for t in get_list(root, "sections") if section_y(t) == y // 16)
+                    sec = section_roots[x // 16, zz // 16][y // 16]
                     bs = get(sec, "block_states")
                     pal = get_list(bs, "palette")
                     raw = get(bs, "data")
@@ -391,31 +438,50 @@ def apply(world, cells, planned, digests, stats, label):
                     sections[key] = (bs, pal, ids)
                 bs, pal, ids = sections[key]
                 index = (y & 15) * 256 + (zz & 15) * 16 + (x & 15)
-                before_state = pal[ids[index]]
-                if old.name(before_state) not in old.AIR:
-                    raise RuntimeError("Infill is not empty")
-                if any(tuple(get(b, k) for k in ("x", "y", "z")) == (x, y, zz)
-                       for b in get_list(root, "block_entities")):
-                    raise RuntimeError("Infill has a block entity")
-                if min(hs) == max(hs) == 16 * (y + 1):
-                    state, entity = copy.deepcopy(cell["camo"]), None
+                pos = x, y, zz
+                chunk = x // 16, zz // 16
+                if chunk not in entities:
+                    bes = get_list(root, "block_entities")
+                    by_pos = {tuple(get(be, k) for k in ("x", "y", "z")): be for be in bes}
+                    if len(by_pos) != len(bes):
+                        raise RuntimeError(f"Duplicate block entity positions in {chunk}")
+                    entities[chunk] = by_pos
+                by_pos = entities[chunk]
+                before_state, before_entity = pal[ids[index]], by_pos.get(pos)
+                known_state, known_be, state, entity = cell_edit(cell, pos, hs)
+                if known_state is None:
+                    if old.name(before_state) not in old.AIR or before_entity is not None:
+                        raise RuntimeError(f"Infill position is occupied: {pos}")
+                elif before_state != known_state or before_entity != known_be:
+                    raise RuntimeError(f"Infill ramp changed after survey: {pos}")
+                support_key = (*chunk, (y - 1) // 16)
+                if support_key in sections:
+                    _, support_palette, support_ids = sections[support_key]
+                    support_index = ((y - 1) & 15) * 256 + (zz & 15) * 16 + (x & 15)
+                    support = support_palette[support_ids[support_index]]
                 else:
-                    state, entity = p.deform((x, y, zz), cell["camo"], hs)
-                    assert profile.decode(state, entity, y) == hs
+                    support = column_state(section_roots[chunk], y - 1, (x & 15, zz & 15))
+                if support != cell["camo"]:
+                    raise RuntimeError(f"Infill support changed after survey: {pos}")
                 if state not in pal:
                     pal.append(copy.deepcopy(state))
                 ids[index] = pal.index(state)
                 if entity:
-                    bes = get_list(root, "block_entities")
-                    bes.append(entity)
-                    set_value(root, "block_entities", 9, (10, bes))
-                journal["edits"].append({"pos": [x, y, zz], "before": copy.deepcopy(before_state),
+                    by_pos[pos] = entity
+                    expected.bes[pos] = entity
+                else:
+                    by_pos.pop(pos, None)
+                expected.edits[pos] = state
+                positions[chunk].add(pos)
+                journal["edits"].append({"pos": pos, "before": copy.deepcopy(before_state),
+                                         "before_entities": [before_entity] if before_entity else [],
                                          "after": state, "entity": entity})
-                p.heightmaps(root, x, zz, y - 1, y)
                 changed.add((x // 16, zz // 16))
             for bs, pal, ids in sections.values():
                 set_value(bs, "data", 12, old.pack(ids, old.bits_for(len(pal))))
-            for _key, root in chunks.items():
+            for key, root in chunks.items():
+                set_value(root, "block_entities", 9, (10, list(entities[key].values())))
+                root.pop("Heightmaps", None)
                 set_value(root, "isLightOn", 1, 0)
                 for sec in get_list(root, "sections"):
                     sec.pop("BlockLight", None)
@@ -424,7 +490,12 @@ def apply(world, cells, planned, digests, stats, label):
             bump_stamps(destination, changed)
             staged = destination.read_bytes()
             for key, root in chunks.items():
-                assert old.read_nbt(old.read_chunk_from_region(staged, *key)[0])[1] == root
+                a = old.read_chunk_from_region(original, *key)[0]
+                name_tag, before_root = old.read_nbt(a)
+                assert old.write_nbt(name_tag, before_root) == a, f"NBT round-trip failed in {key}"
+                after_root = old.read_nbt(old.read_chunk_from_region(staged, *key)[0])[1]
+                assert after_root == root
+                verify_chunk(before_root, after_root, key, positions[key], expected)
             for cx in range(rx * 32, rx * 32 + 32):
                 for cz in range(rz * 32, rz * 32 + 32):
                     if (cx, cz) not in changed:
@@ -440,12 +511,9 @@ def apply(world, cells, planned, digests, stats, label):
         for staged in sorted(stage.glob("*.mca")):
             target = world / "region" / staged.name
             expected = digest(staged)
-            handle, temp = tempfile.mkstemp(dir=target.parent, prefix=".commit-", suffix=".mca")
-            os.close(handle)
-            shutil.copyfile(staged, temp)
-            if digest(temp) != expected:
-                raise RuntimeError("Commit copy hash mismatch")
-            os.replace(temp, target)
+            if digest(target) != before["region/" + target.name]:
+                raise RuntimeError(f"Region changed just before commit: {target}")
+            replace_verified(staged, target, expected)
             committed.append(target)
             if digest(target) != expected:
                 raise RuntimeError("Commit hash mismatch")
@@ -463,9 +531,10 @@ def apply(world, cells, planned, digests, stats, label):
         report.write_text(json.dumps(journal, separators=(",", ":")), encoding="utf-8")
         print("APPLIED_VERIFIED", len(planned), "columns", str(report), flush=True)
     except BaseException:
-        for target in committed:
-            shutil.copy2(backup / "region" / target.name, target)
-            assert digest(target) == digest(backup / "region" / target.name)
+        for target in reversed(committed):
+            expected = before["region/" + target.name]
+            replace_verified(backup_region / target.name, target, expected)
+            assert digest(target) == expected
         journal["status"] = "rolled_back"
         report.write_text(json.dumps(journal, separators=(",", ":")), encoding="utf-8")
         raise
@@ -474,42 +543,69 @@ def apply(world, cells, planned, digests, stats, label):
         shutil.rmtree(stage, ignore_errors=True)
 
 
-def run(world, zones_path, boundary, apply_writes):
+def run(world, zones_path, boundary, apply_writes, repair_from=None):
     polygon, exclusions = zones_from(zones_path, boundary)
-    cells, digests, stats = read_surface(world, polygon, exclusions)
-    planned, planning = plan(cells)
-    stats.update(planning)
+    label = boundary.removesuffix("_boundary") + "-infill"
+    history, source_sha, reference = None, None, None
+    if repair_from is not None:
+        history, source_sha, reference = load_infill_history(repair_from)
+        label += "-joins"
+        for report in BACKUPS.glob(f"{world.name}-*-before-{label}-report.json"):
+            receipt = json.loads(report.read_bytes())
+            if (receipt.get("status") == "applied_verified"
+                    and receipt.get("world") == str(world)
+                    and receipt.get("repair_source_sha256") == source_sha):
+                print("ALREADY_REPAIRED", report, flush=True)
+                return
+
+    cells, digests, stats = read_surface(world, polygon, exclusions, history)
+    if history is None:
+        planned, planning = plan(cells)
+        stats.update(planning)
+    else:
+        planned, later_ground = repair_plan(cells, reference)
+        stats["later_ground_protected"] = later_ground
+        stats["adjusted_existing_ramps"] = sum("existing_infill" in cells[q] for q in planned)
+        stats["new_ramps"] = len(planned) - stats["adjusted_existing_ramps"]
+    stats["planned_columns"] = len(planned)
+    stats["planned_chunks"] = len({(x // 16, z // 16) for x, z in planned})
+    stats["planned_regions"] = len({(x // 512, z // 512) for x, z in planned})
     print("PLAN", json.dumps(dict(stats)), flush=True)
     for path, value in digests.items():
         if digest(path) != value:
             raise RuntimeError("World changed during planning")
     if apply_writes and planned:
-        apply(world, cells, planned, digests, stats, boundary.removesuffix("_boundary") + "-infill")
+        apply(world, cells, planned, digests, stats, label, source_sha)
     else:
         print("DRY_RUN_ONLY", flush=True)
 
 
-if __name__ == "__main__":
+def main(zone=None):
+    from svalka_smooth_transaction import locked
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--zone", required=True,
-                        help="raid id without _boundary, e.g. cordon or kishka")
-    parser.add_argument("--boundary", default=None)
+    if zone is None:
+        parser.add_argument("--zone", required=True, help="raid id, e.g. cordon or kishka")
+        parser.add_argument("--boundary")
     parser.add_argument("--world", type=Path, default=DEFAULT_WORLD)
-    parser.add_argument("--zones", type=Path, default=None)
+    parser.add_argument("--zones", type=Path)
+    parser.add_argument("--repair-from", type=Path,
+                        help="journal from a previously applied infill pass")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     world = args.world.resolve()
     if not (world / "region").is_dir():
-        raise SystemExit(f"no region folder under {world}")
-    boundary = args.boundary or boundary_id(args.zone)
-    zones_path = args.zones or (world / "project_y_zones.json")
-    with open(world / "session.lock", "r+b") if (world / "session.lock").is_file() else open(os.devnull, "rb") as lock:
-        if lock.name != os.devnull:
-            import msvcrt
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-        try:
-            run(world, zones_path, boundary, args.apply)
-        finally:
-            if lock.name != os.devnull:
-                lock.seek(0)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+        parser.error(f"no region folder under {world}")
+    boundary = boundary_id(zone) if zone else args.boundary or boundary_id(args.zone)
+    zones_path = args.zones or (CANONICAL_ZONES if zone == "svalka" and world == DEFAULT_WORLD.resolve()
+                               else world / "project_y_zones.json")
+    if (world / "session.lock").is_file():
+        with locked(world):
+            run(world, zones_path, boundary, args.apply, args.repair_from)
+    elif args.apply:
+        parser.error(f"missing world lock file: {world / 'session.lock'}")
+    else:
+        run(world, zones_path, boundary, False, args.repair_from)
+
+
+if __name__ == "__main__":
+    main()

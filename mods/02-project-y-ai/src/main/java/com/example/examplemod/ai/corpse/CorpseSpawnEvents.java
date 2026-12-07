@@ -1,7 +1,7 @@
 package com.example.examplemod.ai.corpse;
 
 import com.example.examplemod.ai.RaidSquadDirector;
-import com.example.examplemod.ai.NpcLootTable;
+import com.example.examplemod.ai.NpcSupplies;
 import com.example.examplemod.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.example.examplemod.ai.mutant.MutantContent;
 import com.example.examplemod.ai.mutant.MutantEntity;
@@ -26,6 +26,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -116,7 +117,20 @@ public final class CorpseSpawnEvents {
         corpse.launch(impulse);
         // Russian kind name ("Кабан") instead of the internal id ("boar").
         corpse.setCustomName(Component.translatable(mutant.getType().getDescriptionId()));
-        corpse.addLoot(new ItemStack(MutantContent.part(mutant.getType())));
+        ItemStack part = new ItemStack(MutantContent.part(mutant.getType()));
+        boolean insideSvalka = com.example.examplemod.pda.ContractLoot.insideSvalka(level, mutant.blockPosition());
+        if (insideSvalka) {
+            com.example.examplemod.pda.ContractLoot.markFound(part);
+        }
+        corpse.addLoot(part);
+        double bonusPartChance = com.example.examplemod.world.ActiveRaidState.current().extraMutantPartChance();
+        if (bonusPartChance > 0.0D && level.random.nextDouble() < bonusPartChance) {
+            ItemStack bonusPart = new ItemStack(MutantContent.part(mutant.getType()));
+            if (insideSvalka) {
+                com.example.examplemod.pda.ContractLoot.markFound(bonusPart);
+            }
+            corpse.addLoot(bonusPart);
+        }
         if (level.addFreshEntity(corpse)) {
             mutant.markCorpseSpawned();
             enforceCap(level);
@@ -127,27 +141,45 @@ public final class CorpseSpawnEvents {
     }
 
     private static boolean spawnNpcCorpse(AutoGunOperator operator, ServerLevel level, DamageSource source) {
-        NpcCorpseEntity corpse = CorpseContent.NPC_CORPSE.get().create(level);
-        if (corpse == null) {
-            return false;
-        }
-        corpse.moveTo(operator.getX(), operator.getY(), operator.getZ(), operator.yBodyRot, 0.0F);
         // The hit steers loss of balance, not translation. The NPC rig limits
         // inherited movement separately and never adds an upward death fling.
-        Vec3 movement = operator.getDeltaMovement();
-        corpse.setup(operator, movement, level.random.nextInt(), npcDeathKind(operator, source));
-        corpse.setDeathDirection(npcHitDirection(operator, source));
-        corpse.launch(movement);
-        // The body is labelled by its faction only; personal nicknames were
-        // removed, so the loot header carries just faction and rank.
-        corpse.setCustomName(Component.literal(factionTitle(operator)));
-        com.example.examplemod.ai.NpcSupplies.dropInto(operator, corpse, level);
+        NpcCorpseEntity corpse = createNpcCorpse(operator, level, operator.getDeltaMovement(),
+                npcDeathKind(operator, source), npcHitDirection(operator, source));
+        if (corpse == null) return false;
         if (level.addFreshEntity(corpse)) {
             enforceCap(level);
             return true;
         }
         corpse.discard();
         return false;
+    }
+
+    /** Builds the same lootable body for a death that happened before the encounter. */
+    public static NpcCorpseEntity createNpcCorpse(AutoGunOperator operator, ServerLevel level) {
+        return createNpcCorpse(operator, level, Vec3.ZERO, NpcDeathKind.TORSO, Vec3.ZERO);
+    }
+
+    private static NpcCorpseEntity createNpcCorpse(AutoGunOperator operator, ServerLevel level,
+                                                  Vec3 movement, NpcDeathKind kind, Vec3 direction) {
+        NpcCorpseEntity corpse = CorpseContent.NPC_CORPSE.get().create(level);
+        if (corpse == null) return null;
+        corpse.moveTo(operator.getX(), operator.getY(), operator.getZ(), operator.yBodyRot, 0.0F);
+        corpse.setup(operator, movement, level.random.nextInt(), kind);
+        corpse.setDeathDirection(direction);
+        corpse.launch(movement);
+        // The body is labelled by its faction only; personal nicknames were
+        // removed, so the loot header carries just faction and rank.
+        corpse.setCustomName(Component.literal(factionTitle(operator)));
+        NpcSupplies.dropInto(operator, corpse, level);
+        if (com.example.examplemod.pda.ContractLoot.insideSvalka(level, operator.blockPosition())) {
+            for (int slot = 0; slot < corpse.getContainerSize(); slot++) {
+                ItemStack stack = corpse.getItem(slot);
+                if (stack.getItem() instanceof com.example.examplemod.content.TradeLootContent.LootItem) {
+                    com.example.examplemod.pda.ContractLoot.markFound(stack);
+                }
+            }
+        }
+        return corpse;
     }
 
     /** Corpse label for a dead operator: the boss name or the faction member name. */
@@ -235,7 +267,8 @@ public final class CorpseSpawnEvents {
         if (corpses.size() <= CorpseBalance.MAX_CORPSES) {
             return;
         }
-        corpses.sort((a, b) -> Integer.compare(a.tickCount, b.tickCount));
+        corpses.sort(Comparator.comparing(CorpseEntity::hasReservedLoot).reversed()
+                .thenComparingInt(corpse -> corpse.tickCount));
         for (int i = CorpseBalance.MAX_CORPSES; i < corpses.size(); i++) {
             corpses.get(i).discard();
         }

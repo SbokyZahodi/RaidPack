@@ -87,7 +87,7 @@ public final class ZoneEditorScreen extends Screen {
     private String status = "Загрузка объектов с сервера...";
 
     public ZoneEditorScreen(Screen parent) {
-        super(Component.literal("Project Y — редактор Зоны"));
+        super(Component.literal("RaidPack — редактор Зоны"));
         this.parent = parent;
         if (Minecraft.getInstance().player != null) {
             centerX = Minecraft.getInstance().player.getX();

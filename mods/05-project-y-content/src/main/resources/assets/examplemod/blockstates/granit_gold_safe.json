@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "examplemod:block/granit_gold_safe"
+    },
+    "facing=east": {
+      "model": "examplemod:block/granit_gold_safe",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "examplemod:block/granit_gold_safe",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "examplemod:block/granit_gold_safe",
+      "y": 270
+    }
+  }
+}

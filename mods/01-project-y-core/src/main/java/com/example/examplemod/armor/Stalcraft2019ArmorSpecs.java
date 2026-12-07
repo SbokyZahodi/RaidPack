@@ -94,7 +94,6 @@ public final class Stalcraft2019ArmorSpecs {
             Map.entry("25038", r(Spec.HAZMAT, -40)), // Бандитский костюм с противогазом — zarya / EXPERIENCED / COMBAT / FILTER
             Map.entry("25040", r(Spec.SCOUT)), // Костюм «Клептоман» — berill / EXPERIENCED / COMBAT
             Map.entry("25042", r(Spec.SCOUT, -40)), // Бронекостюм «Червь» — berill / EXPERIENCED / COMBAT
-            Map.entry("25043", r(Spec.HAZMAT, 80)), // Лечебный Берилл — berill / EXPERIENCED / COMBAT
             Map.entry("25045", r(Spec.SCOUT, -80)), // Маскировочный костюм «Смородина» — berill / EXPERIENCED / COMBAT
             Map.entry("25046", r(Spec.FIELD, -40)), // Защитный костюм «Псарь» — berill / EXPERIENCED / COMBAT
             Map.entry("25047", r(Spec.SCOUT, -120)), // Костюм «Скаут» — berill / EXPERIENCED / COMBAT
@@ -184,7 +183,6 @@ public final class Stalcraft2019ArmorSpecs {
             Map.entry("25251", new Row(Spec.PLATES, Rank.VETERAN, null, 200)), // Бронекостюм «КЗ-2» — berill / EXPERIENCED / COMBAT
             Map.entry("25252", r(Spec.LIGHT)), // Укреплённый плащ — zarya / EXPERIENCED / CLOTHING
             Map.entry("25253", new Row(Spec.CIVIL, Rank.NOVICE, null, -120)), // Пальто с шляпой — zarya / NOVICE / CLOTHING
-            Map.entry("25301", r(Spec.SCIENCE, -40)), // Комбинезон «Магнит» — seva / EXPERIENCED / COMBINED
             Map.entry("25302", new Row(Spec.PLATES, Rank.MASTER, null, 120)), // Бронекостюм «КЗ-3а» — altyn / VETERAN / COMBAT
             Map.entry("25304", new Row(Spec.PLATES, Rank.MASTER, null, 160)), // Бронекостюм «КЗ-3б» — altyn / VETERAN / COMBAT
             Map.entry("25305", new Row(Spec.SIEGE, null, null, 160)), // Тяжёлый бронекостюм «Туманный охотник» — legion / MASTER / COMBAT

@@ -16,6 +16,7 @@ public final class ArmorModifierTest {
     }
 
     public static void main(String[] args) {
+        ArmorProgressionTest.run();
         // --- Module table ---
         List<String> ids = ArmorModifications.IDS;
         check(ids.size() == 4, "expected 4 modules, got " + ids.size());
@@ -100,7 +101,63 @@ public final class ArmorModifierTest {
                         && Math.abs(ArmorModifications.SPEED_BONUS - 0.05F) < 1e-4F,
                 "plate and speed bonuses must both be 5%");
 
-        System.out.println("ArmorModifierTest OK: 4 modules, legacy migration, random pool and math hold.");
+        // --- Durability steps, degradation and wear math ---
+        check(ArmorDurability.protectionFactor(0, 400) == 1.0F
+                        && ArmorDurability.protectionFactor(100, 400) == 1.0F
+                        && ArmorDurability.protectionFactor(101, 400) == 0.75F
+                        && ArmorDurability.protectionFactor(200, 400) == 0.75F
+                        && ArmorDurability.protectionFactor(201, 400) == 0.50F
+                        && ArmorDurability.protectionFactor(300, 400) == 0.50F
+                        && ArmorDurability.protectionFactor(301, 400) == 0.25F
+                        && ArmorDurability.protectionFactor(399, 400) == 0.25F
+                        && ArmorDurability.protectionFactor(400, 400) == 0.0F,
+                "durability steps must follow 100/75/50/25/0");
+        ArmorStats degraded = ArmorDurability.applyDurability(base, 0.50F);
+        check(Math.abs(degraded.bullet() - 0.20F) < 1e-4F
+                        && Math.abs(degraded.radiation() - 0.25F) < 1e-4F
+                        && Math.abs(degraded.knockbackResistance() - 0.025F) < 1e-4F,
+                "degradation must scale all protection axes");
+        ArmorStats broken = ArmorDurability.applyDurability(base, 0.0F);
+        check(broken.bullet() == 0.0F && broken.bio() == 0.0F && broken.knockbackResistance() == 0.0F,
+                "broken armor must provide zero protection");
+        check(ArmorDurability.wearForDamage(ArmorStats.DamageCategory.MUTANT, com.example.examplemod.combat.PlayerHitZone.BODY, 10.0F)
+                        > ArmorDurability.wearForDamage(ArmorStats.DamageCategory.BULLET, com.example.examplemod.combat.PlayerHitZone.BODY, 10.0F),
+                "mutant claws must wear armor faster than bullets");
+        check(ArmorDurability.wearForDamage(ArmorStats.DamageCategory.BULLET, com.example.examplemod.combat.PlayerHitZone.HEAD, 10.0F)
+                        > ArmorDurability.wearForDamage(ArmorStats.DamageCategory.BULLET, com.example.examplemod.combat.PlayerHitZone.LEG, 10.0F),
+                "head hits must wear armor faster than limb hits");
+
+        // --- Stash-found suit condition ---
+        check(ArmorDurability.stashWearDamage(400, 0.0D) == 300,
+                "lowest stash condition must be 25% remaining");
+        check(ArmorDurability.stashWearDamage(400, 0.9999D) == 1,
+                "top roll must leave only a scratch instead of a factory-new suit");
+        check(ArmorDurability.stashWearDamage(400, 0.5D) == 150,
+                "mid roll must land mid condition");
+        check(ArmorDurability.stashWearDamage(0, 0.5D) == 0 && ArmorDurability.stashWearDamage(-7, 0.5D) == 0,
+                "non-damageable suits must not gain damage");
+        for (double invalid : new double[]{-0.1D, 1.0D, Double.NaN, Double.POSITIVE_INFINITY}) {
+            try {
+                ArmorDurability.stashWearDamage(400, invalid);
+                throw new AssertionError("Invalid loot roll accepted: " + invalid);
+            } catch (IllegalArgumentException expected) { }
+        }
+        RandomSource wearRandom = RandomSource.create(20261205L);
+        int[] tiers = new int[3];
+        for (int i = 0; i < 100_000; i++) {
+            int damage = ArmorDurability.stashWearDamage(400, wearRandom.nextDouble());
+            check(damage >= 1 && damage <= 300, "stash wear escaped its range: " + damage);
+            float factor = ArmorDurability.protectionFactor(damage, 400);
+            check(factor == 1.0F || factor == 0.75F || factor == 0.50F,
+                    "stash armor must stay above the scrap protection tier: " + damage);
+            tiers[factor == 1.0F ? 0 : factor == 0.75F ? 1 : 2]++;
+        }
+        check(tiers[0] > 25_000 && tiers[1] > 25_000 && tiers[2] > 25_000,
+                "all three usable protection tiers must be reachable: " + java.util.Arrays.toString(tiers));
+        check(tiers[0] < 45_000 && tiers[1] < 45_000 && tiers[2] < 45_000,
+                "stash condition must stay uniform, not pile on one tier: " + java.util.Arrays.toString(tiers));
+
+        System.out.println("ArmorModifierTest OK: 4 modules, legacy migration, random pool, durability, stash condition and math hold.");
     }
 
     private static void check(boolean condition, String message) {

@@ -2,6 +2,7 @@
 param(
     [ValidateSet('Start', 'Stop', 'Status', 'RenderFocus', 'RefreshMarkers')]
     [string]$Action = 'Start',
+    [string]$MapId,
     [switch]$OpenBrowser,
     [switch]$ForceRender
 )
@@ -45,6 +46,10 @@ if ($Action -in @('Start', 'RenderFocus', 'RefreshMarkers')) {
     $setup = Get-Content -LiteralPath $setupFile -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 $raidMapIds = $setup.maps -join ','
+if ($MapId) {
+    if ($MapId -notin $setup.maps) { throw "Unknown BlueMap map: $MapId" }
+    $raidMapIds = $MapId
+}
 function Export-BlueMapMarkers {
     # This CLI operation writes only marker files; no terrain render or game launch.
     Push-Location $localDirectory

@@ -44,14 +44,14 @@ public final class ProjectYPdaCatalog {
      * The third column is the issuing faction channel.
      */
     public static final List<Task> TASKS = List.of(
-            new Task("territory_check", Type.TERRITORY_CHECK, 0, 10, 10_000),
-            new Task("squad_hunt", Type.SQUAD_HUNT, 2, 10, 10_000),
-            new Task(STASH_RAID_ID, Type.STASH_RAID, 3, 10, 10_000),
-            new Task("informant_pda", Type.INFORMANT_EXTRACTION, 0, 10, 10_000),
-            new Task(POTERYASHKA_ID, Type.POTERYASHKA, 0, 10, 10_000),
-            new Task(ARTIFACT_DELIVERY_ID, Type.ARTIFACT_DELIVERY, 1, 10, 10_000),
-            new Task(MUTANT_HUNT_ID, Type.MUTANT_HUNT, 1, 10, 10_000),
-            new Task(HUNTER_HUNT_ID, Type.HUNTER_HUNT, 2, 25, 25_000));
+            new Task("territory_check", Type.TERRITORY_CHECK, 0, 15, 10_000),
+            new Task("squad_hunt", Type.SQUAD_HUNT, 2, 15, 10_000),
+            new Task(STASH_RAID_ID, Type.STASH_RAID, 3, 15, 10_000),
+            new Task("informant_pda", Type.INFORMANT_EXTRACTION, 0, 15, 10_000),
+            new Task(POTERYASHKA_ID, Type.POTERYASHKA, 0, 15, 10_000),
+            new Task(ARTIFACT_DELIVERY_ID, Type.ARTIFACT_DELIVERY, 1, 15, 10_000),
+            new Task(MUTANT_HUNT_ID, Type.MUTANT_HUNT, 1, 15, 10_000),
+            new Task(HUNTER_HUNT_ID, Type.HUNTER_HUNT, 2, 15, 25_000));
 
     private ProjectYPdaCatalog() {
     }
@@ -158,6 +158,7 @@ public final class ProjectYPdaCatalog {
             case MUTANT_HUNT -> "pda.examplemod.task." + MUTANT_HUNT_ID + ".title";
             case HUNTER_HUNT -> "pda.examplemod.task." + HUNTER_HUNT_ID + ".title";
             case ARTIFACT_DELIVERY -> "pda.examplemod.task." + ARTIFACT_DELIVERY_ID + ".title";
+            default -> "pda.examplemod.contract." + type.name().substring("CONTRACT_".length()).toLowerCase(java.util.Locale.ROOT) + ".title";
         };
     }
 
@@ -175,6 +176,7 @@ public final class ProjectYPdaCatalog {
             case MUTANT_HUNT -> "pda.examplemod.task." + MUTANT_HUNT_ID + ".description";
             case HUNTER_HUNT -> "pda.examplemod.task." + HUNTER_HUNT_ID + ".description";
             case ARTIFACT_DELIVERY -> "pda.examplemod.task." + ARTIFACT_DELIVERY_ID + ".description";
+            default -> "pda.examplemod.contract." + type.name().substring("CONTRACT_".length()).toLowerCase(java.util.Locale.ROOT) + ".description";
         };
     }
 
@@ -213,7 +215,20 @@ public final class ProjectYPdaCatalog {
         POTERYASHKA,
         ARTIFACT_DELIVERY,
         MUTANT_HUNT,
-        HUNTER_HUNT
+        HUNTER_HUNT,
+        CONTRACT_MILITARY,
+        CONTRACT_BANDITS,
+        CONTRACT_WIRE,
+        CONTRACT_DOSIMETERS,
+        CONTRACT_DOG_TAILS,
+        CONTRACT_NPC,
+        CONTRACT_ITEMS,
+        CONTRACT_CATEGORY,
+        CONTRACT_ARTEFACT,
+        CONTRACT_MUTANT_PARTS,
+        CONTRACT_MUTANT_KILL,
+        CONTRACT_ELITE_HUNT,
+        CONTRACT_HOTZONE_CASE
     }
 
     public record Task(String id, Type type, int factionIndex, int ratingReward,

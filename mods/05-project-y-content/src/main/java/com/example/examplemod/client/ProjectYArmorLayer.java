@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
@@ -64,17 +65,19 @@ public final class ProjectYArmorLayer
         if (com.example.examplemod.compat.oculus.ShadowPassState.active()) {
             return;
         }
-        ItemStack armor = ProjectYArmorClient.armorFor(player);
+        boolean npc = NpcRenderContext.active();
+        ItemStack armor = npc ? player.getItemBySlot(EquipmentSlot.CHEST) : ProjectYArmorClient.armorFor(player);
         if (!(armor.getItem() instanceof LegacyArmorItem armorItem)) {
             return;
         }
         LegacyArmorModel model = ArmorPlayerSkin.model(armorItem);
+        ArmorPlayerSkin.renderHands(poseStack, buffer, packedLight, player, getParentModel(), model);
+        if (npc) return; // TaCZ's equipped armor layer draws the suit.
         // Heavy servo/hose geometry is pointless far away; drop it for LOD.
         model.setDetailGroupsEnabled(player.getEyePosition().distanceToSqr(
                 Minecraft.getInstance().gameRenderer.getMainCamera().getPosition())
                 <= LegacyArmorModel.DETAIL_DISTANCE_SQR);
         model.setPoseSource(getParentModel());
-        ArmorPlayerSkin.renderHands(poseStack, buffer, packedLight, player, getParentModel(), model);
         ResourceLocation texture = TEXTURES.computeIfAbsent(armorItem.definition().id(),
                 id -> new ResourceLocation(ExampleMod.MODID,
                         armorItem.definition().textureResourcePath()));

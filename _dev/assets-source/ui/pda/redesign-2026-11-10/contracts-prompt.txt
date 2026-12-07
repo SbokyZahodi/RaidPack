@@ -1,0 +1,25 @@
+Use case: ui-mockup.
+Create a high fidelity NEW UI design concept for the handheld PDA in Project Y, a Russian Minecraft/TaCZ survival game. The attached screenshot is a reference for real content, the existing five navigation tabs and the PDA palette. Redesign the software interface only. Deliver ONE landscape 16:9 screen-only UI image, ideally 1920x1080, completely straight-on, crisp and readable. The interface should fill almost the entire image; just a very narrow dark rim. Do not reproduce the room, hands, chunky device housing or perspective. This is a practical game interface mockup, not a poster or a wireframe.
+
+Art direction: restrained utilitarian field terminal, matte deep graphite #101513, slightly lighter surfaces #19211D, off-white text #E8ECE8, subdued pale gray-sage accent #AFCCBC. Understated fine contours, small corner radii, generous readable Russian type, no glossy neon effects. Quiet grouping by spacing. Use functional selected-state markers and real progress bars only, no decorative lines. All important text must be appreciably larger and easier to read than in the reference. No scratches or grunge behind text. Existing tiny monochrome glyphs only: gas mask for stalker channel, atom for scientists, simple folded map, check and refresh arrows. No new faction insignias or brand logos.
+
+Information architecture: master-detail CONTRACTS view. One compact top navigation with exactly "Рейд", "Контракты" (selected), "Контакты", "История", "Сообщения"; small clock "03:27" at far right. Under it, left 57% of content is a compact list, right 43% is the selected contract detail. The left panel has filters "Все 5", "В работе 2", "Доступные 3", with "Все 5" selected. A small unobtrusive clock note "Новые предложения через 16:53" is near these filters, clearly about offers. No second giant page title that repeats the tab name.
+
+Show ALL FIVE list rows comfortably and fully visible, with ample spacing but no giant cards. Each row has just a target title, a small status / progress and its reward aligned at the right. Selected first row has a calm sage outline and soft surface. Rows, exact text:
+1. "Компас" / "Сдано 1 / 4" / "13 000 ₽" (active and selected).
+2. "Бандиты" / "Уничтожено 3 / 10" / "19 000 ₽" (active).
+3. "Коготь кота ×5" / "Доступен" / "13 500 ₽".
+4. "Технические чертежи ×5" / "Доступен" / "14 000 ₽".
+5. "Медная проволока ×5" / "Доступен" / "11 500 ₽".
+These are layout sample values; do not add more tasks, badges, tags or inline reroll buttons.
+
+Right detail for the selected first row:
+Tiny existing gas-mask glyph with "Сталкерский канал".
+Large heading "Компас".
+Primary target state, large readable "Сдано 1 / 4", a restrained thin progress meter filled exactly one quarter.
+Secondary count "В рюкзаке 0".
+Short rule text, once only: "Сдача частями в убежище." then "Сданное сохраняется после гибели."
+Reward block "Награда", "13 000 ₽", "+20 рейтинга".
+Wide disabled neutral action button at the bottom of the right panel labelled "Сдать". It must visibly be disabled because the backpack count is zero, no red global error banner. Do not add a second explanation for the zero count.
+
+Compact shared footer: "Новичок · 25 рейтинга" left and "46 400 ₽" right. No large rating bar, no 10,000 denominator, no decorative hardware status, battery or signal indicators. The list has no repeated descriptions, no "Любая локация", no repeated persistence rules and no "Можно выполнить за несколько рейдов". No extra explanatory captions, English, callouts, outside titles, slogans, watermark, fake data graphs or dashboard decorations. The design must feel feasible in a Modern UI game renderer at the physical display's modest size.

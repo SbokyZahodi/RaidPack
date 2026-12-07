@@ -26,6 +26,7 @@ public final class WristwatchArmTest {
     private static final String HOOK_DESC = "(L" + PLAYER + ";" + LEFT_DESC.substring(1);
 
     public static void main(String[] args) throws Exception {
+        verifyBodyHook(args);
         var node = new ClassNode();
         try (var jar = new ZipFile(args[0])) {
             new ClassReader(jar.getInputStream(jar.getEntry(PLAYER + ".class"))).accept(node, 0);
@@ -80,6 +81,39 @@ public final class WristwatchArmTest {
         render.invoke(renderer, null, null, -1, null);
         require(type.getField("watchCalls").getInt(null) == 50, "Cancellation must not draw a duplicate armor watch");
         System.out.println("Wristwatch arm hook: Minecraft bytecode, post-pose ordering, verifier, idempotence and cancelled-arm isolation passed; no game started.");
+    }
+
+    private static void verifyBodyHook(String[] args) throws Exception {
+        var renderer = new ClassNode();
+        String name = "net/minecraft/client/renderer/entity/LivingEntityRenderer";
+        try (var jar = new ZipFile(args[0])) {
+            new ClassReader(jar.getInputStream(jar.getEntry(name + ".class"))).accept(renderer, 0);
+        }
+        var engine = new NashornScriptEngineFactory().getScriptEngine();
+        engine.eval(Files.readString(Path.of(args[2])));
+        var script = (Invocable) engine;
+        script.invokeFunction("restoreWatchBodyArm", renderer, "m_7392_", "m_5933_");
+        var render = renderer.methods.stream().filter(m -> m.name.equals("m_7392_")
+                && m.desc.startsWith("(Lnet/minecraft/world/entity/LivingEntity;")).findFirst().orElseThrow();
+        int setup = -1;
+        int hook = -1;
+        int draw = -1;
+        for (var insn : render.instructions) {
+            if (!(insn instanceof MethodInsnNode call)) continue;
+            if (call.name.equals("m_6973_")) setup = render.instructions.indexOf(call);
+            if (call.name.equals("applyWatchBodyPose")) {
+                require(hook < 0, "Exactly one body pose hook");
+                hook = render.instructions.indexOf(call);
+                require(call.getNext() instanceof MethodInsnNode next && next.name.equals("m_5933_"),
+                        "Restore the right arm after the FPM setup injection and before visibility checks");
+            }
+            if (call.name.equals("m_7695_")) draw = render.instructions.indexOf(call);
+        }
+        require(setup >= 0 && setup < hook && hook < draw, "Body pose hook must precede skin rendering");
+        new Analyzer<>(new BasicVerifier()).analyze(renderer.name, render);
+        int size = render.instructions.size();
+        script.invokeFunction("restoreWatchBodyArm", renderer, "m_7392_", "m_5933_");
+        require(size == render.instructions.size(), "Body pose hook must be idempotent");
     }
 
     private static ClassNode fixture() {

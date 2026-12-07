@@ -1,6 +1,7 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.ExampleMod;
+import com.example.examplemod.inventory.ProjectYBackpackInventory;
 import com.example.examplemod.inventory.ProjectYWeaponLoadout;
 import com.example.examplemod.network.SyncWeaponLoadoutPacket;
 import net.minecraft.world.entity.player.Player;
@@ -49,7 +50,7 @@ public final class WeaponHudClient {
     public static boolean isActiveWeaponAt(int inventorySlot, Player player) {
         return activeSlot >= 0
                 && activeInventorySlot == inventorySlot
-                && !player.getInventory().getItem(inventorySlot).isEmpty();
+                && !ProjectYBackpackInventory.of(player).getItem(inventorySlot).isEmpty();
     }
 
     public static boolean hasItem(int slot, Player player) {
@@ -66,7 +67,7 @@ public final class WeaponHudClient {
             return stored;
         }
         if (slot == activeSlot && activeInventorySlot >= 0) {
-            ItemStack active = player.getInventory().getItem(activeInventorySlot);
+            ItemStack active = ProjectYBackpackInventory.of(player).getItem(activeInventorySlot);
             if (!active.isEmpty()) {
                 return active;
             }

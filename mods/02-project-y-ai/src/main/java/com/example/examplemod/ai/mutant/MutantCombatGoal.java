@@ -1,7 +1,9 @@
 package com.example.examplemod.ai.mutant;
 
 import com.example.examplemod.ai.awareness.CombatPerception;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.phys.Vec3;
@@ -13,10 +15,15 @@ import java.util.List;
 final class MutantCombatGoal extends Goal {
     private final MutantEntity mob;
     private final MutantPathDriver movement;
-    private int attackCooldown, chargeCooldown, windup, chargeTicks, recovery;
+    private long attackReadyAt, slamReadyAt;
+    private int chargeCooldown, windup, chargeTicks, recovery;
     private int retreatTicks, biteRecovery, packRefresh;
     private Vec3 chargeDestination, escape;
     private List<MutantEntity> pack = List.of();
+    private LivingEntity attackTarget;
+    private Vec3 strikeOrigin, strikeDirection;
+    private float strikeYaw;
+    private boolean chargeImpact;
 
     MutantCombatGoal(MutantEntity mob) {
         this.mob = mob;
@@ -25,7 +32,7 @@ final class MutantCombatGoal extends Goal {
     }
 
     @Override public boolean canUse() { return mob.getTarget() != null; }
-    @Override public boolean canContinueToUse() { return canUse(); }
+    @Override public boolean canContinueToUse() { return canUse() || mob.isAttacking(); }
     @Override public boolean requiresUpdateEveryTick() { return true; }
     @Override public void start() {
         mob.clearRestriction(); // The quest home bounds roaming, never a response to an attack.
@@ -35,6 +42,9 @@ final class MutantCombatGoal extends Goal {
     @Override public void stop() {
         mob.getNavigation().stop();
         mob.setRunning(false);
+        mob.finishAttack();
+        attackTarget = null;
+        chargeImpact = false;
         movement.reset();
         windup = chargeTicks = recovery = retreatTicks = biteRecovery = 0;
         chargeDestination = escape = null;
@@ -42,22 +52,22 @@ final class MutantCombatGoal extends Goal {
     }
 
     @Override public void tick() {
+        String kind = MutantContent.kind(mob.getType()).id();
+        if (chargeCooldown > 0) chargeCooldown--;
+        if (tickAttack(kind)) return;
         LivingEntity target = mob.getTarget();
         if (target == null) return;
-        if (attackCooldown > 0) attackCooldown--;
-        if (chargeCooldown > 0) chargeCooldown--;
         if (biteRecovery > 0) biteRecovery--;
         Vec3 destination = mob.pursuitPosition();
         mob.getLookControl().setLookAt(destination.x, destination.y + target.getBbHeight() * .6, destination.z, 30, 30);
-        String kind = MutantContent.kind(mob.getType()).id();
         if (--packRefresh <= 0) {
             pack = mob.combatPack(target, 24);
             packRefresh = 20;
         }
         if ("flesh".equals(kind) && retreat(target)) return;
         if ("boar".equals(kind) && charge(target)) return;
-        boolean hit = strike(target);
-        if (hit && MutantCombatRules.canine(kind)) biteRecovery = 16;
+        if ("pseudogigant".equals(kind) && trySlam(target)) return;
+        if (tryStrike(target, false)) return;
         if (MutantCombatRules.canine(kind) && flank(target, destination)) return;
         pursue(target, "pseudogigant".equals(kind) ? 1.25 : 1.5);
     }
@@ -76,7 +86,7 @@ final class MutantCombatGoal extends Goal {
             escape = DefaultRandomPos.getPosAway(mob, 14, 5, mob.pursuitPosition());
         mob.setRunning(true);
         if (escape != null) movement.move(escape, 1.7, "escape");
-        if (mob.getNavigation().isDone()) strike(target);
+        if (mob.getNavigation().isDone()) tryStrike(target, false);
         return true;
     }
 
@@ -107,7 +117,6 @@ final class MutantCombatGoal extends Goal {
         if (recovery > 0) {
             recovery--;
             pursue(target, .9);
-            strike(target);
             return true;
         }
         if (windup > 0) {
@@ -121,12 +130,13 @@ final class MutantCombatGoal extends Goal {
             return true;
         }
         if (chargeTicks > 0) {
+            if (tryStrike(target, true)) {
+                finishCharge();
+                return true;
+            }
             mob.setRunning(true);
             boolean moving = movement.move(chargeDestination, 2.15, "charge");
-            if (strike(target)) {
-                target.knockback(1.1, mob.getX() - target.getX(), mob.getZ() - target.getZ());
-                finishCharge();
-            } else if (--chargeTicks == 0 || mob.horizontalCollision || !moving
+            if (--chargeTicks == 0 || mob.horizontalCollision || !moving
                     || mob.position().distanceToSqr(chargeDestination) < 2) finishCharge();
             return true;
         }
@@ -147,7 +157,7 @@ final class MutantCombatGoal extends Goal {
     }
 
     private void pursue(LivingEntity target, double speed) {
-        if (mob.distanceToSqr(target) < reachSqr(target) * .65 && CombatPerception.visible(mob, target)) {
+        if (mob.distanceToSqr(target) <= reachSqr(target) && CombatPerception.visible(mob, target)) {
             mob.getNavigation().stop();
             mob.setRunning(false);
             movement.reset();
@@ -157,14 +167,114 @@ final class MutantCombatGoal extends Goal {
         movement.move(mob.pursuitPosition(), speed, "pursue");
     }
 
+    private double reach(LivingEntity target) {
+        return (mob.getBbWidth() + target.getBbWidth()) * .5 + .6;
+    }
+
     private double reachSqr(LivingEntity target) {
-        double reach = (mob.getBbWidth() + target.getBbWidth()) * .5 + .6;
+        double reach = reach(target);
         return reach * reach;
     }
-    private boolean strike(LivingEntity target) {
-        if (attackCooldown > 0 || mob.distanceToSqr(target) > reachSqr(target)
-                || !CombatPerception.visible(mob, target)) return false;
-        attackCooldown = 20;
-        return mob.doHurtTarget(target);
+    private boolean tryStrike(LivingEntity target, boolean charging) {
+        if (mob.level().getGameTime() < attackReadyAt
+                || !mob.onGround() && !mob.isInWater() || !canReach(target)) return false;
+        beginAttack(MutantAttack.MELEE, target, charging);
+        return true;
+    }
+
+    private boolean trySlam(LivingEntity target) {
+        long now = mob.level().getGameTime();
+        if (now < slamReadyAt || now < attackReadyAt || !mob.onGround() || !target.isAlive()
+                || mob.distanceToSqr(target) > 7 * 7 || !CombatPerception.visible(mob, target)) return false;
+        slamReadyAt = now + 160;
+        beginAttack(MutantAttack.SLAM, target, false);
+        return true;
+    }
+
+    private void beginAttack(MutantAttack attack, LivingEntity target, boolean charging) {
+        long now = mob.level().getGameTime();
+        attackReadyAt = attack.timing(MutantContent.kind(mob.getType()).id()).readyAt(now);
+        attackTarget = target;
+        chargeImpact = charging;
+        mob.getNavigation().stop();
+        movement.reset();
+        mob.setRunning(false);
+        mob.startAttack(attack, now);
+        if (attack == MutantAttack.MELEE) {
+            strikeOrigin = mob.position();
+            Vec3 heading = target.position().subtract(strikeOrigin).multiply(1, 0, 1);
+            strikeYaw = heading.lengthSqr() > 1.0E-6 ? yawTo(target) : mob.getYRot();
+            strikeDirection = Vec3.directionFromRotation(0, strikeYaw);
+            prepareStrike(target);
+        } else {
+            face(target);
+        }
+    }
+
+    private boolean tickAttack(String kind) {
+        MutantAttack attack = mob.activeAttack();
+        if (attack == null) return false;
+        var timing = attack.timing(kind);
+        long elapsed = mob.attackAge();
+        if (elapsed >= timing.durationTicks()) {
+            attackTarget = null;
+            mob.finishAttack();
+            return false;
+        }
+        LivingEntity target = attackTarget;
+        if (target != null) {
+            if (elapsed >= timing.impactTick()) {
+                attackTarget = null; // Swings connect at most once, including misses and blocked hits.
+                mob.setAttackAdvance(Vec3.ZERO);
+                if (attack == MutantAttack.SLAM) mob.performSlam();
+                else impact(target, kind);
+            } else if (attack == MutantAttack.MELEE) {
+                prepareStrike(target);
+            } else if (target.isAlive() && target.level() == mob.level()) {
+                face(target);
+            }
+        }
+        return true;
+    }
+
+    private void impact(LivingEntity target, String kind) {
+        mob.playSound(MutantContent.sound(mob.getType(), "attack"), 1, 1);
+        if (!canReach(target) || !inStrikeArc(target.position().subtract(mob.position()))
+                || !mob.doHurtTarget(target)) return;
+        if (chargeImpact) target.knockback(1.1, mob.getX() - target.getX(), mob.getZ() - target.getZ());
+        if (MutantCombatRules.canine(kind)) biteRecovery = MutantAttack.RECOVERY_TICKS;
+    }
+
+    private void prepareStrike(LivingEntity target) {
+        mob.setYRot(Mth.approachDegrees(mob.getYRot(), strikeYaw, 30F));
+        Vec3 gap = target.position().subtract(mob.position());
+        double advance = 0;
+        if (mob.onGround() && target.isAlive() && target.level() == mob.level()
+                && Math.abs(gap.y) <= 1 && inStrikeArc(gap)) {
+            double travelled = mob.position().subtract(strikeOrigin).dot(strikeDirection);
+            advance = MutantCombatRules.meleeAdvance(gap.dot(strikeDirection), travelled, reach(target),
+                    mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+            if (advance > 0 && !CombatPerception.visible(mob, target)) advance = 0;
+        }
+        mob.setAttackAdvance(strikeDirection.scale(advance));
+    }
+
+    private boolean inStrikeArc(Vec3 gap) {
+        return MutantCombatRules.inMeleeArc(gap.dot(strikeDirection), gap.horizontalDistanceSqr());
+    }
+
+    private boolean canReach(LivingEntity target) {
+        return target.isAlive() && mob.canAttack(target) && mob.distanceToSqr(target) <= reachSqr(target)
+                && CombatPerception.visible(mob, target);
+    }
+
+    private void face(LivingEntity target) {
+        if (mob.getX() != target.getX() || mob.getZ() != target.getZ()) {
+            mob.setYRot(Mth.approachDegrees(mob.getYRot(), yawTo(target), 30F));
+        }
+    }
+
+    private float yawTo(LivingEntity target) {
+        return (float) Math.toDegrees(Math.atan2(target.getZ() - mob.getZ(), target.getX() - mob.getX())) - 90F;
     }
 }

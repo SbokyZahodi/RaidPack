@@ -3,6 +3,7 @@ package com.example.examplemod.client;
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.client.model.LegacyArmorModel;
 import com.example.examplemod.client.model.ArmorSkinHand;
+import com.example.examplemod.client.model.ArmorSleeveCuff;
 import com.example.examplemod.content.LegacyArmorDefinition;
 import com.example.examplemod.content.LegacyArmorItem;
 import net.minecraft.client.Minecraft;
@@ -68,21 +69,20 @@ public final class LegacyArmorFirstPersonRenderer {
         if (event.getPlayer().isInvisible()) {
             return;
         }
-        // The full skin cube can protrude through tapered sleeves and gloves.
-        // Keep only the uncovered hand below the actual expanded mesh's cuff.
+        ArmorSleeveCuff cuff = armor.handCuff(event.getArm());
+        if (cuff == null) return;
         // Both meshes use neutral player space, without PlayerRenderer's idle pose.
         ModelPart skin = SKIN_MODELS.computeIfAbsent(event.getPlayer().getModelName(), name ->
                 Minecraft.getInstance().getEntityModels().bakeLayer(
                         "slim".equals(name) ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER));
         ModelPart arm = skin.getChild(event.getArm() == HumanoidArm.RIGHT ? "right_arm" : "left_arm");
-        float cuffY = armor.firstPersonSkinStart(event.getArm());
         ArmorSkinHand hand = SKIN_HANDS.computeIfAbsent(
-                new SkinHandKey(event.getPlayer().getModelName(), event.getArm(), cuffY),
-                ignored -> ArmorSkinHand.bake(arm, cuffY));
+                new SkinHandKey(event.getPlayer().getModelName(), event.getArm(), cuff),
+                ignored -> ArmorSkinHand.bake(arm, cuff));
         hand.render(event.getPoseStack(), event.getMultiBufferSource().getBuffer(
                         RenderType.entitySolid(event.getPlayer().getSkinTextureLocation())),
                 event.getPackedLight());
     }
 
-    private record SkinHandKey(String model, HumanoidArm arm, float cuffY) { }
+    private record SkinHandKey(String model, HumanoidArm arm, ArmorSleeveCuff cuff) { }
 }

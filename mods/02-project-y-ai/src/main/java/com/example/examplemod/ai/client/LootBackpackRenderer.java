@@ -17,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 /** Uses a compact ZCraft black backpack for the stash quest and the legacy model otherwise. */
 public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntity> {
     private static ItemStack cachedStack;
-    private static ItemStack dropStack;
 
     public LootBackpackRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -28,19 +27,21 @@ public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntit
     public void render(LootBackpackEntity entity, float entityYaw, float partialTick,
                        PoseStack pose, MultiBufferSource buffers, int packedLight) {
         if (entity.isAirdrop()) {
-            if (dropStack == null) {
-                var id = new ResourceLocation("zcraft_decorations", "sfz_daxingwuqixiang");
-                var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id);
-                dropStack = item == null || item == net.minecraft.world.item.Items.AIR
-                        ? new ItemStack(net.minecraft.world.level.block.Blocks.CHEST) : new ItemStack(item);
-            }
-            AirdropParachute.render(pose, buffers, packedLight, entity.parachuteInflation(partialTick));
             pose.pushPose();
-            pose.translate(0, .28, 0);
-            pose.scale(1.5F, 1.5F, 1.5F);
-            Minecraft.getInstance().getItemRenderer().renderStatic(dropStack, ItemDisplayContext.FIXED,
-                    packedLight, OverlayTexture.NO_OVERLAY, pose, buffers, entity.level(), entity.getId());
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(entity.getYRot()));
+            float landedAge = entity.airdropLandedAge(partialTick);
+            float time = entity.airdropAge(partialTick);
+            float inflation = entity.parachuteInflation(partialTick);
+            pose.pushPose();
+            float airborne = landedAge < 0 ? 1 : (float)Math.exp(-landedAge / 4);
+            pose.translate(0, com.example.examplemod.ai.events.EventPresentation.settle(landedAge), 0);
+            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(airborne * 1.4F * (float)Math.sin(time * .031)));
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(airborne * .8F * (float)Math.sin(time * .024 + 1)));
+            EventEquipmentMesh.render("air_cargo", pose, buffers, packedLight);
             pose.popPose();
+            AirdropParachute.render(pose, buffers, packedLight, inflation, time);
+            pose.popPose();
+            EventSceneEffects.cargo(entity, partialTick, pose, buffers, packedLight);
             super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
             return;
         }
@@ -63,6 +64,13 @@ public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntit
                 OverlayTexture.NO_OVERLAY, pose, buffers, entity.level(), entity.getId());
         pose.popPose();
         super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
+    }
+
+    @Override
+    public boolean shouldRender(LootBackpackEntity entity, net.minecraft.client.renderer.culling.Frustum frustum,
+                                double x, double y, double z) {
+        if (!entity.isAirdrop()) return super.shouldRender(entity, frustum, x, y, z);
+        return entity.shouldRender(x,y,z) && frustum.isVisible(entity.getBoundingBox().inflate(5, 8, 5));
     }
 
     @Override

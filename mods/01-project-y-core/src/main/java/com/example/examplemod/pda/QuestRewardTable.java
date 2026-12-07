@@ -24,6 +24,27 @@ public final class QuestRewardTable {
     private QuestRewardTable() {
     }
 
+    /** One additional gun OR suit, rolled once when a contract appears and kept in its saved terms. */
+    public static List<RewardItem> rollContractGear(Random random, int difficulty, QuestLocation ceiling) {
+        return rollContractGear(random, difficulty, ceiling, ProjectYTradeCatalog.Offer::isAvailable);
+    }
+
+    static List<RewardItem> rollContractGear(Random random, int difficulty, QuestLocation ceiling,
+                                            Predicate<ProjectYTradeCatalog.Offer> available) {
+        if (random.nextInt(100) >= ContractRules.gearChance(difficulty)) return List.of();
+        List<ProjectYTradeCatalog.Offer> pool = ProjectYTradeCatalog.all().stream()
+                .filter(offer -> (offer.gunId() != null || offer.category() == ProjectYTradeCatalog.Category.ARMOR
+                            && offer.sub() != ProjectYTradeCatalog.Sub.ARMOR_CLOTHING)
+                        && offer.price() > 0 && offer.price() <= ContractRules.gearBudget(difficulty)
+                        && allows(offer, ceiling) && available.test(offer)).toList();
+        boolean armor = random.nextBoolean();
+        var categoryPool = pool.stream().filter(offer -> armor
+                ? offer.category() == ProjectYTradeCatalog.Category.ARMOR : offer.gunId() != null).toList();
+        if (categoryPool.isEmpty()) categoryPool = pool;
+        if (categoryPool.isEmpty()) return List.of();
+        return List.of(new RewardItem(categoryPool.get(random.nextInt(categoryPool.size())).id(), 1));
+    }
+
     /** Rolls up to {@code count} reward stacks for the given location. */
     public static List<RewardItem> roll(Random random, QuestLocation location, int count) {
         return roll(random, location, count, ProjectYTradeCatalog.Offer::isAvailable);
