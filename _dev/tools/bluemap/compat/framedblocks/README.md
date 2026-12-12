@@ -33,7 +33,7 @@
 Сборка и неигровые тесты: `../../build-framedblocks.ps1`. Она также вызывается
 из `setup-bluemap.ps1`. Компилятор Eclipse JDT 3.46.0 скачивается с Maven Central
 и проверяется по SHA-256. Полученный JAR устанавливается только в
-`.local/config/packs/90-project-y-framedblocks.jar`.
+`.local/config/packs/90-raidpack-framedblocks.jar`.
 
 Первый рендер с адаптером выполнен заново для одного Агропрома. Прежний рендер
 сохранён для отката в `.local/web/maps/smooth_agroprom-before-framedblocks`.

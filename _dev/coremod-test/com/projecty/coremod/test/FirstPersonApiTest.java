@@ -29,6 +29,13 @@ public final class FirstPersonApiTest {
             ClassNode modelPartMixin = read(fpm, "dev/tr7zw/firstperson/mixins/ModelPartMixin.class");
             require(modelPartMixin.interfaces.contains("dev/tr7zw/firstperson/versionless/mixinbase/ModelPartBase"),
                     "ModelPartMixin must give body model parts the hide/show API");
+            ClassNode api = read(fpm, "dev/tr7zw/firstperson/api/FirstPersonAPI.class");
+            require(hasMethod(api, "registerPlayerHandler", "(Ljava/lang/Object;)V",
+                            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC),
+                    "FirstPersonAPI.registerPlayerHandler(Object)");
+            ClassNode activation = read(fpm, "dev/tr7zw/firstperson/api/ActivationHandler.class");
+            require(hasMethod(activation, "preventFirstperson", "()Z", Opcodes.ACC_PUBLIC),
+                    "ActivationHandler.preventFirstperson()");
             ClassNode gun = read(tacz, "com/tacz/guns/api/item/IGun.class");
             require(hasMethod(gun, "getIGunOrNull", "(Lnet/minecraft/world/item/ItemStack;)Lcom/tacz/guns/api/item/IGun;",
                             Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC),

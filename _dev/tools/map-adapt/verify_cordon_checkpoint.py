@@ -54,7 +54,7 @@ def verify():
         assert set(now)==set(baseline)
         assert all(now[p]==sha for p,sha in baseline.items() if p not in changed),'Unrelated world file changed'
         assert manifest(TEMPLATE)==json.loads((receipts[0][0]/'template-before-sha256.json').read_text()),'Template changed'
-        canonical=ROOT/'maps/stalwar-1.20.1/zones/project_y_zones.json'
+        canonical=ROOT/'maps/stalwar-1.20.1/zones/raidpack_zones.json'
         assert canonical.read_bytes()==(WORLD/canonical.name).read_bytes()
         zones=json.loads(canonical.read_bytes());boundary=next(o for o in zones['objects'] if o['id']=='cordon_boundary')
         from cordon_location import native

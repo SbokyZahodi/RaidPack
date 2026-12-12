@@ -13,7 +13,7 @@ broken cobblestone-wall runs along the north lip. The anomaly fields
 themselves are spawned by AnomalyZoneSpawner from the authored region
 (anomaly_zone_blackhole); existing trees, the pond and everything outside the
 hollow stay untouched. No new block entities, no light blocks. The zone
-contour is authored separately in maps/stalwar-1.20.1/zones/project_y_zones.json.
+contour is authored separately in maps/stalwar-1.20.1/zones/raidpack_zones.json.
 
 Safe-write discipline (same as rework_anomaly_carousel.py): exclusive session
 lock, staged regions with byte-verified untouched chunks, atomic replace with

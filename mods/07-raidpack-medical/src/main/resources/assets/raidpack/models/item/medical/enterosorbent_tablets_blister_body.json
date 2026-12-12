@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "model": "raidpack:models/item/medical/enterosorbent_tablets_blister_body.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "raidpack:item/medical_tablets/foil"
+  }
+}

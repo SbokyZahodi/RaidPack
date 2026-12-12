@@ -1,0 +1,1 @@
+{"variants":{"half=lower":{"model":"minecraft:block/large_fern_bottom","renderer":"raidpack:sloped_plant"},"half=upper":{"model":"minecraft:block/large_fern_top","renderer":"raidpack:sloped_plant"}}}

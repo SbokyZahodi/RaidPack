@@ -1,4 +1,4 @@
-﻿{
+{
     "schema":  1,
     "mapId":  "stalwar-1.20.1",
     "worldName":  "StalWar-1.20.1",
@@ -6,10 +6,10 @@
     "forge":  "47.4.10",
     "instance":  "Project Y - TaCZ",
     "zones":  {
-                  "path":  "maps/stalwar-1.20.1/zones/project_y_zones.json",
-                  "format":  "project-y-zone-studio",
+                  "path":  "maps/stalwar-1.20.1/zones/raidpack_zones.json",
+                  "format":  "raidpack-zone-studio",
                   "version":  1,
-                  "sha256":  "c21284eccc18505b809ea0926dc77b99d9dbe54fffcbefe77585eff5131bc8ff"
+                  "sha256":  "2a944dca9597c34dc44e5c5676f9dfb82a692ee30b1e2a70656c26126b466c20"
               },
     "snapshot":  {
                      "releaseTag":  "map-stalwar-1.20.1-v0.1.0",

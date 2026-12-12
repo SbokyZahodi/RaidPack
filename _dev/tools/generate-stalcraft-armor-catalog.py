@@ -41,7 +41,10 @@ CATEGORY = {'Одежда': 'CLOTHING', 'Боевые': 'COMBAT',
             'Комбинированные': 'COMBINED', 'Научные': 'SCIENTIFIC'}
 # Source IDs removed from the Project Y catalog by design. They still exist in
 # the original assembly but must not be registered, installed or sold again.
-EXCLUDED = {'25008', '25043', '25301'}
+EXCLUDED = {'25008', '25043', '25301', '25139', '25140', '25142'}
+# Source IDs that stay registered but are never sold or looted, by design:
+# shop-clothing and joke names removed from trader catalogs and NPC loot.
+NOT_SOLD = {'25141', '25143', '25146', '25148', '25150', '25151', '25200', '25253'}
 
 
 def number(entry, key):
@@ -93,7 +96,8 @@ def main():
             candidates = [(id, by_id[original]) for id, original in LEGACY.items()
                           if LEGACY_RANK[id] == item_rank]
         base_id, _ = min(candidates, key=lambda pair: similarity(entry, pair[1]))
-        sold = entry.get('hide_in_pda', '').lower() != 'true' and not entry['source'].startswith('admins/')
+        sold = (entry.get('hide_in_pda', '').lower() != 'true' and not entry['source'].startswith('admins/')
+                and source_id not in NOT_SOLD)
         additions.append({'id': source_id, 'name': entry['name'], 'base': base_id,
                           'rank': item_rank, 'category': CATEGORY.get(entry.get('pda_category')),
                           'breathing': ('CLOSED_CIRCUIT' if 'balon' in entry['model'] else

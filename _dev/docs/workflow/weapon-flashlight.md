@@ -1,7 +1,7 @@
 # Собственный оружейный фонарь Project Y
 
 Обвес `raidpack:weapon_flashlight` — «Тактический фонарь Nightstick».
-Ресурсы принадлежат `05-project-y-content`, API оружия изолировано в
+Ресурсы принадлежат `05-raidpack-content`, API оружия изолировано в
 `compat/tacz`. Модель, текстуры, LOD и иконка переиспользуются из Nightstick
 TaCZ. Установка — в лазерный слот оружия с тегами `tacz:ar_laser` или
 `tacz:pistol_laser`. Вес — 0,2, штраф ADS — 0,06, бонуса к точности нет.

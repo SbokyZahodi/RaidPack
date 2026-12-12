@@ -822,7 +822,19 @@ async function regionOverviewTile(worldPath, dimensionId, regionX, regionZ) {
 }
 
 function sidecarPath(worldPath) {
-  return path.join(worldPath, "project_y_zones.json");
+  return path.join(worldPath, "raidpack_zones.json");
+}
+
+// Older worlds still carry the legacy sidecar; reading it keeps them editable
+// until the first save writes the new file.
+async function sidecarReadPath(worldPath) {
+  const current = sidecarPath(worldPath);
+  try {
+    await stat(current);
+    return current;
+  } catch {
+    return path.join(worldPath, "project_y_zones.json");
+  }
 }
 
 async function readSavedData(worldPath, fileName) {
@@ -893,14 +905,14 @@ function legacyObjectsFromSavedData(regionData, annotationData) {
 
 async function readZones(worldPath) {
   try {
-    const text = await readFile(sidecarPath(worldPath), "utf8");
+    const text = await readFile(await sidecarReadPath(worldPath), "utf8");
     const value = JSON.parse(text);
     return value && Array.isArray(value.objects) ? value : { version: 1, objects: [] };
   } catch {
     const objects = legacyObjectsFromSavedData(
       await readSavedData(worldPath, "project_y_regions.dat"),
       await readSavedData(worldPath, "project_y_zone_annotations.dat"));
-    return { format: "project-y-zone-studio", version: 1, objects, source: "mod-saveddata" };
+    return { format: "raidpack-zone-studio", version: 1, objects, source: "mod-saveddata" };
   }
 }
 
@@ -993,7 +1005,7 @@ function sanitizeObject(object) {
 async function saveZones(worldPath, body) {
   const objects = Array.isArray(body?.objects) ? body.objects.map(sanitizeObject) : [];
   const value = {
-    format: "project-y-zone-studio",
+    format: "raidpack-zone-studio",
     version: 1,
     worldName: path.basename(worldPath),
     updatedAt: new Date().toISOString(),
@@ -1181,6 +1193,6 @@ const server = http.createServer((request, response) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Project Y Zone Studio: http://127.0.0.1:${PORT}`);
+  console.log(`RaidPack Zone Studio: http://127.0.0.1:${PORT}`);
   console.log("Select a Minecraft world folder in the browser or pass --world <path>.");
 });

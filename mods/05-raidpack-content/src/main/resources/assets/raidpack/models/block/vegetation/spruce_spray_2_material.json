@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout_mipped",
+  "textures": {"particle": "raidpack:block/vegetation/spruce_spray_2", "all": "raidpack:block/vegetation/spruce_spray_2"},
+  "elements": [{"from": [0, 0, 0], "to": [1, 1, 0], "faces": {"north": {"texture": "#all"}}}]
+}

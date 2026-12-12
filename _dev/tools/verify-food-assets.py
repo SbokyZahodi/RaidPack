@@ -5,10 +5,11 @@ import math
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
+ASSETS = ROOT / 'mods/05-raidpack-content/src/main/resources/assets/raidpack'
 MODELS = ASSETS / 'models/item/food'
 EXPECTED = {'bread', 'bread_bite1', 'bread_bite2', 'sausage', 'sausage_bite1', 'sausage_bite2',
-            'stew', 'stew_open', 'stew_lid', 'stew_spoon', 'stew_spoon_full', 'energy', 'energy_open', 'energy_lid'}
+            'stew', 'stew_open', 'stew_open_1', 'stew_open_2', 'stew_lid', 'stew_spoon', 'stew_spoon_full',
+            'energy', 'energy_open', 'energy_lid'}
 assert {p.stem for p in MODELS.glob('*.json')} == EXPECTED
 materials = set()
 for line in '\n'.join(path.read_text() for path in MODELS.glob('*.mtl')).splitlines():
@@ -17,7 +18,7 @@ for line in '\n'.join(path.read_text() for path in MODELS.glob('*.mtl')).splitli
         namespace, resource = line.split()[1].split(':')
         assert namespace == 'raidpack'
         with Image.open(ASSETS / 'textures' / (resource + '.png')) as texture:
-            assert texture.size == (256, 256)
+            assert texture.size == (512, 512)
             assert texture.mode == 'RGB'
             texture.verify()
 
@@ -55,7 +56,7 @@ for name in sorted(EXPECTED):
     assert vertices and all(-.1 <= x <= 1.1 for v in vertices for x in v)
 atlas = json.loads((ASSETS.parent / 'minecraft/atlases/blocks.json').read_text(encoding='utf-8'))
 assert {'type': 'minecraft:directory', 'source': 'models/food', 'prefix': 'models/food/'} in atlas['sources']
-core = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/sounds.json'
+core = ROOT / 'mods/01-raidpack-core/src/main/resources/assets/raidpack/sounds.json'
 sounds = json.loads(core.read_text(encoding='utf-8'))
 for name, clip in (('food_bread', 'bread'), ('food_sausage', 'sausage'), ('food_stew', 'stew'),
                    ('food_energy', 'energy')):
@@ -68,7 +69,7 @@ for name, clip in (('food_bread', 'bread'), ('food_sausage', 'sausage'), ('food_
 energy_model = json.loads((ASSETS / 'models/item/energy_drink.json').read_text(encoding='utf-8'))
 assert energy_model == {'parent': 'minecraft:item/generated',
                         'textures': {'layer0': 'minecraft:item/milk_bucket'}}
-lang_root = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/lang'
+lang_root = ROOT / 'mods/01-raidpack-core/src/main/resources/assets/raidpack/lang'
 for locale in ('ru_ru', 'en_us'):
     lang = json.loads((lang_root / f'{locale}.json').read_text(encoding='utf-8'))
     assert lang['item.raidpack.energy_drink']
@@ -78,7 +79,7 @@ for locale in ('ru_ru', 'en_us'):
         with Image.open(ASSETS / f'textures/mob_effect/{effect}.png') as icon:
             assert icon.size == (32,32) and icon.mode == 'RGBA'
             assert icon.getchannel('A').getextrema() == (0,255)
-presentation = (ROOT / 'mods/05-project-y-content/src/main/java/com/raidpack/content/food/'
+presentation = (ROOT / 'mods/05-raidpack-content/src/main/java/com/raidpack/content/food/'
                 'FoodPresentation.java').read_text(encoding='utf-8')
 assert 'ENERGY("raidpack:energy_drink"' in presentation
 assert 'MILK_BUCKET' not in presentation and 'milk_bucket' not in presentation

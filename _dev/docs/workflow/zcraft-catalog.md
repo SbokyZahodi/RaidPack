@@ -29,7 +29,7 @@
   каждого из 734 вариантов не заявляется. Таблица даёт назначение семейства;
   неоднородные `wu_zi_xiang` и `yao_xiang` разобраны по вариантам в спецификации;
 - русские имена сверены с переводом Project Y Core
-  `mods/01-project-y-core/src/main/resources/assets/zcraft_decorations/lang/ru_ru.json`.
+  `mods/01-raidpack-core/src/main/resources/assets/zcraft_decorations/lang/ru_ru.json`.
   При видимом расхождении подпись ниже описывает модель; перевод не изменялся.
 
 Категория и применение — рекомендации строительства Project Y. Наличие в списке

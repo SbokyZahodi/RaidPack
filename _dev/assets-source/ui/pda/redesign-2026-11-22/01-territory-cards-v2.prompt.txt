@@ -1,8 +1,0 @@
-Built-in image_gen. Visual mockup revision only.
-
-Use case: precise-object-edit / ui-mockup.
-Input image is the selected approved first variant of the Project Y PDA Raid screen, and is the exact edit target.
-Make exactly TWO small edits, preserve everything else:
-1. Remove the heading "Выход в Зону" completely. Fill its former text area seamlessly with the same plain dark screen background. Do not add any replacement heading. Keep both territory cards at their current position and dimensions, preserve the existing top margin space rather than rearranging the layout.
-2. Remove the thin right-pointing arrow icon from the sand-colored action button at bottom right. Keep the same button's position, size, sand color, subtle texture and rounded corners. Its ONLY content must be the exact Russian text "В РЕЙД", horizontally and vertically centered over the whole button. There must be no arrow and no other icon in that button.
-Strict invariants: Keep unchanged the two cards with their exact terrain map artwork, all card typography and threat labels, T1/T2 markings, checkmark on selected left card, selected outline, all top navigation labels, time, footer rank and balance, the physical black PDA casing, background environment, hands, camera, perspective, image proportions, lighting and color palette. Preserve all other pixels as closely as possible. Do not redesign anything else; no new elements or stats. Output a single edited screenshot.

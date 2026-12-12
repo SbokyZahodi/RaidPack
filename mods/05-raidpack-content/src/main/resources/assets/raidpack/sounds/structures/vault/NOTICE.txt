@@ -1,0 +1,13 @@
+Project Y Granit vault door foley
+
+vault_unseal and vault_open: "vault" by lezaarth
+https://freesound.org/people/lezaarth/sounds/445100/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+vault_refuse: "Access Denied" by DAN2008
+https://freesound.org/people/DAN2008/sounds/844889/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+The samples were cut from the recordings, filtered, level-adjusted, faded,
+and encoded as Ogg Vorbis. Full provenance and hashes are kept with the
+project sources in _dev/assets-source/audio/structures/vault/sources.json

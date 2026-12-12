@@ -6,12 +6,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$projectRoot = Split-Path -Parent $PSScriptRoot
 $configPath = Join-Path $projectRoot '.project\project.json'
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 
 $configuredInstancePath = [Environment]::ExpandEnvironmentVariables([string]$config.game.instance.path)
-$instancePath = if ($env:PROJECT_Y_PRISM_INSTANCE) {
+$instancePath = if ($env:RAIDPACK_PRISM_INSTANCE) {
+    [IO.Path]::GetFullPath($env:RAIDPACK_PRISM_INSTANCE)
+} elseif ($env:PROJECT_Y_PRISM_INSTANCE) {
     [IO.Path]::GetFullPath($env:PROJECT_Y_PRISM_INSTANCE)
 } else {
     [IO.Path]::GetFullPath($configuredInstancePath)
@@ -50,7 +52,7 @@ $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = [IO.Path]::GetFullPath($PrismLauncherPath)
 $shortcut.Arguments = '--launch "' + $config.game.instance.name + '"'
 $shortcut.WorkingDirectory = Split-Path -Parent $shortcut.TargetPath
-$shortcut.Description = 'Launch Project Y - TaCZ'
+$shortcut.Description = 'Launch RaidPack'
 $shortcut.Save()
 
 Write-Host "Created local launch shortcut: $shortcutPath"

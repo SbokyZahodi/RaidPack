@@ -39,7 +39,7 @@ if (-not (Test-Path -LiteralPath $javaExecutable)) {
 if (-not (Test-Path -LiteralPath $javaExecutable)) { throw 'Portable Java was not installed.' }
 
 $instanceDirectory = Join-Path $env:APPDATA 'PrismLauncher/instances/Project Y - TaCZ'
-if ($env:PROJECT_Y_PRISM_INSTANCE) { $instanceDirectory = $env:PROJECT_Y_PRISM_INSTANCE }
+if ($env:RAIDPACK_PRISM_INSTANCE) { $instanceDirectory = $env:RAIDPACK_PRISM_INSTANCE } elseif ($env:PROJECT_Y_PRISM_INSTANCE) { $instanceDirectory = $env:PROJECT_Y_PRISM_INSTANCE }
 $projectDirectory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 & node (Join-Path $PSScriptRoot 'configure.mjs') $localDirectory $instanceDirectory $projectDirectory
 if ($LASTEXITCODE -ne 0) { throw 'BlueMap configuration failed.' }

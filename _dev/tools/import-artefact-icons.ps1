@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
   Applies the verified StalCraft artefact icon pack to Project Y.
@@ -10,7 +10,7 @@
 
   This script applies the verified icon pack instead: every artefact id points
   at the icon that actually depicts it. Icons are copied to
-  mods/05-project-y-content/src/main/resources/assets/raidpack/textures/item/artefact/<id>.png
+  mods/05-raidpack-content/src/main/resources/assets/raidpack/textures/item/artefact/<id>.png
   and the artefact item models are switched to flat icons
   (minecraft:item/generated -> raidpack:item/artefact/<id>), so the pack is
   what the player sees in the inventory, the creative tab, the trader and the PDA.
@@ -36,7 +36,7 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $SourceDir) {
     $SourceDir = Join-Path $repoRoot '_dev\assets-source\artefact-icons'
 }
-$contentRoot = Join-Path $repoRoot 'mods\05-project-y-content\src\main\resources\assets\raidpack'
+$contentRoot = Join-Path $repoRoot 'mods\05-raidpack-content\src\main\resources\assets\raidpack'
 $iconDst = Join-Path $contentRoot 'textures\item\artefact'
 $modelDst = Join-Path $contentRoot 'models\item'
 

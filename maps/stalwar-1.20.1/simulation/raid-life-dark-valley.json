@@ -41,7 +41,10 @@
         "faction": "bandit",
         "spawnRadius": 64,
         "holdSeconds": 120,
-        "weight": 2
+        "weight": 2,
+        "excludeModifiers": [
+          "territory_clash"
+        ]
       },
       {
         "id": "reserve_snorks",
@@ -70,7 +73,10 @@
         "dark_valley_poi_factory",
         "dark_valley_poi_road"
       ],
-      "faction": "bandit"
+      "faction": "bandit",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "dark_valley_road_bandits",
@@ -82,7 +88,10 @@
         "dark_valley_poi_road",
         "dark_valley_poi_wetland"
       ],
-      "faction": "bandit"
+      "faction": "bandit",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "dark_valley_x18_mercs",
@@ -154,6 +163,20 @@
         "dark_valley_poi_sands"
       ],
       "holdSeconds": 150
+    },
+    {
+      "id": "dark_valley_military",
+      "faction": "military",
+      "modifier": "territory_clash",
+      "template": "project_y_skilled",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        "dark_valley_poi_factory",
+        "dark_valley_poi_road"
+      ],
+      "holdSeconds": 120
     }
   ]
 }

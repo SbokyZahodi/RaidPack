@@ -16,7 +16,7 @@ from PIL import Image
 from scfile.formats import MicDecoder, PngEncoder
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
+ASSETS = ROOT / 'mods/05-raidpack-content/src/main/resources/assets/raidpack'
 # Source IDs removed from the Project Y catalog by design (see
 # generate-stalcraft-armor-catalog.py); their assets are not installed.
 EXCLUDED = {'25008', '25043', '25301'}

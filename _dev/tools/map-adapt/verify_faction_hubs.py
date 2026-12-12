@@ -19,9 +19,9 @@ from dress_agroprom import AIR, INSTANCE, WorldView
 from nbtlib import get
 
 ROOT = Path(__file__).resolve().parents[3]
-CATALOG = ROOT / 'mods/01-project-y-core/src/main/resources/project_y_faction_hubs.json'
-LANG = ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/lang/ru_ru.json'
-CONTENT = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
+CATALOG = ROOT / 'mods/01-raidpack-core/src/main/resources/project_y_faction_hubs.json'
+LANG = ROOT / 'mods/01-raidpack-core/src/main/resources/assets/raidpack/lang/ru_ru.json'
+CONTENT = ROOT / 'mods/05-raidpack-content/src/main/resources/assets/raidpack'
 KNOWN_ROLES = {
     'commander', 'deputy', 'medic', 'technician', 'quartermaster', 'armorer',
     'radio', 'researcher', 'laborant', 'scout', 'guard', 'resident', 'cook', 'bartender',

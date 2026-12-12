@@ -26,7 +26,7 @@
 заброски и активации; новые глобальные настройки спавна не вводятся.
 
 Граница, точки, области эвакуации и метки записаны в канонический
-`zones/project_y_zones.json`, копию рабочего мира и его нативные
+`zones/raidpack_zones.json`, копию рабочего мира и его нативные
 `data/project_y_regions.dat`, `data/project_y_zone_annotations.dat`.
 Профиль находится в `simulation/raid-life-cordon.json`, ресурсе мода
 `project_y_raid_life_cordon.json` и рабочем мире. Все чужие объекты сохранены.

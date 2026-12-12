@@ -35,7 +35,7 @@ from nbtlib import get, get_list, set_value
 BACKUPS = Path(__file__).resolve().parents[2] / "backups"
 INSTANCE = Path(os.environ["APPDATA"]) / "PrismLauncher/instances/Project Y - TaCZ/minecraft"
 DEFAULT_WORLD = INSTANCE / "saves/projecty-world"
-CANONICAL_ZONES = Path(__file__).resolve().parents[3] / "maps/stalwar-1.20.1/zones/project_y_zones.json"
+CANONICAL_ZONES = Path(__file__).resolve().parents[3] / "maps/stalwar-1.20.1/zones/raidpack_zones.json"
 COLLAPSIBLE = "framedblocks:framed_collapsible_block"
 AIR_STATE = {"Name": (8, "minecraft:air")}
 

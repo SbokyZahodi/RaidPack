@@ -85,7 +85,7 @@ JAR хранится в Prism instance и повторно используем�
 В сохранённых чанках тестового персонажа `faas` около `-5168, 2636` обнаружены
 849 `framed_collapsible_block` с `minecraft:grass_block` в выборке 5 × 5 чанков.
 
-Адаптер модуля `05-project-y-content`, `compat/distanthorizons/FramedLodMaterial`,
+Адаптер модуля `05-raidpack-content`, `compat/distanthorizons/FramedLodMaterial`,
 подменяет только входной материал DH перед созданием его обёртки. Coremod
 `dh_framed_material.js` охватывает обе перегрузки чтения блока установленной
 DH 3.3.3. Обычный мир, ближний рендер и ZIP шейдера не меняются.

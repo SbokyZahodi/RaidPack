@@ -13,7 +13,7 @@ shared-vertex terrain infill». Это не выравнивание плита�
 плоские площадки.
 
 Адаптация: `_dev/tools/map-adapt/raid_infill.py`. Полигон и исключения читаются
-из `project_y_zones.json` по `--zone cordon` или `--zone kishka`. Существующие
+из `raidpack_zones.json` по `--zone cordon` или `--zone kishka`. Существующие
 framed-поверхности, постройки, растения, вода, сущности и игровые зоны остаются
 неподвижными границами; однослойные обрывы и несовместимые углы не меняются.
 

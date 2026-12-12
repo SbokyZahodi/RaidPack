@@ -35,8 +35,13 @@ if ($shortcut.Arguments -notmatch [Regex]::Escape($instance.name)) {
 }
 
 $configuredInstancePath = [Environment]::ExpandEnvironmentVariables([string]$instance.path)
-$instancePath = if ($env:PROJECT_Y_PRISM_INSTANCE) {
-    [IO.Path]::GetFullPath($env:PROJECT_Y_PRISM_INSTANCE)
+$overriddenPath = if ($env:RAIDPACK_PRISM_INSTANCE) {
+    $env:RAIDPACK_PRISM_INSTANCE
+} elseif ($env:PROJECT_Y_PRISM_INSTANCE) {
+    $env:PROJECT_Y_PRISM_INSTANCE
+}
+$instancePath = if ($overriddenPath) {
+    [IO.Path]::GetFullPath($overriddenPath)
 } else {
     [IO.Path]::GetFullPath($configuredInstancePath)
 }
@@ -109,7 +114,7 @@ if (-not (Test-Path -LiteralPath $modsPath -PathType Container)) {
     throw "Prism mods directory not found: $modsPath"
 }
 
-Write-Host "Project Y verification passed."
+Write-Host "RaidPack verification passed."
 Write-Host "  Minecraft: $($game.minecraftVersion)"
 Write-Host "  Forge:     $($instance.runtimeForgeVersion)"
 Write-Host "  Instance:  $($instance.name)"

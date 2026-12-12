@@ -4,7 +4,7 @@
 
 RaidPack — модификация Minecraft 1.20.1 (Forge) в духе S.T.A.L.K.E.R. с
 extraction-геймплеем: вылазки в Зону, лут, NPC и аномалии, фракции, рейды
-и возвращение с добычей живим.
+и возвращение с добычей живым.
 
 Многие ассеты взяты из старых версий STALCRAFT (мутанты, модели брони и некоторые иконки).
 Также используется звуковой пак: https://www.moddb.com/mods/stalker-anomaly/addons/audio-expansion
@@ -49,7 +49,7 @@ extraction-геймплеем: вылазки в Зону, лут, NPC и ано
    _dev/build-mod.bat
    ```
 
-   Первая команда создаёт локальный ярлык запуска `Project Y - TaCZ.lnk`,
+   Первая команда создаёт локальный ярлык запуска `RaidPack.lnk`,
    вторая собирает все исходники, копирует jar и проектные конфиги в instance
    и устанавливает ресурс-пак из `_dev/modpack/overrides/resourcepacks/`.
 
@@ -57,7 +57,7 @@ extraction-геймплеем: вылазки в Зону, лут, NPC и ано
    (адаптация `Stalker_x256_pack` под 1.20.1, только текстуры).
 
 Если instance находится не в стандартном `%APPDATA%`, перед запуском задайте
-`PROJECT_Y_PRISM_INSTANCE`; если Java 17 не в `PATH` — переменную `JAVA_HOME`.
+`RAIDPACK_PRISM_INSTANCE` (старое имя `PROJECT_Y_PRISM_INSTANCE` тоже читается); если Java 17 не в `PATH` — переменную `JAVA_HOME`.
 Проверить окружение можно отдельно:
 
 ```powershell
@@ -71,13 +71,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/verify-project.ps
 - `_dev\build-mod.bat` — сборка и деплой jar, конфигов и ресурс-пака в
   instance; выполняется только при закрытой игре.
 
-Игровой запуск выполняется через созданный ярлык `Project Y - TaCZ.lnk`.
+Игровой запуск выполняется через созданный ярлык `RaidPack.lnk`.
 После сборки проверьте внутри игры:
 
 1. загрузку титульного экрана и переходы меню;
 2. клавишу `E`, кастомный инвентарь, оружейные и броневые слоты;
-3. команды `/projecty zones ...` и импорт `project_y_zones.json`;
-4. `/projecty raid validate`, старт рейда, NPC и лутаемые трупы;
+3. команды `/raidpack zones ...` и импорт `raidpack_zones.json`;
+4. `/raidpack raid validate`, старт рейда, NPC и лутаемые трупы;
 5. отображение моделей брони, HUD и подъём по ступенчатым склонам.
 
 Игровой запуск и поведенческое тестирование из скриптов сборки не выполняются.
@@ -123,12 +123,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File _dev/tools/verify-project.ps
 Каталоги `_dev/build/`, `_dev/.gradle/` и dev-runtime генерируются и в Git не
 входят. Prism instance с сохранениями и пользовательскими настройками
 находится вне репозитория; путь задаёт `_dev/.project/project.json` или
-переменная `PROJECT_Y_PRISM_INSTANCE`.
+переменная `RAIDPACK_PRISM_INSTANCE` (старое имя `PROJECT_Y_PRISM_INSTANCE` тоже читается).
 
 ## Карта и версии зон
 
 Исходник зон текущей карты —
-[`maps/stalwar-1.20.1/zones/project_y_zones.json`](maps/stalwar-1.20.1/zones/project_y_zones.json).
+[`maps/stalwar-1.20.1/zones/raidpack_zones.json`](maps/stalwar-1.20.1/zones/raidpack_zones.json).
 Полный сохранённый мир в истории Git не хранится: контрольные снимки создаются
 скриптом `_dev/tools/export-map-version.ps1` и публикуются отдельно. Архив
 карты `StalWar-1.20.1` версии `v0.1.0`:

@@ -1,6 +1,6 @@
 # Уникальное оружие
 
-Домен: `01-project-y-core/compat/tacz`. Каталог: `data/raidpack/unique_weapons.json`.
+Домен: `01-raidpack-core/compat/tacz`. Каталог: `data/raidpack/unique_weapons.json`.
 Десять фиксированных вариантов для тайников, по два на каждый ранг, и отдельные
 боссовые варианты с флагом `"bossOnly": true`. Тайниковые варианты включены в
 тайники по наводкам, квестовые тайники и джекпоты ящиков. Боссовые — только в
@@ -42,9 +42,9 @@
 
 Команды требуют прав оператора уровня 2:
 
-- `/projecty uniqueweapon list` — список вариантов и рангов.
-- `/projecty uniqueweapon give ratcatcher` — выдать себе «Крысолов».
-- `/projecty uniqueweapon give last_argument <игрок>` — выдать выбранному игроку.
+- `/raidpack uniqueweapon list` — список вариантов и рангов.
+- `/raidpack uniqueweapon give ratcatcher` — выдать себе «Крысолов».
+- `/raidpack uniqueweapon give last_argument <игрок>` — выдать выбранному игроку.
 
 Есть автодополнение ID. При полном инвентаре предмет выпадает возле получателя.
 `UniqueWeapons.create(id)` создаёт отдельный ItemStack. `forRewards()` возвращает все

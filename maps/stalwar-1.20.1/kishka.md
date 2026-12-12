@@ -18,7 +18,7 @@ JourneyMap: 2 блока/пиксель, X = 2u − 4887.3, Z = 2v + 2528.7.
 Код и карточка локации: `RaidLocations`, `ProjectYPdaPrototypeData`,
 `QuestLocation`, локализации и `raid_kishka.png`.
 Исходник зон и копия в корне рабочего мира согласованы.
-После загрузки рабочего мира пользователь выполняет `/projecty zones sync`.
+После загрузки рабочего мира пользователь выполняет `/raidpack zones sync`.
 
 Инструменты: `_dev/tools/map-adapt/kishka_location.py` (первичное добавление),
 `kishka_rockfall.py` (dry-run, затем `--apply`),

@@ -21,6 +21,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 public final class TaczAmmoInventoryTest {
     private static final String HELPER = "com/raidpack/compat/tacz/TaczAmmoInventory";
     private static final String REFIT = "com/raidpack/compat/tacz/TaczBackpackRefit";
+    private static final String TOOLTIP = "com/raidpack/compat/tacz/TaczRefitTooltip";
     private static final String VANILLA = "com/raidpack/inventory/VanillaBackpackAccess";
     private static final List<String> TARGETS = List.of(
             "com/tacz/guns/api/item/gun/AbstractGunItem",
@@ -68,13 +69,19 @@ public final class TaczAmmoInventoryTest {
         engine.eval(Files.readString(Path.of(args[3])));
         var transform = (Invocable) engine;
         require(Files.isRegularFile(Path.of(args[2], REFIT + ".class")), "refit bridge compiled");
+        require(Files.isRegularFile(Path.of(args[2], TOOLTIP + ".class")), "tooltip renderer compiled");
         try (var jar = new ZipFile(args[0])) {
             ClassNode screen = read(jar, "com/tacz/guns/client/gui/GunRefitScreen");
             transform.invokeFunction("refitInventoryView", screen);
+            require(calls(screen, TOOLTIP, "render") == 1, "refit tooltip uses the glass card");
+            require(calls(screen, "net/minecraft/client/gui/GuiGraphics", "m_280153_") == 0,
+                    "vanilla item tooltip is gone from the refit screen");
             require(calls(screen, HELPER, "slotCount") == 1 && calls(screen, HELPER, "backpackStack") == 2,
                     "refit screen scans and selects the same slots");
             require(calls(screen, "net/minecraft/world/entity/player/Inventory", "m_36062_") == 0,
                     "removal defers space checks to the server");
+            transform.invokeFunction("refitInventoryView", screen);
+            require(calls(screen, TOOLTIP, "render") == 1, "idempotent refit tooltip hook");
             verify(screen);
             ClassNode widget = read(jar, "com/tacz/guns/client/gui/components/refit/InventoryAttachmentSlot");
             transform.invokeFunction("refitInventoryView", widget);

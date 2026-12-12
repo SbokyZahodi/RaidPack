@@ -6,7 +6,7 @@ from pathlib import Path
 from scfile.formats import MicDecoder, PngEncoder
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
+ASSETS = ROOT / 'mods/05-raidpack-content/src/main/resources/assets/raidpack'
 MANIFEST = ROOT / '_dev/assets-source/items/stalcraft-2019-artefacts.json'
 
 

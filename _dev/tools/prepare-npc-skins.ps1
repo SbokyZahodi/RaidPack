@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $sourceRoot = Join-Path $projectRoot '_dev/assets-source/npc-skins'
-$outputRoot = Join-Path $projectRoot 'mods/02-project-y-ai/src/main/resources/assets/raidpack/entity/npc'
+$outputRoot = Join-Path $projectRoot 'mods/02-raidpack-ai/src/main/resources/assets/raidpack/entity/npc'
 
 # Body rectangles were measured against the three matching 1254px atlases.
 # Heads now come from separate 2-column / 3-row square-panel sheets:

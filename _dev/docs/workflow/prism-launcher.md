@@ -9,7 +9,7 @@
 - Forge runtime: `47.4.10`;
 - Java: `17`;
 - путь по умолчанию: `%APPDATA%/PrismLauncher/instances/Project Y - TaCZ`;
-- другой путь: переменная окружения `PROJECT_Y_PRISM_INSTANCE`.
+- другой путь: переменная окружения `RAIDPACK_PRISM_INSTANCE`.
 
 Проверяемые значения находятся в `_dev/.project/project.json`. Фактическая версия Prism instance подтверждается файлом `mmc-pack.json`.
 

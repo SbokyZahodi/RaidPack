@@ -1,8 +1,8 @@
 # Боссы рейда
 
-Домен: `02-project-y-ai/boss`. Каталог: `data/raidpack/bosses.json`.
+Домен: `02-raidpack-ai/boss`. Каталог: `data/raidpack/bosses.json`.
 Уникальное оружие боссов хранится в общем каталоге
-`01-project-y-core/data/raidpack/unique_weapons.json` с флагом
+`01-raidpack-core/data/raidpack/unique_weapons.json` с флагом
 `"bossOnly": true` и не попадает в случайные тайники и квестовые награды.
 
 Система предназначена для будущих боссов на разных локациях, в разном
@@ -69,7 +69,7 @@
 и несъёмная комплектация. Флаг `"bossOnly": true` исключает чертёж из
 `UniqueWeapons.forRank(...)`, `forRewards()` и всех случайных наград, поэтому
 «Приказ» нельзя получить из обычного тайника. Команда
-`/projecty uniqueweapon give prikaz` остаётся операторским инструментом.
+`/raidpack uniqueweapon give prikaz` остаётся операторским инструментом.
 
 У «Приказа» сохранена база АКМ и заняты все четыре поддерживаемых слота:
 `scope_vudu`, `muzzle_silencer_knight_qd`, `oem_stock_heavy`,
@@ -80,8 +80,8 @@
 Команды требуют прав оператора уровня 2 и доступны только в активном рейде:
 
 ```text
-/projecty boss status
-/projecty boss spawn polkovnik
+/raidpack boss status
+/raidpack boss spawn polkovnik
 ```
 
 `status` показывает выбранного босса, зону, факт создания, состояние лидера,

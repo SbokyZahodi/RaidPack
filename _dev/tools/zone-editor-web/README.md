@@ -1,4 +1,4 @@
-# Project Y Zone Studio
+# RaidPack Zone Studio
 
 Отдельный локальный редактор зон для Minecraft 1.20.1. Он не открывает
 Minecraft и не зависит от JourneyMap: сервер инструмента читает Anvil-файлы
@@ -21,16 +21,16 @@ Minecraft и не зависит от JourneyMap: сервер инструме�
 node server.mjs --world "C:\path\to\world"
 ```
 
-Канонический исходник зон — `maps/stalwar-1.20.1/zones/project_y_zones.json`.
-После переноса JSON в `saves/projecty-world` выполните в этом мире `/projecty zones sync`.
+Канонический исходник зон — `maps/stalwar-1.20.1/zones/raidpack_zones.json`.
+После переноса JSON в `saves/projecty-world` выполните в этом мире `/raidpack zones sync`.
 Защищённый снимок `projecty/projecty-world` обновляется отдельно по инструкции создания персонажей.
 
 Последний успешно открытый мир запоминается в локальных настройках Zone Studio
 и автоматически открывается при следующем запуске.
 
 Мир желательно не сохранять в Minecraft одновременно с записью зон. Сам
-редактор пишет только безопасный sidecar-файл `project_y_zones.json` в папке
-мира и перед заменой оставляет `project_y_zones.json.bak`.
+редактор пишет только безопасный sidecar-файл `raidpack_zones.json` в папке
+мира и перед заменой оставляет `raidpack_zones.json.bak`.
 
 ## Работа в редакторе
 
@@ -77,11 +77,11 @@ node server.mjs --world "C:\path\to\world"
 Проверка без браузера: `node --test anomaly-zones.test.mjs` из этого каталога.
 После обновления работающего сервера Zone Studio перезапустите его и обновите страницу.
 
-Sidecar использует `format: "project-y-zone-studio"`, `version: 1` и массив
+Sidecar использует `format: "raidpack-zone-studio"` (легаси `"project-y-zone-studio"` тоже принимается), `version: 1` и массив
 `objects`. Прямоугольная область хранит `min`/`max`; контурная область хранит
 `shape: "polygon"`, массив `points` и те же `min`/`max` как ограничивающий
 прямоугольник. Точка и метка хранят `position`; у всех есть `kind`, `id`,
 `type` и `dimensionId`. Формат специально близок к моделям
-`01-project-y-core`. Для границы рейда используй область с ID
+`01-raidpack-core`. Для границы рейда используй область с ID
 `raid_boundary` и типом `raid`, затем после сохранения выполни в игре
-`/projecty zones import`, чтобы сервер загрузил sidecar в свои SavedData.
+`/raidpack zones import`, чтобы сервер загрузил sidecar в свои SavedData.

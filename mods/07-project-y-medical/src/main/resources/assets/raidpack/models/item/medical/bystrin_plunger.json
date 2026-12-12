@@ -1,9 +1,0 @@
-{
-  "gui_light": "side",
-  "textures": {"shell":"raidpack:item/bystrin_shell","grip":"raidpack:item/bystrin_grip","needle":"raidpack:item/bystrin_needle","chamber":"raidpack:item/bystrin_chamber","label":"raidpack:item/bystrin_label","particle":"raidpack:item/bystrin_shell"},
-  "elements": [
-    {"name":"plunger","from":[12.6,7.4,7.4],"to":[15.1,8.6,8.6],"faces":{"down":{"texture":"#needle","uv":[0,0,16,16]},"up":{"texture":"#needle","uv":[0,0,16,16]},"north":{"texture":"#needle","uv":[0,0,16,16]},"south":{"texture":"#needle","uv":[0,0,16,16]},"west":{"texture":"#needle","uv":[0,0,16,16]},"east":{"texture":"#needle","uv":[0,0,16,16]}}},
-    {"name":"thumb_pad","from":[15.1,6.3,6.3],"to":[15.7,9.7,9.7],"faces":{"down":{"texture":"#shell","uv":[0,0,16,16]},"up":{"texture":"#shell","uv":[0,0,16,16]},"north":{"texture":"#shell","uv":[0,0,16,16]},"south":{"texture":"#shell","uv":[0,0,16,16]},"west":{"texture":"#shell","uv":[0,0,16,16]},"east":{"texture":"#shell","uv":[0,0,16,16]}}},
-    {"name":"thumb_grip","from":[15.7,6.55,6.55],"to":[16,9.45,9.45],"faces":{"down":{"texture":"#grip","uv":[0,0,16,16]},"up":{"texture":"#grip","uv":[0,0,16,16]},"north":{"texture":"#grip","uv":[0,0,16,16]},"south":{"texture":"#grip","uv":[0,0,16,16]},"west":{"texture":"#grip","uv":[0,0,16,16]},"east":{"texture":"#grip","uv":[0,0,16,16]}}}
-  ]
-}

@@ -13,7 +13,7 @@ $gamePath = Join-Path ([IO.Path]::GetFullPath($InstancePath)) 'minecraft'
 if (-not $SourceWorldPath) { $SourceWorldPath = Join-Path $gamePath 'saves\projecty-world' }
 $templatePath = Join-Path $gamePath 'projecty\projecty-world'
 $workspacePath = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$templateSource = Join-Path $workspacePath 'mods\01-project-y-core\src\main\java\com\raidpack\world\ProjectYCharacterTemplate.java'
+$templateSource = Join-Path $workspacePath 'mods\01-raidpack-core\src\main\java\com\raidpack\world\ProjectYCharacterTemplate.java'
 $javaPath = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } else { Join-Path $env:ProgramFiles 'Java\jdk-17\bin\java.exe' }
 if (-not (Test-Path -LiteralPath $javaPath -PathType Leaf)) { throw 'Java 17 or newer is required.' }
 

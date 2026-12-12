@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 2,
+  "dimension": "minecraft:overworld",
+  "maxGroupsPerTick": 2,
+  "activationRadius": 192,
+  "releaseRadius": 288,
+  "spawnMinDistance": 128,
+  "poiHoldSeconds": 90,
+  "maxActive": 24,
+  "pois": [
+    "dark_valley_poi_factory",
+    "dark_valley_poi_road",
+    "dark_valley_poi_x18",
+    "dark_valley_poi_sands",
+    "dark_valley_poi_wetland"
+  ],
+  "reinforcements": {
+    "maxPerRaid": 3,
+    "maxBodies": 9,
+    "cooldownSeconds": 180,
+    "retrySeconds": 30,
+    "minSeconds": 180,
+    "triggerLivingShare": 0.4,
+    "minLiving": 4,
+    "densityRadius": 128,
+    "spawnBandMin": 120,
+    "spawnBandMax": 360,
+    "minGroupDistance": 96,
+    "candidates": 3,
+    "reserves": [
+      {
+        "id": "reserve_bandits",
+        "template": "project_y_skilled",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.08,
+        "size": 3,
+        "pois": [
+          "dark_valley_poi_factory",
+          "dark_valley_poi_road"
+        ],
+        "faction": "bandit",
+        "spawnRadius": 64,
+        "holdSeconds": 120,
+        "weight": 2,
+        "excludeModifiers": [
+          "territory_clash"
+        ]
+      },
+      {
+        "id": "reserve_snorks",
+        "template": "mutant_snork",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.09,
+        "size": 2,
+        "pois": [
+          "dark_valley_poi_sands",
+          "dark_valley_poi_x18"
+        ],
+        "spawnRadius": 72,
+        "holdSeconds": 90,
+        "weight": 1
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "dark_valley_factory_bandits",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 4,
+      "pois": [
+        "dark_valley_poi_factory",
+        "dark_valley_poi_road"
+      ],
+      "faction": "bandit",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
+    },
+    {
+      "id": "dark_valley_road_bandits",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 3,
+      "pois": [
+        "dark_valley_poi_road",
+        "dark_valley_poi_wetland"
+      ],
+      "faction": "bandit",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
+    },
+    {
+      "id": "dark_valley_x18_mercs",
+      "template": "project_y_veteran",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "size": 4,
+      "pois": [
+        "dark_valley_poi_x18",
+        "dark_valley_poi_road"
+      ],
+      "faction": "mercenary"
+    },
+    {
+      "id": "dark_valley_dogs",
+      "template": "mutant_dog",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "size": 4,
+      "pois": [
+        "dark_valley_poi_wetland",
+        "dark_valley_poi_road"
+      ]
+    },
+    {
+      "id": "dark_valley_snorks",
+      "template": "mutant_snork",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "size": 3,
+      "pois": [
+        "dark_valley_poi_sands",
+        "dark_valley_poi_x18"
+      ]
+    },
+    {
+      "id": "dark_valley_bloodsuckers",
+      "template": "mutant_krovosos",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "size": 2,
+      "pois": [
+        "dark_valley_poi_x18",
+        "dark_valley_poi_wetland"
+      ]
+    },
+    {
+      "id": "dark_valley_snorks_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_snork",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "size": 2,
+      "pois": [
+        "dark_valley_poi_road",
+        "dark_valley_poi_wetland"
+      ],
+      "holdSeconds": 90
+    },
+    {
+      "id": "dark_valley_bloodsuckers_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_krovosos",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "size": 1,
+      "pois": [
+        "dark_valley_poi_x18",
+        "dark_valley_poi_sands"
+      ],
+      "holdSeconds": 150
+    },
+    {
+      "id": "dark_valley_military",
+      "faction": "military",
+      "modifier": "territory_clash",
+      "template": "project_y_skilled",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        "dark_valley_poi_factory",
+        "dark_valley_poi_road"
+      ],
+      "holdSeconds": 120
+    }
+  ]
+}

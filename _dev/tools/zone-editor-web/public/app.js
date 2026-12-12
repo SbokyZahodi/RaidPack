@@ -257,7 +257,7 @@ function serializeObject(object) {
 
 function payload() {
   return {
-    format: "project-y-zone-studio",
+    format: "raidpack-zone-studio",
     version: 1,
     worldName: state.worldPath.split(/[\\/]/).filter(Boolean).pop() || "",
     objects: state.objects.map(serializeObject),
@@ -1486,7 +1486,7 @@ function exportZones() {
   const blob = new Blob([`${JSON.stringify(payload(), null, 2)}\n`], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = "project_y_zones.json";
+  link.download = "raidpack_zones.json";
   link.click();
   URL.revokeObjectURL(link.href);
   setStatus("JSON экспортирован");

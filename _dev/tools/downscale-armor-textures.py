@@ -27,7 +27,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 ARMOR_TEXTURES = (
     ROOT
-    / "mods/05-project-y-content/src/main/resources/assets/raidpack/textures/models/armor"
+    / "mods/05-raidpack-content/src/main/resources/assets/raidpack/textures/models/armor"
 )
 
 

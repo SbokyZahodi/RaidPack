@@ -27,7 +27,7 @@ import smooth_terrain as terrain
 WORLD = INSTANCE / 'saves/projecty-world'
 ROOT = Path(__file__).resolve().parents[3]
 BACKUPS = ROOT / '_dev/backups'
-ZONES = ROOT / 'maps/stalwar-1.20.1/zones/project_y_zones.json'
+ZONES = ROOT / 'maps/stalwar-1.20.1/zones/raidpack_zones.json'
 BOUNDS = (-5592, -5514, 2480, 2671)
 TOP = {'minecraft:grass_block', 'minecraft:dirt', 'minecraft:coarse_dirt'}
 PLANTS = {'minecraft:grass', 'minecraft:tall_grass', 'minecraft:fern', 'minecraft:large_fern'}

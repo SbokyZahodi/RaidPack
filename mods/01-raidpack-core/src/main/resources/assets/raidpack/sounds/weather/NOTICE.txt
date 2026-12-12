@@ -1,0 +1,32 @@
+Project Y rain foley
+
+Wet footsteps: InspectorJ, "Footsteps, Puddles, C.wav"
+https://freesound.org/people/InspectorJ/sounds/329607/
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Raindrops on clothing: soundmary, "light rain on fabric.mp3"
+https://freesound.org/people/soundmary/sounds/196692/
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Wind gusts in trees: bruno.auzet, "gusts in a tree"
+https://freesound.org/people/bruno.auzet/sounds/714265/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Stormy open wind: 170129, "strong windy night.wav"
+https://freesound.org/people/170129/sounds/408266/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Muffled cold wind (shelter/ruins): newlocknew, "WINDDsgn_Winter.Subtle Muffled Wind.Narrow Alleyway.Distant Gusts.Subtle Whistle 1_EM"
+https://freesound.org/people/newlocknew/sounds/881374/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Distant rolling thunder: TRP, "Thunder, dry distant rolling, field, NOTL, 2011.wav"
+https://freesound.org/people/TRP/sounds/577317/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+The wet footstep samples were cut from high-passed spray transients, converted
+to mono, level-matched, faded, and encoded as Ogg Vorbis. The clothing rain and
+wind loops were filtered, circularly crossfaded from clean segments, level-matched,
+and encoded as stereo Ogg Vorbis. The distant thunder rolls were extracted from
+separate clean strikes, band-filtered, faded, level-matched, and encoded as stereo
+Ogg Vorbis.

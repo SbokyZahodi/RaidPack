@@ -1,10 +1,5 @@
 package com.projecty.earlyagent;
 
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.InputStream;
@@ -28,14 +23,12 @@ import static org.lwjgl.opengl.GL32C.*;
 
 /**
  * Bytecode template transplanted into RenderElement, never loaded by the agent.
- * The backdrop is text-free; the smooth loading text is rasterized
- * offscreen with Java2D (no native UI window). No Minecraft/Modern UI is loaded.
+ * The backdrop is text-free and the loading indicator carries no text at all.
+ * No Minecraft/Modern UI is loaded.
  */
 final class ProjectYEarlyScreen {
     // Default JVM field values only: transplanting this template needs no <clinit>.
     private static int projectYBackdropTexture;
-    private static int projectYPanelTexture;
-    private static String projectYPanelLabel;
     private static ByteBuffer projectYPixels;
     private static long projectYAnimationStart;
 
@@ -49,7 +42,7 @@ final class ProjectYEarlyScreen {
             projectYTexture(buffer, context, projectYBackdropTexture,
                     0, 0, context.width(), context.height(), alpha);
         } else {
-            // A missing/corrupt art resource leaves a readable loading indicator.
+            // A missing/corrupt art resource still leaves the animated indicator.
             projectYBeginShapes(buffer, context);
             projectYQuad(buffer, 0, 0, context.width(), context.height(), context.scale(),
                     projectYColour(0x080D0E, alpha));
@@ -57,17 +50,15 @@ final class ProjectYEarlyScreen {
 
         }
 
+        projectYVignette(buffer, context, alpha);
+
         List<ProgressMeter> meters = StartupNotificationManager.getCurrentProgress();
-        String label = "ЗАГРУЗКА";
         float progress = -1;
         if (!meters.isEmpty()) {
             ProgressMeter meter = meters.get(0);
             if (meter.steps() > 0 && Float.isFinite(meter.progress())) {
                 progress = Math.max(0, Math.min(1, meter.progress()));
             }
-        }
-        if (projectYPanelTexture == 0 || !java.util.Objects.equals(label, projectYPanelLabel)) {
-            projectYUpdatePanel(label);
         }
         float unit = Math.min(context.width() / 960F, context.height() / 540F);
         float cx = 120 * unit;
@@ -88,28 +79,21 @@ final class ProjectYEarlyScreen {
                 projectYColour(0x49504D, alpha));
         double start = progress < 0 ? seconds * 1.5 : 0;
         double sweep = progress < 0 ? turn * 0.24 : turn * progress;
+        // Feather only the amber geometry: a transparent-to-amber ramp over the
+        // edge width lets the supersampled LINEAR presentation blend a gradient
+        // instead of stepping between full colour and background pixels.
+        float feather = 0.75F * unit;
         if (sweep > 0) {
-            projectYArc(buffer, cx, cy, radius - 5 * unit, radius,
-                    start, sweep, scale, projectYColour(0xFFAF32, alpha));
+            projectYFeatheredArc(buffer, cx, cy, radius - 5 * unit, radius,
+                    start, sweep, scale, feather, 0xFFAF32, alpha);
         }
         double rotation = (seconds % 6) / 6 * turn;
         for (int blade = 0; blade < 3; blade++) {
-            projectYArc(buffer, cx, cy, 12 * unit, 34 * unit,
-                    rotation + blade * turn / 3, turn / 6, scale,
-                    projectYColour(0xFFAF32, alpha));
+            projectYFeatheredArc(buffer, cx, cy, 12 * unit, 34 * unit,
+                    rotation + blade * turn / 3, turn / 6, scale, feather, 0xFFAF32, alpha);
         }
-        projectYArc(buffer, cx, cy, 0, 6 * unit, 0, turn, scale,
-                projectYColour(0xFFAF32, alpha));
+        projectYFeatheredArc(buffer, cx, cy, 0, 6 * unit, 0, turn, scale, feather, 0xFFAF32, alpha);
         buffer.draw();
-        float left = cx + radius + 24 * unit;
-        float top = cy - 32 * unit;
-        if (projectYPanelTexture > 0) {
-            projectYTexture(buffer, context, projectYPanelTexture, left, top,
-                    180 * unit, 64 * unit, alpha);
-        } else {
-            projectYText(font, buffer, context, "LOADING", left, cy,
-                    0.7F * unit, projectYColour(0xF0EEE6, alpha));
-        }
     }
 
     /** Clockwise annular sector, starting at twelve o'clock (angles in radians). */
@@ -132,6 +116,67 @@ final class ProjectYEarlyScreen {
         }
     }
 
+    /**
+     * Amber sector with soft edges: alpha ramps across the feather width at the
+     * inner/outer radii and at the ends of a partial sweep (angles in radians,
+     * measured from twelve o'clock as in projectYArc).
+     */
+    private static void projectYFeatheredArc(SimpleBufferBuilder buffer, float cx, float cy,
+            float inner, float outer, double start, double sweep, int scale, float feather,
+            int rgb, int alpha) {
+        float[] radii = inner > 0
+                ? new float[] { inner - feather, inner, inner + feather,
+                        outer - feather, outer, outer + feather }
+                : new float[] { 0, outer - feather, outer, outer + feather };
+        double mid = inner > 0 ? (inner + outer) / 2.0 : outer;
+        double angular = feather / Math.max(1.0, mid);
+        boolean partial = sweep < Math.PI * 2;
+        double from = partial ? start - angular : start;
+        double to = partial ? start + sweep + angular : start + sweep;
+        int segments = Math.max(2, (int) Math.ceil((to - from) / (Math.PI * 2) * 192));
+        for (int index = 0; index < segments; index++) {
+            double a0 = from + (to - from) * index / segments;
+            double a1 = from + (to - from) * (index + 1) / segments;
+            for (int band = 0; band + 1 < radii.length; band++) {
+                float r0 = radii[band];
+                float r1 = radii[band + 1];
+                projectYFeatherVertex(buffer, cx, cy, r0, a0, start, sweep, angular,
+                        inner, outer, feather, scale, rgb, alpha);
+                projectYFeatherVertex(buffer, cx, cy, r1, a0, start, sweep, angular,
+                        inner, outer, feather, scale, rgb, alpha);
+                projectYFeatherVertex(buffer, cx, cy, r1, a1, start, sweep, angular,
+                        inner, outer, feather, scale, rgb, alpha);
+                projectYFeatherVertex(buffer, cx, cy, r0, a0, start, sweep, angular,
+                        inner, outer, feather, scale, rgb, alpha);
+                projectYFeatherVertex(buffer, cx, cy, r1, a1, start, sweep, angular,
+                        inner, outer, feather, scale, rgb, alpha);
+                projectYFeatherVertex(buffer, cx, cy, r0, a1, start, sweep, angular,
+                        inner, outer, feather, scale, rgb, alpha);
+            }
+        }
+    }
+
+    private static void projectYFeatherVertex(SimpleBufferBuilder buffer, float cx, float cy,
+            float radius, double angle, double start, double sweep, double angular,
+            float inner, float outer, float feather, int scale, int rgb, int alpha) {
+        double factor = 1.0;
+        if (inner > 0) {
+            factor *= projectYClamp01((radius - (inner - feather)) / (2.0 * feather));
+        }
+        factor *= projectYClamp01(((outer + feather) - radius) / (2.0 * feather));
+        if (sweep < Math.PI * 2) {
+            factor *= projectYClamp01((angle - (start - angular)) / (2.0 * angular));
+            factor *= projectYClamp01(((start + sweep + angular) - angle) / (2.0 * angular));
+        }
+        double a = angle - Math.PI / 2;
+        projectYVertex(buffer, cx + radius * (float) Math.cos(a), cy + radius * (float) Math.sin(a),
+                scale, projectYColour(rgb, (int) Math.round(alpha * factor)));
+    }
+
+    private static double projectYClamp01(double value) {
+        return value < 0 ? 0 : value > 1 ? 1 : value;
+    }
+
     private static void projectYVertex(SimpleBufferBuilder buffer, float x, float y,
             int scale, int colour) {
         buffer.pos(x * scale, y * scale).tex(0, 0).colour(colour).endVertex();
@@ -151,39 +196,6 @@ final class ProjectYEarlyScreen {
             }
         } catch (Exception error) {
             System.err.println("[project-y-early] backdrop unavailable: " + error);
-        }
-    }
-
-    private static void projectYUpdatePanel(String label) {
-        try {
-            BufferedImage panel = new BufferedImage(720, 256, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D graphics = panel.createGraphics();
-            try {
-                graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-                graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 58));
-                graphics.setColor(new Color(0xF0EEE6));
-                projectYSpacedText(graphics, label, 0, 88, 1);
-
-            } finally {
-                graphics.dispose();
-            }
-            projectYPanelTexture = projectYUpload(panel, Math.max(0, projectYPanelTexture));
-        } catch (Exception error) {
-            projectYPanelTexture = -1;
-            System.err.println("[project-y-early] live text unavailable: " + error);
-        }
-        // Rebuild only when the label changes, not every frame.
-        projectYPanelLabel = label;
-    }
-
-    private static void projectYSpacedText(Graphics2D graphics, String text, int x, int y, int tracking) {
-        FontMetrics metrics = graphics.getFontMetrics();
-        for (int index = 0; index < text.length(); index++) {
-            char letter = text.charAt(index);
-            graphics.drawString(String.valueOf(letter), x, y);
-            x += metrics.charWidth(letter) + tracking;
         }
     }
 
@@ -261,31 +273,42 @@ final class ProjectYEarlyScreen {
                 0, 0, 0, 0, colour);
     }
 
-    private static void projectYText(SimpleFont font, SimpleBufferBuilder buffer,
-            DisplayContext context, String text, float x, float baseline, float size, int colour) {
-        ElementShader shader = context.elementShader();
-        float multiplier = size * Math.max(1, context.scale());
-        shader.updateScreenSizeUniform(Math.round(context.scaledWidth() / multiplier),
-                Math.round(context.scaledHeight() / multiplier));
-        try {
-            shader.updateTextureUniform(font.textureNumber());
-            shader.updateRenderTypeUniform(ElementShader.RenderType.FONT);
-            buffer.begin(SimpleBufferBuilder.Format.POS_TEX_COLOR, SimpleBufferBuilder.Mode.QUADS);
-            font.generateVerticesForTexts(Math.round(x / size), Math.round(baseline / size - 24), buffer,
-                    new SimpleFont.DisplayText(text, colour));
-            buffer.draw();
-        } finally {
-            shader.updateScreenSizeUniform(context.scaledWidth(), context.scaledHeight());
-        }
+    /**
+     * The main-menu readability vignette: a uniform wash plus stronger shading
+     * at the top and bottom edges, fading to transparent in between.
+     */
+    private static void projectYVignette(SimpleBufferBuilder buffer, DisplayContext context, int alpha) {
+        if (alpha <= 0) return;
+        int scale = Math.max(1, context.scale());
+        int width = context.width();
+        int height = context.height();
+        context.elementShader().updateTextureUniform(0);
+        context.elementShader().updateRenderTypeUniform(ElementShader.RenderType.BAR);
+        buffer.begin(SimpleBufferBuilder.Format.POS_TEX_COLOR, SimpleBufferBuilder.Mode.QUADS);
+        projectYQuad(buffer, 0, 0, width, height, scale,
+                projectYColour(0x080D10, alpha * 0x4A / 0xFF));
+        projectYGradientQuad(buffer, 0, 0, width, height / 5, scale,
+                projectYColour(0x060B0D, alpha * 0x88 / 0xFF),
+                projectYColour(0x060B0D, 0));
+        projectYGradientQuad(buffer, 0, height * 3 / 5, width, height, scale,
+                projectYColour(0x060B0D, 0),
+                projectYColour(0x060B0D, alpha * 0xB0 / 0xFF));
+        buffer.draw();
+    }
+
+    /** Vertical gradient quad in Forge's indexed order: top-left, top-right, bottom-left, bottom-right. */
+    private static void projectYGradientQuad(SimpleBufferBuilder buffer, float left, float top,
+            float right, float bottom, int scale, int topColour, int bottomColour) {
+        buffer.pos(left * scale, top * scale).tex(0, 0).colour(topColour).endVertex();
+        buffer.pos(right * scale, top * scale).tex(0, 0).colour(topColour).endVertex();
+        buffer.pos(left * scale, bottom * scale).tex(0, 0).colour(bottomColour).endVertex();
+        buffer.pos(right * scale, bottom * scale).tex(0, 0).colour(bottomColour).endVertex();
     }
 
     private static void projectYReleaseTextures() {
         if (projectYBackdropTexture > 0) glDeleteTextures(projectYBackdropTexture);
-        if (projectYPanelTexture > 0) glDeleteTextures(projectYPanelTexture);
         projectYBackdropTexture = 0;
-        projectYPanelTexture = 0;
         projectYPixels = null;
-        projectYPanelLabel = null;
         projectYAnimationStart = 0;
     }
 

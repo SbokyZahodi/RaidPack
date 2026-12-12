@@ -37,9 +37,12 @@ for (const [index, name] of enabledPacks.filter(name => name.startsWith('file/')
   packManifest.push({ source: slash(source), file: target, sha256 });
 }
 const installedMods = (await readdir(path.join(minecraft, 'mods'))).filter(name => name.endsWith('.jar')).sort();
-const zonesFile = path.join(world, 'project_y_zones.json');
+const newZonesFile = path.join(world, 'raidpack_zones.json');
+const legacyZonesFile = path.join(world, 'project_y_zones.json');
+let zonesFile = newZonesFile;
+try { await stat(zonesFile); } catch { zonesFile = legacyZonesFile; }
 const zones = JSON.parse(await readFile(zonesFile, 'utf8'));
-if (zones.format !== 'project-y-zone-studio' || zones.version !== 1) throw new Error('Unsupported zone format.');
+if (!['raidpack-zone-studio', 'project-y-zone-studio'].includes(zones.format) || zones.version !== 1) throw new Error('Unsupported zone format.');
 const objects = zones.objects.filter(object => object.dimensionId === 'minecraft:overworld');
 const renderAreas = ['raid_boundary', 'svalka_boundary'].map(id => {
   const area = objects.find(object => object.id === id);
@@ -78,7 +81,7 @@ const common = {
   'sky-color': '#7dabff', 'void-color': '#22252b', 'sky-light': 1, 'ambient-light': 0.15,
   'remove-caves-below-y': -10000, 'min-inhabited-time': 0, 'render-edges': false,
   'enable-perspective-view': true, 'enable-flat-view': true, 'enable-free-flight-view': true,
-  'enable-hires': true, storage: 'file', 'ignore-missing-light-data': false, 'marker-sets': markerSets,
+  'enable-hires': true, storage: 'file', 'ignore-missing-light-data': true, 'marker-sets': markerSets,
 };
 await writeConfig('maps/smooth-agroprom.conf', {
   ...common, name: 'projecty-world — Агропром и Свалка', sorting: 0,

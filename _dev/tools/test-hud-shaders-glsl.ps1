@@ -1,12 +1,12 @@
 param([Parameter(Mandatory = $true)][string]$Validator)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$shaderSource = Join-Path $PSScriptRoot '../../mods/01-project-y-core/src/main/resources/assets/raidpack/shaders/core'
+$shaderSource = Join-Path $PSScriptRoot '../../mods/01-raidpack-core/src/main/resources/assets/raidpack/shaders/core'
 $hudTempBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $hudTestRoot = Join-Path $hudTempBase ('projecty-hud-glsl-' + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($hudTestRoot) | Out-Null
 try {
-    foreach ($shaderName in @('hud_rain', 'hud_contamination')) {
+    foreach ($shaderName in @('hud_rain', 'hud_contamination', 'hud_low_health')) {
         $definition = Get-Content -LiteralPath (Join-Path $shaderSource ($shaderName + '.json')) -Raw | ConvertFrom-Json
         $vertexName = ([string]$definition.vertex).Split(':')[-1]
         $fragmentName = ([string]$definition.fragment).Split(':')[-1]

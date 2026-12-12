@@ -249,7 +249,7 @@ if __name__ == "__main__":
     assert world.name == "projecty-world" and world.parent.name == "saves"
     smooth.WORLD = world
     REPORT_CONTEXT = smooth.zones()
-    canonical = Path(__file__).resolve().parents[3] / "maps/stalwar-1.20.1/zones/project_y_zones.json"
+    canonical = Path(__file__).resolve().parents[3] / "maps/stalwar-1.20.1/zones/raidpack_zones.json"
     assert json.loads(canonical.read_text(encoding="utf-8")) == json.loads((world / "project_y_zones.json").read_text(encoding="utf-8")), "Zone sources differ"
     with locked(world):
         if args.apply:

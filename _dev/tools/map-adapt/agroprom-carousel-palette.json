@@ -1,0 +1,127 @@
+{
+  "format": 1,
+  "site_id": "agroprom-carousel-archanomaly",
+  "map": "projecty-world",
+  "label": "Агропром — Архианомалия «Карусель» (гравитационный котёл)",
+  "compare_sites": [
+    "agroprom-open-areas",
+    "agroprom-hideout-workshop"
+  ],
+  "character": {
+    "original_function": "Открытая техническая площадка и полевой проезд на юго-востоке Агропрома",
+    "current_use": "Высокоплотная гравитационная архианомалия («Карусель» + «Трамплин»), объект охоты сталкеров за артефактами",
+    "condition": "Грунт вырван и скручен воронкой, техника и бетонные конструкции смяты и частично втянуты в провал",
+    "supply_source": "Обломки советской мелиоративной/грузовой техники и случайное снаряжение сталкеров на южном привале",
+    "distinction": "Глубокий асимметричный гравитационный котёл с плавными скатами FramedBlocks, левитирующими вырванными плитами и втянутым в край провала остовом грузовика, без искусственных концентрических колец"
+  },
+  "props": [
+    {
+      "id": "conwallblocker_2",
+      "role": "Вывернутые бетонные отбойники на периметре и заслон у южного привала",
+      "count": 4,
+      "alternatives": "conwallblocker_1, conwallblocker_3 — выбрана более выразительная сколотая форма"
+    },
+    {
+      "id": "lu_zhang_2",
+      "role": "Опрокинутые дорожные заграждения на подходах к воронке",
+      "count": 3,
+      "alternatives": "sfz_tieluzhang — lu_zhang_2 лучше читается на грунтовом откосе"
+    },
+    {
+      "id": "sfz_cstiesiwang",
+      "role": "Смятые бухты колючей проволоки по кромке карантина",
+      "count": 3,
+      "alternatives": "tie_si_wang_1 — объёмная спираль лучше держит силуэт у котла"
+    },
+    {
+      "id": "sfz_shuiniguan",
+      "role": "Бетонные дренажные трубы, сползающие по склону воронки",
+      "count": 3,
+      "alternatives": "sfz_shuiniguan_1 — крупные трубы убедительнее как следы мелиорации"
+    },
+    {
+      "id": "sfz_gangjingdui",
+      "role": "Вырванные пучки арматуры у краёв разлома",
+      "count": 2,
+      "alternatives": "sfz_gangguandui — арматура лучше передаёт разорванный бетон"
+    },
+    {
+      "id": "sfz_shizuandui",
+      "role": "Россыпи дробленого камня и обломков породы на склонах",
+      "count": 3,
+      "alternatives": "sui_shi_dui (запрещён — ярко-голубой в атласе)"
+    },
+    {
+      "id": "sfz_youtong",
+      "role": "Смятые и разбросанные вихрем металлические бочки",
+      "count": 5,
+      "alternatives": "you_tong_1 — холодный ржавый металл без яркого огня"
+    },
+    {
+      "id": "sfz_micaizhangpeng",
+      "role": "Камуфляжная палатка-укрытие на южном привале охотников за артефактами",
+      "count": 1,
+      "alternatives": "sfz_militarytent — компактная камуфляжная палатка лучше садится на краю леса"
+    },
+    {
+      "id": "wu_zi_xiang_1",
+      "role": "Выпавшие из кузова армейские ящики снабжения",
+      "count": 2,
+      "alternatives": "wu_zi_xiang_5, sfz_csmuxiang"
+    },
+    {
+      "id": "sfz_mubandui",
+      "role": "Разбросанные вихрем доски бывшего настила",
+      "count": 2,
+      "alternatives": "sfz_diancangbandui"
+    },
+    {
+      "id": "sfz_gouhuo",
+      "role": "Потухшее костровище южного привала охотников за артефактами",
+      "count": 1,
+      "alternatives": "ванильный campfire — ZCraft модель естественнее на земле"
+    },
+    {
+      "id": "sfz_heisebeibao",
+      "role": "Брошенный рюкзак сталкера у бетонного заслона привала",
+      "count": 1,
+      "alternatives": "sfz_dengshanbao (запрещён — ярко-красный)"
+    },
+    {
+      "id": "sfz_gongjuxiang",
+      "role": "Ящик с инструментами и приборами на привале",
+      "count": 1,
+      "alternatives": "sfz_peijianxiang"
+    },
+    {
+      "id": "sfz_dishangguantou_1",
+      "role": "Консервные банки у привала",
+      "count": 2,
+      "alternatives": "sfz_shuipinglaji"
+    },
+    {
+      "id": "sfz_dishangsanluodezhuantou",
+      "role": "Обломки бетона и кирпича по краю разлома и у грузовика",
+      "count": 4,
+      "alternatives": "sfz_dishangsanluodemuban"
+    },
+    {
+      "id": "sfz_dishangsanluodemuban",
+      "role": "Щепки и обломки досок в зоне захвата вихря",
+      "count": 3,
+      "alternatives": "sfz_laji_5"
+    },
+    {
+      "id": "sfz_laji_4",
+      "role": "Бытовой мусор и тряпьё у привала и заграждений",
+      "count": 3,
+      "alternatives": "sfz_laji_5, sfz_lajidai"
+    },
+    {
+      "id": "sfz_shuipinglaji",
+      "role": "Пустые бутылки у привала",
+      "count": 2,
+      "alternatives": "sfz_laji_4"
+    }
+  ]
+}

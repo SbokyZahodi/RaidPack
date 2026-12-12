@@ -169,7 +169,7 @@ MSPT за минуту; по временным окнам TPS также бли
 
 ## Первый этап: пустые грани — 13.11.2026
 
-В `mods/01-project-y-core/src/main/resources/coremods/tacz_cube_vectors.js`
+В `mods/01-raidpack-core/src/main/resources/coremods/tacz_cube_vectors.js`
 добавлена однократная компактизация массива граней `BedrockCubePerFace`
 при завершении конструктора модели. Удаляются только полигоны, чей
 массив вершин является точным служебным `EMPTY_VERTEX` TaCZ.

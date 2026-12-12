@@ -54,7 +54,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-RES = REPO_ROOT / "mods/05-project-y-content/src/main/resources/assets/raidpack"
+RES = REPO_ROOT / "mods/05-raidpack-content/src/main/resources/assets/raidpack"
 
 # artefact id -> (model .mcsa relpath, material .mcmtl relpath).
 # map_Kd values are derived per material from the .mcmtl ``diffuse map`` and

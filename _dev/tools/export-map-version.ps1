@@ -1,4 +1,4 @@
-﻿param(
+param(
     [Parameter(Mandatory = $true)]
     [string]$WorldPath,
 
@@ -41,18 +41,21 @@ if (Test-Path -LiteralPath $sessionLock -PathType Leaf) {
     }
 }
 
-$zoneSource = Join-Path $world 'project_y_zones.json'
+$zoneSource = Join-Path $world 'raidpack_zones.json'
 if (-not (Test-Path -LiteralPath $zoneSource -PathType Leaf)) {
-    throw "Не найден project_y_zones.json: $world"
+    $zoneSource = Join-Path $world 'project_y_zones.json'
+}
+if (-not (Test-Path -LiteralPath $zoneSource -PathType Leaf)) {
+    throw "Не найден raidpack_zones.json: $world"
 }
 
 $zoneJson = Get-Content -Raw -LiteralPath $zoneSource | ConvertFrom-Json
-if ($zoneJson.format -ne 'project-y-zone-studio' -or [int]$zoneJson.version -ne 1) {
-    throw 'Неизвестный формат project_y_zones.json. Сначала обнови обработчик формата.'
+if ($zoneJson.format -notin @('raidpack-zone-studio', 'project-y-zone-studio') -or [int]$zoneJson.version -ne 1) {
+    throw 'Неизвестный формат raidpack_zones.json. Сначала обнови обработчик формата.'
 }
 
 New-Item -ItemType Directory -Force -Path $zonesRoot | Out-Null
-$canonicalZones = Join-Path $zonesRoot 'project_y_zones.json'
+$canonicalZones = Join-Path $zonesRoot 'raidpack_zones.json'
 Copy-Item -LiteralPath $zoneSource -Destination $canonicalZones -Force
 $zoneHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $canonicalZones).Hash.ToLowerInvariant()
 

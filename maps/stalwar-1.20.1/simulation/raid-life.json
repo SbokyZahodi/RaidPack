@@ -88,7 +88,9 @@
         "behavior": "project_y:roam",
         "blocksPerTick": 0.15,
         "size": 4,
-        "pois": ["poi_11"],
+        "pois": [
+          "poi_11"
+        ],
         "spawnRadius": 64,
         "holdSeconds": 90,
         "weight": 3
@@ -99,7 +101,13 @@
         "behavior": "project_y:roam",
         "blocksPerTick": 0.15,
         "size": 4,
-        "pois": [{"id": "poi_01", "offsetX": 40, "offsetZ": 110}],
+        "pois": [
+          {
+            "id": "poi_01",
+            "offsetX": 40,
+            "offsetZ": 110
+          }
+        ],
         "spawnRadius": 64,
         "holdSeconds": 90,
         "weight": 2
@@ -112,11 +120,16 @@
         "blocksPerTick": 0.08,
         "sizeMin": 3,
         "sizeMax": 4,
-        "pois": ["poi_05"],
+        "pois": [
+          "poi_05"
+        ],
         "spawnRadius": 48,
         "holdSeconds": 120,
         "loadoutPool": "agroprom_t1",
-        "weight": 2
+        "weight": 2,
+        "excludeModifiers": [
+          "territory_clash"
+        ]
       },
       {
         "id": "reserve_stalkers_west",
@@ -126,11 +139,16 @@
         "blocksPerTick": 0.08,
         "sizeMin": 3,
         "sizeMax": 4,
-        "pois": ["poi_09"],
+        "pois": [
+          "poi_09"
+        ],
         "spawnRadius": 48,
         "holdSeconds": 120,
         "loadoutPool": "agroprom_t1",
-        "weight": 2
+        "weight": 2,
+        "excludeModifiers": [
+          "territory_clash"
+        ]
       },
       {
         "id": "reserve_snorks_roar",
@@ -139,7 +157,10 @@
         "behavior": "project_y:roam",
         "blocksPerTick": 0.15,
         "size": 3,
-        "pois": ["poi_11", "poi_12"],
+        "pois": [
+          "poi_11",
+          "poi_12"
+        ],
         "spawnRadius": 64,
         "holdSeconds": 90,
         "weight": 2
@@ -151,7 +172,10 @@
         "behavior": "project_y:roam",
         "blocksPerTick": 0.12,
         "size": 1,
-        "pois": ["poi_06", "poi_09"],
+        "pois": [
+          "poi_06",
+          "poi_09"
+        ],
         "spawnRadius": 64,
         "holdSeconds": 150,
         "weight": 2
@@ -181,7 +205,10 @@
       ],
       "spawnRadius": 48,
       "holdSeconds": 120,
-      "loadoutPool": "agroprom_nii"
+      "loadoutPool": "agroprom_nii",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "squad_bravo",
@@ -205,7 +232,10 @@
       ],
       "spawnRadius": 48,
       "holdSeconds": 120,
-      "loadoutPool": "agroprom_nii"
+      "loadoutPool": "agroprom_nii",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "squad_charlie",
@@ -254,7 +284,10 @@
       ],
       "spawnRadius": 48,
       "holdSeconds": 90,
-      "loadoutPool": "agroprom_t1"
+      "loadoutPool": "agroprom_t1",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "patrol_farm",
@@ -278,7 +311,10 @@
       ],
       "spawnRadius": 48,
       "holdSeconds": 25,
-      "loadoutPool": "agroprom_t1"
+      "loadoutPool": "agroprom_t1",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "patrol_nii",
@@ -327,7 +363,10 @@
       ],
       "spawnRadius": 56,
       "holdSeconds": 20,
-      "loadoutPool": "agroprom_t1"
+      "loadoutPool": "agroprom_t1",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "patrol_south",
@@ -348,7 +387,10 @@
       ],
       "spawnRadius": 56,
       "holdSeconds": 30,
-      "loadoutPool": "agroprom_t1"
+      "loadoutPool": "agroprom_t1",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "lone_scrap",
@@ -386,7 +428,10 @@
       ],
       "spawnRadius": 32,
       "holdSeconds": 150,
-      "loadoutPool": "agroprom_t1"
+      "loadoutPool": "agroprom_t1",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "squad_nii_north",
@@ -435,7 +480,10 @@
       ],
       "spawnRadius": 64,
       "holdSeconds": 30,
-      "loadoutPool": "agroprom_t1"
+      "loadoutPool": "agroprom_t1",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "patrol_forest_east",
@@ -459,7 +507,10 @@
       ],
       "spawnRadius": 64,
       "holdSeconds": 30,
-      "loadoutPool": "agroprom_t1"
+      "loadoutPool": "agroprom_t1",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "pack_dogs",
@@ -677,6 +728,54 @@
       ],
       "spawnRadius": 64,
       "holdSeconds": 180
+    },
+    {
+      "id": "agroprom_mercs_nii",
+      "faction": "mercenary",
+      "modifier": "territory_clash",
+      "template": "project_y_novice",
+      "size": 4,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        {
+          "id": "poi_01",
+          "offsetX": 24,
+          "offsetZ": 0
+        },
+        {
+          "id": "poi_02",
+          "offsetX": -24,
+          "offsetZ": 0
+        }
+      ],
+      "spawnRadius": 48,
+      "holdSeconds": 90,
+      "loadoutPool": "agroprom_nii"
+    },
+    {
+      "id": "agroprom_mercs_farm",
+      "faction": "mercenary",
+      "modifier": "territory_clash",
+      "template": "project_y_novice",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.1,
+      "pois": [
+        {
+          "id": "poi_06",
+          "offsetX": 0,
+          "offsetZ": 24
+        },
+        {
+          "id": "poi_11",
+          "offsetX": 24,
+          "offsetZ": 0
+        }
+      ],
+      "spawnRadius": 48,
+      "holdSeconds": 90,
+      "loadoutPool": "agroprom_t1"
     }
   ]
 }

@@ -32,7 +32,7 @@ def localize():
     ru=dict(name='КИШКА ЗОНЫ',subtitle='Извилистый овраг',description='Узкий овраг между лесистыми склонами. Дорога огибает заросшую низину, северный проход перекрыт каменным обвалом.',territory='Повышенная угроза. Крутые склоны и простреливаемые повороты дороги.',briefing='Выходы — на западном и южном подходах. Северный проход завален; держитесь дороги внутри оврага.',threat='Повышенная')
     en=dict(name='ZONE GUT',subtitle='Winding ravine',description='A narrow ravine between wooded slopes. A rockfall blocks the northern passage.',territory='Elevated threat. Steep slopes and exposed bends in the road.',briefing='Extract on the western and southern approaches. The northern passage is blocked by a rockfall.',threat='Elevated')
     for lang,strings in [('ru_ru',ru),('en_us',en)]:
-        path=ROOT/'mods/01-project-y-core/src/main/resources/assets/raidpack/lang'/f'{lang}.json'
+        path=ROOT/'mods/01-raidpack-core/src/main/resources/assets/raidpack/lang'/f'{lang}.json'
         text=path.read_text(encoding='utf8');idx=text.rfind('}')
         assert 'pda.raidpack.raid.kishka.name' not in text
         text=text[:idx].rstrip()+',\n'+',\n'.join('  '+json.dumps('pda.raidpack.raid.kishka.'+k)+': '+json.dumps(v,ensure_ascii=False) for k,v in strings.items())+'\n}\n'
@@ -45,7 +45,7 @@ if __name__=='__main__':
     from svalka_smooth_transaction import locked
     world=INSTANCE/'saves/projecty-world'
     with locked(world):
-        path=ROOT/'maps/stalwar-1.20.1/zones/project_y_zones.json'
+        path=ROOT/'maps/stalwar-1.20.1/zones/raidpack_zones.json'
         raw=path.read_bytes();assert raw==(world/path.name).read_bytes()
         before=json.loads(raw);assert not any(o['id'].startswith('kishka_') for o in before['objects'])
         additions=objects(WorldView(world))
@@ -58,6 +58,6 @@ if __name__=='__main__':
         path.write_bytes(text.encode('utf8'));shutil.copy2(path,world/path.name)
         profile=json.dumps(population(),indent=2,ensure_ascii=False)+'\n'
         (ROOT/'maps/stalwar-1.20.1/simulation/raid-life-kishka.json').write_text(profile,encoding='utf8')
-        (ROOT/'mods/01-project-y-core/src/main/resources/project_y_raid_life_kishka.json').write_text(profile,encoding='utf8')
+        (ROOT/'mods/01-raidpack-core/src/main/resources/project_y_raid_life_kishka.json').write_text(profile,encoding='utf8')
         localize()
         print('Added',len(additions),'objects; backup:',backup)

@@ -1,0 +1,106 @@
+package com.raidpack.region;
+
+import com.raidpack.ExampleMod;
+import com.raidpack.network.ModNetworking;
+import com.raidpack.network.OpenZoneEditorPacket;
+import com.raidpack.network.ProjectYNotifications;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Handles the in-world two-click selection tool. */
+@Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ZoneSelectionEvents {
+    private static final int REQUIRED_PERMISSION_LEVEL = 2;
+
+    private ZoneSelectionEvents() {
+    }
+
+    @SubscribeEvent
+    public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (!isSelectionWand(event.getEntity(), event.getHand())) {
+            return;
+        }
+
+        event.setCanceled(true);
+        if (event.getLevel().isClientSide() || !hasPermission(event.getEntity())) {
+            return;
+        }
+
+        if (event.getEntity().isShiftKeyDown() && event.getEntity() instanceof ServerPlayer player) {
+            ModNetworking.sendToPlayer(player, new OpenZoneEditorPacket());
+            return;
+        }
+
+        BlockPos position = event.getPos();
+        ZoneSelectionManager.setPosition(
+                event.getEntity().getUUID(),
+                1,
+                event.getLevel().dimension().location().toString(),
+                position);
+        sendPositionMessage(event.getEntity(), 1, position);
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (!isSelectionWand(event.getEntity(), event.getHand())) {
+            return;
+        }
+
+        event.setCanceled(true);
+        if (event.getLevel().isClientSide() || !hasPermission(event.getEntity())) {
+            return;
+        }
+
+        if (event.getEntity().isShiftKeyDown() && event.getEntity() instanceof ServerPlayer player) {
+            ModNetworking.sendToPlayer(player, new OpenZoneEditorPacket());
+            return;
+        }
+
+        BlockPos position = event.getPos();
+        ZoneSelectionManager.setPosition(
+                event.getEntity().getUUID(),
+                2,
+                event.getLevel().dimension().location().toString(),
+                position);
+        sendPositionMessage(event.getEntity(), 2, position);
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        // Do not touch the transient selection map while Forge is tearing down
+        // an integrated server. The map is process-local and is discarded with
+        // the server; avoiding the late class lookup prevents shutdown crashes.
+    }
+
+    private static boolean isSelectionWand(Player player, InteractionHand hand) {
+        return player.getItemInHand(hand).is(ExampleMod.ZONE_WAND.get());
+    }
+
+    private static boolean hasPermission(Player player) {
+        return player.hasPermissions(REQUIRED_PERMISSION_LEVEL);
+    }
+
+    private static void sendPositionMessage(Player player, int index, BlockPos position) {
+        Component first = Component.translatable(index == 1 ? "g5.zone.position1" : "g5.zone.position2", position.getX(), position.getY(), position.getZ());
+        boolean complete = ZoneSelectionManager.get(player.getUUID())
+                .map(ZoneSelectionManager.Selection::isComplete).orElse(false);
+        if (player instanceof ServerPlayer serverPlayer) {
+            ProjectYNotifications.notify(serverPlayer, first);
+            if (complete) {
+                ProjectYNotifications.notify(serverPlayer, Component.translatable("g5.zone.selection_ready"));
+            }
+            return;
+        }
+        player.sendSystemMessage(Component.translatable("g5.zone.selection_position", first));
+        if (complete) {
+            player.sendSystemMessage(Component.translatable("g5.zone.selection_ready"));
+        }
+    }
+}

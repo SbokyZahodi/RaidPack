@@ -14,7 +14,7 @@ from scfile.formats import McsaDecoder, MicDecoder, PngEncoder
 from scfile.options import Options
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
+ASSETS = ROOT / 'mods/05-raidpack-content/src/main/resources/assets/raidpack'
 PARTS = {'body', 'head', 'arm_l', 'arm_r', 'leg_l', 'leg_r'}
 
 

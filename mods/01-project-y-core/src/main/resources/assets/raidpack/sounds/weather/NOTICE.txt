@@ -1,8 +1,0 @@
-Project Y rain foley
-
-Wet footsteps: j1987, "puddlewalk.wav"
-https://freesound.org/people/j1987/sounds/106395/
-CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-
-The samples were cut from the recordings, filtered, converted to mono,
-adjusted in level, faded, and encoded as Ogg Vorbis.

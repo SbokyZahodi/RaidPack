@@ -4,7 +4,7 @@ import json
 from PIL import Image
 
 root = Path(__file__).resolve().parents[2]
-assets = root / "mods/05-project-y-content/src/main/resources/assets/raidpack"
+assets = root / "mods/05-raidpack-content/src/main/resources/assets/raidpack"
 texture = assets / "textures/block/vegetation/blade.png"
 texture.parent.mkdir(parents=True, exist_ok=True)
 # 16px preserves the atlas's usual four mip levels. This is a plain material,

@@ -32,7 +32,7 @@ try {
     Copy-Item -Path (Join-Path $sourceDirectory 'resources/*') -Destination $classesDirectory -Recurse
     $packDirectory = Join-Path $runtimeDirectory 'config/packs'
     New-Item -ItemType Directory -Path $packDirectory -Force | Out-Null
-    if (-not $OutputJar) { $OutputJar = Join-Path $packDirectory '90-project-y-framedblocks.jar' }
+    if (-not $OutputJar) { $OutputJar = Join-Path $packDirectory '90-raidpack-framedblocks.jar' }
     $outputJar = [IO.Path]::GetFullPath($OutputJar)
     New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($outputJar)) -Force | Out-Null
     $stagedJar = Join-Path $buildDirectory 'addon.jar'

@@ -9,10 +9,10 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
+ASSETS = ROOT / 'mods/05-raidpack-content/src/main/resources/assets/raidpack'
 MODELS = ASSETS / 'models/item/food'
 SOURCE = ROOT / '_dev/assets-source/audio/synthetic'
-CODE = ROOT / 'mods/05-project-y-content/src/main/java/com/raidpack/content/food'
+CODE = ROOT / 'mods/05-raidpack-content/src/main/java/com/raidpack/content/food'
 
 
 def main():
@@ -63,7 +63,7 @@ def main():
 
     manifest = json.loads((SOURCE / 'sources.json').read_text())
     assert hashlib.sha256((SOURCE / 'sources/new_drink_flask.ogg').read_bytes()).hexdigest() == manifest['sha256']
-    sounds = json.loads((ROOT / 'mods/01-project-y-core/src/main/resources/assets/raidpack/sounds.json').read_text(encoding='utf-8'))
+    sounds = json.loads((ROOT / 'mods/01-raidpack-core/src/main/resources/assets/raidpack/sounds.json').read_text(encoding='utf-8'))
     code = (CODE / 'SyntheticUseSequence.java').read_text(encoding='utf-8')
     for (name, cue), constant in zip(manifest['cues'].items(),
                                     ('TWIST_ONE_TICK', 'TWIST_TWO_TICK', 'LIFT_TICK', 'SIP_ONE_TICK', 'SIP_TWO_TICK')):

@@ -1,0 +1,12 @@
+{
+  "vertex": "raidpack:hud_fullscreen",
+  "fragment": "raidpack:hud_low_health",
+  "attributes": ["Position"],
+  "samplers": [{"name": "Sampler0"}],
+  "uniforms": [
+    {"name": "OutSize", "type": "float", "count": 2, "values": [1.0, 1.0]},
+    {"name": "EffectTime", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "Severity", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "Pulse", "type": "float", "count": 1, "values": [0.0]}
+  ]
+}

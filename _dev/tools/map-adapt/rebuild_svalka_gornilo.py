@@ -30,7 +30,7 @@ PLANTS = PLANTS | {'minecraft:' + n for n in ('allium','white_tulip','poppy','re
 
 ROOT = Path(__file__).resolve().parents[3]
 WORLD = INSTANCE / 'saves/projecty-world'
-CANONICAL = ROOT / 'maps/stalwar-1.20.1/zones/project_y_zones.json'
+CANONICAL = ROOT / 'maps/stalwar-1.20.1/zones/raidpack_zones.json'
 BACKUPS = Path.home() / 'Documents/Project Y Backups'
 NAME = 'svalka-gornilo'
 CENTER = (-4495, 2099)
@@ -332,7 +332,7 @@ def crust_revision(view):
 def run(apply=False,fix_basalt=False,darken_crust=False):
     import msvcrt
     assert WORLD.resolve()==(INSTANCE/'saves/projecty-world').resolve()
-    assert not os.environ.get('PROJECT_Y_PRISM_INSTANCE'),'Verify overridden instance before editing'
+    assert not os.environ.get('RAIDPACK_PRISM_INSTANCE') and not os.environ.get('PROJECT_Y_PRISM_INSTANCE'),'Verify overridden instance before editing'
     with (WORLD/'session.lock').open('r+b') as lock:
         msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
         try:

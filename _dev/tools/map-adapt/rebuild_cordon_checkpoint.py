@@ -443,7 +443,7 @@ class Checkpoint(West):
 def zone_changes():
     """Preserve stable IDs and exact unrelated entries; update native store too."""
     from cordon_location import native
-    canonical=ROOT/'maps/stalwar-1.20.1/zones/project_y_zones.json'
+    canonical=ROOT/'maps/stalwar-1.20.1/zones/raidpack_zones.json'
     original=canonical.read_bytes()
     assert original==(WORLD/canonical.name).read_bytes(),'Canonical/world zones diverged'
     data=json.loads(original)

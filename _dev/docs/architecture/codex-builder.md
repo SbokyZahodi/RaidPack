@@ -1,6 +1,6 @@
 # AI builder
 
-Domain: `mods/08-project-y-builder`. The server owns selection capture,
+Domain: `mods/08-raidpack-builder`. The server owns selection capture,
 registry/state validation, application, rollback and undo. WorldEdit is optional
 and accessed through reflection. The Node bridge owns scene analysis and AI
 planning, and has no world-writing or game-control capability.

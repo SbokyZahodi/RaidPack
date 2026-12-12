@@ -1,13 +1,13 @@
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$moduleRoot = Join-Path $projectRoot 'mods/09-project-y-anomalies/src'
+$moduleRoot = Join-Path $projectRoot 'mods/09-raidpack-anomalies/src'
 $javaRoot = if ($env:JAVA_HOME) { $env:JAVA_HOME } else { 'C:\Program Files\Java\jdk-17' }
 $tempRoot = [System.IO.Path]::GetTempPath()
 $testOutput = Join-Path $tempRoot ('projecty-anomaly-test-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testOutput | Out-Null
 try {
     & (Join-Path $javaRoot 'bin/javac.exe') -encoding UTF-8 -d $testOutput `
-        (Join-Path $projectRoot 'mods/01-project-y-core/src/main/java/com/raidpack/infection/InfectionType.java') `
+        (Join-Path $projectRoot 'mods/01-raidpack-core/src/main/java/com/raidpack/infection/InfectionType.java') `
         (Join-Path $moduleRoot 'main/java/com/raidpack/anomalies/AnomalyType.java') `
         (Join-Path $moduleRoot 'main/java/com/raidpack/client/AnomalyMotion.java') `
         (Join-Path $moduleRoot 'main/java/com/raidpack/client/AnomalyPresentation.java') `

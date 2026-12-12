@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Публикация неизменяемой версии карты StalWar: экспорт, commit, тег,
   зеркало Яндекс.Диска и GitHub Release.
@@ -224,8 +224,8 @@ if (-not $releaseExists) {
             'Verify SHA-256 with the attached SHA256SUMS.txt before unpacking.',
             'Restore: download every part, open .7z.001 in 7-Zip, unpack the world',
             'folder into minecraft/saves, install mods from the modpack catalog,',
-            'run _dev/build-mod.bat, copy project_y_zones.json into the world and',
-            'execute /projecty zones import.'
+            'run _dev/build-mod.bat, copy raidpack_zones.json into the world and',
+            'execute /raidpack zones import.'
         )
         if (-not [string]::IsNullOrWhiteSpace($ReleaseNotes)) {
             $lines += @('', $ReleaseNotes)

@@ -1,7 +1,0 @@
-Generated with the built-in image_gen tool on 2026-10-23.
-Asset: kitchen-concept-2026-10-23.png
-Purpose: visual layout reference, not a screenshot of the running game.
-Gameplay values in HideoutFoodContent.Meal take precedence over concept text.
-
-Prompt:
-Use case: ui-mockup. Create a polished redesign concept of a Russian post-apocalyptic stalker hideout kitchen GAME MENU, 16:9. Graphite glass panels, muted warm gray typography and restrained amber highlights, no neon. Main heading «КУХНЯ», subtitle «Горячая еда перед выходом в Зону». Four compact selectable food cards in a 2x2 grid on the left: «Походный завтрак» (beef can), «Сытное рагу» (enamel bowl of stew), «Гречка с грибами» (army mess tin), «Ягодный чай» (enamel mug). Selected dish details panel on the right: big realistic render of a mess tin with buckwheat and mushrooms, title «Гречка с грибами», custom effect icon and name «Запас сил», text «−25% расхода сытости», duration «90 минут». Footer selected dish button «Забрать порцию», small note «Новое блюдо заменяет предыдущее». Top right small balance «313 965 ₽», status «Следующая порция через 47:32». Modern premium utilitarian UI, generous spacing but compact meaningful composition, background dim blurred concrete shelter kitchen. No Minecraft pixel UI. This is a design concept to guide implementation in an existing game, not a website.

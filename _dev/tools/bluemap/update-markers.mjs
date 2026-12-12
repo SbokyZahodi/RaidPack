@@ -7,7 +7,7 @@ import { syncRaidMaps } from './raid-maps.mjs';
 const local = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '.local'));
 const setup = JSON.parse(await readFile(path.join(local, 'setup.json'), 'utf8'));
 const zones = JSON.parse(await readFile(setup.zones, 'utf8'));
-if (zones.format !== 'project-y-zone-studio' || zones.version !== 1) throw new Error('Unsupported zone format');
+if (!['raidpack-zone-studio', 'project-y-zone-studio'].includes(zones.format) || zones.version !== 1) throw new Error('Unsupported zone format');
 const filename = path.join(local, 'config', 'maps', 'smooth-agroprom.conf');
 const config = JSON.parse(await readFile(filename, 'utf8'));
 if (path.resolve(config.world) !== path.resolve(setup.world)) throw new Error('BlueMap world differs from setup');

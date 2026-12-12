@@ -66,7 +66,9 @@
         "blocksPerTick": 0.14,
         "sizeMin": 4,
         "sizeMax": 5,
-        "pois": ["svalka_poi_hangar"],
+        "pois": [
+          "svalka_poi_hangar"
+        ],
         "spawnRadius": 64,
         "holdSeconds": 90,
         "weight": 2
@@ -77,7 +79,9 @@
         "behavior": "project_y:roam",
         "blocksPerTick": 0.13,
         "size": 2,
-        "pois": ["svalka_poi_scrap"],
+        "pois": [
+          "svalka_poi_scrap"
+        ],
         "spawnRadius": 56,
         "holdSeconds": 120,
         "weight": 2
@@ -90,7 +94,9 @@
         "blocksPerTick": 0.09,
         "sizeMin": 2,
         "sizeMax": 3,
-        "pois": ["svalka_poi_tanks"],
+        "pois": [
+          "svalka_poi_tanks"
+        ],
         "spawnRadius": 48,
         "holdSeconds": 90,
         "loadoutPool": "svalka_mercs",
@@ -104,7 +110,9 @@
         "blocksPerTick": 0.05,
         "sizeMin": 7,
         "sizeMax": 8,
-        "pois": ["svalka_poi_vehicles"],
+        "pois": [
+          "svalka_poi_vehicles"
+        ],
         "spawnRadius": 56,
         "holdSeconds": 150,
         "loadoutPool": "svalka_field",
@@ -145,7 +153,10 @@
       "sizeMin": 3,
       "sizeMax": 4,
       "holdSeconds": 120,
-      "loadoutPool": "svalka_field"
+      "loadoutPool": "svalka_field",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "svalka_hangar",
@@ -156,7 +167,10 @@
       "sizeMin": 3,
       "sizeMax": 4,
       "holdSeconds": 120,
-      "loadoutPool": "svalka_field"
+      "loadoutPool": "svalka_field",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "svalka_road",
@@ -167,7 +181,10 @@
       "sizeMin": 2,
       "sizeMax": 3,
       "holdSeconds": 30,
-      "loadoutPool": "svalka_field"
+      "loadoutPool": "svalka_field",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "svalka_scouts",
@@ -178,7 +195,10 @@
       "sizeMin": 2,
       "sizeMax": 3,
       "holdSeconds": 30,
-      "loadoutPool": "svalka_field"
+      "loadoutPool": "svalka_field",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "svalka_zombies_scrap",
@@ -314,6 +334,17 @@
       "behavior": "project_y:roam",
       "blocksPerTick": 0.13,
       "size": 2,
+      "holdSeconds": 120
+    },
+    {
+      "id": "svalka_military_south",
+      "faction": "military",
+      "modifier": "territory_clash",
+      "template": "project_y_skilled",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "loadoutPool": "svalka_field",
       "holdSeconds": 120
     }
   ]

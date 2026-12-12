@@ -28,7 +28,7 @@ public final class ZcraftLightEmissionTest {
             "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I";
     private static final Object LIT_STATE = new Object();
 
-    public static int lightEmission(Object state) {
+    public static int lightEmission(Object state, Object level, Object pos) {
         return state == LIT_STATE ? 15 : 0;
     }
 
@@ -115,6 +115,7 @@ public final class ZcraftLightEmissionTest {
             require(level >= 10 && level <= 15, "Sold light must emit light (10..15): " + shortId + " -> " + level);
         }
         for (String unlit : new String[]{
+                "zcraft_decorations:sfz_zhaomingsheshi",
                 "zcraft_decorations:sfz_buliangdejingdeng",
                 "zcraft_decorations:sfz_buliangdeyingguangbang",
                 "zcraft_decorations:brokenlight",

@@ -2,7 +2,7 @@
   "profile": "project-y-engine-performance-v1",
   "minecraft": "1.20.1",
   "loader": "forge",
-  "configuration": "defaults",
+  "configuration": "tuned-2026-12-10",
   "files": [
     {
       "name": "ModernFix",
@@ -13,7 +13,8 @@
       "projectUrl": "https://modrinth.com/mod/modernfix/version/hHwYTQwa",
       "path": "mods/modernfix-forge-5.27.85+mc1.20.1.jar",
       "url": "https://cdn.modrinth.com/data/nmDcB62a/versions/hHwYTQwa/modernfix-forge-5.27.85%2Bmc1.20.1.jar",
-      "sha512": "b4e1ff4cb01c38f6f4a0093fabe56b36d9fcdebccda708379deca0dea33af3e250dc8fddbb98bb6fb0b30ee6fec40ae1679ab91e2bdfcf6971fe16504ce03ad2"
+      "sha512": "b4e1ff4cb01c38f6f4a0093fabe56b36d9fcdebccda708379deca0dea33af3e250dc8fddbb98bb6fb0b30ee6fec40ae1679ab91e2bdfcf6971fe16504ce03ad2",
+      "note": "в config/modernfix-mixins.properties включены mixin.perf.dynamic_resources=true и mixin.perf.faster_item_rendering=true"
     },
     {
       "name": "FerriteCore",
@@ -29,15 +30,26 @@
     {
       "name": "ImmediatelyFast",
       "modId": "immediatelyfast",
-      "version": "1.2.4+1.20.1",
+      "version": "1.5.5+1.20.4-forge",
       "releaseType": "release",
-      "versionId": "NJ17fqEK",
-      "projectUrl": "https://modrinth.com/mod/immediatelyfast/version/NJ17fqEK",
-      "path": "mods/ImmediatelyFast-1.2.4+1.20.1.jar",
-      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/NJ17fqEK/ImmediatelyFast-1.2.4%2B1.20.1.jar",
-      "sha512": "07c8b0bfe2c032985a664109abe5d55e6eae2faed8b72b38e19af824a38cf08086c31e198fa1890e9871baacdc2421a8bb0fa0c67a08057235b64f3d946319b5",
-      "disabled": true,
-      "note": "jar переименован в ImmediatelyFast-1.2.4+1.20.1.jar.disabled: запуск 2026-10-09 падал — ImmediatelyFast 1.2.4 принудительно инициализирует Iris-совместимость против Oculus 1.8.0 и не находит класс net.coderbot.iris.vertices.ImmediateState (ClassNotFoundException в IrisCompat.init); toggle совместимости в конфиге нет"
+      "versionId": "rvsLEEZU",
+      "projectUrl": "https://modrinth.com/mod/immediatelyfast/version/rvsLEEZU",
+      "path": "mods/ImmediatelyFast-Forge-1.5.5+1.20.4.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/rvsLEEZU/ImmediatelyFast-Forge-1.5.5%2B1.20.4.jar",
+      "sha512": "8fab0605880f6b3875dc6d9d7bc8d69612a3e61a0bfc5adeac3240248715042f04885a09bc4d29383ab809cfc536dff84c6150af56ebd8f08128a1c42909c323",
+      "note": "заменил прежний 1.2.4+1.20.1 (.disabled): IrisCompat поддерживает пакет net.irisshaders.iris.vertices (Oculus 1.8.0); в config/immediatelyfast.json отключены font_atlas_resizing, hud_batching и fast_text_lookup для совместимости с Modern UI"
+    },
+    {
+      "name": "Radium",
+      "modId": "radium",
+      "version": "0.12.4",
+      "releaseType": "release",
+      "versionId": "n947JjJH",
+      "projectUrl": "https://modrinth.com/mod/radium/version/n947JjJH",
+      "path": "mods/radium-mc1.20.1-0.12.4+git.26c9d8e.jar",
+      "url": "https://cdn.modrinth.com/data/2gvRmQXx/versions/n947JjJH/radium-mc1.20.1-0.12.4%2Bgit.26c9d8e.jar",
+      "sha512": "7b59c491d72801257c740626faab8c14ed580db28493c474147341531bca3de5ea822d4042d3786ae619449b6f6ffc1001a1cdc1b9276ec900e57ab17dd8989a",
+      "note": "Forge-порт Lithium (provides lithium); прежний canary-mc1.20.1-0.3.3.jar отключён как .disabled во избежание конфликта"
     },
     {
       "name": "Spark",

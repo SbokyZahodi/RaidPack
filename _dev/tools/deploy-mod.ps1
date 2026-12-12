@@ -81,7 +81,7 @@ if ($unknown.Count -gt 0) {
 
 if ($forThisInstance.Count -gt 0) {
     $details = @($forThisInstance | ForEach-Object { "PID $($_.ProcessId) с $($_.CreationDate)" }) -join ', '
-    throw (("Игра Project Y запущена ({0}). JAR мода обновлять нельзя: клиент держит файл открытым, " +
+    throw (("Игра запущена ({0}). JAR мода обновлять нельзя: клиент держит файл открытым, " +
         "и после подмены читает классы и ресурсы по прежней таблице ZIP — это даёт " +
         "ClassNotFoundException/NoClassDefFoundError и ошибки вида 'Missing bundled ... resource', " +
         "вплоть до падения мира при выходе. Закройте игру и повторите сборку.") -f $details)
@@ -94,7 +94,7 @@ if (Test-Path -LiteralPath $modsPath -PathType Container) {
 }
 
 if ($CheckOnly) {
-    Write-Output "Игра Project Y не запущена ($instance): обновление instance разрешено."
+    Write-Output "Игра не запущена ($instance): обновление instance разрешено."
     return
 }
 

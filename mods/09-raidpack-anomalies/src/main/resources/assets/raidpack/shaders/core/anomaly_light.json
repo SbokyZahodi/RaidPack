@@ -1,0 +1,27 @@
+{
+  "blend": { "func": "add", "srcrgb": "one", "dstrgb": "zero" },
+  "vertex": "raidpack:anomaly_light",
+  "fragment": "raidpack:anomaly_light",
+  "attributes": ["Position", "Color", "UV0"],
+  "samplers": [
+    { "name": "SceneColor" },
+    { "name": "SceneDepth" }
+  ],
+  "uniforms": [
+    {"name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name": "LightProjMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name": "InverseProjMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name": "OutSize", "type": "float", "count": 2, "values": [1, 1]},
+    {"name": "Daylight", "type": "float", "count": 1, "values": [0]},
+    {"name": "LightCount", "type": "float", "count": 1, "values": [0]},
+    {"name": "LightPack0", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+    {"name": "LightPack1", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+    {"name": "LightPack2", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+    {"name": "LightPack3", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+    {"name": "LightPack4", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+    {"name": "LightPack5", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+    {"name": "LightPack6", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+    {"name": "LightPack7", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}
+  ]
+}

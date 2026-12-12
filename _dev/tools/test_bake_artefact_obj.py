@@ -128,7 +128,7 @@ with tempfile.TemporaryDirectory(prefix="artefact-check-") as tmp:
 
 # Real imported models reported by the player: screen-space distortion must
 # not cover their visible cores, and the original normal map must shade Kissel.
-assets = Path(__file__).resolve().parents[2] / 'mods/05-project-y-content/src/main/resources/assets'
+assets = Path(__file__).resolve().parents[2] / 'mods/05-raidpack-content/src/main/resources/assets'
 models = assets / 'raidpack/models/item/artefacts'
 textures = assets / 'raidpack/textures/models/artefacts'
 for artefact in ('plamya', 'sc2019_11151'):

@@ -15,7 +15,7 @@ if not exist "%PROJECT_JAVA_HOME%\bin\java.exe" (
 set "JAVA_HOME=%PROJECT_JAVA_HOME%"
 set "PATH=%JAVA_HOME%\bin;%PATH%"
 
-echo Проверка Project Y и Prism Launcher instance...
+echo Проверка RaidPack и Prism Launcher instance...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\verify-project.ps1"
 if errorlevel 1 (
     echo.
@@ -38,14 +38,14 @@ rem the instance update is blocked; use _dev\gradlew.bat build when the game sta
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\deploy-mod.ps1" -InstancePath "%PRISM_INSTANCE%" -CheckOnly
 if errorlevel 1 (
     echo.
-    echo Обновление instance отменено: игра Project Y запущена.
+    echo Обновление instance отменено: игра RaidPack запущена.
     echo Закройте игру и повторите _dev\build-mod.bat.
     echo Только компиляция без копирования: _dev\gradlew.bat build
     pause
     exit /b 1
 )
 
-call "%~dp0gradlew.bat" build --no-daemon
+call "%~dp0gradlew.bat" build
 if errorlevel 1 (
     echo.
     echo Сборка мода завершилась с ошибкой.
@@ -56,7 +56,7 @@ if errorlevel 1 (
 rem Retire old lighting addons and restore the native flashlight key after a successful build.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\configure-weapon-flashlight.ps1" -InstancePath "%PRISM_INSTANCE%"
 if errorlevel 1 (
-    echo Не удалось подготовить собственный оружейный фонарь Project Y.
+    echo Не удалось подготовить собственный оружейный фонарь RaidPack.
     pause
     exit /b 1
 )
@@ -81,7 +81,7 @@ if errorlevel 1 (
 rem Rebuild and copy the local lightweight shader without changing shader selection.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\install-zone-lite.ps1" -InstancePath "%PRISM_INSTANCE%"
 if errorlevel 1 (
-    echo Не удалось собрать или скопировать Project Y Zone Lite.
+    echo Не удалось собрать или скопировать RaidPack Zone Lite.
     pause
     exit /b 1
 )
@@ -117,16 +117,16 @@ if errorlevel 1 (
     echo Не удалось переключить раннее окно Forge на темную схему, игра запустится с обычной.
 )
 
-rem Project Y early-loading agent: cinematic backdrop and smooth live text,
+rem RaidPack early-loading agent: cinematic backdrop and smooth live text,
 rem amber progress and actual Forge stage labels. Tolerates a running Prism
 rem Launcher: the game then simply starts with the stock Forge window.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\ensure-early-agent.ps1" -InstancePath "%PRISM_INSTANCE%" -AgentJar "%~dp0build\early-agent\project-y-early-agent.jar"
 if errorlevel 1 (
     echo.
-    echo Ранний загрузчик Project Y не установлен ^(возможно, открыт Prism^), игра запустится со стандартным окном Forge.
+    echo Ранний загрузчик RaidPack не установлен ^(возможно, открыт Prism^), игра запустится со стандартным окном Forge.
 )
 
 echo.
 echo Мод собран и скопирован в Prism Launcher.
-echo Для запуска игры используйте ярлык «Project Y - TaCZ» в корне проекта.
+echo Для запуска игры используйте ярлык «RaidPack» в корне проекта.
 pause

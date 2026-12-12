@@ -23,7 +23,7 @@
 Есть перспективный вид, вид сверху и свободная камера. Управление камерой
 описано в меню BlueMap → информация. Слои меток включаются отдельно:
 граница рейда, безопасные зоны, выходы, точки входа, POI и аномальные зоны.
-Метки отражают `project_y_zones.json` из `saves/projecty-world`;
+Метки отражают `raidpack_zones.json` из `saves/projecty-world`;
 BlueMap не применяет эти метки в игре.
 
 Слой **«Статичные аномалии»** включён по умолчанию. Он показывает отдельные
@@ -86,7 +86,7 @@ BlueMap отслеживает сохранения мира и обновляе
 
 Нужны Node.js и рабочий Prism instance `Project Y - TaCZ` с Minecraft 1.20.1.
 По умолчанию instance ищется в `%APPDATA%/PrismLauncher/instances/Project Y - TaCZ`;
-для другого расположения используется `PROJECT_Y_PRISM_INSTANCE`.
+для другого расположения используется `RAIDPACK_PRISM_INSTANCE`.
 Источник просмотра — `minecraft/saves/projecty-world`.
 
 ```powershell

@@ -1,0 +1,4381 @@
+{
+  "resource_pack": "STALKER_X256_PACK_1.20.1_Adapted.zip",
+  "count": 273,
+  "sheets": [
+    "sheet-01.webp",
+    "sheet-02.webp",
+    "sheet-03.webp",
+    "sheet-04.webp",
+    "sheet-05.webp"
+  ],
+  "textures": [
+    {
+      "stem": "andesite",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        82.5,
+        78.1,
+        71.7
+      ],
+      "luma": 78.7,
+      "detail_std": 19.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "bedrock",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        59.5,
+        57.5,
+        52.2
+      ],
+      "luma": 57.5,
+      "detail_std": 12.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "black_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        38.4,
+        36.8,
+        34.0
+      ],
+      "luma": 37.0,
+      "detail_std": 25.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "blue_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        109.5,
+        105.4,
+        97.8
+      ],
+      "luma": 105.8,
+      "detail_std": 14.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        110.9,
+        88.7,
+        80.1
+      ],
+      "luma": 94.3,
+      "detail_std": 16.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "brown_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        101.5,
+        91.0,
+        75.2
+      ],
+      "luma": 92.3,
+      "detail_std": 38.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "chiseled_quartz_block",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        163.5,
+        159.7,
+        151.1
+      ],
+      "luma": 159.9,
+      "detail_std": 18.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "chiseled_quartz_block_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        163.5,
+        159.7,
+        151.1
+      ],
+      "luma": 159.9,
+      "detail_std": 18.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "chiseled_red_sandstone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        120.0,
+        97.9,
+        83.5
+      ],
+      "luma": 102.9,
+      "detail_std": 24.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "chiseled_sandstone",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        145.5,
+        121.1,
+        94.6
+      ],
+      "luma": 125.4,
+      "detail_std": 20.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "chiseled_stone_bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        128.0,
+        123.6,
+        120.6
+      ],
+      "luma": 124.5,
+      "detail_std": 27.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "clay",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        83.1,
+        82.8,
+        78.0
+      ],
+      "luma": 82.3,
+      "detail_std": 12.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "coarse_dirt",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        92.6,
+        76.7,
+        62.8
+      ],
+      "luma": 79.8,
+      "detail_std": 15.3,
+      "has_alpha": true
+    },
+    {
+      "stem": "cobblestone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        96.7,
+        92.8,
+        90.8
+      ],
+      "luma": 93.8,
+      "detail_std": 33.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "cracked_stone_bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        96.0,
+        75.9,
+        64.9
+      ],
+      "luma": 80.6,
+      "detail_std": 26.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "cut_red_sandstone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        131.1,
+        105.7,
+        90.4
+      ],
+      "luma": 111.5,
+      "detail_std": 17.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "cut_sandstone",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        145.5,
+        121.1,
+        94.6
+      ],
+      "luma": 125.4,
+      "detail_std": 20.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "cyan_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        141.3,
+        138.6,
+        147.4
+      ],
+      "luma": 140.4,
+      "detail_std": 14.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "dark_prismarine",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        85.2,
+        98.3,
+        91.6
+      ],
+      "luma": 93.6,
+      "detail_std": 16.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "diorite",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        139.2,
+        137.7,
+        139.7
+      ],
+      "luma": 138.4,
+      "detail_std": 10.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "dirt",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        92.0,
+        77.2,
+        62.7
+      ],
+      "luma": 80.0,
+      "detail_std": 15.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "dirt_path_side",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        94.2,
+        77.7,
+        60.9
+      ],
+      "luma": 80.7,
+      "detail_std": 23.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "dirt_path_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        102.1,
+        92.0,
+        76.8
+      ],
+      "luma": 93.3,
+      "detail_std": 23.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "end_stone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        185.7,
+        188.4,
+        200.0
+      ],
+      "luma": 188.9,
+      "detail_std": 21.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "end_stone_bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        161.5,
+        151.3,
+        133.4
+      ],
+      "luma": 152.3,
+      "detail_std": 25.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "glowstone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        122.7,
+        133.5,
+        125.3
+      ],
+      "luma": 129.4,
+      "detail_std": 37.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "granite",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        96.0,
+        75.9,
+        64.9
+      ],
+      "luma": 80.6,
+      "detail_std": 26.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "gravel",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        87.5,
+        75.3,
+        63.7
+      ],
+      "luma": 77.6,
+      "detail_std": 27.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "gray_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        78.4,
+        82.1,
+        78.0
+      ],
+      "luma": 80.5,
+      "detail_std": 27.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "green_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        59.6,
+        63.7,
+        55.5
+      ],
+      "luma": 61.6,
+      "detail_std": 21.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "light_blue_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        92.4,
+        60.3,
+        54.5
+      ],
+      "luma": 69.3,
+      "detail_std": 24.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "light_gray_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        149.3,
+        148.1,
+        147.0
+      ],
+      "luma": 148.3,
+      "detail_std": 21.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "lime_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        61.6,
+        65.6,
+        58.7
+      ],
+      "luma": 63.6,
+      "detail_std": 25.2,
+      "has_alpha": true
+    },
+    {
+      "stem": "magenta_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        64.3,
+        70.3,
+        65.5
+      ],
+      "luma": 67.9,
+      "detail_std": 32.9,
+      "has_alpha": true
+    },
+    {
+      "stem": "mossy_cobblestone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        95.2,
+        89.5,
+        83.1
+      ],
+      "luma": 90.5,
+      "detail_std": 32.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "mossy_stone_bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        160.1,
+        124.5,
+        91.8
+      ],
+      "luma": 131.4,
+      "detail_std": 14.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "mycelium_side",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        55.8,
+        44.6,
+        31.7
+      ],
+      "luma": 46.5,
+      "detail_std": 15.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "mycelium_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        55.8,
+        44.6,
+        31.7
+      ],
+      "luma": 46.5,
+      "detail_std": 15.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "nether_bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        83.0,
+        67.6,
+        58.8
+      ],
+      "luma": 71.2,
+      "detail_std": 10.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "nether_quartz_ore",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        83.1,
+        69.8,
+        64.7
+      ],
+      "luma": 73.2,
+      "detail_std": 16.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "netherrack",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        85.4,
+        80.0,
+        77.9
+      ],
+      "luma": 81.4,
+      "detail_std": 19.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "obsidian",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        46.0,
+        45.8,
+        46.1
+      ],
+      "luma": 45.9,
+      "detail_std": 9.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "orange_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        69.3,
+        21.7,
+        11.5
+      ],
+      "luma": 34.8,
+      "detail_std": 30.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "pink_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        113.9,
+        134.1,
+        155.6
+      ],
+      "luma": 130.5,
+      "detail_std": 22.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "podzol_side",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        94.2,
+        77.7,
+        60.9
+      ],
+      "luma": 80.7,
+      "detail_std": 23.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "podzol_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        57.7,
+        50.4,
+        38.8
+      ],
+      "luma": 51.3,
+      "detail_std": 12.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "polished_andesite",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        114.0,
+        114.1,
+        110.9
+      ],
+      "luma": 113.7,
+      "detail_std": 31.5,
+      "has_alpha": true
+    },
+    {
+      "stem": "polished_diorite",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        162.6,
+        155.6,
+        150.9
+      ],
+      "luma": 157.2,
+      "detail_std": 10.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "polished_granite",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        118.3,
+        112.4,
+        115.6
+      ],
+      "luma": 114.5,
+      "detail_std": 22.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "prismarine",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        62.3,
+        84.9,
+        85.6
+      ],
+      "luma": 78.3,
+      "detail_std": 14.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "prismarine_bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        86.4,
+        108.3,
+        102.1
+      ],
+      "luma": 101.1,
+      "detail_std": 13.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "purple_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        39.3,
+        20.2,
+        12.3
+      ],
+      "luma": 25.0,
+      "detail_std": 35.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "purpur_block",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        142.8,
+        133.1,
+        120.5
+      ],
+      "luma": 134.5,
+      "detail_std": 36.2,
+      "has_alpha": true
+    },
+    {
+      "stem": "purpur_pillar",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        139.1,
+        130.0,
+        114.5
+      ],
+      "luma": 130.9,
+      "detail_std": 41.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "purpur_pillar_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        161.5,
+        151.3,
+        133.4
+      ],
+      "luma": 152.3,
+      "detail_std": 25.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "quartz_block_bottom",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        131.7,
+        131.7,
+        131.7
+      ],
+      "luma": 131.7,
+      "detail_std": 10.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "quartz_block_side",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        146.8,
+        141.7,
+        140.6
+      ],
+      "luma": 143.1,
+      "detail_std": 16.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "quartz_block_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        146.8,
+        141.7,
+        140.6
+      ],
+      "luma": 143.1,
+      "detail_std": 16.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "quartz_pillar",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        147.3,
+        144.2,
+        136.9
+      ],
+      "luma": 144.3,
+      "detail_std": 38.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "quartz_pillar_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        114.1,
+        113.8,
+        109.4
+      ],
+      "luma": 113.4,
+      "detail_std": 53.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "red_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        86.5,
+        39.8,
+        24.3
+      ],
+      "luma": 52.0,
+      "detail_std": 34.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "red_nether_bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        76.1,
+        77.5,
+        66.5
+      ],
+      "luma": 75.8,
+      "detail_std": 25.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "red_sand",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        57.4,
+        57.0,
+        50.4
+      ],
+      "luma": 56.4,
+      "detail_std": 23.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "red_sandstone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        131.1,
+        105.7,
+        90.4
+      ],
+      "luma": 111.5,
+      "detail_std": 17.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "red_sandstone_bottom",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        131.1,
+        105.7,
+        90.4
+      ],
+      "luma": 111.5,
+      "detail_std": 17.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "red_sandstone_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        131.1,
+        105.7,
+        90.4
+      ],
+      "luma": 111.5,
+      "detail_std": 17.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "redstone_block",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        122.1,
+        119.6,
+        117.8
+      ],
+      "luma": 120.2,
+      "detail_std": 14.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "redstone_lamp",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        122.7,
+        133.5,
+        125.3
+      ],
+      "luma": 129.4,
+      "detail_std": 37.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "redstone_lamp_on",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        122.7,
+        133.5,
+        125.3
+      ],
+      "luma": 129.4,
+      "detail_std": 37.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "redstone_ore",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        97.6,
+        98.3,
+        109.9
+      ],
+      "luma": 99.4,
+      "detail_std": 17.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "sand",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        94.8,
+        91.1,
+        86.9
+      ],
+      "luma": 91.8,
+      "detail_std": 23.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "sandstone",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        145.5,
+        121.1,
+        94.6
+      ],
+      "luma": 125.4,
+      "detail_std": 20.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "sandstone_bottom",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        145.5,
+        121.1,
+        94.6
+      ],
+      "luma": 125.4,
+      "detail_std": 20.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "sandstone_top",
+      "category": "concrete_stone_brick",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        145.5,
+        121.1,
+        94.6
+      ],
+      "luma": 125.4,
+      "detail_std": 20.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "smooth_stone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        121.6,
+        118.4,
+        117.2
+      ],
+      "luma": 119.2,
+      "detail_std": 19.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "smooth_stone_slab_side",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        123.4,
+        120.9,
+        117.9
+      ],
+      "luma": 121.3,
+      "detail_std": 29.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "soul_sand",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        64.8,
+        58.2,
+        65.5
+      ],
+      "luma": 61.0,
+      "detail_std": 22.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "stone",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        121.6,
+        118.4,
+        117.2
+      ],
+      "luma": 119.2,
+      "detail_std": 19.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "stone_bricks",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        121.6,
+        118.4,
+        117.2
+      ],
+      "luma": 119.2,
+      "detail_std": 19.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "white_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        175.3,
+        167.0,
+        167.8
+      ],
+      "luma": 169.6,
+      "detail_std": 20.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "yellow_concrete",
+      "category": "concrete_stone_brick",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        163.2,
+        151.5,
+        130.8
+      ],
+      "luma": 152.6,
+      "detail_std": 29.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "black_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        92.3,
+        77.7,
+        67.6
+      ],
+      "luma": 80.9,
+      "detail_std": 23.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "black_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        113.1,
+        108.9,
+        101.2
+      ],
+      "luma": 109.3,
+      "detail_std": 33.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "black_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        18.6,
+        18.6,
+        18.6
+      ],
+      "luma": 18.6,
+      "detail_std": 2.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "blue_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        126.2,
+        120.6,
+        113.1
+      ],
+      "luma": 121.4,
+      "detail_std": 23.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "blue_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        141.1,
+        138.1,
+        115.8
+      ],
+      "luma": 136.5,
+      "detail_std": 15.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "blue_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        140.5,
+        125.4,
+        107.0
+      ],
+      "luma": 127.8,
+      "detail_std": 13.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "bone_block_side",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        60.9,
+        56.9,
+        49.3
+      ],
+      "luma": 57.2,
+      "detail_std": 25.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "bone_block_top",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        60.9,
+        56.9,
+        49.3
+      ],
+      "luma": 57.2,
+      "detail_std": 25.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "brown_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        105.5,
+        85.5,
+        70.8
+      ],
+      "luma": 89.8,
+      "detail_std": 14.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "brown_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        123.0,
+        118.9,
+        113.5
+      ],
+      "luma": 119.5,
+      "detail_std": 29.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "brown_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        138.4,
+        91.6,
+        63.7
+      ],
+      "luma": 102.4,
+      "detail_std": 11.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "cyan_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        56.4,
+        61.7,
+        59.7
+      ],
+      "luma": 59.9,
+      "detail_std": 28.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "cyan_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        115.9,
+        112.2,
+        110.8
+      ],
+      "luma": 113.1,
+      "detail_std": 23.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "cyan_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        117.5,
+        132.8,
+        142.0
+      ],
+      "luma": 129.3,
+      "detail_std": 15.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "gray_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        107.8,
+        104.7,
+        100.2
+      ],
+      "luma": 105.1,
+      "detail_std": 12.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "gray_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        172.4,
+        171.6,
+        170.6
+      ],
+      "luma": 171.7,
+      "detail_std": 12.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "gray_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        129.8,
+        125.7,
+        123.9
+      ],
+      "luma": 126.7,
+      "detail_std": 20.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "green_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        175.1,
+        132.2,
+        105.2
+      ],
+      "luma": 141.9,
+      "detail_std": 22.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "green_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        64.3,
+        70.1,
+        62.1
+      ],
+      "luma": 67.4,
+      "detail_std": 8.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "green_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        145.1,
+        164.9,
+        152.2
+      ],
+      "luma": 157.6,
+      "detail_std": 5.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "light_blue_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        128.6,
+        116.9,
+        100.8
+      ],
+      "luma": 118.6,
+      "detail_std": 20.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "light_blue_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        81.9,
+        99.3,
+        82.3
+      ],
+      "luma": 92.2,
+      "detail_std": 6.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "light_blue_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        77.9,
+        95.0,
+        113.3
+      ],
+      "luma": 92.0,
+      "detail_std": 6.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "light_gray_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        108.1,
+        88.4,
+        48.0
+      ],
+      "luma": 89.7,
+      "detail_std": 42.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "light_gray_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        110.5,
+        112.3,
+        112.1
+      ],
+      "luma": 111.7,
+      "detail_std": 20.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "light_gray_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        162.5,
+        157.5,
+        167.7
+      ],
+      "luma": 160.2,
+      "detail_std": 13.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "lime_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        128.3,
+        121.0,
+        109.4
+      ],
+      "luma": 121.8,
+      "detail_std": 30.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "lime_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        59.3,
+        53.4,
+        44.8
+      ],
+      "luma": 54.1,
+      "detail_std": 27.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "lime_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        120.6,
+        137.1,
+        126.1
+      ],
+      "luma": 130.9,
+      "detail_std": 7.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "magenta_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        122.8,
+        118.2,
+        118.6
+      ],
+      "luma": 119.6,
+      "detail_std": 24.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "magenta_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        124.8,
+        89.3,
+        89.0
+      ],
+      "luma": 99.9,
+      "detail_std": 12.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "magenta_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        90.1,
+        83.9,
+        81.8
+      ],
+      "luma": 85.5,
+      "detail_std": 19.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "orange_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        104.1,
+        97.3,
+        92.6
+      ],
+      "luma": 98.8,
+      "detail_std": 48.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "orange_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        142.0,
+        134.7,
+        120.1
+      ],
+      "luma": 135.2,
+      "detail_std": 41.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "orange_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        127.7,
+        114.8,
+        94.8
+      ],
+      "luma": 116.4,
+      "detail_std": 17.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "pink_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        128.6,
+        125.6,
+        115.8
+      ],
+      "luma": 125.4,
+      "detail_std": 18.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "pink_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        97.1,
+        82.2,
+        80.9
+      ],
+      "luma": 86.5,
+      "detail_std": 22.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "pink_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        168.6,
+        167.3,
+        166.1
+      ],
+      "luma": 167.6,
+      "detail_std": 24.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "purple_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        96.6,
+        88.1,
+        81.0
+      ],
+      "luma": 89.8,
+      "detail_std": 16.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "purple_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        101.7,
+        112.8,
+        107.0
+      ],
+      "luma": 108.8,
+      "detail_std": 18.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "purple_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        110.8,
+        111.1,
+        111.7
+      ],
+      "luma": 111.1,
+      "detail_std": 16.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "red_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        56.5,
+        21.7,
+        20.6
+      ],
+      "luma": 32.0,
+      "detail_std": 25.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "red_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        118.0,
+        75.2,
+        71.3
+      ],
+      "luma": 87.6,
+      "detail_std": 13.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "red_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        92.6,
+        90.8,
+        89.4
+      ],
+      "luma": 91.2,
+      "detail_std": 25.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "snow",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        56.5,
+        56.5,
+        56.5
+      ],
+      "luma": 56.5,
+      "detail_std": 5.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "sponge",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        166.7,
+        133.8,
+        96.7
+      ],
+      "luma": 139.4,
+      "detail_std": 55.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        58.3,
+        38.7,
+        34.9
+      ],
+      "luma": 44.1,
+      "detail_std": 9.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "wet_sponge",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        126.3,
+        120.7,
+        124.4
+      ],
+      "luma": 122.8,
+      "detail_std": 43.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "white_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        89.6,
+        80.9,
+        63.8
+      ],
+      "luma": 81.5,
+      "detail_std": 32.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "white_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        84.0,
+        73.0,
+        63.6
+      ],
+      "luma": 75.2,
+      "detail_std": 5.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "white_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        146.4,
+        141.3,
+        138.8
+      ],
+      "luma": 142.6,
+      "detail_std": 17.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "yellow_glazed_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        151.6,
+        146.4,
+        145.2
+      ],
+      "luma": 147.8,
+      "detail_std": 9.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "yellow_terracotta",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        115.3,
+        110.9,
+        77.4
+      ],
+      "luma": 108.4,
+      "detail_std": 4.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "yellow_wool",
+      "category": "terracotta_wool_plaster",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        103.5,
+        90.7,
+        56.9
+      ],
+      "luma": 90.7,
+      "detail_std": 10.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "anvil",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        113.1,
+        97.5,
+        83.2
+      ],
+      "luma": 100.5,
+      "detail_std": 38.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "anvil_top",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        112.8,
+        97.2,
+        83.0
+      ],
+      "luma": 100.3,
+      "detail_std": 38.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "beacon",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        74.6,
+        75.2,
+        74.5
+      ],
+      "luma": 74.9,
+      "detail_std": 41.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "chipped_anvil_top",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        112.8,
+        97.2,
+        83.0
+      ],
+      "luma": 100.3,
+      "detail_std": 38.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "coal_block",
+      "category": "metal_industrial_ores",
+      "size": [
+        32,
+        32
+      ],
+      "mean_rgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "luma": 0.0,
+      "detail_std": 0.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "coal_ore",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        152.6,
+        145.7,
+        143.1
+      ],
+      "luma": 147.5,
+      "detail_std": 26.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "damaged_anvil_top",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        112.8,
+        97.2,
+        83.0
+      ],
+      "luma": 100.3,
+      "detail_std": 38.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "diamond_block",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        174.7,
+        195.3,
+        202.9
+      ],
+      "luma": 190.0,
+      "detail_std": 16.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "diamond_ore",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        122.8,
+        119.3,
+        121.0
+      ],
+      "luma": 120.6,
+      "detail_std": 43.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "dispenser_front",
+      "category": "metal_industrial_ores",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        83.1,
+        77.0,
+        65.6
+      ],
+      "luma": 77.6,
+      "detail_std": 72.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "dispenser_front_vertical",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        158.7,
+        153.9,
+        150.1
+      ],
+      "luma": 154.9,
+      "detail_std": 22.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "dropper_front",
+      "category": "metal_industrial_ores",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        83.1,
+        77.0,
+        65.6
+      ],
+      "luma": 77.6,
+      "detail_std": 72.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "dropper_front_vertical",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        120.3,
+        118.4,
+        117.7
+      ],
+      "luma": 118.9,
+      "detail_std": 16.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "emerald_block",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        117.2,
+        105.4,
+        93.0
+      ],
+      "luma": 107.5,
+      "detail_std": 20.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "emerald_ore",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        128.2,
+        117.1,
+        96.8
+      ],
+      "luma": 118.1,
+      "detail_std": 32.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "furnace_front",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        160.9,
+        150.5,
+        133.3
+      ],
+      "luma": 151.6,
+      "detail_std": 45.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "furnace_front_on",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        160.9,
+        150.5,
+        133.3
+      ],
+      "luma": 151.6,
+      "detail_std": 45.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "furnace_side",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        174.5,
+        164.2,
+        147.2
+      ],
+      "luma": 165.3,
+      "detail_std": 39.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "furnace_top",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        78.4,
+        68.2,
+        59.0
+      ],
+      "luma": 70.2,
+      "detail_std": 32.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "gold_block",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        140.1,
+        76.9,
+        73.9
+      ],
+      "luma": 95.5,
+      "detail_std": 27.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "gold_ore",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        113.4,
+        91.1,
+        75.0
+      ],
+      "luma": 95.9,
+      "detail_std": 18.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "iron_bars",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        57.0,
+        51.2,
+        50.1
+      ],
+      "luma": 52.8,
+      "detail_std": 12.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "iron_block",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        125.5,
+        119.4,
+        114.9
+      ],
+      "luma": 120.7,
+      "detail_std": 4.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "iron_door_bottom",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        107.1,
+        108.0,
+        105.1
+      ],
+      "luma": 107.4,
+      "detail_std": 32.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "iron_door_top",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        117.3,
+        119.8,
+        116.5
+      ],
+      "luma": 118.7,
+      "detail_std": 40.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "iron_ore",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        27.0,
+        22.1,
+        18.9
+      ],
+      "luma": 23.2,
+      "detail_std": 4.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "iron_trapdoor",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        133.6,
+        129.1,
+        126.3
+      ],
+      "luma": 130.1,
+      "detail_std": 29.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "lapis_block",
+      "category": "metal_industrial_ores",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        94.7,
+        91.6,
+        62.5
+      ],
+      "luma": 89.2,
+      "detail_std": 15.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "lapis_ore",
+      "category": "metal_industrial_ores",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        54.6,
+        56.4,
+        48.6
+      ],
+      "luma": 55.0,
+      "detail_std": 7.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "tnt_bottom",
+      "category": "metal_industrial_ores",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        95.4,
+        90.1,
+        57.8
+      ],
+      "luma": 88.0,
+      "detail_std": 51.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "tnt_side",
+      "category": "metal_industrial_ores",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        200.4,
+        151.2,
+        39.7
+      ],
+      "luma": 153.2,
+      "detail_std": 51.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "tnt_top",
+      "category": "metal_industrial_ores",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        104.4,
+        101.0,
+        72.5
+      ],
+      "luma": 98.8,
+      "detail_std": 56.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "acacia_door_bottom",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        157.1,
+        88.7,
+        54.2
+      ],
+      "luma": 105.2,
+      "detail_std": 20.2,
+      "has_alpha": true
+    },
+    {
+      "stem": "acacia_door_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        162.3,
+        93.0,
+        58.0
+      ],
+      "luma": 109.7,
+      "detail_std": 20.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "acacia_log",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        138.8,
+        139.6,
+        138.4
+      ],
+      "luma": 139.3,
+      "detail_std": 39.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "acacia_log_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        113.1,
+        96.6,
+        80.3
+      ],
+      "luma": 99.7,
+      "detail_std": 15.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "acacia_planks",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        80.0,
+        69.3,
+        59.9
+      ],
+      "luma": 71.4,
+      "detail_std": 16.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "birch_door_bottom",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        201.2,
+        191.8,
+        143.6
+      ],
+      "luma": 189.1,
+      "detail_std": 33.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "birch_door_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        220.5,
+        213.9,
+        181.8
+      ],
+      "luma": 212.2,
+      "detail_std": 38.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "birch_log",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        99.5,
+        93.7,
+        89.7
+      ],
+      "luma": 95.0,
+      "detail_std": 19.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "birch_log_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        141.4,
+        116.8,
+        91.6
+      ],
+      "luma": 121.3,
+      "detail_std": 44.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "birch_planks",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        116.1,
+        106.9,
+        92.9
+      ],
+      "luma": 108.1,
+      "detail_std": 20.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "black_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        52.9,
+        39.3,
+        33.3
+      ],
+      "luma": 42.7,
+      "detail_std": 17.9,
+      "has_alpha": true
+    },
+    {
+      "stem": "black_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        65.8,
+        72.8,
+        74.4
+      ],
+      "luma": 70.9,
+      "detail_std": 39.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "blue_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        108.7,
+        111.2,
+        113.8
+      ],
+      "luma": 110.8,
+      "detail_std": 30.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "blue_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        31.8,
+        32.9,
+        29.8
+      ],
+      "luma": 32.2,
+      "detail_std": 16.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "bookshelf",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        69.7,
+        46.6,
+        29.0
+      ],
+      "luma": 51.5,
+      "detail_std": 34.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "brown_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        101.7,
+        76.4,
+        53.1
+      ],
+      "luma": 81.3,
+      "detail_std": 6.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "brown_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        104.3,
+        81.5,
+        57.5
+      ],
+      "luma": 85.6,
+      "detail_std": 2.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "carved_pumpkin",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        102.1,
+        80.3,
+        53.6
+      ],
+      "luma": 83.8,
+      "detail_std": 6.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "cobweb",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        92.3,
+        82.1,
+        92.7
+      ],
+      "luma": 86.4,
+      "detail_std": 26.3,
+      "has_alpha": true
+    },
+    {
+      "stem": "crafting_table_front",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        91.6,
+        74.6,
+        60.1
+      ],
+      "luma": 78.0,
+      "detail_std": 32.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "crafting_table_side",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        91.7,
+        73.9,
+        59.4
+      ],
+      "luma": 77.6,
+      "detail_std": 31.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "crafting_table_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        72.2,
+        50.7,
+        40.0
+      ],
+      "luma": 55.9,
+      "detail_std": 20.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "cyan_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        76.4,
+        125.1,
+        148.4
+      ],
+      "luma": 113.2,
+      "detail_std": 7.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "cyan_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        81.5,
+        127.7,
+        150.9
+      ],
+      "luma": 116.5,
+      "detail_std": 3.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "dark_oak_door_bottom",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        64.9,
+        42.7,
+        22.3
+      ],
+      "luma": 47.0,
+      "detail_std": 9.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "dark_oak_door_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        69.4,
+        46.5,
+        24.1
+      ],
+      "luma": 50.8,
+      "detail_std": 14.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "dark_oak_log",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        104.6,
+        92.1,
+        84.9
+      ],
+      "luma": 95.1,
+      "detail_std": 17.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "dark_oak_log_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        104.6,
+        92.1,
+        84.9
+      ],
+      "luma": 95.1,
+      "detail_std": 17.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "dark_oak_planks",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        67.4,
+        45.9,
+        32.9
+      ],
+      "luma": 50.8,
+      "detail_std": 14.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        82.8,
+        85.7,
+        87.0
+      ],
+      "luma": 85.0,
+      "detail_std": 43.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        31.8,
+        32.9,
+        29.8
+      ],
+      "luma": 32.2,
+      "detail_std": 16.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "gray_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        76.4,
+        76.4,
+        76.4
+      ],
+      "luma": 76.4,
+      "detail_std": 5.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "gray_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        81.5,
+        81.5,
+        81.5
+      ],
+      "luma": 81.5,
+      "detail_std": 2.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "green_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        80.5,
+        68.7,
+        62.8
+      ],
+      "luma": 71.5,
+      "detail_std": 12.9,
+      "has_alpha": true
+    },
+    {
+      "stem": "green_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        72.1,
+        60.6,
+        53.8
+      ],
+      "luma": 63.2,
+      "detail_std": 7.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "hay_block_side",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        100.5,
+        96.8,
+        95.6
+      ],
+      "luma": 97.7,
+      "detail_std": 36.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "hay_block_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        80.8,
+        80.9,
+        72.6
+      ],
+      "luma": 79.9,
+      "detail_std": 42.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "ice",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        66.0,
+        53.5,
+        53.3
+      ],
+      "luma": 57.2,
+      "detail_std": 23.2,
+      "has_alpha": true
+    },
+    {
+      "stem": "jukebox_side",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        34.6,
+        15.2,
+        13.9
+      ],
+      "luma": 20.9,
+      "detail_std": 8.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "jukebox_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        109.3,
+        101.4,
+        94.2
+      ],
+      "luma": 102.9,
+      "detail_std": 60.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "jungle_door_bottom",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        157.4,
+        115.3,
+        83.2
+      ],
+      "luma": 124.2,
+      "detail_std": 29.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "jungle_door_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        162.6,
+        121.7,
+        90.5
+      ],
+      "luma": 130.4,
+      "detail_std": 30.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "jungle_log",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        89.3,
+        77.3,
+        54.6
+      ],
+      "luma": 78.3,
+      "detail_std": 24.4,
+      "has_alpha": false
+    },
+    {
+      "stem": "jungle_log_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        141.4,
+        116.8,
+        91.6
+      ],
+      "luma": 121.3,
+      "detail_std": 44.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "jungle_planks",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        97.9,
+        96.9,
+        90.8
+      ],
+      "luma": 96.5,
+      "detail_std": 25.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "ladder",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        53.3,
+        46.2,
+        34.7
+      ],
+      "luma": 47.0,
+      "detail_std": 26.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "light_blue_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        101.7,
+        148.4,
+        207.3
+      ],
+      "luma": 141.1,
+      "detail_std": 11.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "light_blue_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        104.3,
+        150.9,
+        209.0
+      ],
+      "luma": 143.6,
+      "detail_std": 4.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "light_gray_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        83.2,
+        81.8,
+        80.7
+      ],
+      "luma": 82.1,
+      "detail_std": 27.9,
+      "has_alpha": true
+    },
+    {
+      "stem": "light_gray_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        150.9,
+        150.9,
+        150.9
+      ],
+      "luma": 150.9,
+      "detail_std": 4.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "lime_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        125.1,
+        198.0,
+        29.7
+      ],
+      "luma": 157.0,
+      "detail_std": 12.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "lime_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        127.7,
+        197.1,
+        34.9
+      ],
+      "luma": 157.9,
+      "detail_std": 4.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "magenta_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        50.0,
+        43.9,
+        43.9
+      ],
+      "luma": 45.8,
+      "detail_std": 10.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "magenta_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        49.1,
+        39.6,
+        39.3
+      ],
+      "luma": 42.4,
+      "detail_std": 12.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "melon_side",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        49.3,
+        47.9,
+        43.1
+      ],
+      "luma": 47.8,
+      "detail_std": 21.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "melon_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        49.4,
+        47.9,
+        43.2
+      ],
+      "luma": 47.8,
+      "detail_std": 21.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "note_block",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        34.6,
+        15.2,
+        13.9
+      ],
+      "luma": 20.9,
+      "detail_std": 8.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "oak_door_bottom",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        137.6,
+        134.7,
+        148.8
+      ],
+      "luma": 137.2,
+      "detail_std": 25.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "oak_door_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        128.5,
+        127.1,
+        139.4
+      ],
+      "luma": 129.0,
+      "detail_std": 30.2,
+      "has_alpha": false
+    },
+    {
+      "stem": "oak_log",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        73.4,
+        69.7,
+        55.8
+      ],
+      "luma": 69.2,
+      "detail_std": 39.3,
+      "has_alpha": false
+    },
+    {
+      "stem": "oak_log_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        141.4,
+        116.8,
+        91.6
+      ],
+      "luma": 121.3,
+      "detail_std": 44.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "oak_planks",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        107.9,
+        97.3,
+        88.1
+      ],
+      "luma": 99.4,
+      "detail_std": 21.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "oak_trapdoor",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        133.6,
+        129.1,
+        126.3
+      ],
+      "luma": 130.1,
+      "detail_std": 29.9,
+      "has_alpha": false
+    },
+    {
+      "stem": "orange_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        59.5,
+        57.2,
+        55.7
+      ],
+      "luma": 57.7,
+      "detail_std": 18.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "orange_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        46.5,
+        44.5,
+        43.4
+      ],
+      "luma": 44.9,
+      "detail_std": 18.3,
+      "has_alpha": true
+    },
+    {
+      "stem": "packed_ice",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        198.8,
+        197.8,
+        194.5
+      ],
+      "luma": 197.7,
+      "detail_std": 4.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "pink_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        232.5,
+        125.1,
+        160.6
+      ],
+      "luma": 161.2,
+      "detail_std": 13.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "pink_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        232.1,
+        127.7,
+        162.3
+      ],
+      "luma": 162.9,
+      "detail_std": 5.3,
+      "has_alpha": true
+    },
+    {
+      "stem": "pumpkin_side",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        80.5,
+        37.3,
+        28.1
+      ],
+      "luma": 49.2,
+      "detail_std": 5.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "pumpkin_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        80.5,
+        37.3,
+        28.1
+      ],
+      "luma": 49.2,
+      "detail_std": 5.8,
+      "has_alpha": false
+    },
+    {
+      "stem": "purple_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        49.8,
+        38.6,
+        31.8
+      ],
+      "luma": 41.2,
+      "detail_std": 33.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "purple_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        96.6,
+        70.4,
+        54.7
+      ],
+      "luma": 76.5,
+      "detail_std": 43.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "red_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        106.4,
+        34.4,
+        16.9
+      ],
+      "luma": 53.9,
+      "detail_std": 24.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "red_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        150.9,
+        57.5,
+        57.5
+      ],
+      "luma": 85.4,
+      "detail_std": 2.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "slime_block",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        122.5,
+        201.8,
+        103.0
+      ],
+      "luma": 166.8,
+      "detail_std": 9.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "spruce_door_bottom",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        106.0,
+        81.8,
+        52.8
+      ],
+      "luma": 85.7,
+      "detail_std": 19.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "spruce_door_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        105.1,
+        81.2,
+        52.5
+      ],
+      "luma": 85.1,
+      "detail_std": 16.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "spruce_log",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        44.1,
+        39.5,
+        38.1
+      ],
+      "luma": 40.7,
+      "detail_std": 28.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "spruce_log_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        141.4,
+        116.8,
+        91.6
+      ],
+      "luma": 121.3,
+      "detail_std": 44.6,
+      "has_alpha": false
+    },
+    {
+      "stem": "spruce_planks",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        95.4,
+        81.5,
+        69.9
+      ],
+      "luma": 84.3,
+      "detail_std": 18.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "white_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        26.9,
+        25.8,
+        10.2
+      ],
+      "luma": 24.3,
+      "detail_std": 24.2,
+      "has_alpha": true
+    },
+    {
+      "stem": "white_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        244.4,
+        244.4,
+        244.4
+      ],
+      "luma": 244.4,
+      "detail_std": 7.2,
+      "has_alpha": true
+    },
+    {
+      "stem": "yellow_stained_glass",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        90.1,
+        68.9,
+        61.1
+      ],
+      "luma": 74.3,
+      "detail_std": 18.2,
+      "has_alpha": true
+    },
+    {
+      "stem": "yellow_stained_glass_pane_top",
+      "category": "wood_doors_glass_decor",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        220.4,
+        220.4,
+        57.5
+      ],
+      "luma": 201.8,
+      "detail_std": 5.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "acacia_leaves",
+      "category": "other",
+      "size": [
+        512,
+        512
+      ],
+      "mean_rgb": [
+        45.8,
+        55.6,
+        28.5
+      ],
+      "luma": 49.6,
+      "detail_std": 12.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "birch_leaves",
+      "category": "other",
+      "size": [
+        512,
+        512
+      ],
+      "mean_rgb": [
+        53.6,
+        58.0,
+        40.7
+      ],
+      "luma": 54.7,
+      "detail_std": 20.3,
+      "has_alpha": true
+    },
+    {
+      "stem": "dark_oak_leaves",
+      "category": "other",
+      "size": [
+        512,
+        512
+      ],
+      "mean_rgb": [
+        45.8,
+        55.6,
+        28.5
+      ],
+      "luma": 49.6,
+      "detail_std": 12.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "end_rod",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        218.5,
+        194.0,
+        203.7
+      ],
+      "luma": 202.4,
+      "detail_std": 39.6,
+      "has_alpha": true
+    },
+    {
+      "stem": "farmland",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        71.9,
+        46.2,
+        27.9
+      ],
+      "luma": 51.8,
+      "detail_std": 10.7,
+      "has_alpha": false
+    },
+    {
+      "stem": "farmland_moist",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        47.6,
+        26.2,
+        13.5
+      ],
+      "luma": 31.2,
+      "detail_std": 8.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "grass",
+      "category": "other",
+      "size": [
+        128,
+        128
+      ],
+      "mean_rgb": [
+        93.7,
+        93.7,
+        93.7
+      ],
+      "luma": 93.7,
+      "detail_std": 17.9,
+      "has_alpha": true
+    },
+    {
+      "stem": "grass_block_side",
+      "category": "other",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        100.3,
+        91.0,
+        69.6
+      ],
+      "luma": 91.3,
+      "detail_std": 27.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "grass_block_side_overlay",
+      "category": "other",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        108.1,
+        103.1,
+        91.7
+      ],
+      "luma": 103.3,
+      "detail_std": 33.5,
+      "has_alpha": false
+    },
+    {
+      "stem": "grass_block_top",
+      "category": "other",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        100.3,
+        91.0,
+        69.6
+      ],
+      "luma": 91.3,
+      "detail_std": 27.1,
+      "has_alpha": false
+    },
+    {
+      "stem": "item_frame",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "luma": 0.0,
+      "detail_std": 0.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "jungle_leaves",
+      "category": "other",
+      "size": [
+        512,
+        512
+      ],
+      "mean_rgb": [
+        53.9,
+        60.7,
+        38.8
+      ],
+      "luma": 56.2,
+      "detail_std": 21.3,
+      "has_alpha": true
+    },
+    {
+      "stem": "lilac_bottom",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        133.6,
+        140.7,
+        122.8
+      ],
+      "luma": 136.5,
+      "detail_std": 45.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "lilac_top",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        143.9,
+        140.8,
+        136.7
+      ],
+      "luma": 141.2,
+      "detail_std": 40.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "magma",
+      "category": "other",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        35.9,
+        8.6,
+        6.3
+      ],
+      "luma": 16.5,
+      "detail_std": 31.0,
+      "has_alpha": false
+    },
+    {
+      "stem": "oak_leaves",
+      "category": "other",
+      "size": [
+        512,
+        512
+      ],
+      "mean_rgb": [
+        45.8,
+        55.6,
+        28.5
+      ],
+      "luma": 49.6,
+      "detail_std": 12.8,
+      "has_alpha": true
+    },
+    {
+      "stem": "peony_bottom",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        52.7,
+        86.5,
+        57.2
+      ],
+      "luma": 73.0,
+      "detail_std": 48.1,
+      "has_alpha": true
+    },
+    {
+      "stem": "peony_top",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        127.7,
+        129.4,
+        137.8
+      ],
+      "luma": 129.9,
+      "detail_std": 84.7,
+      "has_alpha": true
+    },
+    {
+      "stem": "spawner",
+      "category": "other",
+      "size": [
+        64,
+        64
+      ],
+      "mean_rgb": [
+        31.0,
+        31.6,
+        30.3
+      ],
+      "luma": 31.3,
+      "detail_std": 10.0,
+      "has_alpha": true
+    },
+    {
+      "stem": "spruce_leaves",
+      "category": "other",
+      "size": [
+        512,
+        512
+      ],
+      "mean_rgb": [
+        55.8,
+        58.5,
+        46.9
+      ],
+      "luma": 56.4,
+      "detail_std": 24.4,
+      "has_alpha": true
+    },
+    {
+      "stem": "tall_grass_bottom",
+      "category": "other",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        57.9,
+        62.6,
+        45.2
+      ],
+      "luma": 59.2,
+      "detail_std": 24.3,
+      "has_alpha": true
+    },
+    {
+      "stem": "tall_grass_top",
+      "category": "other",
+      "size": [
+        256,
+        256
+      ],
+      "mean_rgb": [
+        61.8,
+        66.4,
+        51.6
+      ],
+      "luma": 63.3,
+      "detail_std": 25.4,
+      "has_alpha": true
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Player bullet hit zones
 
-Implemented in `01-project-y-core`, domain `combat`; TaCZ contact capture and event integration live in `compat/tacz/TaczPlayerHitZones`.
+Implemented in `01-raidpack-core`, domain `combat`; TaCZ contact capture and event integration live in `compat/tacz/TaczPlayerHitZones`.
 
 For TaCZ direct bullet hits against a server player, damage relative to the same gun's torso hit is:
 

@@ -102,7 +102,9 @@ public final class EarlyAgentSelfTest {
         MethodNode screen = findMethod(patchedNode, "projectYRender",
                 EarlyDisplayTransformer.STARTUP_PROGRESS_DESC);
         assertTrue(screen != null, "full screen renderer transplanted");
-        assertMinimalLoadingText(screen);
+        assertNoLoadingText(screen);
+        assertTrue(patchedNode.methods.stream().anyMatch(m -> m.name.equals("projectYFeatheredArc")),
+                "soft-edged amber geometry is included");
         MethodNode quad = patchedNode.methods.stream().filter(m -> m.name.equals("projectYQuad"))
                 .findFirst().orElseThrow();
         boolean nativeQuad = false;
@@ -150,6 +152,12 @@ public final class EarlyAgentSelfTest {
                     "amber follows Forge's ABGR packing, not blue ARGB");
             assertTrue((int) colour.invoke(null, 0x080D0E, 64) == 0x400E0D08,
                     "background and fade alpha keep correct channels");
+            var clamp = verified.getDeclaredMethod("projectYClamp01", double.class);
+            clamp.setAccessible(true);
+            assertTrue((double) clamp.invoke(null, -1.0) == 0.0
+                    && (double) clamp.invoke(null, 0.5) == 0.5
+                    && (double) clamp.invoke(null, 2.0) == 1.0,
+                    "feather ramp saturates outside the soft edge");
             var quality = verified.getDeclaredMethod("projectYFramebufferScale", int.class, int.class);
             quality.setAccessible(true);
             for (int[] size : new int[][] {{854, 480, 3}, {1920, 1080, 3},
@@ -256,7 +264,7 @@ public final class EarlyAgentSelfTest {
                 method.name + " uses linear sampling for every framebuffer presentation path");
     }
 
-    private static void assertMinimalLoadingText(MethodNode method) {
+    private static void assertNoLoadingText(MethodNode method) {
         Set<String> strings = new HashSet<>();
         int textCalls = 0;
         for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null;
@@ -272,8 +280,8 @@ public final class EarlyAgentSelfTest {
         assertTrue(!strings.contains(EarlyDisplayTransformer.BRAND_TITLE)
                 && !strings.contains(EarlyDisplayTransformer.BRAND_SUB),
                 "decorative branding is absent from the loading screen");
-        assertTrue(strings.contains("LOADING") && textCalls == 1,
-                "readable loading fallback remains without decorative text");
+        assertTrue(!strings.contains("LOADING") && !strings.contains("ЗАГРУЗКА") && textCalls == 0,
+                "loading indicator shows no text at all");
         for (AbstractInsnNode insn : method.instructions) {
             if (insn instanceof MethodInsnNode call && call.owner.endsWith("/ProgressMeter")) {
                 assertTrue(!call.name.equals("label") && !call.name.equals("name"),

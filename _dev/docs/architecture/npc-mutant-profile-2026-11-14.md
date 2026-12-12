@@ -65,14 +65,14 @@ Render thread**, тогда как `skinVertices` — около **0,02%**.
 renderPosed → MutantVertexBatch.write → BufferBuilder.putBulkData`.
 Присутствуют основной и теневой варианты этой цепочки.
 
-В [MutantModel.java](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/mutant/client/MutantModel.java)
+В [MutantModel.java](../../../mods/02-raidpack-ai/src/main/java/com/raidpack/ai/mutant/client/MutantModel.java)
 `Gpu.draw` возвращает `false` при `MutantBufferCompat.extended()`.
 Этот guard дополнительно подтверждён `javap` на **установленном JAR**.
 При шейдерном extended-формате постоянный VBO-кэш поз не используется;
 геометрия идёт через подготовку и запись CPU-пакетов. Ближние детальные
 модели и без этого guard направляются в `renderSnapshot`.
 
-В [MutantVertexBatch.java](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/mutant/MutantVertexBatch.java)
+В [MutantVertexBatch.java](../../../mods/02-raidpack-ai/src/main/java/com/raidpack/ai/mutant/MutantVertexBatch.java)
 кэшируются UV/неизменные атрибуты и часть tangent-данных, но позиции,
 нормали и касательные всё равно записываются по углам треугольников.
 Пакетная запись уже действует; это не возврат к цепочке отдельных
@@ -85,7 +85,7 @@ renderPosed → MutantVertexBatch.write → BufferBuilder.putBulkData`.
 **6,43% всего потока**, или **77,06% renderer трупов мутантов**.
 Расчёт скелета там почти отсутствует.
 
-В [MutantStaticMesh.java](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/mutant/MutantStaticMesh.java)
+В [MutantStaticMesh.java](../../../mods/02-raidpack-ai/src/main/java/com/raidpack/ai/mutant/MutantStaticMesh.java)
 пакеты содержат уже преобразованные координаты. Изменение матрицы камеры
 требует заново пройти позиции и записать координаты всех углов; изменение
 normal matrix — обновить нормали/касательные. Два слота удерживают
@@ -113,7 +113,7 @@ AdjustmentModifier/Fade → KeyframeAnimationPlayer` для частей тел�
 Эти цепочки видны и в основном, и в теневом проходе боевого renderer
 `AutoGunOperatorRenderer → PlayerRenderer`.
 
-В [AmbientNpcRenderer.java](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/compat/tacznpcs/client/AmbientNpcRenderer.java)
+В [AmbientNpcRenderer.java](../../../mods/02-raidpack-ai/src/main/java/com/raidpack/ai/compat/tacznpcs/client/AmbientNpcRenderer.java)
 есть отсечение оружейных слоёв мирного renderer в тенях. Однако ветка
 `combat.render(...)` передаёт управление стороннему renderer:
 в профиле его `ItemInHandLayer → GunItemRendererWrapper` присутствует

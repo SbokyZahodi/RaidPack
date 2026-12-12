@@ -1,8 +1,6 @@
-# Follow the local player's ragdoll head after death. Ragdollified handles
-# interpolated motion, camera rotation and block clipping, and releases the
-# death camera when the local player respawns.
+# Player death camera is now owned by RaidPack's first-person death choreography.
 [render]
-enableDeathCamera = true
+enableDeathCamera = false
 
 # Keep physics collision boxes out of the normal death view.
 [debug]

@@ -24,18 +24,18 @@
 
 | Пример | Приём для повторного использования | Граница применения |
 | --- | --- | --- |
-| [Кувалда: траектория](../../../mods/05-project-y-content/src/main/java/com/raidpack/content/SledgehammerMotion.java) и [состояние](../../../mods/05-project-y-content/src/main/java/com/raidpack/content/SledgehammerAnimation.java) | Подготовка, подъём, удар, движение после удара и восстановление; кубическая интерполяция с согласованными касательными; пружинное сглаживание с сохранением скорости при смене цели | Текущий визуальный цикл — 14 тиков. Не переносить его длительность и одноручный хват на любой тяжёлый инструмент |
-| [Детектор: движение](../../../mods/05-project-y-content/src/main/java/com/raidpack/client/detector/DetectorHoldMotion.java) и [сцена](../../../mods/05-project-y-content/src/main/java/com/raidpack/client/detector/DetectorFirstPersonAnimator.java) | Доставание за 10 тиков, небольшое затухающее доведение, ограниченное запаздывание при повороте, слабое дыхание и шаг; запястье привязано к точке на предмете | Это пример спокойного удержания прибора. Коэффициенты зависят от масштаба и системы координат сцены |
-| [Еда: фазы](../../../mods/05-project-y-content/src/main/java/com/raidpack/content/food/FoodUseMotion.java), [первое лицо](../../../mods/05-project-y-content/src/main/java/com/raidpack/client/food/FoodFirstPersonAnimator.java) и [третье лицо](../../../mods/05-project-y-content/src/main/java/com/raidpack/content/food/compat/FoodPlayerAnimator.java) | Отдельные окна открытия и поднесения ко рту; геометрия укусов; участие свободной руки; плавное завершение и позы рук в третьем лице | Детальная геометрия первого лица не обязана полностью повторяться в третьем. Сохранять смысл и время действия; подробности — [в инструкции по еде](../workflow/food-presentations.md) |
-| [Медицина: рендер](../../../mods/07-project-y-medical/src/main/java/com/raidpack/medical/client/MedicalFirstPersonAnimator.java), [аптечка](../../../mods/07-project-y-medical/src/main/java/com/raidpack/medical/MedkitUseSequence.java), [таблетки](../../../mods/07-project-y-medical/src/main/java/com/raidpack/medical/CaffeineUseSequence.java), [инъекция](../../../mods/07-project-y-medical/src/main/java/com/raidpack/medical/MedCocktailUseSequence.java) | Предметное действие разбито на осмысленные операции; крышка, блистер и шприц имеют собственные состояния; предусмотрен выход из использования | Сохранить связь манипуляции с конкретным предметом и серверным завершением применения |
-| [Движение мутантов](../../../mods/02-project-y-ai/src/main/java/com/raidpack/ai/mutant/MutantLocomotion.java) | Разные скорости поворота, разгона и торможения по видам; тяжёлое существо дольше меняет направление | Это логика перемещения, а не готовый скелетный клип. Поза и шаг должны согласовываться с фактической скоростью |
-| [Шаг по склону](../../../mods/06-project-y-movement/src/main/java/com/raidpack/movement/SlopeMovementClient.java) | Короткий ограниченный отклик камеры на конкретное событие подъёма | Не основание добавлять тряску ко всем действиям |
+| [Кувалда: траектория](../../../mods/05-raidpack-content/src/main/java/com/raidpack/content/SledgehammerMotion.java) и [состояние](../../../mods/05-raidpack-content/src/main/java/com/raidpack/content/SledgehammerAnimation.java) | Подготовка, подъём, удар, движение после удара и восстановление; кубическая интерполяция с согласованными касательными; пружинное сглаживание с сохранением скорости при смене цели | Текущий визуальный цикл — 14 тиков. Не переносить его длительность и одноручный хват на любой тяжёлый инструмент |
+| [Детектор: движение](../../../mods/05-raidpack-content/src/main/java/com/raidpack/client/detector/DetectorHoldMotion.java) и [сцена](../../../mods/05-raidpack-content/src/main/java/com/raidpack/client/detector/DetectorFirstPersonAnimator.java) | Доставание за 10 тиков, небольшое затухающее доведение, ограниченное запаздывание при повороте, слабое дыхание и шаг; запястье привязано к точке на предмете | Это пример спокойного удержания прибора. Коэффициенты зависят от масштаба и системы координат сцены |
+| [Еда: фазы](../../../mods/05-raidpack-content/src/main/java/com/raidpack/content/food/FoodUseMotion.java), [первое лицо](../../../mods/05-raidpack-content/src/main/java/com/raidpack/client/food/FoodFirstPersonAnimator.java) и [третье лицо](../../../mods/05-raidpack-content/src/main/java/com/raidpack/content/food/compat/FoodPlayerAnimator.java) | Отдельные окна открытия и поднесения ко рту; геометрия укусов; участие свободной руки; плавное завершение и позы рук в третьем лице | Детальная геометрия первого лица не обязана полностью повторяться в третьем. Сохранять смысл и время действия; подробности — [в инструкции по еде](../workflow/food-presentations.md) |
+| [Медицина: рендер](../../../mods/07-raidpack-medical/src/main/java/com/raidpack/medical/client/MedicalFirstPersonAnimator.java), [аптечка](../../../mods/07-raidpack-medical/src/main/java/com/raidpack/medical/MedkitUseSequence.java), [таблетки](../../../mods/07-raidpack-medical/src/main/java/com/raidpack/medical/CaffeineUseSequence.java), [инъекция](../../../mods/07-raidpack-medical/src/main/java/com/raidpack/medical/MedCocktailUseSequence.java) | Предметное действие разбито на осмысленные операции; крышка, блистер и шприц имеют собственные состояния; предусмотрен выход из использования | Сохранить связь манипуляции с конкретным предметом и серверным завершением применения |
+| [Движение мутантов](../../../mods/02-raidpack-ai/src/main/java/com/raidpack/ai/mutant/MutantLocomotion.java) | Разные скорости поворота, разгона и торможения по видам; тяжёлое существо дольше меняет направление | Это логика перемещения, а не готовый скелетный клип. Поза и шаг должны согласовываться с фактической скоростью |
+| [Шаг по склону](../../../mods/06-raidpack-movement/src/main/java/com/raidpack/movement/SlopeMovementClient.java) | Короткий ограниченный отклик камеры на конкретное событие подъёма | Не основание добавлять тряску ко всем действиям |
 
-[Анимация рюкзака](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/BackpackFirstPersonAnimator.java)
+[Анимация рюкзака](../../../mods/01-raidpack-core/src/main/java/com/raidpack/client/BackpackFirstPersonAnimator.java)
 сейчас отключена (`ENABLED = false`). Её наличие в исходниках не делает её
 действующим образцом и не разрешает включать при разработке другой анимации.
 Оружейные сцены TaCZ сохраняют собственную хореографию; для них переиспользовать
-штатный запуск, например [осмотр](../../../mods/01-project-y-core/src/main/java/com/raidpack/compat/tacz/TaczInspectCompat.java).
+штатный запуск, например [осмотр](../../../mods/01-raidpack-core/src/main/java/com/raidpack/compat/tacz/TaczInspectCompat.java).
 
 ## 2. Характер движения
 
@@ -226,13 +226,13 @@ FOV ради выразительности предмета не использ
 
 Существующие границы интеграций сохранять:
 
-- [FirstPersonItemUseBridge](../../../mods/01-project-y-core/src/main/java/com/raidpack/compat/firstperson/FirstPersonItemUseBridge.java)
+- [FirstPersonItemUseBridge](../../../mods/01-raidpack-core/src/main/java/com/raidpack/compat/firstperson/FirstPersonItemUseBridge.java)
   учитывает специальные сцены и возврат рук; сцена из контентного модуля
   регистрируется через `registerScene` на клиентском setup. Незарегистрированная
   сцена оставляет у First-person Model вторую, голую руку рядом со своей
   поднятой рукой.
-- [TaczBodyAnimationBridge](../../../mods/01-project-y-core/src/main/java/com/raidpack/compat/firstperson/TaczBodyAnimationBridge.java)
-  и [FirstPersonAnimationMask](../../../mods/01-project-y-core/src/main/java/com/raidpack/compat/firstperson/FirstPersonAnimationMask.java)
+- [TaczBodyAnimationBridge](../../../mods/01-raidpack-core/src/main/java/com/raidpack/compat/firstperson/TaczBodyAnimationBridge.java)
+  и [FirstPersonAnimationMask](../../../mods/01-raidpack-core/src/main/java/com/raidpack/compat/firstperson/FirstPersonAnimationMask.java)
   маскируют преобразования тела TaCZ в проходе FPM, сохраняя ход анимации.
   Не останавливать общий таймлайн ради скрытия модели в одном проходе.
 - В PlayerAnimator включать только необходимые части тела, документировать
@@ -297,9 +297,9 @@ FOV ради выразительности предмета не использ
 
 ## 10. Порядок разработки и проверки
 
-1. Указать мод и домен. Предметы и еда — `05-project-y-content`, медицина —
-   `07-project-y-medical`, шаг игрока — `06-project-y-movement`, NPC и мутанты —
-   `02-project-y-ai`; общие контракты и интеграции — по
+1. Указать мод и домен. Предметы и еда — `05-raidpack-content`, медицина —
+   `07-raidpack-medical`, шаг игрока — `06-raidpack-movement`, NPC и мутанты —
+   `02-raidpack-ai`; общие контракты и интеграции — по
    [карте доменов](module-map.md). Не переносить всю предметную хореографию в core.
 2. Выбрать ближайший текущий пример, описать действие, контакт, массу,
    длительность, владельца рук и поведение отмены.

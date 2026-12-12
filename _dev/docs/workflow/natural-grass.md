@@ -1,6 +1,6 @@
 # Геометрическая трава и ветер
 
-Домен — клиентская растительность `05-project-y-content`. Сохранённый мир
+Домен — клиентская растительность `05-raidpack-content`. Сохранённый мир
 `STALCRAFT Zone`, серверные блоки и коллизии не изменяются.
 
 ## Геометрия
@@ -290,7 +290,7 @@ Hysteria использует один проход материала трав�
 
 ### Оружие с Oculus
 
-`01-project-y-core/compat/tacz/OculusGunBuffers` ограничивает оптимизацию
+`01-raidpack-core/compat/tacz/OculusGunBuffers` ограничивает оптимизацию
 оружием в основной руке при включённом shader pack и общем
 `FullyBufferedMultiBufferSource` Oculus. В TaCZ 1.1.8 `BedrockModel.render`
 читает глобальный source и вызывает полный `OculusCompat.endBatch` после

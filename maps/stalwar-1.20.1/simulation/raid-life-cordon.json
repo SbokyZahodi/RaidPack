@@ -34,7 +34,9 @@
         "behavior": "project_y:roam",
         "blocksPerTick": 0.08,
         "size": 4,
-        "pois": ["cordon_poi_mill"],
+        "pois": [
+          "cordon_poi_mill"
+        ],
         "spawnRadius": 64,
         "holdSeconds": 90,
         "weight": 2
@@ -46,10 +48,15 @@
         "behavior": "project_y:roam",
         "blocksPerTick": 0.08,
         "size": 3,
-        "pois": ["cordon_poi_farm"],
+        "pois": [
+          "cordon_poi_farm"
+        ],
         "spawnRadius": 48,
         "holdSeconds": 120,
-        "weight": 2
+        "weight": 2,
+        "excludeModifiers": [
+          "territory_clash"
+        ]
       },
       {
         "id": "reserve_stalkers",
@@ -58,10 +65,15 @@
         "behavior": "project_y:roam",
         "blocksPerTick": 0.08,
         "size": 3,
-        "pois": ["cordon_poi_village"],
+        "pois": [
+          "cordon_poi_village"
+        ],
         "spawnRadius": 48,
         "holdSeconds": 120,
-        "weight": 1
+        "weight": 1,
+        "excludeModifiers": [
+          "territory_clash"
+        ]
       }
     ]
   },
@@ -76,7 +88,10 @@
         "cordon_poi_village",
         "cordon_poi_mill"
       ],
-      "faction": "stalker"
+      "faction": "stalker",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "cordon_bandits",
@@ -88,7 +103,10 @@
         "cordon_poi_farm",
         "cordon_poi_crossroads"
       ],
-      "faction": "bandit"
+      "faction": "bandit",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
     },
     {
       "id": "cordon_guards",
@@ -149,6 +167,20 @@
         "cordon_poi_crossroads"
       ],
       "holdSeconds": 150
+    },
+    {
+      "id": "cordon_mercs",
+      "faction": "mercenary",
+      "modifier": "territory_clash",
+      "template": "project_y_skilled",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "pois": [
+        "cordon_poi_factory",
+        "cordon_poi_crossroads"
+      ],
+      "holdSeconds": 120
     }
   ]
 }

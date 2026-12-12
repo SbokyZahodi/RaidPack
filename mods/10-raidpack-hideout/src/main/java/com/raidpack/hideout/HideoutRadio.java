@@ -1,0 +1,211 @@
+package com.raidpack.hideout;
+
+import com.raidpack.hideout.compat.ZcraftHideoutCompat;
+import com.raidpack.network.ModNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Authoritative state for the autonomous shelter radio station.
+ *
+ * <p>The broadcast runs continuously on the Overworld game clock via
+ * {@link RadioSchedule}, independent of whether the owner is nearby, away in a
+ * raid, or visiting a faction hub. Right click skips to the next scheduled
+ * track (or turns the receiver on to rejoin the live broadcast); sneak right
+ * click switches the receiver off without freezing the station clock.
+ */
+public final class HideoutRadio {
+    /** Translation keys for track titles shown on the action bar, indexed by track id 0..7. */
+    public static final List<String> TRACK_TITLES = List.of(
+            "g2.radio.track.kino_cigarette_pack",
+            "g2.radio.track.lumen_three_paths",
+            "g2.radio.track.moral_code_first_snow",
+            "g2.radio.track.mikhail_krug_vladimir_central",
+            "g2.radio.track.pyatiletka_shira_abakan",
+            "g2.radio.track.alliance_at_dawn",
+            "g2.radio.track.kino_blood_group",
+            "g2.radio.track.firelake_time_to_live");
+
+    static final String PLAYING = "RadioPlaying";
+    static final String SEED = "RadioSeed";
+    static final String CLOCK_OFFSET = "RadioClockOffset";
+
+    // Legacy NBT keys removed upon migration.
+    private static final String LEGACY_TRACK = "RadioTrack";
+    private static final String LEGACY_START = "RadioTrackStart";
+    private static final String LEGACY_PAUSED = "RadioPaused";
+    private static final String LEGACY_EPOCH = "RadioEpoch";
+    private static final long FALLBACK_SEED = 0x524144494F323032L;
+
+    private HideoutRadio() { }
+
+    /** A newly bought station tunes in immediately at the start of its first cycle. */
+    public static void purchase(ServerPlayer player) {
+        var state = HideoutService.state(player);
+        long now = overworldTime(player);
+        state.putBoolean(PLAYING, true);
+        state.putLong(SEED, initialSeed(player.getUUID(), now));
+        state.putLong(CLOCK_OFFSET, -now);
+        clearLegacy(state);
+        markDirty(player);
+        sync(player, HideoutRadioPacket.ACTION_POWER_ON);
+    }
+
+    /** Replicates the station state on login, dimension change, or respawn. */
+    public static void sync(ServerPlayer player) {
+        sync(player, HideoutRadioPacket.ACTION_SYNC);
+    }
+
+    /**
+     * The remembered station switch survives a relog: an explicit off stays off,
+     * an explicit on resumes. A station saved before the switch existed starts
+     * switched on and records that state.
+     */
+    static boolean enabledOnResume(CompoundTag state) {
+        if (!state.contains(PLAYING)) state.putBoolean(PLAYING, true);
+        return state.getBoolean(PLAYING);
+    }
+
+    /**
+     * Ensures a persisted station has deterministic broadcast clock fields,
+     * migrating legacy track/start/pause state without losing ownership or
+     * the remembered power switch.
+     */
+    static boolean ensureInitialized(CompoundTag state, UUID ownerId, long now) {
+        boolean changed = false;
+        if (!state.contains(PLAYING)) {
+            state.putBoolean(PLAYING, true);
+            changed = true;
+        }
+        if (!state.contains(SEED) || state.getLong(SEED) == 0L) {
+            state.putLong(SEED, initialSeed(ownerId, 0L));
+            changed = true;
+        }
+        if (!state.contains(CLOCK_OFFSET)) {
+            long legacyStart = state.contains(LEGACY_START) ? state.getLong(LEGACY_START) : now;
+            state.putLong(CLOCK_OFFSET, -Math.min(now, Math.max(0L, legacyStart)));
+            changed = true;
+        }
+        if (clearLegacy(state)) {
+            changed = true;
+        }
+        return changed;
+    }
+
+    /** Evaluates the current broadcast sample for a saved station state at {@code now}. */
+    static RadioSchedule.BroadcastSample currentSample(CompoundTag state, long now) {
+        long seed = state.getLong(SEED);
+        long broadcastTick = Math.max(0L, now + state.getLong(CLOCK_OFFSET));
+        return RadioSchedule.sample(seed, broadcastTick);
+    }
+
+    /**
+     * Advances {@code RadioClockOffset} so the broadcast lands cleanly at the
+     * start of the next scheduled track, returning that track's sample.
+     */
+    static RadioSchedule.BroadcastSample advanceTrack(CompoundTag state, long now) {
+        long seed = state.getLong(SEED);
+        long offset = state.getLong(CLOCK_OFFSET);
+        long broadcastTick = Math.max(0L, now + offset);
+        long newOffset = offset + RadioSchedule.skipAdvanceTicks(seed, broadcastTick);
+        state.putLong(CLOCK_OFFSET, newOffset);
+        return RadioSchedule.sample(seed, Math.max(0L, now + newOffset));
+    }
+
+    /**
+     * Right click skips to the next track (or switches the receiver on to
+     * rejoin the live broadcast); sneak right click switches it off.
+     */
+    public static void use(ServerPlayer player, BlockPos pos, boolean shift) {
+        if (!HideoutService.access(player, "radio", pos)) return;
+        var state = HideoutService.state(player);
+        if (!state.getBoolean("radio")) return;
+        BlockPos receiver = receiver();
+        if (!pos.equals(receiver) && !ZcraftHideoutCompat.proxyOf(player.serverLevel(), pos, receiver)) return;
+        long now = overworldTime(player);
+        ensureInitialized(state, player.getUUID(), now);
+
+        if (shift) {
+            if (!state.getBoolean(PLAYING)) return;
+            state.putBoolean(PLAYING, false);
+            markDirty(player);
+            sync(player, HideoutRadioPacket.ACTION_POWER_OFF);
+            player.displayClientMessage(Component.translatable("g2.radio.off"), true);
+            return;
+        }
+
+        if (!state.getBoolean(PLAYING)) {
+            // Turning the receiver back on joins the live broadcast wherever
+            // the station clock has reached meanwhile.
+            state.putBoolean(PLAYING, true);
+            markDirty(player);
+            sync(player, HideoutRadioPacket.ACTION_POWER_ON);
+            RadioSchedule.BroadcastSample sample = currentSample(state, now);
+            Component msg = sample.phase() == RadioSchedule.Phase.TRACK
+                    ? Component.translatable("g2.radio.now_playing",
+                            Component.translatable(TRACK_TITLES.get(sample.track())))
+                    : Component.translatable("g2.radio.playing");
+            player.displayClientMessage(msg, true);
+            return;
+        }
+
+        RadioSchedule.BroadcastSample next = advanceTrack(state, now);
+        markDirty(player);
+        sync(player, HideoutRadioPacket.ACTION_SKIP);
+        player.displayClientMessage(
+                Component.translatable("g2.radio.now_playing",
+                        Component.translatable(TRACK_TITLES.get(next.track()))),
+                true);
+    }
+
+    private static void sync(ServerPlayer player, byte action) {
+        var state = HideoutService.state(player);
+        long now = overworldTime(player);
+        boolean owned = state.getBoolean("radio");
+        if (owned && ensureInitialized(state, player.getUUID(), now)) {
+            markDirty(player);
+        }
+        boolean playing = owned && state.getBoolean(PLAYING);
+        long seed = owned ? state.getLong(SEED) : 0L;
+        long offset = owned ? state.getLong(CLOCK_OFFSET) : 0L;
+        ModNetworking.sendToPlayer(player, new HideoutRadioPacket(
+                owned, playing, seed, offset, now, receiver(), action));
+    }
+
+    private static long overworldTime(ServerPlayer player) {
+        var server = player.getServer();
+        return server != null ? server.overworld().getGameTime() : player.serverLevel().getGameTime();
+    }
+
+    private static void markDirty(ServerPlayer player) {
+        HideoutData.get(player.serverLevel()).setDirty();
+    }
+
+    private static long initialSeed(UUID ownerId, long salt) {
+        long mixed = ownerId.getMostSignificantBits() ^ Long.rotateLeft(ownerId.getLeastSignificantBits(), 17) ^ salt;
+        return mixed == 0L ? FALLBACK_SEED : mixed;
+    }
+
+    private static boolean clearLegacy(CompoundTag state) {
+        boolean removed = false;
+        for (String key : List.of(LEGACY_TRACK, LEGACY_START, LEGACY_PAUSED, LEGACY_EPOCH)) {
+            if (state.contains(key)) {
+                state.remove(key);
+                removed = true;
+            }
+        }
+        return removed;
+    }
+
+    /** The old radio on the station table; ZCraft exposes it through collision proxies. */
+    static BlockPos receiver() {
+        return HideoutLayout.equipment("radio").stream()
+                .filter(part -> part.block().equals("sfz_laoshishouyinji"))
+                .findFirst().orElseThrow().pos();
+    }
+}

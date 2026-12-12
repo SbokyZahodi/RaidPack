@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-TARGET = ROOT / 'mods/01-project-y-core/src/main/resources/project_y_faction_hubs.json'
+TARGET = ROOT / 'mods/01-raidpack-core/src/main/resources/project_y_faction_hubs.json'
 
 
 def main():

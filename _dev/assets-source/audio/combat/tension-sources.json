@@ -1,9 +1,0 @@
-{
-  "archive": "Audio_Expansion.8.7z",
-  "usage": "Same private modpack use as existing Audio Expansion assets; not a standalone redistributable sound pack.",
-  "roots": "Selections/Ambient Sounds/gamedata/sounds/ambient/trx/spooks_below/drone/sound_*.ogg",
-  "clips": [
-    {"source_file": "sound_05", "name": "tension_1", "crossfade": 0.75},
-    {"source_file": "sound_01", "name": "tension_2", "crossfade": 0.75}
-  ]
-}

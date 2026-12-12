@@ -1,0 +1,351 @@
+{
+  "schemaVersion": 2,
+  "dimension": "minecraft:overworld",
+  "maxGroupsPerTick": 4,
+  "activationRadius": 192,
+  "releaseRadius": 288,
+  "spawnMinDistance": 128,
+  "poiHoldSeconds": 120,
+  "maxActive": 96,
+  "pois": [
+    "svalka_poi_hangar",
+    "svalka_poi_camp",
+    "svalka_poi_scrap",
+    "svalka_poi_tanks",
+    "svalka_poi_vehicles",
+    "svalka_poi_junction"
+  ],
+  "loadoutPools": {
+    "svalka_field": [
+      {
+        "template": "project_y_skilled",
+        "weight": 55
+      },
+      {
+        "template": "project_y_veteran",
+        "weight": 35
+      },
+      {
+        "template": "project_y_master",
+        "weight": 10
+      }
+    ],
+    "svalka_mercs": [
+      {
+        "template": "project_y_skilled",
+        "weight": 10
+      },
+      {
+        "template": "project_y_veteran",
+        "weight": 55
+      },
+      {
+        "template": "project_y_master",
+        "weight": 35
+      }
+    ]
+  },
+  "reinforcements": {
+    "maxPerRaid": 4,
+    "maxBodies": 22,
+    "cooldownSeconds": 180,
+    "retrySeconds": 30,
+    "minSeconds": 180,
+    "triggerLivingShare": 0.4,
+    "minLiving": 8,
+    "densityRadius": 128,
+    "spawnBandMin": 120,
+    "spawnBandMax": 360,
+    "minGroupDistance": 96,
+    "candidates": 3,
+    "reserves": [
+      {
+        "id": "reserve_snorks",
+        "template": "mutant_snork",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.14,
+        "sizeMin": 4,
+        "sizeMax": 5,
+        "pois": [
+          "svalka_poi_hangar"
+        ],
+        "spawnRadius": 64,
+        "holdSeconds": 90,
+        "weight": 2
+      },
+      {
+        "id": "reserve_krovosos",
+        "template": "mutant_krovosos",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.13,
+        "size": 2,
+        "pois": [
+          "svalka_poi_scrap"
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 120,
+        "weight": 2
+      },
+      {
+        "id": "reserve_mercs",
+        "faction": "mercenary",
+        "template": "project_y_veteran",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.09,
+        "sizeMin": 2,
+        "sizeMax": 3,
+        "pois": [
+          "svalka_poi_tanks"
+        ],
+        "spawnRadius": 48,
+        "holdSeconds": 90,
+        "loadoutPool": "svalka_mercs",
+        "weight": 2
+      },
+      {
+        "id": "reserve_zombies",
+        "faction": "zombified",
+        "template": "project_y_skilled",
+        "behavior": "project_y:roam",
+        "blocksPerTick": 0.05,
+        "sizeMin": 7,
+        "sizeMax": 8,
+        "pois": [
+          "svalka_poi_vehicles"
+        ],
+        "spawnRadius": 56,
+        "holdSeconds": 150,
+        "loadoutPool": "svalka_field",
+        "weight": 1
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "svalka_mercs_west",
+      "faction": "mercenary",
+      "template": "project_y_veteran",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "sizeMin": 2,
+      "sizeMax": 3,
+      "holdSeconds": 90,
+      "loadoutPool": "svalka_mercs"
+    },
+    {
+      "id": "svalka_mercs_east",
+      "faction": "mercenary",
+      "spawnChance": 65,
+      "template": "project_y_veteran",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.09,
+      "sizeMin": 2,
+      "sizeMax": 3,
+      "holdSeconds": 90,
+      "loadoutPool": "svalka_mercs"
+    },
+    {
+      "id": "svalka_scrappers",
+      "faction": "bandit",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "sizeMin": 3,
+      "sizeMax": 4,
+      "holdSeconds": 120,
+      "loadoutPool": "svalka_field",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
+    },
+    {
+      "id": "svalka_hangar",
+      "faction": "stalker",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "sizeMin": 3,
+      "sizeMax": 4,
+      "holdSeconds": 120,
+      "loadoutPool": "svalka_field",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
+    },
+    {
+      "id": "svalka_road",
+      "faction": "bandit",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.1,
+      "sizeMin": 2,
+      "sizeMax": 3,
+      "holdSeconds": 30,
+      "loadoutPool": "svalka_field",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
+    },
+    {
+      "id": "svalka_scouts",
+      "faction": "stalker",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.1,
+      "sizeMin": 2,
+      "sizeMax": 3,
+      "holdSeconds": 30,
+      "loadoutPool": "svalka_field",
+      "excludeModifiers": [
+        "territory_clash"
+      ]
+    },
+    {
+      "id": "svalka_zombies_scrap",
+      "faction": "zombified",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.05,
+      "sizeMin": 7,
+      "sizeMax": 10,
+      "holdSeconds": 150,
+      "loadoutPool": "svalka_field"
+    },
+    {
+      "id": "svalka_zombies_vehicles",
+      "faction": "zombified",
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.05,
+      "sizeMin": 7,
+      "sizeMax": 10,
+      "holdSeconds": 150,
+      "loadoutPool": "svalka_field"
+    },
+    {
+      "id": "svalka_zombies_junction",
+      "faction": "zombified",
+      "spawnChance": 55,
+      "template": "project_y_skilled",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.05,
+      "sizeMin": 7,
+      "sizeMax": 10,
+      "holdSeconds": 150,
+      "loadoutPool": "svalka_field"
+    },
+    {
+      "id": "svalka_dogs_west",
+      "template": "mutant_dog",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 4,
+      "sizeMax": 6,
+      "holdSeconds": 90
+    },
+    {
+      "id": "svalka_dogs_east",
+      "template": "mutant_dog",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 4,
+      "sizeMax": 6,
+      "holdSeconds": 90
+    },
+    {
+      "id": "svalka_pseudodogs",
+      "template": "mutant_pseudodog",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 4,
+      "sizeMax": 6,
+      "holdSeconds": 90
+    },
+    {
+      "id": "svalka_snorks",
+      "template": "mutant_snork",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 4,
+      "sizeMax": 6,
+      "holdSeconds": 90
+    },
+    {
+      "id": "svalka_boars",
+      "template": "mutant_boar",
+      "spawnChance": 75,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.12,
+      "sizeMin": 4,
+      "sizeMax": 6,
+      "holdSeconds": 90
+    },
+    {
+      "id": "svalka_krovosos_west",
+      "template": "mutant_krovosos",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.13,
+      "sizeMin": 2,
+      "sizeMax": 3,
+      "holdSeconds": 120
+    },
+    {
+      "id": "svalka_krovosos_east",
+      "template": "mutant_krovosos",
+      "spawnChance": 60,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.13,
+      "sizeMin": 2,
+      "sizeMax": 3,
+      "holdSeconds": 120
+    },
+    {
+      "id": "svalka_chimera",
+      "template": "mutant_chimera",
+      "spawnChance": 60,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.12,
+      "size": 1,
+      "holdSeconds": 150
+    },
+    {
+      "id": "svalka_pseudogigant",
+      "template": "mutant_pseudogigant",
+      "spawnChance": 55,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.1,
+      "size": 1,
+      "holdSeconds": 180
+    },
+    {
+      "id": "svalka_snorks_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_snork",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 4,
+      "sizeMax": 5,
+      "holdSeconds": 90
+    },
+    {
+      "id": "svalka_krovosos_roar",
+      "modifier": "scary_roar",
+      "template": "mutant_krovosos",
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.13,
+      "size": 2,
+      "holdSeconds": 120
+    },
+    {
+      "id": "svalka_military_south",
+      "faction": "military",
+      "modifier": "territory_clash",
+      "template": "project_y_skilled",
+      "size": 3,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.08,
+      "loadoutPool": "svalka_field",
+      "holdSeconds": 120
+    }
+  ]
+}

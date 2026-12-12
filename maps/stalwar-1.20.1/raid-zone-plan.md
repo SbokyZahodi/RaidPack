@@ -26,7 +26,7 @@
 | Хутор (ЮВ) | -5124…-5085, 2808…2875 | заросшие руины |
 | Дорожная сеть | вся зона | булыжник + soul sand, остатки оград |
 
-## Точки интереса (переименованы в project_y_zones.json)
+## Точки интереса (переименованы в raidpack_zones.json)
 
 | ID | Название | Роль в рейде |
 |---|---|---|
@@ -77,13 +77,13 @@
    бекапа (или из `%LOCALAPPDATA%\Temp\opencode\raid-plan\out\structures`) в
    живой мир: `<instance>/saves/StalWar-1.20.1/generated/minecraft/structures/`.
 2. Зайти в мир, выполнить 5 команд `/place template` выше.
-3. Импортировать переименованные POI: `/projecty zones import`
-   (исходник — `maps/stalwar-1.20.1/zones/project_y_zones.json`).
+3. Импортировать переименованные POI: `/raidpack zones import`
+   (исходник — `maps/stalwar-1.20.1/zones/raidpack_zones.json`).
 4. Прогнать снимок карты: `_dev/tools/export-map-version.ps1`.
 
 ## Дальше (предложения)
 
 - Присвоить POI лут-таблицы и уровень риска в raid-life-слое.
 - Дозиметрический пост «Северный» и «Выжженное поле» — кандидаты на аномалии
-  (заготовка `04-project-y-zone`).
+  (заготовка `04-raidpack-zone`).
 - Патрули: squad_alpha/bravo привязать к НИИ и свалке, собак — к свалке и низине.

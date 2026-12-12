@@ -1,0 +1,68 @@
+newmtl alu
+Kd 1 1 1
+map_Kd raidpack:models/food/alu
+
+newmtl bay_leaf
+Kd 1 1 1
+map_Kd raidpack:models/food/bay_leaf
+
+newmtl casing
+Kd 1 1 1
+map_Kd raidpack:models/food/casing
+
+newmtl crumb
+Kd 1 1 1
+map_Kd raidpack:models/food/crumb
+
+newmtl crust
+Kd 1 1 1
+map_Kd raidpack:models/food/crust
+
+newmtl dark
+Kd 1 1 1
+map_Kd raidpack:models/food/dark
+
+newmtl deck
+Kd 1 1 1
+map_Kd raidpack:models/food/deck
+
+newmtl energy_label
+Kd 1 1 1
+map_Kd raidpack:models/food/energy_label
+
+newmtl metal
+Kd 1 1 1
+map_Kd raidpack:models/food/metal
+
+newmtl salami
+Kd 1 1 1
+map_Kd raidpack:models/food/salami
+
+newmtl sausage_label
+Kd 1 1 1
+map_Kd raidpack:models/food/sausage_label
+
+newmtl spoon_metal
+Kd 1 1 1
+map_Kd raidpack:models/food/spoon_metal
+
+newmtl stew_label
+Kd 1 1 1
+map_Kd raidpack:models/food/stew_label
+
+newmtl stew_meat
+Kd 1 1 1
+map_Kd raidpack:models/food/stew_meat
+
+newmtl tin_lid
+Kd 1 1 1
+map_Kd raidpack:models/food/tin_lid
+
+newmtl tinplate
+Kd 1 1 1
+map_Kd raidpack:models/food/tinplate
+
+newmtl twine
+Kd 1 1 1
+map_Kd raidpack:models/food/twine
+

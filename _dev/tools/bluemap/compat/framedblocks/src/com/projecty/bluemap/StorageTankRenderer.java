@@ -33,7 +33,7 @@ public final class StorageTankRenderer implements BlockRenderer {
     }
     private static List<float[][]> loadMesh() {
         List<float[][]> faces=new ArrayList<>();
-        try(var stream=StorageTankRenderer.class.getResourceAsStream("/projecty/agroprom_storage_tank.mesh.json");
+        try(var stream=StorageTankRenderer.class.getResourceAsStream("/raidpack/agroprom_storage_tank.mesh.json");
             var reader=new InputStreamReader(stream,StandardCharsets.UTF_8)) {
             for(JsonElement element:JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("faces")) {
                 float[][] f=new float[4][8];

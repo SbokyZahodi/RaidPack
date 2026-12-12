@@ -1,7 +1,7 @@
 param([Parameter(Mandatory = $true)][string]$Validator)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$shaderSource = Join-Path $PSScriptRoot '../../mods/09-project-y-anomalies/src/main/resources/assets/raidpack/shaders/core'
+$shaderSource = Join-Path $PSScriptRoot '../../mods/09-raidpack-anomalies/src/main/resources/assets/raidpack/shaders/core'
 $anomalyTempBase = [IO.Path]::GetTempPath().TrimEnd('\')
 $anomalyTestRoot = Join-Path $anomalyTempBase ('projecty-anomaly-glsl-' + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($anomalyTestRoot) | Out-Null

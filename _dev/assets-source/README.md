@@ -21,7 +21,7 @@
 
 Кубмапа `gloomycore:sky/world0/test_ejection.ol` из StalCraft 2019 преобразована
 в эквиректангулярную панораму 2048×1024 и лежит в runtime-ресурсах
-`01-project-y-core`. Шейдер `blowout_skybox` сэмплирует её по направлению
+`01-raidpack-core`. Шейдер `blowout_skybox` сэмплирует её по направлению
 камеры; источник, преобразование и проверки описаны в
 [`blowout-sky/README.md`](blowout-sky/README.md) и
 [`blowout.md`](../docs/workflow/blowout.md).
@@ -31,12 +31,12 @@
 Звуки выброса из пользовательского Audio Expansion находятся в `audio/blowout/`:
 оригиналы, точные пути архива и рецепты — `sources/` и `sources.json`.
 `prepare_blowout_audio.py` собирает предвестники, ветер, гул, удары и затухание
-в runtime-ресурсы `01-project-y-core`. Детали и игровые сценарии проверки:
+в runtime-ресурсы `01-raidpack-core`. Детали и игровые сценарии проверки:
 [`blowout.md`](../docs/workflow/blowout.md).
 
 ## Звуки обыска мутантов
 
-`loot_skin` в `01-project-y-core` использует один звук `search/skin.ogg` из
+`loot_skin` в `01-raidpack-core` использует один звук `search/skin.ogg` из
 пользовательского `Audio_Expansion.8.7z`: `efp_meat_pickup_1.ogg`, раздел
 `Selections/Backpack - Inventory/gamedata/sounds/interface/items/`.
 При первом обыске тела мутанта запись проигрывается один раз, без случайного
@@ -55,8 +55,8 @@ UI-сэмплов Audio Expansion ниже.
 
 ## Звуки интерфейса
 
-UI-сэмплы в `01-project-y-core` лежат в
-`mods/01-project-y-core/src/main/resources/assets/raidpack/sounds/ui/`.
+UI-сэмплы в `01-raidpack-core` лежат в
+`mods/01-raidpack-core/src/main/resources/assets/raidpack/sounds/ui/`.
 `audio/ui-sources-cc0.json` фиксирует раннюю CC0-версию набора; для текущих
 файлов источники перечислены ниже.
 
@@ -120,7 +120,7 @@ OGG mono 44.1 kHz, громкость выровнена (loudnorm, TP −3 dB):
 
 ## Звуки получения урона и попаданий
 
-Набор `combat/` в `01-project-y-core` подготовлен из пользовательского
+Набор `combat/` в `01-raidpack-core` подготовлен из пользовательского
 `Audio_Expansion.8.7z` (версия 1.1.6 по `fomod/info.xml`, автор в этом файле —
 `Ani HVX - GSC`). Отобранные оригиналы и точные пути внутри архива сохранены в
 `audio/combat/sources/` и `audio/combat/sources.json`.

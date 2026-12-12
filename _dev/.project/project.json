@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "project": {
-    "id": "project_y",
-    "name": "Project Y",
+    "id": "raidpack",
+    "name": "RaidPack",
     "theme": "S.T.A.L.K.E.R.-inspired Minecraft extraction shooter"
   },
   "game": {
@@ -17,7 +17,7 @@
     },
     "launch": {
       "policy": "shortcut-only",
-      "shortcut": "../Project Y - TaCZ.lnk",
+      "shortcut": "../RaidPack.lnk",
       "launcherArguments": "--launch Project Y - TaCZ"
     }
   },
@@ -27,6 +27,6 @@
     "gradleDevRuntime": "run",
     "prismInstanceIsExternal": true,
     "customModsRoot": "../mods",
-    "activeCustomMod": "../mods/01-project-y-core"
+    "activeCustomMod": "../mods/01-raidpack-core"
   }
 }

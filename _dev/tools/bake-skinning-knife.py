@@ -14,7 +14,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[2]
-RES = ROOT / 'mods/05-project-y-content/src/main/resources/assets/raidpack'
+RES = ROOT / 'mods/05-raidpack-content/src/main/resources/assets/raidpack'
 
 
 def main():

@@ -32,7 +32,7 @@ py -3 _dev/tools/bake-artefact-obj.py --models '<путь к assets/stalker/mode
 описание ниже фиксирует прежний процесс и источник 2017 года.
 
 Гайд описывает текущий процесс для Minecraft 1.20.1 / Forge и модуля
-`mods/05-project-y-content`. Он основан на исходных материалах и конвертере
+`mods/05-raidpack-content`. Он основан на исходных материалах и конвертере
 проекта. Подключены все 34 3D-модели артефактов (33 с исходными текстурами,
 `studen` — плоская заливка из diffuse color без исходной карты): в мире
 (выброшенный предмет, руки, рамки) рисуется запечённый OBJ, а в интерфейсе —
@@ -96,7 +96,7 @@ py -3 -m pip install sc-file Pillow
 
 Исходники и справочные экспорты хранятся в `_dev/assets-source/`.
 Ресурсы, которые должны попасть в JAR, лежат в
-`mods/05-project-y-content/src/main/resources/`:
+`mods/05-raidpack-content/src/main/resources/`:
 
 ```text
 assets/raidpack/models/item/artefact_<id>.json   — плоская модель предмета (иконка GUI)

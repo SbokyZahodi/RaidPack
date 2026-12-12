@@ -97,7 +97,7 @@ def native(o):
 
 def run(apply=False):
     with locked(WORLD):
-        canonical=ROOT/'maps/stalwar-1.20.1/zones/project_y_zones.json'
+        canonical=ROOT/'maps/stalwar-1.20.1/zones/raidpack_zones.json'
         raw=canonical.read_bytes();assert raw==(WORLD/canonical.name).read_bytes(),'Source/world zones diverged; do not overwrite'
         before=json.loads(raw);assert not any(o['id'].startswith('cordon_') for o in before['objects']),'Cordon already configured'
         additions=objects(WorldView(WORLD))
@@ -107,7 +107,7 @@ def run(apply=False):
         profile=(json.dumps(population(),ensure_ascii=False,indent=2)+'\n').encode()
         changes={canonical:text.encode(),WORLD/canonical.name:text.encode(),
                  ROOT/'maps/stalwar-1.20.1/simulation/raid-life-cordon.json':profile,
-                 ROOT/'mods/01-project-y-core/src/main/resources/project_y_raid_life_cordon.json':profile,
+                 ROOT/'mods/01-raidpack-core/src/main/resources/project_y_raid_life_cordon.json':profile,
                  WORLD/'project_y_raid_life_cordon.json':profile}
         for name,keys in [('project_y_regions.dat',['regions']),('project_y_zone_annotations.dat',['points','markers'])]:
             path=WORLD/'data'/name;rootname,root=read_nbt(gzip.decompress(path.read_bytes()))

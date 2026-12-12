@@ -1,5 +1,5 @@
 {
-  "id": "projecty-framedblocks",
+  "id": "raidpack-framedblocks",
   "entrypoint": "com.projecty.bluemap.FramedBlocksAddon",
   "dependencies": [],
   "soft-dependencies": []

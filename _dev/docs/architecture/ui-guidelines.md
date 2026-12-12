@@ -29,13 +29,13 @@
 
 Рабочие примеры реализации:
 
-- [ProjectYInventoryScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYInventoryScreen.java).
-- [ProjectYTraderScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYTraderScreen.java).
-- [GlassTheme](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/GlassTheme.java) — общие примитивы, текст и акценты.
-- [ProjectYFenceScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/ProjectYFenceScreen.java) — скупщик с той же матовой темой и клетками.
-- [RaidSummaryScreen](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/RaidSummaryScreen.java) — сводка рейда на общей матовой поверхности.
-- [FieldInventoryTheme](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/FieldInventoryTheme.java) — общий матовый материал этих экранов.
-- [GlassHoverCard](../../../mods/01-project-y-core/src/main/java/com/raidpack/client/GlassHoverCard.java) — описания предметов.
+- [ProjectYInventoryScreen](../../../mods/01-raidpack-core/src/main/java/com/raidpack/client/ProjectYInventoryScreen.java).
+- [ProjectYTraderScreen](../../../mods/01-raidpack-core/src/main/java/com/raidpack/client/ProjectYTraderScreen.java).
+- [GlassTheme](../../../mods/01-raidpack-core/src/main/java/com/raidpack/client/GlassTheme.java) — общие примитивы, текст и акценты.
+- [ProjectYFenceScreen](../../../mods/01-raidpack-core/src/main/java/com/raidpack/client/ProjectYFenceScreen.java) — скупщик с той же матовой темой и клетками.
+- [RaidSummaryScreen](../../../mods/01-raidpack-core/src/main/java/com/raidpack/client/RaidSummaryScreen.java) — сводка рейда на общей матовой поверхности.
+- [FieldInventoryTheme](../../../mods/01-raidpack-core/src/main/java/com/raidpack/client/FieldInventoryTheme.java) — общий матовый материал этих экранов.
+- [GlassHoverCard](../../../mods/01-raidpack-core/src/main/java/com/raidpack/client/GlassHoverCard.java) — описания предметов.
 
 ## Палитра
 
@@ -340,7 +340,7 @@ HUD-уведомления читаются как сообщение на ПД�
 - Лексика мира едина: схрон, наводка, поручение, рейд, убежище, Зона.
   Не смешивать синонимы из разных игр и регистры («Оффер», «таск»).
 - Причины отказа кратки и понятны («Это не ваш контакт»), без лекций.
-  Инструкции вида «Выполните /projecty zones import» допустимы только
+  Инструкции вида «Выполните /raidpack zones import» допустимы только
   в ошибках настройки мира для администратора.
 - Ответы команд и редактора зон остаются функциональными и не обязаны
   быть дизгетичными; правило распространяется на игровые потоки — рейд,

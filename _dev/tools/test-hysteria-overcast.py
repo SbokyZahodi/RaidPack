@@ -1,4 +1,4 @@
-﻿"""Non-game checks for derivative preservation and safe profile selection/restore."""
+"""Non-game checks for derivative preservation and safe profile selection/restore."""
 
 import importlib.util
 import json
@@ -47,7 +47,7 @@ def main():
                 r'clip_pos\.xy \+= taa_offset \* clip_pos\.w \* ([0-9.]+);', data.decode('utf-8')))
     inverse_offsets = [float(value) for value in re.findall(
         r'vec2 jitter_offset = taa_offset \* ([0-9.]+);', entries[overcast.SPACE].decode('utf-8'))]
-    grass = (overcast.DEV.parent / 'mods/05-project-y-content/src/main/java/com/raidpack/compat/oculus/HysteriaGrassPipeline.java').read_text()
+    grass = (overcast.DEV.parent / 'mods/05-raidpack-content/src/main/java/com/raidpack/compat/oculus/HysteriaGrassPipeline.java').read_text()
     native_offset = float(re.search(r'jitter\.x \* \(binding\.taau \? 1 : ([.0-9]+)f\)', grass)[1])
     assert len(raster_offsets) >= 8 and len(inverse_offsets) == 2
     assert all(value == native_offset for value in raster_offsets + inverse_offsets)
