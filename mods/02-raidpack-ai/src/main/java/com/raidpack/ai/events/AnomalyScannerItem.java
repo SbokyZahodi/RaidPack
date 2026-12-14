@@ -1,16 +1,12 @@
 package com.raidpack.ai.events;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 
 import java.util.UUID;
@@ -21,8 +17,13 @@ public final class AnomalyScannerItem extends Item {
     public static final String KEY_MODE = "project_y_scanner_mode";
     public static final String KEY_PROGRESS = "project_y_scanner_progress";
     public static final String KEY_DONE = "project_y_scanner_done";
+    public static final String KEY_STATE = "project_y_scanner_state";
     public static final String MODE_LOST = "lost";
     public static final String MODE_FIELD_SCAN = "field_scan";
+    public static final int STATE_IDLE = 0;
+    public static final int STATE_SCANNING = 1;
+    public static final int STATE_DONE = 2;
+    public static final int STATE_INTERFERENCE = 3;
 
     public AnomalyScannerItem() {
         super(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
@@ -35,6 +36,7 @@ public final class AnomalyScannerItem extends Item {
         tag.putString(KEY_MODE, MODE_LOST);
         tag.putInt(KEY_PROGRESS, 100);
         tag.putBoolean(KEY_DONE, true);
+        tag.putInt(KEY_STATE, STATE_DONE);
         tag.putString("project_y_quest_item", "scientist_scan");
         return stack;
     }
@@ -46,6 +48,7 @@ public final class AnomalyScannerItem extends Item {
         tag.putString(KEY_MODE, MODE_FIELD_SCAN);
         tag.putInt(KEY_PROGRESS, 0);
         tag.putBoolean(KEY_DONE, false);
+        tag.putInt(KEY_STATE, STATE_IDLE);
         tag.putString("project_y_quest_item", "scientist_scan");
         return stack;
     }
@@ -70,49 +73,44 @@ public final class AnomalyScannerItem extends Item {
         return !stack.isEmpty() && stack.hasTag() && stack.getTag().getBoolean(KEY_DONE);
     }
 
+    public static int stateOf(ItemStack stack) {
+        if (stack.isEmpty() || !stack.hasTag()) return STATE_IDLE;
+        if (isDone(stack)) return STATE_DONE;
+        return stack.getTag().getInt(KEY_STATE);
+    }
+
+    public static void setState(ItemStack stack, int state) {
+        if (stack.isEmpty()) return;
+        CompoundTag tag = stack.getOrCreateTag();
+        if (tag.getInt(KEY_STATE) != state) {
+            tag.putInt(KEY_STATE, state);
+        }
+    }
+
     public static void setProgress(ItemStack stack, int progress) {
         if (stack.isEmpty()) return;
         int clamped = Math.max(0, Math.min(100, progress));
         CompoundTag tag = stack.getOrCreateTag();
-        tag.putInt(KEY_PROGRESS, clamped);
+        if (tag.getInt(KEY_PROGRESS) != clamped) {
+            tag.putInt(KEY_PROGRESS, clamped);
+        }
         if (clamped >= 100) {
-            tag.putBoolean(KEY_DONE, true);
+            if (!tag.getBoolean(KEY_DONE)) {
+                tag.putBoolean(KEY_DONE, true);
+            }
+            if (tag.getInt(KEY_STATE) != STATE_DONE) {
+                tag.putInt(KEY_STATE, STATE_DONE);
+            }
         }
     }
 
     @Override
-    public int getUseDuration(ItemStack stack) {
-        return 72000;
-    }
-
-    @Override
-    public UseAnim getUseAnimation(ItemStack stack) {
-        return UseAnim.NONE;
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
-        if (!MODE_FIELD_SCAN.equals(modeOf(stack))) {
-            if (!level.isClientSide && player instanceof ServerPlayer server) {
-                server.displayClientMessage(Component.translatable("g4.event.scientist.scanner_lost_hint"), true);
-            }
-            return InteractionResultHolder.pass(stack);
-        }
-        if (isDone(stack)) {
-            if (!level.isClientSide && player instanceof ServerPlayer server) {
-                server.displayClientMessage(Component.translatable("g4.event.scientist.scanner_ready_hint"), true);
-            }
-            return InteractionResultHolder.pass(stack);
-        }
-        player.startUsingItem(hand);
-        return InteractionResultHolder.consume(stack);
-    }
-
-    @Override
-    public void onUseTick(Level level, LivingEntity living, ItemStack stack, int remainingUseTicks) {
-        if (level.isClientSide || !(living instanceof ServerPlayer player)) return;
-        int elapsed = getUseDuration(stack) - remainingUseTicks;
-        ScientistScanDirector.tickFieldScanner(player, stack, elapsed);
+        return InteractionResultHolder.pass(player.getItemInHand(hand));
     }
 }

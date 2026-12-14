@@ -7,7 +7,6 @@ import com.raidpack.inventory.ProjectYInventoryMenu;
 import com.raidpack.inventory.ProjectYWeaponLoadout;
 import com.raidpack.network.ModNetworking;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -81,8 +80,8 @@ public final class ArtefactDetector {
         }
         long now = player.serverLevel().getGameTime();
         if (ArtefactDetectorSignal.shouldBeep(now, LAST_BEEP.get(player), interval)) {
-            // ServerPlayer sends this cue only to the device owner via vanilla S2C sound.
-            player.playNotifySound(SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.PLAYERS, 0.35F, 1.6F);
+            // ServerPlayer sends this cue only to the device owner via custom hardware piezo sound.
+            player.playNotifySound(ArtefactDetectorContent.OTKLIK_BEEP.get(), SoundSource.PLAYERS, 0.36F, 1.0F);
             LAST_BEEP.put(player, now);
             // One lamp blink per beep, for the holder and every observer.
             ModNetworking.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),

@@ -75,7 +75,13 @@ final class ArtefactPresentation {
     }
 
     private static String displayValue(Stat stat, int quarters) {
-        return stat == Stat.REGEN ? tr("g1.artefact.per_second", regenPercent(quarters)) : signed(quarters);
+        if (stat == Stat.REGEN) {
+            return tr("g1.artefact.per_second", regenPercent(quarters));
+        }
+        if (stat == Stat.INFECTION_CLEARANCE) {
+            return tr("g1.artefact.per_second", signedUnits(quarters));
+        }
+        return signed(quarters);
     }
 
     static String regenPercent(int quarters) {
@@ -98,6 +104,10 @@ final class ArtefactPresentation {
     }
 
     static String signed(int quarters) {
+        return signedUnits(quarters) + "%";
+    }
+
+    static String signedUnits(int quarters) {
         int value = Math.abs(quarters);
         String sign = quarters < 0 ? "−" : quarters > 0 ? "+" : "";
         String fraction = switch (value % 4) {
@@ -106,7 +116,7 @@ final class ArtefactPresentation {
             case 3 -> "75";
             default -> "";
         };
-        return sign + (value / 4) + (fraction.isEmpty() ? "" : (commaSeparator() ? "," : ".") + fraction) + "%";
+        return sign + (value / 4) + (fraction.isEmpty() ? "" : (commaSeparator() ? "," : ".") + fraction);
     }
 
     private static boolean commaSeparator() {

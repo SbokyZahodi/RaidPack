@@ -17,15 +17,54 @@ public final class ArmorProgression {
         public final String titleKey, glyph;
         Branch(String titleKey, String glyph) { this.titleKey = titleKey; this.glyph = glyph; }
     }
+    public enum Specialization {
+        NONE("", "", ""),
+        COMBAT("combat", "g5.armor.spec.combat", "g5.armor.spec.combat.desc"),
+        SCIENTIFIC("scientific", "g5.armor.spec.scientific", "g5.armor.spec.scientific.desc"),
+        EXPLORER("explorer", "g5.armor.spec.explorer", "g5.armor.spec.explorer.desc");
+
+        public static final List<Specialization> PLAYABLE = List.of(COMBAT, SCIENTIFIC, EXPLORER);
+        private final String id, titleKey, descKey;
+
+        Specialization(String id, String titleKey, String descKey) {
+            this.id = id; this.titleKey = titleKey; this.descKey = descKey;
+        }
+
+        public String id() { return id; }
+        public String titleKey() { return titleKey; }
+        public String descKey() { return descKey; }
+
+        public static Specialization byId(String raw) {
+            if (raw == null || raw.isBlank()) return NONE;
+            for (Specialization value : PLAYABLE) if (value.id.equals(raw)) return value;
+            return NONE;
+        }
+    }
+
+    public static final float COMBAT_WEAR_MULTIPLIER = 0.65F;
+    /** Scientific specialization contamination clearance bonus in units per second (0..1000 scale). */
+    public static final int SCIENTIFIC_CLEARANCE_PER_SECOND = 10;
+    public static final int SCIENTIFIC_CLEARANCE_QUARTERS = SCIENTIFIC_CLEARANCE_PER_SECOND * 4;
+    public static final float EXPLORER_SPEED_BONUS = 0.06F;
+    public static final float EXPLORER_HEALING_BONUS = 0.15F;
+    public static final float EXPLORER_REGEN_PER_SECOND = 0.2F;
+    public static final double EXPLORER_EXHAUSTION_MULTIPLIER = 0.75D;
+
     public record State(int ballistics, int mutants, int anomaly, int utility,
-                        int physicalChoice, int anomalyChoice, int utilityChoice) {
-        public static final State EMPTY = new State(0, 0, 0, 0, 0, 0, 0);
+                        int physicalChoice, int anomalyChoice, int utilityChoice,
+                        Specialization specialization) {
+        public static final State EMPTY = new State(0, 0, 0, 0, 0, 0, 0, Specialization.NONE);
+        public State(int ballistics, int mutants, int anomaly, int utility,
+                     int physicalChoice, int anomalyChoice, int utilityChoice) {
+            this(ballistics, mutants, anomaly, utility, physicalChoice, anomalyChoice, utilityChoice, Specialization.NONE);
+        }
         public State {
             ballistics = clamp(ballistics); mutants = clamp(mutants);
             anomaly = clamp(anomaly); utility = clamp(utility);
             physicalChoice = physicalChoice == 1 ? 1 : 0;
             anomalyChoice = anomalyChoice == 1 ? 1 : 0;
             utilityChoice = utilityChoice == 1 ? 1 : 0;
+            specialization = specialization == null ? Specialization.NONE : specialization;
         }
         public int level(Branch branch) {
             return switch (branch) { case BALLISTICS -> ballistics; case MUTANTS -> mutants;
@@ -46,7 +85,8 @@ public final class ArmorProgression {
         if (tag != null && tag.contains(KEY, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             CompoundTag data = tag.getCompound(KEY);
             return new State(data.getInt("B"), data.getInt("M"), data.getInt("A"), data.getInt("U"),
-                    data.getInt("P"), data.getInt("E"), data.getInt("H"));
+                    data.getInt("P"), data.getInt("E"), data.getInt("H"),
+                    Specialization.byId(data.getString("S")));
         }
         // Old modules get a useful deterministic starting node, once, on this very suit.
         ArmorProfile profile = profile(armor);
@@ -124,6 +164,27 @@ public final class ArmorProgression {
         return node.branch() != Branch.BALLISTICS || node.tier() != 3
                 || !available(p, Branch.MUTANTS) || state.mutants() >= 2;
     }
+    /** True when a small modification kit can finish the branch up to this tier-3 node in one action. */
+    public static boolean canInstallBranch(ArmorProfile p, State state, Node node) {
+        if (node == null || node.tier() != 3 || !nodes(p).contains(node)) return false;
+        if (state.level(node.branch()) >= 3) return false;
+        return node.branch() != Branch.BALLISTICS || !available(p, Branch.MUTANTS) || state.mutants() >= 2;
+    }
+    public static State installBranch(ArmorProfile profile, State state, Node node) {
+        if (!canInstallBranch(profile, state, node)) throw new IllegalArgumentException("Unavailable armor branch upgrade");
+        return new State(node.branch() == Branch.BALLISTICS ? 3 : state.ballistics(),
+                node.branch() == Branch.MUTANTS ? 3 : state.mutants(),
+                node.branch() == Branch.ANOMALY ? 3 : state.anomaly(),
+                node.branch() == Branch.UTILITY ? 3 : state.utility(),
+                node.branch() == Branch.BALLISTICS ? node.choice() : state.physicalChoice(),
+                node.branch() == Branch.ANOMALY ? node.choice() : state.anomalyChoice(),
+                node.branch() == Branch.UTILITY ? node.choice() : state.utilityChoice(),
+                state.specialization());
+    }
+    public static ItemStack installBranch(ItemStack armor, Node node) {
+        State state = installBranch(profile(armor), state(armor), node);
+        return writeState(armor, state);
+    }
     public static State install(ArmorProfile profile, State state, Node node) {
         if (!canInstall(profile, state, node)) throw new IllegalArgumentException("Unavailable armor upgrade");
         return new State(node.branch() == Branch.BALLISTICS ? node.tier() : state.ballistics(),
@@ -132,16 +193,36 @@ public final class ArmorProgression {
                 node.branch() == Branch.UTILITY ? node.tier() : state.utility(),
                 node.branch() == Branch.BALLISTICS && node.tier() == 3 ? node.choice() : state.physicalChoice(),
                 node.branch() == Branch.ANOMALY && node.tier() == 3 ? node.choice() : state.anomalyChoice(),
-                node.branch() == Branch.UTILITY && node.tier() == 3 ? node.choice() : state.utilityChoice());
+                node.branch() == Branch.UTILITY && node.tier() == 3 ? node.choice() : state.utilityChoice(),
+                state.specialization());
+    }
+    public static boolean canSpecialize(ArmorProfile profile, State state, Specialization spec) {
+        return profile != null && state != null && spec != null && spec != Specialization.NONE
+                && isFullyUpgraded(profile, state) && state.specialization() != spec;
+    }
+    public static State specialize(ArmorProfile profile, State state, Specialization spec) {
+        if (!canSpecialize(profile, state, spec)) throw new IllegalArgumentException("Unavailable armor specialization");
+        return new State(state.ballistics(), state.mutants(), state.anomaly(), state.utility(),
+                state.physicalChoice(), state.anomalyChoice(), state.utilityChoice(), spec);
+    }
+    public static ItemStack specialize(ItemStack armor, Specialization spec) {
+        State state = specialize(profile(armor), state(armor), spec);
+        return writeState(armor, state);
     }
     public static ItemStack install(ItemStack armor, Node node) {
         State state = install(profile(armor), state(armor), node);
+        return writeState(armor, state);
+    }
+    private static ItemStack writeState(ItemStack armor, State state) {
         ItemStack result = armor.copy();
         CompoundTag data = new CompoundTag();
         data.putInt("B", state.ballistics()); data.putInt("M", state.mutants());
         data.putInt("A", state.anomaly()); data.putInt("U", state.utility());
         data.putInt("P", state.physicalChoice()); data.putInt("E", state.anomalyChoice());
         data.putInt("H", state.utilityChoice());
+        if (state.specialization() != Specialization.NONE) {
+            data.putString("S", state.specialization().id());
+        }
         result.getOrCreateTag().put(KEY, data);
         return result;
     }
@@ -190,13 +271,31 @@ public final class ArmorProgression {
         int channel = state.anomaly() == 3 && !channels.isEmpty()
                 ? channels.get(Math.min(state.anomalyChoice(), channels.size() - 1)) : -1;
         float seal = switch (p.breathing()) { case NONE -> .25F; case FILTER -> .85F; default -> .95F; };
-        return new ArmorStats(s.durability(),
-                cap(s.bullet() * (factor(state.ballistics()) + (state.physicalChoice() == 0 ? physical : 0)), .95F),
-                cap(s.mutant() * (factor(state.mutants()) + (state.physicalChoice() == 1 ? physical : 0)), .95F),
-                cap(s.bio() * (factor(state.anomaly()) + (channel == 0 ? .1F : 0)), seal),
-                cap(s.thermal() * (factor(state.anomaly()) + (channel == 1 ? .1F : 0)), .95F),
-                cap(s.radiation() * (factor(state.anomaly()) + (channel == 2 ? .1F : 0)), seal),
-                cap(s.psi() * (factor(state.anomaly()) + (channel == 3 ? .1F : 0)), .95F));
+        float bullet = cap(s.bullet() * (factor(state.ballistics()) + (state.physicalChoice() == 0 ? physical : 0)), .95F);
+        float mutant = cap(s.mutant() * (factor(state.mutants()) + (state.physicalChoice() == 1 ? physical : 0)), .95F);
+        float bio = cap(s.bio() * (factor(state.anomaly()) + (channel == 0 ? .1F : 0)), seal);
+        float thermal = cap(s.thermal() * (factor(state.anomaly()) + (channel == 1 ? .1F : 0)), .95F);
+        float radiation = cap(s.radiation() * (factor(state.anomaly()) + (channel == 2 ? .1F : 0)), seal);
+        float psi = cap(s.psi() * (factor(state.anomaly()) + (channel == 3 ? .1F : 0)), .95F);
+        if (state.specialization() == Specialization.COMBAT) {
+            float classCap = switch (p.suitClass()) {
+                case COMBAT -> 0.78F;
+                case COMBINED -> 0.65F;
+                case SCIENTIFIC -> 0.50F;
+                case CLOTHING -> 0.35F;
+            };
+            float bulletAdd = p.suitClass() == ArmorProfile.SuitClass.COMBAT ? 0.07F : 0.06F;
+            float mutantAdd = p.suitClass() == ArmorProfile.SuitClass.COMBAT ? 0.05F : 0.04F;
+            bullet = Math.max(bullet, cap(bullet + bulletAdd, classCap));
+            mutant = Math.max(mutant, cap(mutant + mutantAdd, classCap));
+        } else if (state.specialization() == Specialization.SCIENTIFIC) {
+            float sciSeal = switch (p.breathing()) { case NONE -> .45F; case FILTER -> .85F; default -> .95F; };
+            bio = Math.max(bio, cap(bio + 0.18F, sciSeal));
+            radiation = Math.max(radiation, cap(radiation + 0.18F, sciSeal));
+            thermal = cap(thermal + 0.15F, .95F);
+            psi = cap(psi + 0.15F, .95F);
+        }
+        return new ArmorStats(s.durability(), bullet, mutant, bio, thermal, radiation, psi);
     }
     private static float cap(float value, float limit) { return Math.min(limit, Math.max(0, value)); }
     /** Prefer the requested bio/radiation fork; use actual channels for non-sealed suits. */
@@ -213,9 +312,14 @@ public final class ArmorProgression {
         return result;
     }
     public static float speedBonus(ArmorProfile p, State s) {
-        if (p == null || s.utility() == 0) return 0;
-        boolean novice = p.rank() == Rank.NOVICE;
-        return s.utility() == 3 && s.utilityChoice() == 0 ? (novice ? .03F : .05F) : novice ? .01F : .02F;
+        if (p == null || s == null) return 0;
+        float tree = 0;
+        if (s.utility() > 0) {
+            boolean novice = p.rank() == Rank.NOVICE;
+            tree = s.utility() == 3 && s.utilityChoice() == 0 ? (novice ? .03F : .05F) : novice ? .01F : .02F;
+        }
+        float spec = s.specialization() == Specialization.EXPLORER ? EXPLORER_SPEED_BONUS : 0;
+        return tree + spec;
     }
     /** Net suit movement speed modifier: carry weight delta plus workshop mobility upgrades. */
     public static float netSpeedModifier(ArmorProfile p, State s, boolean intact) {
@@ -227,14 +331,65 @@ public final class ArmorProgression {
         return activeWeight + upgrade;
     }
     public static float healingBonus(ArmorProfile p, State s) {
-        if (p == null || s.utility() < 2) return 0;
-        boolean novice = p.rank() == Rank.NOVICE;
-        return s.utility() == 3 && s.utilityChoice() == 1 ? (novice ? .12F : .18F) : novice ? .05F : .08F;
+        if (p == null || s == null) return 0;
+        float tree = 0;
+        if (s.utility() >= 2) {
+            boolean novice = p.rank() == Rank.NOVICE;
+            tree = s.utility() == 3 && s.utilityChoice() == 1 ? (novice ? .12F : .18F) : novice ? .05F : .08F;
+        }
+        float spec = s.specialization() == Specialization.EXPLORER ? EXPLORER_HEALING_BONUS : 0;
+        return tree + spec;
     }
     public static float healingBonus(net.minecraft.world.entity.player.Player player) {
         ItemStack armor = com.raidpack.inventory.ProjectYArmorStorage.loadFor(player).getArmor();
         if (ArmorDurability.protectionFactor(armor) <= 0.0F) return 0;
         return healingBonus(profile(armor), state(armor));
+    }
+    public static float wearMultiplier(ArmorProfile p, State s, boolean intact) {
+        if (p == null || s == null || !intact) return 1.0F;
+        return s.specialization() == Specialization.COMBAT ? COMBAT_WEAR_MULTIPLIER : 1.0F;
+    }
+    public static float wearMultiplier(ItemStack armor) {
+        ArmorProfile p = profile(armor);
+        if (p == null) return 1.0F;
+        return wearMultiplier(p, state(armor), ArmorDurability.protectionFactor(armor) > 0.0F);
+    }
+    public static float infectionClearancePerSecond(ArmorProfile p, State s, boolean intact) {
+        if (p == null || s == null || !intact) return 0.0F;
+        return s.specialization() == Specialization.SCIENTIFIC ? SCIENTIFIC_CLEARANCE_PER_SECOND : 0.0F;
+    }
+    public static float infectionClearancePerSecond(net.minecraft.world.entity.player.Player player) {
+        if (player == null) return 0.0F;
+        ItemStack armor = com.raidpack.inventory.ProjectYArmorStorage.loadFor(player).getArmor();
+        ArmorProfile p = profile(armor);
+        if (p == null) return 0.0F;
+        return infectionClearancePerSecond(p, state(armor), ArmorDurability.protectionFactor(armor) > 0.0F);
+    }
+    public static int infectionClearanceQuarters(ArmorProfile p, State s, boolean intact) {
+        if (p == null || s == null || !intact) return 0;
+        return s.specialization() == Specialization.SCIENTIFIC ? SCIENTIFIC_CLEARANCE_QUARTERS : 0;
+    }
+    public static int infectionClearanceQuarters(net.minecraft.world.entity.player.Player player) {
+        if (player == null) return 0;
+        ItemStack armor = com.raidpack.inventory.ProjectYArmorStorage.loadFor(player).getArmor();
+        ArmorProfile p = profile(armor);
+        if (p == null) return 0;
+        return infectionClearanceQuarters(p, state(armor), ArmorDurability.protectionFactor(armor) > 0.0F);
+    }
+    public static float regenPerSecond(ArmorProfile p, State s, boolean intact) {
+        if (p == null || s == null || !intact) return 0.0F;
+        return s.specialization() == Specialization.EXPLORER ? EXPLORER_REGEN_PER_SECOND : 0.0F;
+    }
+    public static double exhaustionMultiplier(ArmorProfile p, State s, boolean intact) {
+        if (p == null || s == null || !intact) return 1.0D;
+        return s.specialization() == Specialization.EXPLORER ? EXPLORER_EXHAUSTION_MULTIPLIER : 1.0D;
+    }
+    public static double exhaustionMultiplier(net.minecraft.world.entity.player.Player player) {
+        if (player == null) return 1.0D;
+        ItemStack armor = com.raidpack.inventory.ProjectYArmorStorage.loadFor(player).getArmor();
+        ArmorProfile p = profile(armor);
+        if (p == null) return 1.0D;
+        return exhaustionMultiplier(p, state(armor), ArmorDurability.protectionFactor(armor) > 0.0F);
     }
     private static String nameKey(ArmorProfile p, Branch b, int tier, int choice) {
         return switch (b) {

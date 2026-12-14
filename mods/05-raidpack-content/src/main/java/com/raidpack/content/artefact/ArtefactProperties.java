@@ -71,7 +71,9 @@ public final class ArtefactProperties {
      * and must be beneficial; positive combat stability is reserved for artefacts
      * that also provide positive bullet protection.
      * Values are whole-percent units at brightness 2 (1 unit = 1% at brightness 2,
-     * scaled by brightness + 2 into quarter-percent units).
+     * scaled by brightness + 2 into quarter-percent units), except
+     * {@link Stat#INFECTION_CLEARANCE}, which is in contamination units per second
+     * at brightness 2 (scaled into quarter-units/sec).
      */
     public record Profile(int tier, Map<Stat, Integer> values, UniqueEffect uniqueEffect) {
         public Profile(int tier, Map<Stat, Integer> values) {
@@ -232,7 +234,7 @@ public final class ArtefactProperties {
             case MAX_HEALTH -> clamp(quarters, -120, 240);
             case REGEN -> clamp(quarters, 0, 240);
             case HEALING_SPEED -> clamp(quarters, -200, 400);
-            case INFECTION_CLEARANCE -> clamp(quarters, -100, 200);
+            case INFECTION_CLEARANCE -> clamp(quarters, -40, 100);
             case DETOXIFICATION -> clamp(quarters, -120, 240);
             case MOVE_SPEED -> clamp(quarters, -120, 120);
             case SPRINT -> clamp(quarters, -160, 160);

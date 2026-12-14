@@ -165,6 +165,63 @@ public final class InventoryItemIconCache {
         return true;
     }
 
+    /** Caches a 3D TaCZ gun icon at 2x supersampled resolution so inventory frames draw one textured quad. */
+    static boolean drawGun(GuiGraphics graphics, ItemStack stack, int centerX, int centerY,
+                           int maxWidth, int maxHeight, String appearanceKey) {
+        if (failed || maxWidth <= 0 || maxHeight <= 0 || appearanceKey == null
+                || FieldHudRingCache.replayShader() == null || Minecraft.useShaderTransparency()) {
+            return false;
+        }
+        Matrix4f pose = graphics.pose().last().pose();
+        if (pose.m01() != 0 || pose.m02() != 0 || pose.m10() != 0 || pose.m12() != 0
+                || pose.m00() <= 0 || pose.m11() <= 0) {
+            return false;
+        }
+        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        int width = bucket(maxWidth * pose.m00() * guiScale * SUPERSAMPLE, 768);
+        int height = bucket(maxHeight * pose.m11() * guiScale * SUPERSAMPLE, 512);
+        if (width <= 0 || height <= 0) {
+            return false;
+        }
+
+        Object lookupKey = new GunKey(appearanceKey, maxWidth, maxHeight, width, height);
+        float[] shaderColor = RenderSystem.getShaderColor();
+        float cr = shaderColor[0], cg = shaderColor[1], cb = shaderColor[2], ca = shaderColor[3];
+        boolean tinted = cr != 1.0F || cg != 1.0F || cb != 1.0F || ca != 1.0F;
+        boolean flushed = false;
+
+        Entry entry = ENTRIES.get(lookupKey);
+        if (entry == null) {
+            if (capturesRemaining == 0) return false;
+            capturesRemaining--;
+            // Measure bounds outside the offscreen FBO state so capture only renders the ready model.
+            GlassItemIcons.ensureGunBounds(stack, appearanceKey);
+            if (tinted) RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            graphics.flush();
+            if (tinted) RenderSystem.setShaderColor(cr, cg, cb, ca);
+            flushed = true;
+            evictFor((long) width * height * 10);
+            entry = captureIntoTarget(width, height, maxWidth, maxHeight, true, offscreen ->
+                    GlassItemIcons.renderGunDirect(offscreen, stack, maxWidth * 0.5F, maxHeight * 0.5F,
+                            maxWidth, maxHeight, appearanceKey));
+            if (entry == null) return false;
+            ENTRIES.put(lookupKey, entry);
+            retainedBytes += entry.bytes();
+        }
+        if (tinted && !flushed) {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            graphics.flush();
+            RenderSystem.setShaderColor(cr, cg, cb, ca);
+        }
+        float halfW = maxWidth * 0.5F;
+        float halfH = maxHeight * 0.5F;
+        blitEntry(graphics, pose, entry, centerX - halfW, centerY - halfH, centerX + halfW, centerY + halfH);
+        if (tinted) {
+            graphics.flush();
+        }
+        return true;
+    }
+
     private static void blitEntry(GuiGraphics graphics, Matrix4f pose, Entry entry,
                                   float left, float top, float right, float bottom) {
         var out = graphics.bufferSource().getBuffer(entry.type);
@@ -294,6 +351,8 @@ public final class InventoryItemIconCache {
     private record ItemKey(Item item, CompoundTag tag, int width, int height) { }
 
     private record CustomKey(String key, int width, int height) { }
+
+    private record GunKey(String key, int maxWidth, int maxHeight, int width, int height) { }
 
     private static final class Entry extends RenderStateShard {
         final TextureTarget target;

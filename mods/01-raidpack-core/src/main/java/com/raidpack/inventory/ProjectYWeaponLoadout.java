@@ -288,6 +288,38 @@ public final class ProjectYWeaponLoadout implements Container {
         return true;
     }
 
+    /**
+     * Stows the currently held weapon back into its dedicated loadout card so
+     * a later {@link #drawToMainHand} plays a genuine empty-to-drawn transition.
+     * Returns the stowed weapon slot index (0 or 1), or {@code -1} when no
+     * loadout weapon was actively held.
+     */
+    public int stowActiveWeapon(Player player) {
+        if (!isWeaponSlot(activeSlot)) {
+            return -1;
+        }
+        Inventory inventory = player.getInventory();
+        ItemStack active = activeStackInInventory(inventory);
+        int activeCell = active.isEmpty() ? -1 : findActiveCell(inventory);
+        if (active.isEmpty() || activeCell < 0 || !isTaCZWeapon(active) || !getItem(activeSlot).isEmpty()) {
+            return -1;
+        }
+        int previousSlot = activeSlot;
+        ProjectYBackpackInventory.of(inventory.player).setItem(activeCell, ItemStack.EMPTY);
+        clearActiveMarker(active);
+        setItem(previousSlot, active);
+        activeSlot = -1;
+        activeInventorySlot = -1;
+        activeToken = "";
+        setChanged();
+        if (!player.level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            serverPlayer.connection.send(
+                    new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(
+                            serverPlayer.getInventory().selected));
+        }
+        return previousSlot;
+    }
+
     /** Puts a just-stowed active stack back into its inventory cell. */
     private void returnActiveToHand(Inventory inventory, int previousActiveSlot,
                                     ItemStack previousActive, int previousActiveCell) {

@@ -19,6 +19,7 @@ public final class RaidEventSounds {
     public static final RegistryObject<SoundEvent> RIFT_START = register("rift_start", 40);
     public static final RegistryObject<SoundEvent> RIFT_WAVE = register("rift_wave", 24);
     public static final RegistryObject<SoundEvent> RIFT_FINISH = register("rift_finish", 40);
+    public static final RegistryObject<SoundEvent> SCANNER_LOCK = register("scanner_lock", 16);
     public static final RegistryObject<SoundEvent> SCANNER_PULSE = register("scanner_pulse", 16);
     public static final RegistryObject<SoundEvent> SCANNER_COMPLETE = register("scanner_complete", 20);
     public static final RegistryObject<SoundEvent> SCANNER_BEACON = register("scanner_beacon", 22);

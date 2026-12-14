@@ -15,7 +15,7 @@ import java.util.Optional;
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
     // The full Project Y backpack uses sparse server-to-client updates.
-    private static final String PROTOCOL_VERSION = "79";
+    private static final String PROTOCOL_VERSION = "80";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -240,11 +240,6 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, ShowSaleCompletedPacket.class,
                 ShowSaleCompletedPacket::encode, ShowSaleCompletedPacket::decode,
                 ShowSaleCompletedPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(nextPacketId++, com.raidpack.compat.tacz.ToggleWeaponFlashlightPacket.class,
-                com.raidpack.compat.tacz.ToggleWeaponFlashlightPacket::encode,
-                com.raidpack.compat.tacz.ToggleWeaponFlashlightPacket::decode,
-                com.raidpack.compat.tacz.ToggleWeaponFlashlightPacket::handle,
-                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(nextPacketId++, com.raidpack.detector.DetectorFlashPacket.class,
                 com.raidpack.detector.DetectorFlashPacket::encode,
                 com.raidpack.detector.DetectorFlashPacket::decode,
@@ -297,6 +292,14 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, ShowAchievementUnlockedPacket.class,
                 ShowAchievementUnlockedPacket::encode, ShowAchievementUnlockedPacket::decode,
                 ShowAchievementUnlockedPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, AnomalyReactionPacket.class,
+                AnomalyReactionPacket::encode, AnomalyReactionPacket::decode,
+                AnomalyReactionPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.raidpack.hideout.StartHideoutIntroPacket.class,
+                com.raidpack.hideout.StartHideoutIntroPacket::encode,
+                com.raidpack.hideout.StartHideoutIntroPacket::decode,
+                com.raidpack.hideout.StartHideoutIntroPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object packet) {

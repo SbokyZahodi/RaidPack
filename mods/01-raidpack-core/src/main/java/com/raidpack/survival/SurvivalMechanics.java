@@ -49,7 +49,8 @@ public final class SurvivalMechanics {
         FoodData food = player.getFoodData();
         float current = food.getExhaustionLevel();
         Float previous = LAST_EXHAUSTION.put(player, current);
-        double scale = factor() * ArtefactEquipment.hungerDrainMultiplier(player);
+        double scale = factor() * ArtefactEquipment.hungerDrainMultiplier(player)
+                * com.raidpack.armor.ArmorProgression.exhaustionMultiplier(player);
         if (Math.abs(scale - 1.0D) < 1.0E-4D || previous == null || current <= previous) {
             return;
         }

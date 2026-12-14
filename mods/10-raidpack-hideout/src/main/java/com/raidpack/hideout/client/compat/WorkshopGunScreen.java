@@ -3,6 +3,7 @@ package com.raidpack.hideout.client.compat;
 import com.raidpack.client.FieldInventoryTheme;
 import com.raidpack.client.GlassHoverCard;
 import com.raidpack.client.GlassItemIcons;
+import com.raidpack.client.ProjectYUiSounds;
 import com.raidpack.client.SmoothGuiTextures;
 import com.raidpack.compat.tacz.GunHoverStats;
 import com.raidpack.hideout.HideoutActionPacket;
@@ -61,10 +62,13 @@ public final class WorkshopGunScreen extends Screen {
     private boolean pickerOpen, statsOpen;
     private int page, weaponPage, propertyPage;
     private AttachmentType shown = AttachmentType.NONE;
+    private record PendingSound(boolean install, AttachmentType type, String attachmentId, ItemStack stack) { }
+
     private HSVSliderGroup laserSliders;
     private AbstractWidget draggedSlider;
     private AttachmentType colorType;
     private boolean laserEditing;
+    private PendingSound pendingSound;
 
     public WorkshopGunScreen(HideoutSnapshotPacket state) {
         super(Component.translatable("g2.workshop.title"));
@@ -89,8 +93,29 @@ public final class WorkshopGunScreen extends Screen {
             feedback = WorkshopCanvas.trMessage(packet.message());
             stopEditingLaser();
         }
-        if (!packet.message().isBlank()) { feedback = WorkshopCanvas.trMessage(packet.message()); waiting = false; }
+        if (!packet.message().isBlank()) {
+            feedback = WorkshopCanvas.trMessage(packet.message());
+            waiting = false;
+            if (pendingSound != null) {
+                pendingSound = null;
+                ProjectYUiSounds.itemDeny();
+            }
+        } else if (changed && pendingSound != null) {
+            PendingSound pending = pendingSound;
+            pendingSound = null;
+            if (!differentGun && matchesPendingChange(packet, pending)) {
+                WorkshopAttachmentSounds.play(pending.stack(), pending.type(), pending.install());
+            }
+        }
         if (changed && minecraft != null) init();
+    }
+
+    private static boolean matchesPendingChange(HideoutSnapshotPacket packet, PendingSound pending) {
+        ItemStack nextGun = ItemStack.of(packet.details().getCompound("Weapon"));
+        IGun api = IGun.getIGunOrNull(nextGun);
+        if (api == null) return false;
+        if (pending.install()) return pending.attachmentId().equals(String.valueOf(api.getAttachmentId(nextGun, pending.type())));
+        return api.getAttachment(nextGun, pending.type()).isEmpty();
     }
 
     @Override protected void init() {
@@ -296,7 +321,9 @@ public final class WorkshopGunScreen extends Screen {
         ItemStack installed = api.getAttachment(gunStack, shown);
         int actionX = 47;
         if (!installed.isEmpty() && api.getBuiltinAttachment(gunStack, shown).isEmpty() && !api.hasAttachmentLock(gunStack)) {
-            c.button(new Rect(actionX, 572, 72, 27), WorkshopCanvas.tr("g2.weapon.detach"), !waiting, () -> request("detach", shown.name()));
+            ItemStack toDetach = installed.copy();
+            c.button(new Rect(actionX, 572, 72, 27), WorkshopCanvas.tr("g2.weapon.detach"), !waiting, false,
+                    () -> requestDetach(shown, toDetach));
             actionX += 80;
         }
         if (colorType != null) c.button(new Rect(actionX, 572, 72, 27), WorkshopCanvas.tr("g2.weapon.color"), !waiting, this::editLaser);
@@ -331,9 +358,9 @@ public final class WorkshopGunScreen extends Screen {
         String description = offer == null ? "" : net.minecraft.util.StringUtil.stripColor(offer.stack().getHoverName().getString());
         if (laserEditing) description = WorkshopCanvas.tr("g2.weapon.laser_color");
         boolean ready = laserEditing || payment != null && payment <= state.roubles();
-        c.footer(true, description, TaczWorkshop.value(preview), payment, !waiting && ready, () -> {
+        c.footer(true, description, TaczWorkshop.value(preview), payment, !waiting && ready, laserEditing, () -> {
             if (laserEditing) request("laser", colorType.name() + ":" + Integer.toUnsignedString(laserColor(api)));
-            else request("attachment", selection);
+            else requestInstall(offer);
         }, this::onClose, feedback);
     }
 
@@ -441,6 +468,16 @@ public final class WorkshopGunScreen extends Screen {
     private int due(HideoutSnapshotPacket.Offer offer) {
         return TaczWorkshop.ownedSlot(minecraft.player, offer.id()) >= 0 ? 0 : offer.price();
     }
+    private void requestInstall(HideoutSnapshotPacket.Offer offer) {
+        if (waiting || offer == null) return;
+        pendingSound = new PendingSound(true, shown, offer.id(), offer.stack().copy());
+        request("attachment", offer.id());
+    }
+    private void requestDetach(AttachmentType type, ItemStack installed) {
+        if (waiting || type == null || type == AttachmentType.NONE || installed == null || installed.isEmpty()) return;
+        pendingSound = new PendingSound(false, type, "", installed.copy());
+        request("detach", type.name());
+    }
     private void request(String action, String id) {
         if (waiting) return;
         waiting = true; feedback = "";
@@ -495,6 +532,7 @@ public final class WorkshopGunScreen extends Screen {
     @Override public void onClose() { minecraft.setScreen(null); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void removed() {
+        pendingSound = null;
         if (!transition) {
             HideoutClient.closed(state.session());
             if (minecraft != null && minecraft.getConnection() != null)

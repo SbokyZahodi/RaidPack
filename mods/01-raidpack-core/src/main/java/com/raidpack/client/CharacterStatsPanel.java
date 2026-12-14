@@ -543,9 +543,13 @@ final class CharacterStatsPanel {
     }
 
     private static String formatInfluenceValue(Stat stat, int quarters) {
-        return stat == Stat.REGEN
-                ? tr("g1.artefact.per_second", ArtefactPresentation.regenPercent(quarters))
-                : ArtefactPresentation.signed(quarters);
+        if (stat == Stat.REGEN) {
+            return tr("g1.artefact.per_second", ArtefactPresentation.regenPercent(quarters));
+        }
+        if (stat == Stat.INFECTION_CLEARANCE) {
+            return tr("g1.artefact.per_second", ArtefactPresentation.signedUnits(quarters));
+        }
+        return ArtefactPresentation.signed(quarters);
     }
 
     private static String romanTier(int level) {

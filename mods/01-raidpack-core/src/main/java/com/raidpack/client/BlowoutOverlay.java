@@ -50,15 +50,22 @@ public final class BlowoutOverlay {
     public static Shudder shudder(double partialTick) {
         Minecraft mc = Minecraft.getInstance();
         float amount = (float) Mth.lerp(partialTick, previous, trauma);
-        float shudder = amount * amount + pulse(partialTick) * 0.12F;
-        if (mc.level == null || shudder <= 0.001F) {
+        float p = pulse(partialTick);
+        // Keep sustained rumble weighty and readable even inside shelters (avoid squaring small values away).
+        float rumble = amount > 0.0F ? (float) Math.pow(amount, 1.35D) : 0.0F;
+        float jolt = p * (0.55F + 0.45F * p);
+        if (mc.level == null || rumble + jolt <= 0.001F) {
             return Shudder.NONE;
         }
         double time = mc.level.getGameTime() + partialTick;
-        return new Shudder(
-                shudder * 6.0F * (float) Math.sin(time * 1.13D),
-                shudder * 5.0F * (float) Math.cos(time * 0.87D),
-                shudder * 7.0F * (float) Math.sin(time * 1.37D + 0.7D));
+        // Low-frequency seismic sway + crisp mid-frequency impact jolt (feels heavy, never buzzy).
+        float pitch = rumble * 6.8F * (float) Math.sin(time * 0.54D)
+                + jolt * 2.9F * (float) Math.sin(time * 1.48D + 0.3D);
+        float yaw = rumble * 4.6F * (float) Math.cos(time * 0.43D)
+                + jolt * 2.1F * (float) Math.cos(time * 1.22D);
+        float roll = rumble * 8.2F * (float) Math.sin(time * 0.65D + 0.7D)
+                + jolt * 3.4F * (float) Math.sin(time * 1.74D + 1.1D);
+        return new Shudder(pitch, yaw, roll);
     }
 
     private BlowoutOverlay() {
@@ -77,7 +84,7 @@ public final class BlowoutOverlay {
             return;
         }
         previousPulse = pulse;
-        pulse *= snapshot.active() ? 0.84F : 0.60F;
+        pulse *= snapshot.active() ? 0.87F : 0.60F;
         if (!snapshot.active()) {
             previous = trauma;
             trauma = Math.max(0.0F, trauma - 0.05F);

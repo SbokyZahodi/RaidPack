@@ -31,9 +31,13 @@ public final class TaczAttachmentPoolTest {
         List<ResourceLocation> raw = new ArrayList<>();
         raw.add(new ResourceLocation("tacz:sight_t1"));
         raw.add(new ResourceLocation("tacz:scope_acog_ta31"));
-        raw.add(new ResourceLocation("raidpack:weapon_flashlight"));
+        raw.add(new ResourceLocation("tacz:laser_peq15"));
+        raw.add(new ResourceLocation("tacz:grip_cqr"));
         raw.add(new ResourceLocation("tacz:extended_mag_3"));
         raw.add(new ResourceLocation("tacz:shotgun_extended_mag_2"));
+        raw.add(new ResourceLocation("tacz:scope_aug_default"));
+        raw.add(new ResourceLocation("tacz:sight_p90"));
+        raw.add(new ResourceLocation("tacz:laser_peq6"));
         for (String conversion : List.of("fmj", "hp", "i", "he", "slug")) {
             raw.add(new ResourceLocation("tacz:ammo_mod_" + conversion));
         }
@@ -44,8 +48,9 @@ public final class TaczAttachmentPoolTest {
             preparedIds.add(id.toString());
         }
         check(preparedIds.equals(Set.of("tacz:sight_t1", "tacz:scope_acog_ta31",
-                "raidpack:weapon_flashlight", "tacz:extended_mag_3", "tacz:shotgun_extended_mag_2")),
-                "pool excludes all five ammo conversions and null ids");
+                "tacz:laser_peq15", "tacz:grip_cqr",
+                "tacz:extended_mag_3", "tacz:shotgun_extended_mag_2")),
+                "pool excludes ammo conversions, unusable/built-in parts and null ids");
         for (int i = 1; i < prepared.size(); i++) {
             check(prepared.get(i - 1).compareTo(prepared.get(i)) <= 0, "pool is sorted");
         }

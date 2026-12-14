@@ -68,6 +68,10 @@ public final class AnomalyCommands {
                                 .then(Commands.argument("type", StringArgumentType.word())
                                         .suggests(TYPE_SUGGESTIONS)
                                         .executes(AnomalyCommands::spawn)))
+                        .then(Commands.literal("react")
+                                .then(Commands.argument("type", StringArgumentType.word())
+                                        .suggests(TYPE_SUGGESTIONS)
+                                        .executes(AnomalyCommands::react)))
                         .then(Commands.literal("remove").executes(AnomalyCommands::remove))));
     }
 
@@ -127,6 +131,32 @@ public final class AnomalyCommands {
             player.drop(wand, false);
         }
         context.getSource().sendSuccess(() -> Component.translatable("g6.anomaly.wand_given")
+                .withStyle(ChatFormatting.GREEN), false);
+        return 1;
+    }
+
+    private static int react(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        String typeId = StringArgumentType.getString(context, "type").toLowerCase(Locale.ROOT);
+        AnomalyType type = AnomalyType.fromId(typeId);
+        if (type == null || AnomalyReactionMotion.Kind.fromAnomalyType(type) == null) {
+            context.getSource().sendFailure(Component.literal(
+                    "Доступные реакции: electra, lighter (zharka), kissel, carousel, trampoline"));
+            return 0;
+        }
+        byte phase = type == AnomalyType.CAROUSEL
+                ? AnomalyReactionMotion.PHASE_CAPTURE
+                : AnomalyReactionMotion.PHASE_HIT;
+        if (type == AnomalyType.CAROUSEL) {
+            var spinSound = AnomalySounds.get("anomaly_carousel_spin");
+            if (spinSound != null) {
+                player.serverLevel().playSound(null, player.getX(), player.getY() + 0.8D, player.getZ(),
+                        spinSound, net.minecraft.sounds.SoundSource.AMBIENT, 1.15F, 1.0F);
+            }
+        }
+        AnomalyManager.broadcastReaction(player.serverLevel(), player, type, phase);
+        context.getSource().sendSuccess(() -> Component.literal("Запущена анимация реакции: " + type.id())
                 .withStyle(ChatFormatting.GREEN), false);
         return 1;
     }

@@ -84,61 +84,63 @@ public final class TaczWorkshop {
             case GRIP -> 8_000;
             case MUZZLE -> 12_000;
             case STOCK -> 9_000;
-            case LASER -> 6_000;
+            case LASER -> 8_000;
             default -> 0;
         };
         if (type == AttachmentType.EXTENDED_MAG || type == AttachmentType.NONE
                 || !id.getNamespace().equals("tacz")) return base;
 
-        // Price the bundled parts by their actual bonuses and drawbacks. For optics, include zoom modes.
+        // Price every active bundled part by its actual bonuses and drawbacks. For optics, include zoom modes.
         return switch (id.getPath()) {
             case "sight_okp7", "sight_uh1" -> 16_000;
             case "sight_552", "sight_t2" -> 18_000;
-            case "sight_coyote", "sight_srs_02", "sight_acro_pistol", "sight_deltapoint_pistol",
+            case "sight_exp3", "sight_t1", "sight_srs_02" -> 20_000;
+            case "sight_coyote", "sight_acro_pistol", "sight_deltapoint_pistol",
                     "sight_deltapoint_rifle", "sight_fastfire_pistol", "sight_fastfire_rifle",
                     "sight_pk06_pistol", "sight_pk06_rifle" -> 22_000;
             case "sight_acro_rifle", "sight_sro_dot" -> 24_000;
-            case "sight_rmr_dot", "scope_aug_default" -> 26_000;
+            case "sight_rmr_dot" -> 26_000;
             case "scope_acog_ta31", "scope_qmk152", "scope_retro_2x" -> 30_000;
             case "scope_98k" -> 32_000;
             case "scope_contender" -> 36_000;
             case "scope_1873_6x", "scope_elcan_4x" -> 40_000;
-            case "scope_scout", "scope_lpvo_1_6" -> 44_000;
+            case "scope_lpvo_1_6" -> 44_000;
             case "scope_hamr", "scope_standard_8x" -> 48_000;
             case "scope_vudu" -> 52_000;
             case "scope_mk5hd" -> 58_000;
 
-            case "grip_magpul_afg_2", "grip_rk0", "grip_osovets_black" -> 10_000;
-            case "grip_cqr", "grip_se_5", "grip_rk6", "grip_td" -> 13_000;
-            case "grip_vertical_talon" -> 16_000;
-            case "grip_rk1_b25u" -> 18_000;
+            case "grip_cobra", "grip_magpul_afg_2" -> 10_000;
+            case "grip_rk0", "grip_osovets_black" -> 12_000;
+            case "grip_cqr", "grip_se_5", "grip_rk6", "grip_td" -> 14_000;
+            case "grip_vertical_talon", "grip_rk1_b25u" -> 16_000;
             case "grip_vertical_military" -> 20_000;
-            case "grip_vertical_ranger" -> 26_000;
+            case "grip_vertical_ranger" -> 24_000;
 
             case "bayonet_m9", "bayonet_6h3" -> 10_000;
             case "muzzle_brake_cthulhu", "muzzle_brake_pioneer" -> 14_000;
             case "muzzle_brake_trex", "muzzle_brake_mastiff_sg" -> 16_000;
             case "muzzle_brake_cyclone_d2" -> 18_000;
-            case "muzzle_choke_sg", "muzzle_compensator_trident" -> 22_000;
-            case "muzzle_silencer_mirage" -> 24_000;
-            case "deagle_golden_long_barrel", "muzzle_silencer_ursus" -> 28_000;
-            case "muzzle_silencer_phantom_s1", "muzzle_silencer_sg" -> 30_000;
-            case "muzzle_silencer_knight_qd", "muzzle_silencer_vulture" -> 32_000;
-            case "muzzle_brake_timeless50", "muzzle_silencer_ptilopsis" -> 36_000;
+            case "muzzle_choke_sg", "muzzle_compensator_trident" -> 20_000;
+            case "muzzle_silencer_phantom_s1" -> 24_000;
+            case "muzzle_silencer_ptilopsis", "muzzle_silencer_sg" -> 28_000;
+            case "deagle_golden_long_barrel", "muzzle_silencer_ursus" -> 30_000;
+            case "muzzle_silencer_mirage", "muzzle_silencer_knight_qd" -> 32_000;
+            case "muzzle_brake_timeless50", "muzzle_silencer_vulture" -> 36_000;
             case "muzzle_silencer_wraith" -> 40_000;
 
-            case "stock_moe", "stock_ripstock" -> 12_000;
-            case "oem_stock_light", "stock_carbon_bone_c5" -> 14_000;
-            case "stock_hk_slim_line", "stock_sba3" -> 16_000;
-            case "stock_ak12", "stock_tactical_ar", "oem_stock_tactical" -> 18_000;
-            case "stock_tactical_spas_12", "oem_stock_heavy" -> 22_000;
+            case "stock_ripstock" -> 10_000;
+            case "stock_moe", "stock_m4ss" -> 12_000;
+            case "oem_stock_light", "stock_carbon_bone_c5", "stock_sba3" -> 14_000;
+            case "stock_hk_slim_line" -> 16_000;
+            case "stock_ak12", "oem_stock_tactical" -> 18_000;
+            case "stock_tactical_ar", "stock_tactical_spas_12" -> 20_000;
+            case "oem_stock_heavy" -> 22_000;
             case "stock_heavy_spas_12", "stock_militech_b5" -> 26_000;
 
             case "laser_nightstick" -> 8_000;
-            case "laser_peq15" -> 12_000;
             case "laser_compact" -> 16_000;
-            case "laser_lopro" -> 18_000;
-            case "laser_peq6" -> 24_000;
+            case "laser_peq15" -> 18_000;
+            case "laser_lopro" -> 22_000;
             default -> base;
         };
     }

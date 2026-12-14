@@ -41,7 +41,6 @@
 
 - [Prism Launcher](workflow/prism-launcher.md) — окружение и запуск;
 - [BlueMap](../tools/bluemap/README.md) — локальный просмотр мира в 3D;
-- [Оружейный фонарь TaCZ](workflow/weapon-flashlight.md) — обвес, управление и проверки;
 - [Создание персонажа](workflow/character-creation.md) — защищённый шаблон мира;
 - [Убежище](workflow/hideout.md) — пять станций, резервирование, мутагены, модификации брони, блюда, музыкальное радио и заказ снаряжения;
 - [Обновление карты](workflow/map-update.md) — приёмка построек и обновление базы для новых персонажей;

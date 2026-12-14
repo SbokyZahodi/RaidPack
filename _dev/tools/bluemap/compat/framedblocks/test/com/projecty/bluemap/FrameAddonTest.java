@@ -27,7 +27,7 @@ public final class FrameAddonTest {
         BlockPropertiesConfig baseline = new BlockPropertiesConfig();
         BlockPropertiesConfig configured = new BlockPropertiesConfig();
         configured.load(Path.of(args[0]));
-        for (String direction : new String[]{"south", "east", "up"}) {
+        for (String direction : new String[]{"down", "up", "north", "south", "west", "east"}) {
             var properties = configured.getBlockProperties(BlockState.fromString(
                     "framedblocks:framed_collapsible_block[face=" + direction + ",solid=true,waterlogged=false]"));
             assert !properties.isCulling() : "Thin fence must retain adjacent ground faces";
@@ -39,7 +39,7 @@ public final class FrameAddonTest {
             assert !properties.isCulling() : "Quarter-width post must retain the adjacent wall face";
             assert !properties.isOccluding() : "Quarter-width post must not shade the entire neighboring cell";
         }
-        for (String unaffected : new String[]{"framedblocks:framed_collapsible_block[face=down]", "minecraft:grass_block"}) {
+        for (String unaffected : new String[]{"minecraft:grass_block"}) {
             BlockState block = BlockState.fromString(unaffected);
             assert configured.getBlockProperties(block).toString().equals(baseline.getBlockProperties(block).toString())
                     : "Unrelated block culling changed";

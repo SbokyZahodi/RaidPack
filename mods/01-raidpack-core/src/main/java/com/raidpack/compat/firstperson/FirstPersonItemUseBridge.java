@@ -12,6 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -24,12 +25,28 @@ import java.util.function.Predicate;
  */
 public final class FirstPersonItemUseBridge {
     private static final List<Predicate<LivingEntity>> SCENES = new ArrayList<>();
+    private static final List<BooleanSupplier> BODY_SUPPRESSORS = new ArrayList<>();
 
     private FirstPersonItemUseBridge() { }
 
     /** Registers a scene that renders its own first-person arm; call once from client setup. */
     public static void registerScene(Predicate<LivingEntity> scene) {
         SCENES.add(Objects.requireNonNull(scene, "scene"));
+    }
+
+    /** Registers a first-person camera cutscene that temporarily shifts the camera away from the body. */
+    public static void registerBodySuppressor(BooleanSupplier suppressor) {
+        BODY_SUPPRESSORS.add(Objects.requireNonNull(suppressor, "suppressor"));
+    }
+
+    /** True when any registered first-person camera scene wants FPM's local body hidden. */
+    public static boolean isBodySuppressed() {
+        for (BooleanSupplier suppressor : BODY_SUPPRESSORS) {
+            if (suppressor.getAsBoolean()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** True when a registered content scene claims the hands for the local player. */
@@ -63,6 +80,7 @@ public final class FirstPersonItemUseBridge {
                 || com.raidpack.client.PdaDeviceScene.ownsHands(player)
                 || com.raidpack.ai.corpse.client.SkinningClient.ownsHands(player)
                 || DetectorFirstPersonAnimator.ownsHands(player)
+                || com.raidpack.ai.client.ScannerFirstPersonAnimator.ownsHands(player)
                 || SledgehammerFirstPersonAnimator.ownsHands(player)
                 || MedicalFirstPersonAnimator.isReturningHands(player)
                 || FoodFirstPersonAnimator.isReturningHands(player);

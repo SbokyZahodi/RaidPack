@@ -37,7 +37,7 @@ public enum AnomalyType {
     CAROUSEL("carousel", "g6.anomaly.type.carousel", 6.0F,
             "anomaly_carousel", "anomaly_carousel_hit", 110, RenderKind.SPIN,
             0, 60, 0.18D, 0.12D, false,
-            InfectionType.RADIATION, 3),
+            InfectionType.RADIATION, 5),
     TRAMPOLINE("trampoline", "g6.anomaly.type.trampoline", 10.0F,
             "anomaly_trampoline", "anomaly_trampoline_hit", 120, RenderKind.POOL_PULSE,
             0, 40, 0.0D, 1.45D, false,
@@ -53,7 +53,7 @@ public enum AnomalyType {
     BLACKHOLE("blackhole", "g6.anomaly.type.blackhole", 16.0F,
             "anomaly_blackhole", "anomaly_blackhole_active", 90, RenderKind.BUBBLE,
             0, 100, 0.0D, 0.0D, false,
-            InfectionType.RADIATION, 3);
+            InfectionType.RADIATION, 5);
 
     /** How the client draws the anomaly field. */
     public enum RenderKind {

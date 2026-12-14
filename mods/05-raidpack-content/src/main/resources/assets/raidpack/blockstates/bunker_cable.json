@@ -1,0 +1,58 @@
+{
+  "variants": {
+    "axis=x,mount=wall_north": {
+      "model": "raidpack:block/bunker_cable_wall",
+      "y": 270
+    },
+    "axis=y,mount=wall_north": {
+      "model": "raidpack:block/bunker_cable_vertical",
+      "y": 270
+    },
+    "axis=z,mount=wall_north": {
+      "model": "raidpack:block/bunker_cable_ceiling"
+    },
+    "axis=x,mount=wall_south": {
+      "model": "raidpack:block/bunker_cable_wall",
+      "y": 90
+    },
+    "axis=y,mount=wall_south": {
+      "model": "raidpack:block/bunker_cable_vertical",
+      "y": 90
+    },
+    "axis=z,mount=wall_south": {
+      "model": "raidpack:block/bunker_cable_ceiling"
+    },
+    "axis=x,mount=wall_west": {
+      "model": "raidpack:block/bunker_cable_ceiling",
+      "y": 90
+    },
+    "axis=y,mount=wall_west": {
+      "model": "raidpack:block/bunker_cable_vertical",
+      "y": 180
+    },
+    "axis=z,mount=wall_west": {
+      "model": "raidpack:block/bunker_cable_wall",
+      "y": 180
+    },
+    "axis=x,mount=wall_east": {
+      "model": "raidpack:block/bunker_cable_ceiling",
+      "y": 90
+    },
+    "axis=y,mount=wall_east": {
+      "model": "raidpack:block/bunker_cable_vertical"
+    },
+    "axis=z,mount=wall_east": {
+      "model": "raidpack:block/bunker_cable_wall"
+    },
+    "axis=x,mount=ceiling": {
+      "model": "raidpack:block/bunker_cable_ceiling",
+      "y": 90
+    },
+    "axis=y,mount=ceiling": {
+      "model": "raidpack:block/bunker_cable_vertical"
+    },
+    "axis=z,mount=ceiling": {
+      "model": "raidpack:block/bunker_cable_ceiling"
+    }
+  }
+}

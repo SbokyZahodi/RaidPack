@@ -136,11 +136,11 @@ public final class InfectionLevelsTest {
         channel = channel.advance(InfectionType.RADIATION, 1, 1.0F, 4, 4);
         check(channel.level() == 504, "weak exposure must accumulate without concurrent clearance");
         channel = channel.advance(InfectionType.RADIATION, 0, 1.0F, 4, 8);
-        check(channel.level() == 503, "radiation must recover on the first scan after leaving");
+        check(channel.level() == 502, "radiation must recover on the first scan after leaving");
         channel = channel.advance(InfectionType.RADIATION, 1, 1.0F, 4, 12);
-        check(channel.level() == 507, "re-entry must resume accumulation without clearance");
+        check(channel.level() == 506, "re-entry must resume accumulation without clearance");
         channel = channel.advance(InfectionType.RADIATION, 0, 1.0F, 4, 16);
-        check(channel.level() == 506, "leaving again must not introduce a recovery cooldown");
+        check(channel.level() == 504, "leaving again must not introduce a recovery cooldown");
 
         InfectionChannel heated = new InfectionChannel(500, 0)
                 .advance(InfectionType.THERMAL, 5, 1.0F, 4, 4);
@@ -159,8 +159,7 @@ public final class InfectionLevelsTest {
                     .advance(type, 5, 0.5F, 4, 4);
             check(exposed.level() == 510, "exposure must block clearance in " + type);
             int firstScanLoss = switch (type) {
-                case BIO, PSI -> 2;
-                case RADIATION -> 1;
+                case BIO, PSI, RADIATION -> 2;
                 case THERMAL -> 20;
             };
             check(exposed.advance(type, 0, 1.0F, 4, 8).level() == 510 - firstScanLoss,
@@ -173,8 +172,7 @@ public final class InfectionLevelsTest {
             }
             check(split.equals(whole), "recovery depends on scan size for " + type);
             int expectedLoss = switch (type) {
-                case BIO, PSI -> 10;
-                case RADIATION -> 5;
+                case BIO, PSI, RADIATION -> 10;
                 case THERMAL -> 100;
             };
             check(InfectionLevels.clearanceFor(type, 20, 100) == expectedLoss,
@@ -183,6 +181,72 @@ public final class InfectionLevelsTest {
                             .advance(type, 0, 1.0F, Integer.MAX_VALUE, 0).level() == 0,
                     "long recovery must floor at zero without overflow for " + type);
         }
+        // Outside hazards: bonus units/sec adds onto base recovery (bio/psi/rad 10/s, thermal 100/s).
+        InfectionChannel sciBio = new InfectionChannel(500, 0)
+                .advanceWithClearance(InfectionType.BIO, 0, 1.0F, 40, 20, 100);
+        check(sciBio.level() == 480, "scientific +10/s clearance removes 20 bio/s instead of 10");
+        InfectionChannel sciRad = new InfectionChannel(500, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 0, 1.0F, 40, 20, 100);
+        check(sciRad.level() == 480, "scientific +10/s clearance removes 20 rad/s instead of 10");
+        InfectionChannel stackedClear = new InfectionChannel(500, 0)
+                .advanceWithClearance(InfectionType.BIO, 0, 1.0F, 140, 20, 100);
+        check(stackedClear.level() == 455, "scientific +10/s stacks with +25/s artefact clearance to 45 bio/s");
+
+        // Negative artefact clearance slows natural recovery without ever adding contamination.
+        InfectionChannel negRad = new InfectionChannel(500, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 0, 1.0F, -12, 20, 100);
+        check(negRad.level() == 493, "-3/s clearance reduces radiation recovery from 10/s to 7/s");
+        InfectionChannel extremeNeg = new InfectionChannel(500, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 0, 1.0F, -40, 40, 100);
+        check(extremeNeg.level() == 499, "clamped -10/s clearance floors passive recovery at 0.5/s");
+        InfectionChannel negAtZero = new InfectionChannel(0, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 0, 1.0F, -40, 20, 100);
+        check(negAtZero.level() == 0, "negative clearance must never add contamination");
+
+        // Inside hazards: positive clearance actively counters exposure in ticks; negative does not amplify exposure.
+        InfectionChannel partialOffset = new InfectionChannel(0, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 5, 0.15F, 40, 20, 100);
+        check(partialOffset.level() == 5, "15/s intake minus +10/s clearance nets +5/s");
+        InfectionChannel exactOffset = new InfectionChannel(100, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 5, 0.10F, 40, 20, 100);
+        check(exactOffset.level() == 100, "10/s intake minus +10/s clearance holds level steady");
+        InfectionChannel netClearInHazard = new InfectionChannel(100, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 5, 0.10F, 88, 20, 100);
+        check(netClearInHazard.level() == 88, "10/s intake minus +22/s clearance clears 12/s inside hazard");
+        InfectionChannel negInHazard = new InfectionChannel(100, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 5, 0.10F, -12, 20, 100);
+        check(negInHazard.level() == 110, "negative clearance must not amplify incoming hazard exposure");
+
+        // Tick-exact scan-size independence for fractional clearance both inside and outside hazards.
+        InfectionChannel splitInGain = new InfectionChannel(0, 0);
+        for (int t = 1; t <= 20; t++) {
+            splitInGain = splitInGain.advanceWithClearance(InfectionType.RADIATION, 5, 0.15F, 5, 1, t);
+        }
+        InfectionChannel batchInGain = new InfectionChannel(0, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 5, 0.15F, 5, 20, 20);
+        check(splitInGain.equals(batchInGain) && batchInGain.level() == 13,
+                "fractional clearance during net intake must be scan-size independent");
+
+        InfectionChannel splitInLoss = new InfectionChannel(100, 0);
+        for (int t = 1; t <= 20; t++) {
+            splitInLoss = splitInLoss.advanceWithClearance(InfectionType.RADIATION, 5, 0.10F, 49, 1, t);
+        }
+        InfectionChannel batchInLoss = new InfectionChannel(100, 0)
+                .advanceWithClearance(InfectionType.RADIATION, 5, 0.10F, 49, 20, 20);
+        check(splitInLoss.equals(batchInLoss) && batchInLoss.level() == 98,
+                "fractional clearance during net loss inside hazard must be scan-size independent");
+
+        // Continuous per-tick external source with active equipment clearance (zero flicker when cancelled).
+        InfectionChannel extCancelled = new InfectionChannel(0, 0);
+        for (int t = 0; t < 20; t++) {
+            extCancelled = extCancelled.exposeWithClearance(10, 1.0F / 20.0F, 40, 1);
+            check(extCancelled.level() == 0, "equal active clearance must cancel continuous external dose every tick");
+        }
+        InfectionChannel extPartial = new InfectionChannel(0, 0);
+        for (int t = 0; t < 20; t++) {
+            extPartial = extPartial.exposeWithClearance(15, 1.0F / 20.0F, 40, 1);
+        }
+        check(extPartial.level() == 5, "15/s external source minus +10/s clearance nets 5/s across 20 ticks");
     }
 
     private static void checkFractionalDoses() {

@@ -166,17 +166,20 @@ public final class RaidEventDirector {
     public static void begin(ServerPlayer player, SimulationRuntime simulation, TaczSimulationAdapter adapter) {
         finish();
         for (var channel : RaidEventRules.Channel.values()) {
-            if (channel == RaidEventRules.Channel.CONVOY || channel == RaidEventRules.Channel.SCIENTISTS) continue;
+            if (channel == RaidEventRules.Channel.CONVOY || channel == RaidEventRules.Channel.SCIENTISTS
+                    || channel == RaidEventRules.Channel.AMBUSH) continue;
             CHANNELS.put(channel, new RaidEventDirector(player, simulation, adapter, channel));
         }
         ConvoyEventDirector.begin(player, simulation.session(), adapter);
         ScientistScanDirector.begin(player, simulation.session(), adapter);
+        BanditAmbushDirector.begin(player, simulation.session(), adapter);
         FieldTrade.install(RaidEventDirector::buy);
     }
     /** Populate while the entry transition still covers the field. No later static rerolls. */
     public static void onRaidStarted(ServerPlayer player) {
         ConvoyEventDirector.onRaidStarted(player);
         ScientistScanDirector.onRaidStarted(player);
+        BanditAmbushDirector.onRaidStarted(player);
         for (var director : CHANNELS.values()) {
             if (!director.owner.equals(player.getUUID())) continue;
             director.schedule = new RaidEventRules.Schedule(director.channel, director.now(),
@@ -193,6 +196,7 @@ public final class RaidEventDirector {
     public static void finish() {
         ConvoyEventDirector.finish();
         ScientistScanDirector.finish();
+        BanditAmbushDirector.finish();
         for (var director : CHANNELS.values()) director.cleanup();
         CHANNELS.clear();
         FieldTrade.clear();
@@ -222,6 +226,7 @@ public final class RaidEventDirector {
     public static void tick(ServerPlayer player) {
         ConvoyEventDirector.tick(player);
         ScientistScanDirector.tick(player);
+        BanditAmbushDirector.tick(player);
         for (var director : List.copyOf(CHANNELS.values()))
             if (director.owner.equals(player.getUUID())) director.update(player);
     }
@@ -340,6 +345,7 @@ public final class RaidEventDirector {
                         case RUNNER -> createRunner(player, staged);
                         case CONVOY -> throw new IllegalStateException("Convoy handled by its own director");
                         case SCIENTISTS -> throw new IllegalStateException("Scientists handled by their own director");
+                        case AMBUSH -> throw new IllegalStateException("Ambush handled by its own director");
                         case HOTZONE -> throw new IllegalStateException("Hot zones require an authored site");
                     };
                     if (!success) { cleanup(); continue; }
@@ -1140,6 +1146,7 @@ public final class RaidEventDirector {
             case UNSTABLE -> "Нестабильный контейнер";
             case HOTZONE -> "Охраняемая зона";
             case SCIENTISTS -> "Отряд учёных";
+            case AMBUSH -> "Засада бандитов";
         };
     }
     private void tickDrop(Encounter event) {
@@ -1344,7 +1351,8 @@ public final class RaidEventDirector {
                         .then(Commands.literal("status").executes(context -> {
                             String convoyStatus = ConvoyEventDirector.statusLine();
                             String sciStatus = ScientistScanDirector.statusLine();
-                            if (CHANNELS.isEmpty() && convoyStatus == null && sciStatus == null) context.getSource().sendSuccess(
+                            String ambushStatus = BanditAmbushDirector.statusLine();
+                            if (CHANNELS.isEmpty() && convoyStatus == null && sciStatus == null && ambushStatus == null) context.getSource().sendSuccess(
                                     () -> Component.literal("События: рейд не активен."), false);
                             else {
                                 for (var director : CHANNELS.values()) context.getSource().sendSuccess(
@@ -1353,12 +1361,14 @@ public final class RaidEventDirector {
                                         () -> Component.literal(convoyStatus), false);
                                 if (sciStatus != null) context.getSource().sendSuccess(
                                         () -> Component.literal(sciStatus), false);
+                                if (ambushStatus != null) context.getSource().sendSuccess(
+                                        () -> Component.literal(ambushStatus), false);
                             }
                             return 1;
                         }))
                         .then(Commands.literal("spawn").then(Commands.argument("kind", StringArgumentType.word())
                                 .suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
-                                        List.of("airdrop", "roamer", "lucky", "assist", "rift", "unstable", "hotzone", "convoy", "runner", "scientists"), builder))
+                                        List.of("airdrop", "roamer", "lucky", "assist", "rift", "unstable", "hotzone", "convoy", "runner", "scientists", "ambush"), builder))
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     try {
@@ -1373,6 +1383,17 @@ public final class RaidEventDirector {
                                             if (ScientistScanDirector.spawnNow(player, null)) return 1;
                                             context.getSource().sendFailure(Component.literal("Событие не создано: "
                                                     + ScientistScanDirector.lastError()));
+                                            return 0;
+                                        }
+                                        if (kind == RaidEventRules.Kind.AMBUSH) {
+                                            if (BanditAmbushDirector.spawnNow(player)) {
+                                                context.getSource().sendSuccess(
+                                                        () -> Component.translatable("g4.event.ambush.cmd_given",
+                                                                BanditAmbushDirector.lastError()), false);
+                                                return 1;
+                                            }
+                                            context.getSource().sendFailure(Component.literal("Событие не создано: "
+                                                    + BanditAmbushDirector.lastError()));
                                             return 0;
                                         }
                                         RaidEventDirector current = CHANNELS.get(kind.channel);

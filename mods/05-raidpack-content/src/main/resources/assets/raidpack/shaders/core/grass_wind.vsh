@@ -16,6 +16,7 @@ uniform float Daylight;
 uniform float ShaderPack;
 uniform float WindTime;
 uniform float Rain;
+uniform float Blowout;
 uniform vec2 ViewportSize;
 uniform vec2 TileOrigin;
 uniform vec3 PlayerLocal;
@@ -62,13 +63,58 @@ void main() {
     float t = UV0.x;
     float height = UV0.y;
     vec2 world = GrassRoot.xz + TileOrigin;
-    float gust = 0.55 + 0.45 * sin(WindTime * 0.73 - world.x * 0.13 - world.y * 0.07);
-    float flow = sin(WindTime * 1.7 - world.x * 0.24 - world.y * 0.12)
-               + 0.28 * sin(WindTime * 4.1 + world.x * 0.8 - world.y * 0.6);
-    float bend = t * t * height * (0.09 + 0.13 * gust + Rain * 0.1) * flow;
+
+    vec2 windDir = vec2(0.87, 0.49);
+    vec2 crossDir = vec2(-0.49, 0.87);
+    float along = dot(world, windDir);
+    float across = dot(world, crossDir);
+
+    float rainStrength = clamp(Rain / 0.85, 0.0, 1.0);
+    float blowoutStrength = clamp(Blowout, 0.0, 1.0);
+    // Rain drives strong sweeping gusts; blowout escalates to a full hurricane.
+    float storm = max(rainStrength * 0.75, blowoutStrength);
+    float squall = max(rainStrength * 0.88, blowoutStrength);
+
+    // Calm breeze baseline (gentle symmetric sway in dry weather).
+    float calmGust = 0.55 + 0.45 * sin(WindTime * 0.73 - world.x * 0.13 - world.y * 0.07);
+    float calmFlow = sin(WindTime * 1.7 - world.x * 0.24 - world.y * 0.12)
+                   + 0.28 * sin(WindTime * 4.1 + world.x * 0.8 - world.y * 0.6);
+    float calmAngle = (0.09 + 0.13 * calmGust) * calmFlow;
+
+    // Two angled macro-waves form organic rolling gust fronts separated by lulls.
+    float frontA = 0.5 + 0.5 * sin(WindTime * 1.15 - along * 0.22 + across * 0.06);
+    float frontB = 0.5 + 0.5 * sin(WindTime * 0.68 - along * 0.14 - across * 0.11 + 1.7);
+    float gustWave = 0.60 * frontA + 0.40 * frontB;
+    float gustSurge = gustWave * gustWave;
+
+    // Mid-scale rolling ripples and fast turbulent whip riding inside each gust.
+    float ripple = sin(WindTime * 2.5 - along * 0.55 + across * 0.18);
+    float whip = sin(WindTime * 4.8 - along * 1.15 + across * 0.95)
+               + 0.42 * sin(WindTime * 7.1 + world.x * 1.7 - world.y * 1.3);
+
+    float clumpFlex = 0.88 + 0.24 * grassNoise(world * 0.55 + vec2(11.3, -7.4));
+    float stormAlong = (0.34 * storm + 0.24 * blowoutStrength
+                     + (0.81 * squall + 0.35 * blowoutStrength) * gustSurge
+                     + (0.24 * storm + 0.22 * squall * gustSurge) * ripple
+                     + (0.09 * storm + 0.18 * squall * gustSurge) * whip) * clumpFlex;
+
+    // Cross-wind eddies let adjacent tufts fan and thrash laterally during gusts.
+    float crossWave = sin(WindTime * 2.15 - along * 0.34 + across * 0.48)
+                    + 0.45 * sin(WindTime * 4.6 + world.x * 1.2 + world.y * 0.85);
+    float stormCross = (0.14 * storm + 0.26 * (squall * 0.75 + blowoutStrength * 0.45) * (0.35 + 0.65 * gustSurge))
+                     * crossWave * clumpFlex;
+
+    vec2 theta = windDir * (calmAngle * (1.0 - 0.35 * storm) + stormAlong)
+               + crossDir * stormCross;
+    float angleMag = length(theta);
+    // Smoothly saturate near ~75 deg so strong gusts bow blades without stretching or folding.
+    float clampedAngle = angleMag / sqrt(1.0 + (angleMag / 1.32) * (angleMag / 1.32));
+    vec2 bendDir = angleMag > 0.0001 ? theta / angleMag : vec2(0.0);
+    float localAngle = clampedAngle * t;
+
     vec3 pos = Position;
-    pos.xz += vec2(0.87, 0.49) * bend;
-    pos.y -= abs(bend) * 0.16 * t;
+    pos.xz += bendDir * (height * t * sin(localAngle));
+    pos.y -= height * t * (1.0 - cos(localAngle));
 
     vec2 away = GrassRoot.xz - PlayerLocal.xz;
     float contact = (1.0 - smoothstep(0.2, 1.05, length(away)))

@@ -229,6 +229,14 @@
       "raidpack:anomalies/carousel_bolt"
     ]
   },
+  "anomaly_carousel_spin": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/carousel_spin",
+        "attenuation_distance": 28
+      }
+    ]
+  },
   "anomaly_trampoline": {
     "sounds": [
       "raidpack:anomalies/field/trampoline"
@@ -374,6 +382,38 @@
       "raidpack:blowout/crack_1",
       "raidpack:blowout/crack_2",
       "raidpack:blowout/crack_3"
+    ]
+  },
+  "blowout_bolt": {
+    "sounds": [
+      {
+        "name": "raidpack:blowout/bolt_1",
+        "attenuation_distance": 200
+      },
+      {
+        "name": "raidpack:blowout/bolt_2",
+        "attenuation_distance": 200
+      },
+      {
+        "name": "raidpack:blowout/bolt_3",
+        "attenuation_distance": 200
+      },
+      {
+        "name": "raidpack:blowout/bolt_4",
+        "attenuation_distance": 200
+      }
+    ]
+  },
+  "blowout_bolt_shelter": {
+    "sounds": [
+      {
+        "name": "raidpack:blowout/bolt_shelter_1",
+        "attenuation_distance": 200
+      },
+      {
+        "name": "raidpack:blowout/bolt_shelter_2",
+        "attenuation_distance": 200
+      }
     ]
   },
   "blowout_storm": {
@@ -696,6 +736,24 @@
     "sounds": [
       {
         "name": "raidpack:radio/music/radio_music_8",
+        "stream": true,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "radio_music_9": {
+    "sounds": [
+      {
+        "name": "raidpack:radio/music/radio_music_9",
+        "stream": true,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "radio_music_10": {
+    "sounds": [
+      {
+        "name": "raidpack:radio/music/radio_music_10",
         "stream": true,
         "attenuation_distance": 32
       }
@@ -1350,6 +1408,15 @@
       }
     ]
   },
+  "scanner_lock": {
+    "subtitle": "subtitles.raidpack.scanner_lock",
+    "sounds": [
+      {
+        "name": "raidpack:events/scanner_lock",
+        "attenuation_distance": 16
+      }
+    ]
+  },
   "scanner_pulse": {
     "subtitle": "subtitles.raidpack.scanner_pulse",
     "sounds": [
@@ -1385,6 +1452,11 @@
   "ui_nvg_off": {
     "sounds": [
       "raidpack:ui/nvg_off"
+    ]
+  },
+  "otklik_beep": {
+    "sounds": [
+      "raidpack:radar/otklik_beep"
     ]
   },
   "radar_power_on": {
@@ -1430,6 +1502,26 @@
   "death_cloth_lift": {
     "sounds": [
       "raidpack:death/cloth_lift"
+    ]
+  },
+  "hideout_intro_cloth": {
+    "sounds": [
+      "raidpack:hideout/intro_cloth"
+    ]
+  },
+  "hideout_intro_sofa_lean": {
+    "sounds": [
+      "raidpack:hideout/intro_sofa_lean"
+    ]
+  },
+  "hideout_intro_sofa_rise": {
+    "sounds": [
+      "raidpack:hideout/intro_sofa_rise"
+    ]
+  },
+  "hideout_intro_gear_stand": {
+    "sounds": [
+      "raidpack:hideout/intro_gear_stand"
     ]
   }
 }

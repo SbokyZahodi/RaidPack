@@ -131,13 +131,15 @@
   },
   "repairkit": {
     "items": [
-      "raidpack:modification_kit"
+      "raidpack:modification_kit",
+      "raidpack:small_modification_kit"
     ],
     "semantic": "modification_kit",
-    "appearance": "Closed green hard case with a gear symbol and protective corners.",
+    "appearance": "Closed green hard case or compact 2x1 pouch with a gear symbol and protective corners.",
     "handling": "Hard case body and quiet fittings, not repair work or scissors.",
     "textures": [
-      "raidpack:item/modification_kit"
+      "raidpack:item/modification_kit",
+      "raidpack:item/small_modification_kit"
     ]
   },
   "battery": {

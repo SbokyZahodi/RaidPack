@@ -444,6 +444,7 @@ public final class ProjectYTraderScreen extends Screen {
         int clipTop = Math.round(originY + viewTop * layoutScale);
         int clipRight = Math.round(originX + (SCROLL_LEFT + offset) * layoutScale);
         int clipBottom = Math.round(originY + LIST_VIEW_BOTTOM * layoutScale);
+        graphics.flush();
         graphics.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
         try {
             drawGridCells(modern, viewTop);
@@ -456,6 +457,7 @@ public final class ProjectYTraderScreen extends Screen {
                 drawOfferCard(graphics, modern, entry, top, mouseX, mouseY);
             }
         } finally {
+            graphics.flush();
             graphics.disableScissor();
         }
         if (fieldOffers == null && gridOffers.isEmpty()) {

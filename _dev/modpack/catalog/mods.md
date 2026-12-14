@@ -17,8 +17,8 @@
 | Not Enough Animations | `1.12.4-mc1.20.1` | анимационный слой для First-person Model | installed, client dependency |
 | TaCZ First Person Compat | сторонний jar не нужен | адаптация First-person Model к моделям оружия TaCZ; сторонний jar `tacz-firstperson-compat-forge-1.20.1-1.1.4.jar` не установлен — его миксины не проходили загрузку (`missing an @Mixin annotation`). Мост Project Y Core (`compat/firstperson`) через публичный `LogicHandler.addAutoVanillaHandsItem` сохраняет тело и ноги FPM, отдаёт рендер оружия и рук TaCZ и подавляет дублирующиеся руки/оружие тела, включая dynamic hands при взгляде вниз. Предметы оружия восстанавливаются в списке каждый клиентский тик после перезагрузки настроек FPM; тело не отключается через `ActivationHandler` или auto-disable. Слои позы тела TaCZ (`lower`, `loop_upper`, `once_upper`, `rotation`) маскируются только в проходе FPM через модификатор PlayerAnimator: тело и ноги остаются в обычной позе, боковые руки скрываются. Анимации самого оружия и вид от третьего лица сохраняются | replaced by Project Y Core bridge |
 | playerAnimator | `1.0.2-rc1+1.20-forge` | опциональная библиотека анимаций, доступная для TaCZ | installed, optional |
-| Entity Model Features (EMF) | `3.3.2-forge-1.20.1` | движок моделей и анимаций для Fresh Moves | installed, client dependency |
-| Entity Texture Features (ETF) | `7.2.1-forge-1.20.1` | обязательная зависимость EMF/Fresh Moves | installed, client dependency |
+| Entity Model Features (EMF) | `3.3.2-forge-1.20.1` | движок моделей и анимаций для Fresh Moves | disabled (14 декабря 2026 переименован в `.disabled`, т.к. Fresh Moves не используется; снимает лишнюю нагрузку с рендера существ) |
+| Entity Texture Features (ETF) | `7.2.1-forge-1.20.1` | обязательная зависимость EMF/Fresh Moves | disabled (14 декабря 2026 переименован в `.disabled` вместе с EMF) |
 | Fresh Moves | `v3.1`, no animated eyes | ресурс-пак с изменёнными idle, ходьбой, бегом и плаванием | installed, not enabled |
 | Modern UI | `1.20.1-3.12.0.1` | клиентский UI framework, сглаженный текст и эффекты интерфейса | installed, UI enhancement |
 | Zcraft Decoration | `1.0.1` (внутри JAR: `1.0.0`) | постапокалиптический декор базы: военные ящики, бочки, техника и промышленный хлам | installed, client & server; русский перевод (`assets/zcraft_decorations/lang/ru_ru.json`, все 921 ключи) поставляет Project Y Core |
@@ -236,12 +236,7 @@ Hysteria Shaders `1.2.1` поставляется с профилем `project-y
 
 ### Оружейное освещение
 
-Оружейный Nightstick использует собственный серверный фонарь Project Y и
-штатное освещение Minecraft; сторонние Open Lights и TACZ Open Lights удалены.
-`_dev/tools/configure-weapon-flashlight.ps1` удаляет старые jar/конфиги и
-возвращает клавишу N собственному фонарю после успешной сборки.
-Штатный TCT Flashlight сохраняет отдельные предметы. Устройство и проверки —
-[weapon-flashlight.md](../../docs/workflow/weapon-flashlight.md).
+Собственный оружейный фонарь Nightstick (`raidpack:weapon_flashlight`) и сторонние Open Lights / TACZ Open Lights удалены; штатный TCT Flashlight сохраняет отдельные предметы.
 
 ### TaCZ gun packs
 

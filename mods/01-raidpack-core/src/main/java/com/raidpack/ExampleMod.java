@@ -218,6 +218,9 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_STORM = uiSound("blowout_storm");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_SHELTER = uiSound("blowout_shelter");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_CRACK = uiSound("blowout_crack");
+    /** Positional 3D mono lightning bolt cracks synced to visual strikes. */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_BOLT = uiSound("blowout_bolt");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_BOLT_SHELTER = uiSound("blowout_bolt_shelter");
 
     /** Continuous pressure underneath the strike. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_RUMBLE =
@@ -265,6 +268,12 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> DEATH_HEADSHOT_SNAP = uiSound("death_headshot_snap");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> DEATH_CLOTH_LIFT = uiSound("death_cloth_lift");
 
+    /** Hideout login intro foley layers (recorded CC0 sofa and clothing cues). */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> HIDEOUT_INTRO_CLOTH = uiSound("hideout_intro_cloth");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> HIDEOUT_INTRO_SOFA_LEAN = uiSound("hideout_intro_sofa_lean");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> HIDEOUT_INTRO_SOFA_RISE = uiSound("hideout_intro_sofa_rise");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> HIDEOUT_INTRO_GEAR_STAND = uiSound("hideout_intro_gear_stand");
+
     /**
      * Ambient music pool for the global Zone atmosphere player
      * ({@link com.raidpack.client.AmbientMusicClient}). All tracks
@@ -295,7 +304,9 @@ public class ExampleMod
             musicTrack("radio_music_5"),
             musicTrack("radio_music_6"),
             musicTrack("radio_music_7"),
-            musicTrack("radio_music_8"));
+            musicTrack("radio_music_8"),
+            musicTrack("radio_music_9"),
+            musicTrack("radio_music_10"));
 
     /** Soft radio-air interlude between shelter broadcast tracks. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> RADIO_INTERLUDE =
@@ -378,6 +389,7 @@ public class ExampleMod
                 output.accept(com.raidpack.content.NvgContent.MAKESHIFT_NVG.get());
                 output.accept(com.raidpack.content.ConstructionTools.SLEDGEHAMMER.get());
                 output.accept(com.raidpack.content.ModificationKitContent.KIT.get());
+                output.accept(com.raidpack.content.ModificationKitContent.SMALL_KIT.get());
                 TradeLootContent.entries().forEach(entry -> output.accept(entry.item().get()));
                 output.accept(com.raidpack.content.artefact.ArtefactContainerContent.MAKESHIFT.get());
                 output.accept(com.raidpack.content.artefact.ArtefactContainerContent.STALKER.get());
@@ -410,6 +422,7 @@ public class ExampleMod
         com.raidpack.content.structures.GranitBulkheadBlock.register(modEventBus);
         com.raidpack.content.structures.GranitVaultDoorBlock.register(modEventBus);
         com.raidpack.content.structures.GranitGoldSafeBlock.register(modEventBus);
+        com.raidpack.content.structures.BunkerCableBlock.register(modEventBus);
         // Register field medicine items on the same shared item register.
         MedicalContent.register();
         com.raidpack.content.MutagenContent.register();

@@ -34,6 +34,16 @@ public final class TaczAttachmentPool {
             "armor_ignore", "pierce", "damage", "head_shot", "ammo_speed", "ignite", "explosion");
 
     /**
+     * Built-in or gun-exclusive attachments that cannot be mounted on any
+     * weapon available in Project Y (AUG/P90 built-in optics and the HK Mk23
+     * laser).
+     */
+    private static final Set<ResourceLocation> EXCLUDED_IDS = Set.of(
+            new ResourceLocation("tacz", "scope_aug_default"),
+            new ResourceLocation("tacz", "sight_p90"),
+            new ResourceLocation("tacz", "laser_peq6"));
+
+    /**
      * Curated fallback used before the TaCZ index is loaded: the attachments
      * Project Y hardcoded before the pool became dynamic.
      */
@@ -95,7 +105,7 @@ public final class TaczAttachmentPool {
                 && !Collections.disjoint(data.getModifier().keySet(), AMMO_MODIFIERS);
     }
 
-    /** Drops placeholders and TaCZ's built-in ammunition conversions. */
+    /** Drops placeholders, built-in/unusable parts and TaCZ's built-in ammunition conversions. */
     static List<ResourceLocation> prepare(Collection<ResourceLocation> raw) {
         List<ResourceLocation> ids = new ArrayList<>(raw.size());
         for (ResourceLocation id : raw) {
@@ -103,6 +113,9 @@ public final class TaczAttachmentPool {
                 continue;
             }
             if (id.getNamespace().equals("tacz") && id.getPath().startsWith("ammo_mod_")) {
+                continue;
+            }
+            if (EXCLUDED_IDS.contains(id)) {
                 continue;
             }
             ids.add(id);

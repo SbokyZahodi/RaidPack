@@ -432,7 +432,7 @@ def _box_faces(x0, y0, z0, x1, y1, z1, tex_fn, skip_sides=()):
 
 
 def is_full_opaque(name: str, props: dict) -> bool:
-    if name in AIR or name.startswith("zcraft_decorations:") or name.startswith("examplemod:"):
+    if name in AIR or name.startswith("zcraft_decorations:") or name.startswith("examplemod:") or name.startswith("raidpack:"):
         return False
     if name.startswith("framedblocks:"):
         return False
@@ -493,8 +493,8 @@ def build_scene_geometry(view: WorldView, assets: AssetBank, bounds: tuple[int, 
                 quads.append((pts + origin, uv, n, tex, 0.0, 0.92))
             continue
 
-        # 2. Custom examplemod blocks
-        if name.startswith("examplemod:"):
+        # 2. Custom examplemod / raidpack blocks
+        if name.startswith("examplemod:") or name.startswith("raidpack:"):
             short = name.split(":", 1)[1]
             faces = assets.examplemod_faces(short, tuple(sorted(props.items())))
             if faces:
@@ -502,7 +502,7 @@ def build_scene_geometry(view: WorldView, assets: AssetBank, bounds: tuple[int, 
                     quads.append((pts + origin, uv, n, tex, 0.0, 0.95))
                 continue
 
-        # 3. FramedBlocks (resolve camo from BlockEntity)
+        # 3. FramedBlocks (exact 6-face collapsible & post geometry with camo from BlockEntity)
         if name.startswith("framedblocks:"):
             be = view.entities.get((x, y, z))
             camo_short = "stone_bricks"
@@ -514,14 +514,62 @@ def build_scene_geometry(view: WorldView, assets: AssetBank, bounds: tuple[int, 
                     cn = get(st, "Name", "")
                     if cn:
                         camo_short = cn.replace("minecraft:", "")
-            # Approximate collapsible height from offsets if face=up
-            y_hi = 1.0
-            if name == "framedblocks:framed_collapsible_block" and be and props.get("face") == "up":
-                offs = get(be, "offsets", 0)
-                depths = [16 - ((offs >> (i * 5)) & 31) for i in range(4)]
-                y_hi = max(0.125, sum(depths) / 64.0)
             tex_fn = lambda s, cs=camo_short: assets.vanilla_face_tex(cs, s)
-            for pts, uv, n, tex in _box_faces(0.0, 0.0, 0.0, 1.0, y_hi, 1.0, tex_fn):
+            if name == "framedblocks:framed_post":
+                ax = props.get("axis", "y")
+                x0p, x1p = (0.0, 1.0) if ax == "x" else (0.375, 0.625)
+                y0p, y1p = (0.0, 1.0) if ax == "y" else (0.375, 0.625)
+                z0p, z1p = (0.0, 1.0) if ax == "z" else (0.375, 0.625)
+                for pts, uv, n, tex in _box_faces(x0p, y0p, z0p, x1p, y1p, z1p, tex_fn):
+                    quads.append((pts + origin, uv, n, tex, 0.0, 0.90))
+                continue
+            if name == "framedblocks:framed_collapsible_block" and be:
+                face_i = get(be, "face", -1)
+                offs = get(be, "offsets", 0)
+                if 0 <= face_i <= 5:
+                    ds = [1.0 - ((offs >> (i * 5)) & 31) / 16.0 for i in range(4)]
+
+                    def _deform(px: float, py: float, pz: float) -> list[float]:
+                        if face_i == 0 and py < 0.001:
+                            c = (0 if pz > 0.5 else 1) if px < 0.5 else (3 if pz > 0.5 else 2)
+                            return [px, 1.0 - ds[c], pz]
+                        if face_i == 1 and py > 0.999:
+                            c = (0 if pz < 0.5 else 1) if px < 0.5 else (3 if pz < 0.5 else 2)
+                            return [px, ds[c], pz]
+                        if face_i == 2 and pz < 0.001:
+                            c = (0 if px > 0.5 else 3) if py > 0.5 else (1 if px > 0.5 else 2)
+                            return [px, py, 1.0 - ds[c]]
+                        if face_i == 3 and pz > 0.999:
+                            c = (0 if px < 0.5 else 3) if py > 0.5 else (1 if px < 0.5 else 2)
+                            return [px, py, ds[c]]
+                        if face_i == 4 and px < 0.001:
+                            c = (0 if pz < 0.5 else 3) if py > 0.5 else (1 if pz < 0.5 else 2)
+                            return [1.0 - ds[c], py, pz]
+                        if face_i == 5 and px > 0.999:
+                            c = (0 if pz > 0.5 else 3) if py > 0.5 else (1 if pz > 0.5 else 2)
+                            return [ds[c], py, pz]
+                        return [px, py, pz]
+
+                    for pts, uv, n, tex in _box_faces(0.0, 0.0, 0.0, 1.0, 1.0, 1.0, tex_fn):
+                        dpts = np.array([_deform(float(p[0]), float(p[1]), float(p[2])) for p in pts], dtype=np.float32)
+                        e1 = dpts[1] - dpts[0]
+                        e2 = dpts[2] - dpts[0]
+                        nn = np.cross(e1, e2)
+                        norm_len = float(np.linalg.norm(nn))
+                        if norm_len < 1e-4:
+                            e1 = dpts[2] - dpts[0]
+                            e2 = dpts[3] - dpts[0]
+                            nn = np.cross(e1, e2)
+                            norm_len = float(np.linalg.norm(nn))
+                        if norm_len < 1e-4:
+                            continue
+                        # Orient normal to roughly match original face direction (or outward)
+                        nn = nn / norm_len
+                        if float(np.dot(nn, n)) < -0.1:
+                            nn = -nn
+                        quads.append((dpts + origin, uv, nn.astype(np.float32), tex, 0.0, 0.92))
+                    continue
+            for pts, uv, n, tex in _box_faces(0.0, 0.0, 0.0, 1.0, 1.0, 1.0, tex_fn):
                 quads.append((pts + origin, uv, n, tex, 0.0, 0.92))
             continue
 

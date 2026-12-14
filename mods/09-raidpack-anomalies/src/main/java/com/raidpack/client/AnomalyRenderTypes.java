@@ -132,6 +132,18 @@ public final class AnomalyRenderTypes extends RenderStateShard {
         return lightShader != null;
     }
 
+    static boolean energyReady() {
+        return energyShader != null;
+    }
+
+    static boolean fireReady() {
+        return fireShader != null;
+    }
+
+    static boolean ribbonReady() {
+        return ribbonShader != null;
+    }
+
     private static final RenderType FIELD = RenderType.create("projecty_anomaly_field",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 65536, false, false,
             RenderType.CompositeState.builder()

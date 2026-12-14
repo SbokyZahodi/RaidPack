@@ -1231,7 +1231,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             boolean active = menu.getWeaponLoadout().getActiveSlot() == loadoutSlot;
 
             ItemStack stack = displayedLoadoutItem(menuSlot);
-            FieldInventoryTheme.cell(modern, rect[0], rect[1], rect[2], rect[3],
+            FieldInventoryTheme.cell(graphics, modern, rect[0], rect[1], rect[2], rect[3],
                     !stack.isEmpty(), hovered, active);
 
             if (stack.isEmpty()) {
@@ -1241,7 +1241,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             GlassItemIcons.renderScaled(graphics, font, iconStack,
                     (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2,
                     cellIconScale(QUICK_SLOT_SIZE + 2));
-            drawCountBadge(graphics, modern, stack, rect[2], rect[3]);
+            drawCountBadge(graphics, stack, rect[2], rect[3]);
             ContractItemMarker.drawBadge(graphics, stack, rect[0], rect[1], rect[2], rect[3]);
             ArmorUpgradeIcon.drawUniqueBadge(graphics, stack, rect[0], rect[1], rect[2], rect[3]);
         }
@@ -1496,13 +1496,15 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
         boolean searching = lootSearchPhase == LootSearchPhase.SEARCHING;
 
+        // Flush any buffered batches before changing scissor: Screen.render runs unmanaged,
+        // so GuiGraphics.enableScissor/disableScissor will not flush queued cache quads.
+        graphics.flush();
         graphics.enableScissor((int) Math.floor(originX + lootGridLeft() * layoutScale),
                 (int) Math.floor(originY + LOOT_TOP * layoutScale),
                 (int) Math.ceil(originX + (lootGridLeft() + lootGridWidth()) * layoutScale),
                 (int) Math.ceil(originY + lootGridBottom() * layoutScale));
         try {
-            // Keep the grid for unrevealed/empty cells, without drawing its
-            // subdivisions through a revealed translucent multi-cell card.
+            // Pass 1: batch all empty/unrevealed and revealed cell plates before items.
             for (int row = 0; row < lootRows(); row++) {
                 for (int column = 0; column < lootColumns(); column++) {
                     if (!lootLayout.hasSlotAt(column, row)) continue;
@@ -1513,24 +1515,61 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                     if (top + size <= LOOT_TOP || top >= lootGridBottom()) {
                         continue;
                     }
-                    drawEmptyCell(modern, left, top, left + size, top + size, searching);
+                    drawEmptyCell(graphics, modern, left, top, left + size, top + size, searching);
                 }
+            }
+            int hoveredLootSlot = lootSlotAt(mouseX, mouseY);
+            for (int slot = 0; slot < slotCount; slot++) {
+                ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
+                if (stack.isEmpty() || !lootSlotRevealed(slot)) {
+                    continue;
+                }
+                int[] rect = lootSlotRect(slot);
+                if (rect[3] <= LOOT_TOP || rect[1] >= lootGridBottom()) {
+                    continue;
+                }
+                boolean hovered = hoveredLootSlot == menu.getLootSlotStart() + slot;
+                Integer revealedAt = lootRevealTick.get(slot);
+                float pop = revealedAt == null ? 1.0F
+                        : Math.min(1.0F, (lootScreenTicks - revealedAt + animPartialTick) / LOOT_POP_TICKS);
+                FieldInventoryTheme.cell(graphics, modern, rect[0], rect[1], rect[2], rect[3],
+                        true, hovered, pop < 1.0F);
             }
 
             if (lootLayout.hasOverflow()) {
                 drawText(graphics, tr("g1.inventory.overflow"), lootGridLeft(),
                         lootCellTop(lootLayout.capacityRows()) + 8, COLOR_ACCENT);
             }
-            // Revealed stacks stay interactive while the rest of the profile
-            // is still moving; the scan is a reveal, not an input lock.
+            // Pass 2: draw all revealed item icons and badges.
+            boolean anyLootContract = false;
             for (int slot = 0; slot < slotCount; slot++) {
                 ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
                 if (stack.isEmpty() || !lootSlotRevealed(slot)) {
                     continue;
                 }
-                drawRevealedLootStack(graphics, modern, slot, mouseX, mouseY);
+                drawRevealedLootStack(graphics, modern, slot);
+                if (!anyLootContract && ContractItemMarker.needed(stack)) {
+                    anyLootContract = true;
+                }
+            }
+            // Pass 3: draw all contract stars in one batched flush.
+            if (anyLootContract) {
+                ContractItemMarker.drawBadges(graphics, () -> {
+                    for (int slot = 0; slot < slotCount; slot++) {
+                        ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
+                        if (stack.isEmpty() || !lootSlotRevealed(slot)) {
+                            continue;
+                        }
+                        int[] rect = lootSlotRect(slot);
+                        if (rect[3] <= LOOT_TOP || rect[1] >= lootGridBottom()) {
+                            continue;
+                        }
+                        ContractItemMarker.emitBadge(graphics, stack, rect[0], rect[1], rect[2], rect[3]);
+                    }
+                });
             }
         } finally {
+            graphics.flush();
             graphics.disableScissor();
         }
 
@@ -1732,8 +1771,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     }
 
     /** One loot cell with its stack settling in right after being revealed. */
-    private void drawRevealedLootStack(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                       int slot, int mouseX, int mouseY) {
+    private void drawRevealedLootStack(GuiGraphics graphics, ExtendedGuiGraphics modern, int slot) {
         ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
         int[] rect = lootSlotRect(slot);
         int left = rect[0];
@@ -1743,7 +1781,6 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (bottom <= LOOT_TOP || top >= lootGridBottom()) {
             return;
         }
-        boolean hovered = lootSlotAt(mouseX, mouseY) == menu.getLootSlotStart() + slot;
         // Slots filled after the reveal (e.g. items moved in later) just
         // render settled instead of popping.
         Integer revealedAt = lootRevealTick.get(slot);
@@ -1753,12 +1790,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         // arrival readable without a springy overshoot.
         float eased = 1.0F - (1.0F - pop) * (1.0F - pop) * (1.0F - pop);
         float scale = 0.9F + 0.1F * eased;
-        boolean settling = pop < 1.0F;
-
-        FieldInventoryTheme.cell(modern, left, top, right, bottom, true, hovered, settling);
 
         drawGridStack(graphics, modern, stack, left, top, right, bottom, scale);
-        ContractItemMarker.drawBadge(graphics, stack, left, top, right, bottom);
     }
 
     private void drawInventoryGrid(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
@@ -1773,6 +1806,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
         GridEntry hoveredEntry = entryAt(mouseX, mouseY);
         GridEntry pointerEntry = gridEntryAt(mouseX, mouseY);
+        // Pass 1: batch all empty and occupied cell plates before item icons.
         for (int row = 0; row < GRID_ROWS; row++) {
             for (int column = 0; column < GRID_COLUMNS; column++) {
                 if (occupiedCell(column, row)) {
@@ -1783,27 +1817,59 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 boolean hoveredCell = contextMenuSlot < 0 && pointerEntry == null
                         && isInside(mouseX, mouseY, x, y, x + cell, y + cell);
                 if (hoveredCell) {
-                    FieldInventoryTheme.cell(modern, x, y, x + cell, y + cell,
+                    FieldInventoryTheme.cell(graphics, modern, x, y, x + cell, y + cell,
                             false, true, false);
                 } else {
-                    drawEmptyCell(modern, x, y, x + cell, y + cell);
+                    drawEmptyCell(graphics, modern, x, y, x + cell, y + cell);
                 }
             }
         }
-
         for (GridEntry entry : entries) {
             int left = cellLeft(entry.x());
             int top = cellTop(entry.y());
             int right = cellLeft(entry.x() + entry.width() - 1) + cell;
             int bottom = cellTop(entry.y() + entry.height() - 1) + cell;
-            boolean matches = backpackFilter.matches(entry.stack());
             boolean hovered = contextMenuSlot < 0 && hoveredEntry == entry;
             boolean selected = entry.menuSlot() == heldMenuSlot || entry.menuSlot() == contextMenuSlot;
-            FieldInventoryTheme.cell(modern, left, top, right, bottom, true, hovered, selected);
+            FieldInventoryTheme.cell(graphics, modern, left, top, right, bottom, true, hovered, selected);
+        }
 
+        // Pass 2: draw all stack icons and lightweight badges.
+        boolean anyContract = false;
+        for (GridEntry entry : entries) {
+            int left = cellLeft(entry.x());
+            int top = cellTop(entry.y());
+            int right = cellLeft(entry.x() + entry.width() - 1) + cell;
+            int bottom = cellTop(entry.y() + entry.height() - 1) + cell;
             drawGridStack(graphics, modern, entry.stack(), left, top, right, bottom, 1.0F);
-            ContractItemMarker.drawBadge(graphics, entry.stack(), left, top, right, bottom);
-            if (!matches) {
+            if (!anyContract && ContractItemMarker.needed(entry.stack())) {
+                anyContract = true;
+            }
+        }
+
+        // Pass 3: draw all contract stars in one batched flush.
+        if (anyContract) {
+            ContractItemMarker.drawBadges(graphics, () -> {
+                for (GridEntry entry : entries) {
+                    int left = cellLeft(entry.x());
+                    int top = cellTop(entry.y());
+                    int right = cellLeft(entry.x() + entry.width() - 1) + cell;
+                    int bottom = cellTop(entry.y() + entry.height() - 1) + cell;
+                    ContractItemMarker.emitBadge(graphics, entry.stack(), left, top, right, bottom);
+                }
+            });
+        }
+
+        // Pass 4: dim stacks excluded by an active backpack filter.
+        if (backpackFilter != BackpackFilter.ALL) {
+            for (GridEntry entry : entries) {
+                if (backpackFilter.matches(entry.stack())) {
+                    continue;
+                }
+                int left = cellLeft(entry.x());
+                int top = cellTop(entry.y());
+                int right = cellLeft(entry.x() + entry.width() - 1) + cell;
+                int bottom = cellTop(entry.y() + entry.height() - 1) + cell;
                 // Keep the occupied footprint recognizable instead of making
                 // excluded stacks look like free drop targets.
                 graphics.pose().pushPose();
@@ -1817,14 +1883,17 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     }
 
-    private void drawEmptyCell(ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
-        drawEmptyCell(modern, left, top, right, bottom, false);
+    private void drawEmptyCell(GuiGraphics graphics, ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
+        drawEmptyCell(graphics, modern, left, top, right, bottom, false);
     }
 
-    private void drawEmptyCell(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
+    private void drawEmptyCell(GuiGraphics graphics, ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
                                boolean dimmed) {
         int fill = dimmed ? withAlpha(COLOR_CELL, 0x0C) : COLOR_CELL;
         int border = dimmed ? withAlpha(COLOR_CELL_BORDER, 0x24) : COLOR_CELL_BORDER;
+        if (FieldCellCache.draw(graphics, left, top, right, bottom, fill, border, 0.55F, 3.5F, 4.0F)) {
+            return;
+        }
         roundRect(modern, left + 1, top + 1, right - 1, bottom - 1, fill, 3.5F);
         modern.setColor(border);
         modern.setStrokeWidth(0.55F);
@@ -1889,13 +1958,23 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             GlassItemIcons.renderScaled(graphics, font, iconStack, iconX, iconY,
                     cellIconScale(Math.min(right - left, bottom - top)) * popScale, !ArmorConditionDisplay.applies(stack));
         } else {
-            GlassItemIcons.renderModel(graphics, font, iconStack, iconX, iconY,
-                    Math.max(1, Math.round((right - left - 14) * popScale)),
-                    Math.max(1, Math.round((iconBottom - iconTop) * popScale)), !ArmorConditionDisplay.applies(stack));
+            int boxW = Math.max(1, right - left - 14);
+            int boxH = Math.max(1, iconBottom - iconTop);
+            if (popScale < 0.999F) {
+                graphics.pose().pushPose();
+                graphics.pose().translate(iconX, iconY, 0.0F);
+                graphics.pose().scale(popScale, popScale, 1.0F);
+                GlassItemIcons.renderModel(graphics, font, iconStack, 0, 0,
+                        boxW, boxH, !ArmorConditionDisplay.applies(stack));
+                graphics.pose().popPose();
+            } else {
+                GlassItemIcons.renderModel(graphics, font, iconStack, iconX, iconY,
+                        boxW, boxH, !ArmorConditionDisplay.applies(stack));
+            }
         }
         ArmorConditionDisplay.drawBadge(graphics, font, stack, right, bottom);
         if (!ArmorConditionDisplay.applies(stack)) {
-            drawCountBadge(graphics, modern, stack, right, bottom);
+            drawCountBadge(graphics, stack, right, bottom);
         }
         if (stack.getItem() instanceof ArtefactContainerItem) {
             long occupied = ArtefactContainerItem.contents(stack).stream()
@@ -1907,7 +1986,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (!caliber.isEmpty()) {
             graphics.pose().pushPose();
             graphics.pose().translate(0.0F, 0.0F, 210.0F);
-            roundRect(modern, left + 3, top + 3, right - 3, top + 13, 0xD8151C20, 2.5F);
+            fillPill(graphics, left + 3, top + 3, right - 3, top + 13, 0xD8151C20);
             float textScale = Math.min(0.82F, (right - left - 10) / (float) Math.max(1, font.width(caliber)));
             graphics.pose().translate(iconX, top + 5.0F, 1.0F);
             graphics.pose().scale(textScale, textScale, 1.0F);
@@ -1917,8 +1996,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     }
 
     /** Crisp dark-backed stack count in the bottom-right corner so counts read on bright items. */
-    private void drawCountBadge(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                ItemStack stack, int right, int bottom) {
+    private void drawCountBadge(GuiGraphics graphics, ItemStack stack, int right, int bottom) {
         if (stack.isEmpty() || stack.getCount() <= 1) {
             return;
         }
@@ -1928,9 +2006,20 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int y = bottom - 11;
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, 220.0F);
-        roundRect(modern, x - 3, y - 1, right - 2, y + 9, 0xCC13191D, 2.5F);
+        fillPill(graphics, x - 3, y - 1, right - 2, y + 9, 0xCC13191D);
         drawText(graphics, text, x, y, COLOR_TEXT);
         graphics.pose().popPose();
+    }
+
+    /** Lightweight 1px-chamfered badge plate that batches into GuiGraphics without Modern UI flushes. */
+    private static void fillPill(GuiGraphics graphics, int left, int top, int right, int bottom, int color) {
+        if (right - left <= 2 || bottom - top <= 2) {
+            graphics.fill(left, top, right, bottom, color);
+            return;
+        }
+        graphics.fill(left + 1, top, right - 1, top + 1, color);
+        graphics.fill(left, top + 1, right, bottom - 1, color);
+        graphics.fill(left + 1, bottom - 1, right - 1, bottom, color);
     }
 
     /** Small chamber pips on backpack/loot artefact containers showing occupied slots at a glance. */

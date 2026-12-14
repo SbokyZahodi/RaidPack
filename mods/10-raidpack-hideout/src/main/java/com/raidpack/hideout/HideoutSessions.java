@@ -28,7 +28,7 @@ public final class HideoutSessions {
         boolean weaponMode;
         int gunSlot = Integer.MIN_VALUE;
         List<HideoutWorkshop.Armor> weapons = List.of();
-        int kits, credit;
+        int kits, smallKits, credit;
         Set<String> owned = Set.of();
         ItemStack gun = ItemStack.EMPTY;
         List<HideoutWorkshop.Armor> armors = List.of();
@@ -59,8 +59,10 @@ public final class HideoutSessions {
         if (session.revision != packet.revision()) { sync(player, session, "g2.session.state_updated_retry", false); return; }
         if (session.kind.equals("workshop")) {
             if (!player.isAlive() || player.isSpectator()) { close(player.getUUID()); return; }
-            boolean armorPaymentChanged = packet.action().equals("modify") && (session.kits != HideoutWorkshop.kits(player)
-                    || session.credit != Math.max(0, HideoutService.state(player).getInt("WorkshopCredit")));
+            boolean armorPaymentChanged = (packet.action().equals("modify")
+                    && session.credit != Math.max(0, HideoutService.state(player).getInt("WorkshopCredit")))
+                    || (packet.action().equals("modify_branch") && session.smallKits != HideoutWorkshop.smallKits(player))
+                    || (packet.action().equals("specialize") && session.kits != HideoutWorkshop.kits(player));
             boolean ownershipChanged = packet.action().equals("attachment")
                     && session.owned.contains(packet.argument()) != (com.raidpack.hideout.compat.TaczWorkshop.ownedSlot(player, packet.argument()) >= 0);
             if (armorPaymentChanged || ownershipChanged) {
@@ -75,6 +77,10 @@ public final class HideoutSessions {
             case "buy" -> error = session.kind.equals("board") ? HideoutService.purchase(player, packet.argument()) : "g2.session.buy_at_board";
             case "modify" -> error = session.kind.equals("workshop") && !session.weaponMode
                     ? HideoutWorkshop.install(player, packet.argument(), session.armors) : "g2.session.approach_workshop";
+            case "modify_branch" -> error = session.kind.equals("workshop") && !session.weaponMode
+                    ? HideoutWorkshop.installBranch(player, packet.argument(), session.armors) : "g2.session.approach_workshop";
+            case "specialize" -> error = session.kind.equals("workshop") && !session.weaponMode
+                    ? HideoutWorkshop.specialize(player, packet.argument(), session.armors) : "g2.session.approach_workshop";
             case "repair" -> error = session.kind.equals("workshop") && !session.weaponMode
                     ? HideoutWorkshop.repair(player, packet.argument(), session.armors) : "g2.session.approach_workshop";
             case "weapon" -> {
@@ -119,6 +125,7 @@ public final class HideoutSessions {
         if (s.kind.equals("workshop")) {
             s.armors = HideoutWorkshop.armors(player);
             details.putInt("Kits", HideoutWorkshop.kits(player));
+            details.putInt("SmallKits", HideoutWorkshop.smallKits(player));
             details.putInt("WorkshopCredit", Math.max(0, state.getInt("WorkshopCredit")));
             details.putBoolean("WeaponMode", s.weaponMode);
             s.weapons = com.raidpack.hideout.compat.TaczWorkshop.weapons(player);
@@ -137,6 +144,7 @@ public final class HideoutSessions {
             }
             details.put("Weapons", weaponList);
             s.kits = HideoutWorkshop.kits(player);
+            s.smallKits = HideoutWorkshop.smallKits(player);
             s.credit = Math.max(0, state.getInt("WorkshopCredit"));
             s.owned = com.raidpack.hideout.compat.TaczWorkshop.ownedIds(player);
         }
@@ -158,6 +166,7 @@ public final class HideoutSessions {
                     selectedTarget == null ? ItemStack.EMPTY : selectedTarget.stack())
                     || !sameArmors(session.weapons, com.raidpack.hideout.compat.TaczWorkshop.weapons(player)));
             boolean pricesChanged = session.kind.equals("workshop") && (session.kits != HideoutWorkshop.kits(player)
+                    || session.smallKits != HideoutWorkshop.smallKits(player)
                     || session.credit != Math.max(0, HideoutService.state(player).getInt("WorkshopCredit"))
                     || !session.owned.equals(com.raidpack.hideout.compat.TaczWorkshop.ownedIds(player)));
             if (session.kind.equals("workshop") && (!sameArmors(session.armors, HideoutWorkshop.armors(player)) || gunChanged || pricesChanged)) session.revision++;

@@ -151,8 +151,11 @@ public final class RaidDiscovery {
             // Every clue within the budget earns its own stash, so two or three PDAs
             // from crates never point at the same cache. Only an exhausted budget shares.
             case BODY -> cache = RaidStashState.forSource(state, sourceId);
-            case NEW -> cache = prepareCache(player,
-                    npc ? RaidIntelData.source(stack) : BlockPos.of(state.getLong("Entry")), sourceId);
+            case NEW -> {
+                BlockPos origin = npc ? RaidIntelData.source(stack) : BlockPos.of(state.getLong("Entry"));
+                cache = prepareTrapCache(player, origin, sourceId);
+                if (cache.isEmpty()) cache = prepareCache(player, origin, sourceId);
+            }
             default -> cache = new CompoundTag();
         }
         if (cache.isEmpty()) cache = RaidStashState.leastHinted(state);
@@ -161,6 +164,65 @@ public final class RaidDiscovery {
             RaidStashState.addHint(cache);
             RaidStashState.bindSource(state, sourceId, cache.getString("Id"));
         }
+    }
+
+    private static CompoundTag prepareTrapCache(ServerPlayer player, BlockPos origin, String sourceId) {
+        if (!com.raidpack.ai.events.BanditAmbushDirector.canStageFromDiscovery(player)
+                || !com.raidpack.ai.events.BanditAmbushRules.rollTrap(player.serverLevel().random.nextInt(10_000))) {
+            return new CompoundTag();
+        }
+        var staged = com.raidpack.ai.events.BanditAmbushDirector.stageFromDiscovery(player, origin);
+        if (staged == null) return new CompoundTag();
+        return addTrapCache(player, staged.cacheId(), sourceId, staged.anchor(), staged.areaX(), staged.areaZ());
+    }
+
+    private static CompoundTag addTrapCache(ServerPlayer player, String cacheId, String sourceId,
+                                            BlockPos anchor, int areaX, int areaZ) {
+        CompoundTag state = state(player);
+        if (state.getString("Session").isBlank() || !RaidStashState.canAdd(state)) return new CompoundTag();
+        QuestLocation location = QuestLocation.fromId(AgropromRaid.location(player).id());
+        CompoundTag cache = new CompoundTag();
+        cache.putString("Id", cacheId);
+        cache.putString("SourceId", sourceId);
+        cache.putLong("Cache", anchor.asLong());
+        cache.putInt("AreaX", areaX);
+        cache.putInt("AreaZ", areaZ);
+        cache.putInt("Level", location.level());
+        cache.putBoolean("Trap", true);
+        cache.putBoolean("Triggered", false);
+        RaidStashState.caches(state).add(cache);
+        sync(player);
+        return cache;
+    }
+
+    /** Registers a command-spawned bandit ambush as an indistinguishable stash lead. */
+    public static boolean registerTrapCache(ServerPlayer player, String cacheId,
+                                            BlockPos anchor, int areaX, int areaZ) {
+        if (!AgropromRaid.isActive(player)) return false;
+        return !addTrapCache(player, cacheId, "", anchor, areaX, areaZ).isEmpty();
+    }
+
+    /** Builds a loot PDA bound to an existing ambush trap cache. */
+    public static ItemStack createTrapPda(ServerPlayer player, String cacheId) {
+        if (!AgropromRaid.isActive(player)) return ItemStack.EMPTY;
+        CompoundTag state = state(player);
+        CompoundTag cache = RaidStashState.find(state, cacheId);
+        if (cache.isEmpty() || !cache.getBoolean("Trap")) return ItemStack.EMPTY;
+        ItemStack stack = new ItemStack(ExampleMod.LOOT_PDA.get());
+        RaidIntelData.recordLootSession(stack, state.getString("Session"));
+        RaidIntelData.bind(stack, state.getString("Session"), cacheId);
+        RaidStashState.addHint(cache);
+        return stack;
+    }
+
+    /** Hides the fake stash search circle once the bandits spring or lose the ambush. */
+    public static void markTrapTriggered(ServerPlayer player, String cacheId) {
+        if (player == null || cacheId == null || cacheId.isBlank()) return;
+        CompoundTag state = state(player);
+        CompoundTag cache = RaidStashState.find(state, cacheId);
+        if (cache.isEmpty() || !cache.getBoolean("Trap") || cache.getBoolean("Triggered")) return;
+        cache.putBoolean("Triggered", true);
+        sync(player);
     }
 
     @SubscribeEvent
@@ -210,6 +272,10 @@ public final class RaidDiscovery {
             ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.STASH, Component.translatable("raid.raidpack.stash_already_looted"));
             return;
         }
+        if (cache.getBoolean("Trap") && cache.getBoolean("Triggered")) {
+            RaidIntelData.markRead(stack);
+            return;
+        }
         boolean alreadyKnown = cache.getBoolean("Revealed");
         cache.putBoolean("Revealed", true);
         RaidIntelData.markRead(stack);
@@ -217,6 +283,9 @@ public final class RaidDiscovery {
         if (!alreadyKnown) {
             ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.STASH,
                     Component.translatable("raid.raidpack.intel_received"));
+        }
+        if (cache.getBoolean("Trap")) {
+            com.raidpack.ai.events.BanditAmbushDirector.onTrapRevealed(player, cache.getString("Id"));
         }
     }
 
@@ -229,7 +298,7 @@ public final class RaidDiscovery {
         boolean changed = false;
         for (int i = 0; i < caches.size(); i++) {
             CompoundTag cache = caches.getCompound(i);
-            if (cache.getBoolean("Found")) continue;
+            if (cache.getBoolean("Found") || cache.getBoolean("Trap")) continue;
             BlockPos pos = BlockPos.of(cache.getLong("Cache"));
             boolean destroyed = level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
                     && !RaidCrateLoot.isLootCrate(level.getBlockState(pos).getBlock());
@@ -254,8 +323,10 @@ public final class RaidDiscovery {
         for (ServerLevel level : player.serverLevel().getServer().getAllLevels()) {
             if (!level.dimension().location().toString().equals(state.getString("Dimension"))) continue;
             for (int i = 0; i < caches.size(); i++) {
+                CompoundTag cache = caches.getCompound(i);
+                if (cache.getBoolean("Trap")) continue;
                 DiscoveryStashLoot.removeRemaining(DecorCrateStorage.get(level)
-                        .getIfExists(BlockPos.of(caches.getCompound(i).getLong("Cache"))), state.getString("Session"));
+                        .getIfExists(BlockPos.of(cache.getLong("Cache"))), state.getString("Session"));
             }
         }
         player.getPersistentData().remove(ROOT);
@@ -268,7 +339,7 @@ public final class RaidDiscovery {
         ListTag caches = RaidStashState.caches(state);
         for (int i = 0; i < caches.size(); i++) {
             CompoundTag cache = caches.getCompound(i);
-            boolean visible = cache.getBoolean("Revealed") && !cache.getBoolean("Found");
+            boolean visible = cache.getBoolean("Revealed") && !cache.getBoolean("Found") && !cache.getBoolean("Triggered");
             views.add(new SyncRaidIntelPacket.CacheView(cache.getString("Id"),
                     visible ? cache.getInt("AreaX") : 0, visible ? cache.getInt("AreaZ") : 0,
                     visible ? RaidIntelRules.SEARCH_RADIUS : 0, cache.getBoolean("Found"), cache.getInt("Level")));

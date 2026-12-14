@@ -45,12 +45,13 @@ vec3 viewPosFromDepth(vec2 uv, float depth) {
 }
 
 float screenSpaceOcclusion(vec3 pSurface, vec3 pLight, float dist, ivec2 maxPix) {
-    if (dist < 0.55 || pLight.z > -0.15) {
+    if (dist < 0.65 || pLight.z > -0.15) {
         return 1.0;
     }
-    float blocked = 0.0;
+    float blockedSum = 0.0;
+    float blockedPeak = 0.0;
     for (int step = 0; step < 4; step++) {
-        float t = 0.24 + float(step) * 0.19;
+        float t = 0.22 + float(step) * 0.20;
         vec3 pSample = mix(pSurface, pLight, t);
         if (pSample.z > -0.12) {
             continue;
@@ -73,15 +74,20 @@ float screenSpaceOcclusion(vec3 pSurface, vec3 pLight, float dist, ivec2 maxPix)
         }
         vec3 sceneP = viewPosFromDepth((vec2(sPix) + 0.5) / OutSize, sceneD);
         float diff = sceneP.z - pSample.z;
-        float bias = 0.16 + 0.014 * abs(pSample.z);
-        float hit = smoothstep(bias, bias + 0.55, diff)
-                  * (1.0 - smoothstep(2.2, 3.8, diff));
-        blocked = max(blocked, hit);
-        if (blocked >= 0.96) {
-            break;
-        }
+        float bias = 0.20 + 0.016 * abs(pSample.z);
+        float hit = smoothstep(bias, bias + 0.85, diff)
+                  * (1.0 - smoothstep(2.4, 4.2, diff));
+        blockedSum += hit;
+        blockedPeak = max(blockedPeak, hit);
     }
-    return 1.0 - blocked * 0.65;
+    // Blend average and peak so a single grass blade never cuts a hard shadow,
+    // while solid walls and ridges still cast a soft penumbra.
+    float blocked = mix(blockedSum * 0.25, blockedPeak, 0.35);
+    return 1.0 - blocked * 0.45;
+}
+
+float ditherNoise(vec2 fragCoord) {
+    return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));
 }
 
 void main() {
@@ -105,6 +111,7 @@ void main() {
 
     vec3 normal = -rayDir;
     float smoothSurface = 0.0;
+    float thinBlade = 0.0;
     bool normalComputed = false;
 
     vec3 totalDiffuse = vec3(0.0);
@@ -138,10 +145,12 @@ void main() {
                     vec3 pR = viewPosFromDepth((vec2(pixR) + 0.5) / size, texelFetch(SceneDepth, pixR, 0).r);
                     vec3 pD = viewPosFromDepth((vec2(pixD) + 0.5) / size, texelFetch(SceneDepth, pixD, 0).r);
                     vec3 pU = viewPosFromDepth((vec2(pixU) + 0.5) / size, texelFetch(SceneDepth, pixU, 0).r);
-                    float zDiffX = min(abs(pR.z - pC.z), abs(pC.z - pL.z));
-                    float zDiffY = min(abs(pU.z - pC.z), abs(pC.z - pD.z));
-                    vec3 dx = (abs(pR.z - pC.z) < abs(pC.z - pL.z)) ? (pR - pC) : (pC - pL);
-                    vec3 dy = (abs(pU.z - pC.z) < abs(pC.z - pD.z)) ? (pU - pC) : (pC - pD);
+                    float dR = pR.z - pC.z;
+                    float dL = pC.z - pL.z;
+                    float dU = pU.z - pC.z;
+                    float dD = pC.z - pD.z;
+                    vec3 dx = (abs(dR) < abs(dL)) ? (pR - pC) : (pC - pL);
+                    vec3 dy = (abs(dU) < abs(dD)) ? (pU - pC) : (pC - pD);
                     vec3 rawN = cross(dx, dy);
                     float nLen = length(rawN);
                     if (nLen > 1.0e-5) {
@@ -150,29 +159,68 @@ void main() {
                             normal = -normal;
                         }
                     }
-                    // Suppress specular sparkles on thin grass blades and sharp depth silhouettes.
-                    smoothSurface = 1.0 - smoothstep(0.08, 0.24, max(zDiffX, zDiffY));
+                    // Detect grass blades, foliage and sharp block silhouettes via depth curvature
+                    // scaled with distance so smooth slopes keep volume while grass stays velvety.
+                    float depthEdge = max(min(abs(dR), abs(dL)), min(abs(dU), abs(dD)));
+                    float depthBreak = max(abs(dR - dL), abs(dU - dD));
+                    float distScale = 1.0 + surfaceDist * 0.045;
+                    smoothSurface = 1.0 - smoothstep(0.05 * distScale, 0.22 * distScale,
+                            max(depthEdge, depthBreak * 0.65));
+
+                    // Detect foreground grass blades and fine foliage: a narrow blade sits closer
+                    // to the camera than the ground behind it on BOTH sides (horizontally for upright
+                    // blades, vertically for bent blades), whereas solid planes drop away on at most one side.
+                    int s1 = max(3, int(size.y * 0.005));
+                    int s2 = max(6, int(size.y * 0.013));
+                    ivec2 pixL1 = clamp(pixel + ivec2(-s1, 0), ivec2(0), maxPix);
+                    ivec2 pixR1 = clamp(pixel + ivec2(s1, 0), ivec2(0), maxPix);
+                    ivec2 pixL2 = clamp(pixel + ivec2(-s2, 0), ivec2(0), maxPix);
+                    ivec2 pixR2 = clamp(pixel + ivec2(s2, 0), ivec2(0), maxPix);
+                    ivec2 pixD1 = clamp(pixel + ivec2(0, -s1), ivec2(0), maxPix);
+                    ivec2 pixU1 = clamp(pixel + ivec2(0, s1), ivec2(0), maxPix);
+                    float zL1 = viewPosFromDepth((vec2(pixL1) + 0.5) / size, texelFetch(SceneDepth, pixL1, 0).r).z;
+                    float zR1 = viewPosFromDepth((vec2(pixR1) + 0.5) / size, texelFetch(SceneDepth, pixR1, 0).r).z;
+                    float zL2 = viewPosFromDepth((vec2(pixL2) + 0.5) / size, texelFetch(SceneDepth, pixL2, 0).r).z;
+                    float zR2 = viewPosFromDepth((vec2(pixR2) + 0.5) / size, texelFetch(SceneDepth, pixR2, 0).r).z;
+                    float zD1 = viewPosFromDepth((vec2(pixD1) + 0.5) / size, texelFetch(SceneDepth, pixD1, 0).r).z;
+                    float zU1 = viewPosFromDepth((vec2(pixU1) + 0.5) / size, texelFetch(SceneDepth, pixU1, 0).r).z;
+                    float dropL = max(pC.z - pL.z, max(pC.z - zL1, pC.z - zL2));
+                    float dropR = max(pC.z - pR.z, max(pC.z - zR1, pC.z - zR2));
+                    float dropD = max(pC.z - pD.z, pC.z - zD1);
+                    float dropU = max(pC.z - pU.z, pC.z - zU1);
+                    float bladeDrop = max(min(dropL, dropR), min(dropD, dropU));
+                    float bladeThresh = 0.055 + surfaceDist * 0.018;
+                    thinBlade = smoothstep(bladeThresh, bladeThresh * 2.6, bladeDrop);
                     normalComputed = true;
                 }
                 float dist = sqrt(max(distSqr, 1.0e-4));
                 vec3 L = toLight / dist;
                 float ratio = dist / radius;
                 float win = clamp(1.0 - ratio * ratio, 0.0, 1.0);
-                float atten = (win * win * win) / (1.0 + 0.42 * distSqr);
+                float softWin = win * win * win;
+                // Localized soft falloff: smooth core without scorching the ground,
+                // fading naturally before washing out distant tree canopies and walls.
+                float atten = softWin / (1.48 + 0.56 * distSqr);
 
-                // Soft area-light wrap + gentle indirect spill so 90-degree Minecraft block
-                // ledges transition smoothly instead of snapping to pitch black on top faces.
+                // Solid terrain & walls keep natural 3D volume with soft wrap, while thin
+                // foreground grass blades use two-sided translucent lighting so blades
+                // between the camera and anomaly never turn into pitch-black needles.
                 float rawNdotL = dot(normal, L);
-                float direct = pow(clamp((rawNdotL + 0.55) / 1.55, 0.0, 1.0), 1.35);
-                float bounce = 0.14 * smoothstep(-0.65, 0.25, rawNdotL);
-                float shade = min(1.0, direct + bounce);
+                float wrap = clamp((rawNdotL + 0.58) / 1.58, 0.0, 1.0);
+                float direct = pow(wrap, 1.30);
+                float bounce = 0.12 * smoothstep(-0.70, 0.28, rawNdotL);
+                float surfaceShade = min(1.0, direct * 0.92 + bounce);
+                float bladeShade = 0.36 + 0.44 * mix(abs(rawNdotL), 0.70, 0.40);
+                float shade = mix(surfaceShade, bladeShade, thinBlade);
                 float peak = max(lightRGB.r, max(lightRGB.g, lightRGB.b));
                 float contrib = atten * shade * peak;
-                if (contrib > 0.002) {
+                if (contrib > 0.00008) {
                     vec3 H = normalize(L + viewDir);
-                    float spec = pow(max(dot(normal, H), 0.0), 14.0) * 0.06 * smoothSurface
-                               * smoothstep(0.08, 0.30, rawNdotL);
-                    float occFade = smoothstep(0.008, 0.045, contrib);
+                    float smoothSqr = smoothSurface * smoothSurface * (1.0 - thinBlade);
+                    float spec = pow(max(dot(normal, H), 0.0), 12.0) * 0.032 * smoothSqr
+                               * smoothstep(0.10, 0.36, rawNdotL);
+                    float occWeight = mix(1.0, 0.25, thinBlade) * mix(0.45, 1.0, smoothSurface);
+                    float occFade = smoothstep(0.012, 0.060, contrib) * occWeight;
                     float rawOcc = occFade > 0.0 ? screenSpaceOcclusion(pC, lightPos, dist, maxPix) : 1.0;
                     float occ = mix(1.0, rawOcc, occFade);
                     totalDiffuse += lightRGB * (atten * shade * occ);
@@ -187,13 +235,15 @@ void main() {
                 float tClamped = min(proj, surfaceDist);
                 vec3 closest = rayDir * tClamped;
                 float perpSqr = dot(lightPos - closest, lightPos - closest);
-                float airRad = min(radius * 0.24, 2.3);
+                float airRad = min(radius * 0.34, 2.8);
                 float airRadSqr = airRad * airRad;
                 if (perpSqr < airRadSqr) {
-                    float air = exp(-perpSqr / max(airRadSqr * 0.22, 0.04))
-                              * smoothstep(airRadSqr, 0.0, perpSqr);
-                    float depthVis = smoothstep(-0.35, 0.65, surfaceDist - proj);
-                    totalAir += lightRGB * (scatter * air * depthVis);
+                    float wideHaze = exp(-perpSqr / max(airRadSqr * 0.24, 0.06)) * 0.62;
+                    float innerGlow = exp(-perpSqr / max(airRadSqr * 0.055, 0.02)) * 0.48;
+                    float air = (wideHaze + innerGlow) * smoothstep(airRadSqr, 0.0, perpSqr);
+                    float depthVis = smoothstep(-0.55, 1.15, surfaceDist - proj);
+                    float nearFade = smoothstep(0.55, 2.2, proj);
+                    totalAir += lightRGB * (scatter * air * depthVis * nearFade);
                 }
             }
         }
@@ -208,15 +258,27 @@ void main() {
     vec3 sceneLin = pow(max(sceneSRGB, vec3(0.0)), vec3(2.2));
     float sceneLuma = dot(sceneSRGB, vec3(0.299, 0.587, 0.114));
     float day = clamp(Daylight, 0.0, 1.0);
-    float refWhite = mix(0.08, 0.55, day);
-    float albedoLuma = mix(0.18, 0.85, pow(smoothstep(0.002, refWhite, sceneLuma), 0.78));
-    vec3 chromaTint = mix(vec3(1.0), clamp(sceneSRGB / max(sceneLuma, 0.022), 0.48, 1.42), 0.45);
+    // Preserve real night-time block & terrain textures instead of painting a flat gray floor.
+    float refWhite = mix(0.075, 0.55, day);
+    float texCurve = pow(smoothstep(0.001, refWhite, sceneLuma), 0.78);
+    float albedoMin = mix(0.055, 0.14, day);
+    float albedoMax = mix(0.76, 0.85, day);
+    float albedoLuma = mix(albedoMin, albedoMax, texCurve);
+    // Keep thin grass blades softly lit even when their unlit night color is near black.
+    albedoLuma = mix(albedoLuma, max(albedoLuma, 0.20), thinBlade);
+    float chromaWeight = 0.52 * smoothstep(0.003, 0.032, sceneLuma);
+    vec3 chromaTint = mix(vec3(1.0), clamp(sceneSRGB / max(sceneLuma, 0.014), 0.50, 1.45), chromaWeight);
     vec3 surfaceAlbedo = albedoLuma * chromaTint;
 
     float dayDamp = mix(1.0, 0.18, smoothstep(0.05, 0.85, day));
     vec3 addedLin = ((totalDiffuse + totalSpec) * surfaceAlbedo + totalAir) * dayDamp;
-    vec3 softAdded = addedLin / (1.0 + addedLin * 0.70);
+    // Luminance-preserving soft rolloff keeps overlapping anomaly fields rich and colorful
+    // instead of desaturating bright spots into harsh chalky white.
+    float addedLuma = dot(addedLin, vec3(0.2126, 0.7152, 0.0722));
+    vec3 softAdded = addedLin / (1.0 + addedLuma * 0.90);
     vec3 finalLin = sceneLin + softAdded;
     vec3 finalSRGB = pow(max(finalLin, vec3(0.0)), vec3(1.0 / 2.2));
-    fragColor = vec4(clamp(finalSRGB, 0.0, 1.0), 1.0);
+    float ditherMask = smoothstep(0.0, 0.015, max(softAdded.r, max(softAdded.g, softAdded.b)));
+    float dither = (ditherNoise(gl_FragCoord.xy) - 0.5) * (1.2 / 255.0) * ditherMask;
+    fragColor = vec4(clamp(finalSRGB + dither, 0.0, 1.0), 1.0);
 }

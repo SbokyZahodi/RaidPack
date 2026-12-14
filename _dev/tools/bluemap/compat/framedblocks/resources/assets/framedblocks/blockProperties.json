@@ -3,11 +3,23 @@
     "culling": false,
     "occluding": false
   },
+  "framedblocks:framed_collapsible_block[face=down]": {
+    "culling": false,
+    "occluding": false
+  },
   "framedblocks:framed_collapsible_block[face=up]": {
     "culling": false,
     "occluding": false
   },
+  "framedblocks:framed_collapsible_block[face=north]": {
+    "culling": false,
+    "occluding": false
+  },
   "framedblocks:framed_collapsible_block[face=south]": {
+    "culling": false,
+    "occluding": false
+  },
+  "framedblocks:framed_collapsible_block[face=west]": {
     "culling": false,
     "occluding": false
   },

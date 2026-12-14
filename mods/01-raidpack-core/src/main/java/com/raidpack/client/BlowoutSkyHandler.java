@@ -3,6 +3,7 @@ package com.raidpack.client;
 import com.raidpack.ExampleMod;
 import com.raidpack.blowout.BlowoutPhase;
 import com.raidpack.blowout.BlowoutPresentation;
+import com.raidpack.compat.oculus.OculusWindUniforms;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -27,6 +28,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
@@ -51,6 +53,8 @@ public final class BlowoutSkyHandler {
     private static final ResourceLocation SKY_SHADER_ID = new ResourceLocation(ExampleMod.MODID, "blowout_sky");
     private static final ResourceLocation SKYBOX_SHADER_ID = new ResourceLocation(ExampleMod.MODID, "blowout_skybox");
     private static final ResourceLocation FLASH_SHADER_ID = new ResourceLocation(ExampleMod.MODID, "blowout_flash");
+    private static final ResourceLocation FX_ALPHA_SHADER_ID = new ResourceLocation(ExampleMod.MODID, "blowout_fx_alpha");
+    private static final ResourceLocation FX_ADD_SHADER_ID = new ResourceLocation(ExampleMod.MODID, "blowout_fx_add");
     private static final ResourceLocation SKY_TEXTURE_ID =
             new ResourceLocation(ExampleMod.MODID, "textures/environment/blowout_sky.png");
 
@@ -58,6 +62,8 @@ public final class BlowoutSkyHandler {
     private static volatile ShaderInstance skyShader;
     private static volatile ShaderInstance skyboxShader;
     private static volatile ShaderInstance flashShader;
+    private static volatile ShaderInstance fxAlphaShader;
+    private static volatile ShaderInstance fxAddShader;
 
     private BlowoutSkyHandler() {
     }
@@ -73,10 +79,14 @@ public final class BlowoutSkyHandler {
             skyShader = null;
             skyboxShader = null;
             flashShader = null;
+            fxAlphaShader = null;
+            fxAddShader = null;
             register(event, GRADE_SHADER_ID, DefaultVertexFormat.POSITION_COLOR, shader -> gradeShader = shader);
             register(event, SKY_SHADER_ID, DefaultVertexFormat.POSITION_COLOR, shader -> skyShader = shader);
             register(event, SKYBOX_SHADER_ID, DefaultVertexFormat.POSITION, shader -> skyboxShader = shader);
             register(event, FLASH_SHADER_ID, DefaultVertexFormat.POSITION_COLOR, shader -> flashShader = shader);
+            register(event, FX_ALPHA_SHADER_ID, DefaultVertexFormat.POSITION_TEX_COLOR, shader -> fxAlphaShader = shader);
+            register(event, FX_ADD_SHADER_ID, DefaultVertexFormat.POSITION_TEX_COLOR, shader -> fxAddShader = shader);
         }
 
         private static void register(RegisterShadersEvent event, ResourceLocation id, VertexFormat format,
@@ -99,8 +109,11 @@ public final class BlowoutSkyHandler {
             return;
         }
         float intensity = BlowoutClient.visualIntensity(partialTick);
+        float overcast = BlowoutClient.visualOvercast(partialTick);
         float pulse = BlowoutOverlay.pulse(partialTick);
-        if (intensity + pulse <= 0.01F) {
+        float boltFlash = BlowoutEffectsClient.boltFlash(partialTick);
+        boolean hasFx = BlowoutEffectsClient.hasVisibleEffects();
+        if (intensity + overcast + pulse + boltFlash <= 0.01F && !hasFx) {
             return;
         }
         // A missing or broken shader must never fall back to a core draw inside
@@ -110,23 +123,18 @@ public final class BlowoutSkyHandler {
         ShaderInstance sky = skyShader;
         ShaderInstance skybox = skyboxShader;
         ShaderInstance flash = flashShader;
-        if (grade == null && sky == null && skybox == null && flash == null) {
+        ShaderInstance fxAlpha = fxAlphaShader;
+        ShaderInstance fxAdd = fxAddShader;
+        if (grade == null && sky == null && skybox == null && flash == null && fxAlpha == null && fxAdd == null) {
             return;
         }
 
-        AbstractTexture skyTexture = null;
-        if (skybox != null) {
-            skyTexture = mc.getTextureManager().getTexture(SKY_TEXTURE_ID);
-            if (skyTexture == null || skyTexture.getId() <= 0) {
-                skybox = null;
-            }
-        }
-
         ShaderInstance skyboxPass = skybox;
-        float flashAmount = BlowoutSkyCurve.flash(pulse, intensity);
-        float skyAlpha = BlowoutSkyCurve.skyboxAlpha(intensity);
+        float flashAmount = BlowoutSkyCurve.flash(Math.max(pulse, boltFlash * 0.85F), intensity);
+        float skyAlpha = Math.max(overcast, BlowoutSkyCurve.skyboxAlpha(intensity));
         float hazeAlpha = BlowoutSkyCurve.hazeAlpha(intensity, pulse, skyboxPass != null);
-        float flashAlpha = BlowoutSkyCurve.flashOverlayAlpha(pulse);
+        float flashAlpha = BlowoutSkyCurve.flashOverlayAlpha(pulse, boltFlash, snapshot.sheltered());
+        float daylight = Math.max(0.0F, Math.min(1.0F, 1.0F - mc.level.getSkyDarken() / 11.0F));
 
         // World composition has returned; the main target retains world depth.
         int drawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -147,11 +155,14 @@ public final class BlowoutSkyHandler {
         GL11.glGetIntegerv(GL11.GL_COLOR_WRITEMASK, colorMask);
         ShaderInstance shader = RenderSystem.getShader();
         int shaderTexture = RenderSystem.getShaderTexture(0);
+        int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int boundTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         float[] color = RenderSystem.getShaderColor().clone();
         Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
         VertexSorting sorting = RenderSystem.getVertexSorting();
 
+        mc.getMainRenderTarget().bindWrite(true);
+        BlowoutDepthCapture.Capture depthCapture = BlowoutDepthCapture.prepareCompletedWorld(mc);
         mc.getMainRenderTarget().bindWrite(true);
         RenderSystem.setProjectionMatrix(new Matrix4f(), VertexSorting.ORTHOGRAPHIC_Z);
         RenderSystem.enableDepthTest();
@@ -174,18 +185,16 @@ public final class BlowoutSkyHandler {
             Matrix4f pose = poses.last().pose();
             BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-            if (grade != null) {
+            if (grade != null && (intensity > 0.005F || overcast > 0.005F)) {
                 RenderSystem.setShader(() -> grade);
                 // Multiplication darkens existing daylight instead of adding an opaque red veil.
-                // Apply after Oculus's final composition so its lighting cannot overwrite it.
+                // Starts as cool overcast gloom during early WARNING, then deepens into crimson.
                 RenderSystem.disableDepthTest();
                 RenderSystem.blendFuncSeparate(GL11.GL_DST_COLOR, GL11.GL_ZERO, GL11.GL_ZERO, GL11.GL_ONE);
-                int red = Math.round(255.0F * BlowoutPresentation.lightMultiplier(
-                        Math.min(1.0F, intensity + pulse * 0.45F), 0));
-                int green = Math.round(255.0F * BlowoutPresentation.lightMultiplier(
-                        Math.min(1.0F, intensity + pulse * 0.45F), 1));
-                int blue = Math.round(255.0F * BlowoutPresentation.lightMultiplier(
-                        Math.min(1.0F, intensity + pulse * 0.45F), 2));
+                float gradeStrength = BlowoutSkyCurve.gradeIntensity(intensity, boltFlash, snapshot.sheltered());
+                int red = Math.round(255.0F * BlowoutSkyCurve.overcastLightMultiplier(overcast, gradeStrength, 0));
+                int green = Math.round(255.0F * BlowoutSkyCurve.overcastLightMultiplier(overcast, gradeStrength, 1));
+                int blue = Math.round(255.0F * BlowoutSkyCurve.overcastLightMultiplier(overcast, gradeStrength, 2));
                 builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
                 builder.vertex(pose, -1, 1, 1).color(red, green, blue, 255).endVertex();
                 builder.vertex(pose, 1, 1, 1).color(red, green, blue, 255).endVertex();
@@ -194,25 +203,24 @@ public final class BlowoutSkyHandler {
                 BufferUploader.drawWithShader(builder.end());
             }
 
-            if (skyboxPass != null && skyTexture != null && skyAlpha > 0.001F) {
-                RenderSystem.enableDepthTest();
-                RenderSystem.depthFunc(GL11.GL_EQUAL);
+            if (skyboxPass != null && skyAlpha > 0.001F) {
+                boolean useMask = depthCapture.ready();
+                if (useMask) {
+                    RenderSystem.disableDepthTest();
+                    skyboxPass.setSampler("SolidDepth", depthCapture.solidDepthTex());
+                    skyboxPass.setSampler("SceneDepth", depthCapture.sceneDepthTex());
+                    skyboxPass.setSampler("SceneColor", depthCapture.sceneColorTex());
+                } else {
+                    RenderSystem.enableDepthTest();
+                    RenderSystem.depthFunc(GL11.GL_EQUAL);
+                }
                 RenderSystem.depthMask(false);
                 RenderSystem.disableCull();
                 RenderSystem.enableBlend();
                 RenderSystem.defaultBlendFunc();
                 RenderSystem.setShader(() -> skyboxPass);
-                int textureId = skyTexture.getId();
-                GlStateManager._bindTexture(textureId);
-                // The panorama wraps horizontally; the poles must clamp, not mirror.
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-                skyboxPass.setSampler("Sampler0", skyTexture);
-                RenderSystem.setShaderTexture(0, textureId);
-                bindSkyboxUniforms(skyboxPass, mc, partialTick, worldProjection, worldPose.last().pose(),
-                        intensity, flashAmount, skyAlpha);
+                bindSkyboxUniforms(skyboxPass, worldProjection, worldPose.last().pose(),
+                        daylight, intensity, flashAmount, boltFlash, skyAlpha, useMask);
                 builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
                 builder.vertex(pose, -1.0F, 1.0F, 1.0F).endVertex();
                 builder.vertex(pose, 1.0F, 1.0F, 1.0F).endVertex();
@@ -240,6 +248,11 @@ public final class BlowoutSkyHandler {
                 vertex(builder, pose, 1.0F, -1.0F, bottomAlpha);
                 vertex(builder, pose, -1.0F, -1.0F, bottomAlpha);
                 BufferUploader.drawWithShader(builder.end());
+            }
+
+            if (hasFx) {
+                BlowoutEffectsClient.render(mc, partialTick, worldPose, worldProjection,
+                        fxAlpha, fxAdd, boltFlash, daylight, depthCapture);
             }
 
             if (flash != null && flashAlpha > 0.001F) {
@@ -270,6 +283,7 @@ public final class BlowoutSkyHandler {
             RenderSystem.setShaderColor(color[0], color[1], color[2], color[3]);
             RenderSystem.setShader(() -> shader);
             RenderSystem.setShaderTexture(0, shaderTexture);
+            RenderSystem.activeTexture(activeTexture);
             GlStateManager._bindTexture(boundTexture);
             GlStateManager._glUseProgram(program);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
@@ -278,8 +292,9 @@ public final class BlowoutSkyHandler {
         }
     }
 
-    private static void bindSkyboxUniforms(ShaderInstance shader, Minecraft mc, float partialTick,
-                                           Matrix4f projection, Matrix4f worldView, float intensity, float flash, float skyAlpha) {
+    private static void bindSkyboxUniforms(ShaderInstance shader, Matrix4f projection, Matrix4f worldView,
+                                           float daylight, float intensity, float flash, float boltFlash,
+                                           float skyAlpha, boolean useDepthMask) {
         // Use the exact matrices submitted to LevelRenderer, including walking
         // bob, hurt tilt, Forge camera roll and projection effects. Extracting
         // only FOV or rebuilding yaw/pitch pins the panorama during those effects.
@@ -287,12 +302,19 @@ public final class BlowoutSkyHandler {
         if (inverse != null) {
             inverse.set(BlowoutSkyView.inverseViewProjection(projection, worldView));
         }
+        setUniform(shader, "SkyTime", (float) OculusWindUniforms.windTime());
+        setUniform(shader, "Daylight", daylight);
         setUniform(shader, "Intensity", intensity);
         setUniform(shader, "Flash", flash);
+        setUniform(shader, "BoltFlash", boltFlash);
+        var flashDir = shader.getUniform("FlashDir");
+        if (flashDir != null) {
+            flashDir.set(BlowoutEffectsClient.flashDirX(),
+                    BlowoutEffectsClient.flashDirY(),
+                    BlowoutEffectsClient.flashDirZ());
+        }
         setUniform(shader, "SkyAlpha", skyAlpha);
-        double gameTime = mc.level == null ? 0.0D : mc.level.getGameTime();
-        setUniform(shader, "SkyDrift", BlowoutSkyCurve.drift(gameTime, partialTick));
-        setUniform(shader, "ShimmerTime", BlowoutSkyCurve.shimmerTime(gameTime, partialTick));
+        setUniform(shader, "UseDepthMask", useDepthMask ? 1.0F : 0.0F);
     }
 
     private static void setUniform(ShaderInstance shader, String name, float value) {
@@ -322,9 +344,14 @@ public final class BlowoutSkyHandler {
         }
         if (event.getCamera().getFluidInCamera() != FogType.NONE) return;
         float intensity = BlowoutClient.visualIntensity(event.getPartialTick());
-        if (intensity <= 0.01F) {
+        float overcast = BlowoutClient.visualOvercast(event.getPartialTick());
+        if (intensity <= 0.01F && overcast <= 0.01F) {
             return;
         }
+        float day = Math.max(0.22F, Math.min(1.0F, 1.0F - mc.level.getSkyDarken() / 11.0F));
+        float ovR = 0.46F * day;
+        float ovG = 0.49F * day;
+        float ovB = 0.53F * day;
         // Warm orange-red like the StalCraft ejection fog, not a pure red wash.
         float targetR = 0.58F;
         float targetG = 0.11F;
@@ -338,13 +365,18 @@ public final class BlowoutSkyHandler {
             targetB = Math.min(1.0F, targetB + flicker * 0.10F);
         }
         float flash = BlowoutSkyCurve.flash(BlowoutOverlay.pulse(event.getPartialTick()), intensity);
-        targetR = Math.min(1.0F, targetR + flash * 0.20F);
-        targetG = Math.min(1.0F, targetG + flash * 0.08F);
-        targetB = Math.min(1.0F, targetB + flash * 0.03F);
-        float blend = intensity * 0.9F;
-        event.setRed(Mth.lerp(blend, event.getRed(), targetR));
-        event.setGreen(Mth.lerp(blend, event.getGreen(), targetG));
-        event.setBlue(Mth.lerp(blend, event.getBlue(), targetB));
+        float boltFlash = BlowoutEffectsClient.boltFlash((float) event.getPartialTick());
+        targetR = Math.min(1.0F, targetR + flash * 0.20F + boltFlash * 0.34F);
+        targetG = Math.min(1.0F, targetG + flash * 0.08F + boltFlash * 0.22F);
+        targetB = Math.min(1.0F, targetB + flash * 0.03F + boltFlash * 0.14F);
+        float redBlend = Mth.clamp(intensity / 0.65F, 0.0F, 1.0F);
+        float fogR = Mth.lerp(redBlend, Math.min(1.0F, ovR + boltFlash * 0.26F), targetR);
+        float fogG = Mth.lerp(redBlend, Math.min(1.0F, ovG + boltFlash * 0.26F), targetG);
+        float fogB = Mth.lerp(redBlend, Math.min(1.0F, ovB + boltFlash * 0.28F), targetB);
+        float blend = Math.max(overcast * 0.68F, intensity * 0.90F);
+        event.setRed(Mth.lerp(blend, event.getRed(), fogR));
+        event.setGreen(Mth.lerp(blend, event.getGreen(), fogG));
+        event.setBlue(Mth.lerp(blend, event.getBlue(), fogB));
     }
 
     @SubscribeEvent
@@ -361,12 +393,15 @@ public final class BlowoutSkyHandler {
             return;
         }
         float intensity = BlowoutClient.visualIntensity(event.getPartialTick());
-        if (intensity <= 0.01F) {
+        float overcast = BlowoutClient.visualOvercast(event.getPartialTick());
+        if (intensity <= 0.01F && overcast <= 0.01F) {
             return;
         }
-        // Oppressive red wall closing in: far plane collapses faster than near.
-        event.scaleFarPlaneDistance(1.0F - 0.55F * intensity);
-        event.scaleNearPlaneDistance(1.0F - 0.35F * intensity);
+        // Brewing storm mist pulls in gently during overcast WARNING, then closes in tightly at STRIKE.
+        float farPull = Math.max(overcast * 0.20F, intensity * 0.55F);
+        float nearPull = Math.max(overcast * 0.10F, intensity * 0.35F);
+        event.scaleFarPlaneDistance(1.0F - farPull);
+        event.scaleNearPlaneDistance(1.0F - nearPull);
         event.setCanceled(true);
     }
 }

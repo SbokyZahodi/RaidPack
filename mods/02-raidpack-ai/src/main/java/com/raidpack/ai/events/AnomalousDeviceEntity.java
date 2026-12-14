@@ -84,11 +84,9 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
     private void tickScannerBeacon() {
         if (tickCount % 60 != 0) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel serverLevel)) return;
-        if (level().getNearestPlayer(this, 24.0D) == null) return;
+        if (level().getNearestPlayer(this, 28.0D) == null) return;
         serverLevel.playSound(null, getX(), getY() + 0.65D, getZ(),
-                RaidEventSounds.SCANNER_BEACON.get(), net.minecraft.sounds.SoundSource.AMBIENT, 0.28F, 1.0F);
-        serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
-                getX(), getY() + 0.95D, getZ(), 3, 0.12D, 0.08D, 0.12D, 0.01D);
+                RaidEventSounds.SCANNER_BEACON.get(), net.minecraft.sounds.SoundSource.AMBIENT, 0.36F, 1.0F);
     }
 
     /**

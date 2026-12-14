@@ -2,6 +2,7 @@ package com.raidpack.client.vegetation;
 
 import com.raidpack.anomalies.AnomalyInstance;
 import com.raidpack.anomalies.AnomalyType;
+import com.raidpack.blowout.BlowoutPhase;
 import com.raidpack.region.ZoneRegion;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -68,23 +69,28 @@ public final class GrassGeometryTest {
         bounds.root(5);
         var box = bounds.box(-128, -64, 256);
         require(box.maxY - box.minY == 4, "Recycled job retained the previous height window");
-        // Probe all LODs, the tallest blades, tile edges, wet wind and maximum
-        // player pressure. No Minecraft client or OpenGL context is created.
+        // Probe all LODs, the tallest blades, tile edges (including far 16x16 edges),
+        // heavy rain, peak blowout hurricane, and maximum player pressure.
+        double[][] states = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
         for (int i = 0; i < 500; i++) {
             long seed = GrassGeometry.seed(i, 71, -i);
             float height = GrassGeometry.height(seed, i % 3);
-            float x = i % 2 == 0 ? 0 : 8, z = i % 3 == 0 ? 0 : 8;
+            float x = i % 2 == 0 ? 0 : NaturalGrassRenderer.TILE_SIZE;
+            float z = i % 3 == 0 ? 0 : NaturalGrassRenderer.TILE_SIZE;
             GrassGeometry.blade((px, py, pz, t, h, nx, ny, nz, shade, dry) -> {
-                for (int time = 0; time < 20; time++) {
-                    double bend = GrassGeometry.wind(x - 128, z + 256, time, t, h, 1);
-                    double contact = t * t * Math.min(h, .7) * .55;
-                    double wx = -128 + px + .87 * bend;
-                    double wy = -64 + py - Math.abs(bend) * .16 * t - h * t * t * .16;
-                    double wz = 256 + pz + .49 * bend;
-                    require(wx - contact >= box.minX && wx + contact <= box.maxX
-                                    && wz - contact >= box.minZ && wz + contact <= box.maxZ
-                                    && wy >= box.minY && wy <= box.maxY,
-                            "Animated blade escaped frustum bounds");
+                for (double[] state : states) {
+                    for (int time = 0; time < 20; time++) {
+                        double[] offset = GrassGeometry.windOffset(x - 128, z + 256, time * 0.7, t, h, state[0], state[1]);
+                        double contact = t * t * Math.min(h, .7) * .55;
+                        double wx = -128 + px + offset[0];
+                        double wy = -64 + py + offset[1] - h * t * t * .16;
+                        double wz = 256 + pz + offset[2];
+                        require(wx - contact >= box.minX && wx + contact <= box.maxX
+                                        && wz - contact >= box.minZ && wz + contact <= box.maxZ
+                                        && wy >= box.minY && wy <= box.maxY,
+                                "Animated blade escaped frustum bounds");
+                        require(wy >= -64 + 5 - 1e-6, "Wind bent blade beneath its root plane");
+                    }
                 }
             }, seed, x, 5, z, height, 1 + i % 3);
         }
@@ -125,6 +131,14 @@ public final class GrassGeometryTest {
         require(windSamplers.get(0).getAsJsonObject().get("name").getAsString().equals("RootLight")
                 && windSamplers.get(1).getAsJsonObject().get("name").getAsString().equals("Sampler2"),
                 "GrassDrawBatch requires RootLight on unit 0 and Minecraft lightmap on unit 1");
+        for (String shaderPath : new String[]{"/assets/raidpack/shaders/core/grass_wind.json",
+                "/assets/raidpack/shaders/core/grass_hysteria.json"}) {
+            boolean hasBlowout = false;
+            for (var uniform : shaderResource(shaderPath).getAsJsonArray("uniforms")) {
+                if ("Blowout".equals(uniform.getAsJsonObject().get("name").getAsString())) hasBlowout = true;
+            }
+            require(hasBlowout, shaderPath + " must declare the Blowout uniform");
+        }
         GrassBuildTest.run();
         GrassGeometryReferenceTest.run();
         GrassBladeMeshTest.run();
@@ -162,17 +176,35 @@ public final class GrassGeometryTest {
             Point upA = upper.get(0), upB = upper.get(1);
             require(near(loA.x, upA.x) && near(loA.z, upA.z) && near(loB.x, upB.x) && near(loB.z, upB.z), "Tall halves disconnect");
             require(near(loA.y, 1) && near(upA.y, 1), "Tall join is not at the block boundary");
-            for (int time = 0; time < 20; time++) {
-                require(GrassGeometry.wind(i, -i, time, 0, height, 1) == 0, "Wind uproots the blade");
-                double dry = GrassGeometry.wind(i, -i, time, 1, height, 0);
-                double rain = GrassGeometry.wind(i, -i, time, 1, height, 1);
-                require(Math.abs(rain) < height * 0.42, "Unbounded wind displacement");
-                require(Math.abs(rain) + 1e-9 >= Math.abs(dry), "Rain weakens wind");
+            double maxDry = 0, maxRain = 0, maxBlowout = 0;
+            for (int time = 0; time < 40; time++) {
+                double wt = time * 0.45;
+                double[] rootWind = GrassGeometry.windOffset(i, -i, wt, 0, height, 1, 1);
+                require(rootWind[0] == 0 && rootWind[1] == 0 && rootWind[2] == 0, "Wind uproots the blade");
+                double[] dry = GrassGeometry.windOffset(i, -i, wt, 1, height, 0, 0);
+                double[] rain = GrassGeometry.windOffset(i, -i, wt, 1, height, 0.85, 0);
+                double[] blowout = GrassGeometry.windOffset(i, -i, wt, 1, height, 0, 1);
+                double dryLen = Math.hypot(dry[0], dry[2]);
+                double rainLen = Math.hypot(rain[0], rain[2]);
+                double blowoutLen = Math.hypot(blowout[0], blowout[2]);
+                require(dryLen < height * 0.30, "Dry breeze exceeded calm range");
+                require(rainLen < height * 0.98, "Rain wind stretched past arc length");
+                require(blowoutLen < height * 0.98, "Blowout wind stretched past arc length");
+                require(height + blowout[1] > height * 0.20, "Blowout bent blade into the ground");
+                maxDry = Math.max(maxDry, dryLen);
+                maxRain = Math.max(maxRain, rainLen);
+                maxBlowout = Math.max(maxBlowout, blowoutLen);
             }
+            require(maxRain > maxDry * 2.2, "Rain gusts are not dramatically stronger than dry breeze");
+            require(maxBlowout > maxRain * 1.05, "Blowout hurricane is not stronger than rain gusts");
         }
         double first = GrassGeometry.wind(10, 20, 1, 1, 1, 0), second = GrassGeometry.wind(10, 20, 2, 1, 1, 0);
         require(Math.abs(first - second) > 0.01, "Wind is static");
         require(Math.abs(first - GrassGeometry.wind(10.01, 20, 1, 1, 1, 0)) < 0.01, "Neighbouring blades have unrelated gusts");
+        double[] stormA = GrassGeometry.windOffset(10, 20, 3.5, 1, 1, 0.85, 1);
+        double[] stormB = GrassGeometry.windOffset(10.01, 20, 3.5, 1, 1, 0.85, 1);
+        require(Math.hypot(stormA[0] - stormB[0], stormA[2] - stormB[2]) < 0.03,
+                "Neighbouring blades have incoherent storm gusts");
         List<Point> fine = leaf(11, 0.7f, 3, -10, 10), coarse = leaf(11, 0.7f, 1, -10, 10);
         require(fine.get(0).equals(coarse.get(0)) && fine.get(fine.size() - 1).equals(coarse.get(coarse.size() - 1)), "LOD changes root or tip");
         System.out.println("Grass geometry passed: slope lighting/occlusion, texture/biome palette, continuous tile fade, analytic subpixel coverage/area, frame clock/pause, density, surface roots/occlusion, camera matrices and 500 curved leaves (no Minecraft started).");
@@ -194,6 +226,39 @@ public final class GrassGeometryTest {
         require(pause == previous && clock.seconds(start + 50_000_000_000L, true) == pause, "Wind runs during pause");
         require(clock.seconds(start + 60_000_000_000L, false) == pause, "Wind jumps when resuming");
         require(clock.seconds(start + 60_016_666_667L, false) > pause, "Wind stays frozen after pause");
+
+        // Storm speed modulation must accelerate smoothly without phase jumps.
+        GrassWindClock stormClock = new GrassWindClock();
+        long t0 = 1_000_000_000L;
+        stormClock.seconds(t0, false, 0f, 0f);
+        float prevPhase = stormClock.windTime();
+        for (int frame = 1; frame <= 120; frame++) {
+            stormClock.seconds(t0 + frame * 16_666_667L, false, 0.85f, 0f);
+            float nextPhase = stormClock.windTime();
+            float step = nextPhase - prevPhase;
+            require(step > 1f / 60 * 0.99f && step < 1f / 60 * 2.1f, "Rain transition caused a wind phase jump");
+            prevPhase = nextPhase;
+        }
+        require(stormClock.rain() > 0.80f && stormClock.windTime() > stormClock.current() * 1.25f,
+                "Rain did not accelerate wind phase smoothly");
+        for (int frame = 121; frame <= 240; frame++) {
+            stormClock.seconds(t0 + frame * 16_666_667L, false, 0f, 1f);
+            float nextPhase = stormClock.windTime();
+            float step = nextPhase - prevPhase;
+            require(step > 1f / 60 * 1.2f && step < 1f / 60 * 2.1f, "Blowout transition caused a wind phase jump");
+            prevPhase = nextPhase;
+        }
+        require(stormClock.blowout() > 0.95f && stormClock.rain() < 0.05f,
+                "Wind clock did not smoothly hand off from rain to blowout");
+        require(GrassWindClock.blowoutWind(BlowoutPhase.IDLE, 0.5f) == 0f, "IDLE should have zero blowout wind");
+        require(GrassWindClock.blowoutWind(BlowoutPhase.WARNING, 0f) > 0.2f
+                && GrassWindClock.blowoutWind(BlowoutPhase.WARNING, 1f) > 0.85f,
+                "WARNING must ramp wind across the warning window");
+        require(GrassWindClock.blowoutWind(BlowoutPhase.STRIKE, 0.5f) > 0.98f,
+                "STRIKE must sustain full hurricane wind");
+        require(GrassWindClock.blowoutWind(BlowoutPhase.FADING, 0f) > 0.95f
+                && GrassWindClock.blowoutWind(BlowoutPhase.FADING, 1f) == 0f,
+                "FADING must smoothly decay blowout wind to zero");
     }
 
     private static void appearanceRegression() {

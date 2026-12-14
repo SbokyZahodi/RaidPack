@@ -255,6 +255,12 @@ public final class RaidStashTest {
                 "A searched stash must not receive new clues");
         for (int i = 0; i < 3; i++) RaidStashState.find(state, "hint-" + i).putBoolean("Found", true);
         require(RaidStashState.leastHinted(state).isEmpty(), "A searched stash was offered again");
+        CompoundTag trapState = new CompoundTag();
+        CompoundTag trap = new CompoundTag();
+        trap.putString("Id", "trap-0");
+        trap.putBoolean("Trap", true);
+        RaidStashState.caches(trapState).add(trap);
+        require(RaidStashState.leastHinted(trapState).isEmpty(), "A trap stash must not receive shared clues");
         CompoundTag saved = state.copy();
         require(RaidStashState.hints(RaidStashState.find(saved, "hint-0")) == 2
                 && RaidStashState.hints(RaidStashState.find(saved, "hint-1")) == 1, "Hint counters lost on save");

@@ -50,8 +50,9 @@ public final class WorkshopCanvas {
     public static final ResourceLocation HOVER_SHADOW = new ResourceLocation("raidpack", "textures/gui/workshop/hover_card_shadow.png");
     public static final ResourceLocation STAT_ICONS = new ResourceLocation("raidpack", "textures/gui/workshop/workshop_stat_icons.png");
 
-    private record Hit(WorkshopLayout.Rect rect, float cx, float cy, float radius, Runnable action) {
-        boolean matches(double x, double y) {
+    private record Hit(WorkshopLayout.Rect rect, float cx, float cy, float radius, int button, boolean clickSound, Runnable action) {
+        boolean matches(double x, double y, int clickButton) {
+            if (button != clickButton) return false;
             return radius > 0 ? Math.hypot(x - cx, y - cy) <= radius : rect.contains(x, y);
         }
     }
@@ -310,6 +311,11 @@ public final class WorkshopCanvas {
 
     public void footer(boolean weapon, String name, Integer assembly, Integer price, boolean enabled,
                        Runnable install, Runnable close, String error) {
+        footer(weapon, name, assembly, price, enabled, true, install, close, error);
+    }
+
+    public void footer(boolean weapon, String name, Integer assembly, Integer price, boolean enabled,
+                       boolean installClickSound, Runnable install, Runnable close, String error) {
         if (weapon) surfacePanel(WorkshopLayout.FOOTER);
         closeControl(close);
         var closeArea = WorkshopLayout.CLOSE;
@@ -337,7 +343,7 @@ public final class WorkshopCanvas {
         if (!message.isBlank()) {
             textFit(message, detailsX, 661, 1.06F, right - detailsX, error.isBlank() ? MUTED : ERROR);
         }
-        primaryButton(WorkshopLayout.INSTALL, tr("g2.common.install"), enabled, install);
+        primaryButton(WorkshopLayout.INSTALL, tr("g2.common.install"), enabled, installClickSound, install);
     }
 
     public void closeControl(Runnable close) {
@@ -351,12 +357,16 @@ public final class WorkshopCanvas {
     }
 
     public void primaryButton(WorkshopLayout.Rect area, String label, boolean enabled, Runnable action) {
+        primaryButton(area, label, enabled, true, action);
+    }
+
+    public void primaryButton(WorkshopLayout.Rect area, String label, boolean enabled, boolean clickSound, Runnable action) {
         boolean hovered = enabled && over(area);
         box(area, enabled ? (hovered ? ACCENT_BRIGHT : ACCENT) : 0x35252D30, enabled ? 0 : LINE, 4);
         float fit = Math.min(1.16F, (area.width() - 16F) / Math.max(1F, measure(label, 1)));
         center(label, area.centerX(), area.y() + (area.height() - 11.25F * fit) / 2F,
                 fit, enabled ? 0xFF17191A : DIM);
-        if (enabled) hit(area, action);
+        if (enabled) hit(area, clickSound, action);
     }
 
     public void chevron(int centerX, int centerY, boolean up, int color) {
@@ -419,13 +429,17 @@ public final class WorkshopCanvas {
     }
 
     public void button(WorkshopLayout.Rect r, String label, boolean enabled, Runnable action) {
+        button(r, label, enabled, true, action);
+    }
+
+    public void button(WorkshopLayout.Rect r, String label, boolean enabled, boolean clickSound, Runnable action) {
         boolean hovered = enabled && over(r);
         box(r, hovered ? FieldInventoryTheme.CELL_HOVER : enabled ? FieldInventoryTheme.CHIP : 0x261B2225,
                 hovered ? ACCENT : enabled ? LINE : 0x38454F52, 4);
         float fit = Math.min(1.06F, (r.width() - 12F) / Math.max(1F, measure(label, 1)));
         center(label, r.centerX(), r.y() + (r.height() - 11.25F * fit) / 2F, fit,
                 !enabled ? DIM : hovered ? ACCENT : TEXT);
-        if (enabled) hit(r, action);
+        if (enabled) hit(r, clickSound, action);
     }
 
     public void box(WorkshopLayout.Rect r, int body, int border, float radius) {
@@ -518,10 +532,18 @@ public final class WorkshopCanvas {
 
     public boolean overCircle(WorkshopLayout.RadialPoint p, float radius) { return p.contains(mx, my, radius); }
 
-    public void hit(WorkshopLayout.Rect r, Runnable action) { hits.add(new Hit(r, 0, 0, 0, action)); }
+    public void hit(WorkshopLayout.Rect r, Runnable action) { hit(r, true, action); }
+
+    public void hit(WorkshopLayout.Rect r, boolean clickSound, Runnable action) {
+        hits.add(new Hit(r, 0, 0, 0, 0, clickSound, action));
+    }
 
     public void hitCircle(WorkshopLayout.RadialPoint p, float radius, Runnable action) {
-        hits.add(new Hit(p.bounds(Math.round(radius)), p.x(), p.y(), radius, action));
+        hits.add(new Hit(p.bounds(Math.round(radius)), p.x(), p.y(), radius, 0, true, action));
+    }
+
+    public void hitCircleRight(WorkshopLayout.RadialPoint p, float radius, Runnable action) {
+        hits.add(new Hit(p.bounds(Math.round(radius)), p.x(), p.y(), radius, 1, true, action));
     }
 
     public void hoverCard(float anchorX, float anchorY, boolean rightSide, float reveal, String title,
@@ -554,10 +576,10 @@ public final class WorkshopCanvas {
 
     public boolean click(double x, double y, int button) {
         point(x, y);
-        if (button != 0) return false;
+        if (button != 0 && button != 1) return false;
         for (var hit : List.copyOf(hits)) {
-            if (hit.matches(mx, my)) {
-                ProjectYUiSounds.click();
+            if (hit.matches(mx, my, button)) {
+                if (hit.clickSound()) ProjectYUiSounds.click();
                 hit.action().run();
                 hits.clear();
                 return true;

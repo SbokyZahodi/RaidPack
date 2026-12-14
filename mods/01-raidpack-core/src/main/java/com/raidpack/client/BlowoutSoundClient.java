@@ -113,7 +113,8 @@ public final class BlowoutSoundClient {
             if (progress < 0.15F) {
                 play(mc, ExampleMod.BLOWOUT_BEGIN.get(),
                         BlowoutAudioProfile.beginVolume(sheltered), 1.0F);
-                BlowoutOverlay.impulse(sheltered ? 0.24F : 0.48F);
+                BlowoutOverlay.impulse(sheltered ? 0.36F : 0.56F);
+                BlowoutEffectsClient.onShockwave(0.42F, sheltered, false);
                 sirenDelay = state.secondsLeft() <= 25 ? 16 : 42;
                 nextBoom = BlowoutAudioProfile.initialWarningBoomTicks();
             } else {
@@ -128,7 +129,8 @@ public final class BlowoutSoundClient {
             if (progress < 0.12F) {
                 play(mc, ExampleMod.BLOWOUT_IMPACT.get(),
                         BlowoutAudioProfile.impactVolume(sheltered), 1.0F);
-                BlowoutOverlay.impulse(sheltered ? 0.50F : 1.0F);
+                BlowoutOverlay.impulse(sheltered ? 0.72F : 1.0F);
+                BlowoutEffectsClient.onShockwave(1.0F, sheltered, true);
                 nextBoom = 115;
                 nextCrack = 55;
             } else {
@@ -157,15 +159,17 @@ public final class BlowoutSoundClient {
                 float pitch = 0.92F + mc.level.random.nextFloat() * 0.12F;
                 play(mc, ExampleMod.BLOWOUT_DISTANT.get(),
                         BlowoutAudioProfile.distantVolume(progress, sheltered), pitch);
-                BlowoutOverlay.impulse((0.24F + 0.30F * progress) * (sheltered ? 0.55F : 1.0F));
+                BlowoutOverlay.impulse((0.28F + 0.34F * progress) * (sheltered ? 0.68F : 1.0F));
+                if (progress >= 0.45F) {
+                    BlowoutEffectsClient.onShockwave(0.35F + 0.45F * progress, sheltered, false);
+                }
                 nextBoom = BlowoutAudioProfile.nextWarningBoomTicks(progress, mc.level.random.nextFloat());
             }
             if (progress >= BlowoutAudioProfile.WARNING_CRACK_START && --nextCrack <= 0) {
                 float vol = BlowoutAudioProfile.crackVolume(phase, progress, sheltered);
                 if (vol > 0.01F) {
-                    float pitch = 0.90F + mc.level.random.nextFloat() * 0.18F;
-                    play(mc, ExampleMod.BLOWOUT_CRACK.get(), vol, pitch);
-                    BlowoutOverlay.impulse(sheltered ? 0.10F : 0.24F);
+                    BlowoutOverlay.impulse(sheltered ? 0.20F : 0.34F);
+                    BlowoutEffectsClient.onCrack(sheltered);
                 }
                 nextCrack = BlowoutAudioProfile.nextCrackTicks(phase, mc.level.random.nextFloat());
             }
@@ -179,16 +183,17 @@ public final class BlowoutSoundClient {
                         : BlowoutAudioProfile.strikeVolume(sheltered);
                 float pitch = 0.93F + mc.level.random.nextFloat() * 0.12F;
                 play(mc, sound, vol, pitch);
-                BlowoutOverlay.impulse((nextStrikeWave ? 0.65F : 0.52F) * (sheltered ? 0.55F : 1.0F));
+                BlowoutOverlay.impulse((nextStrikeWave ? 0.80F : 0.66F) * (sheltered ? 0.68F : 1.0F));
+                // Wave is a roaring wind surge without a sharp thunderclap, so pair its bolt with a crack.
+                BlowoutEffectsClient.onShockwave(nextStrikeWave ? 0.85F : 0.72F, sheltered, nextStrikeWave);
                 nextStrikeWave = !nextStrikeWave;
                 nextBoom = BlowoutAudioProfile.nextStrikeEventTicks(mc.level.random.nextFloat());
             }
             if (--nextCrack <= 0) {
                 float vol = BlowoutAudioProfile.crackVolume(phase, progress, sheltered);
                 if (vol > 0.01F) {
-                    float pitch = 0.92F + mc.level.random.nextFloat() * 0.18F;
-                    play(mc, ExampleMod.BLOWOUT_CRACK.get(), vol, pitch);
-                    BlowoutOverlay.impulse(sheltered ? 0.14F : 0.34F);
+                    BlowoutOverlay.impulse(sheltered ? 0.26F : 0.42F);
+                    BlowoutEffectsClient.onCrack(sheltered);
                 }
                 nextCrack = BlowoutAudioProfile.nextCrackTicks(phase, mc.level.random.nextFloat());
             }

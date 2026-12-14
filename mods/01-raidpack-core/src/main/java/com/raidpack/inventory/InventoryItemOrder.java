@@ -215,6 +215,9 @@ public final class InventoryItemOrder {
         if (stack.getItem() instanceof ModificationKitContent.KitItem) {
             return new SortKey(size, Category.MODIFICATION, 0, 0, itemId(stack), 0, durRem, durMax, count, fallbackTag);
         }
+        if (stack.getItem() instanceof ModificationKitContent.SmallKitItem) {
+            return new SortKey(size, Category.MODIFICATION, 1, 0, itemId(stack), 0, durRem, durMax, count, fallbackTag);
+        }
 
         if (isQuestOrIntel(stack)) {
             int subGroup = safeQuestBound(stack) ? 0 : 1;

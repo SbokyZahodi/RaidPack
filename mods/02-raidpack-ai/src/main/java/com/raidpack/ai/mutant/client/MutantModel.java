@@ -7,6 +7,7 @@ import com.raidpack.ai.mutant.MutantVertexBatch;
 import com.raidpack.ai.mutant.MutantStaticMesh;
 import com.raidpack.ai.compat.render.MutantBufferCompat;
 import com.raidpack.ai.corpse.client.CorpseBloodTextures;
+import com.raidpack.compat.render.EntityQuadBufferCompat;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -26,6 +27,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL;
 import org.slf4j.Logger;
 
 import java.io.DataInputStream;
@@ -46,7 +48,7 @@ import java.util.zip.GZIPInputStream;
 /** Compact skeleton and clips; skinned unique vertices with bulk submission and a vanilla GPU pose cache. */
 final class MutantModel {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final long MAX_GPU_BYTES = 48L * 1024 * 1024;
+    private static final long MAX_GPU_BYTES = 64L * 1024 * 1024;
     /**
      * Shared across all species, including ordinary/shadow packet slots.
      * A settled boar packet is ~3.4 MB (two extended views), heavier mutants
@@ -198,7 +200,7 @@ final class MutantModel {
         int gpuBytes = 0;
         for (Mesh mesh : meshes) {
             posedBytes += mesh.posed.length * 4;
-            gpuBytes += mesh.indices.length * 36;
+            gpuBytes += mesh.indices.length * 56;
         }
         frameCache = new MutantPoseCache(Math.max(2, Math.min(256, 16_000_000 / Math.max(1, posedBytes))));
         gpu = new Gpu(Math.max(8, Math.min(64, (int) (MAX_GPU_BYTES / Math.max(1, gpuBytes)))));
@@ -572,27 +574,54 @@ final class MutantModel {
     private final class Gpu {
         private final int limit;
         private final LinkedHashMap<GpuKey, VertexBuffer[]> poses = new LinkedHashMap<>(16, .75F, true);
+        private VertexFormat drawFormat;
+        private MutantDrawAttributes attributes;
 
         private Gpu(int limit) { this.limit = limit; }
 
         boolean draw(PoseStack pose, int light, int overlay, Object poseKey, boolean details, int bloodVariant,
                      java.util.function.Supplier<float[][]> posed) {
-            if (gpuDisabled || MutantBufferCompat.extended() || !RenderSystem.isOnRenderThread()) return false;
-            int quantized = quantizeLight(light);
-            GpuKey key = new GpuKey(poseKey, quantized, overlay);
+            if (gpuDisabled || !RenderSystem.isOnRenderThread()) return false;
+            VertexFormat format = GL.getCapabilities().OpenGL33
+                    ? EntityQuadBufferCompat.currentEntityFormat() : null;
+            if (format == null && MutantBufferCompat.extended()) return false;
+            if (format != drawFormat) {
+                clearBuffers();
+                drawFormat = format;
+            }
+            GpuKey key;
+            int bakeLight = light;
+            int bakeOverlay = overlay;
+            if (drawFormat != null) {
+                try {
+                    if (attributes == null) attributes = new MutantDrawAttributes();
+                    long ids = drawFormat == DefaultVertexFormat.NEW_ENTITY ? 0L : EntityQuadBufferCompat.ids();
+                    attributes.update(overlay, light, ids);
+                } catch (Throwable error) {
+                    close();
+                    disable(error);
+                    return false;
+                }
+                key = new GpuKey(poseKey, 0, 0);
+            } else {
+                bakeLight = quantizeLight(light);
+                key = new GpuKey(poseKey, bakeLight, overlay);
+            }
             VertexBuffer[] buffers = poses.get(key);
+            if (buffers == null) {
+                try {
+                    buffers = bake(posed.get(), bakeLight, bakeOverlay);
+                } catch (Throwable error) {
+                    close();
+                    disable(error);
+                    return false;
+                }
                 if (buffers == null) {
-                    try {
-                        buffers = bake(posed.get(), quantized, overlay);
-                    } catch (Throwable error) {
-                        disable(error);
-                        return false;
-                    }
-                    if (buffers == null) {
-                        gpuDisabled = true;
-                        return false;
-                    }
-                    poses.put(key, buffers);
+                    close();
+                    gpuDisabled = true;
+                    return false;
+                }
+                poses.put(key, buffers);
                 while (poses.size() > limit) {
                     Iterator<Map.Entry<GpuKey, VertexBuffer[]>> iterator = poses.entrySet().iterator();
                     Map.Entry<GpuKey, VertexBuffer[]> eldest = iterator.next();
@@ -604,6 +633,7 @@ final class MutantModel {
                 submit(pose, buffers, details, bloodVariant);
                 return true;
             } catch (Throwable error) {
+                close();
                 disable(error);
                 return false;
             }
@@ -616,7 +646,7 @@ final class MutantModel {
                     Mesh mesh = meshes[m];
                     int[] indices = mesh.indices;
                     if (indices.length == 0) continue;
-                    BufferBuilder builder = new BufferBuilder(Math.max(1 << 16, indices.length * 36 + 256));
+                    BufferBuilder builder = new BufferBuilder(Math.max(1 << 16, indices.length * 56 + 256));
                     builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
                     float[] skin = posed[m];
                     float[] bind = mesh.vertices;
@@ -635,10 +665,20 @@ final class MutantModel {
                     }
                     BufferBuilder.RenderedBuffer rendered = builder.end();
                     VertexBuffer vbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                    vbo.bind();
-                    vbo.upload(rendered);
-                    VertexBuffer.unbind();
                     out[m] = vbo;
+                    vbo.bind();
+                    try {
+                        vbo.upload(rendered);
+                        if (drawFormat != null) {
+                            if (vbo.getFormat() != drawFormat) {
+                                throw new IllegalStateException("Unexpected mutant vertex format");
+                            }
+                            var names = drawFormat.getElementAttributeNames();
+                            attributes.attach(names.indexOf("UV1"), names.indexOf("UV2"), names.indexOf("iris_Entity"));
+                        }
+                    } finally {
+                        VertexBuffer.unbind();
+                    }
                 }
                 return out;
             } catch (Throwable error) {
@@ -665,6 +705,7 @@ final class MutantModel {
                             mesh.texture(), bloodVariant, false));
                     if (renderType != active) {
                         if (active != null) {
+                            shader.clear();
                             restoreLights(shader, light0, light1);
                             active.clearRenderState();
                         }
@@ -672,24 +713,37 @@ final class MutantModel {
                         active = renderType;
                         shader = RenderSystem.getShader();
                         if (shader == null) throw new IllegalStateException("Missing entity shader");
-                        if (light0 == null) {
-                            light0 = readUniform(shader.LIGHT0_DIRECTION);
-                            light1 = readUniform(shader.LIGHT1_DIRECTION);
-                        }
+                        light0 = readUniform(shader.LIGHT0_DIRECTION);
+                        light1 = readUniform(shader.LIGHT1_DIRECTION);
+                        applyBakedShader(shader, modelView, rotInverse, projection, light0, light1);
                     }
-                    drawBaked(vbo, shader, modelView, rotInverse, projection, light0, light1);
+                    vbo.bind();
+                    vbo.draw();
+                    VertexBuffer.unbind();
                 }
             } finally {
                 if (active != null) {
-                    restoreLights(shader, light0, light1);
+                    if (shader != null) {
+                        shader.clear();
+                        restoreLights(shader, light0, light1);
+                    }
                     active.clearRenderState();
                 }
             }
         }
 
-        private void close() {
+        private void clearBuffers() {
             for (VertexBuffer[] buffers : poses.values()) closeAll(buffers);
             poses.clear();
+        }
+
+        private void close() {
+            clearBuffers();
+            if (attributes != null) {
+                attributes.close();
+                attributes = null;
+            }
+            drawFormat = null;
         }
     }
 
@@ -711,9 +765,9 @@ final class MutantModel {
         try { vbo.close(); } catch (Throwable ignored) { }
     }
 
-    private static void drawBaked(VertexBuffer vbo, ShaderInstance shader, Matrix4f modelView,
-                                  Matrix3f rotInverse, Matrix4f projection,
-                                  Vector3f light0, Vector3f light1) {
+    private static void applyBakedShader(ShaderInstance shader, Matrix4f modelView,
+                                         Matrix3f rotInverse, Matrix4f projection,
+                                         Vector3f light0, Vector3f light1) {
         shader.setSampler("Sampler0", RenderSystem.getShaderTexture(0));
         shader.setSampler("Sampler1", RenderSystem.getShaderTexture(1));
         shader.setSampler("Sampler2", RenderSystem.getShaderTexture(2));
@@ -737,9 +791,6 @@ final class MutantModel {
             shader.LIGHT1_DIRECTION.set(counterRotate(rotInverse, light1));
         }
         shader.apply();
-        vbo.bind();
-        vbo.draw();
-        VertexBuffer.unbind();
     }
 
     private static void restoreLights(ShaderInstance shader, Vector3f light0, Vector3f light1) {

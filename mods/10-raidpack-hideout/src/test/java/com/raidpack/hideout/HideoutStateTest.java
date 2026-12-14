@@ -57,16 +57,18 @@ public final class HideoutStateTest {
         workshopEconomy();
         workshopLayout();
         com.raidpack.hideout.client.compat.WorkshopGunViewTest.verify();
+        com.raidpack.hideout.client.compat.WorkshopAttachmentSoundsTest.verify();
         shipmentWithdrawal();
         packetLimits();
-        System.out.println("Shelter checks passed: radio and workshop stations, model/table geometry, armor NBT/durability, radio playlist state, persisted partial shipments, stale access and packet bounds. No game started.");
+        introScenario();
+        System.out.println("Shelter checks passed: radio and workshop stations, model/table geometry, armor NBT/durability, radio playlist state, persisted partial shipments, stale access, intro cutscene curves and packet bounds. No game started.");
     }
 
     private static void workshopEconomy() {
         require(HideoutWorkshop.quote(17_000, 0, 0).equals(new HideoutWorkshop.Quote(17_000, 0, 0)), "cash only");
-        require(HideoutWorkshop.quote(3_000, 0, 1).equals(new HideoutWorkshop.Quote(0, 1, 0)), "cheap upgrade uses one kit without credit");
-        require(HideoutWorkshop.quote(200_000, 0, 3).equals(new HideoutWorkshop.Quote(0, 1, 0)), "expensive upgrade uses one kit");
-        require(HideoutWorkshop.quote(17_000, 4_000, 2).equals(new HideoutWorkshop.Quote(0, 1, 0)), "kit preserves legacy credit");
+        require(HideoutWorkshop.quote(3_000, 0, 1).equals(new HideoutWorkshop.Quote(3_000, 0, 0)), "kits are reserved for specializations, not tree nodes");
+        require(HideoutWorkshop.quote(200_000, 0, 3).equals(new HideoutWorkshop.Quote(200_000, 0, 0)), "expensive tree node stays cash-only even with kits");
+        require(HideoutWorkshop.quote(17_000, 4_000, 2).equals(new HideoutWorkshop.Quote(13_000, 0, 4_000)), "tree node spends legacy credit and keeps kits untouched");
         require(HideoutWorkshop.quote(17_000, 4_000, 0).equals(new HideoutWorkshop.Quote(13_000, 0, 4_000)), "cash scenario spends legacy credit");
         require(HideoutWorkshop.quote(3_000, 4_000, 0).equals(new HideoutWorkshop.Quote(0, 0, 3_000)), "legacy credit only spends price");
         require(HideoutWorkshop.quote(0, 4_000, 3).equals(new HideoutWorkshop.Quote(0, 0, 0)), "free upgrade spends neither");
@@ -84,10 +86,24 @@ public final class HideoutStateTest {
                 > attachmentPrice("scope_acog_ta31", AttachmentType.SCOPE), "zoom modes and accuracy affect optics price");
         require(attachmentPrice("grip_vertical_ranger", AttachmentType.GRIP)
                 > attachmentPrice("grip_vertical_talon", AttachmentType.GRIP), "stronger recoil control costs more");
+        require(attachmentPrice("grip_rk6", AttachmentType.GRIP)
+                > attachmentPrice("grip_cobra", AttachmentType.GRIP), "ADS + hipfire grip costs more than ADS-only grip");
         require(attachmentPrice("muzzle_silencer_wraith", AttachmentType.MUZZLE)
                 > attachmentPrice("muzzle_silencer_mirage", AttachmentType.MUZZLE), "silencers have distinct prices");
-        require(attachmentPrice("laser_peq6", AttachmentType.LASER)
-                > attachmentPrice("laser_compact", AttachmentType.LASER), "laser prices reflect additional bonuses");
+        require(attachmentPrice("muzzle_silencer_mirage", AttachmentType.MUZZLE)
+                > attachmentPrice("muzzle_silencer_phantom_s1", AttachmentType.MUZZLE), "headshot silencer outprices range-only silencer");
+        require(attachmentPrice("muzzle_silencer_knight_qd", AttachmentType.MUZZLE)
+                > attachmentPrice("muzzle_silencer_ptilopsis", AttachmentType.MUZZLE), "recoil + ADS accuracy silencer outprices hipfire silencer");
+        require(attachmentPrice("stock_hk_slim_line", AttachmentType.STOCK)
+                > attachmentPrice("stock_m4ss", AttachmentType.STOCK)
+                && attachmentPrice("stock_m4ss", AttachmentType.STOCK)
+                > attachmentPrice("stock_ripstock", AttachmentType.STOCK), "stock prices follow recoil control");
+        require(attachmentPrice("laser_lopro", AttachmentType.LASER)
+                > attachmentPrice("laser_peq15", AttachmentType.LASER)
+                && attachmentPrice("laser_peq15", AttachmentType.LASER)
+                > attachmentPrice("laser_compact", AttachmentType.LASER)
+                && attachmentPrice("laser_compact", AttachmentType.LASER)
+                > attachmentPrice("laser_nightstick", AttachmentType.LASER), "laser prices reflect accuracy and ADS bonuses");
     }
 
     private static int attachmentPrice(String id, AttachmentType type) {
@@ -117,6 +133,11 @@ public final class HideoutStateTest {
                                     && pt.y() + RADIAL_NODE_RADIUS < FOOTER.y(),
                             "radial node fits vertically between header and footer");
                     require(!REPAIR.contains(pt.x(), pt.y()), "radial node does not overlap repair button");
+                    for (int s = 0; s < com.raidpack.armor.ArmorProgression.Specialization.PLAYABLE.size(); s++) {
+                        var card = specCard(s);
+                        require(pt.x() + RADIAL_NODE_RADIUS + 8 <= card.x(),
+                                "radial node stays clear of specialization panel");
+                    }
                     for (var other : placed) {
                         double dist = Math.hypot(pt.x() - other.x(), pt.y() - other.y());
                         require(dist >= RADIAL_NODE_RADIUS * 2.0 + 8.0,
@@ -132,6 +153,14 @@ public final class HideoutStateTest {
                         "unforked tier 3 node stays within screen bounds");
             }
         }
+        for (int s = 0; s < com.raidpack.armor.ArmorProgression.Specialization.PLAYABLE.size(); s++) {
+            var card = specCard(s);
+            require(card.right() <= WIDTH - 40 && card.y() > HEADER.bottom() + 20 && card.bottom() < FOOTER.y() - 20,
+                    "specialization card fits cleanly inside workshop panel");
+            if (s > 0) {
+                require(card.y() >= specCard(s - 1).bottom() + 8, "specialization cards stay separated");
+            }
+        }
     }
 
     private static void remainingUpgrades() {
@@ -143,7 +172,8 @@ public final class HideoutStateTest {
         require(HideoutRadio.TRACK_TITLES.equals(List.of("g2.radio.track.kino_cigarette_pack", "g2.radio.track.lumen_three_paths",
                 "g2.radio.track.moral_code_first_snow", "g2.radio.track.mikhail_krug_vladimir_central",
                 "g2.radio.track.pyatiletka_shira_abakan", "g2.radio.track.alliance_at_dawn", "g2.radio.track.kino_blood_group",
-                "g2.radio.track.firelake_time_to_live")), "Radio playlist keeps eight tracks in order");
+                "g2.radio.track.firelake_time_to_live", "g2.radio.track.dispetcher_2000_bucks",
+                "g2.radio.track.vodkasalo_choice")), "Radio playlist keeps ten tracks in order");
         for (String retired : List.of("kitchen", "laptop", "laboratory")) {
             expectFailure(() -> HideoutRules.price(retired));
             require(HideoutLayout.equipment(retired).isEmpty(), "Retired upgrade places no equipment: " + retired);
@@ -160,7 +190,7 @@ public final class HideoutStateTest {
     private static void radioTimeline() {
         long seed = 0x1234_5678_9ABC_DEF0L;
 
-        // Every cycle plays all 8 tracks once; adjacent cycles never repeat the boundary track.
+        // Every cycle plays all 10 tracks once; adjacent cycles never repeat the boundary track.
         int[] firstCycle = RadioSchedule.cycleOrder(seed, 0L);
         boolean sawDifferentOrder = false;
         int prevLast = -1;
@@ -170,7 +200,7 @@ public final class HideoutStateTest {
             boolean[] seen = new boolean[RadioSchedule.TRACK_COUNT];
             for (int t : order) {
                 require(t >= 0 && t < RadioSchedule.TRACK_COUNT && !seen[t],
-                        "Cycle " + c + " must be a bijection of 0..7");
+                        "Cycle " + c + " must be a bijection of 0..9");
                 seen[t] = true;
             }
             if (c > 0L) {
@@ -242,7 +272,7 @@ public final class HideoutStateTest {
                 && legacy.getBoolean(HideoutRadio.PLAYING),
                 "Migration strips legacy keys and preserves enabled state");
 
-        // Skipping 8 times visits all 8 tracks cleanly at offset 0.
+        // Skipping 10 times visits all 10 tracks cleanly at offset 0.
         CompoundTag station = new CompoundTag();
         station.putBoolean("radio", true);
         station.putBoolean(HideoutRadio.PLAYING, true);
@@ -594,9 +624,64 @@ public final class HideoutStateTest {
                     new BlockPos(-5358, 72, 2731), HideoutRadioPacket.ACTION_SKIP);
             HideoutRadioPacket.encode(radioPacket, buffer);
             require(radioPacket.equals(HideoutRadioPacket.decode(buffer)), "Radio state packet survives round trip");
+            buffer.clear();
+            var introPacket = new StartHideoutIntroPacket(new BlockPos(-5342, 71, 2728), 90.0F,
+                    -5342.5D, 71.0D, 2728.5D, StartHideoutIntroPacket.WEAPON_IN_HAND);
+            StartHideoutIntroPacket.encode(introPacket, buffer);
+            require(introPacket.equals(StartHideoutIntroPacket.decode(buffer)), "Hideout intro packet survives round trip");
         } finally {
             buffer.release();
         }
+    }
+
+    private static void introScenario() {
+        var start = HideoutIntroScenario.sample(0.0F, true);
+        require(start.pitchDeg() < -15.0F, "Intro starts leaning back looking slightly upward");
+        require(start.eyeY() < 1.30F, "Intro starts at relaxed seated sofa eye height");
+        require(start.hidingHands() && start.movementLocked() && start.cameraControlled(),
+                "Hands hidden and movement locked while seated");
+
+        var lookFwd = HideoutIntroScenario.sample(HideoutIntroScenario.T_LOOK_END, true);
+        require(lookFwd.pitchDeg() > 0.0F && lookFwd.pitchDeg() < 5.0F,
+                "Gaze settles forward before stand-up begins");
+
+        var stood = HideoutIntroScenario.sample(HideoutIntroScenario.T_STAND_END, true);
+        require(Math.abs(stood.eyeY() - HideoutIntroScenario.STANDING_EYE_Y) < 0.002F,
+                "Standing end matches vanilla eye height without snap");
+        require(Math.abs(stood.forwardOffset() - HideoutIntroScenario.STAND_FORWARD_DISTANCE) < 0.002F,
+                "Standing end matches player standing block center");
+        require(Math.abs(stood.pitchDeg()) < 0.05F && Math.abs(stood.rollDeg()) < 0.05F,
+                "Camera levels cleanly at end of stand-up");
+        require(!stood.cameraControlled(), "Camera hands over to native look at stand end");
+
+        var drawFrame = HideoutIntroScenario.sample(HideoutIntroScenario.T_DRAW_START + 0.01F, true);
+        require(!drawFrame.hidingHands(), "Hands become visible as weapon draw starts");
+        var unlockFrame = HideoutIntroScenario.sample(HideoutIntroScenario.T_CONTROL_UNLOCK_WITH_GUN + 0.01F, true);
+        require(!unlockFrame.movementLocked(), "Movement unlocks before/during weapon inspect");
+
+        // C1 continuity sanity check across the entire seated + stand-up curve (25ms steps).
+        HideoutIntroScenario.Frame prev = start;
+        for (int i = 1; i <= 220; i++) {
+            float t = i * 0.025F;
+            var cur = HideoutIntroScenario.sample(t, true);
+            require(Math.abs(cur.eyeY() - prev.eyeY()) < 0.03F, "No abrupt vertical eye snap at t=" + t);
+            require(Math.abs(cur.forwardOffset() - prev.forwardOffset()) < 0.04F, "No abrupt forward jump at t=" + t);
+            require(Math.abs(cur.pitchDeg() - prev.pitchDeg()) < 1.2F, "No abrupt pitch jump at t=" + t);
+            prev = cur;
+        }
+
+        // Audio and weapon cues stay strictly ordered and unique.
+        float prevTime = -1.0F;
+        Set<HideoutIntroScenario.CueKind> seen = new java.util.HashSet<>();
+        for (var cue : HideoutIntroScenario.cues(true)) {
+            require(cue.timeSeconds() >= prevTime, "Intro cues must be monotonically ordered");
+            require(seen.add(cue.kind()), "Duplicate intro cue kind: " + cue.kind());
+            prevTime = cue.timeSeconds();
+        }
+        require(seen.contains(HideoutIntroScenario.CueKind.DRAW_WEAPON), "Weapon mode includes DRAW_WEAPON cue");
+        require(HideoutIntroScenario.cues(false).stream()
+                .noneMatch(c -> c.kind() == HideoutIntroScenario.CueKind.DRAW_WEAPON),
+                "Empty-handed intro omits weapon draw cue");
     }
 
     private static void require(boolean value, String message) { if (!value) throw new AssertionError(message); }

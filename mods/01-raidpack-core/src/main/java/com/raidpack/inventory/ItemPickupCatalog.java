@@ -95,7 +95,8 @@ public final class ItemPickupCatalog {
         }
         if (stack.getItem() instanceof IAmmo) return "ammo";
         if (stack.getItem() instanceof ArmorItem armor) return armor.getEquipmentSlot() == EquipmentSlot.HEAD ? "helmet" : "armor";
-        if (stack.getItem() instanceof com.raidpack.content.ModificationKitContent.KitItem) return "repairkit";
+        if (stack.getItem() instanceof com.raidpack.content.ModificationKitContent.KitItem
+                || stack.getItem() instanceof com.raidpack.content.ModificationKitContent.SmallKitItem) return "repairkit";
         return null;
     }
     public static LootItemMaterial material(ItemStack stack) {

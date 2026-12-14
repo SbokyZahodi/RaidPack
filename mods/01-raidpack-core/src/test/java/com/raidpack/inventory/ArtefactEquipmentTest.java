@@ -175,8 +175,8 @@ public final class ArtefactEquipmentTest {
 
         require(clamped(Stat.BULLET_PROTECTION, 1000) == 240 && clamped(Stat.BULLET_PROTECTION, -1000) == -160
                 && clamped(Stat.REGEN, -50) == 0, "protection and regen clamps");
-        require(clamped(Stat.INFECTION_CLEARANCE, 1000) == 200 && clamped(Stat.INFECTION_CLEARANCE, -1000) == -100,
-                "clearance clamps at double speed up and a quarter slower down");
+        require(clamped(Stat.INFECTION_CLEARANCE, 1000) == 100 && clamped(Stat.INFECTION_CLEARANCE, -1000) == -40,
+                "clearance clamps at +25/s up and -10/s down");
         require(clamped(Stat.DETOXIFICATION, 1000) == 240 && clamped(Stat.DETOXIFICATION, -1000) == -120,
                 "detoxification clamps");
     }

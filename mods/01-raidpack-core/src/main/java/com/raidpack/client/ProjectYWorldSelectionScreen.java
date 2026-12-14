@@ -92,6 +92,13 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         buttonInkCache.clear();
         characterArmor.refresh();
         ProjectYMenuFigure.preload(minecraft);
+        if (!hasLocalSaves()) {
+            clearWidgets();
+            worldList = null;
+            focusedButton = indexOf(ButtonAction.CREATE);
+            focusActions = false;
+            return;
+        }
         super.init();
         WorldSelectionList previousList = null;
         for (var child : children()) {
@@ -119,6 +126,27 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     @Override
     public void updateButtonStatus(boolean hasSelection, boolean isSelectable) {
+    }
+
+    @Override
+    public void tick() {
+        // Override vanilla SelectWorldScreen.tick(), which dereferences the vanilla
+        // searchBox (absent when saves/ is empty and super.init() is skipped).
+    }
+
+    @Override
+    public void removed() {
+        if (worldList != null) {
+            super.removed();
+        }
+    }
+
+    private boolean hasLocalSaves() {
+        try {
+            return minecraft != null && !minecraft.getLevelSource().findLevelCandidates().isEmpty();
+        } catch (RuntimeException ignored) {
+            return true;
+        }
     }
 
     @Override
@@ -161,7 +189,8 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     }
 
     private int selectedIndex() {
-        return worldEntries().indexOf(selectedEntry());
+        var selected = selectedEntry();
+        return selected == null ? -1 : worldEntries().indexOf(selected);
     }
 
     private record Card(int left, int top, int width, int height, int offset) {
@@ -684,7 +713,8 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         if (entries.isEmpty() || worldList == null) {
             return;
         }
-        int current = entries.indexOf(selectedEntry());
+        var selected = selectedEntry();
+        int current = selected == null ? -1 : entries.indexOf(selected);
         int next = current < 0 ? 0 : Math.floorMod(current + delta, entries.size());
         worldList.setSelected(entries.get(next));
     }
@@ -734,7 +764,14 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             activate(focusActions ? focusedButton : indexOf(ButtonAction.JOIN));
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return false;
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        // Never delegate to SelectWorldScreen.charTyped(), which dereferences the
+        // vanilla searchBox (removed/absent on this custom screen).
+        return false;
     }
 
     @Override

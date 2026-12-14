@@ -15,6 +15,16 @@ public final class WorkshopLayout {
     public static final int STATS_LEFT = 46;
     public static final int STATS_TOP = 196;
     public static final int STATS_WIDTH = 164;
+    public static final int SPEC_LEFT = 1020;
+    public static final int SPEC_TOP = 198;
+    public static final int SPEC_WIDTH = 214;
+    public static final int SPEC_CARDS_TOP = 246;
+    public static final int SPEC_CARD_HEIGHT = 76;
+    public static final int SPEC_CARD_STEP = 88;
+
+    public static Rect specCard(int index) {
+        return new Rect(SPEC_LEFT, SPEC_CARDS_TOP + index * SPEC_CARD_STEP, SPEC_WIDTH, SPEC_CARD_HEIGHT);
+    }
 
     public record Rect(int x, int y, int width, int height) {
         public int right() { return x + width; }

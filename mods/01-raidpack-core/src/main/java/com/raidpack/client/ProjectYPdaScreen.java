@@ -1862,10 +1862,11 @@ public final class ProjectYPdaScreen extends Screen {
             int compactLeft = PdaContractBoard.compactActionLeft(slot);
             int compactTop = PdaContractBoard.COMPACT_ACTION_TOP;
             int compactBottom = PdaContractBoard.COMPACT_ACTION_BOTTOM;
-            drawTextTruncated(graphics, money.getString(), x, compactLeft - 8, top + 181, COLOR_TEXT, 15);
-
             boolean canSubmit = canSubmitContract(task);
             boolean canMap = canShowTaskMap(task);
+            drawTextTruncated(graphics, money.getString(), x,
+                    canSubmit || canMap ? compactLeft - 8 : end, top + 181, COLOR_TEXT, 15);
+
             if (canSubmit || canMap) {
                 boolean actionHover = hovered && inside(mouseX, mouseY, compactLeft, compactTop, end, compactBottom);
                 Component actionLabel = Component.translatable(canSubmit
@@ -1874,14 +1875,6 @@ public final class ProjectYPdaScreen extends Screen {
                 drawCompactContractButton(modern, graphics, compactLeft, compactTop, end, compactBottom,
                         actionHover, readyToSubmit, actionLabel,
                         canSubmit ? ActionGlyph.CONFIRM : ActionGlyph.MAP);
-            } else {
-                int labelLeft = compactLeft + 6;
-                PdaGlyphs.draw(modern, complete ? PdaGlyphs.Icon.EVACUATION : PdaGlyphs.Icon.INFO,
-                        labelLeft, compactTop + (compactBottom - compactTop - 12) / 2, 12,
-                        complete ? COLOR_ACCENT : COLOR_DIM);
-                drawTextTruncated(graphics, Component.translatable("pda.raidpack.contract.base_handin").getString(),
-                        labelLeft + 17, end, compactTop + 11,
-                        complete ? COLOR_ACCENT : COLOR_MUTED, 7);
             }
         }
     }

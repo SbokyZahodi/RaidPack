@@ -58,7 +58,7 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         // Fur tufts do not read at shadow-map resolution or at range; skipping them
         // halves the shadow-pass skin cost without quantizing the animation itself.
         boolean fur = distSqr <= LOD_MID_SQR && !shadowPass;
-        boolean smooth = distSqr <= LOD_FAR_SQR || MutantBufferCompat.extended();
+        boolean smooth = distSqr <= LOD_FAR_SQR;
         shadowRadius = distSqr > LOD_FAR_SQR ? 0 : kind.width() * .5F;
         MutantModel model = MutantModel.obtain(kind.id());
         entity.advanceLocomotion(model.walkClipSpeed, model.walkDuration, model.runClipSpeed, model.runDuration);

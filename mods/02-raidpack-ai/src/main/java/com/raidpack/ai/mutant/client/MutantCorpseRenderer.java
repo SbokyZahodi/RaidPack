@@ -32,10 +32,12 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
      * the entity; moving bodies never enter the cache.
      */
     private static final Map<MutantCorpseEntity, CachedCorpse> SETTLED = new WeakHashMap<>();
+    private static final java.util.concurrent.atomic.AtomicLong NEXT_POSE_ID = new java.util.concurrent.atomic.AtomicLong(1L);
     private static final class CachedCorpse {
         float[] key;
         float scale;
         float[][] posed;
+        long poseId;
         int changedTick;
     }
 
@@ -58,16 +60,16 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
         pose.pushPose();
         pose.translate(origin.x, origin.y, origin.z);
         pose.scale(scale, scale, scale);
-        float[][] posed = settledSnapshot(entity, model, frame, scale);
+        CachedCorpse settled = settledSnapshot(entity, model, frame, scale);
         int bloodVariant = Math.floorMod(entity.getUUID().hashCode(), CorpseBloodPattern.VARIANTS);
-        if (posed == null) {
+        if (settled == null) {
             model.skinCorpse(frame, scale);
             model.renderCorpseSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY,
                     model.workingPosed(), details, false, bloodVariant);
-        } else if (!model.drawPosed(pose, light, OverlayTexture.NO_OVERLAY, posed,
-                System.identityHashCode(posed), details, bloodVariant)) {
+        } else if (!model.drawPosed(pose, light, OverlayTexture.NO_OVERLAY, settled.posed,
+                settled.poseId, details, bloodVariant)) {
             model.renderCorpseSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY,
-                    posed, details, true, bloodVariant);
+                    settled.posed, details, true, bloodVariant);
         }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
@@ -79,8 +81,8 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
      * null while the body is still moving (caller skins every frame).
      * The key comparison reads the pose directly without allocating.
      */
-    private static float[][] settledSnapshot(MutantCorpseEntity entity, MutantModel model,
-                                             CorpsePose frame, float scale) {
+    private static CachedCorpse settledSnapshot(MutantCorpseEntity entity, MutantModel model,
+                                                CorpsePose frame, float scale) {
         int bones = frame.positions.length;
         synchronized (SETTLED) {
             CachedCorpse cached = SETTLED.get(entity);
@@ -100,10 +102,11 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
                     // Ordinary and shadow passes can show the same moving pose within one tick.
                     // Admit only bodies unchanged across ticks, otherwise every frame creates a new packet cache.
                     if (entity.tickCount - cached.changedTick < 2) return null;
-                    if (cached.posed != null) return cached.posed;
+                    if (cached.posed != null) return cached;
                     model.skinCorpse(frame, scale);
                     cached.posed = model.snapshot();
-                    return cached.posed;
+                    cached.poseId = NEXT_POSE_ID.getAndIncrement();
+                    return cached;
                 }
             }
             CachedCorpse entry = cached != null ? cached : new CachedCorpse();
@@ -118,6 +121,7 @@ public final class MutantCorpseRenderer extends EntityRenderer<MutantCorpseEntit
             }
             entry.scale = scale;
             entry.posed = null;
+            entry.poseId = 0L;
             entry.changedTick = entity.tickCount;
             SETTLED.put(entity, entry);
             return null;

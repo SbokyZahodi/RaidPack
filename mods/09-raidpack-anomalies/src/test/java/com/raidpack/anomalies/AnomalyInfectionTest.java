@@ -25,8 +25,8 @@ public final class AnomalyInfectionTest {
             if (type.infectionType() == null) {
                 throw new AssertionError(type.id() + " has no infection channel");
             }
-            if (type.infectionPerTick() < 3 || type.infectionPerTick() > 5) {
-                throw new AssertionError(type.id() + " has an out-of-range rate: "
+            if (type.infectionPerTick() != 5) {
+                throw new AssertionError(type.id() + " must accumulate at uniform 5/tick (100/s): "
                         + type.infectionPerTick());
             }
         }

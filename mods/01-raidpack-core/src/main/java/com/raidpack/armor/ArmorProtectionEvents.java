@@ -180,7 +180,7 @@ public final class ArmorProtectionEvents {
         PlayerHitZone zone = category == ArmorStats.DamageCategory.BULLET
                 ? TaczPlayerHitZones.zone(source, player)
                 : PlayerHitZone.BODY;
-        float wear = ArmorDurability.wearForDamage(category, zone, rawDamage);
+        float wear = ArmorDurability.wearForDamage(category, zone, rawDamage) * ArmorProgression.wearMultiplier(armor);
         if (wear <= 0.0F) {
             return;
         }

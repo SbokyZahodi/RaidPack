@@ -50,7 +50,8 @@ public final class WatchClient {
     // FPM intercepts equipment getters. This policy must only read scene state and the real inventory.
     public static boolean ownsHands(LocalPlayer player) {
         return owner == player && world == player.level() && player.isAlive() && !player.isSpectator()
-                && !player.isInvisible() && MOTION.isActive();
+                && !player.isInvisible() && !com.raidpack.client.AnomalyReactionClient.isActive(player)
+                && MOTION.isActive();
     }
 
     public static WatchInspectMotion.Frame frame(AbstractClientPlayer player, float partial) {
@@ -95,7 +96,9 @@ public final class WatchClient {
                 || mainArm != player.getMainArm());
         if (changed || mc.screen != null || player.isUsingItem() || player.isSleeping()
                 || player.isSwimming() || player.isFallFlying() || mc.options.keyAttack.isDown()
-                || mc.options.keyUse.isDown() || WatchGunCompat.busy(player) || RaidTransitionClient.blackAlpha() > 0)
+                || mc.options.keyUse.isDown() || WatchGunCompat.busy(player)
+                || com.raidpack.client.AnomalyReactionClient.isActive(player)
+                || RaidTransitionClient.blackAlpha() > 0)
             blockedUntilRelease = down;
         slot = inventory.selected;
         main = currentMain;

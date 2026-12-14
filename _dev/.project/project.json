@@ -11,14 +11,15 @@
     "javaVersion": "17",
     "prismLauncher": "Prism Launcher",
     "instance": {
-      "name": "Project Y - TaCZ",
-      "path": "%APPDATA%/PrismLauncher/instances/Project Y - TaCZ",
+      "name": "RaidPack",
+      "path": "%APPDATA%/PrismLauncher/instances/RaidPack",
+      "fallbackPaths": [
+        "%APPDATA%/PrismLauncher/instances/Project Y - TaCZ"
+      ],
       "runtimeForgeVersion": "47.4.10"
     },
     "launch": {
-      "policy": "shortcut-only",
-      "shortcut": "../RaidPack.lnk",
-      "launcherArguments": "--launch Project Y - TaCZ"
+      "policy": "prism-launcher"
     }
   },
   "workflow": {

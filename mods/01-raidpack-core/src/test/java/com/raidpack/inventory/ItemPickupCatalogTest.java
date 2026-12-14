@@ -23,6 +23,7 @@ public final class ItemPickupCatalogTest {
         expect("raidpack:precision_screwdriver_set", "toolkit");
         expect("raidpack:sewing_kit", "sewing");
         expect("raidpack:modification_kit", "repairkit");
+        expect("raidpack:small_modification_kit", "repairkit");
         expect("raidpack:field_compass", "compass");
         expect("raidpack:field_binoculars", "optics");
         expect("raidpack:wedding_ring_box", "ring_box");

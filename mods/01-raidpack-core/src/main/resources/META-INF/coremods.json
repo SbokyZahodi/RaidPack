@@ -2,6 +2,7 @@
   "project_y_tacz_field_crosshair": "coremods/tacz_field_crosshair.js",
   "project_y_dh_framed_material": "coremods/dh_framed_material.js",
   "project_y_oculus_dh_depth": "coremods/oculus_dh_depth.js",
+  "project_y_oculus_wind_uniforms": "coremods/oculus_wind_uniforms.js",
   "project_y_mutant_skinning_hand": "coremods/mutant_skinning_hand.js",
   "project_y_item_stack_counts": "coremods/item_stack_counts.js",
   "project_y_virtual_backpack_access": "coremods/virtual_backpack_access.js",
@@ -25,5 +26,6 @@
   "project_y_tacz_render_perf": "coremods/tacz_render_perf.js",
   "project_y_zcraft_shape_perf": "coremods/zcraft_shape_perf.js",
   "project_y_ambient_sound_offset": "coremods/ambient_sound_offset.js",
-  "project_y_player_death_poof": "coremods/player_death_poof.js"
+  "project_y_player_death_poof": "coremods/player_death_poof.js",
+  "project_y_tacz_hud_version": "coremods/tacz_hud_version.js"
 }

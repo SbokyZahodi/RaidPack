@@ -20,7 +20,7 @@ import java.util.UUID;
  * click switches the receiver off without freezing the station clock.
  */
 public final class HideoutRadio {
-    /** Translation keys for track titles shown on the action bar, indexed by track id 0..7. */
+    /** Translation keys for track titles shown on the action bar, indexed by track id 0..9. */
     public static final List<String> TRACK_TITLES = List.of(
             "g2.radio.track.kino_cigarette_pack",
             "g2.radio.track.lumen_three_paths",
@@ -29,7 +29,9 @@ public final class HideoutRadio {
             "g2.radio.track.pyatiletka_shira_abakan",
             "g2.radio.track.alliance_at_dawn",
             "g2.radio.track.kino_blood_group",
-            "g2.radio.track.firelake_time_to_live");
+            "g2.radio.track.firelake_time_to_live",
+            "g2.radio.track.dispetcher_2000_bucks",
+            "g2.radio.track.vodkasalo_choice");
 
     static final String PLAYING = "RadioPlaying";
     static final String SEED = "RadioSeed";

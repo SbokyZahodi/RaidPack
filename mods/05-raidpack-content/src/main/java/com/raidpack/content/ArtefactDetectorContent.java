@@ -15,6 +15,7 @@ public final class ArtefactDetectorContent {
     public static final RegistryObject<Item> RADAR = ExampleMod.ITEMS.register(
             "detector_radar", () -> new RadarDetectorItem(new Item.Properties().stacksTo(1)));
 
+    public static final RegistryObject<SoundEvent> OTKLIK_BEEP = sound("otklik_beep");
     public static final RegistryObject<SoundEvent> RADAR_POWER_ON = sound("radar_power_on");
     public static final RegistryObject<SoundEvent> RADAR_PING = sound("radar_ping");
     public static final RegistryObject<SoundEvent> RADAR_PING_RARE = sound("radar_ping_rare");

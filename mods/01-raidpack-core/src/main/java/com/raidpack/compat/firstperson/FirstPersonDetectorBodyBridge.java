@@ -33,7 +33,8 @@ public final class FirstPersonDetectorBodyBridge {
         pending = null;
         var player = Minecraft.getInstance().player;
         if (!FirstPersonModelCore.isRenderingPlayer || player == null || event.getEntity() != player
-                || !DetectorFirstPersonAnimator.ownsHands(player)
+                || (!DetectorFirstPersonAnimator.ownsHands(player)
+                        && !com.raidpack.ai.client.ScannerFirstPersonAnimator.ownsHands(player))
                 || !(event.getRenderer() instanceof PlayerRenderer renderer)) {
             return;
         }

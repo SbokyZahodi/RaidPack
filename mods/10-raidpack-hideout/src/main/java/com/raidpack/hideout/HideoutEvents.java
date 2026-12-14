@@ -130,11 +130,13 @@ public final class HideoutEvents {
         ModNetworking.sendToPlayer(player, new HideoutReservationsPacket(HideoutService.applicable(player.serverLevel())));
     }
 
-    @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             HideoutService.ensureBase(player);
             syncReservations(player);
             HideoutRadio.sync(player);
+            HideoutIntroService.tryStartOnLogin(player);
         }
     }
 

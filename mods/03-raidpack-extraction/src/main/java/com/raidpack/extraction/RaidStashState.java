@@ -98,7 +98,7 @@ public final class RaidStashState {
         CompoundTag best = new CompoundTag();
         for (int i = 0; i < caches.size(); i++) {
             CompoundTag cache = caches.getCompound(i);
-            if (cache.getBoolean("Found")) continue;
+            if (cache.getBoolean("Found") || cache.getBoolean("Trap")) continue;
             if (best.isEmpty() || hints(cache) < hints(best)) best = cache;
         }
         return best;

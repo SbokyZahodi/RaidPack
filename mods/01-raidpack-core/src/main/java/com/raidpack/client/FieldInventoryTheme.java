@@ -136,6 +136,19 @@ public final class FieldInventoryTheme {
     }
 
     /** Recessed cells keep their footprint without another opaque card layer. */
+    public static void cell(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                            int left, int top, int right, int bottom,
+                            boolean occupied, boolean hovered, boolean selected) {
+        int fill = selected ? SELECTED : hovered ? CELL_HOVER : occupied ? ITEM_CARD : CELL;
+        int border = selected || hovered ? ACCENT : CELL_BORDER;
+        float strokeWidth = selected || hovered ? 0.9F : 0.55F;
+        if (FieldCellCache.draw(graphics, left, top, right, bottom, fill, border, strokeWidth, 3.5F, 4.0F)) {
+            return;
+        }
+        cell(modern, left, top, right, bottom, occupied, hovered, selected);
+    }
+
+    /** Recessed cells keep their footprint without another opaque card layer. */
     public static void cell(ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
                             boolean occupied, boolean hovered, boolean selected) {
         GlassTheme.fillRoundRect(modern, left + 1, top + 1, right - 1, bottom - 1,

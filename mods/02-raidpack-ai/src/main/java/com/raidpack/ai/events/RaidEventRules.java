@@ -36,11 +36,12 @@ public final class RaidEventRules {
     public static boolean airdropDistance(double horizontalSquared, double minDistance) {
         return Double.isFinite(horizontalSquared) && horizontalSquared >= minDistance * minDistance;
     }
-    public enum Channel { COMBAT, CONTACT, AIRDROP, RIFT, UNSTABLE, HOTZONE, CONVOY, RUNNER, SCIENTISTS }
+    public enum Channel { COMBAT, CONTACT, AIRDROP, RIFT, UNSTABLE, HOTZONE, CONVOY, RUNNER, SCIENTISTS, AMBUSH }
     public enum Kind {
         AIRDROP(Channel.AIRDROP), ROAMER(Channel.CONTACT), LUCKY(Channel.CONTACT), ASSIST(Channel.COMBAT),
         RIFT(Channel.RIFT), UNSTABLE(Channel.UNSTABLE), HOTZONE(Channel.HOTZONE),
-        CONVOY(Channel.CONVOY), RUNNER(Channel.RUNNER), SCIENTISTS(Channel.SCIENTISTS);
+        CONVOY(Channel.CONVOY), RUNNER(Channel.RUNNER), SCIENTISTS(Channel.SCIENTISTS),
+        AMBUSH(Channel.AMBUSH);
         public final Channel channel;
         Kind(Channel channel) { this.channel = channel; }
     }
@@ -71,6 +72,8 @@ public final class RaidEventRules {
                     ? Optional.of(Kind.RUNNER) : Optional.empty();
             case SCIENTISTS -> roll < ScientistScanRules.SPAWN_CHANCE_BPS
                     ? Optional.of(Kind.SCIENTISTS) : Optional.empty();
+            case AMBUSH -> BanditAmbushRules.rollTrap(roll)
+                    ? Optional.of(Kind.AMBUSH) : Optional.empty();
         };
     }
     private static long combatDelay(IntSupplier random) {

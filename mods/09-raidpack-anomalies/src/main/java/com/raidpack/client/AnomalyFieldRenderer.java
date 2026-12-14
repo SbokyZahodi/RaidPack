@@ -106,7 +106,9 @@ public final class AnomalyFieldRenderer {
                 ? collectLights(mc.level, dimension, camera, view, time, tick, partial)
                 : List.of();
         collectVisibleTriggers(camera, view, tick);
-        if (visible.isEmpty() && screen == null && lights.isEmpty() && SCRATCH_TRIGGERS.isEmpty()) {
+        boolean hasPlayerReactions = AnomalyReactionClient.hasAnyActive();
+        if (visible.isEmpty() && screen == null && lights.isEmpty() && SCRATCH_TRIGGERS.isEmpty()
+                && !hasPlayerReactions) {
             return;
         }
         // After Oculus composition, custom shaders can write color again. LOW
@@ -242,6 +244,7 @@ public final class AnomalyFieldRenderer {
             }
             buffers.endBatch();
         }
+        AnomalyPlayerVfxRenderer.renderAll(mc, buffers, poses, camera, partial, time);
         AnomalyRenderTypes.setBrightness(1.0F);
     }
 
@@ -624,9 +627,9 @@ public final class AnomalyFieldRenderer {
                                         DoubleBinaryOperator terrainOffset) {
         VertexConsumer energy = buffers.getBuffer(AnomalyRenderTypes.energy());
         double t = time * Math.PI / 120.0;
-        float glowPulse = 0.72F + 0.28F * (float) Math.sin(t * 7.0 + (seed & 63L));
-        AnomalyBoltMesh.drawGroundHalo(energy, pose, 0.85F, 56, 152, 255,
-                (int) (fade * 48 * glowPulse), terrainOffset, steps);
+        float glowPulse = 0.76F + 0.24F * (float) Math.sin(t * 7.0 + (seed & 63L));
+        AnomalyBoltMesh.drawGroundHalo(energy, pose, 0.96F, 48, 148, 255,
+                (int) (fade * 36 * glowPulse), terrainOffset, steps);
 
         int leaders = steps >= 40 ? 7 : steps >= 24 ? 5 : steps >= 16 ? 3 : 2;
         int depth = steps >= 40 ? 4 : steps >= 24 ? 3 : 2;

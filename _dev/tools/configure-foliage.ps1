@@ -24,10 +24,10 @@ $backupPath = Join-Path $mcRoot 'project-y-foliage-wind-backup.json'
 $entryName = 'shaders/include/vertex/displacement.glsl'
 $utf8 = [Text.UTF8Encoding]::new($false)
 
-function Write-Entry([byte[]]$Bytes) {
+function Write-Entry([string]$ZipPath, [byte[]]$Bytes) {
     $memory = [IO.MemoryStream]::new()
     try {
-        $archiveBytes = [IO.File]::ReadAllBytes($shaderPath)
+        $archiveBytes = [IO.File]::ReadAllBytes($ZipPath)
         $memory.Write($archiveBytes, 0, $archiveBytes.Length)
         $memory.Position = 0
         $archive = [IO.Compression.ZipArchive]::new($memory, [IO.Compression.ZipArchiveMode]::Update, $true)
@@ -40,12 +40,38 @@ function Write-Entry([byte[]]$Bytes) {
             $stream = $entry.Open()
             try { $stream.Write($Bytes, 0, $Bytes.Length) } finally { $stream.Dispose() }
         } finally { $archive.Dispose() }
-        $temporary = $shaderPath + '.foliage-writing'
+        $temporary = $ZipPath + '.foliage-writing'
         try {
             [IO.File]::WriteAllBytes($temporary, $memory.ToArray())
-            [IO.File]::Replace($temporary, $shaderPath, [NullString]::Value)
+            [IO.File]::Replace($temporary, $ZipPath, [NullString]::Value)
         } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary } }
     } finally { $memory.Dispose() }
+}
+
+function Read-Entry([string]$ZipPath) {
+    $archive = [IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        $entry = $archive.GetEntry($entryName)
+        if (-not $entry) { throw "Hysteria displacement source missing in $ZipPath." }
+        $reader = [IO.StreamReader]::new($entry.Open(), $utf8)
+        try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $archive.Dispose() }
+}
+
+function Update-DerivativePack([string]$ZipPath, [string]$WindSource, [string]$Anchor, [string]$OldLeaf, [string]$NewLeaf) {
+    if (-not (Test-Path -LiteralPath $ZipPath)) { return }
+    $current = (Read-Entry $ZipPath).Replace("`r`n", "`n")
+    if ($current.Contains($WindSource) -and $current.Contains($NewLeaf)) { return }
+    $leafBlockPattern = '(?s)#ifdef WAVING_LEAVES\n// Project Y foliage:.*?#endif\n+'
+    if ($current.Contains('project_y_leaf_wind') -and $current.Contains($NewLeaf) -and [Regex]::IsMatch($current, $leafBlockPattern + [Regex]::Escape($Anchor))) {
+        $updated = [Regex]::Replace($current, $leafBlockPattern + [Regex]::Escape($Anchor), { param($m) $WindSource + "`n" + $Anchor }, 1)
+    } elseif ($current.Contains($Anchor) -and $current.Contains($OldLeaf) -and -not $current.Contains('project_y_leaf_wind')) {
+        $updated = $current.Replace($Anchor, $WindSource + "`n" + $Anchor).Replace($OldLeaf, $NewLeaf)
+    } else {
+        throw "Unrecognized Hysteria derivative displacement source in $ZipPath; no shader files changed."
+    }
+    Write-Entry $ZipPath ($utf8.GetBytes($updated))
+    Write-Host ("Updated canopy wind in " + [IO.Path]::GetFileName($ZipPath) + ".")
 }
 
 function Set-WavingOption([string]$Value) {
@@ -55,19 +81,13 @@ function Set-WavingOption([string]$Value) {
     [IO.File]::WriteAllText($optionsPath, ($lines -join "`n") + "`n", $utf8)
 }
 
-if (-not (Test-Path -LiteralPath $shaderPath)) { throw 'Hysteria 1.2.1 is required for foliage wind.' }
-$archive = [IO.Compression.ZipFile]::OpenRead($shaderPath)
-try {
-    $entry = $archive.GetEntry($entryName)
-    if (-not $entry) { throw 'Hysteria displacement source missing.' }
-    $reader = [IO.StreamReader]::new($entry.Open(), $utf8)
-    try { $current = $reader.ReadToEnd() } finally { $reader.Dispose() }
-} finally { $archive.Dispose() }
+if (-not (Test-Path -LiteralPath $shaderPath)) { Write-Host 'Hysteria absent; foliage wind patch skipped.'; exit 0 }
+$current = Read-Entry $shaderPath
 
 if ($Restore) {
     if (-not (Test-Path -LiteralPath $backupPath)) { Write-Host 'No foliage wind backup to restore.'; exit 0 }
     $backup = Get-Content -LiteralPath $backupPath -Raw | ConvertFrom-Json
-    if ($current -eq $backup.patched) { Write-Entry $utf8.GetBytes($backup.original) }
+    if ($current -eq $backup.patched) { Write-Entry $shaderPath ($utf8.GetBytes($backup.original)) }
     elseif ($current -ne $backup.original) { throw 'Displacement source changed after installation; preserving those changes.' }
     Set-WavingOption $backup.wavingLeaves
     Write-Host 'Original foliage wind restored; other shader entries and settings preserved.'
@@ -79,29 +99,46 @@ $oldLeaf = 'return world_pos + get_wind_displacement(world_pos, wind_speed, wind
 $newLeaf = 'return world_pos + project_y_leaf_wind(world_pos, skylight);'
 $windSource = [IO.File]::ReadAllText((Join-Path $devRoot 'assets-source/vegetation/foliage/leaf_wind.glsl')).Replace("`r`n", "`n")
 $normalized = $current.Replace("`r`n", "`n")
+$derivatives = @(
+    (Join-Path $mcRoot 'shaderpacks/Hysteria-Project-Y-Overcast-v8.zip'),
+    (Join-Path $mcRoot 'shaderpacks/Hysteria-Project-Y-Overcast-v8-Mutant-TAA.zip')
+)
 if ($normalized.Contains($windSource) -and $normalized.Contains($newLeaf)) {
     if (-not (Test-Path -LiteralPath $backupPath)) { throw 'Foliage wind is patched but has no rollback backup.' }
     Set-WavingOption 'true'
+    foreach ($pack in $derivatives) { Update-DerivativePack $pack $windSource $anchor $oldLeaf $newLeaf }
     Write-Host 'Project Y foliage wind already installed.'
     exit 0
+}
+if (Test-Path -LiteralPath $backupPath) {
+    $backup = Get-Content -LiteralPath $backupPath -Raw | ConvertFrom-Json
+    if ($current -eq $backup.patched -or $current -eq $backup.original) {
+        $base = $backup.original.Replace("`r`n", "`n")
+        if (-not $base.Contains($anchor) -or -not $base.Contains($oldLeaf)) {
+            throw 'Stored foliage backup original is unrecognized; preserving shader files.'
+        }
+        $patched = $base.Replace($anchor, $windSource + "`n" + $anchor).Replace($oldLeaf, $newLeaf)
+        $updatedBackup = [ordered]@{ original = $backup.original; patched = $patched; wavingLeaves = $backup.wavingLeaves }
+        [IO.File]::WriteAllText($backupPath, ($updatedBackup | ConvertTo-Json) + "`n", $utf8)
+        Write-Entry $shaderPath ($utf8.GetBytes($patched))
+        Set-WavingOption 'true'
+        foreach ($pack in $derivatives) { Update-DerivativePack $pack $windSource $anchor $oldLeaf $newLeaf }
+        Write-Host 'Updated canopy gusts and leaf flutter in terrain and shadow passes.'
+        exit 0
+    }
+    throw 'Existing foliage backup belongs to a different source; preserving it.'
 }
 if (-not $normalized.Contains($anchor) -or -not $normalized.Contains($oldLeaf) -or $normalized.Contains('project_y_leaf_wind')) {
     throw 'Unrecognized Hysteria displacement source; no shader files changed.'
 }
 $patched = $normalized.Replace($anchor, $windSource + "`n" + $anchor).Replace($oldLeaf, $newLeaf)
-if (Test-Path -LiteralPath $backupPath) {
-    $backup = Get-Content -LiteralPath $backupPath -Raw | ConvertFrom-Json
-    if ($current -ne $backup.original -or $patched -ne $backup.patched) {
-        throw 'Existing foliage backup belongs to a different source; preserving it.'
-    }
-} else {
-    $oldOption = @(if (Test-Path -LiteralPath $optionsPath) {
-        Get-Content -LiteralPath $optionsPath | Where-Object { $_ -match '^WAVING_LEAVES=' }
-    })
-    $oldValue = if ($oldOption.Count) { $oldOption[-1].Substring('WAVING_LEAVES='.Length) } else { '' }
-    $backup = [ordered]@{ original = $current; patched = $patched; wavingLeaves = $oldValue }
-    [IO.File]::WriteAllText($backupPath, ($backup | ConvertTo-Json) + "`n", $utf8)
-}
-Write-Entry $utf8.GetBytes($patched)
+$oldOption = @(if (Test-Path -LiteralPath $optionsPath) {
+    Get-Content -LiteralPath $optionsPath | Where-Object { $_ -match '^WAVING_LEAVES=' }
+})
+$oldValue = if ($oldOption.Count) { $oldOption[-1].Substring('WAVING_LEAVES='.Length) } else { '' }
+$backup = [ordered]@{ original = $current; patched = $patched; wavingLeaves = $oldValue }
+[IO.File]::WriteAllText($backupPath, ($backup | ConvertTo-Json) + "`n", $utf8)
+Write-Entry $shaderPath ($utf8.GetBytes($patched))
 Set-WavingOption 'true'
+foreach ($pack in $derivatives) { Update-DerivativePack $pack $windSource $anchor $oldLeaf $newLeaf }
 Write-Host 'Installed canopy gusts and leaf flutter in terrain and shadow passes.'

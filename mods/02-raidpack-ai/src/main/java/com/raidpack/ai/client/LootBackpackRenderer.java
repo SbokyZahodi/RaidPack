@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 /** Uses a compact ZCraft black backpack for the stash quest and the legacy model otherwise. */
 public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntity> {
     private static final double GROUND_FAR_SQR = 48 * 48;
+    private static final double ROPE_FAR_SQR = 72 * 72;
     private static ItemStack cachedStack;
 
     public LootBackpackRenderer(EntityRendererProvider.Context context) {
@@ -38,11 +39,11 @@ public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntit
     public void render(LootBackpackEntity entity, float entityYaw, float partialTick,
                        PoseStack pose, MultiBufferSource buffers, int packedLight) {
         if (entity.isAirdrop()) {
+            boolean shadowPass = com.raidpack.compat.oculus.ShadowPassState.active();
             pose.pushPose();
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(entity.getYRot()));
             float landedAge = entity.airdropLandedAge(partialTick);
             float time = entity.airdropAge(partialTick);
-            float inflation = entity.parachuteInflation(partialTick);
             pose.pushPose();
             float airborne = landedAge < 0 ? 1 : (float)Math.exp(-landedAge / 4);
             pose.translate(0, com.raidpack.ai.events.EventPresentation.settle(landedAge), 0);
@@ -50,9 +51,14 @@ public final class LootBackpackRenderer extends EntityRenderer<LootBackpackEntit
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(airborne * .8F * (float)Math.sin(time * .024 + 1)));
             EventEquipmentMesh.render("air_cargo", pose, buffers, packedLight);
             pose.popPose();
-            AirdropParachute.render(pose, buffers, packedLight, inflation, time);
+            if (!shadowPass) {
+                float inflation = entity.parachuteInflation(partialTick);
+                AirdropParachute.render(pose, buffers, packedLight, inflation, time, distSqr(entity) <= ROPE_FAR_SQR);
+            }
             pose.popPose();
-            EventSceneEffects.cargo(entity, partialTick, pose, buffers, packedLight);
+            if (!shadowPass) {
+                EventSceneEffects.cargo(entity, partialTick, pose, buffers, packedLight);
+            }
             super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
             return;
         }

@@ -104,13 +104,13 @@ public final class Stalcraft2019ArmorSpecs {
             Map.entry("25009", r(Spec.SCOUT, 40)), // Маскировочный костюм — gorka / NOVICE / CLOTHING
             Map.entry("25010", r(Spec.PLATES)), // Укреплённая куртка — gorka / NOVICE / CLOTHING
             Map.entry("25011", new Row(Spec.FIELD, null, ArmorProfile.SuitClass.COMBINED, 0).withWeight(ArmorProfile.WeightClass.LIGHT)), // Аномальная кожанка
-            Map.entry("25013", r(Spec.FIELD, -80).withWeight(ArmorProfile.WeightClass.LIGHT).shade(0.02F, -0.02F, 0.03F, 0.00F, 0.03F, 0.03F)), // ЗК-1 «Отмычка»
+            Map.entry("25013", r(Spec.FIELD, -80).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.LIGHT).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.02F, -0.02F, 0.12F, 0.00F, 0.12F, 0.03F)), // ЗК-1 «Отмычка»
             // Veteran combat trio: Vorsa (mutants), Hoplite (pure plates), Sokol (lighter/balanced)
             Map.entry("25020", r(Spec.PLATES, -40).withWeight(ArmorProfile.WeightClass.MEDIUM).shade(-0.09F, -0.10F, 0.04F, 0.08F, 0.04F, 0.02F)), // Защитный костюм «Ворса»
-            Map.entry("25021", r(Spec.PLATES, 20).withWeight(ArmorProfile.WeightClass.HEAVY).shade(0.00F, -0.14F, 0.00F, 0.00F, 0.00F, 0.00F)), // Бронекостюм «Гоплит»
+            Map.entry("25021", r(Spec.PLATES, 20).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).shade(0.00F, -0.14F, 0.24F, 0.00F, 0.24F, 0.00F)), // Бронекостюм «Гоплит»
             // Veteran combat pair: Trapper (mutant hunter) vs Peresmeshnik (ballistic/psi)
-            Map.entry("25022", r(Spec.HAZMAT, -20).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.LIGHT).shade(-0.03F, 0.00F, 0.02F, 0.06F, 0.02F, 0.00F)), // Костюм «Траппер»
-            Map.entry("25030", r(Spec.HAZMAT).withHead(ArmorProfile.HeadProtection.OPEN)), // ИП-4м — ao1 / EXPERIENCED / COMBINED
+            Map.entry("25022", r(Spec.HAZMAT, -20).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.LIGHT).shade(-0.03F, 0.00F, 0.10F, 0.06F, 0.10F, 0.00F)), // Костюм «Траппер»
+            Map.entry("25030", r(Spec.SEALED).withBreathing(ArmorProfile.Breathing.CLOSED_CIRCUIT).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.00F, 0.00F, 0.17F, 0.00F, 0.17F, 0.05F)), // ИП-4м — ao1 / EXPERIENCED / COMBINED
             // Novice cloaks: Cloak (balanced/env) vs Bandit Cloak (slightly tougher vs claws)
             Map.entry("25031", new Row(Spec.CIVIL, Rank.NOVICE, null, 0).shade(0.00F, -0.01F, 0.03F, 0.02F, 0.03F, 0.02F)), // Плащ
             Map.entry("25032", new Row(Spec.CIVIL, Rank.NOVICE, null, -30).shade(0.01F, 0.02F, -0.02F, -0.02F, -0.02F, -0.02F)), // Бандитский плащ
@@ -118,24 +118,24 @@ public final class Stalcraft2019ArmorSpecs {
             Map.entry("25034", r(Spec.HAZMAT).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.00F, -0.02F, 0.06F, 0.04F, 0.06F, 0.02F)), // Комбинезон «Заря» с противогазом
             Map.entry("25035", r(Spec.SEALED).withHead(ArmorProfile.HeadProtection.LIGHT)), // Комбинезон «Заря» c баллонами
             // Experienced Berill pair: Tourist (ballistic + heat) vs Psar (anti-mutant)
-            Map.entry("25036", r(Spec.FIELD).withHead(ArmorProfile.HeadProtection.ARMORED).shade(0.00F, -0.04F, 0.02F, 0.05F, 0.02F, 0.02F)), // Комбинезон «Турист»
+            Map.entry("25036", r(Spec.FIELD).withBreathing(ArmorProfile.Breathing.FILTER).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.00F, -0.04F, 0.13F, 0.05F, 0.13F, 0.02F)), // Комбинезон «Турист»
             Map.entry("25038", r(Spec.HAZMAT, -40).withWeight(ArmorProfile.WeightClass.LIGHT).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.02F, 0.02F, -0.02F, 0.00F, -0.02F, -0.02F)), // Бандитский костюм с противогазом
             // Experienced Berill-based quartet: Kleptoman (plates), Cherv (mutants), Smorodina (env/psi light), Scout (fast recon)
-            Map.entry("25040", r(Spec.SCOUT, 60).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.03F, -0.01F, -0.02F, -0.03F, -0.02F, -0.02F)), // Костюм «Клептоман»
+            Map.entry("25040", r(Spec.SCOUT, 60).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.03F, -0.01F, 0.15F, -0.03F, 0.15F, -0.02F)), // Костюм «Клептоман»
             Map.entry("25042", r(Spec.SCOUT, -10).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.01F, 0.06F, 0.00F, 0.00F, 0.00F, -0.02F)), // Бронекостюм «Червь»
             Map.entry("25045", r(Spec.SCOUT, -60).withWeight(ArmorProfile.WeightClass.LIGHT).withHead(ArmorProfile.HeadProtection.LIGHT).shade(-0.03F, -0.02F, 0.08F, 0.06F, 0.08F, 0.08F)), // Маскировочный костюм «Смородина»
             Map.entry("25046", r(Spec.FIELD, -40).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.03F, 0.00F, 0.00F, 0.00F, 0.00F, 0.00F)), // Защитный костюм «Псарь»
             Map.entry("25047", r(Spec.SCOUT, -100).withWeight(ArmorProfile.WeightClass.LIGHT).withHead(ArmorProfile.HeadProtection.LIGHT).shade(-0.02F, 0.00F, 0.02F, 0.02F, 0.02F, 0.02F)), // Костюм «Скаут»
             // Veteran Berill pair: Striker (faster/mutant) vs KZ-2 (heavier/ballistic)
             Map.entry("25048", new Row(Spec.PLATES, Rank.VETERAN, null, 0).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.02F, 0.00F, 0.03F, 0.04F, 0.03F, 0.03F)), // Бронекостюм «Страйкер»
-            Map.entry("25051", r(Spec.PLATES).withHead(ArmorProfile.HeadProtection.ARMORED)), // Комбинезон «ЖНЕЦ» — tonga / VETERAN / COMBINED
-            // Master open-faced assault pair: Voskhod (claws + slight env) vs Altyn-T (higher bullets), both under Legion's 65/60
-            Map.entry("25052", new Row(Spec.SIEGE, Rank.MASTER, null, 0).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.04F, -0.07F, 0.04F, 0.04F, 0.04F, 0.05F)), // Tяжёлый бронекостюм «Восход»
-            Map.entry("25053", new Row(Spec.EXO, Rank.MASTER, null, 0).withWeight(ArmorProfile.WeightClass.SUPER_HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.01F, 0.00F, 0.02F, 0.03F, 0.02F, 0.00F)), // Tяжёлый бронекостюм «Громила»
+            Map.entry("25051", r(Spec.PLATES).withHead(ArmorProfile.HeadProtection.LIGHT)), // Комбинезон «ЖНЕЦ» — tonga / VETERAN / COMBINED
+            // Master heavy assault pair: Voskhod (gas-mask siege) & Gromila (gas-mask exo), both under Legion's 65/60
+            Map.entry("25052", new Row(Spec.SIEGE, Rank.MASTER, null, 0).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.04F, -0.07F, 0.28F, 0.04F, 0.28F, 0.05F)), // Tяжёлый бронекостюм «Восход»
+            Map.entry("25053", new Row(Spec.EXO, Rank.MASTER, null, 0).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.SUPER_HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.01F, 0.00F, 0.25F, 0.03F, 0.25F, 0.00F)), // Tяжёлый бронекостюм «Громила»
             Map.entry("25054", r(Spec.SCIENCE).withHead(ArmorProfile.HeadProtection.LIGHT)), // КИМ-99 «Янтарь» — seva / EXPERIENCED / SCIENTIFIC
             Map.entry("25055", r(Spec.SCIENCE).withHead(ArmorProfile.HeadProtection.LIGHT)), // КИМ-99М — tonga / VETERAN / SCIENTIFIC
-            Map.entry("25056", r(Spec.PLATES, -100).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.08F, -0.13F, 0.08F, 0.08F, 0.08F, 0.05F)), // Бронекостюм «Сокол»
-            Map.entry("25057", r(Spec.HAZMAT, 40).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.01F, -0.06F, -0.02F, 0.00F, -0.02F, 0.07F)), // Бронекостюм «Пересмешник»
+            Map.entry("25056", r(Spec.PLATES, -100).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.08F, -0.13F, 0.28F, 0.08F, 0.28F, 0.05F)), // Бронекостюм «Сокол»
+            Map.entry("25057", r(Spec.HAZMAT, 40).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(0.01F, -0.06F, 0.13F, 0.00F, 0.13F, 0.07F)), // Бронекостюм «Пересмешник»
             // Master Scientific KIM line: ALL closed-circuit, true Master tier-3 sealing, 6 distinct niches
             Map.entry("25060", r(Spec.SCIENCE, 50).withBreathing(ArmorProfile.Breathing.CLOSED_CIRCUIT).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.02F, 0.02F, 0.04F, 0.09F, 0.04F, 0.08F)), // КИМ-105 «Топаз» — armored all-rounder
             Map.entry("25061", r(Spec.SCIENCE, 0).withBreathing(ArmorProfile.Breathing.CLOSED_CIRCUIT).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.LIGHT).shade(-0.03F, -0.02F, -0.01F, -0.01F, 0.02F, 0.04F)), // КИМ-113 «Иолит» — radiation specialist (95% rad)
@@ -154,8 +154,8 @@ public final class Stalcraft2019ArmorSpecs {
             Map.entry("25081", r(Spec.HAZMAT, -80).withHead(ArmorProfile.HeadProtection.LIGHT)), // ПС5-М с противогазом
             Map.entry("25082", r(Spec.SEALED, 40).withHead(ArmorProfile.HeadProtection.LIGHT)), // ПС5-М с баллонами
             Map.entry("25083", r(Spec.PLATES, 40).withHead(ArmorProfile.HeadProtection.ARMORED)), // ПС6-Б «Берилл»
-            Map.entry("25084", r(Spec.PLATES, 40).withHead(ArmorProfile.HeadProtection.ARMORED)), // ПС5-Мд «Универсальная защита»
-            Map.entry("25085", new Row(Spec.SIEGE, Rank.MASTER, null, 20).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.04F, 0.04F, 0.04F, 0.04F)), // Tяжёлый бронекостюм «Восход» Долга
+            Map.entry("25084", r(Spec.PLATES, 40).withHead(ArmorProfile.HeadProtection.LIGHT)), // ПС5-Мд «Универсальная защита»
+            Map.entry("25085", new Row(Spec.SIEGE, Rank.MASTER, null, 20).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.28F, 0.04F, 0.28F, 0.04F)), // Tяжёлый бронекостюм «Восход» Долга
             Map.entry("25086", r(Spec.SIEGE, 40).withWeight(ArmorProfile.WeightClass.HEAVY)), // ПСЗ-9д «Броня Долга»
             Map.entry("25087", r(Spec.EXO, 120)), // Экзоскелет Долга
             Map.entry("25090", r(Spec.PLATES, 120).withHead(ArmorProfile.HeadProtection.OPEN)), // Комбинезон «Ветер свободы»
@@ -163,31 +163,31 @@ public final class Stalcraft2019ArmorSpecs {
             Map.entry("25092", r(Spec.SEALED, 80).withHead(ArmorProfile.HeadProtection.LIGHT)), // «Ветер свободы» с баллонами
             Map.entry("25093", r(Spec.PLATES, 80).withHead(ArmorProfile.HeadProtection.ARMORED)), // Комбинезон «Страж Свободы»
             Map.entry("25094", r(Spec.FIELD).withWeight(ArmorProfile.WeightClass.LIGHT).withHead(ArmorProfile.HeadProtection.LIGHT)), // Комбинезон «Луч Свободы»
-            Map.entry("25095", new Row(Spec.SIEGE, Rank.MASTER, null, 40).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.04F, 0.04F, 0.04F, 0.04F)), // Tяжёлый бронекостюм «Восход» Свободы
+            Map.entry("25095", new Row(Spec.SIEGE, Rank.MASTER, null, 40).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.28F, 0.04F, 0.28F, 0.04F)), // Tяжёлый бронекостюм «Восход» Свободы
             Map.entry("25096", r(Spec.PLATES, 80)), // Бронекостюм «Анархия»
             Map.entry("25097", r(Spec.SIEGE, 40)), // Экзоскелет Свободы
             Map.entry("25100", r(Spec.PLATES, 40).withHead(ArmorProfile.HeadProtection.OPEN)), // RS-32 Наёмников
             Map.entry("25101", r(Spec.HAZMAT, -160).withHead(ArmorProfile.HeadProtection.LIGHT)), // RS-32 с противогазом
             Map.entry("25102", r(Spec.SEALED, 120).withHead(ArmorProfile.HeadProtection.LIGHT)), // RS-32 с баллонами
             Map.entry("25103", r(Spec.PLATES, 120).withHead(ArmorProfile.HeadProtection.ARMORED)), // RS-40 Наёмников
-            Map.entry("25104", r(Spec.PLATES, 80).withHead(ArmorProfile.HeadProtection.ARMORED)), // RS-53 Наёмников
-            Map.entry("25105", new Row(Spec.SIEGE, Rank.MASTER, null, 60).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.04F, 0.04F, 0.04F, 0.04F)), // Tяжёлый бронекостюм «Восход» Наёмников
+            Map.entry("25104", r(Spec.PLATES, 80).withHead(ArmorProfile.HeadProtection.LIGHT)), // RS-53 Наёмников
+            Map.entry("25105", new Row(Spec.SIEGE, Rank.MASTER, null, 60).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.28F, 0.04F, 0.28F, 0.04F)), // Tяжёлый бронекостюм «Восход» Наёмников
             Map.entry("25106", r(Spec.PLATES, 40)), // RS-45 Наёмников
             Map.entry("25107", r(Spec.EXO, 160)), // Экзоскелет Наёмников
             Map.entry("25110", r(Spec.PLATES, 80).withHead(ArmorProfile.HeadProtection.OPEN)), // RS-32 Синдиката
             Map.entry("25111", r(Spec.HAZMAT, -200).withHead(ArmorProfile.HeadProtection.LIGHT)), // RS-32 с противогазом
             Map.entry("25112", r(Spec.SEALED, 160).withHead(ArmorProfile.HeadProtection.LIGHT)), // RS-32 с баллонами
             Map.entry("25113", r(Spec.SIEGE).withHead(ArmorProfile.HeadProtection.ARMORED)), // RS-40 Синдиката
-            Map.entry("25114", r(Spec.SIEGE).withHead(ArmorProfile.HeadProtection.ARMORED)), // RS-53 Синдиката
-            Map.entry("25115", new Row(Spec.SIEGE, Rank.MASTER, null, 80).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.04F, 0.04F, 0.04F, 0.04F)), // Tяжёлый бронекостюм «Восход» Синдиката
+            Map.entry("25114", r(Spec.SIEGE).withHead(ArmorProfile.HeadProtection.LIGHT)), // RS-53 Синдиката
+            Map.entry("25115", new Row(Spec.SIEGE, Rank.MASTER, null, 80).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.28F, 0.04F, 0.28F, 0.04F)), // Tяжёлый бронекостюм «Восход» Синдиката
             Map.entry("25116", r(Spec.SIEGE, 80).withWeight(ArmorProfile.WeightClass.HEAVY)), // RS-45 Синдиката
             Map.entry("25117", r(Spec.SIEGE, 80)), // Экзоскелет Синдиката
             Map.entry("25120", r(Spec.FIELD, -80).withHead(ArmorProfile.HeadProtection.OPEN)), // Комбинезон «Неофит»
             Map.entry("25121", r(Spec.HAZMAT, 60).withHead(ArmorProfile.HeadProtection.LIGHT)), // «Неофит» с противогазом
             Map.entry("25122", r(Spec.SEALED).withHead(ArmorProfile.HeadProtection.LIGHT)), // «Неофит» с баллонами
             Map.entry("25123", r(Spec.PLATES, 160).withHead(ArmorProfile.HeadProtection.ARMORED)), // Комбинезон «Адепт»
-            Map.entry("25124", r(Spec.FIELD).withHead(ArmorProfile.HeadProtection.ARMORED)), // Комбинезон «Послушник»
-            Map.entry("25125", new Row(Spec.SIEGE, Rank.MASTER, null, 100).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.04F, 0.04F, 0.04F, 0.04F)), // Tяжёлый бронекостюм «Закат»
+            Map.entry("25124", r(Spec.FIELD).withHead(ArmorProfile.HeadProtection.LIGHT)), // Комбинезон «Послушник»
+            Map.entry("25125", new Row(Spec.SIEGE, Rank.MASTER, null, 100).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.03F, -0.01F, 0.28F, 0.04F, 0.28F, 0.04F)), // Tяжёлый бронекостюм «Закат»
             Map.entry("25126", r(Spec.PLATES).withHead(ArmorProfile.HeadProtection.ARMORED)), // Бронекостюм «Проповедник»
             Map.entry("25127", r(Spec.SIEGE, 120)), // Экзоскелет Монолита
             Map.entry("25133", r(Spec.SIEGE, 40).withHead(ArmorProfile.HeadProtection.ARMORED)), // Армейский «Берилл-5М»
@@ -196,35 +196,35 @@ public final class Stalcraft2019ArmorSpecs {
             Map.entry("25137", r(Spec.PLATES).withWeight(ArmorProfile.WeightClass.HEAVY)), // Бронескелет «Альбатрос-Штурмовик»
             Map.entry("25138", r(Spec.EXO, 200)), // Военный экзоскелет
             Map.entry("25141", new Row(Spec.CIVIL, Rank.NOVICE, ArmorProfile.SuitClass.CLOTHING, -160)), // Тёплый свитер
-            Map.entry("25143", new Row(Spec.CIVIL, null, ArmorProfile.SuitClass.CLOTHING, 0)), // Плащ рассказчика
-            Map.entry("25144", r(Spec.PLATES, 80)), // «Незнакомец»
+            Map.entry("25143", new Row(Spec.CIVIL, null, ArmorProfile.SuitClass.CLOTHING, 0).withHead(ArmorProfile.HeadProtection.LIGHT)), // Плащ рассказчика
+            Map.entry("25144", r(Spec.PLATES, 80).withBreathing(ArmorProfile.Breathing.FILTER).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.00F, 0.00F, 0.25F, 0.00F, 0.25F, 0.00F)), // «Незнакомец»
             Map.entry("25145", r(Spec.SCOUT)), // Костюм «Штрих»
-            Map.entry("25146", r(Spec.CIVIL, -80)), // Костюм «Хулиган»
+            Map.entry("25146", r(Spec.CIVIL, -80).withBreathing(ArmorProfile.Breathing.FILTER).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.00F, 0.00F, 0.20F, 0.00F, 0.20F, 0.00F)), // Костюм «Хулиган»
             Map.entry("25147", new Row(Spec.CIVIL, Rank.NOVICE, null, -80)), // «Гражданин»
-            Map.entry("25148", r(Spec.FIELD, -40)), // «Полярник»
+            Map.entry("25148", r(Spec.FIELD, -40).withBreathing(ArmorProfile.Breathing.FILTER).withHead(ArmorProfile.HeadProtection.LIGHT).shade(0.00F, 0.00F, 0.08F, 0.00F, 0.08F, 0.00F)), // «Полярник»
             Map.entry("25149", r(Spec.SIEGE, 80)), // «Кварц»
-            Map.entry("25150", r(Spec.FIELD, -40)), // «Скиталец»
+            Map.entry("25150", r(Spec.FIELD, -40).withBreathing(ArmorProfile.Breathing.FILTER).shade(0.00F, 0.00F, 0.15F, 0.00F, 0.15F, 0.00F)), // «Скиталец»
             Map.entry("25151", r(Spec.PLATES, 40).withWeight(ArmorProfile.WeightClass.HEAVY)), // «Абориген»
-            Map.entry("25152", r(Spec.HAZMAT, -40).withWeight(ArmorProfile.WeightClass.HEAVY)), // Защитный бронекостюм «Йорш»
-            Map.entry("25153", r(Spec.EXO, 40)), // УКАЗ «Спаннер»
+            Map.entry("25152", r(Spec.HAZMAT, -40).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED)), // Защитный бронекостюм «Йорш»
+            Map.entry("25153", r(Spec.EXO, 40).withBreathing(ArmorProfile.Breathing.CLOSED_CIRCUIT)), // УКАЗ «Спаннер»
             Map.entry("25154", r(Spec.PLATES).withHead(ArmorProfile.HeadProtection.LIGHT)), // Комбинезон «КИМ-85 Д»
             Map.entry("25200", r(Spec.CIVIL, -40)), // Модная куртка
             Map.entry("25201", r(Spec.PLATES, 80)), // Укреплённый охотничий костюм
             Map.entry("25250", new Row(Spec.LIGHT, null, null, -160).withWeight(ArmorProfile.WeightClass.LIGHT).withHead(ArmorProfile.HeadProtection.OPEN)), // Комбинезон «КЗ-1»
-            Map.entry("25251", new Row(Spec.PLATES, Rank.VETERAN, null, 200).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(0.02F, -0.04F, 0.00F, 0.00F, 0.00F, 0.00F)), // Бронекостюм «КЗ-2»
+            Map.entry("25251", new Row(Spec.PLATES, Rank.VETERAN, null, 200).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(0.02F, -0.04F, 0.22F, 0.00F, 0.22F, 0.00F)), // Бронекостюм «КЗ-2»
             Map.entry("25252", r(Spec.LIGHT)), // Укреплённый плащ
             Map.entry("25253", new Row(Spec.CIVIL, Rank.NOVICE, null, -120)), // Пальто с шляпой
-            // Master KZ-3 pair: KZ-3a (more mobile + slight env) vs KZ-3b (higher ballistics + durability)
-            Map.entry("25302", new Row(Spec.PLATES, Rank.MASTER, null, 80).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.02F, -0.02F, 0.05F, 0.05F, 0.05F, 0.05F)), // Бронекостюм «КЗ-3а»
+            // Master KZ-3 pair: KZ-3a (more mobile + respirator/env) vs KZ-3b (higher ballistics + durability, open breathing)
+            Map.entry("25302", new Row(Spec.PLATES, Rank.MASTER, null, 80).withBreathing(ArmorProfile.Breathing.FILTER).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.02F, -0.02F, 0.25F, 0.05F, 0.25F, 0.05F)), // Бронекостюм «КЗ-3а»
             Map.entry("25304", new Row(Spec.PLATES, Rank.MASTER, null, 180).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(0.00F, -0.02F, 0.00F, 0.00F, 0.00F, 0.00F)), // Бронекостюм «КЗ-3б»
-            // Mist Hunter: lighter heavy siege with much better env protection
-            Map.entry("25305", r(Spec.SIEGE, 80).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.10F, -0.13F, 0.07F, 0.06F, 0.07F, 0.08F)), // Тяжёлый бронекостюм «Туманный охотник»
+            // Mist Hunter: lighter heavy siege with closed-circuit tanks and much better env protection
+            Map.entry("25305", r(Spec.SIEGE, 80).withBreathing(ArmorProfile.Breathing.CLOSED_CIRCUIT).withWeight(ArmorProfile.WeightClass.HEAVY).shade(-0.10F, -0.13F, 0.07F, 0.06F, 0.07F, 0.08F)), // Тяжёлый бронекостюм «Туманный охотник»
             // Altyn-T: pure ballistic open-faced heavy, below Legion's 65/60
             Map.entry("25306", new Row(Spec.SIEGE, Rank.MASTER, null, 120).withWeight(ArmorProfile.WeightClass.HEAVY).withHead(ArmorProfile.HeadProtection.ARMORED).shade(-0.02F, -0.11F, 0.00F, 0.00F, 0.00F, 0.00F)), // Тяжёлый комплект «Алтын-Т»
             // Modified Exoskeleton: pinnacle durability + 65/60
             Map.entry("25352", r(Spec.EXO, 250).withWeight(ArmorProfile.WeightClass.SUPER_HEAVY)), // Модифицированный экзоскелет
-            // SBA TANK: pinnacle rupture + durability juggernaut
-            Map.entry("25353", r(Spec.SIEGE, 300).withWeight(ArmorProfile.WeightClass.SUPER_HEAVY).shade(-0.09F, 0.00F, -0.02F, -0.02F, -0.02F, -0.02F)), // SBA TANK
+            // SBA TANK: pinnacle rupture + durability juggernaut (sealed sapper visor without gas mask)
+            Map.entry("25353", r(Spec.SIEGE, 300).withBreathing(ArmorProfile.Breathing.NONE).withWeight(ArmorProfile.WeightClass.SUPER_HEAVY).shade(-0.09F, 0.00F, -0.02F, -0.02F, -0.02F, -0.02F)), // SBA TANK
             // Master Scientific KIM-100 Granat (thermal) and KIM-102 Zirkon (light/fast)
             Map.entry("25360", r(Spec.SCIENCE, -80).withBreathing(ArmorProfile.Breathing.CLOSED_CIRCUIT).withWeight(ArmorProfile.WeightClass.MEDIUM).withHead(ArmorProfile.HeadProtection.LIGHT).shade(-0.05F, -0.03F, -0.03F, 0.07F, -0.03F, 0.00F)), // КИМ-100 «Гранат» — thermal specialist (92% thermal)
             Map.entry("25361", r(Spec.SCIENCE, -140).withBreathing(ArmorProfile.Breathing.CLOSED_CIRCUIT).withWeight(ArmorProfile.WeightClass.LIGHT).withHead(ArmorProfile.HeadProtection.LIGHT).shade(-0.06F, -0.05F, -0.01F, -0.05F, -0.01F, -0.02F)) // КИМ-102 «Циркон» — lightweight recon science (+4% speed)

@@ -34,7 +34,8 @@ public final class WatchFirstPersonAnimator {
         if (renderingNative) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player != null && com.raidpack.ai.corpse.client.SkinningClient.ownsHands(player)) return;
+        if (player != null && (com.raidpack.ai.corpse.client.SkinningClient.ownsHands(player)
+                || com.raidpack.client.AnomalyReactionFirstPersonAnimator.ownsHands(player))) return;
         if (player == null || !WatchClient.ownsHands(player) || mc.getCameraEntity() != player
                 || !mc.options.getCameraType().isFirstPerson()) return;
         var frame = WatchClient.frame(player, event.getPartialTick());

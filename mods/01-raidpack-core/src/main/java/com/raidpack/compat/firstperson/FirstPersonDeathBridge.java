@@ -29,7 +29,7 @@ public final class FirstPersonDeathBridge {
     }
 
     static boolean shouldSuppressBody() {
-        if (PlayerDeathClient.isDying()) {
+        if (PlayerDeathClient.isDying() || FirstPersonItemUseBridge.isBodySuppressed()) {
             return true;
         }
         LocalPlayer player = Minecraft.getInstance().player;

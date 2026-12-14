@@ -248,6 +248,13 @@ tasks.register('anomalyInfectionTest', JavaExec) {
     mainClass = 'com.raidpack.anomalies.AnomalyInfectionTest'
 }
 
+tasks.register('anomalyReactionMotionTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anomalies.AnomalyReactionMotionTest'
+}
+tasks.named('check').configure { dependsOn 'anomalyReactionMotionTest' }
+
 tasks.register('armorBalanceTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -332,6 +339,20 @@ tasks.register('scientistScanRulesTest', JavaExec) {
     mainClass = 'com.raidpack.ai.events.ScientistScanRulesTest'
 }
 tasks.named('check').configure { dependsOn tasks.named('scientistScanRulesTest') }
+
+tasks.register('banditAmbushRulesTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.ai.events.BanditAmbushRulesTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('banditAmbushRulesTest') }
+
+tasks.register('scannerHoldMotionTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.ai.client.ScannerHoldMotionTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('scannerHoldMotionTest') }
 
 tasks.register('convoyEventRulesTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -907,9 +928,29 @@ repositories {
     // See https://docs.gradle.org/current/userguide/declaring_repositories.html#sub:flat_dir_resolver
 }
 
-def defaultPrismInstance = new File(
-        System.getenv('APPDATA') ?: System.getProperty('user.home'),
-        'PrismLauncher/instances/Project Y - TaCZ')
+def prismBaseDir = {
+    def appData = System.getenv('APPDATA')
+    if (appData) {
+        return new File(appData, 'PrismLauncher/instances')
+    }
+    def osName = System.getProperty('os.name', '').toLowerCase(Locale.ROOT)
+    def home = System.getProperty('user.home')
+    if (osName.contains('mac')) {
+        return new File(home, 'Library/Application Support/PrismLauncher/instances')
+    }
+    return new File(home, '.local/share/PrismLauncher/instances')
+}()
+def defaultPrismInstance = {
+    def primary = new File(prismBaseDir, 'RaidPack')
+    if (new File(primary, 'minecraft/mods').isDirectory() || new File(primary, 'mmc-pack.json').isFile()) {
+        return primary
+    }
+    def legacy = new File(prismBaseDir, 'Project Y - TaCZ')
+    if (new File(legacy, 'minecraft/mods').isDirectory() || new File(legacy, 'mmc-pack.json').isFile()) {
+        return legacy
+    }
+    return primary
+}()
 def configuredPrismInstance = findProperty('prism_instance_dir') ?: System.getenv('RAIDPACK_PRISM_INSTANCE') ?: System.getenv('PROJECT_Y_PRISM_INSTANCE')
 def prismInstance = configuredPrismInstance ? file(configuredPrismInstance) : defaultPrismInstance
 def instanceMod = { String propertyName, String fileName ->
@@ -1286,18 +1327,6 @@ tasks.register('taczAmmoInventoryTest', JavaExec) {
             new File(gradle.gradleUserHomeDir, "caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/${forge}/forge-${forge}-srg.jar").absolutePath
 }
 tasks.named('check').configure { dependsOn 'taczAmmoInventoryTest' }
-
-tasks.register('nativeWeaponFlashlightTest', JavaExec) {
-    dependsOn 'testClasses'
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.raidpack.content.WeaponFlashlightBeamTest'
-}
-tasks.register('nativeWeaponFlashlightMigrationTest', Exec) {
-    workingDir projectDir.parentFile
-    commandLine 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-            file('tools/test-native-weapon-flashlight.ps1').absolutePath
-}
-tasks.named('check').configure { dependsOn 'nativeWeaponFlashlightTest', 'nativeWeaponFlashlightMigrationTest' }
 
 dependencies { coremodTestImplementation files(playerAnimatorJar) }
 dependencies { coremodTestCompileOnly sourceSets.main.output }
@@ -1686,6 +1715,13 @@ tasks.register('pdaNotesTest', JavaExec) {
 }
 tasks.named('check').configure { dependsOn 'pdaNotesTest' }
 
+tasks.register('langFormatTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.LangFormatTest'
+}
+tasks.named('check').configure { dependsOn 'langFormatTest' }
+
 tasks.register('pdaDeviceMotionTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -1901,6 +1937,15 @@ tasks.register('oculusDhDepthTest', JavaExec) {
 }
 tasks.named('check').configure { dependsOn 'oculusDhDepthTest' }
 
+tasks.register('oculusWindUniformsTest', JavaExec) {
+    dependsOn 'coremodTestClasses'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.OculusWindUniformsTest'
+    args instanceMod('oculus_jar', 'oculus-mc1.20.1-1.8.0.jar').absolutePath,
+            file('../mods/01-raidpack-core/src/main/resources/coremods/oculus_wind_uniforms.js').absolutePath
+}
+tasks.named('check').configure { dependsOn 'oculusWindUniformsTest' }
+
 tasks.register('taczFieldCrosshairTest', JavaExec) {
     dependsOn 'coremodTestClasses', 'classes'
     classpath = sourceSets.coremodTest.runtimeClasspath
@@ -1911,6 +1956,18 @@ tasks.register('taczFieldCrosshairTest', JavaExec) {
 }
 
 tasks.named('check').configure { dependsOn 'taczFieldCrosshairTest' }
+
+tasks.register('taczHudVersionTest', JavaExec) {
+    dependsOn 'coremodTestClasses'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.TaczHudVersionTest'
+    def scripts = file('../mods/01-raidpack-core/src/main/resources/coremods')
+    args taczJar.absolutePath,
+            new File(scripts, 'tacz_hud_version.js').absolutePath,
+            new File(scripts, 'tacz_refit_backpack.js').absolutePath
+}
+
+tasks.named('check').configure { dependsOn 'taczHudVersionTest' }
 
 tasks.register('zcraftShapePerfHookTest', JavaExec) {
     dependsOn 'coremodTestClasses', 'classes'
@@ -1961,6 +2018,13 @@ tasks.register('contextMenuAnimatorTest', JavaExec) {
     mainClass = 'com.raidpack.client.ContextMenuAnimatorTest'
 }
 tasks.named('check').configure { dependsOn 'contextMenuAnimatorTest' }
+
+tasks.register('fieldDialogueAnimatorTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.client.FieldDialogueAnimatorTest'
+}
+tasks.named('check').configure { dependsOn 'fieldDialogueAnimatorTest' }
 
 // ---------------------------------------------------------------------------
 // Batch execution of offline checks inside two shared JVMs (unit + coremod).

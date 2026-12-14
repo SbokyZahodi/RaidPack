@@ -136,8 +136,11 @@ public final class ArmorBalanceTest {
         check(stat("sc2019_25141").bullet() < stat("zarya").bullet()
                         && stat("sc2019_25141").bio() < stat("zarya").bio(),
                 "civilian clothing must drop below its base suit");
-        check(stat("sc2019_25030").bio() < 0.30F && stat("sc2019_25030").radiation() < 0.30F,
+        check(stat("sc2019_25006").bio() < 0.30F && stat("sc2019_25006").radiation() < 0.30F,
                 "open-faced protective suits must not neutralize contamination tiers");
+        check(ArmorProfile.get("sc2019_25030").breathing() == Breathing.CLOSED_CIRCUIT
+                        && stat("sc2019_25030").bio() >= 0.30F && stat("sc2019_25030").radiation() >= 0.30F,
+                "IP-4m closed-circuit rebreather must neutralize level 1 contamination");
 
         // --- Spot checks: triangle anchors must hold their roles ---
         check(stat("kyrtka").bullet() <= 0.05F && stat("kyrtka").mutant() <= 0.10F,

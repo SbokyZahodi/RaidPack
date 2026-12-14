@@ -11,40 +11,18 @@ if (-not (Test-Path -LiteralPath $projectConfigPath -PathType Leaf)) {
 $projectConfig = Get-Content -LiteralPath $projectConfigPath -Raw | ConvertFrom-Json
 $game = $projectConfig.game
 $instance = $game.instance
-$launch = $game.launch
 $activeModPath = Join-Path $projectRoot $projectConfig.workflow.activeCustomMod
 
 if (-not (Test-Path -LiteralPath $activeModPath -PathType Container)) {
     throw "Active custom mod directory not found: $activeModPath"
 }
 
-$shortcutPath = [IO.Path]::GetFullPath((Join-Path $projectRoot $launch.shortcut))
-if (-not (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) {
-    throw "Project launch shortcut not found: $shortcutPath"
+$instancePath = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'read-instance-path.ps1')
+if ($LASTEXITCODE -ne 0 -or -not $instancePath) {
+    throw 'Cannot resolve Prism instance path.'
 }
-
-$shortcutShell = New-Object -ComObject WScript.Shell
-$shortcut = $shortcutShell.CreateShortcut($shortcutPath)
-$targetLeaf = [IO.Path]::GetFileName($shortcut.TargetPath)
-if ($targetLeaf -notmatch '(?i)^prismlauncher\.exe$') {
-    throw "The project shortcut must target prismlauncher.exe, got: $($shortcut.TargetPath)"
-}
-
-if ($shortcut.Arguments -notmatch [Regex]::Escape($instance.name)) {
-    throw "The project shortcut does not launch the configured Prism instance '$($instance.name)'. Arguments: $($shortcut.Arguments)"
-}
-
-$configuredInstancePath = [Environment]::ExpandEnvironmentVariables([string]$instance.path)
-$overriddenPath = if ($env:RAIDPACK_PRISM_INSTANCE) {
-    $env:RAIDPACK_PRISM_INSTANCE
-} elseif ($env:PROJECT_Y_PRISM_INSTANCE) {
-    $env:PROJECT_Y_PRISM_INSTANCE
-}
-$instancePath = if ($overriddenPath) {
-    [IO.Path]::GetFullPath($overriddenPath)
-} else {
-    [IO.Path]::GetFullPath($configuredInstancePath)
-}
+$instancePath = [IO.Path]::GetFullPath([string]$instancePath)
+$instanceName = Split-Path -Leaf $instancePath
 $packPath = Join-Path $instancePath 'mmc-pack.json'
 if (-not (Test-Path -LiteralPath $packPath -PathType Leaf)) {
     throw "Prism instance metadata not found: $packPath"
@@ -117,6 +95,5 @@ if (-not (Test-Path -LiteralPath $modsPath -PathType Container)) {
 Write-Host "RaidPack verification passed."
 Write-Host "  Minecraft: $($game.minecraftVersion)"
 Write-Host "  Forge:     $($instance.runtimeForgeVersion)"
-Write-Host "  Instance:  $($instance.name)"
-Write-Host "  Shortcut:  $shortcutPath"
+Write-Host "  Instance:  $instanceName ($instancePath)"
 Write-Host "  Mods dir:  $modsPath"

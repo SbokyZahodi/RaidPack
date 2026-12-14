@@ -4,6 +4,7 @@ import com.raidpack.ExampleMod;
 import com.raidpack.anomalies.AnomalyGround;
 import com.raidpack.anomalies.AnomalyInstance;
 import com.raidpack.client.AnomalyClientStore;
+import com.raidpack.client.BlowoutClient;
 import com.raidpack.content.GrassConfig;
 import com.raidpack.client.vegetation.GrassMeshCursor.Site;
 import com.raidpack.compat.framedblocks.FramedGrassCompat;
@@ -20,6 +21,7 @@ import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -564,7 +566,13 @@ public final class NaturalGrassRenderer {
     private static void draw(Minecraft mc, Vec3 camera, RenderLevelStageEvent event, boolean nativeGrass) {
         boolean coverageChanged = false;
         ShaderInstance shader = nativeGrass ? GrassShaders.hysteria : GrassShaders.wind;
-        float seconds = windClock.seconds(System.nanoTime(), mc.isPaused());
+        float rainTarget = mc.level.getRainLevel(event.getPartialTick());
+        float blowoutTarget = 0f;
+        if (mc.level.dimension().equals(Level.OVERWORLD)) {
+            BlowoutClient.Snapshot blowout = BlowoutClient.snapshot();
+            blowoutTarget = GrassWindClock.blowoutWind(blowout.phase(), blowout.progress());
+        }
+        float seconds = windClock.seconds(System.nanoTime(), mc.isPaused(), rainTarget, blowoutTarget);
         boolean shaderPack = !nativeGrass && OculusGrassCompat.shaderPack();
         // CPU-only visibility pass first: the expensive GL state save/restore,
         // the screen snapshot and the light atlas flush run only when at least
@@ -637,7 +645,7 @@ public final class NaturalGrassRenderer {
             RenderSystem.disableBlend();
             RenderSystem.disableCull();
             shader.setSampler("Sampler2", RenderSystem.getShaderTexture(2));
-            shader.getUniform("WindTime").set(seconds);
+            shader.getUniform("WindTime").set(windClock.windTime());
             shader.getUniform("ViewportSize").set((float) mc.getMainRenderTarget().width, (float) mc.getMainRenderTarget().height);
             float day = Math.max(0, Math.min(1, 1 - mc.level.getSkyDarken() / 11f));
             shader.getUniform("Daylight").set(day);
@@ -651,7 +659,8 @@ public final class NaturalGrassRenderer {
                 shader.setSampler("RootLight", RenderSystem.getShaderTexture(2));
                 shader.getUniform("LightAtlasSize").set(1f);
             }
-            shader.getUniform("Rain").set(mc.level.getRainLevel(event.getPartialTick()));
+            shader.getUniform("Rain").set(windClock.rain());
+            shader.getUniform("Blowout").set(windClock.blowout());
             shader.getUniform("Range").set((float) RADIUS);
             if (!nativeGrass) {
                 shader.getUniform("FogStart").set(RenderSystem.getShaderFogStart());

@@ -482,8 +482,10 @@ public final class AnomalyBoltMesh {
         for (int band = 0; band < bands; band++) {
             float r0 = band / (float) bands;
             float r1 = (band + 1) / (float) bands;
-            int a0 = clamp8((int) (alpha * (1.0F - r0 * r0)));
-            int a1 = clamp8((int) (alpha * (1.0F - r1 * r1)));
+            float f0 = 1.0F - r0 * r0;
+            float f1 = 1.0F - r1 * r1;
+            int a0 = clamp8((int) (alpha * f0 * f0));
+            int a1 = clamp8((int) (alpha * f1 * f1));
             int row0 = band * stride;
             int row1 = row0 + stride;
             for (int step = 0; step < segments; step++) {

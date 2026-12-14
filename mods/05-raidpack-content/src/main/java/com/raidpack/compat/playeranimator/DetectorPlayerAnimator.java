@@ -58,8 +58,10 @@ public final class DetectorPlayerAnimator {
             ModifierLayer<IAnimation> layer = layer(player);
             if (layer == null) continue;
             // Reading the inventory directly also works during FPM equipment interception.
+            var selected = player.getInventory().getSelected();
             boolean held = player.isAlive() && !player.isSpectator() && !player.isUsingItem()
-                    && ArtefactDetectorContent.isAnyDetector(player.getInventory().getSelected());
+                    && (ArtefactDetectorContent.isAnyDetector(selected)
+                            || selected.getItem() instanceof com.raidpack.ai.events.AnomalyScannerItem);
             if (!held) {
                 if (layer.getAnimation() != null && FADING.add(player)) layer.replaceAnimationWithFade(
                         AbstractFadeModifier.standardFadeIn(6, Ease.INOUTSINE), null);
@@ -100,16 +102,23 @@ public final class DetectorPlayerAnimator {
                 if (owner == null || lowered) {
                     return base;
                 }
+                float scanYaw = 0.0F;
+                var heldStack = owner.getInventory().getSelected();
+                if (heldStack.getItem() instanceof com.raidpack.ai.events.AnomalyScannerItem
+                        && com.raidpack.ai.events.AnomalyScannerItem.stateOf(heldStack)
+                                == com.raidpack.ai.events.AnomalyScannerItem.STATE_SCANNING) {
+                    scanYaw = com.raidpack.ai.client.ScannerHoldMotion.thirdPersonScanYaw(owner.tickCount + delta, 1.0F);
+                }
                 SprintMotion.Frame sprintFrame = SprintClientMotion.frame(owner, delta);
                 float run = sprintFrame.sprint() * sprintFrame.gait();
                 if (run <= 0.002F) {
-                    return base;
+                    return scanYaw == 0.0F ? base : new Vec3f(base.getX(), base.getY() + scanYaw, base.getZ());
                 }
                 float cycle = owner.walkAnimation.position(delta) * 0.6662F;
                 float swing = (float) Math.cos(cycle);
                 return new Vec3f(
                         base.getX() - swing * 0.14F * run,
-                        base.getY() + side * swing * 0.04F * run,
+                        base.getY() + side * swing * 0.04F * run + scanYaw,
                         base.getZ() + side * (float) Math.sin(cycle) * 0.05F * run);
             }
         };

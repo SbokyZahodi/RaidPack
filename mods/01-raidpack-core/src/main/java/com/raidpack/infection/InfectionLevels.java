@@ -61,18 +61,25 @@ public record InfectionLevels(int bio, int thermal, int radiation, int psi) {
         };
     }
 
+    /** Natural passive clearance rate outside hazard zones, in units per second. */
+    public static int baseClearancePerSecond(InfectionType type) {
+        return switch (type) {
+            case BIO, PSI, RADIATION -> 10;
+            case THERMAL -> 100;
+        };
+    }
+
     /**
      * Units cleared during an unexposed interval ending at the given server tick.
      * Counting crossed tick boundaries preserves recovery across short scans:
-     * bio/psi lose 10/s, radiation 5/s, thermal 100/s, regardless of scan size.
+     * bio/psi/radiation lose 10/s, thermal 100/s, regardless of scan size.
      */
     public static int clearanceFor(InfectionType type, int elapsedTicks, long endTick) {
         if (elapsedTicks <= 0) {
             return 0;
         }
         int period = switch (type) {
-            case BIO, PSI -> 2;
-            case RADIATION -> 4;
+            case BIO, PSI, RADIATION -> 2;
             case THERMAL -> 1;
         };
         long units = Math.floorDiv(endTick, period)

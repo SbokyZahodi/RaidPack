@@ -131,6 +131,14 @@
       ]
     },
     {
+      "name": "Blowout",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
       "name": "TileOrigin",
       "type": "float",
       "count": 2,

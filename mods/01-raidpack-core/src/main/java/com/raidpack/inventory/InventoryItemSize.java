@@ -41,7 +41,7 @@ public record InventoryItemSize(int width, int height) {
                 && loot.isBulky()) {
             return new InventoryItemSize(2, 2);
         }
-        if (stack.getItem() instanceof com.raidpack.ai.events.AnomalyScannerItem) {
+        if (stack.getItem() instanceof com.raidpack.content.ModificationKitContent.SmallKitItem) {
             return new InventoryItemSize(2, 1);
         }
         if (stack.getItem() instanceof com.raidpack.content.ModificationKitContent.KitItem

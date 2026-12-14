@@ -53,14 +53,6 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem Retire old lighting addons and restore the native flashlight key after a successful build.
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\configure-weapon-flashlight.ps1" -InstancePath "%PRISM_INSTANCE%"
-if errorlevel 1 (
-    echo Не удалось подготовить собственный оружейный фонарь RaidPack.
-    pause
-    exit /b 1
-)
-
 set "PRISM_MODS=%PRISM_INSTANCE%\minecraft\mods"
 if not exist "%PRISM_MODS%" mkdir "%PRISM_MODS%"
 set "PRISM_CONFIG=%PRISM_INSTANCE%\minecraft\config"
@@ -128,5 +120,5 @@ if errorlevel 1 (
 
 echo.
 echo Мод собран и скопирован в Prism Launcher.
-echo Для запуска игры используйте ярлык «RaidPack» в корне проекта.
+echo Запустите сборку через Prism Launcher.
 pause

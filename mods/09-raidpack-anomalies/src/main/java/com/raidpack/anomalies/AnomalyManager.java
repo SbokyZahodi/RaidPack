@@ -4,6 +4,7 @@ import com.raidpack.ExampleMod;
 import com.raidpack.infection.InfectionDose;
 import com.raidpack.infection.InfectionType;
 import com.raidpack.infection.PlayerInfections;
+import com.raidpack.network.AnomalyReactionPacket;
 import com.raidpack.network.AnomalyTriggerPacket;
 import com.raidpack.network.ModNetworking;
 import com.raidpack.region.ZoneRegion;
@@ -572,6 +573,16 @@ public final class AnomalyManager {
                 if (!victims.isEmpty()) {
                     if (instance.type() == AnomalyType.CAROUSEL) {
                         state.capture(32);
+                        SoundEvent spinSound = sound("anomaly_carousel_spin");
+                        if (spinSound != null) {
+                            Vec3 anchor = victims.get(0).position();
+                            level.playSound(null, anchor.x, anchor.y + 0.8D, anchor.z,
+                                    spinSound, SoundSource.AMBIENT, 1.15F, 1.0F);
+                        }
+                        for (LivingEntity victim : victims) {
+                            broadcastReaction(level, victim, AnomalyType.CAROUSEL,
+                                    AnomalyReactionMotion.PHASE_CAPTURE);
+                        }
                     } else {
                         discharge(level, instance, victims);
                         state.coolDown(instance.type().cooldownTicks());
@@ -621,6 +632,7 @@ public final class AnomalyManager {
                 int sent = 0;
                 for (LivingEntity victim : victims) {
                     damage(level, victim, type, falloffDamage(instance, victim));
+                    broadcastReaction(level, victim, type, AnomalyReactionMotion.PHASE_HIT);
                     // Electric shock: brief muscle spasm (slow) + sharp shove away from the strike.
                     victim.addEffect(new MobEffectInstance(
                             MobEffects.MOVEMENT_SLOWDOWN, 35, 4, true, false));
@@ -646,6 +658,7 @@ public final class AnomalyManager {
                 for (LivingEntity victim : victims) {
                     damage(level, victim, type, falloffDamage(instance, victim));
                     victim.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0, true, false));
+                    broadcastReaction(level, victim, type, AnomalyReactionMotion.PHASE_HIT);
                 }
                 Vec3 anchor = victims.isEmpty() ? instance.center() : victims.get(0).position();
                 broadcastTrigger(level, instance, anchor, false);
@@ -663,6 +676,7 @@ public final class AnomalyManager {
                 for (LivingEntity victim : victims) {
                     damage(level, victim, type, falloffDamage(instance, victim));
                     victim.setSecondsOnFire(8);
+                    broadcastReaction(level, victim, type, AnomalyReactionMotion.PHASE_HIT);
                 }
                 Vec3 anchor = victims.isEmpty() ? instance.center() : victims.get(0).position();
                 broadcastTrigger(level, instance, anchor, false);
@@ -680,6 +694,7 @@ public final class AnomalyManager {
                     setMotion(victim, swirl.scale(0.22D).add(0.0D, 0.85D, 0.0D));
                     victim.addEffect(new MobEffectInstance(
                             MobEffects.CONFUSION, 60, 0, true, false));
+                    broadcastReaction(level, victim, type, AnomalyReactionMotion.PHASE_DISCHARGE);
                 }
                 broadcastTrigger(level, instance, instance.center(), false);
             }
@@ -690,6 +705,7 @@ public final class AnomalyManager {
                         victim.fallDistance = 0.0F;
                         applyMotion(victim, new Vec3(0.0D, type.liftSpeed(), 0.0D));
                         damage(level, victim, type, falloffDamage(instance, victim));
+                        broadcastReaction(level, victim, type, AnomalyReactionMotion.PHASE_HIT);
                         grounded.add(victim);
                     }
                 }
@@ -763,6 +779,20 @@ public final class AnomalyManager {
         float pitch = 0.98F + level.random.nextFloat() * 0.04F;
         level.playSound(null, center.x, groundY + 0.5D, center.z,
                 sound, SoundSource.AMBIENT, volume, pitch);
+    }
+
+    /** Broadcasts a player's anomaly hit/capture reaction to all nearby clients (local + remote). */
+    public static void broadcastReaction(ServerLevel level, LivingEntity victim,
+                                         AnomalyType type, byte phaseCode) {
+        if (!(victim instanceof ServerPlayer) || AnomalyReactionMotion.Kind.fromAnomalyType(type) == null) {
+            return;
+        }
+        AnomalyReactionPacket packet = new AnomalyReactionPacket(victim.getId(), type.id(), phaseCode);
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer == victim || viewer.distanceToSqr(victim) <= TRIGGER_BROADCAST_RANGE_SQR) {
+                ModNetworking.sendToPlayer(viewer, packet);
+            }
+        }
     }
 
     private static void broadcastTrigger(ServerLevel level, AnomalyInstance instance, Vec3 position, boolean windup) {

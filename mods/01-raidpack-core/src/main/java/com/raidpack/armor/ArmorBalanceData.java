@@ -14,7 +14,7 @@ public final class ArmorBalanceData {
     // durability, bullet, mutant, bio, thermal, radiation, psi
     private static final Map<String, ArmorStats> BASE_STATS = List.of(
             new Reference("alba_h", new ArmorStats(900, 0.61F, 0.55F, 0.55F, 0.48F, 0.55F, 0.35F)),
-            new Reference("alba_l", new ArmorStats(540, 0.46F, 0.42F, 0.20F, 0.32F, 0.20F, 0.12F)),
+            new Reference("alba_l", new ArmorStats(540, 0.46F, 0.42F, 0.35F, 0.32F, 0.35F, 0.12F)),
             new Reference("alba_m", new ArmorStats(720, 0.54F, 0.48F, 0.50F, 0.44F, 0.50F, 0.28F)),
             new Reference("albatros_scout", new ArmorStats(650, 0.44F, 0.40F, 0.82F, 0.68F, 0.82F, 0.58F)),
             // Heavy helmet and plates, without a gas mask.

@@ -54,12 +54,12 @@ public final class PlayerInfections {
     /** Adds a dose of the given tier; a suit level at or above it blocks the dose. */
     public static InfectionLevels add(ServerPlayer player, InfectionType type, int amount,
                                       InfectionTier tier) {
-        return addExposure(player, type, amount, tier, 1.0F);
+        return addExposure(player, type, amount, tier, 1.0F, false);
     }
 
     /** Called once per tick by a continuous source; preserves doses below one unit/tick. */
     public static InfectionLevels addPerSecond(ServerPlayer player, InfectionType type, int rate, InfectionTier tier) {
-        return addExposure(player, type, rate, tier, 1.0F / 20.0F);
+        return addExposure(player, type, rate, tier, 1.0F / 20.0F, true);
     }
 
     /**
@@ -75,11 +75,11 @@ public final class PlayerInfections {
         if (player.level().isClientSide || type == null || units <= 0 || intervalTicks <= 0) {
             return get(player);
         }
-        return addExposure(player, type, units, tier, 1.0F / intervalTicks);
+        return addExposure(player, type, units, tier, 1.0F / intervalTicks, true);
     }
 
     private static InfectionLevels addExposure(ServerPlayer player, InfectionType type, int amount,
-                                               InfectionTier tier, float timeScale) {
+                                               InfectionTier tier, float timeScale, boolean continuous) {
         InfectionLevels current = get(player);
         if (player == null || player.level().isClientSide || type == null || amount <= 0) {
             return current;
@@ -91,16 +91,41 @@ public final class PlayerInfections {
             return current;
         }
         CompoundTag data = player.getPersistentData().getCompound(ROOT_KEY);
-        if (type == InfectionType.RADIATION) {
-            data.putLong(LAST_EXTERNAL_RADIATION, player.level().getGameTime());
+        long now = player.level().getGameTime();
+        if (continuous) {
+            data.putLong(type.id() + "_external_tick", now);
+            if (type == InfectionType.RADIATION) {
+                data.putLong(LAST_EXTERNAL_RADIATION, now);
+            }
         }
-        // Artefacts do not affect contamination intake or passive clearance.
-        InfectionChannel channel = channel(data, current, type)
-                .expose(amount, ArmorStats.infectionMultiplier(player, type) * timeScale);
+        float effectiveScale = ArmorStats.infectionMultiplier(player, type) * timeScale;
+        InfectionChannel previous = channel(data, current, type);
+        InfectionChannel channel;
+        if (continuous) {
+            String extClearTickKey = type.id() + "_ext_clear_tick";
+            String extClearCountKey = type.id() + "_ext_clear_count";
+            boolean applyTickClearance = !data.contains(extClearTickKey, Tag.TAG_LONG)
+                    || data.getLong(extClearTickKey) != now;
+            if (applyTickClearance) {
+                int activeClearQuarters = Math.max(0, totalClearanceQuarters(player));
+                data.putLong(extClearTickKey, now);
+                data.putInt(extClearCountKey, data.getInt(extClearCountKey) + 1);
+                channel = previous.exposeWithClearance(amount, effectiveScale, activeClearQuarters, 1);
+            } else {
+                channel = previous.expose(amount, effectiveScale);
+            }
+        } else {
+            channel = previous.expose(amount, effectiveScale);
+        }
         storeChannel(data, type, channel);
         InfectionLevels updated = current.with(type, channel.level());
         persist(player, data, updated, !updated.equals(current));
         return updated;
+    }
+
+    private static int totalClearanceQuarters(Player player) {
+        return ArtefactEquipment.effects(player).quarters(Stat.INFECTION_CLEARANCE)
+                + com.raidpack.armor.ArmorProgression.infectionClearanceQuarters(player);
     }
 
     /** Lowers one contamination channel, floored at zero (medical treatment). */
@@ -165,7 +190,7 @@ public final class PlayerInfections {
         InfectionLevels updated = current;
         long now = player.level().getGameTime();
         ArmorStats stats = com.raidpack.armor.ArmorModifications.effectiveStats(player);
-        int clearanceQuarters = ArtefactEquipment.effects(player).quarters(Stat.INFECTION_CLEARANCE);
+        int clearanceQuarters = totalClearanceQuarters(player);
         boolean changed = false;
         for (InfectionType type : InfectionType.values()) {
             InfectionDose dose = exposureRates == null ? null : exposureRates.get(type);
@@ -176,17 +201,33 @@ public final class PlayerInfections {
                 // enter, so this channel recovers as if the player left it.
                 exposure = 0;
             }
+            String extClearCountKey = type.id() + "_ext_clear_count";
+            int alreadyCleared = Math.max(0, Math.min(elapsedTicks, data.getInt(extClearCountKey)));
+            if (data.contains(extClearCountKey)) {
+                data.remove(extClearCountKey);
+                changed = true;
+            }
             InfectionChannel previous = channel(data, current, type);
-            if (type == InfectionType.RADIATION && exposure <= 0
-                    && data.contains(LAST_EXTERNAL_RADIATION, Tag.TAG_LONG)
-                    && data.getLong(LAST_EXTERNAL_RADIATION) >= now - elapsedTicks
-                    && data.getLong(LAST_EXTERNAL_RADIATION) <= now) {
-                // A separate source already applied this interval's dose.
-                // Do not clear its fractional remainder as passive recovery.
+            long lastExternal = lastExternalTick(data, type);
+            if (exposure <= 0 && lastExternal >= now - elapsedTicks && lastExternal <= now) {
+                // External per-tick source already applied exposure + active equipment
+                // clearance on its ticks; only recover any trailing unexposed ticks.
+                int unexposedTicks = (int) Math.min(elapsedTicks, Math.max(0L, now - lastExternal));
+                if (unexposedTicks <= 0) {
+                    continue;
+                }
+                InfectionChannel channel = previous.advanceWithClearance(type, 0, multiplier,
+                        clearanceQuarters, unexposedTicks, unexposedTicks, now);
+                if (!channel.equals(previous)) {
+                    storeChannel(data, type, channel);
+                    changed = true;
+                }
+                updated = updated.with(type, channel.level());
                 continue;
             }
+            int remainingClearTicks = Math.max(0, elapsedTicks - alreadyCleared);
             InfectionChannel channel = previous.advanceWithClearance(type, exposure, multiplier,
-                    clearanceQuarters, elapsedTicks, now);
+                    clearanceQuarters, elapsedTicks, remainingClearTicks, now);
             if (!channel.equals(previous)) {
                 storeChannel(data, type, channel);
                 changed = true;
@@ -259,6 +300,17 @@ public final class PlayerInfections {
 
     private static void persist(ServerPlayer player, InfectionLevels updated) {
         persist(player, player.getPersistentData().getCompound(ROOT_KEY), updated, true);
+    }
+
+    private static long lastExternalTick(CompoundTag data, InfectionType type) {
+        String key = type.id() + "_external_tick";
+        if (data.contains(key, Tag.TAG_LONG)) {
+            return data.getLong(key);
+        }
+        if (type == InfectionType.RADIATION && data.contains(LAST_EXTERNAL_RADIATION, Tag.TAG_LONG)) {
+            return data.getLong(LAST_EXTERNAL_RADIATION);
+        }
+        return Long.MIN_VALUE;
     }
 
     private static InfectionChannel channel(CompoundTag data, InfectionLevels levels, InfectionType type) {

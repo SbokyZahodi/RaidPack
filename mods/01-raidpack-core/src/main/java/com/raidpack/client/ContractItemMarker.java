@@ -69,6 +69,47 @@ public final class ContractItemMarker {
         drawBadge(graphics, right - 4, top + 4, size);
     }
 
+    /** Draws multiple contract star badges with a single GL state setup and flush pair. */
+    public static void drawBadges(GuiGraphics graphics, Runnable emitter) {
+        if (graphics == null || emitter == null) {
+            return;
+        }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 200.0F);
+        graphics.flush();
+        try {
+            Minecraft.getInstance().getTextureManager().getTexture(TEXTURE).setFilter(true, false);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableDepthTest();
+            try {
+                emitter.run();
+                graphics.flush();
+            } finally {
+                RenderSystem.enableDepthTest();
+            }
+        } finally {
+            RenderSystem.disableBlend();
+            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            graphics.pose().popPose();
+        }
+    }
+
+    /** Emits one star badge inside {@link #drawBadges(GuiGraphics, Runnable)} without per-item flushes. */
+    public static void emitBadge(GuiGraphics graphics, ItemStack stack,
+                                 int left, int top, int right, int bottom) {
+        if (graphics == null || !needed(stack)) {
+            return;
+        }
+        int cell = Math.max(1, Math.min(right - left, bottom - top));
+        int size = Math.max(9, Math.min(13, cell / 4));
+        int shadow = size >= 12 ? 1 : 0;
+        int anchorRight = right - 4;
+        int anchorTop = top + 4;
+        blit(graphics, anchorRight - size + shadow, anchorTop + shadow, size, SHADOW);
+        blit(graphics, anchorRight - size, anchorTop, size, COLOR);
+    }
+
     /** Small corner badge; {@code right}/{@code top} are its top-right anchor. */
     public static void drawBadge(GuiGraphics graphics, int right, int top, int size) {
         if (graphics == null || size <= 0) {

@@ -13,6 +13,8 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.api.distmarker.Dist;
@@ -279,6 +281,10 @@ public final class InventoryClient {
             } else if (event.getScreen() instanceof SelectWorldScreen
                     && !(event.getScreen() instanceof ProjectYWorldSelectionScreen)) {
                 event.setNewScreen(new ProjectYWorldSelectionScreen(event.getScreen()));
+            } else if (event.getScreen() instanceof CreateWorldScreen) {
+                Screen parent = event.getCurrentScreen() instanceof ProjectYWorldSelectionScreen selection
+                        ? selection : new ProjectYTitleScreen(null);
+                event.setNewScreen(new ProjectYCharacterCreationScreen(parent));
             } else if (event.getCurrentScreen() instanceof ProjectYWorldSelectionScreen selection
                     && event.getNewScreen() instanceof ConfirmScreen confirmation
                     && ProjectYWorldDeleteDialog.isWorldConfirmation(confirmation)) {

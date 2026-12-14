@@ -160,9 +160,10 @@ public final class PdaCommands {
         int amount = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "amount");
         int applied = ProjectYFactionReputation.add(player, index, amount);
         ProjectYRating.sync(player);
+        String signedDelta = applied > 0 ? "+" + applied : String.valueOf(applied);
         context.getSource().sendSuccess(() -> Component.literal("[RaidPack] ")
                 .append(Component.translatable("command.raidpack.reputation_add",
-                        ProjectYPdaCatalog.factionId(index), applied,
+                        ProjectYPdaCatalog.factionId(index), signedDelta,
                         ProjectYFactionReputation.get(player, index))), true);
         return 1;
     }

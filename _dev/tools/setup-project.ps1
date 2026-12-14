@@ -10,17 +10,15 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $configPath = Join-Path $projectRoot '.project\project.json'
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 
-$configuredInstancePath = [Environment]::ExpandEnvironmentVariables([string]$config.game.instance.path)
-$instancePath = if ($env:RAIDPACK_PRISM_INSTANCE) {
-    [IO.Path]::GetFullPath($env:RAIDPACK_PRISM_INSTANCE)
-} elseif ($env:PROJECT_Y_PRISM_INSTANCE) {
-    [IO.Path]::GetFullPath($env:PROJECT_Y_PRISM_INSTANCE)
-} else {
-    [IO.Path]::GetFullPath($configuredInstancePath)
+$instancePath = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'read-instance-path.ps1')
+if ($LASTEXITCODE -ne 0 -or -not $instancePath) {
+    throw 'Cannot resolve Prism instance path.'
 }
+$instancePath = [IO.Path]::GetFullPath([string]$instancePath)
+$instanceName = Split-Path -Leaf $instancePath
 
 if (-not (Test-Path -LiteralPath (Join-Path $instancePath 'mmc-pack.json') -PathType Leaf)) {
-    throw "Prism instance metadata not found: $instancePath\mmc-pack.json. Create the '$($config.game.instance.name)' instance first."
+    throw "Prism instance metadata not found: $instancePath\mmc-pack.json. Import the 'RaidPack' instance first."
 }
 
 if (-not $PrismLauncherPath) {
@@ -43,18 +41,18 @@ if (-not $PrismLauncherPath -or -not (Test-Path -LiteralPath $PrismLauncherPath 
     throw 'Prism Launcher executable not found. Pass -PrismLauncherPath explicitly.'
 }
 
-$shortcutPath = Join-Path $projectRoot ([string]$config.game.launch.shortcut).Replace('/', '\')
+$shortcutPath = Join-Path (Split-Path -Parent $projectRoot) 'RaidPack.lnk'
 $shortcutDirectory = Split-Path -Parent $shortcutPath
 New-Item -ItemType Directory -Path $shortcutDirectory -Force | Out-Null
 
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = [IO.Path]::GetFullPath($PrismLauncherPath)
-$shortcut.Arguments = '--launch "' + $config.game.instance.name + '"'
+$shortcut.Arguments = '--launch "' + $instanceName + '"'
 $shortcut.WorkingDirectory = Split-Path -Parent $shortcut.TargetPath
 $shortcut.Description = 'Launch RaidPack'
 $shortcut.Save()
 
 Write-Host "Created local launch shortcut: $shortcutPath"
-Write-Host "Instance: $($config.game.instance.name)"
+Write-Host "Instance: $instanceName"
 Write-Host "Path:     $instancePath"

@@ -4,7 +4,7 @@ package com.raidpack.hideout;
  * Pure, deterministic broadcast schedule for the shelter radio station.
  *
  * <p>The station broadcasts continuously from an unbounded game-tick clock:
- * each full cycle plays all eight tracks once in a deterministic shuffled order,
+ * each full cycle plays all ten tracks once in a deterministic shuffled order,
  * separated by short radio-air interludes, and never repeats the same track
  * across a cycle boundary. Both server and client evaluate the same function
  * from {@code (seed, broadcastTick)} with O(1) cost for any elapsed time.
@@ -12,10 +12,11 @@ package com.raidpack.hideout;
 public final class RadioSchedule {
     /**
      * Exact decoded OGG lengths in ticks (20 TPS), matching the ffprobe measurements:
-     * 269.009 s, 275.513 s, 251.101 s, 266.440 s, 303.027 s, 344.112 s, 237.307 s, 296.356 s.
+     * 269.009 s, 275.513 s, 251.101 s, 266.440 s, 303.027 s, 344.112 s, 237.307 s, 296.356 s,
+     * 244.056 s, 202.861 s.
      */
     public static final long[] TRACK_DURATION_TICKS = {
-            5380L, 5510L, 5022L, 5329L, 6061L, 6882L, 4746L, 5927L
+            5380L, 5510L, 5022L, 5329L, 6061L, 6882L, 4746L, 5927L, 4881L, 4057L
     };
     public static final int TRACK_COUNT = TRACK_DURATION_TICKS.length;
     /** Soft radio-static interlude between consecutive tracks (~3.2 s). */

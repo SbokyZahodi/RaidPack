@@ -46,7 +46,8 @@ public final class SkinningRenderer {
         Minecraft mc = Minecraft.getInstance();
         var player = mc.player;
         if (player == null || mc.getCameraEntity() != player || !mc.options.getCameraType().isFirstPerson()) return;
-        if (player.isUsingItem() || com.raidpack.client.PdaDeviceScene.ownsHands(player)) return;
+        if (player.isUsingItem() || com.raidpack.client.PdaDeviceScene.ownsHands(player)
+                || com.raidpack.client.AnomalyReactionFirstPersonAnimator.ownsHands(player)) return;
         SkinningClient.State state = SkinningClient.state(player);
         if (state == null) return;
         event.setCanceled(true);

@@ -34,6 +34,10 @@ public final class NpcLootTable {
     private static final double PDA_CHANCE = 0.025D;
     /** Flat one-percent chance for any corpse, independent of rank and faction. */
     private static final double VAULT_KEY_CHANCE = 0.01D;
+    /** Independent one-percent chance for a rare suit modification kit on any corpse. */
+    private static final double MODIFICATION_KIT_CHANCE = 0.01D;
+    /** Independent two-percent chance for a compact small modification kit on any corpse. */
+    private static final double SMALL_MODIFICATION_KIT_CHANCE = 0.02D;
 
     private static final int MILITARY_AMMO_MIN = 24;
     private static final int MILITARY_AMMO_MAX = 48;
@@ -64,6 +68,12 @@ public final class NpcLootTable {
         }
         if (level.random.nextDouble() < VAULT_KEY_CHANCE) {
             place(container, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()));
+        }
+        if (level.random.nextDouble() < MODIFICATION_KIT_CHANCE) {
+            place(container, new ItemStack(com.raidpack.content.ModificationKitContent.KIT.get()));
+        }
+        if (level.random.nextDouble() < SMALL_MODIFICATION_KIT_CHANCE) {
+            place(container, new ItemStack(com.raidpack.content.ModificationKitContent.SMALL_KIT.get()));
         }
         placeJunk(container, faction, level, rank, professional);
     }

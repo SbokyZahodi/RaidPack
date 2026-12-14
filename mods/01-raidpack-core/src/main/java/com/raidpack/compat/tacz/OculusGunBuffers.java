@@ -44,7 +44,9 @@ public final class OculusGunBuffers {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void render(RenderHandEvent event) {
-        if (event.isCanceled() || com.raidpack.client.PdaDeviceScene.ownsHands(Minecraft.getInstance().player)
+        if (event.isCanceled()
+                || com.raidpack.client.PdaDeviceScene.ownsHands(Minecraft.getInstance().player)
+                || com.raidpack.client.AnomalyReactionFirstPersonAnimator.ownsHands(Minecraft.getInstance().player)
                 || unavailable || active || event.getHand() != InteractionHand.MAIN_HAND
                 || !OculusCompat.isUsingRenderPack()) return;
         if (IGun.getIGunOrNull(KeepingItemRenderer.getRenderer().getCurrentItem()) == null) return;

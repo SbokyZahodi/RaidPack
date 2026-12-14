@@ -701,23 +701,38 @@ public final class ProjectYQuestDirector {
      */
     public static void returnRunnerCases(ServerPlayer player) {
         ProjectYBackpackInventory inventory = ProjectYBackpackInventory.of(player);
+        boolean backpackChanged = false;
         for (int slot = 0; slot < ProjectYBackpackInventory.SLOT_COUNT; slot++) {
-            if (isRunnerCase(inventory.getItem(slot))) {
+            if (isRaidEventQuestItem(inventory.getItem(slot))) {
                 inventory.setItem(slot, ItemStack.EMPTY);
+                backpackChanged = true;
             }
         }
-        inventory.setChanged();
+        if (backpackChanged) {
+            inventory.setChanged();
+        }
         ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);
+        boolean loadoutChanged = false;
         for (int slot = 0; slot < ProjectYWeaponLoadout.SLOT_COUNT; slot++) {
-            if (isRunnerCase(loadout.getItem(slot))) {
+            if (isRaidEventQuestItem(loadout.getItem(slot))) {
                 loadout.setItem(slot, ItemStack.EMPTY);
+                loadoutChanged = true;
             }
+        }
+        if (loadoutChanged) {
+            loadout.setChanged();
+            com.raidpack.inventory.WeaponLoadoutSync.syncPlayer(player);
         }
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            if (isRunnerCase(player.getInventory().getItem(slot))) {
+            if (isRaidEventQuestItem(player.getInventory().getItem(slot))) {
                 player.getInventory().setItem(slot, ItemStack.EMPTY);
             }
         }
+    }
+
+    private static boolean isRaidEventQuestItem(ItemStack stack) {
+        return isRunnerCase(stack)
+                || (!stack.isEmpty() && stack.getItem() instanceof com.raidpack.ai.events.AnomalyScannerItem);
     }
 
     private static boolean isRunnerCase(ItemStack stack) {
@@ -737,10 +752,16 @@ public final class ProjectYQuestDirector {
         }
         inventory.setChanged();
         ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);
+        boolean loadoutChanged = false;
         for (int slot = 0; slot < ProjectYWeaponLoadout.SLOT_COUNT; slot++) {
             if (isQuestBound(loadout.getItem(slot))) {
                 loadout.setItem(slot, ItemStack.EMPTY);
+                loadoutChanged = true;
             }
+        }
+        if (loadoutChanged) {
+            loadout.setChanged();
+            com.raidpack.inventory.WeaponLoadoutSync.syncPlayer(player);
         }
         // Runner cases can also sit in the vanilla inventory (hotbar by
         // hand); the quest sweep must reach them everywhere on raid end.
@@ -780,6 +801,9 @@ public final class ProjectYQuestDirector {
         if (stack.is(ExampleMod.METAL_CASE.get())
                 && !tag.getString(RUNNER_CASE_TAG).isBlank()) {
             return true;                                          // runner case
+        }
+        if (stack.getItem() instanceof com.raidpack.ai.events.AnomalyScannerItem) {
+            return true;                                          // scientist field scanner
         }
         return isQuestArtefact(stack, taskId);                     // quest artefact
     }

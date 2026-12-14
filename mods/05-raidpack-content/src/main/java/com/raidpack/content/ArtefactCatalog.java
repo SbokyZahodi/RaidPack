@@ -22,7 +22,8 @@ public final class ArtefactCatalog {
         }
     }
 
-    // Profiles read as whole percentages at brightness 2. Every stat is positive-good.
+    // Profiles read as whole percentages at brightness 2, except INFECTION_CLEARANCE
+    // which is in contamination units per second at brightness 2. Every stat is positive-good.
     // Positive COMBAT_STABILITY is reserved exclusively for artefacts with positive BULLET_PROTECTION.
     private static final List<Entry> ENTRIES = List.of(
             // Electra group (Electrophysical: sprint, mobility, healing speed, anomaly protection)
@@ -35,7 +36,7 @@ public final class ArtefactCatalog {
             new Entry("snejinka", "electra", Tier.UNCOMMON, 15_000,
                     Profile.of(1, HEALING_SPEED, 18, ANOMALY_PROTECTION, 10, SPRINT, -6)),
             new Entry("vspyshka_electra", "electra", Tier.COMMON, 9_600,
-                    Profile.of(1, SPRINT, 10, HEALING_SPEED, 10, INFECTION_CLEARANCE, -8)),
+                    Profile.of(1, SPRINT, 10, HEALING_SPEED, 10, INFECTION_CLEARANCE, -3)),
             new Entry("sc2019_11000", "electra", Tier.COMMON, 9_600,
                     Profile.of(1, ANOMALY_PROTECTION, 12, BULLET_PROTECTION, 5, COMBAT_STABILITY, 10, METABOLISM, -8)), // Frequency Crystal
             new Entry("sc2019_11005", "electra", Tier.RARE, 42_000,
@@ -63,7 +64,7 @@ public final class ArtefactCatalog {
             new Entry("dusha", "carousel", Tier.RARE, 39_000,
                     Profile.of(2, REGEN, 18, MAX_HEALTH, 14, RUPTURE_PROTECTION, -8, METABOLISM, -12)),
             new Entry("gnilec", "carousel", Tier.COMMON, 9_600,
-                    Profile.of(1, MOVE_SPEED, 7, INFECTION_CLEARANCE, 10, BULLET_PROTECTION, -5)),
+                    Profile.of(1, MOVE_SPEED, 7, INFECTION_CLEARANCE, 4, BULLET_PROTECTION, -5)),
             new Entry("jelch_kamnya", "carousel", Tier.COMMON, 9_600,
                     Profile.of(1, DETOXIFICATION, 14, RUPTURE_PROTECTION, 8, HEALING_SPEED, -8)),
             new Entry("krov_kamnya", "carousel", Tier.COMMON, 9_600,
@@ -74,23 +75,23 @@ public final class ArtefactCatalog {
                     Profile.of(3, RUPTURE_PROTECTION, 22, MOVE_SPEED, 10, SPRINT, 10, METABOLISM, -14)),
             // Kissel group (Biochem: regeneration, healing speed, rupture, infection clearance, detoxification)
             new Entry("plenka", "kissel", Tier.RARE, 39_000,
-                    Profile.of(2, INFECTION_CLEARANCE, 25, DETOXIFICATION, 18, ANOMALY_PROTECTION, -8)),
+                    Profile.of(2, INFECTION_CLEARANCE, 10, DETOXIFICATION, 18, ANOMALY_PROTECTION, -8)),
             new Entry("puzir", "kissel", Tier.RARE, 39_000,
-                    Profile.of(3, INFECTION_CLEARANCE, 32, DETOXIFICATION, 25, REGEN, 10, SPRINT, -8)),
+                    Profile.of(3, INFECTION_CLEARANCE, 12, DETOXIFICATION, 25, REGEN, 10, SPRINT, -8)),
             new Entry("sliz", "kissel", Tier.UNCOMMON, 16_200,
                     Profile.of(2, DETOXIFICATION, 20, HEALING_SPEED, 14, RUPTURE_PROTECTION, -8)),
             new Entry("sliznyak", "kissel", Tier.UNCOMMON, 18_600,
                     Profile.of(2, HEALING_SPEED, 22, DETOXIFICATION, 14, SPRINT, -6)),
             new Entry("slyda", "kissel", Tier.UNCOMMON, 16_800,
-                    Profile.of(2, DETOXIFICATION, 24, INFECTION_CLEARANCE, 16, METABOLISM, 10)),
+                    Profile.of(2, DETOXIFICATION, 24, INFECTION_CLEARANCE, 6, METABOLISM, 10)),
             new Entry("studen", "kissel", Tier.UNCOMMON, 20_400,
                     Profile.of(2, RUPTURE_PROTECTION, 16, HEALING_SPEED, 16, ANOMALY_PROTECTION, -8)),
             new Entry("svetlyak", "kissel", Tier.RARE, 39_000,
                     Profile.of(3, HEALING_SPEED, 36, REGEN, 12, DETOXIFICATION, 16, BULLET_PROTECTION, -8)),
             new Entry("ulitka", "kissel", Tier.RARE, 39_000,
-                    Profile.of(2, INFECTION_CLEARANCE, 22, METABOLISM, 22, MOVE_SPEED, -6)),
+                    Profile.of(2, INFECTION_CLEARANCE, 9, METABOLISM, 22, MOVE_SPEED, -6)),
             new Entry("sc2019_11150", "kissel", Tier.RARE, 45_000,
-                    Profile.of(2, ANOMALY_PROTECTION, 20, INFECTION_CLEARANCE, 18, HEALING_SPEED, -12)), // Acid Crystal
+                    Profile.of(2, ANOMALY_PROTECTION, 20, INFECTION_CLEARANCE, 7, HEALING_SPEED, -12)), // Acid Crystal
             new Entry("sc2019_11151", "kissel", Tier.COMMON, 10_500,
                     Profile.of(2, DETOXIFICATION, 16, HEALING_SPEED, 12)), // Jelly
             // Puh group (Biochem: rupture protection, regeneration, vitality)
@@ -99,7 +100,7 @@ public final class ArtefactCatalog {
             new Entry("sc2019_11201", "puh", Tier.UNCOMMON, 15_000,
                     Profile.of(2, BULLET_PROTECTION, 10, COMBAT_STABILITY, 18, RUPTURE_PROTECTION, -6, SPRINT, -6)), // Crystal Thorn
             new Entry("sc2019_11202", "puh", Tier.RARE, 39_000,
-                    Profile.of(2, RUPTURE_PROTECTION, 20, INFECTION_CLEARANCE, 16, METABOLISM, -10)), // Sea Urchin
+                    Profile.of(2, RUPTURE_PROTECTION, 20, INFECTION_CLEARANCE, 6, METABOLISM, -10)), // Sea Urchin
             new Entry("sc2019_11203", "puh", Tier.RARE, 45_000,
                     Profile.of(2, RUPTURE_PROTECTION, 22, MAX_HEALTH, 16, REGEN, 10, MOVE_SPEED, -8)), // Kolobok
             // Trampoline group (Gravity: bullet protection, combat stability, vitality)
@@ -123,7 +124,7 @@ public final class ArtefactCatalog {
             new Entry("vivert", "voronka", Tier.COMMON, 10_500,
                     Profile.of(2, MOVE_SPEED, 9, ANOMALY_PROTECTION, 10, RUPTURE_PROTECTION, -6)),
             new Entry("yantar", "voronka", Tier.EPIC, 90_000,
-                    Profile.of(2, YANTAR_CAPSULE, INFECTION_CLEARANCE, 26, DETOXIFICATION, 22, REGEN, 8, SPRINT, -10)),
+                    Profile.of(2, YANTAR_CAPSULE, INFECTION_CLEARANCE, 10, DETOXIFICATION, 22, REGEN, 8, SPRINT, -10)),
             new Entry("kristal", "voronka", Tier.EPIC, 90_000,
                     Profile.of(3, KRISTAL_SHELL, BULLET_PROTECTION, 22, COMBAT_STABILITY, 32, SPRINT, -12)),
             new Entry("sc2019_11303", "voronka", Tier.RARE, 60_000,
@@ -140,10 +141,10 @@ public final class ArtefactCatalog {
             new Entry("sc2019_11353", "puzir", Tier.EPIC, 90_000,
                     Profile.of(3, PRIZMA_REFRACTION, BULLET_PROTECTION, 18, COMBAT_STABILITY, 28, ANOMALY_PROTECTION, 14, SPRINT, -10)), // Prism
             new Entry("sc2019_11354", "puzir", Tier.EPIC, 90_000,
-                    Profile.of(3, ATOM_STABILIZER, ANOMALY_PROTECTION, 22, INFECTION_CLEARANCE, 20, METABOLISM, 18)), // Atom
+                    Profile.of(3, ATOM_STABILIZER, ANOMALY_PROTECTION, 22, INFECTION_CLEARANCE, 8, METABOLISM, 18)), // Atom
             // Legacy event artefacts. Keep retired Christmas ornaments registered for saved inventories.
             new Entry("sc2019_11400", "event", Tier.RARE, 45_000,
-                    Profile.of(2, INFECTION_CLEARANCE, 18, METABOLISM, 14, RUPTURE_PROTECTION, -8)),
+                    Profile.of(2, INFECTION_CLEARANCE, 7, METABOLISM, 14, RUPTURE_PROTECTION, -8)),
             new Entry("sc2019_11401", "event", Tier.RARE, 45_000,
                     Profile.of(2, HEALING_SPEED, 20, REGEN, 8, METABOLISM, -10)));
 

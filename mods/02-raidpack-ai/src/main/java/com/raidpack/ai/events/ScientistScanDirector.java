@@ -47,7 +47,6 @@ import com.raidpack.world.RaidSpawnSafety;
 import com.raidpack.world.StandingSurface;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -133,10 +132,11 @@ public final class ScientistScanDirector {
         boolean backupScannerIssued;
         int scanTicks;
         boolean scanCompleted;
+        boolean fieldScanActive;
+        int activePulseTicks;
         boolean claimed;
         boolean expiredNotified;
         boolean markerLive;
-        long lastActionBarTick;
 
         Encounter(ScientistScanRules.Branch branch, String leaderName, Vec3 anchor, ZoneRegion archZone, long now) {
             this.branch = branch;
@@ -218,6 +218,7 @@ public final class ScientistScanDirector {
             finish();
             return;
         }
+        tickHeldFieldScanner(player);
         if (now() % 20 != 0) return;
         if (encounter == null) {
             schedule.check(now(), 0, CombatAwareness.holding(), () -> level.random.nextInt(10_000))
@@ -235,6 +236,7 @@ public final class ScientistScanDirector {
         if (event.dead.contains(event.leader)) {
             clearMarker();
             removeWorldScanner(event);
+            purgeEventScanners(player, event);
             if (event.entities.stream().map(level::getEntity).filter(e -> e != null && e.isAlive())
                     .noneMatch(e -> player.distanceToSqr(e) < 64 * 64)) {
                 cleanup();
@@ -244,6 +246,7 @@ public final class ScientistScanDirector {
         if (now() >= event.expires) {
             clearMarker();
             removeWorldScanner(event);
+            purgeEventScanners(player, event);
             if (!event.expiredNotified) {
                 event.expiredNotified = true;
                 if (living(event.leader) != null) {
@@ -313,9 +316,9 @@ public final class ScientistScanDirector {
                 schedule.spawned();
                 String radioMsg = tr("g4.event.scientist.announce_radio",
                         ProjectYQuestDirector.formatTarget(BlockPos.containing(staged.anchor)));
-                radio(player, tr("g4.event.scientist.radio_sender"), radioMsg);
+                radio(player, staged.leaderName, radioMsg);
                 publishMarker(staged, staged.anchor, 0, tr("g4.event.scientist.marker_squad"),
-                        tr("g4.event.scientist.radio_sender"), radioMsg);
+                        staged.leaderName, radioMsg);
                 lastResult = branch.token() + " " + ProjectYQuestDirector.formatTarget(BlockPos.containing(anchor));
                 LogUtils.getLogger().info("[Scientist event] {} at {} arch={} session={}",
                         branch, anchor, pickedArch.id(), session);
@@ -550,10 +553,23 @@ public final class ScientistScanDirector {
         chunks.close();
         if (encounter != null) {
             clearMarker();
+            ServerPlayer player = ownerPlayer();
+            if (player != null) {
+                purgeEventScanners(player, encounter);
+            }
             for (UUID id : encounter.entities) {
                 adapter.remove(id);
             }
             encounter = null;
+        }
+    }
+
+    private static void purgeEventScanners(ServerPlayer player, Encounter event) {
+        if (player == null || event == null) return;
+        Predicate<ItemStack> matcher = stack -> isMatchingScanner(stack, event, null, false);
+        int count = countItems(player, matcher);
+        if (count > 0) {
+            consumeItems(player, matcher, count);
         }
     }
 
@@ -611,84 +627,108 @@ public final class ScientistScanDirector {
             active.publishMarker(event, event.anchor, 0, tr("g4.event.scientist.marker_return"),
                     event.leaderName, tr("g4.event.scientist.marker_return_note"));
         }
-        player.displayClientMessage(Component.translatable("g4.event.scientist.scanner_picked_up"), true);
     }
 
-    public static void tickFieldScanner(ServerPlayer player, ItemStack stack, int elapsedTicks) {
-        if (active == null || active.encounter == null || active.level != player.serverLevel()
-                || !active.owner.equals(player.getUUID()) || !AgropromRaid.isActive(player)) {
-            if (elapsedTicks % 20 == 0) {
-                player.displayClientMessage(Component.translatable("g4.event.scientist.scanner_inactive"), true);
+    private void tickHeldFieldScanner(ServerPlayer player) {
+        Encounter event = encounter;
+        if (event == null || event.branch != ScientistScanRules.Branch.FIELD_SCAN || !event.accepted
+                || event.claimed || event.scanCompleted || now() >= event.expires) {
+            return;
+        }
+        ItemStack stack = heldFieldScanner(player, event);
+        if (stack.isEmpty()) {
+            if (event.fieldScanActive) {
+                event.fieldScanActive = false;
+                event.activePulseTicks = 0;
+                resetCarriedScannerState(player, event);
             }
             return;
         }
-        Encounter event = active.encounter;
-        if (event.branch != ScientistScanRules.Branch.FIELD_SCAN || event.claimed || active.now() >= event.expires) {
-            if (elapsedTicks % 20 == 0) {
-                player.displayClientMessage(Component.translatable("g4.event.scientist.scanner_inactive"), true);
-            }
+        if (AnomalyScannerItem.isDone(stack)) {
+            event.fieldScanActive = false;
             return;
         }
-        UUID stackSession = AnomalyScannerItem.sessionOf(stack);
-        if (!event.eventId.equals(stackSession)) {
-            if (elapsedTicks % 20 == 0) {
-                player.displayClientMessage(Component.translatable("g4.event.scientist.scanner_wrong_session"), true);
-            }
-            return;
-        }
-        if (event.scanCompleted || AnomalyScannerItem.isDone(stack)) {
-            AnomalyScannerItem.setProgress(stack, 100);
-            player.stopUsingItem();
+        String dim = level.dimension().location().toString();
+        BlockPos pos = player.blockPosition();
+        if (!event.archZone.containsHorizontal(dim, pos)) {
+            event.fieldScanActive = false;
+            event.activePulseTicks = 0;
+            AnomalyScannerItem.setState(stack, AnomalyScannerItem.STATE_IDLE);
             return;
         }
         if (CombatAwareness.holding()) {
-            if (elapsedTicks % 20 == 0) {
-                player.displayClientMessage(Component.translatable("g4.event.scientist.scanner_blowout"), true);
-            }
+            event.fieldScanActive = false;
+            event.activePulseTicks = 0;
+            AnomalyScannerItem.setState(stack, AnomalyScannerItem.STATE_INTERFERENCE);
             return;
         }
 
-        String dim = active.level.dimension().location().toString();
-        BlockPos pos = player.blockPosition();
-        if (!event.archZone.containsHorizontal(dim, pos)) {
-            if (elapsedTicks % 20 == 0) {
-                int dist = (int) Math.round(distanceToZoneEdge(event.archZone, pos));
-                player.displayClientMessage(Component.translatable("g4.event.scientist.scanner_outside", dist), true);
-            }
-            return;
+        if (!event.fieldScanActive) {
+            event.fieldScanActive = true;
+            event.activePulseTicks = 0;
+            level.playSound(null, player.getX(), player.getY() + 1.2D, player.getZ(),
+                    RaidEventSounds.SCANNER_LOCK.get(), SoundSource.PLAYERS, 0.38F, 1.0F);
         }
 
         event.scanTicks++;
+        event.activePulseTicks++;
         int pct = ScientistScanRules.scanPercent(event.scanTicks);
         AnomalyScannerItem.setProgress(stack, pct);
 
-        long gameTime = active.now();
-        if (elapsedTicks % 20 == 0) {
-            float pitch = 0.90F + 0.40F * (pct / 100.0F);
-            active.level.playSound(null, player.getX(), player.getY() + 1.2D, player.getZ(),
-                    RaidEventSounds.SCANNER_PULSE.get(), SoundSource.PLAYERS, 0.36F, pitch);
-            Vec3 look = player.getLookAngle();
-            active.level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                    player.getX() + look.x * 0.7D, player.getEyeY() - 0.25D, player.getZ() + look.z * 0.7D,
-                    2, 0.08D, 0.08D, 0.08D, 0.01D);
-        }
-
         if (pct >= 100) {
             event.scanCompleted = true;
+            event.fieldScanActive = false;
             AnomalyScannerItem.setProgress(stack, 100);
-            active.level.playSound(null, player.getX(), player.getY() + 1.2D, player.getZ(),
-                    RaidEventSounds.SCANNER_COMPLETE.get(), SoundSource.PLAYERS, 0.55F, 1.0F);
-            player.displayClientMessage(Component.translatable("g4.event.scientist.scanner_complete"), true);
-            active.publishMarker(event, event.anchor, 0, tr("g4.event.scientist.marker_return"),
+            level.playSound(null, player.getX(), player.getY() + 1.2D, player.getZ(),
+                    RaidEventSounds.SCANNER_COMPLETE.get(), SoundSource.PLAYERS, 0.52F, 1.0F);
+            publishMarker(event, event.anchor, 0, tr("g4.event.scientist.marker_return"),
                     event.leaderName, tr("g4.event.scientist.marker_return_note"));
-            player.stopUsingItem();
             return;
         }
 
-        if (gameTime - event.lastActionBarTick >= 5) {
-            event.lastActionBarTick = gameTime;
-            player.displayClientMessage(Component.translatable("g4.event.scientist.scanner_progress", pct), true);
+        AnomalyScannerItem.setState(stack, AnomalyScannerItem.STATE_SCANNING);
+
+        if (event.activePulseTicks % 14 == 0) {
+            float pitch = 0.97F + 0.08F * (pct / 100.0F);
+            level.playSound(null, player.getX(), player.getY() + 1.2D, player.getZ(),
+                    RaidEventSounds.SCANNER_PULSE.get(), SoundSource.PLAYERS, 0.34F, pitch);
         }
+    }
+
+    private static void resetCarriedScannerState(ServerPlayer player, Encounter event) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (isMatchingScanner(s, event, AnomalyScannerItem.MODE_FIELD_SCAN, false) && !AnomalyScannerItem.isDone(s)) {
+                AnomalyScannerItem.setState(s, AnomalyScannerItem.STATE_IDLE);
+            }
+        }
+        var backpack = ProjectYBackpackInventory.of(player);
+        for (int i = 0; i < backpack.getContainerSize(); i++) {
+            ItemStack s = backpack.getItem(i);
+            if (isMatchingScanner(s, event, AnomalyScannerItem.MODE_FIELD_SCAN, false) && !AnomalyScannerItem.isDone(s)) {
+                AnomalyScannerItem.setState(s, AnomalyScannerItem.STATE_IDLE);
+            }
+        }
+        var loadout = ProjectYWeaponLoadout.loadFor(player);
+        for (int i = 0; i < loadout.getContainerSize(); i++) {
+            ItemStack s = loadout.getItem(i);
+            if (isMatchingScanner(s, event, AnomalyScannerItem.MODE_FIELD_SCAN, false) && !AnomalyScannerItem.isDone(s)) {
+                AnomalyScannerItem.setState(s, AnomalyScannerItem.STATE_IDLE);
+            }
+        }
+    }
+
+    private static ItemStack heldFieldScanner(ServerPlayer player, Encounter event) {
+        ItemStack main = player.getMainHandItem();
+        if (isMatchingScanner(main, event, AnomalyScannerItem.MODE_FIELD_SCAN, false)) {
+            return main;
+        }
+        ItemStack off = player.getOffhandItem();
+        if (isMatchingScanner(off, event, AnomalyScannerItem.MODE_FIELD_SCAN, false)) {
+            return off;
+        }
+        return ItemStack.EMPTY;
     }
 
     // ==================== Dialogue flow ====================
@@ -985,7 +1025,7 @@ public final class ScientistScanDirector {
         event.claimed = true;
         clearMarker();
         removeWorldScanner(event);
-        give(player, new ItemStack(ModificationKitContent.KIT.get()));
+        give(player, new ItemStack(ModificationKitContent.SMALL_KIT.get()));
         give(player, new ItemStack(NvgContent.MAKESHIFT_NVG.get()));
         ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(contact.getId()));
         player.displayClientMessage(Component.translatable("g4.event.scientist.lost.reward_received"), true);
@@ -1012,7 +1052,7 @@ public final class ScientistScanDirector {
         }
         event.claimed = true;
         clearMarker();
-        give(player, new ItemStack(ModificationKitContent.KIT.get()));
+        give(player, new ItemStack(ModificationKitContent.SMALL_KIT.get()));
         boolean radar = ScientistScanRules.rollDetectorIsRadar(level.random.nextInt(100));
         ItemStack detector = new ItemStack(radar
                 ? ArtefactDetectorContent.RADAR.get()
@@ -1224,14 +1264,6 @@ public final class ScientistScanDirector {
         int halfX = Math.max(8, (zone.max().getX() - zone.min().getX()) / 2);
         int halfZ = Math.max(8, (zone.max().getZ() - zone.min().getZ()) / 2);
         return Math.min(72, Math.max(18, (halfX + halfZ) / 2));
-    }
-
-    private static double distanceToZoneEdge(ZoneRegion zone, BlockPos pos) {
-        int dx = pos.getX() < zone.min().getX() ? zone.min().getX() - pos.getX()
-                : pos.getX() > zone.max().getX() ? pos.getX() - zone.max().getX() : 0;
-        int dz = pos.getZ() < zone.min().getZ() ? zone.min().getZ() - pos.getZ()
-                : pos.getZ() > zone.max().getZ() ? pos.getZ() - zone.max().getZ() : 0;
-        return Math.hypot(dx, dz);
     }
 
     private static String tr(String key, Object... args) {

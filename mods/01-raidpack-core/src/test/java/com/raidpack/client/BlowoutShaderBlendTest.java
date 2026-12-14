@@ -26,6 +26,10 @@ public final class BlowoutShaderBlendTest {
                 GL11.GL_ZERO, GL11.GL_ONE, GL14.GL_FUNC_ADD));
         check("blowout_flash", new BlendMode(GL11.GL_SRC_ALPHA, GL11.GL_ONE,
                 GL11.GL_ZERO, GL11.GL_ONE, GL14.GL_FUNC_ADD));
+        check("blowout_fx_alpha", new BlendMode(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+                GL11.GL_ZERO, GL11.GL_ONE, GL14.GL_FUNC_ADD));
+        check("blowout_fx_add", new BlendMode(GL11.GL_SRC_ALPHA, GL11.GL_ONE,
+                GL11.GL_ZERO, GL11.GL_ONE, GL14.GL_FUNC_ADD));
         checkSkyTexture();
         checkSkyView();
         // This was the regression: a missing block silently selects opaque replacement.

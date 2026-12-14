@@ -115,11 +115,16 @@ public final class GlassItemIcons {
             renderGun(graphics, font, stack, centerX, centerY, maxWidth, maxHeight);
             return;
         }
+        // Wide horizontal 2:1 sprites (e.g. small modification kit) have transparent vertical margins,
+        // so scale against up to 2x height to fill landscape 2x1 inventory cells cleanly.
+        float fitSize = stack.getItem() instanceof com.raidpack.content.ModificationKitContent.SmallKitItem
+                ? Math.min(maxWidth, maxHeight * 2.0F)
+                : Math.min(maxWidth, maxHeight);
         // The container sprite is wide with transparent space above and below.
         float itemFill = stack.getItem() instanceof ArtefactContainerItem
                 ? Math.max(fill, ARTEFACT_CONTAINER_FILL)
                 : fill;
-        float scale = Math.min(maxWidth, maxHeight) / 16.0F * itemFill;
+        float scale = fitSize / 16.0F * itemFill;
         renderCentered(graphics, stack, centerX, centerY, scale);
         if (decorations) graphics.renderItemDecorations(font, stack, centerX - 8, centerY - 8);
     }
@@ -165,15 +170,21 @@ public final class GlassItemIcons {
             return;
         }
         String key = gunBoundsKey(stack);
-        renderGunDirect(graphics, stack, centerX, centerY, maxWidth, maxHeight, key);
+        if (!InventoryItemIconCache.drawGun(graphics, stack, centerX, centerY, maxWidth, maxHeight, key)) {
+            renderGunDirect(graphics, stack, centerX, centerY, maxWidth, maxHeight, key);
+        }
 
         int decX = Math.round(centerX + maxWidth / 2.0F) - 16;
         int decY = Math.round(centerY + maxHeight / 2.0F) - 16;
         graphics.renderItemDecorations(font, stack, decX, decY);
     }
 
-    private static void renderGunDirect(GuiGraphics graphics, ItemStack stack,
-                                        float centerX, float centerY, int maxWidth, int maxHeight, String key) {
+    static void ensureGunBounds(ItemStack stack, String key) {
+        gunBounds(stack, key);
+    }
+
+    static void renderGunDirect(GuiGraphics graphics, ItemStack stack,
+                                float centerX, float centerY, int maxWidth, int maxHeight, String key) {
         float[] bounds = gunBounds(stack, key);
         graphics.pose().pushPose();
         graphics.pose().translate(centerX, centerY, 100.0F);

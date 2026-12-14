@@ -78,7 +78,7 @@ public final class RaidCrateLoot {
     private static final int AMMO_MAX = 36;
 
     /** Valuable loot-PDA chance for generic crates. */
-    private static final double PDA_CHANCE = 0.02D;
+    private static final double PDA_CHANCE = 0.008D;
 
     /** Generic food bonus chance: food is a rare find, the crate itself is not a pantry. */
     private static final double GENERIC_FOOD_CHANCE = 0.08D;
@@ -110,12 +110,14 @@ public final class RaidCrateLoot {
     private static final double TOOL_SECOND_CHANCE = 0.70D;
     private static final double TOOL_THIRD_CHANCE = 0.25D;
 
-    /** One independent 1-in-200 roll per tool/weapon crate or safe refill. */
-    private static final double MODIFICATION_KIT_CHANCE = 0.005D;
+    /** One independent 1-in-100 roll per tool/weapon crate, archive or safe refill. */
+    private static final double MODIFICATION_KIT_CHANCE = 0.01D;
+    /** Independent 2% roll for a compact small modification kit (upgrades one full suit branch). */
+    private static final double SMALL_MODIFICATION_KIT_CHANCE = 0.02D;
 
     /** Safes: valuables, PDA and a rare-artefact bonus. No ammo, meds or cash. */
     private static final double SAFE_VALUABLE_CHANCE = 0.80D;
-    private static final double SAFE_PDA_CHANCE = 0.075D;
+    private static final double SAFE_PDA_CHANCE = 0.03D;
     private static final double SAFE_ARTEFACT_CHANCE = 0.04D;
 
     /**
@@ -130,12 +132,12 @@ public final class RaidCrateLoot {
     /** Supply crates: one food guaranteed, the second stack is much less common. */
     private static final double SUPPLY_SECOND_FOOD_CHANCE = 0.25D;
     private static final double SUPPLY_JUNK_CHANCE = 0.40D;
-    private static final double SUPPLY_PDA_CHANCE = 0.01D;
+    private static final double SUPPLY_PDA_CHANCE = 0.004D;
 
     /** Backpacks and suitcases: personal mix of junk and occasional food, rare PDA. */
     private static final double PERSONAL_FOOD_CHANCE = 0.18D;
     private static final double PERSONAL_JUNK_CHANCE = 0.50D;
-    private static final double PERSONAL_PDA_CHANCE = 0.02D;
+    private static final double PERSONAL_PDA_CHANCE = 0.008D;
     private static final double PERSONAL_MEDS_CHANCE = 0.05D;
 
     /**
@@ -412,6 +414,12 @@ public final class RaidCrateLoot {
                 && random.nextDouble() < MODIFICATION_KIT_CHANCE) {
             placeScatter(handler, new ItemStack(
                     com.raidpack.content.ModificationKitContent.KIT.get()), random);
+        }
+        if ((category == CrateCategory.TOOL || category == CrateCategory.WEAPON
+                || category == CrateCategory.SAFE || category == CrateCategory.ARCHIVE)
+                && random.nextDouble() < SMALL_MODIFICATION_KIT_CHANCE) {
+            placeScatter(handler, new ItemStack(
+                    com.raidpack.content.ModificationKitContent.SMALL_KIT.get()), random);
         }
         switch (category) {
             case MEDICAL -> fillMedical(handler, random);

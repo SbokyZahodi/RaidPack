@@ -28,6 +28,7 @@ public final class AnomalySounds {
         register(soundEvents, "anomaly_kissel_hit");
         register(soundEvents, "anomaly_carousel");
         register(soundEvents, "anomaly_carousel_hit");
+        register(soundEvents, "anomaly_carousel_spin");
         register(soundEvents, "anomaly_carousel_bolt");
         register(soundEvents, "anomaly_trampoline");
         register(soundEvents, "anomaly_trampoline_hit");

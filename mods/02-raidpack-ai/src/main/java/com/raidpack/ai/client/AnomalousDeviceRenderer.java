@@ -56,6 +56,7 @@ public final class AnomalousDeviceRenderer extends EntityRenderer<AnomalousDevic
                     items.renderStatic(scannerStack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY,
                             poses, buffers, entity.level(), entity.getId());
                 }
+                EventSceneEffects.scannerBeacon(entity, partial, poses, buffers);
             } else {
                 if(caseStack==null) caseStack=new ItemStack(AnomalousEventContent.ARTEFACT_CASE.get());
                 if(unstableStack==null) unstableStack=new ItemStack(AnomalousEventContent.UNSTABLE_CASE.get());

@@ -431,7 +431,8 @@ public final class GlassHoverCard {
                         POSITIVE_COLOR, Tone.POSITIVE));
             }
         }
-        if (stack.getItem() instanceof com.raidpack.content.ModificationKitContent.KitItem) {
+        if (stack.getItem() instanceof com.raidpack.content.ModificationKitContent.KitItem
+                || stack.getItem() instanceof com.raidpack.content.ModificationKitContent.SmallKitItem) {
             // The kit explains itself through the description; only where it is
             // opened stays a row, so the card does not read as a spec sheet.
             rows.add(Row.of(tr("g1.hover.usage"), tr("g1.hover.usage_value"), AMBER, Tone.ACCENT));
@@ -542,8 +543,10 @@ public final class GlassHoverCard {
                     case RADIATION -> "ui.raidpack.hover.effect.radiation";
                     case PSI -> "ui.raidpack.hover.infection.psi";
                 };
+                float perSecond = spec.detoxUnits() * 20.0F / spec.detoxDurationTicks();
                 rows.add(row(labelKey,
-                        "−" + spec.detoxUnits() + SPACER + seconds(spec.detoxDurationTicks() / 20).getString(),
+                        tr("g1.artefact.per_second", "−" + trimNumber(perSecond))
+                                + SPACER + seconds(spec.detoxDurationTicks() / 20).getString(),
                         EFFECT_GREEN));
             }
             if (spec.toxicityDose() > 0) {
@@ -592,8 +595,7 @@ public final class GlassHoverCard {
         }
         if (medical.regenAmplifier() == 0 && medical.regenTicks() > 0) {
             rows.add(row("ui.raidpack.hover.effect.radiation",
-                    "−" + MedicalBalance.MEDKIT_RADIATION_CURE_PER_SECOND + "/"
-                            + Component.translatable("ui.raidpack.hover.effect.second").getString(),
+                    tr("g1.artefact.per_second", "−" + MedicalBalance.MEDKIT_RADIATION_CURE_PER_SECOND),
                     EFFECT_GREEN));
         }
         if (medical.regenAmplifier() == 2) {
@@ -604,8 +606,7 @@ public final class GlassHoverCard {
         if (medical.regenAmplifier() == 3) {
             // The scientific course clears bio and radiation at the same rate.
             // Psi is not treated by this kit, so it is not listed.
-            String cureRate = "−" + MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND + "/"
-                    + Component.translatable("ui.raidpack.hover.effect.second").getString();
+            String cureRate = tr("g1.artefact.per_second", "−" + MedicalBalance.SCI_MEDKIT_CURE_PER_SECOND);
             rows.add(row("ui.raidpack.hover.effect.bio", cureRate, EFFECT_GREEN));
             rows.add(row("ui.raidpack.hover.effect.radiation", cureRate, EFFECT_GREEN));
         }
@@ -1366,6 +1367,25 @@ public final class GlassHoverCard {
 
         if (healing > 0) rows.add(Row.of(tr("g1.hover.healing"), tr("g1.hover.percent_plus", Math.round(healing * 100)),
                 POSITIVE_COLOR, Tone.POSITIVE));
+        var spec = progress.specialization();
+        if (spec != com.raidpack.armor.ArmorProgression.Specialization.NONE) {
+            rows.add(Row.of(tr("g1.hover.specialization"),
+                    Component.translatable(spec.titleKey()).getString(), AMBER, Tone.ACCENT));
+            switch (spec) {
+                case COMBAT -> rows.add(Row.of(tr("g1.hover.armor_wear"),
+                        tr("g1.hover.percent_minus", 35), POSITIVE_COLOR, Tone.POSITIVE));
+                case SCIENTIFIC -> rows.add(Row.of(tr("g1.hover.infection_clearance"),
+                        tr("g1.artefact.per_second", "+" + com.raidpack.armor.ArmorProgression.SCIENTIFIC_CLEARANCE_PER_SECOND),
+                        POSITIVE_COLOR, Tone.POSITIVE));
+                case EXPLORER -> {
+                    rows.add(Row.of(tr("g1.hover.fatigue"),
+                            tr("g1.hover.percent_minus", 25), POSITIVE_COLOR, Tone.POSITIVE));
+                    rows.add(Row.of(tr("g1.hover.regen"),
+                            tr("g1.hover.regen_value"), POSITIVE_COLOR, Tone.POSITIVE));
+                }
+                default -> { }
+            }
+        }
         if (includeMaxDurability) {
             rows.add(Row.of(Component.translatable("ui.raidpack.hover.durability").getString(),
                     String.valueOf(profile.stats().durability()), COLOR_TEXT, Tone.NEUTRAL));

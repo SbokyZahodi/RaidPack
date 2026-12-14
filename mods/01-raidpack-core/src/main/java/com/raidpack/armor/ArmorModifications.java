@@ -169,10 +169,10 @@ public final class ArmorModifications {
         ArmorProfile profile = ArmorProgression.profile(armor);
         if (profile != null) {
             boolean intact = active && ArmorDurability.protectionFactor(armor) > 0.0F;
-            float speed = active ? ArmorProgression.netSpeedModifier(profile, ArmorProgression.state(armor), intact) : 0;
+            var state = ArmorProgression.state(armor);
+            float speed = active ? ArmorProgression.netSpeedModifier(profile, state, intact) : 0;
             updateSpeed(player, speed);
-            // Legacy effects no longer stack with the deterministic tree.
-            player.getPersistentData().remove(REGEN_ACC);
+            regenRate(player, ArmorProgression.regenPerSecond(profile, state, intact));
             player.getPersistentData().remove(ION_TICKS);
         } else {
             String id = active ? module(armor) : "";
@@ -204,13 +204,17 @@ public final class ArmorModifications {
     }
 
     private static void regen(ServerPlayer player, String id) {
+        regenRate(player, "life_support".equals(id) ? REGEN_PER_SECOND : 0.0F);
+    }
+
+    private static void regenRate(ServerPlayer player, float perSecond) {
         CompoundTag state = player.getPersistentData();
-        if (!"life_support".equals(id) || player.getHealth() >= player.getMaxHealth()) {
-            // No module or already full: forget the partial HP instead of banking it.
+        if (perSecond <= 0.0F || player.getHealth() >= player.getMaxHealth()) {
+            // No active regeneration or already full: forget the partial HP instead of banking it.
             state.remove(REGEN_ACC);
             return;
         }
-        float acc = state.getFloat(REGEN_ACC) + REGEN_PER_TICK;
+        float acc = state.getFloat(REGEN_ACC) + perSecond / 20.0F;
         int whole = (int) acc;
         if (whole > 0) {
             acc -= whole;
