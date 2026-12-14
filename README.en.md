@@ -54,7 +54,7 @@
 ## Installation
 
 ### Recommended (Prism Launcher & compatible launchers)
-1. Download the latest modpack archive from the [Releases](https://github.com/SbokyZahodi/project-y/releases) page.
+1. Download the latest modpack archive from the [Releases](https://github.com/SbokyZahodi/RaidPack/releases) page.
 2. Install and open [Prism Launcher](https://prismlauncher.org/) (MultiMC, PolyMC, and other compatible launchers also work).
 3. Click **Add Instance → Import**, select the downloaded archive, and confirm.
 4. Make sure at least **6 GB of RAM** is allocated (pre-configured by default) and launch the game.
