@@ -16,6 +16,10 @@
 
 **RaidPack** turns Minecraft into a bleak, high-stakes extraction game set in an anomalous Zone. Everything revolves around the expedition loop: every raid is a gamble of preparation, route planning, survival, and fighting not only armed rivals, but the Zone itself.
 
+<p align="center">
+  <img src="_dev/docs/branding/screenshots/hero-zone-dusk.jpg" alt="Rain-soaked dusk on the Zone's edge" width="100%">
+</p>
+
 ---
 
 ## What Awaits in the Modpack
@@ -48,6 +52,60 @@
 ### Hideout & Progression
 - **Personal Hideout:** a workshop with an armor and weapon upgrade tree, plus a music radio.
 - **5 Stalker Ranks** — from *Novice* to *Legend* — an achievement system, and multiple characters with independent progression.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/blowout-agroprom.jpg" alt="Crimson blowout sky over Agroprom" width="100%">
+    </td>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/combat-radio.jpg" alt="Tactical ambush and stalker radio chatter" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/pda-zone-map.jpg" alt="Rugged 3D PDA with tactical Zone map" width="100%">
+    </td>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/inventory-artifact.jpg" alt="Custom extraction inventory and artifact stats" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/hideout-workshop.jpg" alt="Hideout workshop: radial suit upgrades" width="100%">
+    </td>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/field-dialogue.jpg" alt="Field dialogue with Zone researchers" width="100%">
+    </td>
+  </tr>
+</table>
+
+<details>
+  <summary><b>More Screenshots</b></summary>
+  <br>
+  <table>
+    <tr>
+      <td align="center" width="50%">
+        <img src="_dev/docs/branding/screenshots/mist-ruins.jpg" alt="Low-lying mist drifting over Zone ruins" width="100%">
+      </td>
+      <td align="center" width="50%">
+        <img src="_dev/docs/branding/screenshots/extraction-flare.jpg" alt="Extraction flare smoke through heavy rain" width="100%">
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="50%">
+        <img src="_dev/docs/branding/screenshots/field-scanner.jpg" alt="Field scanner AC-4M deployed in the Zone" width="100%">
+      </td>
+      <td align="center" width="50%">
+        <img src="_dev/docs/branding/screenshots/agroprom-sector.jpg" alt="Entering the sector: Agroprom Complex" width="100%">
+      </td>
+    </tr>
+  </table>
+</details>
 
 ---
 

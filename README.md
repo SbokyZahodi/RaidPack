@@ -16,6 +16,10 @@
 
 **RaidPack** превращает Minecraft в мрачную, напряжённую игру про вылазки в аномальную Зону. Здесь всё подчинено циклу экспедиции: каждый выход в рейд — это риск, подготовка, выбор маршрута и борьба не только с вооружёнными противниками, но и с самой Зоной.
 
+<p align="center">
+  <img src="_dev/docs/branding/screenshots/hero-zone-dusk.jpg" alt="Дождливые сумерки на окраине Зоны" width="100%">
+</p>
+
 ---
 
 ## Что ждёт в модпаке
@@ -48,6 +52,60 @@
 ### Убежище и прогрессия
 - **Личное Убежище:** мастерская с деревом улучшений брони и оружия и радио с музыкой.
 - **5 рангов сталкера** — от *Новичка* до *Легенды*, — система достижений и поддержка нескольких персонажей со своим отдельным прогрессом.
+
+---
+
+## Скриншоты
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/blowout-agroprom.jpg" alt="Багровое небо выброса над Агропромом" width="100%">
+    </td>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/combat-radio.jpg" alt="Засада в высокой траве и перехват радиоэфира" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/pda-zone-map.jpg" alt="Полевой 3D-ПДА с картой и точками выхода" width="100%">
+    </td>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/inventory-artifact.jpg" alt="Переработанный инвентарь и артефакт Вспышка" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/hideout-workshop.jpg" alt="Мастерская убежища: ветки улучшений костюма" width="100%">
+    </td>
+    <td align="center" width="50%">
+      <img src="_dev/docs/branding/screenshots/field-dialogue.jpg" alt="Полевая группа учёных и диалог в Зоне" width="100%">
+    </td>
+  </tr>
+</table>
+
+<details>
+  <summary><b>Ещё скриншоты</b></summary>
+  <br>
+  <table>
+    <tr>
+      <td align="center" width="50%">
+        <img src="_dev/docs/branding/screenshots/mist-ruins.jpg" alt="Стелющийся туман над руинами Зоны" width="100%">
+      </td>
+      <td align="center" width="50%">
+        <img src="_dev/docs/branding/screenshots/extraction-flare.jpg" alt="Сигнальный дым точки выхода в ливень" width="100%">
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="50%">
+        <img src="_dev/docs/branding/screenshots/field-scanner.jpg" alt="Полевой сканер АС-4М в высокой траве" width="100%">
+      </td>
+      <td align="center" width="50%">
+        <img src="_dev/docs/branding/screenshots/agroprom-sector.jpg" alt="Вход в сектор: НИИ Агропром" width="100%">
+      </td>
+    </tr>
+  </table>
+</details>
 
 ---
 
