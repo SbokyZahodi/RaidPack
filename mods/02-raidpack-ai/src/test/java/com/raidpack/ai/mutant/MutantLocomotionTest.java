@@ -38,6 +38,34 @@ public final class MutantLocomotionTest {
         require(near(MutantLocomotion.approachSpeed(0, 0, .2, true),
                 MutantLocomotion.approachSpeed(0, 0, .2)),
                 "final nodes keep gentle arrival braking");
+        require(MutantLocomotion.combatApproachSpeed(0, 90, 2, false) >= .29F,
+                "combat pursuit keeps cutting momentum through 90-degree strafes instead of stalling");
+        require(MutantLocomotion.combatApproachSpeed(0, 110, 2, false) > .08F,
+                "combat pursuit pivots smoothly through sharp angles");
+        require(near(MutantLocomotion.combatApproachSpeed(0, 130, 2, false), 0),
+                "true combat reversals still shed forward drive before turning around");
+
+        // Human operators pivot faster than heavy mutants and never freeze dead on 90-degree corners
+        // or brake mid-route during combat strafing.
+        var human = MutantLocomotion.gait("human");
+        require(human.turnDegrees() >= 30F && human.ease() >= .5F,
+                "human operators turn crisply without boar-like lag");
+        require(near(MutantLocomotion.humanApproachSpeed(0, 0, .2, false), 1),
+                "human intermediate nodes keep full straight cruising speed");
+        require(MutantLocomotion.humanApproachSpeed(0, 90, .4, false) >= .34F,
+                "human 90-degree A* corners keep moving instead of dropping to zero velocity");
+        require(MutantLocomotion.humanApproachSpeed(0, 105, .4, false) > .1F,
+                "human sharp detours ease smoothly while turning");
+        require(near(MutantLocomotion.humanApproachSpeed(0, 135, 2, false), 0),
+                "human 180-degree reversals still pause briefly to pivot");
+        require(near(MutantLocomotion.humanApproachSpeed(0, 0, .2, true),
+                MutantLocomotion.approachSpeed(0, 0, .2)),
+                "human final nodes keep gentle arrival braking");
+        require(near(MutantLocomotion.combatThrottle(.2, false), 1),
+                "combat movement never brakes for 1-block intermediate path nodes");
+        require(MutantLocomotion.combatThrottle(.2, true) < .3F
+                        && near(MutantLocomotion.combatThrottle(1.2, true), 1),
+                "combat movement eases only at the final cover/destination waypoint");
 
         // Backtrack prevention: fresh repaths placing node 0 behind the entity advance immediately.
         require(MutantLocomotion.nodePassed(10.96, 5.5, 10.5, 5.5, 11.5, 5.5, .9F),

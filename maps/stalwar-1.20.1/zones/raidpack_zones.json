@@ -2,12 +2,12 @@
   "format": "raidpack-zone-studio",
   "version": 1,
   "worldName": "smooth",
-  "updatedAt": "2026-12-10T00:05:46Z",
+  "updatedAt": "2026-12-19T05:23:37Z",
   "objects": [
     {
       "kind": "region",
       "id": "svalka_dead_grove_carousel_dense",
-      "type": "anomaly_zone_carousel_dense",
+      "type": "anomaly_zone_carousel_dense_t2",
       "label": "Свалка — мёртвая роща: Карусель",
       "dimensionId": "minecraft:overworld",
       "shape": "polygon",
@@ -73,7 +73,7 @@
     {
       "kind": "region",
       "id": "svalka_carousel_dense",
-      "type": "anomaly_zone_carousel_dense",
+      "type": "anomaly_zone_carousel_dense_t2",
       "label": "Свалка — аномальная зона: Карусель",
       "dimensionId": "minecraft:overworld",
       "shape": "polygon",
@@ -276,12 +276,12 @@
       "shape": "box",
       "min": {
         "x": -5360,
-        "y": -64,
+        "y": 68,
         "z": 2442
       },
       "max": {
         "x": -5344,
-        "y": 320,
+        "y": 82,
         "z": 2458
       },
       "chunks": []
@@ -295,12 +295,12 @@
       "shape": "box",
       "min": {
         "x": -5558,
-        "y": -64,
+        "y": 69,
         "z": 2712
       },
       "max": {
         "x": -5542,
-        "y": 320,
+        "y": 85,
         "z": 2728
       },
       "chunks": []
@@ -314,12 +314,12 @@
       "shape": "box",
       "min": {
         "x": -5480,
-        "y": -64,
+        "y": 69,
         "z": 2162
       },
       "max": {
         "x": -5464,
-        "y": 320,
+        "y": 86,
         "z": 2178
       },
       "chunks": []
@@ -333,12 +333,12 @@
       "shape": "box",
       "min": {
         "x": -4918,
-        "y": -64,
+        "y": 68,
         "z": 2317
       },
       "max": {
         "x": -4902,
-        "y": 320,
+        "y": 82,
         "z": 2333
       },
       "chunks": []
@@ -352,12 +352,12 @@
       "shape": "box",
       "min": {
         "x": -5194,
-        "y": -64,
+        "y": 69,
         "z": 2354
       },
       "max": {
         "x": -5178,
-        "y": 320,
+        "y": 82,
         "z": 2370
       },
       "chunks": []
@@ -371,12 +371,12 @@
       "shape": "box",
       "min": {
         "x": -5165,
-        "y": -64,
+        "y": 70,
         "z": 2451
       },
       "max": {
         "x": -5149,
-        "y": 320,
+        "y": 84,
         "z": 2467
       },
       "chunks": []
@@ -390,12 +390,12 @@
       "shape": "box",
       "min": {
         "x": -5229,
-        "y": -64,
+        "y": 74,
         "z": 2608
       },
       "max": {
         "x": -5213,
-        "y": 320,
+        "y": 86,
         "z": 2624
       },
       "chunks": []
@@ -1209,8 +1209,8 @@
     {
       "kind": "region",
       "id": "anomaly_zone_kissel",
-      "type": "anomaly_zone_kissel",
-      "label": "РђРЅРѕРјР°Р»СЊРЅР°СЏ Р·РѕРЅР°: РљРёСЃРµР»СЊ",
+      "type": "anomaly_zone_kissel_dense",
+      "label": "Архианомалия: Отстойник НИИ (Кисель)",
       "dimensionId": "minecraft:overworld",
       "shape": "polygon",
       "points": [
@@ -1491,8 +1491,8 @@
     {
       "kind": "region",
       "id": "anomaly_zone_steam",
-      "type": "anomaly_zone_steam",
-      "label": "Аномальная зона: Пар",
+      "type": "anomaly_zone_steam_lighter_dense",
+      "label": "Архианомалия: Термальный разлом (Пар и Жарка)",
       "dimensionId": "minecraft:overworld",
       "shape": "polygon",
       "points": [
@@ -2440,6 +2440,58 @@
       "radius": 0
     },
     {
+      "kind": "point",
+      "id": "svalka_spawn_north",
+      "type": "spawn",
+      "label": "Свалка — заброска: север",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4248,
+        "y": 76,
+        "z": 1948
+      },
+      "radius": 4
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_spawn_north_marker",
+      "type": "spawn",
+      "label": "Свалка — заброска: север",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4248,
+        "y": 76,
+        "z": 1948
+      },
+      "radius": 0
+    },
+    {
+      "kind": "point",
+      "id": "svalka_spawn_east",
+      "type": "spawn",
+      "label": "Свалка — заброска: восток",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3749,
+        "y": 73,
+        "z": 2245
+      },
+      "radius": 4
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_spawn_east_marker",
+      "type": "spawn",
+      "label": "Свалка — заброска: восток",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3749,
+        "y": 73,
+        "z": 2245
+      },
+      "radius": 0
+    },
+    {
       "kind": "region",
       "id": "svalka_exfil_west",
       "type": "extraction",
@@ -2448,12 +2500,12 @@
       "shape": "box",
       "min": {
         "x": -4615,
-        "y": -64,
+        "y": 68,
         "z": 2295
       },
       "max": {
         "x": -4599,
-        "y": 320,
+        "y": 84,
         "z": 2311
       },
       "chunks": []
@@ -2480,12 +2532,12 @@
       "shape": "box",
       "min": {
         "x": -4205,
-        "y": -64,
+        "y": 67,
         "z": 1953
       },
       "max": {
         "x": -4189,
-        "y": 320,
+        "y": 82,
         "z": 1969
       },
       "chunks": []
@@ -2512,12 +2564,12 @@
       "shape": "box",
       "min": {
         "x": -3657,
-        "y": -64,
+        "y": 67,
         "z": 2097
       },
       "max": {
         "x": -3641,
-        "y": 320,
+        "y": 85,
         "z": 2113
       },
       "chunks": []
@@ -2536,15 +2588,111 @@
       "radius": 0
     },
     {
+      "kind": "region",
+      "id": "svalka_exfil_south",
+      "type": "extraction",
+      "label": "Свалка — выход: юг",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -3995,
+        "y": 70,
+        "z": 2664
+      },
+      "max": {
+        "x": -3979,
+        "y": 87,
+        "z": 2680
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_exfil_south_marker",
+      "type": "extraction",
+      "label": "Свалка — выход: юг",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3987,
+        "y": 73,
+        "z": 2672
+      },
+      "radius": 0
+    },
+    {
+      "kind": "region",
+      "id": "svalka_exfil_northwest",
+      "type": "extraction",
+      "label": "Свалка — выход: северо-запад",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4520,
+        "y": 70,
+        "z": 2060
+      },
+      "max": {
+        "x": -4504,
+        "y": 85,
+        "z": 2076
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_exfil_northwest_marker",
+      "type": "extraction",
+      "label": "Свалка — выход: северо-запад",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4512,
+        "y": 73,
+        "z": 2068
+      },
+      "radius": 0
+    },
+    {
+      "kind": "region",
+      "id": "svalka_exfil_southeast",
+      "type": "extraction",
+      "label": "Свалка — выход: юго-восток",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -3781,
+        "y": 74,
+        "z": 2549
+      },
+      "max": {
+        "x": -3765,
+        "y": 90,
+        "z": 2565
+      },
+      "chunks": []
+    },
+    {
+      "kind": "marker",
+      "id": "svalka_exfil_southeast_marker",
+      "type": "extraction",
+      "label": "Свалка — выход: юго-восток",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3773,
+        "y": 79,
+        "z": 2557
+      },
+      "radius": 0
+    },
+    {
       "kind": "point",
       "id": "svalka_poi_hangar",
       "type": "poi",
-      "label": "Свалка — Ангар и ремонтная площадка",
+      "label": "Свалка — Железнодорожное депо",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -4287,
-        "y": 72,
-        "z": 2295
+        "y": 73,
+        "z": 2279
       },
       "radius": 12
     },
@@ -2552,12 +2700,12 @@
       "kind": "point",
       "id": "svalka_poi_camp",
       "type": "poi",
-      "label": "Свалка — Северная барахолка",
+      "label": "Свалка — Северная контора и автопарк",
       "dimensionId": "minecraft:overworld",
       "position": {
-        "x": -4391,
-        "y": 72,
-        "z": 1979
+        "x": -4430,
+        "y": 73,
+        "z": 1972
       },
       "radius": 12
     },
@@ -2565,12 +2713,12 @@
       "kind": "point",
       "id": "svalka_poi_scrap",
       "type": "poi",
-      "label": "Свалка — Груды металлолома",
+      "label": "Свалка — Большое кладбище техники",
       "dimensionId": "minecraft:overworld",
       "position": {
-        "x": -4273,
-        "y": 70,
-        "z": 2527
+        "x": -4197,
+        "y": 73,
+        "z": 2581
       },
       "radius": 12
     },
@@ -2581,9 +2729,9 @@
       "label": "Свалка — Старые цистерны",
       "dimensionId": "minecraft:overworld",
       "position": {
-        "x": -4033,
-        "y": 88,
-        "z": 2063
+        "x": -4042,
+        "y": 75,
+        "z": 2074
       },
       "radius": 12
     },
@@ -2591,11 +2739,11 @@
       "kind": "point",
       "id": "svalka_poi_vehicles",
       "type": "poi",
-      "label": "Свалка — Кладбище техники",
+      "label": "Свалка — Восточные контейнерные доки",
       "dimensionId": "minecraft:overworld",
       "position": {
         "x": -3777,
-        "y": 62,
+        "y": 63,
         "z": 2431
       },
       "radius": 12
@@ -2604,12 +2752,90 @@
       "kind": "point",
       "id": "svalka_poi_junction",
       "type": "poi",
-      "label": "Свалка — Южная развилка",
+      "label": "Свалка — Южный КПП и развилка",
       "dimensionId": "minecraft:overworld",
       "position": {
-        "x": -4073,
-        "y": 76,
-        "z": 2617
+        "x": -4079,
+        "y": 74,
+        "z": 2625
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_north_station",
+      "type": "poi",
+      "label": "Свалка — Северная станция",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4052,
+        "y": 73,
+        "z": 2026
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_village",
+      "type": "poi",
+      "label": "Свалка — Центральная деревушка",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3980,
+        "y": 78,
+        "z": 2255
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_motor_yard",
+      "type": "poi",
+      "label": "Свалка — Южная автобаза",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3884,
+        "y": 73,
+        "z": 2517
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_electrical",
+      "type": "poi",
+      "label": "Свалка — Электромастерская",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3846,
+        "y": 74,
+        "z": 2652
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_west_post",
+      "type": "poi",
+      "label": "Свалка — Западный наблюдательный пост",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -4499,
+        "y": 69,
+        "z": 2460
+      },
+      "radius": 12
+    },
+    {
+      "kind": "point",
+      "id": "svalka_poi_east_road",
+      "type": "poi",
+      "label": "Свалка — Восточная трасса",
+      "dimensionId": "minecraft:overworld",
+      "position": {
+        "x": -3865,
+        "y": 81,
+        "z": 2260
       },
       "radius": 12
     },
@@ -3556,8 +3782,8 @@
     {
       "kind": "region",
       "id": "svalka_trampoline_rocks",
-      "type": "anomaly_zone_trampoline",
-      "label": "Свалка — аномальная зона: Батут",
+      "type": "anomaly_zone_trampoline_dense_t2",
+      "label": "Архианомалия: Каменная чаша",
       "dimensionId": "minecraft:overworld",
       "shape": "polygon",
       "points": [
@@ -3662,61 +3888,101 @@
       "dimensionId": "minecraft:overworld",
       "shape": "polygon",
       "min": {
-        "x": -4517,
+        "x": -4518,
         "y": -64,
-        "z": 2078
+        "z": 2021
       },
       "max": {
-        "x": -4473,
+        "x": -4415,
         "y": 320,
-        "z": 2119
+        "z": 2166
       },
       "chunks": [],
       "points": [
         {
-          "x": -4517,
+          "x": -4518,
           "y": -64,
           "z": 2088
         },
         {
-          "x": -4510,
+          "x": -4507,
           "y": -64,
-          "z": 2080
+          "z": 2077
         },
         {
-          "x": -4497,
+          "x": -4484,
           "y": -64,
-          "z": 2078
+          "z": 2076
         },
         {
-          "x": -4481,
+          "x": -4471,
+          "y": -64,
+          "z": 2060
+        },
+        {
+          "x": -4467,
+          "y": -64,
+          "z": 2036
+        },
+        {
+          "x": -4452,
+          "y": -64,
+          "z": 2021
+        },
+        {
+          "x": -4420,
+          "y": -64,
+          "z": 2021
+        },
+        {
+          "x": -4415,
+          "y": -64,
+          "z": 2034
+        },
+        {
+          "x": -4435,
+          "y": -64,
+          "z": 2051
+        },
+        {
+          "x": -4441,
           "y": -64,
           "z": 2082
         },
         {
-          "x": -4473,
+          "x": -4434,
           "y": -64,
-          "z": 2093
+          "z": 2116
         },
         {
-          "x": -4474,
+          "x": -4432,
           "y": -64,
-          "z": 2108
+          "z": 2152
         },
         {
-          "x": -4486,
+          "x": -4445,
           "y": -64,
-          "z": 2119
+          "z": 2166
         },
         {
-          "x": -4502,
+          "x": -4468,
           "y": -64,
-          "z": 2119
+          "z": 2162
         },
         {
-          "x": -4516,
+          "x": -4478,
           "y": -64,
-          "z": 2110
+          "z": 2144
+        },
+        {
+          "x": -4489,
+          "y": -64,
+          "z": 2124
+        },
+        {
+          "x": -4514,
+          "y": -64,
+          "z": 2114
         }
       ]
     },
@@ -4082,6 +4348,120 @@
         "z": 2558
       },
       "radius": 12
+    },
+    {
+      "kind": "region",
+      "id": "agroprom_nii_lab_rad",
+      "type": "anomaly_zone_electra",
+      "label": "Подземная лаборатория НИИ Агропром — радиация (верхний ярус)",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5177,
+        "y": 58,
+        "z": 2335
+      },
+      "max": {
+        "x": -5151,
+        "y": 69,
+        "z": 2377
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "agroprom_nii_lab_lower_rad",
+      "type": "anomaly_zone_electra",
+      "label": "Подземная лаборатория НИИ Агропром — радиация (нижний ярус и отделы)",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5316,
+        "y": 48,
+        "z": 2452
+      },
+      "max": {
+        "x": -5170,
+        "y": 62,
+        "z": 2595
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "svalka_res_electra_t2",
+      "type": "anomaly_zone_electra_t2",
+      "label": "Подстанция РЭС — ОРУ: Электра (Т2)",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -3839,
+        "y": 70,
+        "z": 2622
+      },
+      "max": {
+        "x": -3822,
+        "y": 82,
+        "z": 2638
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "svalka_res_tunnel_rad_t2",
+      "type": "anomaly_zone_electra_t2",
+      "label": "Подстанция РЭС — подземная Т-галерея: радиация (Т2)",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -3855,
+        "y": 64,
+        "z": 2630
+      },
+      "max": {
+        "x": -3798,
+        "y": 69,
+        "z": 2637
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "svalka_tanks_bio_t2",
+      "type": "anomaly_zone_kissel_t2",
+      "label": "Старые цистерны — биозаражение: Кисель (Т2)",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4066,
+        "y": 70,
+        "z": 2050
+      },
+      "max": {
+        "x": -4016,
+        "y": 86,
+        "z": 2078
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "svalka_depot_pits_bio_t2",
+      "type": "anomaly_zone_kissel_t2",
+      "label": "Железнодорожное депо — смотровые ямы: Кисель (Т2)",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4303,
+        "y": 69,
+        "z": 2225
+      },
+      "max": {
+        "x": -4263,
+        "y": 72,
+        "z": 2233
+      },
+      "chunks": []
     }
   ]
 }

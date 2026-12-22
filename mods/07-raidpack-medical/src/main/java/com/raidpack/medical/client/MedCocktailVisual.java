@@ -17,7 +17,7 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * Injector visuals: existing syringe materials for the med cocktail plus the
- * separate Быстрин and Морфин injector models, all with an independently
+ * separate Адреналин and Морфин injector models, all with an independently
  * moving plunger and dose. The application choreography is shared; only the
  * drawn model set differs, selected by the item being rendered.
  */
@@ -26,9 +26,9 @@ public final class MedCocktailVisual {
     private static final ResourceLocation COCKTAIL_BODY = model("med_cocktail", "body");
     private static final ResourceLocation COCKTAIL_PLUNGER = model("med_cocktail", "plunger");
     private static final ResourceLocation COCKTAIL_DOSE = model("med_cocktail", "dose");
-    private static final ResourceLocation BYSTRIN_BODY = model("bystrin", "body");
-    private static final ResourceLocation BYSTRIN_PLUNGER = model("bystrin", "plunger");
-    private static final ResourceLocation BYSTRIN_DOSE = model("bystrin", "dose");
+    private static final ResourceLocation ADRENALINE_BODY = model("adrenaline", "body");
+    private static final ResourceLocation ADRENALINE_PLUNGER = model("adrenaline", "plunger");
+    private static final ResourceLocation ADRENALINE_DOSE = model("adrenaline", "dose");
     private static final ResourceLocation MORPHINE_BODY = model("morphine", "body");
     private static final ResourceLocation MORPHINE_PLUNGER = model("morphine", "plunger");
     private static final ResourceLocation MORPHINE_DOSE = model("morphine", "dose");
@@ -45,9 +45,9 @@ public final class MedCocktailVisual {
         event.register(COCKTAIL_BODY);
         event.register(COCKTAIL_PLUNGER);
         event.register(COCKTAIL_DOSE);
-        event.register(BYSTRIN_BODY);
-        event.register(BYSTRIN_PLUNGER);
-        event.register(BYSTRIN_DOSE);
+        event.register(ADRENALINE_BODY);
+        event.register(ADRENALINE_PLUNGER);
+        event.register(ADRENALINE_DOSE);
         event.register(MORPHINE_BODY);
         event.register(MORPHINE_PLUNGER);
         event.register(MORPHINE_DOSE);
@@ -55,10 +55,10 @@ public final class MedCocktailVisual {
 
     static void render(ItemStack stack, PoseStack pose, MultiBufferSource buffer, int light, float dose) {
         boolean morphine = stack.getItem() == MedicalContent.MORPHINE.get();
-        boolean bystrin = !morphine && stack.getItem() == MedicalContent.BYSTRIN.get();
-        ResourceLocation body = morphine ? MORPHINE_BODY : bystrin ? BYSTRIN_BODY : COCKTAIL_BODY;
-        ResourceLocation plunger = morphine ? MORPHINE_PLUNGER : bystrin ? BYSTRIN_PLUNGER : COCKTAIL_PLUNGER;
-        ResourceLocation doseModel = morphine ? MORPHINE_DOSE : bystrin ? BYSTRIN_DOSE : COCKTAIL_DOSE;
+        boolean adrenaline = !morphine && stack.getItem() == MedicalContent.ADRENALINE.get();
+        ResourceLocation body = morphine ? MORPHINE_BODY : adrenaline ? ADRENALINE_BODY : COCKTAIL_BODY;
+        ResourceLocation plunger = morphine ? MORPHINE_PLUNGER : adrenaline ? ADRENALINE_PLUNGER : COCKTAIL_PLUNGER;
+        ResourceLocation doseModel = morphine ? MORPHINE_DOSE : adrenaline ? ADRENALINE_DOSE : COCKTAIL_DOSE;
         draw(stack, body, pose, buffer, light);
         pose.pushPose();
         pose.translate(-MedCocktailUseSequence.PLUNGER_TRAVEL * dose, 0, 0);

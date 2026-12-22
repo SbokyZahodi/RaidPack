@@ -1,6 +1,7 @@
 package com.raidpack.ai.awareness;
 
 import com.raidpack.ai.compat.tacznpcs.NpcFactions;
+import com.raidpack.ai.mutant.BloodsuckerRules;
 import com.raidpack.ai.mutant.MutantEntity;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.core.BlockPos;
@@ -41,9 +42,26 @@ public final class CombatPerception {
     public static boolean visible(Mob observer, LivingEntity target) {
         if (target == null || target.level() != observer.level() || observer.distanceToSqr(target) > 128 * 128)
             return false;
+        if (!(observer instanceof MutantEntity) && target instanceof MutantEntity mutant && mutant.isBloodsucker()
+                && !BloodsuckerRules.npcCanTrackVisually(mutant.serverCloakStrength())) {
+            return false;
+        }
         Vec3 chest = target.position().add(0, target.getBbHeight() * .55, 0);
         return visible(observer.getEyePosition(), target.getEyePosition(), chest,
                 (from, to) -> clearRay(observer, from, to));
+    }
+
+    /** Visual detection multiplier [0..1] for optically camouflaged bloodsuckers. */
+    public static double cloakVisibilityScale(LivingEntity target, double distance) {
+        if (target instanceof MutantEntity mutant && mutant.isBloodsucker()) {
+            float cloak = mutant.serverCloakStrength();
+            if (cloak > 0.15F) {
+                Vec3 vel = mutant.getDeltaMovement();
+                boolean fastMoving = mutant.isRunning() || vel.x * vel.x + vel.z * vel.z > 0.025D;
+                return BloodsuckerRules.npcVisibilityScale(cloak, distance, fastMoving);
+            }
+        }
+        return 1.0D;
     }
 
     private static boolean clearRay(Mob observer, Vec3 from, Vec3 to) {

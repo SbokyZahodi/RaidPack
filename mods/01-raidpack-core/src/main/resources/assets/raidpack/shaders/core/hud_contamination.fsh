@@ -62,110 +62,6 @@ float luma(vec3 c) {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
 }
 
-// --- Bio: refracting viscous acidic droplets & slow drips on the periphery ---
-
-struct BioLens {
-    vec2 slope;
-    float coverage;
-    float radius;
-    float tint;
-};
-
-BioLens evaluateBioDroplets(vec2 p, vec2 aspect, float strength) {
-    BioLens lens = BioLens(vec2(0.0), 0.0, 0.0, 0.0);
-    vec2 rel = (p / aspect - 0.5) * vec2(1.0, 1.12);
-    float radial = length(rel);
-    float edgeDensity = smoothstep(0.24, 0.62, radial);
-    if (edgeDensity <= 0.001) return lens;
-
-    // Layer 1: slowly sliding viscous acidic drops (checks only 3 vertical neighbors).
-    const float grid = 8.0;
-    vec2 cell = floor(p * grid);
-    for (int dy = -1; dy <= 1; ++dy) {
-        vec2 id = cell + vec2(0.0, float(dy));
-        vec3 rnd = hash32(id + vec2(11.3, 47.9));
-        float threshold = min(0.95, (0.28 + strength * 0.62) * edgeDensity);
-        if (rnd.z > threshold) continue;
-
-        float dur = mix(10.0, 19.0, rnd.y);
-        float shifted = EffectTime + rnd.x * dur;
-        float cycle = floor(shifted / dur);
-        float age = shifted - cycle * dur;
-        float prog = age / dur;
-        float life = smoothstep(0.0, 0.14, prog) * (1.0 - smoothstep(0.72, 1.0, prog));
-        if (life <= 0.001) continue;
-
-        vec3 var = hash32(id + cycle * 19.13 + vec2(3.7, 29.1));
-        vec2 origin = (id + vec2(0.22 + var.x * 0.56, 0.30 + var.y * 0.45)) / grid;
-        float slide = pow(max(0.0001, prog), 1.55) * 0.68 / grid;
-        vec2 center = origin - vec2(sin(prog * 6.0 + var.x * 6.28318) * 0.0025, slide);
-        float radius = mix(0.075, 0.215, var.z * var.z) / grid;
-
-        vec2 raw = (p - center) / (radius * vec2(1.0, 1.28 + var.y * 0.32));
-        if (abs(raw.x) <= 1.45 && abs(raw.y) <= 1.35) {
-            float wobble = 1.0 - 0.18 * raw.y + 0.07 * sin(raw.y * 3.4 + var.x * 6.28318);
-            vec2 q = vec2(raw.x / wobble, raw.y);
-            float r2 = dot(q, q);
-            float aa = clamp(1.6 / max(1.0, OutSize.y * radius), 0.002, 0.45);
-            float cov = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, r2)) * life;
-            if (cov > lens.coverage) {
-                float dome = sqrt(max(0.03, 1.0 - r2));
-                lens.slope = q * (0.55 / dome);
-                lens.coverage = cov;
-                lens.radius = radius;
-                lens.tint = 0.72 + 0.28 * var.z;
-            }
-        }
-
-        // Thin viscous residue trail above the sliding drop.
-        float behind = p.y - center.y;
-        float trailLen = slide * 0.82;
-        if (behind > 0.0 && behind < trailLen && trailLen > 0.001) {
-            float t = behind / trailLen;
-            float tw = radius * mix(0.32, 0.08, t);
-            float qx = (p.x - center.x) / max(0.0005, tw);
-            if (abs(qx) < 1.25) {
-                float aa = clamp(1.4 / max(1.0, OutSize.y * tw), 0.002, 0.65);
-                float tCov = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, abs(qx))) * life * (1.0 - t) * 0.65;
-                if (tCov > lens.coverage) {
-                    float dome = sqrt(max(0.04, 1.0 - qx * qx));
-                    lens.slope = vec2(qx * (0.36 / dome), 0.0);
-                    lens.coverage = tCov;
-                    lens.radius = tw;
-                    lens.tint = 0.55;
-                }
-            }
-        }
-    }
-
-    // Layer 2: fine peripheral condensation beads (single cell lookup).
-    const float microGrid = 23.0;
-    vec2 mid = floor(p * microGrid);
-    vec3 mrnd = hash32(mid + vec2(71.4, 17.2));
-    if (mrnd.z < min(0.92, (0.22 + strength * 0.65) * edgeDensity)) {
-        float mdur = mix(7.0, 14.0, mrnd.y);
-        float mshift = EffectTime + mrnd.x * mdur;
-        float mcyc = floor(mshift / mdur);
-        float mprog = fract(mshift / mdur);
-        float mlife = smoothstep(0.0, 0.16, mprog) * (1.0 - smoothstep(0.68, 1.0, mprog));
-        vec3 mvar = hash32(mid + mcyc * 23.7 + vec2(9.1, 61.3));
-        vec2 mcenter = (mid + 0.25 + mvar.xy * 0.50) / microGrid;
-        float mrad = mix(0.045, 0.145, mvar.z * mvar.z) / microGrid;
-        vec2 mq = (p - mcenter) / (mrad * vec2(1.0, 1.15));
-        float mr2 = dot(mq, mq);
-        float maa = clamp(1.5 / max(1.0, OutSize.y * mrad), 0.002, 0.50);
-        float mcov = (1.0 - smoothstep(1.0 - maa, 1.0 + maa, mr2)) * mlife * 0.85;
-        if (mcov > lens.coverage) {
-            float mdome = sqrt(max(0.04, 1.0 - mr2));
-            lens.slope = mq * (0.46 / mdome);
-            lens.coverage = mcov;
-            lens.radius = mrad;
-            lens.tint = 0.60;
-        }
-    }
-    return lens;
-}
-
 // --- Bio: airborne peripheral spore motes ---
 
 float bioSpores(vec2 p, float radial, float strength) {
@@ -411,31 +307,9 @@ void main() {
         color = mix(color, echo, ghostMix);
     }
 
-    // --- 3. Bio: refracting acidic droplets, creeping organic veins, spores & bilious grade ---
+    // --- 3. Bio: creeping organic veins, spores & bilious grade ---
     if (bio > 0.001) {
         float bioVis = min(1.25, bio);
-        // Refracting acidic visor droplets (only taps Sampler0 inside actual droplets).
-        BioLens lens = evaluateBioDroplets(p, aspect, bioVis);
-        if (lens.coverage > 0.001) {
-            vec3 normal = normalize(vec3(lens.slope, 1.0));
-            vec3 ray = refract(vec3(0.0, 0.0, -1.0), normal, 0.735);
-            vec2 refractOff = ray.xy * lens.radius * 3.1 * min(1.2, bioVis) / aspect;
-            vec3 refracted = sampleClamped(sceneUV + refractOff);
-            float lum = luma(refracted);
-            float omz = max(0.0, 1.0 - normal.z);
-            float fresnel = omz * omz;
-            vec3 halfVec = normalize(vec3(-0.35, 0.60, 1.0));
-            float spec = pow(max(0.0001, dot(normal, halfVec)), 32.0);
-            float illum = smoothstep(0.02, 0.45, lum);
-            vec3 acidTint = mix(vec3(0.18, 0.28, 0.06), vec3(0.42, 0.56, 0.11), lens.tint);
-            vec3 dropColor = mix(refracted, refracted * vec3(0.76, 0.92, 0.54) + acidTint * 0.22,
-                    0.46 * lens.tint);
-            dropColor += vec3(0.45, 0.62, 0.14) * fresnel * (0.28 + 0.35 * illum);
-            dropColor += vec3(0.75, 0.90, 0.45) * spec * (0.14 + 0.38 * illum);
-            float dropAlpha = clamp(lens.coverage * min(1.0, bioVis * 1.15) * aimProtect, 0.0, 0.92);
-            color = mix(color, dropColor, dropAlpha);
-        }
-
         // Creeping organic cellular/vascular toxic haze around edges.
         vec2 bioWarp = vec2(fbm2(p * 3.2 + vec2(EffectTime * 0.08, -EffectTime * 0.06)),
                             fbm2(p * 3.2 + vec2(-EffectTime * 0.05, EffectTime * 0.09) + 7.4));

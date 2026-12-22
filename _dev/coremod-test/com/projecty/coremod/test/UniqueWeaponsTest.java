@@ -25,7 +25,7 @@ public final class UniqueWeaponsTest {
         Set<String> ids = new HashSet<>(), names = new HashSet<>(), guns = new HashSet<>();
         Map<String, Integer> ranks = new HashMap<>();
         int stashBlueprints = 0, bossBlueprints = 0;
-        boolean prikaz = false;
+        boolean prikaz = false, vyshibala = false;
         try (ZipFile jar = new ZipFile(args[0])) {
             for (var element : catalog) {
                 JsonObject b = element.getAsJsonObject();
@@ -38,6 +38,8 @@ public final class UniqueWeaponsTest {
                 if (bossOnly) {
                     bossBlueprints++;
                     prikaz |= id.equals("prikaz") && name.equals("Приказ");
+                    vyshibala |= id.equals("vyshibala") && name.equals("Вышибала")
+                            && b.has("fireModes") && b.getAsJsonArray("fireModes").toString().contains("\"AUTO\"");
                 } else {
                     stashBlueprints++;
                     require(guns.add(gun), "distinct base guns");
@@ -65,7 +67,7 @@ public final class UniqueWeaponsTest {
             for (String rank : new String[]{"NOVICE", "EXPERIENCED", "VETERAN", "MASTER", "LEGEND"}) {
                 require(Integer.valueOf(2).equals(ranks.get(rank)), "two random weapons per rank: " + rank);
             }
-            require(bossBlueprints >= 1 && prikaz, "at least the boss-exclusive AKM Приказ");
+            require(bossBlueprints >= 2 && prikaz && vyshibala, "boss-exclusive AKM Приказ and SKS Вышибала");
             for (String packet : new String[]{"ClientMessageRefitGun", "ClientMessageUnloadAttachment"}) {
                 ClassNode node = new ClassNode();
                 new ClassReader(jar.getInputStream(jar.getEntry("com/tacz/guns/network/message/" + packet + ".class")).readAllBytes()).accept(node, 0);

@@ -15,6 +15,11 @@ public final class StatusEffectGlyphs {
             {6, 1, 6, 4}, {9, 1, 9, 4}, {3, 5, 6, 6}};
     private static final float[][] SHIELD = {{1, 1, 6, 0, 11, 1, 11, 6, 9, 10, 6, 12,
             3, 10, 1, 6, 1, 1}};
+    private static final float[][] PROPHYLAXIS = {
+            {1, 1, 6, 0, 11, 1, 11, 6, 9, 10, 6, 12, 3, 10, 1, 6, 1, 1},
+            {6, 3, 6, 8},
+            {3.5F, 5.5F, 8.5F, 5.5F}
+    };
     private static final float[][] HEART = {{6, 3, 3, 1, 1, 2, 0, 5, 2, 8, 6, 12,
             10, 8, 12, 5, 11, 2, 9, 1, 6, 3}};
     private static final float[][] DROP = {{6, 0, 2, 6, 1, 9, 2, 11, 6, 12, 10, 11,
@@ -135,6 +140,7 @@ public final class StatusEffectGlyphs {
         // this only changes their appearance, never creates an effect.
         String id = effect.getDescriptionId();
         if (id.equals("effect.raidpack.healing")) return CROSS;
+        if (id.equals("effect.raidpack.prophylaxis")) return PROPHYLAXIS;
         if (id.endsWith(".bleeding") || id.endsWith(".bleed")) return DROP;
         if (id.endsWith(".radiation")) return RADIATION;
         if (id.endsWith(".painkiller") || id.endsWith(".pain_relief")) return CROSS;

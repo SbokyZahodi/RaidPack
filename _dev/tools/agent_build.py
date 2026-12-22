@@ -23,6 +23,10 @@ Options (before --gradle argument list if used):
   --quiet          suppress periodic waiting reports
   --no-foreign-check  skip detection of builds started outside the queue
 
+Builds (--mod / --gradle) are not started while the Minecraft client is
+running: the queue waits for the game to close within --wait and exits 3
+if the wait times out.
+
 Exit codes: 0 success (own build or covered by another build),
 non-zero = the build's own exit code when it failed,
 3 = waiting in the queue timed out (re-run the same request).
@@ -48,6 +52,7 @@ DEV_DIR = os.path.dirname(SCRIPT_DIR)
 ROOT = os.path.dirname(DEV_DIR)
 BUILD_MOD_BAT = os.path.realpath(os.environ.get('RAIDPACK_BUILD_MOD') or os.path.join(DEV_DIR, 'build-mod.bat'))
 GRADLEW_BAT = os.path.realpath(os.environ.get('RAIDPACK_GRADLEW') or os.path.join(DEV_DIR, 'gradlew.bat'))
+GAME_CHECK_SCRIPT = os.path.join(SCRIPT_DIR, 'assert-game-closed.ps1')
 PS_SCRIPT = ("$p=Get-CimInstance Win32_Process; foreach($x in $p){ "
              "Write-Output ('{0}|{1}|{2}' -f $x.ProcessId,$x.ParentProcessId,"
              "($x.CommandLine -replace '[\\r\\n|]',' ')) }")
@@ -310,6 +315,29 @@ def foreign_now(qd):
     return foreign_builds(load_state(qd))
 
 
+# --------------------------------------------------------------- game guard
+
+def game_state():
+    """Return ('closed' | 'running' | 'unknown', note).
+
+    Uses assert-game-closed.ps1: exit 0 = game closed, 1 = game running,
+    anything else = the state could not be verified (fail closed).
+    """
+    script = os.path.realpath(os.environ.get('RAIDPACK_GAME_CHECK_SCRIPT') or GAME_CHECK_SCRIPT)
+    try:
+        out = subprocess.run(
+            ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script],
+            capture_output=True, text=True, encoding='utf-8', errors='replace',
+            timeout=20, stdin=subprocess.DEVNULL)
+    except Exception as ex:
+        return ('unknown', 'game check failed: %r' % (ex,))
+    if out.returncode == 0:
+        return ('closed', None)
+    if out.returncode == 1:
+        return ('running', 'game is running')
+    return ('unknown', 'game check exit %s' % out.returncode)
+
+
 def kill_tree(pid):
     if not pid:
         return
@@ -477,18 +505,27 @@ def report_waiting(qd, tid, info):
         rtk = st['tickets'].get(running, {})
         since = (st.get('running') or {}).get('claimed_at', now())
         rlabel = '%s (%s, claimed %s ago)' % (running, (rtk.get('label', '?')[:60]), ago(now() - since))
+    extra = ''
+    if info.get('holding'):
+        extra += '; holding for external build'
+    if info.get('game') == 'running':
+        extra += '; game is running (builds are forbidden, waiting for the game to close)'
+    elif info.get('game') == 'unknown':
+        extra += '; cannot verify that the game is closed, waiting'
     say('[agent-build] waiting: ticket %s (%s); running: %s; queued: %d%s' % (
-        tid, (me.get('label', '?')[:60]), rlabel, info.get('queued', 0),
-        '; holding for external build' if info.get('holding') else ''))
+        tid, (me.get('label', '?')[:60]), rlabel, info.get('queued', 0), extra))
 
 
 def wait_or_run(qd, tid, wait_sec, do_foreign, quiet):
     deadline = now() + wait_sec
     hold_until = 0.0
     last_report = 0.0
+    last_game_report = 0.0
+    game_block = None
     while True:
         action = None
         info = {}
+        kind = None
         holding = now() < hold_until
         with locked_state(qd) as st:
             reap_ghosts(st)
@@ -496,6 +533,7 @@ def wait_or_run(qd, tid, wait_sec, do_foreign, quiet):
             me = st['tickets'].get(tid)
             if me is None:
                 return ('abandoned', None)
+            kind = me.get('kind')
             me['seen_at'] = now()
             if me['status'] == 'abandoned':
                 return ('abandoned', None)
@@ -518,10 +556,7 @@ def wait_or_run(qd, tid, wait_sec, do_foreign, quiet):
                 info['grantor'] = dict(g)
             elif not holding and not st.get('running') and me['status'] == 'queued':
                 if next_queued(st) == tid:
-                    st['running'] = {'ticket': tid, 'pid': os.getpid(),
-                                     'claimed_at': now(), 'hb': tid + '.hb'}
-                    me['status'] = 'running'
-                    action = 'claim'
+                    action = 'preflight'
             if st.get('running'):
                 info['running_ticket'] = st['running']['ticket']
             info['queued'] = sum(1 for t in st['tickets'].values() if t['status'] == 'queued')
@@ -530,30 +565,66 @@ def wait_or_run(qd, tid, wait_sec, do_foreign, quiet):
             kill_tree(info['kill_pid'])
         if action == 'covered':
             return ('covered', info['grantor'])
-        if action == 'claim':
+        if action == 'preflight':
             foreign = foreign_now(qd) if do_foreign else []
             if foreign:
-                with locked_state(qd) as st:
-                    if st.get('running') and st['running']['ticket'] == tid:
-                        st['running'] = None
-                        tk = st['tickets'].get(tid)
-                        if tk and tk['status'] == 'running':
-                            tk['status'] = 'queued'
                 hold_until = now() + 5
                 say('[agent-build] external build(s) detected (pids %s); slot released, waiting'
                     % ([p for p, _ in foreign],))
             else:
-                return ('run', None)
+                gs, gnote = game_state() if kind in ('mod', 'gradle') else ('closed', None)
+                if gs == 'closed':
+                    game_block = None
+                    covered_grantor = None
+                    claimed = False
+                    with locked_state(qd) as st:
+                        me = st['tickets'].get(tid)
+                        if me is None:
+                            return ('abandoned', None)
+                        if me['status'] == 'abandoned':
+                            return ('abandoned', None)
+                        g = st.get('last_build')
+                        if me['status'] == 'queued' and g and grantor_covers(g, me):
+                            me['status'] = 'covered'
+                            me['covered_by'] = g['ticket']
+                            me['finished'] = now()
+                            me['exit_code'] = g['exit_code']
+                            covered_grantor = dict(g)
+                        elif not st.get('running') and me['status'] == 'queued' and next_queued(st) == tid:
+                            st['running'] = {'ticket': tid, 'pid': os.getpid(),
+                                             'claimed_at': now(), 'hb': tid + '.hb'}
+                            me['status'] = 'running'
+                            claimed = True
+                    if covered_grantor is not None:
+                        return ('covered', covered_grantor)
+                    if claimed:
+                        return ('run', None)
+                else:
+                    hold_until = now() + 2.5
+                    if not quiet and (game_block != gs or now() - last_game_report >= 15):
+                        if gs == 'running':
+                            say('[agent-build] build is forbidden while the game is running; waiting for the game to close')
+                        else:
+                            say('[agent-build] cannot verify that the game is closed (%s); waiting' % gnote)
+                        last_game_report = now()
+                        last_report = now()
+                    game_block = gs
+        info['game'] = game_block if game_block and now() < hold_until else None
         if now() > deadline:
             with locked_state(qd) as st:
                 tk = st['tickets'].get(tid)
                 if tk and tk['status'] == 'queued':
                     tk['status'] = 'abandoned'
                     tk['finished'] = now()
-                    tk['note'] = 'wait timeout'
+                    note = 'wait timeout'
+                    if game_block == 'running':
+                        note = 'wait timeout: game is running'
+                    elif game_block == 'unknown':
+                        note = 'wait timeout: game state unknown'
+                    tk['note'] = note
                 if st.get('running') and st['running']['ticket'] == tid:
                     st['running'] = None
-            return ('abandoned', None)
+            return ('abandoned', {'reason': game_block})
         if not quiet and now() - last_report >= 15:
             last_report = now()
             report_waiting(qd, tid, info)
@@ -573,6 +644,13 @@ def print_result(result, as_json):
 
 
 def do_list(qd):
+    gs, gnote = game_state()
+    if gs == 'running':
+        say('game: running (builds are forbidden)')
+    elif gs == 'closed':
+        say('game: closed')
+    else:
+        say('game: unknown (%s)' % gnote)
     with locked_state(qd) as st:
         say('queue dir: %s' % qd)
         r = st.get('running')
@@ -744,9 +822,19 @@ def main(argv):
                   'exit_code': g.get('exit_code'), 'log': g.get('log')}
         print_result(result, o['json'])
         return clamp_rc(g.get('exit_code', 1))
+    reason = (data or {}).get('reason') if isinstance(data, dict) else None
     result = {'ticket': tid, 'status': 'abandoned', 'exit_code': 3}
-    say('[agent-build] wait timed out after %s; re-run the same request to try again'
-        % ago(o['wait']))
+    if reason:
+        result['reason'] = reason
+    if reason == 'running':
+        say('[agent-build] wait timed out after %s: builds are forbidden while the game is running; '
+            'close the game and re-run the same request' % ago(o['wait']))
+    elif reason == 'unknown':
+        say('[agent-build] wait timed out after %s: could not verify that the game is closed; '
+            're-run the same request' % ago(o['wait']))
+    else:
+        say('[agent-build] wait timed out after %s; re-run the same request to try again'
+            % ago(o['wait']))
     print_result(result, o['json'])
     return 3
 

@@ -37,8 +37,23 @@ public final class SquadTactics {
             boolean pinned,
             WeaponClass weapon,
             double healthRatio,
-            long lastManeuverEndTick
-    ) {}
+            long lastManeuverEndTick,
+            boolean heavySuppressor
+    ) {
+        public MemberSnapshot(
+                UUID id,
+                boolean hasLos,
+                boolean canShoot,
+                boolean reloading,
+                boolean healing,
+                boolean pinned,
+                WeaponClass weapon,
+                double healthRatio,
+                long lastManeuverEndTick
+        ) {
+            this(id, hasLos, canShoot, reloading, healing, pinned, weapon, healthRatio, lastManeuverEndTick, false);
+        }
+    }
 
     public record Directive(Role role, FlankSector sector, boolean shouldSuppress, boolean allyNeedsCover) {
         public static final Directive SOLO = new Directive(Role.MANEUVER, FlankSector.CENTER, false, false);
@@ -63,8 +78,10 @@ public final class SquadTactics {
         }
         if (members.size() == 1) {
             MemberSnapshot solo = members.get(0);
-            Role role = solo.reloading() || solo.healing() || solo.pinned() ? Role.RECOVERING : Role.MANEUVER;
-            Directive dir = new Directive(role, FlankSector.CENTER, false, false);
+            Role role = solo.reloading() || solo.healing() || solo.pinned() ? Role.RECOVERING
+                    : (solo.heavySuppressor() ? Role.OVERWATCH : Role.MANEUVER);
+            Directive dir = new Directive(role, FlankSector.CENTER,
+                    role == Role.OVERWATCH && solo.heavySuppressor(), false);
             currentDirectives.put(solo.id(), dir);
             return Map.copyOf(currentDirectives);
         }
@@ -95,6 +112,10 @@ public final class SquadTactics {
         // Keep valid ongoing maneuver leases if enough overwatch remains.
         List<UUID> movers = new ArrayList<>();
         for (MemberSnapshot m : active) {
+            if (m.heavySuppressor() && m.hasLos()) {
+                maneuverLeaseUntil.remove(m.id());
+                continue;
+            }
             Long until = maneuverLeaseUntil.get(m.id());
             if (until != null && now < until && movers.size() < maxManeuvering) {
                 movers.add(m.id());
@@ -115,8 +136,10 @@ public final class SquadTactics {
         if (movers.size() < maxManeuvering) {
             List<MemberSnapshot> candidates = active.stream()
                     .filter(m -> !movers.contains(m.id()))
+                    .filter(m -> !(m.heavySuppressor() && m.hasLos()))
                     .sorted(Comparator
-                            .comparingLong(MemberSnapshot::lastManeuverEndTick)
+                            .comparingInt((MemberSnapshot m) -> m.heavySuppressor() ? 1 : 0)
+                            .thenComparingLong(MemberSnapshot::lastManeuverEndTick)
                             .thenComparingInt(m -> m.weapon() == WeaponClass.CLOSE ? 0
                                     : m.weapon() == WeaponClass.ASSAULT ? 1 : 2)
                             .thenComparingInt(m -> m.hasLos() ? 1 : 0))
@@ -141,9 +164,9 @@ public final class SquadTactics {
             if (movers.contains(m.id())) {
                 currentDirectives.put(m.id(), new Directive(Role.MANEUVER, sectorOf(m.id()), false, false));
             } else {
-                // Overwatch fighter actively suppresses whenever a teammate is bounding or recovering.
+                // Overwatch fighter suppresses when a teammate bounds/recovers; heavy suppressors always keep fire up.
                 currentDirectives.put(m.id(), new Directive(Role.OVERWATCH, sectorOf(m.id()),
-                        anyoneMovingOrRecovering, anyoneMovingOrRecovering));
+                        anyoneMovingOrRecovering || m.heavySuppressor(), anyoneMovingOrRecovering));
             }
         }
         return Map.copyOf(currentDirectives);

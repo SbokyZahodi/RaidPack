@@ -4,14 +4,11 @@ import com.mojang.logging.LogUtils;
 import com.raidpack.ExampleMod;
 import com.raidpack.client.PlayerDeathClient;
 import com.raidpack.compat.firstperson.FirstPersonItemUseBridge;
-import com.raidpack.compat.tacz.TaczInspectCompat;
 import com.raidpack.hideout.HideoutIntroScenario;
 import com.raidpack.hideout.HideoutIntroScenario.Cue;
 import com.raidpack.hideout.HideoutIntroScenario.CueKind;
 import com.raidpack.hideout.HideoutIntroScenario.Frame;
 import com.raidpack.hideout.StartHideoutIntroPacket;
-import com.raidpack.network.DrawWeaponPacket;
-import com.raidpack.network.ModNetworking;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -57,8 +54,7 @@ import java.util.EnumSet;
  * waits for the world loading screen to clear, drives the relaxed seated-to-standing
  * first-person camera curve with soft mouse look, hides hands cleanly via
  * {@link FirstPersonItemUseBridge} while seated/rising, plays real recorded sofa
- * and clothing foley + floor footsteps, then draws the player's TaCZ weapon and
- * launches native TaCZ inspect once full player control is already unlocked.
+ * and clothing foley + floor footsteps, then returns full player control.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class HideoutIntroClient {
@@ -77,7 +73,6 @@ public final class HideoutIntroClient {
     private static BlockPos sofaPos = BlockPos.ZERO;
     private static float facingYaw;
     private static Vec3 standPos = Vec3.ZERO;
-    private static int drawLoadoutSlot = StartHideoutIntroPacket.NO_WEAPON;
     private static int waitTicks;
     private static int elapsedTicks;
     private static boolean handedOverCamera;
@@ -108,7 +103,6 @@ public final class HideoutIntroClient {
         sofaPos = packet.sofaPos();
         facingYaw = packet.facingYaw();
         standPos = new Vec3(packet.standX(), packet.standY(), packet.standZ());
-        drawLoadoutSlot = packet.drawLoadoutSlot();
         waitTicks = 0;
         elapsedTicks = 0;
         handedOverCamera = false;
@@ -118,10 +112,6 @@ public final class HideoutIntroClient {
 
     public static boolean isActive() {
         return phase != Phase.IDLE;
-    }
-
-    private static boolean hasWeapon() {
-        return drawLoadoutSlot != StartHideoutIntroPacket.NO_WEAPON;
     }
 
     /** Hides both vanilla/TaCZ first-person hands and First-person Model body arms while seated/rising. */
@@ -163,7 +153,7 @@ public final class HideoutIntroClient {
 
     private static Frame sampleFrame(float partialTick) {
         float t = (elapsedTicks + Mth.clamp(partialTick, 0.0F, 1.0F)) * SECONDS_PER_TICK;
-        return HideoutIntroScenario.sample(t, hasWeapon());
+        return HideoutIntroScenario.sample(t);
     }
 
     private static boolean isLoadingScreen(Screen screen) {
@@ -233,20 +223,7 @@ public final class HideoutIntroClient {
         float elapsedSeconds = elapsedTicks * SECONDS_PER_TICK;
         fireCuesUpTo(mc, player, elapsedSeconds);
 
-        // Once the weapon draw finishes (TaCZ clears clientStateLock), trigger native
-        // inspect while the player already has full movement and camera control.
-        if (hasWeapon() && elapsedSeconds >= HideoutIntroScenario.T_INSPECT_EARLIEST) {
-            if (mc.screen != null || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown()) {
-                reset();
-                return;
-            }
-            if (TaczInspectCompat.tryPlayInspectWhenReady()) {
-                reset();
-                return;
-            }
-        }
-
-        if (elapsedSeconds >= HideoutIntroScenario.duration(hasWeapon())) {
+        if (elapsedSeconds >= HideoutIntroScenario.duration()) {
             reset();
         }
     }
@@ -261,7 +238,7 @@ public final class HideoutIntroClient {
     }
 
     private static void fireCuesUpTo(Minecraft mc, LocalPlayer player, float elapsedSeconds) {
-        for (Cue cue : HideoutIntroScenario.cues(hasWeapon())) {
+        for (Cue cue : HideoutIntroScenario.cues()) {
             if (elapsedSeconds >= cue.timeSeconds() && FIRED_CUES.add(cue.kind())) {
                 playCue(mc, player, cue.kind());
             }
@@ -276,19 +253,6 @@ public final class HideoutIntroClient {
             case GEAR_STAND -> playNonPositional(mc, ExampleMod.HIDEOUT_INTRO_GEAR_STAND.get(), 0.62F, 0.97F);
             case BOOT_STEP_1 -> playFloorStep(mc, 0.80F, 0.92F);
             case BOOT_STEP_2 -> playFloorStep(mc, 0.64F, 0.98F);
-            case DRAW_WEAPON -> {
-                if (drawLoadoutSlot == StartHideoutIntroPacket.WEAPON_IN_HAND) {
-                    TaczInspectCompat.playDrawIfGunInHand();
-                } else if (drawLoadoutSlot >= 0) {
-                    ModNetworking.sendToServer(new DrawWeaponPacket(drawLoadoutSlot));
-                }
-            }
-            case INSPECT_WEAPON -> {
-                // Only launch inspect if the player hasn't opened a screen or started firing/aiming.
-                if (mc.screen == null && !mc.options.keyAttack.isDown() && !mc.options.keyUse.isDown()) {
-                    TaczInspectCompat.playInspectIfGunInHand();
-                }
-            }
         }
     }
 
@@ -369,7 +333,7 @@ public final class HideoutIntroClient {
         }
         float partialTick = (float) event.getPartialTick();
         Frame frame = phase == Phase.AWAITING_WORLD
-                ? HideoutIntroScenario.sample(0.0F, hasWeapon())
+                ? HideoutIntroScenario.sample(0.0F)
                 : sampleFrame(partialTick);
 
         if (frame.cameraControlled()) {
@@ -380,10 +344,6 @@ public final class HideoutIntroClient {
             if (mc.options.getCameraType().isFirstPerson()) {
                 applyCameraPosition(mc, player, event.getCamera(), frame);
             }
-        } else if (hasWeapon() && Math.abs(frame.rollDeg()) + Math.abs(frame.pitchDeg()) > 0.01F) {
-            // Subtle sympathetic shoulder weight settle while drawing the weapon.
-            event.setPitch(Mth.clamp(event.getPitch() + frame.pitchDeg(), -88.0F, 88.0F));
-            event.setRoll(event.getRoll() + frame.rollDeg());
         }
     }
 

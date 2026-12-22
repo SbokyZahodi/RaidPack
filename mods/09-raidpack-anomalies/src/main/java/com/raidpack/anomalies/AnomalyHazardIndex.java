@@ -14,6 +14,8 @@ import java.util.function.BiPredicate;
  */
 public final class AnomalyHazardIndex {
     public static final AnomalyHazardIndex EMPTY = new AnomalyHazardIndex("", List.of(), List.of());
+    /** Vertical tolerance for small single-field boxes on uneven terrain (matches ground search). */
+    public static final int FIELD_VERTICAL_PADDING = 3;
 
     private final String dimensionId;
     private final List<ZoneRegion> zones;
@@ -37,31 +39,66 @@ public final class AnomalyHazardIndex {
     public boolean containsAny(int x, int z, int margin) {
         if (isEmpty()) return false;
         int pad = Math.max(0, margin);
-        return matchesAny(zones, x, z, pad) || matchesAny(fields, x, z, pad);
+        return matchesAny(zones, x, 0, z, pad, false, 0)
+                || matchesAny(fields, x, 0, z, pad, false, 0);
+    }
+
+    /** Height-aware hazard check: box zones respect {@code [min.y, max.y]}, box fields allow a small slope tolerance. */
+    public boolean containsAny(int x, int y, int z, int margin) {
+        if (isEmpty()) return false;
+        int pad = Math.max(0, margin);
+        return matchesAny(zones, x, y, z, pad, true, 0)
+                || matchesAny(fields, x, y, z, pad, true, FIELD_VERTICAL_PADDING);
     }
 
     /** Whether (x, z) lies inside or within {@code margin} blocks of an authored anomaly zone footprint. */
     public boolean containsZone(int x, int z, int margin) {
         if (zones.isEmpty()) return false;
-        return matchesAny(zones, x, z, Math.max(0, margin));
+        return matchesAny(zones, x, 0, z, Math.max(0, margin), false, 0);
+    }
+
+    /** Height-aware zone check: underground box zones do not block surface coordinates above {@code max.y}. */
+    public boolean containsZone(int x, int y, int z, int margin) {
+        if (zones.isEmpty()) return false;
+        return matchesAny(zones, x, y, z, Math.max(0, margin), true, 0);
     }
 
     /** Whether (x, z) lies inside or within {@code margin} blocks of an individual anomaly field. */
     public boolean containsField(int x, int z, int margin) {
         if (fields.isEmpty()) return false;
-        return matchesAny(fields, x, z, Math.max(0, margin));
+        return matchesAny(fields, x, 0, z, Math.max(0, margin), false, 0);
+    }
+
+    /** Height-aware field check: underground static anomalies do not block surface pathfinding. */
+    public boolean containsField(int x, int y, int z, int margin) {
+        if (fields.isEmpty()) return false;
+        return matchesAny(fields, x, y, z, Math.max(0, margin), true, FIELD_VERTICAL_PADDING);
     }
 
     /** Whether the straight 2D segment crosses any anomaly hazard (zone or individual field). */
     public boolean segmentCrossesAny(double x0, double z0, double x1, double z1, int margin, double step) {
         if (isEmpty()) return false;
-        return segmentCrosses(x0, z0, x1, z1, Math.max(0, margin), step, false);
+        return segmentCrosses(x0, 0.0D, z0, x1, 0.0D, z1, Math.max(0, margin), step, false, false);
+    }
+
+    /** Whether the straight 3D segment crosses any anomaly hazard, respecting vertical bounds of box regions. */
+    public boolean segmentCrossesAny(double x0, double y0, double z0, double x1, double y1, double z1,
+                                     int margin, double step) {
+        if (isEmpty()) return false;
+        return segmentCrosses(x0, y0, z0, x1, y1, z1, Math.max(0, margin), step, false, true);
     }
 
     /** Whether the straight 2D segment crosses an authored anomaly zone footprint. */
     public boolean segmentCrossesZone(double x0, double z0, double x1, double z1, int margin, double step) {
         if (zones.isEmpty()) return false;
-        return segmentCrosses(x0, z0, x1, z1, Math.max(0, margin), step, true);
+        return segmentCrosses(x0, 0.0D, z0, x1, 0.0D, z1, Math.max(0, margin), step, true, false);
+    }
+
+    /** Whether the straight 3D segment crosses an authored anomaly zone, respecting vertical bounds of box zones. */
+    public boolean segmentCrossesZone(double x0, double y0, double z0, double x1, double y1, double z1,
+                                      int margin, double step) {
+        if (zones.isEmpty()) return false;
+        return segmentCrosses(x0, y0, z0, x1, y1, z1, Math.max(0, margin), step, true, true);
     }
 
     /**
@@ -71,9 +108,21 @@ public final class AnomalyHazardIndex {
      */
     public int[] nearestSafePoint(int startX, int startZ, int margin, int maxRadius, int step,
                                   boolean zonesOnly, BiPredicate<Integer, Integer> accept) {
+        return nearestSafePoint(startX, 0, startZ, margin, maxRadius, step, zonesOnly, false, accept);
+    }
+
+    /** Height-aware concentric ring search at {@code startY} so underground box zones do not repel surface actors. */
+    public int[] nearestSafePoint(int startX, int startY, int startZ, int margin, int maxRadius, int step,
+                                  boolean zonesOnly, BiPredicate<Integer, Integer> accept) {
+        return nearestSafePoint(startX, startY, startZ, margin, maxRadius, step, zonesOnly, true, accept);
+    }
+
+    private int[] nearestSafePoint(int startX, int startY, int startZ, int margin, int maxRadius, int step,
+                                   boolean zonesOnly, boolean checkY, BiPredicate<Integer, Integer> accept) {
         int pad = Math.max(0, margin);
         int stride = Math.max(1, step);
-        if (!blocked(startX, startZ, pad, zonesOnly) && (accept == null || accept.test(startX, startZ))) {
+        if (!blocked(startX, startY, startZ, pad, zonesOnly, checkY)
+                && (accept == null || accept.test(startX, startZ))) {
             return new int[]{startX, startZ};
         }
         int[] best = null;
@@ -84,7 +133,7 @@ public final class AnomalyHazardIndex {
                 double angle = (2.0 * Math.PI * i) / samples;
                 int x = startX + (int) Math.round(Math.cos(angle) * radius);
                 int z = startZ + (int) Math.round(Math.sin(angle) * radius);
-                if (blocked(x, z, pad, zonesOnly)) continue;
+                if (blocked(x, startY, z, pad, zonesOnly, checkY)) continue;
                 if (accept != null && !accept.test(x, z)) continue;
                 double dx = x - startX;
                 double dz = z - startZ;
@@ -99,13 +148,17 @@ public final class AnomalyHazardIndex {
         return null;
     }
 
-    private boolean blocked(int x, int z, int pad, boolean zonesOnly) {
+    private boolean blocked(int x, int y, int z, int pad, boolean zonesOnly, boolean checkY) {
+        if (checkY) {
+            return zonesOnly ? containsZone(x, y, z, pad) : containsAny(x, y, z, pad);
+        }
         return zonesOnly ? containsZone(x, z, pad) : containsAny(x, z, pad);
     }
 
-    private boolean segmentCrosses(double x0, double z0, double x1, double z1, int pad,
-                                   double step, boolean zonesOnly) {
+    private boolean segmentCrosses(double x0, double y0, double z0, double x1, double y1, double z1,
+                                   int pad, double step, boolean zonesOnly, boolean checkY) {
         double dx = x1 - x0;
+        double dy = y1 - y0;
         double dz = z1 - z0;
         double length = Math.hypot(dx, dz);
         double sampleStep = Math.max(0.5D, step);
@@ -113,15 +166,17 @@ public final class AnomalyHazardIndex {
         for (int i = 0; i <= samples; i++) {
             double t = i / (double) samples;
             int bx = (int) Math.floor(x0 + dx * t);
+            int by = (int) Math.floor(y0 + dy * t);
             int bz = (int) Math.floor(z0 + dz * t);
-            if (blocked(bx, bz, pad, zonesOnly)) {
+            if (blocked(bx, by, bz, pad, zonesOnly, checkY)) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean matchesAny(List<ZoneRegion> regions, int x, int z, int margin) {
+    private boolean matchesAny(List<ZoneRegion> regions, int x, int y, int z,
+                               int margin, boolean checkY, int verticalPadding) {
         BlockPos.MutableBlockPos cursor = null;
         for (int i = 0, size = regions.size(); i < size; i++) {
             ZoneRegion region = regions.get(i);
@@ -137,6 +192,9 @@ public final class AnomalyHazardIndex {
                 continue;
             }
             if (region.shape() == ZoneRegion.Shape.BOX) {
+                if (checkY && (y < min.getY() - verticalPadding || y > max.getY() + verticalPadding)) {
+                    continue;
+                }
                 return true;
             }
             // POLYGON: exact interior test, then exact distance to polygon edges for margin > 0.

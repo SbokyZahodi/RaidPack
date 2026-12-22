@@ -24,6 +24,19 @@ public final class RaidIntelData {
         return stack.hasTag() && stack.getTag().getCompound(ROOT).getBoolean("Read");
     }
 
+    public static boolean isFound(ItemStack stack) {
+        return stack.hasTag() && stack.getTag().getCompound(ROOT).getBoolean("Found");
+    }
+
+    public static boolean isHotZone(ItemStack stack) {
+        return stack.is(ExampleMod.LOOT_PDA.get())
+                && stack.hasTag() && stack.getTag().getCompound(ROOT).getBoolean("HotZone");
+    }
+
+    public static String hotZoneSite(ItemStack stack) {
+        return stack.hasTag() ? stack.getTag().getCompound(ROOT).getString("HotZoneSite") : "";
+    }
+
     public static String cacheId(ItemStack stack) {
         return stack.hasTag() ? stack.getTag().getCompound(ROOT).getString("CacheId") : "";
     }
@@ -70,7 +83,26 @@ public final class RaidIntelData {
         stack.getOrCreateTag().put(ROOT, tag);
     }
 
+    public static void bindHotZone(ItemStack stack, String session, String siteTitle) {
+        if (hasIntel(stack) || session == null || session.isBlank()) {
+            return;
+        }
+        CompoundTag tag = stack.getOrCreateTag().getCompound(ROOT);
+        tag.putString("Session", session);
+        tag.putString("CacheId", "hotzone");
+        tag.putBoolean("HotZone", true);
+        if (siteTitle != null && !siteTitle.isBlank()) {
+            tag.putString("HotZoneSite", siteTitle);
+        }
+        stack.getOrCreateTag().put(ROOT, tag);
+    }
+
     public static void markRead(ItemStack stack) {
         stack.getOrCreateTag().getCompound(ROOT).putBoolean("Read", true);
+    }
+
+    public static void markFound(ItemStack stack) {
+        if (!hasIntel(stack)) return;
+        stack.getOrCreateTag().getCompound(ROOT).putBoolean("Found", true);
     }
 }

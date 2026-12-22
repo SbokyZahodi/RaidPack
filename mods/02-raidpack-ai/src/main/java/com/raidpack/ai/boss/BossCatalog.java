@@ -1,6 +1,7 @@
 package com.raidpack.ai.boss;
 
 import com.raidpack.ai.SquadRank;
+import com.raidpack.ai.tactics.NpcCombatStyle;
 import com.raidpack.simulation.api.Faction;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -83,8 +84,21 @@ public final class BossCatalog {
     }
 
     private static BossDefinition.Gear gear(JsonObject json) {
+        Map<String, String> attachments = new LinkedHashMap<>();
+        JsonElement attElement = json.get("attachments");
+        if (attElement != null && !attElement.isJsonNull()) {
+            if (!attElement.isJsonObject()) {
+                throw new IllegalArgumentException("Boss gear attachments must be an object");
+            }
+            for (var entry : attElement.getAsJsonObject().entrySet()) {
+                attachments.put(entry.getKey(), entry.getValue().getAsString());
+            }
+        }
+        String styleName = string(json, "combatStyle", "");
+        NpcCombatStyle style = styleName.isBlank() ? NpcCombatStyle.STANDARD
+                : NpcCombatStyle.valueOf(styleName.trim().toUpperCase(java.util.Locale.ROOT));
         return new BossDefinition.Gear(string(json, "armor"), string(json, "weapon"),
-                decimal(json, "health"));
+                decimal(json, "health"), attachments, style);
     }
 
     private static Faction faction(String value) {

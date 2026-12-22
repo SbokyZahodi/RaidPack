@@ -1,12 +1,15 @@
 package com.raidpack.extraction;
 
+import com.raidpack.network.SyncRaidHudPacket;
 import com.raidpack.pda.QuestLocation;
 import com.raidpack.world.RaidLocations;
 import com.raidpack.world.RaidModifier;
 import com.raidpack.world.RaidTier;
 import com.google.gson.*;
 import io.netty.buffer.Unpooled;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 
 import java.nio.file.*;
 import java.util.*;
@@ -23,6 +26,8 @@ public final class RaidLocationsTest {
         check(RaidLocations.saved("").equals(RaidLocations.AGROPROM), "old saves retain Agroprom");
         check(RaidLocations.saved("agroprom_demo").equals(RaidLocations.AGROPROM), "legacy raid type retained");
         check(RaidLocations.saved("svalka").equals(RaidLocations.SVALKA), "Svalka survives saving");
+        check(RaidLocations.SVALKA.entries().size() == 4 && RaidLocations.SVALKA.exits().size() == 6,
+                "Svalka offers four deployment approaches and six extractions");
         check(RaidLocations.saved("kishka").equals(RaidLocations.KISHKA), "Kishka survives saving");
         check(RaidLocations.saved("cordon").equals(RaidLocations.CORDON), "Cordon survives saving");
         check(RaidLocations.CORDON.entries().size() == 3 && RaidLocations.CORDON.exits().size() == 2,
@@ -65,6 +70,64 @@ public final class RaidLocationsTest {
                 "visible tier numbering matches the current T1-T2 order");
         check(RaidTier.byNumber(0) == null && RaidTier.byNumber(99) == null,
                 "invalid tier numbers never select a fallback");
+        check(!RaidExitGate.requiresAssignments("agroprom"), "T1 exits work without raid assignments");
+        check(RaidExitGate.requiresAssignments("svalka") && RaidExitGate.requiresAssignments("dark_valley"),
+                "T2 destinations gate their exits behind raid assignments");
+        check(RaidExitGate.isOpen("agroprom", 0, false),
+                "T1 exits are open without completed assignments");
+        check(!RaidExitGate.isOpen("svalka", 0, false)
+                        && !RaidExitGate.isOpen("svalka", 1, false),
+                "T2 exits stay closed with fewer than two completed assignments");
+        check(RaidExitGate.isOpen("svalka", 2, false),
+                "T2 exits open after two completed assignments");
+        check(RaidExitGate.isOpen("dark_valley", 2, false)
+                        && !RaidExitGate.isOpen("dark_valley", 1, false),
+                "Dark Valley follows the same T2 exit gate");
+        check(RaidExitGate.isOpen("svalka", 0, true),
+                "disabled tasks never trap the player in a T2 raid");
+        CompoundTag lockedRaid = new CompoundTag();
+        lockedRaid.putString("project_y_raid_id", RaidLocations.SVALKA.raidType());
+        lockedRaid.putString("project_y_raid_active_exits", "");
+        check(AgropromRaid.activeExits(lockedRaid).isEmpty(),
+                "locked T2 raid exposes no active exits");
+        String firstExit = RaidLocations.SVALKA.exits().get(0);
+        CompoundTag unlockedRaid = new CompoundTag();
+        unlockedRaid.putString("project_y_raid_id", RaidLocations.SVALKA.raidType());
+        unlockedRaid.putString("project_y_raid_active_exits", firstExit);
+        var unlockedExits = AgropromRaid.activeExits(unlockedRaid);
+        check(unlockedExits.size() == 1
+                        && unlockedExits.get(0).regionId().equals(RaidLocations.SVALKA.exitRegion(firstExit)),
+                "unlocked T2 raid exposes only its selected exits");
+        CompoundTag previewedRaid = new CompoundTag();
+        previewedRaid.putString("project_y_raid_id", RaidLocations.SVALKA.raidType());
+        previewedRaid.putString("project_y_raid_active_exits", firstExit);
+        previewedRaid.putBoolean("project_y_raid_exits_locked", true);
+        check(AgropromRaid.activeExits(previewedRaid).isEmpty(),
+                "locked T2 raid hides selected exits from extraction");
+        var previewedExits = AgropromRaid.selectedExits(previewedRaid);
+        check(previewedExits.size() == 1
+                        && previewedExits.get(0).regionId().equals(RaidLocations.SVALKA.exitRegion(firstExit)),
+                "locked T2 raid keeps its selected exits for the map preview");
+        previewedRaid.putBoolean("project_y_raid_exits_locked", false);
+        var openedExits = AgropromRaid.activeExits(previewedRaid);
+        check(openedExits.size() == 1
+                        && openedExits.get(0).regionId().equals(RaidLocations.SVALKA.exitRegion(firstExit)),
+                "unlocking reveals the same preselected exits");
+        CompoundTag legacyRaid = new CompoundTag();
+        legacyRaid.putString("project_y_raid_id", RaidLocations.SVALKA.raidType());
+        check(AgropromRaid.activeExits(legacyRaid).size() == 2,
+                "legacy raids without stored exit selection keep fallback exits");
+        FriendlyByteBuf hudBuffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            SyncRaidHudPacket.encode(new SyncRaidHudPacket(true, Component.literal("ok"), 120,
+                    "", 0, 0, 0, 0, 0, 0, List.of(),
+                    List.of(RaidLocations.SVALKA.exitRegion(firstExit)), false), hudBuffer);
+            SyncRaidHudPacket decoded = SyncRaidHudPacket.decode(hudBuffer);
+            check(decoded.activeExits().isEmpty()
+                            && decoded.lockedExits().equals(List.of(RaidLocations.SVALKA.exitRegion(firstExit)))
+                            && hudBuffer.readableBytes() == 0,
+                    "raid HUD snapshot carries locked exit previews separately");
+        } finally { hudBuffer.release(); }
         Map<String, JsonObject> objects = new HashMap<>();
         for (JsonElement element : JsonParser.parseString(Files.readString(Path.of(args[0]))).getAsJsonObject()
                 .getAsJsonArray("objects")) {
@@ -115,6 +178,24 @@ public final class RaidLocationsTest {
         for (RaidModifier modifier : RaidModifier.values()) {
             check(populationFor(profile, modifier) <= profile.get("maxActive").getAsInt(),
                     "whole finite population fits active budget for " + modifier.id());
+        }
+        checkLocalPopulation(RaidLocations.SVALKA, objects, args[1], args[2]);
+        check(HideoutDelivery.supportsDelivery(RaidLocations.AGROPROM)
+                        && HideoutDelivery.supportsDelivery(RaidLocations.SVALKA),
+                "hideout delivery supports both Agroprom and Svalka");
+        List<JsonObject> svalkaProtected = objects.values().stream()
+                .filter(obj -> "region".equals(obj.get("kind").getAsString()))
+                .filter(obj -> {
+                    String type = obj.get("type").getAsString();
+                    return type.equals("safe") || type.equals("extraction") || type.startsWith("anomaly");
+                }).toList();
+        for (int[] site : HideoutDelivery.sitesFor(RaidLocations.SVALKA)) {
+            JsonObject pos = new JsonObject();
+            pos.addProperty("x", site[0]);
+            pos.addProperty("z", site[1]);
+            check(inside(svalka, pos), "Svalka delivery site stays inside raid: " + site[0] + "," + site[1]);
+            check(svalkaProtected.stream().noneMatch(region -> insideRegion(region, pos)),
+                    "Svalka delivery site avoids protected or anomaly ground: " + site[0] + "," + site[1]);
         }
         JsonObject cordon = objects.get(RaidLocations.CORDON.boundaryId());
         checkLocalPopulation(RaidLocations.CORDON, objects, args[3], args[4]);
@@ -188,6 +269,16 @@ public final class RaidLocationsTest {
     private static boolean disjoint(JsonObject a, JsonObject b, String axis) {
         return a.getAsJsonObject("max").get(axis).getAsInt() < b.getAsJsonObject("min").get(axis).getAsInt()
                 || b.getAsJsonObject("max").get(axis).getAsInt() < a.getAsJsonObject("min").get(axis).getAsInt();
+    }
+
+    private static boolean insideRegion(JsonObject region, JsonObject point) {
+        if ("box".equals(region.get("shape").getAsString())) {
+            JsonObject lo = region.getAsJsonObject("min"), hi = region.getAsJsonObject("max");
+            double x = point.get("x").getAsDouble(), z = point.get("z").getAsDouble();
+            return x >= lo.get("x").getAsDouble() && x <= hi.get("x").getAsDouble()
+                    && z >= lo.get("z").getAsDouble() && z <= hi.get("z").getAsDouble();
+        }
+        return inside(region, point);
     }
 
     private static boolean inside(JsonObject boundary, JsonObject point) {

@@ -59,6 +59,10 @@ public final class BossLoot {
         for (int count = 0; count < definition.loot().medkits(); count++) {
             place(loot, new ItemStack(MedicalContent.ARMY_MEDKIT.get()));
         }
+        // Agroprom boss carries a guaranteed one-shot North Trail Map to Tier 2.
+        if ("agroprom".equals(definition.location())) {
+            place(loot, new ItemStack(com.raidpack.ExampleMod.TIER2_PASS.get()));
+        }
         int actual = tradeValue(definition);
         if (actual != definition.loot().value()) {
             LogUtils.getLogger().warn("Boss {}: loot value {} does not match declared {}",

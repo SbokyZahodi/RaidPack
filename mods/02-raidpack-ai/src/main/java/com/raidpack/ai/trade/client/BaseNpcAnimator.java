@@ -173,7 +173,7 @@ public final class BaseNpcAnimator {
                 + BaseNpcAttention.wrapDegrees(frame.bodyYaw() - vanillaBodyRot) * frame.stationaryWeight());
     }
 
-    private static BaseNpcPose.Input buildInput(Mob mob, BaseNpcState npc, ClientLevel level) {
+    public static BaseNpcPose.Input buildInput(Mob mob, BaseNpcState npc, ClientLevel level) {
         boolean fullPosture = npc.usesBaseNpcPosture();
         BaseNpcBehavior.AttentionMode mode = BaseNpcBehavior.AttentionMode.fromId(npc.getAttentionMode());
         BaseNpcBehavior.IdleRoutine routine = BaseNpcBehavior.IdleRoutine.fromId(npc.getIdleRoutine());

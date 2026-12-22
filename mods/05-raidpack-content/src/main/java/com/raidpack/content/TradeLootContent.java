@@ -183,7 +183,11 @@ public final class TradeLootContent {
             new Definition("secret_file", Rarity.RARE, 12_000, 1,
                     LootCategory.DOCUMENTS, LootCategory.VALUABLES),
             new Definition("object_y_folder", Rarity.RARE, 20_000, 1,
-                    LootCategory.DOCUMENTS, LootCategory.VALUABLES));
+                    LootCategory.DOCUMENTS, LootCategory.VALUABLES),
+            new Definition("substation_resonator", Rarity.RARE, 34_000, 1,
+                    LootCategory.TECH, LootCategory.VALUABLES),
+            new Definition("convoy_cipher", Rarity.RARE, 38_000, 1,
+                    LootCategory.DOCUMENTS, LootCategory.TECH));
 
     private static final Map<LootCategory, List<Definition>> BY_CATEGORY = buildCategories();
 
@@ -349,6 +353,11 @@ public final class TradeLootContent {
         return randomFrom(filterDefinitions(ARCHIVE_IDS), random);
     }
 
+    /** Exclusive Tier-2 Svalka trophies (never rolled in Agroprom ordinary tables). */
+    public static ItemStack randomSvalkaRareLoot(RandomSource random) {
+        return randomFrom(filterDefinitions(SVALKA_ONLY_IDS), random);
+    }
+
     /** Weighted roll limited to everyday junk and bulky salvage. */
     public static ItemStack randomCommonLoot(RandomSource random) {
         return randomFrom(filterDefinitions(COMMON_JUNK_IDS), random);
@@ -411,12 +420,16 @@ public final class TradeLootContent {
                 !MILITARY_FACTION_IDS.contains(definition.id())
                 && !BANDIT_FACTION_IDS.contains(definition.id())
                 && !STALKER_FACTION_IDS.contains(definition.id())
-                && !ARCHIVE_ONLY_IDS.contains(definition.id())).toList();
+                && !ARCHIVE_ONLY_IDS.contains(definition.id())
+                && !SVALKA_ONLY_IDS.contains(definition.id())).toList();
     }
 
     private static final java.util.Set<String> ARCHIVE_ONLY_IDS = java.util.Set.of(
             "tagged_keys", "facility_pass", "technical_blueprints", "audio_cassette",
             "building_plan", "secret_file", "object_y_folder");
+
+    private static final java.util.Set<String> SVALKA_ONLY_IDS = java.util.Set.of(
+            "substation_resonator", "convoy_cipher");
 
     private static ItemStack randomFrom(List<Definition> pool, RandomSource random) {
         if (pool.isEmpty()) {
@@ -456,6 +469,10 @@ public final class TradeLootContent {
 
     static java.util.Set<String> archiveIds() {
         return ARCHIVE_IDS;
+    }
+
+    static java.util.Set<String> svalkaOnlyIds() {
+        return SVALKA_ONLY_IDS;
     }
 
     static java.util.Set<String> commonJunkIds() {

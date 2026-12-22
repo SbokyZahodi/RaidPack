@@ -51,6 +51,45 @@ public final class DiscoveryStashLoot {
     public static final List<String> VAULT_DEVICE_IDS = List.of(
             "raidpack:detector_otklik", "raidpack:makeshift_nvg", "raidpack:detector_radar");
 
+    /** Distinct reward profiles for key-locked room safes across raid locations. */
+    public enum VaultProfile {
+        GRANIT,
+        B12_STORAGE,
+        NII_ARCHIVE,
+        NII_LAB,
+        SVALKA_DEPOT,
+        SVALKA_ATP,
+        SVALKA_SUBSTATION
+    }
+
+    private static final List<String> SVALKA_TROPHY_IDS = List.of(
+            "substation_resonator",
+            "convoy_cipher");
+
+    private static final List<String> EXCHANGE_RARE_IDS = List.of(
+            "sealed_research_container",
+            "flight_recorder_module",
+            "prototype_night_optics",
+            "object_y_folder",
+            "encrypted_flash_drive");
+
+    private static final List<String> ARCHIVE_RARE_IDS = List.of(
+            "object_y_folder",
+            "secret_file",
+            "encrypted_flash_drive",
+            "flight_recorder_module",
+            "dead_laptop",
+            "hard_drive");
+
+    private static final List<String> B12_TECH_IDS = List.of(
+            "precision_screwdriver_set",
+            "army_radio_tube",
+            "optical_lens_set",
+            "field_radio",
+            "dead_laptop",
+            "encrypted_flash_drive",
+            "armor_parts");
+
     private DiscoveryStashLoot() { }
 
     /** Stash reward of a discovery clue: tagged so an invalidated clue can take it out again. */
@@ -79,23 +118,184 @@ public final class DiscoveryStashLoot {
      */
     public static void addVaultSafeLoot(ItemStackHandler contents, RandomSource random,
                                         QuestLocation location) {
+        addVaultSafeLoot(contents, random, location, VaultProfile.GRANIT);
+    }
+
+    /**
+     * Profile-aware locked-room jackpot: every sealed vault yields meaningful
+     * progression items (North Trail Maps, exchange rarities, modification kits,
+     * collectible cassettes, high-grade artefacts or unique-capable gear) rather
+     * than plain vendor trash.
+     */
+    public static void addVaultSafeLoot(ItemStackHandler contents, RandomSource random,
+                                        QuestLocation location, VaultProfile profile) {
         if (contents == null || random == null) return;
+        VaultProfile effective = profile == null ? VaultProfile.GRANIT : profile;
         Rank gearRank = vaultGearRank(location);
+
+        // 1. Signature North Trail Map (T2) drop (guaranteed in Granit & NII Lab, high chance in Archive/B-12, return chance on Svalka).
+        double passChance = switch (effective) {
+            case GRANIT, NII_LAB -> 1.00D;
+            case NII_ARCHIVE -> 0.65D;
+            case B12_STORAGE, SVALKA_ATP -> 0.55D;
+            case SVALKA_DEPOT, SVALKA_SUBSTATION -> 0.40D;
+        };
+        if (random.nextDouble() < passChance) {
+            put(contents, new ItemStack(com.raidpack.ExampleMod.TIER2_PASS.get()), null);
+        }
+
+        // 2. Modification kits (fuel armor specializations and branch upgrades).
+        double smallKitChance = switch (effective) {
+            case SVALKA_DEPOT -> 0.65D;
+            case SVALKA_SUBSTATION -> 0.60D;
+            case SVALKA_ATP -> 0.55D;
+            case GRANIT -> 0.50D;
+            case NII_LAB -> 0.45D;
+            case B12_STORAGE -> 0.35D;
+            case NII_ARCHIVE -> 0.30D;
+        };
+        double bigKitChance = switch (effective) {
+            case SVALKA_SUBSTATION -> 0.45D;
+            case SVALKA_DEPOT -> 0.40D;
+            case SVALKA_ATP -> 0.35D;
+            case GRANIT, NII_LAB -> 0.25D;
+            case B12_STORAGE -> 0.15D;
+            case NII_ARCHIVE -> 0.10D;
+        };
+        if (random.nextDouble() < smallKitChance) {
+            put(contents, new ItemStack(com.raidpack.content.ModificationKitContent.SMALL_KIT.get()), null);
+        }
+        if (random.nextDouble() < bigKitChance) {
+            put(contents, new ItemStack(com.raidpack.content.ModificationKitContent.KIT.get()), null);
+        }
+
+        // 3. Collectible cassette for hideout radio (permanent progression find).
+        double cassetteChance = switch (effective) {
+            case SVALKA_ATP -> 0.50D;
+            case NII_ARCHIVE -> 0.45D;
+            case GRANIT, SVALKA_DEPOT -> 0.40D;
+            case B12_STORAGE, SVALKA_SUBSTATION -> 0.35D;
+            case NII_LAB -> 0.25D;
+        };
+        if (random.nextDouble() < cassetteChance) {
+            put(contents, com.raidpack.content.RadioCassetteContent.randomCassette(random), null);
+        }
+
+        // 4. Room-flavored high-impact items (exchange treasures, Svalka trophies, rare artefacts, cross-keys, sci meds).
+        switch (effective) {
+            case GRANIT -> {
+                placeDistinctTradeLoot(contents, random, EXCHANGE_RARE_IDS, 1 + (random.nextDouble() < 0.55D ? 1 : 0));
+            }
+            case NII_LAB -> {
+                placeDistinctTradeLoot(contents, random, EXCHANGE_RARE_IDS, 1 + (random.nextDouble() < 0.65D ? 1 : 0));
+                if (random.nextDouble() < 0.60D) {
+                    ItemStack artefact = com.raidpack.content.ArtefactContent.randomRareLoot(random);
+                    if (!artefact.isEmpty() && artefact.getItem() instanceof com.raidpack.content.artefact.ArtefactItem) {
+                        int grade = 2 + (random.nextDouble() < 0.35D ? (random.nextDouble() < 0.25D ? 2 : 1) : 0);
+                        com.raidpack.content.artefact.ArtefactItem.withBrightness(artefact, grade);
+                    }
+                    put(contents, artefact, null);
+                }
+                put(contents, new ItemStack(MedicalContent.SCI_MEDKIT.get()), null);
+                if (random.nextDouble() < 0.65D) {
+                    put(contents, new ItemStack(MedicalContent.MED_COCKTAIL.get()), null);
+                }
+            }
+            case NII_ARCHIVE -> {
+                placeDistinctTradeLoot(contents, random, ARCHIVE_RARE_IDS, 2 + (random.nextDouble() < 0.50D ? 1 : 0));
+                if (random.nextDouble() < 0.35D) {
+                    int k = random.nextInt(3);
+                    var keyItem = k == 0 ? com.raidpack.ExampleMod.GRANIT_VAULT_KEY.get()
+                            : k == 1 ? com.raidpack.ExampleMod.NII_LAB_KEY.get()
+                            : com.raidpack.ExampleMod.BUNKER_B12_KEY.get();
+                    put(contents, new ItemStack(keyItem), null);
+                }
+            }
+            case B12_STORAGE -> {
+                placeDistinctTradeLoot(contents, random, B12_TECH_IDS, 1 + (random.nextDouble() < 0.65D ? 1 : 0));
+                if (random.nextDouble() < 0.50D) {
+                    put(contents, new ItemStack(MedicalContent.ARMY_MEDKIT.get()), null);
+                }
+            }
+            case SVALKA_DEPOT -> {
+                placeDistinctTradeLoot(contents, random, SVALKA_TROPHY_IDS, 1 + (random.nextDouble() < 0.45D ? 1 : 0));
+                placeDistinctTradeLoot(contents, random, EXCHANGE_RARE_IDS, 1);
+                if (random.nextDouble() < 0.35D) {
+                    put(contents, rollDevice(random.nextBoolean()
+                            ? "raidpack:stalker_artefact_container" : "raidpack:detector_radar"), null);
+                }
+                if (random.nextDouble() < 0.40D) {
+                    var keyItem = random.nextBoolean()
+                            ? com.raidpack.ExampleMod.SVALKA_ATP_KEY.get()
+                            : com.raidpack.ExampleMod.SVALKA_SUBSTATION_KEY.get();
+                    put(contents, new ItemStack(keyItem), null);
+                }
+                put(contents, new ItemStack(MedicalContent.ARMY_MEDKIT.get()), null);
+            }
+            case SVALKA_ATP -> {
+                TradeLootContent.find("convoy_cipher")
+                        .ifPresent(def -> put(contents, TradeLootContent.stackFor(def), null));
+                placeDistinctTradeLoot(contents, random, ARCHIVE_RARE_IDS, 2);
+                if (random.nextDouble() < 0.45D) {
+                    int k = random.nextInt(3);
+                    var keyItem = k == 0 ? com.raidpack.ExampleMod.SVALKA_DEPOT_KEY.get()
+                            : k == 1 ? com.raidpack.ExampleMod.SVALKA_SUBSTATION_KEY.get()
+                            : com.raidpack.ExampleMod.NII_LAB_KEY.get();
+                    put(contents, new ItemStack(keyItem), null);
+                }
+            }
+            case SVALKA_SUBSTATION -> {
+                TradeLootContent.find("substation_resonator")
+                        .ifPresent(def -> put(contents, TradeLootContent.stackFor(def), null));
+                if (random.nextDouble() < 0.60D) {
+                    placeDistinctTradeLoot(contents, random, EXCHANGE_RARE_IDS, 1);
+                }
+                if (random.nextDouble() < 0.85D) {
+                    ItemStack artefact = com.raidpack.content.ArtefactContent.randomRareLoot(random);
+                    if (!artefact.isEmpty() && artefact.getItem() instanceof com.raidpack.content.artefact.ArtefactItem) {
+                        int grade = 3 + (random.nextDouble() < 0.35D ? 1 : 0);
+                        com.raidpack.content.artefact.ArtefactItem.withBrightness(artefact, grade);
+                    }
+                    put(contents, artefact, null);
+                }
+                if (random.nextDouble() < 0.35D) {
+                    put(contents, rollDevice(random.nextDouble() < 0.40D
+                            ? "raidpack:masterwork_artefact_container"
+                            : "raidpack:stalker_artefact_container"), null);
+                }
+                put(contents, new ItemStack(MedicalContent.SCI_MEDKIT.get()), null);
+                if (random.nextDouble() < 0.70D) {
+                    put(contents, new ItemStack(MedicalContent.MED_COCKTAIL.get()), null);
+                }
+            }
+        }
+
+        // 5. Gear, devices & rouble valuables scaled to room prestige.
+        boolean svalkaVault = effective == VaultProfile.SVALKA_DEPOT
+                || effective == VaultProfile.SVALKA_ATP
+                || effective == VaultProfile.SVALKA_SUBSTATION;
         boolean gearPlaced = false;
-        if (random.nextDouble() < VAULT_ARMOR_CHANCE) {
+        double armorChance = effective == VaultProfile.NII_ARCHIVE ? 0.15D
+                : svalkaVault ? 0.45D : VAULT_ARMOR_CHANCE;
+        double weaponChance = (effective == VaultProfile.B12_STORAGE || effective == VaultProfile.SVALKA_DEPOT) ? 0.55D
+                : effective == VaultProfile.NII_ARCHIVE ? 0.15D
+                : svalkaVault ? 0.45D : VAULT_WEAPON_CHANCE;
+        double uniqueChance = svalkaVault ? 0.30D : VAULT_UNIQUE_GUN_CHANCE;
+        if (random.nextDouble() < armorChance) {
             ItemStack armor = rollGear(random, gearRank, Category.ARMOR);
-            // Vault armour arrives worn, like every other stash find.
             ArmorDurability.applyStashWear(armor, random);
             if (!armor.isEmpty()) gearPlaced = true;
             put(contents, armor, null);
         }
-        if (random.nextDouble() < VAULT_WEAPON_CHANCE) {
-            ItemStack gun = rollGear(random, gearRank, Category.WEAPONS, VAULT_UNIQUE_GUN_CHANCE);
+        if (random.nextDouble() < weaponChance) {
+            ItemStack gun = rollGear(random, gearRank, Category.WEAPONS, uniqueChance);
             StashWeaponAttachments.addRandomAttachments(gun, random);
             if (!gun.isEmpty()) gearPlaced = true;
             put(contents, gun, null);
+            if ((effective == VaultProfile.B12_STORAGE || effective == VaultProfile.SVALKA_DEPOT) && !gun.isEmpty()) {
+                put(contents, rollAmmo(random, gearRank, gun), null);
+            }
         }
-        // Each device rolls on its own: several may drop at once, or none.
         for (String deviceId : VAULT_DEVICE_IDS) {
             if (random.nextDouble() < VAULT_DEVICE_CHANCE) {
                 ItemStack device = rollDevice(deviceId);
@@ -103,19 +303,31 @@ public final class DiscoveryStashLoot {
                 put(contents, device, null);
             }
         }
-        // A total miss still leaves the safe with one piece of gear; missing
-        // content fails silently instead of promising an item that cannot exist.
-        if (!gearPlaced) addGuaranteedVaultGear(contents, random, gearRank);
-        int target = VAULT_VALUABLES_MIN + random.nextInt(VAULT_VALUABLES_SPAN);
+        if (!gearPlaced && (effective == VaultProfile.GRANIT || effective == VaultProfile.B12_STORAGE || svalkaVault)) {
+            addGuaranteedVaultGear(contents, random, gearRank);
+        }
+        int minVal = svalkaVault ? 90_000 : (effective == VaultProfile.GRANIT ? VAULT_VALUABLES_MIN : 45_000);
+        int spanVal = svalkaVault ? 75_001 : (effective == VaultProfile.GRANIT ? VAULT_VALUABLES_SPAN : 50_001);
+        int target = minVal + random.nextInt(spanVal);
         int total = 0;
         for (int stack = 0; stack < VAULT_VALUABLES_MAX_STACKS && total < target; stack++) {
             if (!hasFreeSlot(contents)) return;
             ItemStack valuable = TradeLootContent.randomValuableLoot(random);
             int price = valuable.isEmpty() ? 0 : TradeLootContent.price(valuable.getItem());
-            // Missing content or an unregistered item must not burn the whole budget silently.
             if (price <= 0) continue;
             put(contents, valuable, null);
             total += price;
+        }
+    }
+
+    private static void placeDistinctTradeLoot(ItemStackHandler contents, RandomSource random,
+                                               List<String> pool, int count) {
+        if (pool == null || pool.isEmpty() || count <= 0) return;
+        List<String> available = new ArrayList<>(pool);
+        for (int i = 0; i < count && !available.isEmpty() && hasFreeSlot(contents); i++) {
+            int idx = random.nextInt(available.size());
+            String id = available.remove(idx);
+            TradeLootContent.find(id).ifPresent(def -> put(contents, TradeLootContent.stackFor(def), null));
         }
     }
 

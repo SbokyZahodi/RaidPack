@@ -20,6 +20,7 @@ public final class ContractGenerationTest {
         duplicateTargets();
         savedTerms();
         svalkaTerms();
+        boardTierCaps();
         artefactTerms();
         gearRewards();
         System.out.println("Random contracts: " + checks + " checks passed (no game started).");
@@ -41,6 +42,8 @@ public final class ContractGenerationTest {
             rolledTypes.add(type);
             require(terms.rating() == ContractRules.rating(type, objective)
                     && terms.money() > ContractRules.money(type, objective), "T2 adds rubles, not rating");
+            require(terms.rewardLocation() == QuestLocation.SVALKA,
+                    "Tier-2 contracts must always use Svalka veteran gear rewards");
             require(type != Type.CONTRACT_ITEMS && type != Type.CONTRACT_CATEGORY,
                     "Svalka work never reuses the tier-1 fetch families");
             if (type == Type.CONTRACT_NPC) {
@@ -66,10 +69,22 @@ public final class ContractGenerationTest {
                 require(objective.required() == 1, "the vault case is one hand-in");
             }
             var offer = new ProjectYOfferBoard.Offer("svalka", seed % 4, type, QuestLocation.SVALKA,
-                    terms.money(), terms.rating(), List.of(), ProjectYPdaCatalog.Urgency.REGULAR, 0, objective);
+                    terms.money(), terms.rating(), List.of(new QuestRewardTable.RewardItem("pistol_glock", 1)),
+                    ProjectYPdaCatalog.Urgency.REGULAR, 0, objective);
+            CompoundTag offerTag = new CompoundTag();
+            offer.write(offerTag);
+            var readOffer = ProjectYOfferBoard.Offer.read(offerTag);
+            require(readOffer != null && readOffer.items().size() == 1
+                    && ProjectYTradeCatalog.byId(readOffer.items().get(0).catalogId()).minRank()
+                    == RatingProgression.Rank.VETERAN,
+                    "Reading a T2 board offer must never downgrade gear to novice/experienced");
             CompoundTag active = ProjectYQuestDirector.acceptedContractState(offer);
             require(ProjectYQuestDirector.metaFromState(active, offer.id()).contractTier() == 2,
                     "Accepted T2 contracts retain their source requirement after a reload");
+            require(ProjectYQuestDirector.metaFromState(active, offer.id()).items().stream()
+                    .allMatch(item -> ProjectYTradeCatalog.byId(item.catalogId()).minRank()
+                            == RatingProgression.Rank.VETERAN),
+                    "Accepted T2 contracts must keep veteran gear even at low difficulty");
             active.remove("project_y_contract_tier");
             require(ProjectYQuestDirector.metaFromState(active, offer.id()).contractTier() == 1,
                     "Old reward tiers cannot turn existing orders into new Svalka contracts");
@@ -87,6 +102,71 @@ public final class ContractGenerationTest {
         require(rolledTypes.containsAll(Set.of(Type.CONTRACT_NPC, Type.CONTRACT_MUTANT_PARTS,
                         Type.CONTRACT_MUTANT_KILL, Type.CONTRACT_ELITE_HUNT, Type.CONTRACT_HOTZONE_CASE)),
                 "every Svalka family really rolls");
+    }
+
+    private static void boardTierCaps() {
+        boolean sawT1Bandit = false;
+        boolean sawT2Bandit = false;
+        for (int seed = 0; seed < 200; seed++) {
+            var board = ProjectYOfferBoard.rollBoard(new Random(seed * 97L + 13), Set.of(), 0, 0, offer -> true);
+            long t1 = board.stream().filter(offer -> offer.tier() == 1).count();
+            long t2 = board.stream().filter(offer -> offer.tier() == 2).count();
+            require(t1 == OfferEconomy.MAX_OPEN_CONTRACTS && t2 == OfferEconomy.MAX_OPEN_TIER2_CONTRACTS
+                            && board.size() == 15,
+                    "fresh board rolls 10 T1 and 5 T2 contracts independently");
+            Set<String> ids = new HashSet<>();
+            Set<String> targetKeys = new HashSet<>();
+            for (var offer : board) {
+                require(ids.add(offer.id()), "every board offer id is unique");
+                String key = ContractRules.key(offer.type(), offer.objective());
+                require(targetKeys.add(key), "no duplicate contract target across T1 and T2");
+                require(offer.location() == (offer.tier() == 2 ? QuestLocation.SVALKA : QuestLocation.AGROPROM),
+                        "board location matches contract tier");
+                if ("CONTRACT_NPC:bandit".equals(key)) {
+                    if (offer.tier() == 1) sawT1Bandit = true;
+                    if (offer.tier() == 2) sawT2Bandit = true;
+                }
+            }
+        }
+        require(sawT1Bandit && sawT2Bandit, "both T1 and T2 still roll bandit hunts across boards");
+
+        var fullT1 = ProjectYOfferBoard.rollBoard(new Random(11), Set.of(), 10, 0, offer -> true);
+        require(fullT1.stream().filter(offer -> offer.tier() == 1).count() == 0
+                        && fullT1.stream().filter(offer -> offer.tier() == 2).count() == 5,
+                "ten active T1 contracts never consume T2 slots");
+
+        var fullT2 = ProjectYOfferBoard.rollBoard(new Random(22), Set.of(), 0, 5, offer -> true);
+        require(fullT2.stream().filter(offer -> offer.tier() == 1).count() == 10
+                        && fullT2.stream().filter(offer -> offer.tier() == 2).count() == 0,
+                "five active T2 contracts never consume T1 slots");
+
+        var mixed = ProjectYOfferBoard.rollBoard(new Random(33), Set.of(), 4, 2, offer -> true);
+        require(mixed.stream().filter(offer -> offer.tier() == 1).count() == 6
+                        && mixed.stream().filter(offer -> offer.tier() == 2).count() == 3,
+                "each tier fills only its own remaining capacity");
+
+        var overflow = ProjectYOfferBoard.rollBoard(new Random(44), Set.of(), 12, 7, offer -> true);
+        require(overflow.isEmpty(), "legacy saves above per-tier limits roll no extra contracts");
+
+        // Scientists and Trade Association share a 3-target T2 pool; when all three
+        // are already active, remaining T2 slots must spill over to Stalker/MercNET
+        // rather than shrinking T2 below 5 or bleeding into T1.
+        Set<String> smallPoolExhausted = Set.of(
+                ContractRules.key(Type.CONTRACT_MUTANT_PARTS, new Objective("raidpack:mutant_part_snork", 3)),
+                ContractRules.key(Type.CONTRACT_MUTANT_PARTS, new Objective("raidpack:mutant_part_krovosos", 1)),
+                ContractRules.key(Type.CONTRACT_HOTZONE_CASE, new Objective("raidpack:metal_case", 1)));
+        for (int seed = 0; seed < 50; seed++) {
+            var board = ProjectYOfferBoard.rollBoard(new Random(seed * 41L + 5),
+                    smallPoolExhausted, 10, 3, offer -> true);
+            long t1 = board.stream().filter(offer -> offer.tier() == 1).count();
+            long t2 = board.stream().filter(offer -> offer.tier() == 2).count();
+            require(t1 == 0 && t2 == 2,
+                    "exhausted small T2 channel pools spill over within T2 without crossing into T1");
+            for (var offer : board) {
+                require(!smallPoolExhausted.contains(ContractRules.key(offer.type(), offer.objective())),
+                        "spillover never duplicates an already active T2 target");
+            }
+        }
     }
 
     private static void artefactTerms() {

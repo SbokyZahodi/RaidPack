@@ -42,7 +42,11 @@ public final class PdaStowLifecycleTest {
         public boolean isPassenger() { return false; }
         public boolean isInWater() { return false; }
         public boolean isCrouching() { return false; }
+        public boolean onClimbable() { return false; }
         public Abilities getAbilities() { return abilities; }
+    }
+    public static final class LadderClimb {
+        public static boolean isLocalClimbing() { return false; }
     }
     public static final class Camera { public boolean isFirstPerson() { return true; } }
     public static final class Options { public Camera getCameraType() { return new Camera(); } }
@@ -69,7 +73,7 @@ public final class PdaStowLifecycleTest {
         String owner = "com/raidpack/client/PdaDeviceScene";
         ClassNode node = read(classes, owner);
         node.methods.removeIf(m -> !Set.of("<clinit>", "resetOwner", "screenOpened", "ownsHands", "useDevice",
-                "beginStow", "retains", "releaseStowing", "renderStowing", "screenDetached", "tick").contains(m.name));
+                "isClimbingLadder", "beginStow", "retains", "releaseStowing", "renderStowing", "screenDetached", "tick").contains(m.name));
         node.methods.stream().filter(m -> !m.name.equals("<clinit>"))
                 .forEach(m -> m.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC);
         node.fields.forEach(f -> f.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC);
@@ -78,6 +82,7 @@ public final class PdaStowLifecycleTest {
         Map<String, String> mapping = new HashMap<>();
         mapping.put(owner, "com/projecty/coremod/test/PdaStowSceneProbe");
         bind(mapping, "com/raidpack/client/ProjectYPdaScreen", PdaScreen.class);
+        bind(mapping, "com/raidpack/movement/ladder/LadderClimbClient", LadderClimb.class);
         bind(mapping, "net/minecraft/client/Minecraft", Game.class);
         bind(mapping, "net/minecraft/client/player/LocalPlayer", Player.class);
         bind(mapping, "net/minecraft/world/entity/Entity", Entity.class);

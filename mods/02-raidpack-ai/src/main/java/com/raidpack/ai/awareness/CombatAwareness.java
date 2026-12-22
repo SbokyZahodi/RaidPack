@@ -3,8 +3,10 @@ package com.raidpack.ai.awareness;
 import com.raidpack.ExampleMod;
 import com.raidpack.ai.FactionTraits;
 import com.raidpack.ai.RaidSquadDirector;
+import com.raidpack.ai.behavior.NpcBehaviorRules;
 import com.raidpack.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.raidpack.ai.compat.tacznpcs.NpcCombatGoals;
+import com.raidpack.ai.events.FieldContactWaitGoal;
 import com.raidpack.simulation.api.Faction;
 import com.raidpack.simulation.api.FactionMembership;
 import com.raidpack.ai.mutant.MutantEntity;
@@ -18,7 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -53,11 +55,44 @@ public final class CombatAwareness {
     public static final double DEATH_RADIUS = 80.0;
     public static final double VERTICAL_RADIUS = SquadAlertRules.NOISE_VERTICAL_RADIUS;
     private static final double ARRIVED_SQR = 8 * 8;
+    private static final double INVEST_SPEED = 1.12;
+    private static final double PROGRESS_STEP_SQR = 0.4 * 0.4;
+    private static final double CLOSER_MARGIN = 1.5;
     private static final int MAX_PENDING = 256;
     private static final Random RANDOM = new Random();
 
     private record Alert(UUID npcId, UUID threatId, Vec3 noise, long dueTick) {}
-    private record Investigation(Vec3 noise, long untilTick, long nextHopTick, int searchLeft) {}
+
+    private static final class Investigation {
+        Vec3 noise;
+        Vec3 destination;
+        long untilTick;
+        long nextPlanTick;
+        long searchPauseUntil;
+        int searchLeft;
+        boolean searching;
+        boolean searchMoving;
+        Vec3 progressPos;
+        long progressTick;
+        double bestDistToNoise;
+        long bestDistTick;
+        int failedPlans;
+        int detourSign;
+
+        Investigation(Mob mob, Vec3 noise, long untilTick, long now, int searchLeft) {
+            long seed = mob.getUUID().getLeastSignificantBits();
+            this.noise = noise;
+            this.destination = spreadTarget(noise, seed);
+            this.untilTick = untilTick;
+            this.nextPlanTick = now;
+            this.searchLeft = searchLeft;
+            this.progressPos = mob.position();
+            this.progressTick = now;
+            this.bestDistToNoise = Math.sqrt(mob.distanceToSqr(noise));
+            this.bestDistTick = now;
+            this.detourSign = (seed & 1L) == 0L ? 1 : -1;
+        }
+    }
 
     private static ServerLevel level;
     private static Predicate<BlockPos> restricted;
@@ -102,12 +137,13 @@ public final class CombatAwareness {
     /** Loud neutral events attract idle listeners without falsely identifying the player as a threat. */
     public static void investigateNoise(ServerLevel current, Vec3 noise, double radius) {
         if (current != level || blowoutHold) return;
+        long now = current.getGameTime();
         for (AutoGunOperator npc : current.getEntitiesOfClass(AutoGunOperator.class, box(noise, radius), CombatAwareness::isRaidNpc)) {
             if (npc.getTarget() != null || npc.distanceToSqr(noise) > radius * radius) continue;
             if (!FactionTraits.hearsDistantNoise(FactionMembership.of(npc))) continue;
             pending.remove(npc.getUUID());
-            investigating.put(npc.getUUID(), new Investigation(noise, current.getGameTime() + 1200,
-                    current.getGameTime(), AwarenessTiming.SEARCH_HOPS));
+            long duration = AwarenessTiming.investigationTicks(Math.sqrt(npc.distanceToSqr(noise)));
+            investigating.put(npc.getUUID(), new Investigation(npc, noise, now + duration, now, AwarenessTiming.SEARCH_HOPS));
         }
     }
 
@@ -117,6 +153,12 @@ public final class CombatAwareness {
         }
         Long until = alertUntil.get(mob.getUUID());
         return until != null && level.getGameTime() < until;
+    }
+
+    /** Raises elevated alertness (e.g., right after leaving combat) without shrinking an existing window. */
+    public static void markAlert(Mob mob, long durationTicks) {
+        if (mob == null || level == null || durationTicks <= 0L) return;
+        alertUntil.merge(mob.getUUID(), level.getGameTime() + durationTicks, Math::max);
     }
 
     public static boolean isRestricted(BlockPos position) {
@@ -181,16 +223,16 @@ public final class CombatAwareness {
             hear(current.getEntitiesOfClass(AutoGunOperator.class, listeners, CombatAwareness::isRaidNpc),
                     threat, threatId, noise, radius, context, current.getGameTime());
         }
-        // Mutants own their memory and navigation, including egg/quest creatures.
-        // Never enqueue them in the NPC flinch/search controller as a second mover.
-        boolean threatInZone = com.raidpack.anomalies.AnomalyManager.insideAnomalyZone(
-                current, threat.getBlockX(), threat.getBlockZ(), 0);
-        if (com.raidpack.ai.mutant.MutantCombatRules.allowSightTarget(threatInZone)) {
-            for (MutantEntity mutant : current.getEntitiesOfClass(MutantEntity.class, box(noise, radius),
+        // Mutants own their memory, noise investigation and navigation, including egg/quest/underground
+        // creatures. Bound the hearing radius and throttle per mutant to prevent burst raycast storms.
+        double hearingScale = com.raidpack.world.ActiveRaidState.current().gunshotHearingScale();
+        double mutantRadius = Math.min(radius, com.raidpack.ai.mutant.MutantCombatRules.NOISE_HEAR_RADIUS * hearingScale);
+        if (mutantRadius > 0.0D) {
+            double mutantRadiusSqr = mutantRadius * mutantRadius;
+            for (MutantEntity mutant : current.getEntitiesOfClass(MutantEntity.class, box(noise, mutantRadius),
                     mob -> mob.isAlive() && !mob.isNoAi())) {
-                if (mutant == threat || mutant.distanceToSqr(noise) > radius * radius) continue;
-                if (!com.raidpack.ai.compat.tacznpcs.NpcFactions.attacks(mutant, threat)) continue;
-                mutant.noticeThreat(threat, ThreatSelectionRules.Signal.GUNSHOT);
+                if (mutant == threat || mutant.distanceToSqr(noise) > mutantRadiusSqr) continue;
+                mutant.hearNoise(threat, noise);
             }
         }
         while (pending.size() > MAX_PENDING) {
@@ -225,9 +267,20 @@ public final class CombatAwareness {
             if (running != null) {
                 // Automatic fire must keep the search alive without cancelling
                 // its current path on every round.
-                investigating.put(npc.getUUID(), new Investigation(noise,
-                        Math.max(running.untilTick(), now + AwarenessTiming.investigationTicks(
-                                Math.sqrt(npc.distanceToSqr(noise)))), now, running.searchLeft()));
+                double movedSqr = running.noise.distanceToSqr(noise);
+                running.untilTick = Math.max(running.untilTick, now + AwarenessTiming.investigationTicks(
+                        Math.sqrt(npc.distanceToSqr(noise))));
+                running.noise = noise;
+                if (movedSqr > 36.0) {
+                    running.destination = spreadTarget(noise, npc.getUUID().getLeastSignificantBits());
+                    running.searching = false;
+                    running.searchMoving = false;
+                    running.searchPauseUntil = 0L;
+                    running.failedPlans = 0;
+                    running.bestDistToNoise = Math.sqrt(npc.distanceToSqr(noise));
+                    running.bestDistTick = now;
+                    running.nextPlanTick = now;
+                }
                 continue;
             }
             Alert existing = pending.get(npc.getUUID());
@@ -348,8 +401,10 @@ public final class CombatAwareness {
     private static void apply(ServerLevel current, Alert alert) {
         if (!(current.getEntity(alert.npcId()) instanceof Mob npc) || !npc.isAlive()) return;
         LivingEntity threat = threatOf(current, alert.threatId());
-        if (threat == null || npc.getTarget() != null) return;
-        if (npc.getLastHurtByMob() != null && npc.tickCount - npc.getLastHurtByMobTimestamp() < 200) return;
+        if (threat == null || npc.getTarget() != null || FieldContactWaitGoal.busy(npc)) return;
+        LivingEntity hurter = npc.getLastHurtByMob();
+        if (hurter != null && hurter.isAlive()
+                && npc.tickCount - npc.getLastHurtByMobTimestamp() < NpcBehaviorRules.HURT_CAUTION_TICKS) return;
         if (!com.raidpack.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) return;
         double followRange = npc.getAttributeValue(Attributes.FOLLOW_RANGE);
         if (npc.distanceTo(threat) <= followRange && npc.getSensing().hasLineOfSight(threat)) {
@@ -357,10 +412,10 @@ public final class CombatAwareness {
                 NpcCombatGoals.noticeThreat(operator, threat, ThreatSelectionRules.Signal.GUNSHOT);
             return;
         }
-        investigating.put(npc.getUUID(), new Investigation(alert.noise(),
-                current.getGameTime() + AwarenessTiming.investigationTicks(
-                        Math.sqrt(npc.distanceToSqr(alert.noise()))), current.getGameTime(),
-                AwarenessTiming.SEARCH_HOPS));
+        long now = current.getGameTime();
+        investigating.put(npc.getUUID(), new Investigation(npc, alert.noise(),
+                now + AwarenessTiming.investigationTicks(Math.sqrt(npc.distanceToSqr(alert.noise()))),
+                now, AwarenessTiming.SEARCH_HOPS));
     }
 
     private static void tickInvestigations() {
@@ -374,34 +429,131 @@ public final class CombatAwareness {
                 continue;
             }
             Investigation state = entry.getValue();
-            if (now >= state.untilTick() || mob.getTarget() != null
-                    || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) {
+            LivingEntity hurter = mob.getLastHurtByMob();
+            boolean recentLivingHurt = hurter != null && hurter.isAlive()
+                    && mob.tickCount - mob.getLastHurtByMobTimestamp() < NpcBehaviorRules.HURT_CAUTION_TICKS;
+            if (blowoutHold || now >= state.untilTick || mob.getTarget() != null
+                    || FieldContactWaitGoal.busy(mob) || recentLivingHurt) {
                 if (mob.getTarget() == null) {
                     alertUntil.put(mob.getUUID(), now + AwarenessTiming.ALERT_TICKS);
                 }
                 iterator.remove();
                 continue;
             }
-            if (now < state.nextHopTick()) continue;
-            if (mob.distanceToSqr(state.noise()) < ARRIVED_SQR) {
-                if (state.searchLeft() <= 0) {
-                    mob.getNavigation().stop();
-                    mob.getLookControl().setLookAt(state.noise().x, state.noise().y + 1.5, state.noise().z);
-                    alertUntil.put(mob.getUUID(), now + AwarenessTiming.ALERT_TICKS);
-                    iterator.remove();
-                    continue;
-                }
-                double[] around = AwarenessTiming.searchHop(state.noise().x, state.noise().z,
-                        AwarenessTiming.SEARCH_HOPS - state.searchLeft(), AwarenessTiming.SEARCH_RADIUS);
-                hopToward(mob, new Vec3(around[0], state.noise().y, around[1]), 0);
-                entry.setValue(new Investigation(state.noise(),
-                        Math.max(state.untilTick(), now + 80), now + 25, state.searchLeft() - 1));
+
+            // Refresh gaze every tick: follow the active route while walking, scan the noise on approach/search.
+            double distToNoiseSqr = mob.distanceToSqr(state.noise);
+            if (state.searching || distToNoiseSqr <= 10.0 * 10.0) {
+                mob.getLookControl().setLookAt(state.noise.x, state.noise.y + 1.5, state.noise.z, 22, 20);
+            } else {
+                TaczSimulationAdapter.lookAlongPath(mob, state.noise.x, state.noise.y + 1.5, state.noise.z, 20, 20);
+            }
+
+            if (state.progressPos == null || mob.position().distanceToSqr(state.progressPos) >= PROGRESS_STEP_SQR) {
+                state.progressPos = mob.position();
+                state.progressTick = now;
+            }
+            double distToNoise = Math.sqrt(distToNoiseSqr);
+            if (distToNoise + CLOSER_MARGIN <= state.bestDistToNoise) {
+                state.bestDistToNoise = distToNoise;
+                state.bestDistTick = now;
+            }
+            boolean stalled = now - state.progressTick >= 28L;
+
+            if (!state.searching && distToNoiseSqr < ARRIVED_SQR) {
+                state.searching = true;
+                state.searchMoving = false;
+                state.searchPauseUntil = now + 14L;
+                state.nextPlanTick = now + 14L;
+                state.failedPlans = 0;
+                mob.getNavigation().stop();
                 continue;
             }
-            double side = RANDOM.nextDouble() * 6.0 - 3.0;
-            hopToward(mob, state.noise(), side);
-            entry.setValue(new Investigation(state.noise(), state.untilTick(), now + 20, state.searchLeft()));
+
+            if (state.searching) {
+                if (state.searchMoving) {
+                    Path path = mob.getNavigation().getPath();
+                    boolean walking = !mob.getNavigation().isDone() && path != null;
+                    boolean reachedSpot = state.destination != null
+                            && mob.position().distanceToSqr(state.destination) < 2.25;
+                    if (walking && !reachedSpot && !stalled && now < state.nextPlanTick) continue;
+                    mob.getNavigation().stop();
+                    state.searchMoving = false;
+                    state.searchPauseUntil = now + 18L;
+                    state.nextPlanTick = now + 18L;
+                    continue;
+                }
+                if (now < state.searchPauseUntil) continue;
+                if (state.searchLeft <= 0) {
+                    finishInvestigation(mob, state.noise, now, iterator);
+                    continue;
+                }
+                boolean planned = false;
+                while (state.searchLeft > 0 && !planned) {
+                    double[] around = AwarenessTiming.searchHop(state.noise.x, state.noise.z,
+                            AwarenessTiming.SEARCH_HOPS - state.searchLeft, AwarenessTiming.SEARCH_RADIUS);
+                    state.searchLeft--;
+                    Vec3 spot = new Vec3(around[0], state.noise.y, around[1]);
+                    if (planInvestigationPath(mob, spot, state, false)) {
+                        state.destination = spot;
+                        state.searchMoving = true;
+                        state.untilTick = Math.max(state.untilTick, now + 90L);
+                        state.nextPlanTick = now + 80L;
+                        state.progressPos = mob.position();
+                        state.progressTick = now;
+                        planned = true;
+                    }
+                }
+                if (!planned) {
+                    finishInvestigation(mob, state.noise, now, iterator);
+                }
+                continue;
+            }
+
+            // Approach phase: keep valid paths uninterrupted and chain the next leg before reaching endNode.
+            Path path = mob.getNavigation().getPath();
+            boolean hasPath = !mob.getNavigation().isDone() && path != null && path.getEndNode() != null;
+            boolean farFromDest = mob.position().distanceToSqr(state.destination) > 36.0;
+            int chainNodes = path != null && path.getNodeCount() >= 8 ? 5 : 2;
+            boolean needChain = !hasPath
+                    || (farFromDest && path.getNodeCount() - path.getNextNodeIndex() <= chainNodes);
+
+            if (!needChain && !stalled) continue;
+            if (now < state.nextPlanTick && !stalled) continue;
+
+            if (stalled) {
+                state.detourSign = -state.detourSign;
+            }
+            boolean planned = planInvestigationPath(mob, state.destination, state, stalled);
+            if (planned) {
+                state.failedPlans = 0;
+                state.nextPlanTick = now + 10L;
+                if (stalled) {
+                    state.progressPos = mob.position();
+                    state.progressTick = now;
+                }
+            } else {
+                state.failedPlans++;
+                state.nextPlanTick = now + 15L;
+            }
+
+            if (AwarenessTiming.shouldAbandonInvestigation(now - state.bestDistTick, state.failedPlans)) {
+                finishInvestigation(mob, state.noise, now, iterator);
+            }
         }
+    }
+
+    private static void finishInvestigation(Mob mob, Vec3 noise, long now,
+                                            Iterator<Map.Entry<UUID, Investigation>> iterator) {
+        mob.getNavigation().stop();
+        mob.getLookControl().setLookAt(noise.x, noise.y + 1.5, noise.z, 22, 20);
+        alertUntil.put(mob.getUUID(), now + AwarenessTiming.ALERT_TICKS);
+        iterator.remove();
+    }
+
+    private static Vec3 spreadTarget(Vec3 noise, long seed) {
+        double[] xz = AwarenessTiming.personalTarget(noise.x, noise.z, seed, AwarenessTiming.PERSONAL_SPREAD);
+        return new Vec3(xz[0], noise.y, xz[1]);
     }
 
     private static void tickFlinch() {
@@ -409,17 +561,56 @@ public final class CombatAwareness {
         alertUntil.entrySet().removeIf(entry -> now >= entry.getValue());
     }
 
-    private static void hopToward(Mob mob, Vec3 dest, double side) {
-        double[] xz = AwarenessTiming.hop(mob.getX(), mob.getZ(), dest.x, dest.z,
-                AwarenessTiming.MOVE_HOP, side);
-        BlockPos column = BlockPos.containing(xz[0], mob.getY(), xz[1]);
-        if (restricted != null && restricted.test(column)) {
-            mob.getNavigation().stop();
-            return;
+    private static boolean planInvestigationPath(Mob mob, Vec3 target, Investigation state, boolean stalled) {
+        Vec3 delta = target.subtract(mob.position());
+        double dist = delta.length();
+        if (dist < 1.0) return false;
+        Vec3 dir = delta.scale(1.0 / dist);
+        Vec3 tangent = new Vec3(-delta.z, 0, delta.x).normalize();
+        boolean startedInZone = com.raidpack.anomalies.AnomalyManager.insideAnomalyZone(level, mob.blockPosition(), 0);
+        int s = state.detourSign;
+        double[] sides = stalled
+                ? new double[]{5.0 * s, -5.0 * s, 9.0 * s, -9.0 * s, 0.0}
+                : new double[]{0.0, 4.0 * s, -4.0 * s};
+        double primaryStep = Math.min(AwarenessTiming.INVESTIGATION_LEG, dist);
+        if (tryInvestigationLeg(mob, dir, tangent, primaryStep, sides, startedInZone)) return true;
+        if (dist > 10.0) {
+            return tryInvestigationLeg(mob, dir, tangent, 9.0, new double[]{0.0, 4.0 * s, -4.0 * s}, startedInZone);
         }
-        if (!level.hasChunk(column.getX() >> 4, column.getZ() >> 4)) return;
-        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
-        mob.getNavigation().moveTo(xz[0], ground, xz[1], 1.15);
-        mob.getLookControl().setLookAt(dest.x, dest.y + 1.5, dest.z);
+        return false;
+    }
+
+    private static boolean tryInvestigationLeg(Mob mob, Vec3 dir, Vec3 tangent, double stepDist,
+                                               double[] sides, boolean startedInZone) {
+        Vec3 waypoint = mob.position().add(dir.scale(stepDist));
+        for (double side : sides) {
+            Vec3 candidate = waypoint.add(tangent.scale(side));
+            BlockPos column = BlockPos.containing(candidate);
+            if (!level.hasChunk(column.getX() >> 4, column.getZ() >> 4)) continue;
+            if (!level.getWorldBorder().isWithinBounds(column)) continue;
+            if (restricted != null && restricted.test(column)) continue;
+            if (!startedInZone && com.raidpack.anomalies.AnomalyManager.insideAnomalyZone(level, column, 0)) continue;
+            var ground = TaczSimulationAdapter.findWalkableGround(level, mob, candidate.x, candidate.y, candidate.z);
+            if (ground == null) continue;
+            BlockPos feet = BlockPos.containing(ground.x(), ground.y(), ground.z());
+            if (!level.getWorldBorder().isWithinBounds(feet)) continue;
+            if (restricted != null && restricted.test(feet)) continue;
+            if (!startedInZone && com.raidpack.anomalies.AnomalyManager.insideAnomalyZone(level, feet, 0)) continue;
+            Path path = mob.getNavigation().createPath(feet, 0);
+            if (path == null || path.isDone() || path.getEndNode() == null
+                    || mob.position().distanceToSqr(path.getEndNode().asVec3()) < 1.0) continue;
+            boolean allowed = true;
+            for (int i = 0; i < path.getNodeCount(); i++) {
+                BlockPos step = path.getNode(i).asBlockPos();
+                if (!level.getWorldBorder().isWithinBounds(step)
+                        || (restricted != null && restricted.test(step))
+                        || (!startedInZone && com.raidpack.anomalies.AnomalyManager.insideAnomalyZone(level, step, 0))) {
+                    allowed = false;
+                    break;
+                }
+            }
+            if (allowed && mob.getNavigation().moveTo(path, INVEST_SPEED)) return true;
+        }
+        return false;
     }
 }

@@ -103,6 +103,13 @@ vec2 warpUV(vec2 uv, vec2 center, vec3 p, int kind, float amount, float falloff)
         float flicker = kind == 5 ? 0.65 + 0.35 * sin(FlowTime * 5.2 + p.y * 10.0) : 1.0;
         return uv + vec2(n * 0.012, abs(n2) * 0.018 * rise) * amount * flicker + noiseW * 0.35;
     }
+    if (kind == 7) {
+        // Katun gravitational air-lens bubble: world swims and bends transparently through the sphere.
+        float ripple = sin(FlowTime * 4.2 + dist * 24.0) * 0.5 + 0.5;
+        float lens = amount * (0.26 + 0.14 * ripple) * falloff / (dist * 4.2 + 0.18);
+        vec2 swirl = rotate(delta, amount * 0.24 * falloff * sin(FlowTime * 1.8));
+        return center + swirl * (1.0 - lens) + noiseW * 0.85;
+    }
     // Blackhole gravitational lensing: tightly focused around the dark event horizon, fading well inside the rim.
     float pinch = amount * 0.34 * falloff / (dist * 5.5 + 0.16);
     return center + delta * (1.0 - pinch) + noiseW * 0.22;
@@ -179,6 +186,13 @@ void main() {
         float shadow = exp(-pow((impact - 0.24) / 0.16, 2.0));
         vec3 lensed = scene * vec3(0.30, 0.27, 0.36);
         vec3 col = mix(lensed, vec3(0.014, 0.011, 0.020), shadow * 0.42);
+        fragColor = vec4(col, alpha);
+        return;
+    }
+    if (kind == 7) {
+        // Transparent refractive bubble rim highlight so the distorted air sphere reads crisply against any background.
+        float rim = smoothstep(0.28, 0.78, impact) * (1.0 - smoothstep(0.78, 0.96, impact));
+        vec3 col = mix(scene, scene * vec3(0.96, 1.02, 1.06) + vec3(0.10, 0.14, 0.17) * NightBrightness, rim * 0.48);
         fragColor = vec4(col, alpha);
         return;
     }

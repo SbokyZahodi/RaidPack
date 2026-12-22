@@ -65,7 +65,7 @@ public final class EventSceneAudio {
             if(entity instanceof LootBackpackEntity crate && crate.isAirdrop() && crate.airdropLandedAge(0)<0
                     && mc.player.distanceToSqr(crate)<48*48) ensure(mc,new Key(crate.getUUID(),0),crate,null);
             if(entity instanceof AnomalousDeviceEntity device && device.mode()==AnomalousDeviceEntity.INSTALLATION
-                    && device.progress()<100 && mc.player.distanceToSqr(device)<80*80) {
+                    && !device.destroyed() && device.progress()<100 && mc.player.distanceToSqr(device)<80*80) {
                 ensure(mc,new Key(device.getUUID(),device.running()?2:1),device,null);
             }
         }
@@ -114,7 +114,7 @@ public final class EventSceneAudio {
                 pitch=1.04F-.10F*EventPresentation.smooth((age-55)/85);
             } else if(entity instanceof LootBackpackEntity crate) {
                 target=crate.airdropLandedAge(0)<0?.18F:0;
-            } else if(entity instanceof AnomalousDeviceEntity device && device.progress()<100) {
+            } else if(entity instanceof AnomalousDeviceEntity device && !device.destroyed() && device.progress()<100) {
                 if(channel==1 && !device.running()) target=.18F;
                 if(channel==2 && device.running()) {
                     target=.20F+.04F*device.progress()/100;

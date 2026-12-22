@@ -62,47 +62,46 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int DESIGN_HEIGHT = 540;
     private static final int GRID_COLUMNS = ProjectYInventoryLayout.COLUMNS;
     private static final int GRID_ROWS = 5;
-    // The standalone backpack gets the largest cells the panel allows; next to
-    // a loot container the panel narrows, so the cell shrinks to keep 10
-    // columns inside the frame.
-    private static final int GRID_CELL_NORMAL = 54;
-    private static final int GRID_CELL_LOOT = 45;
-    private static final int GRID_GAP = 6;
-    private static final int GRID_TOP = 164;
+    // The standalone backpack uses generous 58x58 square cards inside the
+    // expanded open obsidian tray; next to a loot container it shifts to 52x52
+    // square cards so no item card is ever vertically stretched.
+    private static final int GRID_CELL_NORMAL = 58;
+    private static final int GRID_CELL_LOOT = 52;
+    private static final int GRID_GAP = 5;
+    private static final int TRAY_PAD = 10;
 
-    private static final int SHELL_LEFT = 28;
+    private static final int SHELL_LEFT = 16;
     private static final int SHELL_TOP = 22;
-    private static final int SHELL_RIGHT = 932;
+    private static final int SHELL_RIGHT = 944;
     private static final int SHELL_BOTTOM = 530;
 
-    private static final int EQUIPMENT_LEFT = 28;
-    private static final int EQUIPMENT_TOP = 76;
-    private static final int EQUIPMENT_RIGHT = 302;
-    private static final int EQUIPMENT_BOTTOM = 492;
-    private static final int WEAPON_SLOT_HEIGHT = 98;
-    private static final int PRIMARY_WEAPON_TOP = 176;
+    private static final int EQUIPMENT_LEFT = 16;
+    private static final int EQUIPMENT_TOP = 90;
+    private static final int EQUIPMENT_RIGHT = 274;
+    private static final int EQUIPMENT_BOTTOM = 476;
+    private static final int WEAPON_SLOT_HEIGHT = 86;
+    private static final int PRIMARY_WEAPON_TOP = 186;
     private static final int SECONDARY_WEAPON_TOP = 284;
-    private static final int EQUIPMENT_CARD_WIDTH = 76;
-    private static final int EQUIPMENT_CARD_HEIGHT = 72;
-    private static final int CHAMBER_CELL_SIZE = 20;
+    private static final int EQUIPMENT_CARD_WIDTH = 72;
+    private static final int EQUIPMENT_CARD_HEIGHT = 68;
+    private static final int CHAMBER_CELL_SIZE = 19;
     private static final int CHAMBER_CELL_GAP = 3;
-    private static final int EQUIPMENT_CARD_GAP = 8;
+    private static final int EQUIPMENT_CARD_GAP = 7;
     private static final int EQUIPMENT_CARD_LEFT = (EQUIPMENT_LEFT + EQUIPMENT_RIGHT
             - 3 * EQUIPMENT_CARD_WIDTH - 2 * EQUIPMENT_CARD_GAP) / 2;
-    private static final int EQUIPMENT_CARD_TOP = EQUIPMENT_TOP + 16;
-    // The quick-access row: seven quick slots under the two weapon cards.
-    // Seven cells of QUICK_SLOT_SIZE plus gaps span exactly the 242 px panel width
-    // used by the weapon cards above.
-    private static final int QUICK_SLOT_SIZE = 32;
+    private static final int EQUIPMENT_CARD_TOP = EQUIPMENT_TOP + 14;
+    // The chest-rig row ("РАЗГРУЗКА"): seven tactical pouch compartments under the two weapon bays.
+    // Seven pouches of QUICK_SLOT_SIZE plus gaps span 228 px inside the 258 px equipment panel.
+    private static final int QUICK_SLOT_SIZE = 30;
     private static final int QUICK_SLOT_GAP = 3;
-    private static final int QUICK_SLOT_HEIGHT = 40;
-    private static final int QUICK_SLOT_TOP = 424;
-    private static final int QUICK_SLOT_LABEL_TOP = 402;
+    private static final int QUICK_SLOT_HEIGHT = 44;
+    private static final int QUICK_SLOT_TOP = 412;
+    private static final int QUICK_SLOT_LABEL_TOP = 388;
 
     // Navigation above the panels: gear and armor protection share the left body.
     private static final String TAB_GEAR_KEY = "g1.inventory.tab_gear";
     private static final String TAB_STATS_KEY = "g1.inventory.tab_stats";
-    private static final int EQUIPMENT_TAB_TOP = 42;
+    private static final int EQUIPMENT_TAB_TOP = 56;
     private static final int EQUIPMENT_TAB_HEIGHT = 26;
     private static final int EQUIPMENT_TAB_GAP = 6;
     private static final int EQUIPMENT_TAB_PAD = 12;
@@ -131,12 +130,14 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int ICON_EMPTY_ARMOR_SIZE = 512;
     private static final float EMPTY_EQUIPMENT_OPACITY = 0.65F;
     private static final float EMPTY_EQUIPMENT_HOVER_OPACITY = 0.9F;
-    // The container wraps a compact header, its full grid and one action.
+    // The container wraps a compact header, an open obsidian tray and one action.
     // Backpack toolbar spacing does not reserve empty space in this panel.
-    private static final int LOOT_PANEL_RIGHT = 356;
-    private static final int LOOT_BACKPACK_PANEL_LEFT = 372;
-    private static final int LOOT_TOP = EQUIPMENT_TOP + 60;
-    private static final int LOOT_GRID_BOTTOM = 440;
+    private static final int LOOT_PANEL_RIGHT = 332;
+    private static final int LOOT_BACKPACK_PANEL_LEFT = 344;
+    private static final int LOOT_TRAY_TOP = EQUIPMENT_TOP + 54;
+    private static final int LOOT_TRAY_PAD = 8;
+    private static final int LOOT_TOP = LOOT_TRAY_TOP + LOOT_TRAY_PAD;
+    private static final int LOOT_GRID_BOTTOM = 412;
     private static final int LOOT_MAX_CELL = 54;
     private static final int LOOT_MIN_CELL = 36;
 
@@ -179,17 +180,17 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     private static String tr(String key, Object... args) { return I18n.get(key, args); }
 
-    private static final int GRID_PANEL_LEFT = 310;
+    private static final int GRID_PANEL_LEFT = 282;
     private static final int GRID_PANEL_TOP = EQUIPMENT_TOP;
-    private static final int GRID_PANEL_RIGHT = 932;
+    private static final int GRID_PANEL_RIGHT = 944;
     private static final int GRID_PANEL_BOTTOM = EQUIPMENT_BOTTOM;
-    private static final int TOOLBAR_TOP = GRID_PANEL_TOP + 50;
+    private static final int TOOLBAR_TOP = GRID_PANEL_TOP + 12;
     private static final int TOOLBAR_HEIGHT = 26;
-    private static final String GRID_TITLE_KEY = "g1.inventory.title";
+    private static final int TRAY_TOP = TOOLBAR_TOP + TOOLBAR_HEIGHT + 10;
+    private static final int TRAY_BOTTOM = GRID_PANEL_BOTTOM - 12;
 
-    // The matte field material stays local; other screens retain their own themes.
+    // Local obsidian + Project Y amber theme; other screens keep FieldInventoryTheme.
     private static final int COLOR_SHELL_SHADOW = GlassTheme.SHELL_SHADOW;
-    private static final int COLOR_CELL = FieldInventoryTheme.CELL;
     private static final int COLOR_CELL_BORDER = FieldInventoryTheme.CELL_BORDER;
     private static final int COLOR_CELL_HOVER = FieldInventoryTheme.CELL_HOVER;
     private static final int COLOR_CHIP = FieldInventoryTheme.CHIP;
@@ -199,8 +200,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final int COLOR_ACCENT = FieldInventoryTheme.ACCENT;
     private static final int COLOR_ACCENT_SOFT = FieldInventoryTheme.ACCENT_SOFT;
     private static final int COLOR_DANGER = GlassTheme.DANGER;
-    private static final int COLOR_CONTEXT_DANGER = 0xFFD47B6E;
-    private static final int COLOR_CONTEXT_DANGER_HOVER = 0xFFF59384;
+    private static final int COLOR_CONTEXT_DANGER = 0xFFD9645A;
+    private static final int COLOR_CONTEXT_DANGER_HOVER = 0xFFF58276;
     private static final int CONTEXT_TEXT_SIZE = 8;
     private static final int CONTEXT_PAD_X = 4;
     private static final int CONTEXT_PAD_Y = 4;
@@ -239,6 +240,16 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private boolean draggingSplitSlider;
     private int splitAmount;
     private final ContextMenuAnimator<ContextMenuSnapshot> contextMenuAnimator = new ContextMenuAnimator<>();
+    private final UiAnim.HoverMap<Integer> gridCardHover = new UiAnim.HoverMap<>();
+    private final UiAnim.HoverMap<Integer> lootCardHover = new UiAnim.HoverMap<>();
+    private final float[] filterHover = new float[BackpackFilter.values().length];
+    private final float[] slotFilterDim = new float[ProjectYInventoryMenu.PLAYER_SLOT_COUNT];
+    private boolean placementPreviewActive;
+    private float previewLeft, previewTop, previewRight, previewBottom;
+    private float previewValidMix = 1.0F;
+    private float previewAlpha;
+    private float statusShakeElapsed = 1.0F;
+    private static final float STATUS_SHAKE_SEC = 0.26F;
     /** Click target of the "E — ЗАКРЫТЬ" chip inside the backpack panel. */
     private double lastMouseX;
     private double lastMouseY;
@@ -278,6 +289,13 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private boolean skipBackpackCloseAnimation;
     /** Set by "take everything"; closes the screen once the container is empty. */
     private boolean closeLootAfterTakeAll;
+    private static final long STATUS_VISIBLE_MS = 3800L;
+    private static final long STATUS_FADE_MS = 350L;
+    private static final int STATUS_TOP = GRID_PANEL_BOTTOM + 10;
+    private static final int STATUS_HEIGHT = 24;
+    private static final int STATUS_PAD_X = 12;
+    private String lastStatusText = "";
+    private long statusShownAtMs;
 
     public ProjectYInventoryScreen(ProjectYInventoryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -483,7 +501,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             backpackFilter = BackpackFilter.ALL;
         }
 
-        GlassTheme.drawBackdrop(graphics, width, height);
+        FieldInventoryTheme.drawBackdrop(graphics, width, height);
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
         graphics.pose().scale(layoutScale, layoutScale, 1.0F);
@@ -496,11 +514,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 drawEquipment(graphics, modern, mouseX, mouseY);
             }
             drawInventoryGrid(graphics, modern, mouseX, mouseY);
-            Component status = inventoryStatusMessage();
-            if (!status.getString().isEmpty()) {
-                drawText(graphics, status.getString(),
-                        backpackPanelLeft() + 16, GRID_PANEL_BOTTOM - 18, COLOR_MUTED);
-            }
+            drawInventoryStatus(graphics, modern);
             renderFloatingStack(graphics, modern, mouseX, mouseY);
             drawContextMenu(graphics, modern, mouseX, mouseY);
             if (contextMenuSlot < 0) {
@@ -510,12 +524,13 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 boolean containerArea = false;
                 if (hovered != null) {
                     tooltipStack = hovered.stack();
-                    int cell = gridCellSize();
+                    int cellW = gridCellWidth();
+                    int cellH = gridCellHeight();
                     anchorRect = new int[]{
                             cellLeft(hovered.x()),
                             cellTop(hovered.y()),
-                            cellLeft(hovered.x() + hovered.width() - 1) + cell,
-                            cellTop(hovered.y() + hovered.height() - 1) + cell
+                            cellLeft(hovered.x() + hovered.width() - 1) + cellW,
+                            cellTop(hovered.y() + hovered.height() - 1) + cellH
                     };
                 } else if (menu.hasLootContainer()) {
                     int lootSlot = lootSlotAt(mouseX, mouseY);
@@ -560,7 +575,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                         }
                         hoverCard = hoverCard.withFooter(hint, COLOR_MUTED);
                     }
-                    int preferredTop = hovered != null ? GRID_TOP : EQUIPMENT_TOP;
+                    int preferredTop = hovered != null ? gridTop() : EQUIPMENT_TOP;
                     GlassHoverCard.drawFieldAnchored(graphics, modern, font, hoverCard,
                             anchorRect, toDesignX(mouseX), toDesignY(mouseY),
                             SHELL_LEFT, EQUIPMENT_TOP, SHELL_RIGHT, EQUIPMENT_BOTTOM,
@@ -935,7 +950,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             return true;
         }
         if (menu.hasLootContainer() && isInside(mouseX, mouseY,
-                EQUIPMENT_LEFT, LOOT_TOP, LOOT_PANEL_RIGHT, LOOT_GRID_BOTTOM)) {
+                EQUIPMENT_LEFT, LOOT_TRAY_TOP, LOOT_PANEL_RIGHT, lootTrayBottom())) {
             lootScroll = Math.max(0, Math.min(lootMaxScroll(),
                     lootScroll - (int) Math.signum(scrollDelta) * (lootCellSize() + GRID_GAP)));
             return true;
@@ -1179,7 +1194,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                                   InventoryUiIcons.Icon glyph) {
         boolean hovered = !selected && isInsideRect(mouseX, mouseY, rect);
         roundRect(modern, rect[0], rect[1], rect[2], rect[3],
-                selected ? FieldInventoryTheme.SELECTED : hovered ? COLOR_CELL_HOVER : COLOR_CHIP, 4.0F);
+                selected ? FieldInventoryTheme.TAB_ACTIVE
+                        : hovered ? FieldInventoryTheme.CHIP_HOVER : FieldInventoryTheme.TAB, 4.0F);
         modern.setColor(selected ? FieldInventoryTheme.PANEL_BORDER : COLOR_CELL_BORDER);
         modern.setStrokeWidth(0.6F);
         modern.strokeRoundRect(rect[0] + 0.5F, rect[1] + 0.5F, rect[2] - 0.5F, rect[3] - 0.5F, 4.0F);
@@ -1189,12 +1205,13 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int iconOffset = EQUIPMENT_TAB_ICON_SIZE + EQUIPMENT_TAB_ICON_GAP;
         int contentWidth = iconOffset + font.width(label);
         int contentLeft = rect[0] + (rect[2] - rect[0] - contentWidth) / 2;
+        int tabColor = selected || hovered ? COLOR_TEXT : COLOR_MUTED;
         InventoryUiIcons.draw(graphics, glyph, contentLeft,
                 rect[1] + (EQUIPMENT_TAB_HEIGHT - EQUIPMENT_TAB_ICON_SIZE) / 2, EQUIPMENT_TAB_ICON_SIZE,
-                selected ? COLOR_ACCENT : (hovered ? COLOR_TEXT : COLOR_MUTED));
+                tabColor);
         drawText(graphics, label, contentLeft + iconOffset,
                 rect[1] + (EQUIPMENT_TAB_HEIGHT - font.lineHeight) / 2,
-                selected ? COLOR_ACCENT : (hovered ? COLOR_TEXT : COLOR_MUTED));
+                tabColor);
     }
 
     private int[] gearTabRect() {
@@ -1223,6 +1240,11 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 QUICK_SLOT_LABEL_TOP + 1, COLOR_ACCENT);
         drawText(graphics, tr("g1.inventory.quick_slots"), keyLeft + keyWidth + 7, QUICK_SLOT_LABEL_TOP + 1, COLOR_MUTED);
 
+        // Tactical chest-rig carrier housing wrapping all 7 pouch compartments.
+        FieldInventoryTheme.rigCarrier(modern,
+                EQUIPMENT_LEFT + 11, QUICK_SLOT_TOP - 5,
+                EQUIPMENT_RIGHT - 11, QUICK_SLOT_TOP + QUICK_SLOT_HEIGHT + 5);
+
         for (int loadoutSlot = ProjectYWeaponLoadout.QUICK_SLOT_START;
              loadoutSlot < ProjectYWeaponLoadout.SLOT_COUNT; loadoutSlot++) {
             int[] rect = quickSlotRect(loadoutSlot);
@@ -1231,15 +1253,16 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             boolean active = menu.getWeaponLoadout().getActiveSlot() == loadoutSlot;
 
             ItemStack stack = displayedLoadoutItem(menuSlot);
-            FieldInventoryTheme.cell(graphics, modern, rect[0], rect[1], rect[2], rect[3],
+            FieldInventoryTheme.rigPouch(modern, rect[0], rect[1], rect[2], rect[3],
                     !stack.isEmpty(), hovered, active);
 
             if (stack.isEmpty()) {
                 continue;
             }
             ItemStack iconStack = stack.getCount() > 1 ? stack.copyWithCount(1) : stack;
+            int pocketCenterY = rect[1] + 7 + (QUICK_SLOT_HEIGHT - 7) / 2;
             GlassItemIcons.renderScaled(graphics, font, iconStack,
-                    (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2,
+                    (rect[0] + rect[2]) / 2, pocketCenterY,
                     cellIconScale(QUICK_SLOT_SIZE + 2));
             drawCountBadge(graphics, stack, rect[2], rect[3]);
             ContractItemMarker.drawBadge(graphics, stack, rect[0], rect[1], rect[2], rect[3]);
@@ -1450,18 +1473,18 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                     ? ICON_EMPTY_PRIMARY_WIDTH : ICON_EMPTY_SECONDARY_WIDTH;
             int iconHeight = loadoutIndex == 0
                     ? ICON_EMPTY_PRIMARY_HEIGHT : ICON_EMPTY_SECONDARY_HEIGHT;
-            int iconCenterY = rect[1] + (loadoutIndex == 0 ? 60 : 59);
-            int maxIconHeight = loadoutIndex == 0 ? 58 : 50;
+            int iconCenterY = rect[1] + (loadoutIndex == 0 ? 54 : 53);
+            int maxIconHeight = loadoutIndex == 0 ? 48 : 42;
             drawTextureIcon(graphics, icon, iconWidth, iconHeight,
-                    centerX, iconCenterY, rect[2] - rect[0] - 32, maxIconHeight,
+                    centerX, iconCenterY, rect[2] - rect[0] - 28, maxIconHeight,
                     hovered ? EMPTY_EQUIPMENT_HOVER_OPACITY : EMPTY_EQUIPMENT_OPACITY);
         } else {
-            int modelTop = rect[1] + 37;
-            int modelBottom = rect[3] - 14;
+            int modelTop = rect[1] + 32;
+            int modelBottom = rect[3] - 11;
             GlassItemIcons.renderModel(graphics, font, stack, centerX,
-                    (modelTop + modelBottom) / 2, rect[2] - rect[0] - 24,
+                    (modelTop + modelBottom) / 2, rect[2] - rect[0] - 22,
                     modelBottom - modelTop);
-            drawCondition(graphics, stack, rect[0] + 14, rect[3] - 12, rect[2] - 14);
+            drawCondition(graphics, stack, rect[0] + 12, rect[3] - 9, rect[2] - 12);
             ArmorUpgradeIcon.drawUniqueBadge(graphics, stack, rect[0], rect[1], rect[2], rect[3]);
         }
     }
@@ -1479,7 +1502,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         graphics.fill(left, top, right, top + 3, COLOR_CELL_BORDER);
         int fill = Math.round((right - left) * Math.max(0.0F, Math.min(1.0F, ratio)));
         if (fill > 0) {
-            int color = ratio >= 0.75F ? COLOR_ACCENT
+            int color = ratio >= 0.75F ? 0xFFD2D0C8
                     : ratio >= 0.50F ? 0xFFD4A34A
                     : ratio >= 0.25F ? 0xFFD4743A
                     : 0xFFC94A4A;
@@ -1491,49 +1514,41 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                                    int mouseX, int mouseY) {
         int slotCount = menu.getLootSlotCount();
         drawPanel(graphics, modern, EQUIPMENT_LEFT, EQUIPMENT_TOP, LOOT_PANEL_RIGHT,
-                takeAllButtonRect()[3] + 16);
+                takeAllButtonRect()[3] + 14);
         drawLootHeader(graphics, modern, mouseX, mouseY);
 
-        boolean searching = lootSearchPhase == LootSearchPhase.SEARCHING;
+        int lTrayLeft = lootTrayLeft();
+        int lTrayRight = lootTrayRight();
+        int lTrayTop = LOOT_TRAY_TOP;
+        int lTrayBottom = lootTrayBottom();
+        FieldInventoryTheme.openTray(modern, lTrayLeft, lTrayTop, lTrayRight, lTrayBottom);
 
         // Flush any buffered batches before changing scissor: Screen.render runs unmanaged,
         // so GuiGraphics.enableScissor/disableScissor will not flush queued cache quads.
         graphics.flush();
-        graphics.enableScissor((int) Math.floor(originX + lootGridLeft() * layoutScale),
-                (int) Math.floor(originY + LOOT_TOP * layoutScale),
-                (int) Math.ceil(originX + (lootGridLeft() + lootGridWidth()) * layoutScale),
-                (int) Math.ceil(originY + lootGridBottom() * layoutScale));
+        graphics.enableScissor((int) Math.floor(originX + (lTrayLeft + 1) * layoutScale),
+                (int) Math.floor(originY + (lTrayTop + 1) * layoutScale),
+                (int) Math.ceil(originX + (lTrayRight - 1) * layoutScale),
+                (int) Math.ceil(originY + (lTrayBottom - 1) * layoutScale));
         try {
-            // Pass 1: batch all empty/unrevealed and revealed cell plates before items.
-            for (int row = 0; row < lootRows(); row++) {
-                for (int column = 0; column < lootColumns(); column++) {
-                    if (!lootLayout.hasSlotAt(column, row)) continue;
-                    if (revealedLootCell(column, row)) continue;
-                    int left = lootCellLeft(column);
-                    int top = lootCellTop(row);
-                    int size = lootCellSize();
-                    if (top + size <= LOOT_TOP || top >= lootGridBottom()) {
-                        continue;
-                    }
-                    drawEmptyCell(graphics, modern, left, top, left + size, top + size, searching);
-                }
-            }
+            // Pass 1: revealed item cards inside the clean open obsidian tray.
             int hoveredLootSlot = lootSlotAt(mouseX, mouseY);
+            lootCardHover.step(containerFrameDt, 20.0F, hoveredLootSlot >= 0 ? hoveredLootSlot : null);
             for (int slot = 0; slot < slotCount; slot++) {
                 ItemStack stack = stackAt(menu.getLootSlotStart() + slot);
                 if (stack.isEmpty() || !lootSlotRevealed(slot)) {
                     continue;
                 }
                 int[] rect = lootSlotRect(slot);
-                if (rect[3] <= LOOT_TOP || rect[1] >= lootGridBottom()) {
+                if (rect[3] <= lTrayTop || rect[1] >= lTrayBottom) {
                     continue;
                 }
-                boolean hovered = hoveredLootSlot == menu.getLootSlotStart() + slot;
+                float hover = lootCardHover.get(menu.getLootSlotStart() + slot);
                 Integer revealedAt = lootRevealTick.get(slot);
                 float pop = revealedAt == null ? 1.0F
                         : Math.min(1.0F, (lootScreenTicks - revealedAt + animPartialTick) / LOOT_POP_TICKS);
-                FieldInventoryTheme.cell(graphics, modern, rect[0], rect[1], rect[2], rect[3],
-                        true, hovered, pop < 1.0F);
+                FieldInventoryTheme.itemCard(graphics, modern, rect[0], rect[1], rect[2], rect[3],
+                        hover, pop < 1.0F);
             }
 
             if (lootLayout.hasOverflow()) {
@@ -1561,7 +1576,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                             continue;
                         }
                         int[] rect = lootSlotRect(slot);
-                        if (rect[3] <= LOOT_TOP || rect[1] >= lootGridBottom()) {
+                        if (rect[3] <= lTrayTop || rect[1] >= lTrayBottom) {
                             continue;
                         }
                         ContractItemMarker.emitBadge(graphics, stack, rect[0], rect[1], rect[2], rect[3]);
@@ -1574,27 +1589,16 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         }
 
         if (lootMaxScroll() > 0) {
-            int trackX = LOOT_PANEL_RIGHT - 10;
-            int trackHeight = lootGridBottom() - LOOT_TOP;
-            int thumbHeight = Math.max(18, trackHeight * trackHeight / lootContentHeight());
-            int thumbTop = LOOT_TOP + (trackHeight - thumbHeight) * lootScroll / lootMaxScroll();
-            graphics.fill(trackX, LOOT_TOP, trackX + 2, lootGridBottom(), COLOR_CHIP);
+            int trackX = lTrayRight - 5;
+            int trackTop = lTrayTop + 6;
+            int trackBottom = lTrayBottom - 6;
+            int trackHeight = Math.max(1, trackBottom - trackTop);
+            int thumbHeight = Math.max(18, trackHeight * trackHeight / Math.max(1, lootContentHeight()));
+            int thumbTop = trackTop + (trackHeight - thumbHeight) * lootScroll / lootMaxScroll();
+            graphics.fill(trackX, trackTop, trackX + 2, trackBottom, COLOR_CHIP);
             graphics.fill(trackX, thumbTop, trackX + 2, thumbTop + thumbHeight, COLOR_ACCENT_SOFT);
         }
         drawTakeAllButton(graphics, modern, mouseX, mouseY);
-    }
-
-    private boolean revealedLootCell(int column, int row) {
-        for (int slot = 0; slot < lootLayout.slots().size(); slot++) {
-            LootGridLayout.Cell cell = lootLayout.slots().get(slot);
-            if (column >= cell.x() && column < cell.x() + cell.width()
-                    && row >= cell.y() && row < cell.y() + cell.height()
-                    && lootSlotRevealed(slot)
-                    && !stackAt(menu.getLootSlotStart() + slot).isEmpty()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static float clamp01(float value) {
@@ -1778,7 +1782,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int top = rect[1];
         int right = rect[2];
         int bottom = rect[3];
-        if (bottom <= LOOT_TOP || top >= lootGridBottom()) {
+        if (bottom <= LOOT_TRAY_TOP || top >= lootTrayBottom()) {
             return;
         }
         // Slots filled after the reveal (e.g. items moved in later) just
@@ -1796,42 +1800,35 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     private void drawInventoryGrid(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
         int panelLeft = backpackPanelLeft();
-        int cell = gridCellSize();
+        int cellW = gridCellWidth();
+        int cellH = gridCellHeight();
         drawPanel(graphics, modern, panelLeft, GRID_PANEL_TOP, GRID_PANEL_RIGHT, GRID_PANEL_BOTTOM);
-        drawPanelHeader(graphics, panelLeft, GRID_PANEL_RIGHT, GRID_PANEL_TOP, tr(GRID_TITLE_KEY));
 
         drawFilters(graphics, modern, mouseX, mouseY);
         drawSortButton(graphics, modern, mouseX, mouseY);
-        drawBalance(graphics);
 
+        // Single open recessed obsidian tray replacing the 50 empty cell squares.
+        FieldInventoryTheme.openTray(modern, trayLeft(), TRAY_TOP, trayRight(), TRAY_BOTTOM);
+
+        boolean carrying = heldMenuSlot >= 0 || !menu.getCarried().isEmpty();
         GridEntry hoveredEntry = entryAt(mouseX, mouseY);
-        GridEntry pointerEntry = gridEntryAt(mouseX, mouseY);
-        // Pass 1: batch all empty and occupied cell plates before item icons.
-        for (int row = 0; row < GRID_ROWS; row++) {
-            for (int column = 0; column < GRID_COLUMNS; column++) {
-                if (occupiedCell(column, row)) {
-                    continue;
-                }
-                int x = cellLeft(column);
-                int y = cellTop(row);
-                boolean hoveredCell = contextMenuSlot < 0 && pointerEntry == null
-                        && isInside(mouseX, mouseY, x, y, x + cell, y + cell);
-                if (hoveredCell) {
-                    FieldInventoryTheme.cell(graphics, modern, x, y, x + cell, y + cell,
-                            false, true, false);
-                } else {
-                    drawEmptyCell(graphics, modern, x, y, x + cell, y + cell);
-                }
-            }
+        Integer hoveredSlotKey = (contextMenuSlot < 0 && hoveredEntry != null) ? hoveredEntry.menuSlot() : null;
+        gridCardHover.step(containerFrameDt, 20.0F, hoveredSlotKey);
+
+        // Snap dots and empty-cell placement highlights appear ONLY while dragging an item.
+        if (carrying) {
+            drawTraySnapDots(modern, cellW, cellH);
         }
+
+        // Pass 1: placed item cards inside the clean open obsidian tray.
         for (GridEntry entry : entries) {
             int left = cellLeft(entry.x());
             int top = cellTop(entry.y());
-            int right = cellLeft(entry.x() + entry.width() - 1) + cell;
-            int bottom = cellTop(entry.y() + entry.height() - 1) + cell;
-            boolean hovered = contextMenuSlot < 0 && hoveredEntry == entry;
+            int right = cellLeft(entry.x() + entry.width() - 1) + cellW;
+            int bottom = cellTop(entry.y() + entry.height() - 1) + cellH;
+            float hover = contextMenuSlot < 0 ? gridCardHover.get(entry.menuSlot()) : 0.0F;
             boolean selected = entry.menuSlot() == heldMenuSlot || entry.menuSlot() == contextMenuSlot;
-            FieldInventoryTheme.cell(graphics, modern, left, top, right, bottom, true, hovered, selected);
+            FieldInventoryTheme.itemCard(graphics, modern, left, top, right, bottom, hover, selected);
         }
 
         // Pass 2: draw all stack icons and lightweight badges.
@@ -1839,8 +1836,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         for (GridEntry entry : entries) {
             int left = cellLeft(entry.x());
             int top = cellTop(entry.y());
-            int right = cellLeft(entry.x() + entry.width() - 1) + cell;
-            int bottom = cellTop(entry.y() + entry.height() - 1) + cell;
+            int right = cellLeft(entry.x() + entry.width() - 1) + cellW;
+            int bottom = cellTop(entry.y() + entry.height() - 1) + cellH;
             drawGridStack(graphics, modern, entry.stack(), left, top, right, bottom, 1.0F);
             if (!anyContract && ContractItemMarker.needed(entry.stack())) {
                 anyContract = true;
@@ -1853,55 +1850,55 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 for (GridEntry entry : entries) {
                     int left = cellLeft(entry.x());
                     int top = cellTop(entry.y());
-                    int right = cellLeft(entry.x() + entry.width() - 1) + cell;
-                    int bottom = cellTop(entry.y() + entry.height() - 1) + cell;
+                    int right = cellLeft(entry.x() + entry.width() - 1) + cellW;
+                    int bottom = cellTop(entry.y() + entry.height() - 1) + cellH;
                     ContractItemMarker.emitBadge(graphics, entry.stack(), left, top, right, bottom);
                 }
             });
         }
 
-        // Pass 4: dim stacks excluded by an active backpack filter.
-        if (backpackFilter != BackpackFilter.ALL) {
-            for (GridEntry entry : entries) {
-                if (backpackFilter.matches(entry.stack())) {
+        // Pass 4: smoothly dim stacks excluded by an active backpack filter.
+        for (GridEntry entry : entries) {
+            int slot = entry.menuSlot();
+            boolean excluded = backpackFilter != BackpackFilter.ALL && !backpackFilter.matches(entry.stack());
+            float dim = (slot >= 0 && slot < slotFilterDim.length)
+                    ? (slotFilterDim[slot] = UiAnim.approach(slotFilterDim[slot], excluded ? 1.0F : 0.0F, containerFrameDt, 20.0F))
+                    : (excluded ? 1.0F : 0.0F);
+            if (dim <= 0.01F) {
+                continue;
+            }
+            int left = cellLeft(entry.x());
+            int top = cellTop(entry.y());
+            int right = cellLeft(entry.x() + entry.width() - 1) + cellW;
+            int bottom = cellTop(entry.y() + entry.height() - 1) + cellH;
+            // Keep the occupied footprint recognizable instead of making
+            // excluded stacks look like free drop targets.
+            graphics.pose().pushPose();
+            graphics.pose().translate(0.0F, 0.0F, 250.0F);
+            roundRect(modern, left, top, right, bottom, UiAnim.scaleAlpha(0xD60C0D0F, dim), 4.0F);
+            graphics.pose().popPose();
+        }
+
+        drawHeldPlacementPreview(graphics, modern, mouseX, mouseY);
+    }
+
+    /** Whisper-quiet center dots shown only while dragging an item across the open tray. */
+    private void drawTraySnapDots(ExtendedGuiGraphics modern, int cellW, int cellH) {
+        modern.setColor(0x3C686E78);
+        for (int row = 0; row < GRID_ROWS; row++) {
+            float cy = cellTop(row) + cellH * 0.5F;
+            for (int column = 0; column < GRID_COLUMNS; column++) {
+                if (occupiedCell(column, row)) {
                     continue;
                 }
-                int left = cellLeft(entry.x());
-                int top = cellTop(entry.y());
-                int right = cellLeft(entry.x() + entry.width() - 1) + cell;
-                int bottom = cellTop(entry.y() + entry.height() - 1) + cell;
-                // Keep the occupied footprint recognizable instead of making
-                // excluded stacks look like free drop targets.
-                graphics.pose().pushPose();
-                graphics.pose().translate(0.0F, 0.0F, 250.0F);
-                roundRect(modern, left, top, right, bottom, 0xD61A2125, 4.0F);
-                graphics.pose().popPose();
+                float cx = cellLeft(column) + cellW * 0.5F;
+                modern.fillRoundRect(cx - 1.0F, cy - 1.0F, cx + 1.0F, cy + 1.0F, 0.8F);
             }
         }
-
-        drawHeldPlacementPreview(graphics, mouseX, mouseY);
-
-    }
-
-    private void drawEmptyCell(GuiGraphics graphics, ExtendedGuiGraphics modern, int left, int top, int right, int bottom) {
-        drawEmptyCell(graphics, modern, left, top, right, bottom, false);
-    }
-
-    private void drawEmptyCell(GuiGraphics graphics, ExtendedGuiGraphics modern, int left, int top, int right, int bottom,
-                               boolean dimmed) {
-        int fill = dimmed ? withAlpha(COLOR_CELL, 0x0C) : COLOR_CELL;
-        int border = dimmed ? withAlpha(COLOR_CELL_BORDER, 0x24) : COLOR_CELL_BORDER;
-        if (FieldCellCache.draw(graphics, left, top, right, bottom, fill, border, 0.55F, 3.5F, 4.0F)) {
-            return;
-        }
-        roundRect(modern, left + 1, top + 1, right - 1, bottom - 1, fill, 3.5F);
-        modern.setColor(border);
-        modern.setStrokeWidth(0.55F);
-        modern.strokeRoundRect(left + 0.5F, top + 0.5F, right - 0.5F, bottom - 0.5F, 4.0F);
     }
 
     private int[] filterRect(BackpackFilter target) {
-        int left = gridLeft();
+        int left = trayLeft();
         int naturalWidth = 0;
         for (BackpackFilter filter : BackpackFilter.values()) {
             naturalWidth += filterWidth(filter);
@@ -1924,13 +1921,25 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     private void drawFilters(GuiGraphics graphics, ExtendedGuiGraphics modern, int mouseX, int mouseY) {
         boolean disabled = heldMenuSlot >= 0 || !menu.getCarried().isEmpty();
-        for (BackpackFilter filter : BackpackFilter.values()) {
+        BackpackFilter[] filters = BackpackFilter.values();
+        int hoveredFilterIdx = -1;
+        if (!disabled) {
+            for (int i = 0; i < filters.length; i++) {
+                if (isInsideRect(mouseX, mouseY, filterRect(filters[i]))) {
+                    hoveredFilterIdx = i;
+                    break;
+                }
+            }
+        }
+        UiAnim.stepHoverArray(filterHover, hoveredFilterIdx, containerFrameDt, 20.0F);
+        for (int i = 0; i < filters.length; i++) {
+            BackpackFilter filter = filters[i];
             int[] rect = filterRect(filter);
             boolean selected = backpackFilter == filter;
-            boolean hovered = !disabled && isInsideRect(mouseX, mouseY, rect);
+            float hover = disabled ? 0.0F : filterHover[i];
             FieldInventoryTheme.control(modern, rect[0], rect[1], rect[2], rect[3],
-                    selected, hovered, !disabled);
-            int color = disabled ? COLOR_DIM : selected ? COLOR_ACCENT : hovered ? COLOR_TEXT : COLOR_MUTED;
+                    selected, hover, !disabled);
+            int color = disabled ? COLOR_DIM : selected ? COLOR_TEXT : UiAnim.lerpArgb(COLOR_MUTED, COLOR_TEXT, hover);
             int textLeft = rect[0] + 10;
             if (filter.icon != null) {
                 InventoryUiIcons.draw(graphics, filter.icon, textLeft, rect[1] + 6, 14, color);
@@ -1954,7 +1963,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             int iconSize = Math.max(16, Math.min(right - left - 12, bottom - badgeBottom - 4));
             GlassItemIcons.renderScaled(graphics, font, iconStack,
                     iconX, (badgeBottom + bottom - 2) / 2, iconSize / 16.0F * popScale);
-        } else if (right - left <= LOOT_MAX_CELL && bottom - top <= LOOT_MAX_CELL) {
+        } else if (right - left <= GRID_CELL_NORMAL + 2 && bottom - top <= GRID_CELL_NORMAL + 2) {
             GlassItemIcons.renderScaled(graphics, font, iconStack, iconX, iconY,
                     cellIconScale(Math.min(right - left, bottom - top)) * popScale, !ArmorConditionDisplay.applies(stack));
         } else {
@@ -1986,7 +1995,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (!caliber.isEmpty()) {
             graphics.pose().pushPose();
             graphics.pose().translate(0.0F, 0.0F, 210.0F);
-            fillPill(graphics, left + 3, top + 3, right - 3, top + 13, 0xD8151C20);
+            fillPill(graphics, left + 3, top + 3, right - 3, top + 13, 0xD80D0E10);
             float textScale = Math.min(0.82F, (right - left - 10) / (float) Math.max(1, font.width(caliber)));
             graphics.pose().translate(iconX, top + 5.0F, 1.0F);
             graphics.pose().scale(textScale, textScale, 1.0F);
@@ -2006,7 +2015,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int y = bottom - 11;
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, 220.0F);
-        fillPill(graphics, x - 3, y - 1, right - 2, y + 9, 0xCC13191D);
+        fillPill(graphics, x - 3, y - 1, right - 2, y + 9, 0xCC0B0C0E);
         drawText(graphics, text, x, y, COLOR_TEXT);
         graphics.pose().popPose();
     }
@@ -2034,20 +2043,9 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         for (int i = 0; i < capacity; i++) {
             int x = startX + i * (pipSize + gap);
             roundRect(modern, x, pipTop, x + pipSize, pipTop + pipSize,
-                    i < occupied ? COLOR_ACCENT : 0x554E5A5E, 1.2F);
+                    i < occupied ? COLOR_ACCENT : 0x554A4D52, 1.2F);
         }
         graphics.pose().popPose();
-    }
-
-    /** Balance sits right-aligned in the inventory header opposite the title. */
-    private void drawBalance(GuiGraphics graphics) {
-        String money = formatRoubles(menu.getRoubles()) + " \u20BD";
-        String label = tr("g1.inventory.balance");
-        int right = GRID_PANEL_RIGHT - 16;
-        int labelWidth = Math.round(font.width(label) * 0.75F);
-        int moneyWidth = Math.round(font.width(money) * 1.2F);
-        drawScaledLootText(graphics, label, right - labelWidth, GRID_PANEL_TOP + 8, 0.75F, COLOR_MUTED);
-        drawScaledLootText(graphics, money, right - moneyWidth, GRID_PANEL_TOP + 19, 1.2F, COLOR_TEXT);
     }
 
     private static final String SORT_KEY = "R";
@@ -2057,7 +2055,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int top = TOOLBAR_TOP;
         int keyWidth = font.width(SORT_KEY) + 6;
         int width = 6 + keyWidth + 6 + 14 + 5 + font.width(tr(SORT_LABEL_KEY)) + 10;
-        int right = gridLeft() + gridWidth();
+        int right = trayRight();
         return new int[]{right - width, top, right, top + TOOLBAR_HEIGHT};
     }
 
@@ -2075,7 +2073,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 keyLeft + keyWidth, rect[3] - 5,
                 false, false, !disabled);
         drawText(graphics, SORT_KEY, keyLeft + 3, textY,
-                disabled ? COLOR_DIM : COLOR_ACCENT);
+                disabled ? COLOR_DIM : hovered ? COLOR_ACCENT : COLOR_MUTED);
         int iconLeft = keyLeft + keyWidth + 6;
         int labelColor = disabled ? COLOR_DIM : hovered ? COLOR_TEXT : COLOR_MUTED;
         InventoryUiIcons.draw(graphics, InventoryUiIcons.Icon.SORT, iconLeft, rect[1] + 6, 14, labelColor);
@@ -2093,8 +2091,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private static final String TAKE_ALL_LABEL_KEY = "g1.inventory.take_all";
 
     private int[] takeAllButtonRect() {
-        int top = lootGridBottom() + 12;
-        return new int[]{lootGridLeft(), top, lootGridLeft() + lootGridWidth(), top + 32};
+        int top = lootTrayBottom() + 10;
+        return new int[]{lootTrayLeft(), top, lootTrayRight(), top + 32};
     }
 
     /**
@@ -2228,8 +2226,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
             if (pillAlpha > 0.01F) {
                 float pillY = state.hoverY();
                 float pillH = state.hoverHeight() > 0.0F ? state.hoverHeight() : CONTEXT_ROW_HEIGHT;
-                int fill = lerpColor(0x46526166, 0x4478322B, state.hoverDangerMix());
-                int stroke = lerpColor(0x8CC3B796, 0x9AD47466, state.hoverDangerMix());
+                int fill = lerpColor(0x4E3A2B14, 0x5C6E2520, state.hoverDangerMix());
+                int stroke = lerpColor(0x9EFFAF32, 0xB0E05E52, state.hoverDangerMix());
                 modern.setColor(fadeColor(fill, pillAlpha));
                 modern.fillRoundRect(CONTEXT_PAD_X, pillY, drawWidth - CONTEXT_PAD_X, pillY + pillH, 3.5F);
                 modern.setColor(fadeColor(stroke, pillAlpha));
@@ -2293,7 +2291,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         modern.setColor(fadeColor(sliderHovered ? COLOR_ACCENT : COLOR_ACCENT_SOFT, alpha));
         modern.fillRoundRect(trackLeft, trackCenter - 1.5F, Math.max(trackLeft + 1.0F, knobX),
                 trackCenter + 1.5F, 1.5F);
-        modern.setColor(fadeColor(sliderHovered ? 0xFFDDD2B4 : COLOR_ACCENT, alpha));
+        modern.setColor(fadeColor(sliderHovered ? FieldInventoryTheme.ACCENT_BRIGHT : COLOR_ACCENT, alpha));
         modern.fillRoundRect(knobX - 3.0F, trackCenter - 5.0F, knobX + 3.0F, trackCenter + 5.0F, 3.0F);
 
         drawSplitStep(graphics, modern, mouseX, mouseY, 7, "\u2212", alpha, interactive);
@@ -2306,9 +2304,9 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         boolean hovered = interactive && isInside(mouseX, mouseY,
                 contextMenuX + confirmLeft, contextMenuY + confirmTop,
                 contextMenuX + confirmRight, contextMenuY + confirmBottom);
-        modern.setColor(fadeColor(hovered ? 0x4E536266 : 0x363A4649, alpha));
+        modern.setColor(fadeColor(hovered ? 0x643E2D14 : 0x521E1F23, alpha));
         modern.fillRoundRect(confirmLeft, confirmTop, confirmRight, confirmBottom, 3.5F);
-        modern.setColor(fadeColor(hovered ? COLOR_ACCENT : 0x887B7B6F, alpha));
+        modern.setColor(fadeColor(hovered ? COLOR_ACCENT : 0x88966B2B, alpha));
         modern.setStrokeWidth(hovered ? 0.8F : 0.65F);
         modern.strokeRoundRect(confirmLeft + 0.5F, confirmTop + 0.5F,
                 confirmRight - 0.5F, confirmBottom - 0.5F, 3.5F);
@@ -2328,7 +2326,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         boolean hovered = interactive && isInside(mouseX, mouseY,
                 contextMenuX + localLeft, contextMenuY + top,
                 contextMenuX + localLeft + size, contextMenuY + top + size);
-        modern.setColor(fadeColor(hovered ? 0x4C536266 : 0x30333F42, alpha));
+        modern.setColor(fadeColor(hovered ? 0x583A2B14 : 0x501B1C20, alpha));
         modern.fillRoundRect(localLeft, top, localLeft + size, top + size, 3.5F);
         modern.setColor(fadeColor(hovered ? COLOR_ACCENT_SOFT : COLOR_CELL_BORDER, alpha));
         modern.setStrokeWidth(0.6F);
@@ -2436,6 +2434,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 closeContextMenu();
             }
             case OPEN_CASE -> {
+                lastStatusText = "";
+                statusShownAtMs = 0L;
                 if (minecraft != null && minecraft.gameMode != null) {
                     minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
                             ProjectYInventoryMenu.OPEN_ITEM_BUTTON + contextMenuSlot);
@@ -2514,16 +2514,18 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         ItemStack floating = heldMenuSlot >= 0 ? contextStackAt(heldMenuSlot) : menu.getCarried();
         if (!floating.isEmpty()) {
             InventoryItemSize size = InventoryItemSize.resolve(floating);
-            int cell = gridCellSize();
-            int stride = cell + GRID_GAP;
-            int width = size.width() * stride - GRID_GAP;
-            int height = size.height() * stride - GRID_GAP;
+            int cellW = gridCellWidth();
+            int cellH = gridCellHeight();
+            int strideX = cellW + GRID_GAP;
+            int strideY = cellH + GRID_GAP;
+            int width = size.width() * strideX - GRID_GAP;
+            int height = size.height() * strideY - GRID_GAP;
             int x = Math.round((mouseX - originX) / layoutScale);
             int y = Math.round((mouseY - originY) / layoutScale);
             // Match the backpack footprint and keep the grabbed cell under
             // the pointer, just as heldPlacementAt does for the drop preview.
-            int left = x - cell / 2 - (heldMenuSlot >= 0 ? heldCellOffsetX * stride : 0);
-            int top = y - cell / 2 - (heldMenuSlot >= 0 ? heldCellOffsetY * stride : 0);
+            int left = x - cellW / 2 - (heldMenuSlot >= 0 ? heldCellOffsetX * strideX : 0);
+            int top = y - cellH / 2 - (heldMenuSlot >= 0 ? heldCellOffsetY * strideY : 0);
             graphics.pose().pushPose();
             graphics.pose().translate(0.0F, 0.0F, 400.0F);
             try {
@@ -2539,35 +2541,68 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         }
     }
 
-    private void drawHeldPlacementPreview(GuiGraphics graphics, int mouseX, int mouseY) {
-        int[] placement = heldPlacementAt(mouseX, mouseY);
-        ItemStack held = contextStackAt(heldMenuSlot);
-        if (heldMenuSlot >= ProjectYInventoryMenu.ARMOR_SLOT || placement == null || held.isEmpty()) {
-            return;
+    private void drawHeldPlacementPreview(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                          int mouseX, int mouseY) {
+        ItemStack held;
+        int[] placement;
+        boolean valid;
+        if (heldMenuSlot >= 0 && heldMenuSlot < ProjectYInventoryMenu.ARMOR_SLOT) {
+            held = contextStackAt(heldMenuSlot);
+            placement = heldPlacementAt(mouseX, mouseY);
+            if (placement == null || held.isEmpty()) {
+                placementPreviewActive = false;
+                previewAlpha = UiAnim.approach(previewAlpha, 0.0F, containerFrameDt, 28.0F);
+                return;
+            }
+            valid = canPlaceOrSwap(placement[0], placement[1], heldMenuSlot);
+        } else {
+            held = heldMenuSlot >= 0 ? contextStackAt(heldMenuSlot) : menu.getCarried();
+            placement = gridCellAt(mouseX, mouseY);
+            if (placement == null || held.isEmpty()) {
+                placementPreviewActive = false;
+                previewAlpha = UiAnim.approach(previewAlpha, 0.0F, containerFrameDt, 28.0F);
+                return;
+            }
+            valid = isPlacementAvailable(placement[0], placement[1], held, -1);
         }
         InventoryItemSize size = InventoryItemSize.resolve(held);
-        boolean valid = canPlaceOrSwap(placement[0], placement[1], heldMenuSlot);
-        int color = valid ? withAlpha(COLOR_ACCENT, 0xCC) : 0xCCB84B45;
-        int left = cellLeft(placement[0]);
-        int top = cellTop(placement[1]);
-        int right = cellLeft(placement[0] + size.width() - 1) + gridCellSize();
-        int bottom = cellTop(placement[1] + size.height() - 1) + gridCellSize();
-        graphics.fill(left + 2, top + 2, right - 2, bottom - 2,
-                valid ? withAlpha(COLOR_ACCENT, 0x28) : 0x28B84B45);
-        graphics.fill(left, top, right, top + 2, color);
-        graphics.fill(left, bottom - 2, right, bottom, color);
-        graphics.fill(left, top, left + 2, bottom, color);
-        graphics.fill(right - 2, top, right, bottom, color);
+        float targetLeft = cellLeft(placement[0]);
+        float targetTop = cellTop(placement[1]);
+        float targetRight = cellLeft(placement[0] + size.width() - 1) + gridCellWidth();
+        float targetBottom = cellTop(placement[1] + size.height() - 1) + gridCellHeight();
+        if (!placementPreviewActive || previewAlpha <= 0.02F) {
+            previewLeft = targetLeft;
+            previewTop = targetTop;
+            previewRight = targetRight;
+            previewBottom = targetBottom;
+            previewValidMix = valid ? 1.0F : 0.0F;
+            placementPreviewActive = true;
+        } else {
+            previewLeft = UiAnim.approach(previewLeft, targetLeft, containerFrameDt, 30.0F, 0.25F);
+            previewTop = UiAnim.approach(previewTop, targetTop, containerFrameDt, 30.0F, 0.25F);
+            previewRight = UiAnim.approach(previewRight, targetRight, containerFrameDt, 30.0F, 0.25F);
+            previewBottom = UiAnim.approach(previewBottom, targetBottom, containerFrameDt, 30.0F, 0.25F);
+            previewValidMix = UiAnim.approach(previewValidMix, valid ? 1.0F : 0.0F, containerFrameDt, 22.0F);
+        }
+        previewAlpha = UiAnim.approach(previewAlpha, 1.0F, containerFrameDt, 24.0F);
+
+        int fill = UiAnim.scaleAlpha(UiAnim.lerpArgb(0x32D94038, 0x2AFFAF32, previewValidMix), previewAlpha);
+        int rim = UiAnim.scaleAlpha(UiAnim.lerpArgb(0xB8D94038, 0x98FFAF32, previewValidMix), previewAlpha);
+        int brackets = UiAnim.scaleAlpha(UiAnim.lerpArgb(0xFFFF6E66, FieldInventoryTheme.ACCENT_BRIGHT, previewValidMix), previewAlpha);
+        int left = Math.round(previewLeft);
+        int top = Math.round(previewTop);
+        int right = Math.round(previewRight);
+        int bottom = Math.round(previewBottom);
+        roundRect(modern, left + 1, top + 1, right - 1, bottom - 1, fill, 3.5F);
+        modern.setColor(rim);
+        modern.setStrokeWidth(0.85F);
+        modern.strokeRoundRect(previewLeft + 0.5F, previewTop + 0.5F, previewRight - 0.5F, previewBottom - 0.5F, 4.0F);
+        FieldInventoryTheme.cornerBrackets(modern, previewLeft, previewTop, previewRight, previewBottom, 4.0F, 9.0F, brackets, 1.35F);
     }
 
     private void drawPanel(GuiGraphics graphics, ExtendedGuiGraphics modern,
                            int left, int top, int right, int bottom) {
         FieldInventoryTheme.panel(graphics, modern, left, top, right, bottom);
-    }
-
-    private void drawPanelHeader(GuiGraphics graphics, int left, int right, int top, String title) {
-        drawScaledLootText(graphics, title, left + 16, top + 13, 1.5F, COLOR_TEXT);
-        graphics.fill(left + 16, top + 38, right - 16, top + 39, FieldInventoryTheme.DIVIDER);
     }
 
     /** Draws a softly filtered equipment icon while preserving its aspect ratio. */
@@ -2645,11 +2680,13 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     private GridEntry gridEntryAt(double mouseX, double mouseY) {
         double x = toDesignX(mouseX);
         double y = toDesignY(mouseY);
+        int cellW = gridCellWidth();
+        int cellH = gridCellHeight();
         for (GridEntry entry : entries) {
             int left = cellLeft(entry.x());
             int top = cellTop(entry.y());
-            int right = cellLeft(entry.x() + entry.width() - 1) + gridCellSize();
-            int bottom = cellTop(entry.y() + entry.height() - 1) + gridCellSize();
+            int right = cellLeft(entry.x() + entry.width() - 1) + cellW;
+            int bottom = cellTop(entry.y() + entry.height() - 1) + cellH;
             if (x >= left && x < right && y >= top && y < bottom) {
                 return entry;
             }
@@ -2662,11 +2699,12 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         heldMenuSlot = entry.menuSlot();
         double localX = toDesignX(mouseX) - cellLeft(entry.x());
         double localY = toDesignY(mouseY) - cellTop(entry.y());
-        int stride = gridCellSize() + GRID_GAP;
+        int strideX = gridCellWidth() + GRID_GAP;
+        int strideY = gridCellHeight() + GRID_GAP;
         heldCellOffsetX = Math.max(0, Math.min(entry.width() - 1,
-                (int) (localX / stride)));
+                (int) (localX / strideX)));
         heldCellOffsetY = Math.max(0, Math.min(entry.height() - 1,
-                (int) (localY / stride)));
+                (int) (localY / strideY)));
         draggingGridItem = true;
         gridItemDragged = false;
         dragStartX = mouseX;
@@ -2831,7 +2869,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     private int[] quickSlotRect(int loadoutSlot) {
         int index = loadoutSlot - ProjectYWeaponLoadout.QUICK_SLOT_START;
-        int left = EQUIPMENT_LEFT + 16 + index * (QUICK_SLOT_SIZE + QUICK_SLOT_GAP);
+        int left = EQUIPMENT_LEFT + 15 + index * (QUICK_SLOT_SIZE + QUICK_SLOT_GAP);
         return new int[]{left, QUICK_SLOT_TOP, left + QUICK_SLOT_SIZE,
                 QUICK_SLOT_TOP + QUICK_SLOT_HEIGHT};
     }
@@ -2980,8 +3018,20 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         return lootLayout.rows();
     }
 
+    private int lootTrayLeft() {
+        return EQUIPMENT_LEFT + TRAY_PAD;
+    }
+
+    private int lootTrayRight() {
+        return LOOT_PANEL_RIGHT - TRAY_PAD;
+    }
+
+    private int lootTrayBottom() {
+        return lootGridBottom() + LOOT_TRAY_PAD;
+    }
+
     private int lootPanelInnerWidth() {
-        return LOOT_PANEL_RIGHT - EQUIPMENT_LEFT - 32;
+        return (lootTrayRight() - lootTrayLeft()) - LOOT_TRAY_PAD * 2;
     }
 
     private int lootCellSize() {
@@ -2994,7 +3044,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     }
 
     private int lootGridLeft() {
-        return EQUIPMENT_LEFT + 16 + (lootPanelInnerWidth() - lootGridWidth()) / 2;
+        return lootTrayLeft() + LOOT_TRAY_PAD + (lootPanelInnerWidth() - lootGridWidth()) / 2;
     }
 
     private int lootGridBottom() {
@@ -3028,33 +3078,47 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         return menu.hasLootContainer() ? LOOT_BACKPACK_PANEL_LEFT : GRID_PANEL_LEFT;
     }
 
-    private int gridCellSize() {
+    private int trayLeft() {
+        return backpackPanelLeft() + TRAY_PAD;
+    }
+
+    private int trayRight() {
+        return GRID_PANEL_RIGHT - TRAY_PAD;
+    }
+
+    private int gridCellWidth() {
         return menu.hasLootContainer() ? GRID_CELL_LOOT : GRID_CELL_NORMAL;
     }
 
+    private int gridCellHeight() {
+        return gridCellWidth();
+    }
+
+    private int gridTop() {
+        int gridHeight = GRID_ROWS * gridCellHeight() + (GRID_ROWS - 1) * GRID_GAP;
+        return TRAY_TOP + ((TRAY_BOTTOM - TRAY_TOP) - gridHeight) / 2;
+    }
+
     private int gridWidth() {
-        return GRID_COLUMNS * (gridCellSize() + GRID_GAP) - GRID_GAP;
+        return GRID_COLUMNS * (gridCellWidth() + GRID_GAP) - GRID_GAP;
     }
 
     private int gridLeft() {
-        return backpackPanelLeft() + ((GRID_PANEL_RIGHT - backpackPanelLeft()) - gridWidth()) / 2;
-    }
-
-    private int gridBottom() {
-        return GRID_TOP + GRID_ROWS * (gridCellSize() + GRID_GAP) - GRID_GAP;
+        return trayLeft() + ((trayRight() - trayLeft()) - gridWidth()) / 2;
     }
 
     private int[] gridCellAt(double mouseX, double mouseY) {
         double x = toDesignX(mouseX) - gridLeft();
-        double y = toDesignY(mouseY) - GRID_TOP;
-        int stride = gridCellSize() + GRID_GAP;
-        int gridWidth = GRID_COLUMNS * stride - GRID_GAP;
-        int gridHeight = GRID_ROWS * stride - GRID_GAP;
+        double y = toDesignY(mouseY) - gridTop();
+        int strideX = gridCellWidth() + GRID_GAP;
+        int strideY = gridCellHeight() + GRID_GAP;
+        int gridWidth = GRID_COLUMNS * strideX - GRID_GAP;
+        int gridHeight = GRID_ROWS * strideY - GRID_GAP;
         if (x < 0 || y < 0 || x >= gridWidth || y >= gridHeight) {
             return null;
         }
-        int column = (int) (x / stride);
-        int row = (int) (y / stride);
+        int column = (int) (x / strideX);
+        int row = (int) (y / strideY);
         if (column < 0 || column >= GRID_COLUMNS || row < 0 || row >= GRID_ROWS) {
             return null;
         }
@@ -3173,11 +3237,11 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
     }
 
     private int cellLeft(int column) {
-        return gridLeft() + column * (gridCellSize() + GRID_GAP);
+        return gridLeft() + column * (gridCellWidth() + GRID_GAP);
     }
 
     private int cellTop(int row) {
-        return GRID_TOP + row * (gridCellSize() + GRID_GAP);
+        return gridTop() + row * (gridCellHeight() + GRID_GAP);
     }
 
     private boolean isInside(double mouseX, double mouseY, int left, int top, int right, int bottom) {
@@ -3251,8 +3315,53 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         return open.getString().isEmpty() ? menu.artefactActionError() : open;
     }
 
-    private String formatRoubles(int roubles) {
-        return String.format(java.util.Locale.ROOT, "%,d", roubles).replace(',', ' ');
+    private void drawInventoryStatus(GuiGraphics graphics, ExtendedGuiGraphics modern) {
+        String text = inventoryStatusMessage().getString();
+        if (text.isEmpty()) {
+            lastStatusText = "";
+            statusShownAtMs = 0L;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!text.equals(lastStatusText)) {
+            lastStatusText = text;
+            statusShownAtMs = now;
+            statusShakeElapsed = 0.0F;
+        }
+        if (statusShakeElapsed < STATUS_SHAKE_SEC) {
+            statusShakeElapsed += containerFrameDt;
+        }
+        long elapsed = now - statusShownAtMs;
+        if (elapsed >= STATUS_VISIBLE_MS + STATUS_FADE_MS) {
+            return;
+        }
+        float fadeIn = UiAnim.easeOutCubic(elapsed / 120.0F);
+        float fadeOut = elapsed > STATUS_VISIBLE_MS
+                ? 1.0F - (elapsed - STATUS_VISIBLE_MS) / (float) STATUS_FADE_MS
+                : 1.0F;
+        float alpha = Math.max(0.0F, Math.min(1.0F, Math.min(fadeIn, fadeOut)));
+        if (alpha < 0.02F) {
+            return;
+        }
+        int maxWidth = (trayRight() - trayLeft()) - STATUS_PAD_X * 2 - 4;
+        String shown = fitText(text, maxWidth);
+        int textWidth = font.width(shown);
+        int plateWidth = textWidth + STATUS_PAD_X * 2 + 4;
+        int centerX = (trayLeft() + trayRight()) / 2;
+        int shakeX = Math.round(UiAnim.dampedShake(statusShakeElapsed, STATUS_SHAKE_SEC, 2.5F, 3.0F));
+        int slideY = Math.round((1.0F - fadeIn) * 4.0F);
+        int left = centerX - plateWidth / 2 + shakeX;
+        int right = left + plateWidth;
+        int top = STATUS_TOP + slideY;
+        int bottom = top + STATUS_HEIGHT;
+
+        FieldInventoryTheme.contextPopup(graphics, modern, left, top, right, bottom, alpha);
+        int barAlpha = Math.round(230 * alpha);
+        GlassTheme.fillRoundRect(modern, left + 1, top + 5, left + 3, bottom - 5,
+                withAlpha(COLOR_ACCENT, barAlpha), 1.0F);
+        int textAlpha = Math.round(255 * alpha);
+        drawText(graphics, shown, left + STATUS_PAD_X + 4, top + (STATUS_HEIGHT - font.lineHeight) / 2 + 1,
+                withAlpha(COLOR_TEXT, textAlpha));
     }
 
     private enum ContextActionKind {

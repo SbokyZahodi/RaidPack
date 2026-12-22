@@ -2,8 +2,8 @@ package com.raidpack.client;
 
 import com.raidpack.anomalies.AnomalyType;
 
-final class AnomalyVolumeParams {
-    record Shape(float rx, float ry, float rz, float yCenter, boolean fullSphere) {
+public final class AnomalyVolumeParams {
+    public record Shape(float rx, float ry, float rz, float yCenter, boolean fullSphere) {
     }
 
     private AnomalyVolumeParams() {

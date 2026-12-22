@@ -64,7 +64,7 @@ public final class TradeRankTest {
         require(device.isUnlocked(0), "Devices must remain available to novices");
         container("makeshift_artefact_container", Rank.NOVICE, 100_000);
         container("stalker_artefact_container", Rank.EXPERIENCED, 350_000);
-        container("masterwork_artefact_container", Rank.VETERAN, 500_000);
+        container("masterwork_artefact_container", Rank.MASTER, 500_000);
         System.out.println("Trade ranks: " + checked
                 + " catalog offers, thresholds, downgrade, starter gear and exemptions passed (no game started).");
     }

@@ -31,6 +31,9 @@ public final class ProjectYPauseScreen extends Screen {
         return I18n.get(key, args);
     }
 
+    private final UiAnim.FrameClock frameClock = new UiAnim.FrameClock();
+    private final float[] buttonHover = new float[BUTTONS.length];
+    private float openElapsed;
     private float layoutScale = 1.0F;
     private float originX;
     private float originY;
@@ -46,6 +49,9 @@ public final class ProjectYPauseScreen extends Screen {
     @Override
     protected void init() {
         updateLayout();
+        frameClock.reset();
+        openElapsed = 0.0F;
+        java.util.Arrays.fill(buttonHover, 0.0F);
         if (!isEnabled(BUTTONS[focusedButton].action())) {
             focusedButton = nextFocusable(focusedButton, 1);
         }
@@ -59,59 +65,87 @@ public final class ProjectYPauseScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         updateLayout();
+        float dt = frameClock.step();
+        openElapsed = Math.min(1.0F, openElapsed + Math.max(dt, openElapsed == 0.0F ? 1.0F / 120.0F : 0.0F));
+        float bgAlpha = UiAnim.easeOutCubic(openElapsed / 0.13F);
         double designMouseX = toDesignX(mouseX);
         double designMouseY = toDesignY(mouseY);
 
         // The standard background enters Modern UI's configured blur pipeline.
         // Do not stack the old opaque GlassTheme backdrop over the blurred world.
         renderBackground(graphics);
-        graphics.fill(0, 0, width, height, 0x40070B09);
-        graphics.fillGradient(0, 0, width, height / 4, 0x50000000, 0x00000000);
-        graphics.fillGradient(0, height * 3 / 4, width, height, 0x00000000, 0x60000000);
+        graphics.fill(0, 0, width, height, UiAnim.scaleAlpha(0x44050607, bgAlpha));
+        graphics.fillGradient(0, 0, width, height / 4, UiAnim.scaleAlpha(0x50000000, bgAlpha), 0x00000000);
+        graphics.fillGradient(0, height * 3 / 4, width, height, 0x00000000, UiAnim.scaleAlpha(0x60000000, bgAlpha));
+
+        int hoveredIndex = buttonAt(designMouseX, designMouseY);
+        int activeIndex = hoveredIndex >= 0 ? hoveredIndex : (keyboardFocus ? focusedButton : -1);
+        UiAnim.stepHoverArray(buttonHover, activeIndex, dt, 18.0F);
 
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
         graphics.pose().scale(layoutScale, layoutScale, 1.0F);
         try {
-            int hoveredIndex = buttonAt(designMouseX, designMouseY);
             for (int index = 0; index < BUTTONS.length; index++) {
-                drawButtonPlate(graphics, index, hoveredIndex);
+                drawButtonPlate(graphics, index);
             }
             drawHeader(graphics);
             for (int index = 0; index < BUTTONS.length; index++) {
-                drawButtonLabel(graphics, index, hoveredIndex);
+                drawButtonLabel(graphics, index);
             }
         } finally {
             graphics.pose().popPose();
         }
     }
 
-    private void drawHeader(GuiGraphics graphics) {
-        // Same approved artwork and mipmapped filtering as the title screen header.
-        SmoothGuiTextures.draw(graphics, WORDMARK, 1.0F, () ->
-                graphics.blit(WORDMARK, 52, 74, 360, 120,
-                        0, 0, 2172, 724, 2172, 724));
+    private float headerReveal() {
+        return UiAnim.easeOutCubic(openElapsed / 0.145F);
     }
 
-    private void drawButtonPlate(GuiGraphics graphics, int index, int hoveredIndex) {
-        ButtonSpec button = BUTTONS[index];
-        boolean hovered = index == hoveredIndex;
-        boolean focused = keyboardFocus && index == focusedButton;
-        boolean enabled = isEnabled(button.action());
-        if (button.action() == ButtonAction.RESUME) {
-            ProjectYMenuArt.primaryButton(graphics, button.left(), button.top(),
-                    button.right(), button.bottom(), hovered, focused, enabled);
-        } else {
-            ProjectYMenuArt.menuActionButton(graphics, button.left(), button.top(),
-                    button.right(), button.bottom(), hovered, focused, enabled);
+    private float buttonReveal(int index) {
+        return UiAnim.easeOutCubic((openElapsed - 0.02F - index * 0.02F) / 0.13F);
+    }
+
+    private void drawHeader(GuiGraphics graphics) {
+        float reveal = headerReveal();
+        if (reveal <= 0.01F) return;
+        graphics.pose().pushPose();
+        graphics.pose().translate(-(1.0F - reveal) * 4.5F, 0.0F, 0.0F);
+        try {
+            // Same approved artwork and mipmapped filtering as the title screen header.
+            SmoothGuiTextures.draw(graphics, WORDMARK, reveal, () ->
+                    graphics.blit(WORDMARK, 52, 74, 360, 120,
+                            0, 0, 2172, 724, 2172, 724));
+        } finally {
+            graphics.pose().popPose();
         }
     }
 
-    private void drawButtonLabel(GuiGraphics graphics, int index, int hoveredIndex) {
+    private void drawButtonPlate(GuiGraphics graphics, int index) {
+        float reveal = buttonReveal(index);
+        if (reveal <= 0.01F) return;
+        ButtonSpec button = BUTTONS[index];
+        float hover = buttonHover[index];
+        boolean focused = keyboardFocus && index == focusedButton;
+        boolean enabled = isEnabled(button.action());
+        int slideX = Math.round(-(1.0F - reveal) * 5.0F);
+        if (button.action() == ButtonAction.RESUME) {
+            ProjectYMenuArt.primaryButton(graphics, button.left() + slideX, button.top(),
+                    button.right() + slideX, button.bottom(), hover, focused, enabled, reveal);
+        } else {
+            ProjectYMenuArt.menuActionButton(graphics, button.left() + slideX, button.top(),
+                    button.right() + slideX, button.bottom(), hover, focused, enabled, reveal);
+        }
+    }
+
+    private void drawButtonLabel(GuiGraphics graphics, int index) {
+        float reveal = buttonReveal(index);
+        if (reveal < 0.05F) return;
         ButtonSpec button = BUTTONS[index];
         boolean enabled = isEnabled(button.action());
         boolean primary = button.action() == ButtonAction.RESUME;
         boolean quit = button.action() == ButtonAction.QUIT_TO_TITLE;
+        float hover = enabled ? buttonHover[index] : 0.0F;
         String hint = hint(button);
         String bi = tr(button.label());
         int size = quit ? 14 : 18;
@@ -119,19 +153,21 @@ public final class ProjectYPauseScreen extends Screen {
         while (size > 10 && Math.round(font.width(bi) * (size / 9.0F)) > availableWidth) {
             size--;
         }
-        int color = !enabled ? ProjectYMenuArt.DISABLED_TEXT : primary ? ProjectYMenuArt.ON_AMBER
-                : index == hoveredIndex ? ProjectYMenuArt.AMBER : ProjectYMenuArt.TEXT;
+        int baseColor = !enabled ? ProjectYMenuArt.DISABLED_TEXT : primary ? ProjectYMenuArt.ON_AMBER
+                : UiAnim.lerpArgb(ProjectYMenuArt.TEXT, ProjectYMenuArt.AMBER, hover);
+        int color = UiAnim.scaleAlpha(baseColor, reveal);
         int y = button.top() + (button.height() - size) / 2 - 1;
         if (!hint.isEmpty()) {
             y -= 7;
         }
-        drawText(graphics, bi, button.left() + 28, y, color, size);
+        int slideX = Math.round(-(1.0F - reveal) * 5.0F);
+        drawText(graphics, bi, button.left() + 28 + slideX, y, color, size);
         if (!hint.isEmpty()) {
-            drawText(graphics, hint, button.left() + 28, y + size + 3,
-                    enabled ? ProjectYMenuArt.MUTED : ProjectYMenuArt.DISABLED_TEXT, 10);
+            drawText(graphics, hint, button.left() + 28 + slideX, y + size + 3,
+                    UiAnim.scaleAlpha(enabled ? ProjectYMenuArt.MUTED : ProjectYMenuArt.DISABLED_TEXT, reveal), 10);
         }
         int iconSize = quit ? 20 : 22;
-        float iconLeft = button.right() - 32.0F - iconSize / 2.0F;
+        float iconLeft = button.right() - 32.0F - iconSize / 2.0F - (1.0F - reveal) * 5.0F;
         PauseMenuGlyphs.Icon icon = switch (button.action()) {
             case RESUME -> PauseMenuGlyphs.Icon.PLAY;
             case OPTIONS -> PauseMenuGlyphs.Icon.SETTINGS;

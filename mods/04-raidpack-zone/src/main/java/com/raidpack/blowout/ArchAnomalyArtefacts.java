@@ -1,8 +1,10 @@
 package com.raidpack.blowout;
 
 import com.raidpack.ExampleMod;
+import com.raidpack.anomalies.AnomalyInstance;
 import com.raidpack.anomalies.AnomalyType;
 import com.raidpack.anomalies.AnomalyZoneSpawner;
+import com.raidpack.anomalies.DynamicRaidHazards;
 import com.raidpack.content.ArtefactContent;
 import com.raidpack.content.artefact.ArtefactItem;
 import com.raidpack.region.ZoneRegion;
@@ -23,6 +25,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -36,6 +39,10 @@ public final class ArchAnomalyArtefacts {
     private static final String TAG_STANDING = "projecty_standing_artefact";
     private static final String TAG_SESSION = "projecty_standing_session";
     private static final int STANDING_LIFESPAN_TICKS = 20 * 60 * 25;
+    /** Horizontal distance range from an active anomaly field to its artefact. */
+    private static final double FIELD_ARTEFACT_MIN_DISTANCE = 4.0D;
+    private static final double FIELD_ARTEFACT_MAX_DISTANCE = 9.0D;
+    private static final int FIELD_ARTEFACT_ATTEMPTS = 24;
 
     private ArchAnomalyArtefacts() {
     }
@@ -57,7 +64,7 @@ public final class ArchAnomalyArtefacts {
         String dimensionId = level.dimension().location().toString();
         List<ZoneRegion> protectedZones = protectedRegions(regions, dimensionId);
         Random rng = new Random(level.random.nextLong());
-        boolean fever = modifier != null && modifier.boostsStandingArtefacts();
+        boolean surge = modifier != null && modifier.boostsStandingArtefacts();
 
         for (ZoneRegion zone : regions.all()) {
             if (!zone.dimensionId().equals(dimensionId)
@@ -70,11 +77,35 @@ public final class ArchAnomalyArtefacts {
                 continue;
             }
             List<String> typeIds = types.stream().map(AnomalyType::id).toList();
-            int count = ArchAnomalyArtefactRules.rollCount(rng, fever);
+            int zoneTier = ArchAnomalyArtefactRules.zoneTier(zone.type(), zone.id());
+            int count = ArchAnomalyArtefactRules.rollCount(rng, surge, zoneTier);
             for (int i = 0; i < count; i++) {
                 String artefactId = ArchAnomalyArtefactRules.rollArtefactId(
-                        rng, typeIds, allowRareOnLocation, fever);
-                spawnInZone(level, zone, dimensionId, protectedZones, artefactId, session, rng);
+                        rng, typeIds, allowRareOnLocation, surge, zoneTier);
+                spawnInZone(level, zone, dimensionId, protectedZones, artefactId, session, rng, zoneTier);
+            }
+        }
+
+        // Dynamic small anomaly clusters: a random subset harbors one thematic
+        // standing artefact so fresh fields along routes reward detector checks.
+        List<DynamicRaidHazards.ExposureZone> clusters = new ArrayList<>(
+                AnomalyZoneSpawner.dynamicClusters(dimensionId, boundaryId));
+        int clusterBudget = ArchAnomalyArtefactRules.rollDynamicClusterBudget(rng, clusters.size(), surge);
+        if (clusterBudget > 0) {
+            Collections.shuffle(clusters, rng);
+            int spawned = 0;
+            for (DynamicRaidHazards.ExposureZone cluster : clusters) {
+                if (spawned >= clusterBudget) {
+                    break;
+                }
+                if (cluster.anomalyType() == null) {
+                    continue;
+                }
+                String artefactId = ArchAnomalyArtefactRules.rollDynamicClusterArtefactId(
+                        rng, cluster.anomalyType().id(), allowRareOnLocation, surge);
+                if (spawnInCluster(level, boundary, cluster, dimensionId, protectedZones, artefactId, session, rng)) {
+                    spawned++;
+                }
             }
         }
     }
@@ -113,8 +144,8 @@ public final class ArchAnomalyArtefacts {
 
     private static void spawnInZone(ServerLevel level, ZoneRegion zone, String dimensionId,
                                     List<ZoneRegion> protectedZones, String artefactId,
-                                    long session, Random rng) {
-        ItemStack stack = stackFor(level, artefactId);
+                                    long session, Random rng, int zoneTier) {
+        ItemStack stack = stackFor(level, artefactId, zoneTier);
         if (stack.isEmpty()) {
             return;
         }
@@ -135,8 +166,68 @@ public final class ArchAnomalyArtefacts {
         }
     }
 
+    private static boolean spawnInCluster(ServerLevel level, ZoneRegion boundary,
+                                          DynamicRaidHazards.ExposureZone cluster, String dimensionId,
+                                          List<ZoneRegion> protectedZones, String artefactId,
+                                          long session, Random rng) {
+        ItemStack stack = stackFor(level, artefactId);
+        if (stack.isEmpty()) {
+            return false;
+        }
+        BlockPos landing = findClusterLanding(level, boundary, cluster, dimensionId, protectedZones, rng);
+        if (landing == null) {
+            return false;
+        }
+        ItemEntity artefact = new ItemEntity(level,
+                landing.getX() + 0.5D, landing.getY() + 0.6D, landing.getZ() + 0.5D, stack);
+        artefact.setDefaultPickUpDelay();
+        artefact.lifespan = STANDING_LIFESPAN_TICKS;
+        artefact.getPersistentData().putBoolean(TAG_STANDING, true);
+        artefact.getPersistentData().putLong(TAG_SESSION, session);
+        if (level.addFreshEntity(artefact)) {
+            level.sendParticles(ParticleTypes.END_ROD,
+                    landing.getX() + 0.5D, landing.getY() + 1.0D, landing.getZ() + 0.5D,
+                    6, 0.35D, 0.4D, 0.35D, 0.02D);
+            return true;
+        }
+        return false;
+    }
+
+    private static BlockPos findClusterLanding(ServerLevel level, ZoneRegion boundary,
+                                               DynamicRaidHazards.ExposureZone cluster,
+                                               String dimensionId, List<ZoneRegion> protectedZones,
+                                               Random rng) {
+        double maxDist = Math.max(2.0D, cluster.radius() - 2.0D);
+        for (int attempt = 0; attempt < 24; attempt++) {
+            double angle = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = Math.sqrt(rng.nextDouble()) * maxDist;
+            int x = cluster.centerX() + (int) Math.round(Math.cos(angle) * dist);
+            int z = cluster.centerZ() + (int) Math.round(Math.sin(angle) * dist);
+            BlockPos probe = new BlockPos(x, boundary.min().getY(), z);
+            if (!boundary.containsHorizontal(dimensionId, probe)
+                    || isProtected(protectedZones, dimensionId, probe)) {
+                continue;
+            }
+            int surface = level.getChunk(x >> 4, z >> 4)
+                    .getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+            if (surface <= level.getMinBuildHeight() + 1 || surface >= level.getMaxBuildHeight() - 2) {
+                continue;
+            }
+            BlockPos pos = new BlockPos(x, surface, z);
+            if (!level.getFluidState(pos).isEmpty() || !level.getFluidState(pos.below()).isEmpty()) {
+                continue;
+            }
+            return pos;
+        }
+        return null;
+    }
+
     private static BlockPos findLanding(ServerLevel level, ZoneRegion zone, String dimensionId,
                                         List<ZoneRegion> protectedZones, Random rng) {
+        BlockPos nearField = findNearFieldLanding(level, zone, dimensionId, protectedZones, rng);
+        if (nearField != null) {
+            return nearField;
+        }
         int minX = zone.min().getX() + 2;
         int maxX = Math.max(minX, zone.max().getX() - 2);
         int minZ = zone.min().getZ() + 2;
@@ -157,7 +248,46 @@ public final class ArchAnomalyArtefacts {
                 continue;
             }
             BlockPos pos = new BlockPos(x, surface, z);
-            if (!level.getFluidState(pos).isEmpty() || !level.getFluidState(pos.below()).isEmpty()) {
+            if (!zone.containsHazard(dimensionId, pos)
+                    || !level.getFluidState(pos).isEmpty() || !level.getFluidState(pos.below()).isEmpty()) {
+                continue;
+            }
+            return pos;
+        }
+        return null;
+    }
+
+    /**
+     * Places the artefact beside one of the zone's currently active anomaly
+     * fields so it can be found while exploring the fields instead of getting
+     * lost in an empty corner of the whole zone footprint.
+     */
+    private static BlockPos findNearFieldLanding(ServerLevel level, ZoneRegion zone, String dimensionId,
+                                                List<ZoneRegion> protectedZones, Random rng) {
+        List<AnomalyInstance> fields = AnomalyZoneSpawner.zoneInstances(dimensionId, zone.id());
+        if (fields.isEmpty()) {
+            return null;
+        }
+        for (int attempt = 0; attempt < FIELD_ARTEFACT_ATTEMPTS; attempt++) {
+            AnomalyInstance field = fields.get(rng.nextInt(fields.size()));
+            double angle = rng.nextDouble() * Math.PI * 2.0D;
+            double distance = FIELD_ARTEFACT_MIN_DISTANCE
+                    + rng.nextDouble() * (FIELD_ARTEFACT_MAX_DISTANCE - FIELD_ARTEFACT_MIN_DISTANCE);
+            int x = (int) Math.round(field.center().x + Math.cos(angle) * distance);
+            int z = (int) Math.round(field.center().z + Math.sin(angle) * distance);
+            BlockPos probe = new BlockPos(x, zone.min().getY(), z);
+            if (!zone.containsHorizontal(dimensionId, probe)
+                    || isProtected(protectedZones, dimensionId, probe)) {
+                continue;
+            }
+            int surface = level.getChunk(x >> 4, z >> 4)
+                    .getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+            if (surface <= level.getMinBuildHeight() + 1 || surface >= level.getMaxBuildHeight() - 2) {
+                continue;
+            }
+            BlockPos pos = new BlockPos(x, surface, z);
+            if (!zone.containsHazard(dimensionId, pos)
+                    || !level.getFluidState(pos).isEmpty() || !level.getFluidState(pos.below()).isEmpty()) {
                 continue;
             }
             return pos;
@@ -200,9 +330,20 @@ public final class ArchAnomalyArtefacts {
     }
 
     private static ItemStack stackFor(ServerLevel level, String artefactId) {
+        return stackFor(level, artefactId, 1);
+    }
+
+    private static ItemStack stackFor(ServerLevel level, String artefactId, int zoneTier) {
         for (ArtefactContent.Entry entry : ArtefactContent.entries()) {
             if (entry.definition().id().equals(artefactId)) {
-                return ArtefactItem.createFind(entry.item().get(), level.random);
+                ItemStack first = ArtefactItem.createFind(entry.item().get(), level.random);
+                if (zoneTier >= 2 && ArtefactItem.brightness(first) == 0) {
+                    ItemStack reroll = ArtefactItem.createFind(entry.item().get(), level.random);
+                    if (ArtefactItem.brightness(reroll) > ArtefactItem.brightness(first)) {
+                        return reroll;
+                    }
+                }
+                return first;
             }
         }
         return ItemStack.EMPTY;

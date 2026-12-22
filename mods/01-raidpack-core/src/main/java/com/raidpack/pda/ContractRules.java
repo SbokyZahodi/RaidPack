@@ -257,7 +257,7 @@ public final class ContractRules {
         Objective objective = new Objective(target.id(), min + random.nextInt(max - min + 1));
         int difficulty = difficulty(type, objective);
         return new Rolled(type, objective, money(type, objective, tier), rating(type, objective), difficulty,
-                gearLocation(difficulty));
+                tier >= 2 ? QuestLocation.SVALKA : gearLocation(difficulty));
     }
 
     static QuestLocation gearLocation(int difficulty) {

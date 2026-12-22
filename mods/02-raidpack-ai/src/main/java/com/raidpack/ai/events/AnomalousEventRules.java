@@ -18,12 +18,20 @@ public final class AnomalousEventRules {
     public static final int CASE_SLOTS = 6;
     public static final int RIFT_ARTEFACTS = 3;
     public static final int UNSTABLE_ARTEFACTS = 3;
+    public static final int RARE_PACK_ARTEFACTS = 3;
+    public static final int RARE_PACK_TIER = 2;
+    public static final int RARE_PACK_MIN_BRIGHTNESS = 3;
+    public static final int RARE_PACK_MAX_BRIGHTNESS = 4;
     public static final int RIFT_WAVE_COUNT = 2;
     /** The installation runs for exactly 100 seconds; the monitor gains one percent per second. */
     public static final long RIFT_STABILIZATION_TICKS = 100 * 20L;
     /** Mutant waves strike inside the run: the first after 20 seconds, the second 35 seconds later. */
     public static final long RIFT_WAVE_FIRST = 20 * 20L;
     public static final long RIFT_WAVE_SPACING = 35 * 20L;
+    /** Distance beyond which the player leaves a running installation undefended. */
+    public static final double RIFT_DEFEND_RADIUS = 48.0D;
+    /** Grace window before mutants destroy an unattended running installation. */
+    public static final long RIFT_ABANDON_TICKS = 10 * 20L;
     public static final int CARRIED_DOSE = 10; // per second before suit filtration
     public static final int FIELD_DOSE = 5;    // per second close to the unstable container
     public static final int FIELD_RADIUS = 15; // strong dose, blocks
@@ -112,6 +120,11 @@ public final class AnomalousEventRules {
         return locationLevel >= 2 ? ArtefactCatalog.Tier.UNCOMMON : ArtefactCatalog.Tier.COMMON;
     }
 
+    /** Barter rare pack rolls high brightness: grade 3 (75%) or grade 4 (25%). */
+    public static int rarePackBrightness(int roll) {
+        return ScientistScanRules.rollHighBrightness(roll);
+    }
+
     /**
      * Rift stabilization is a pure device run timer: the installation works for
      * a fixed 100 seconds and the mutant waves are hazards inside that window,
@@ -119,40 +132,61 @@ public final class AnomalousEventRules {
      * stall on an empty wave nor jump, and completion fires exactly once.
      */
     public static final class Rift {
-        private boolean started, ready, claimed;
+        private boolean started, ready, claimed, destroyed;
         private int waves;
         private long startedAt;
+        private long leftAt = -1L;
         public boolean start(long now, boolean guardsDead) {
-            if (started || !guardsDead) return false;
+            if (started || destroyed || !guardsDead) return false;
             started = true;
             startedAt = now;
+            leftAt = -1L;
             return true;
         }
         public boolean started() { return started; }
         public boolean ready() { return ready; }
+        public boolean destroyed() { return destroyed; }
+        public boolean abandoned() { return started && !ready && !destroyed && leftAt >= 0L; }
         public int waves() { return waves; }
+        /**
+         * Tracks whether the player has left the running installation undefended.
+         * Returns {@code true} once when mutants destroy the device after the grace window.
+         */
+        public boolean abandonTick(long now, boolean playerNear) {
+            if (!started || ready || destroyed) { leftAt = -1L; return false; }
+            if (playerNear) { leftAt = -1L; return false; }
+            if (leftAt < 0L) { leftAt = now; return false; }
+            if (now - leftAt >= RIFT_ABANDON_TICKS) {
+                destroyed = true;
+                leftAt = -1L;
+                return true;
+            }
+            return false;
+        }
         /** A wave is due at its fixed slot once the previous wave is confirmed cleared. */
         public boolean waveDue(long now, boolean previousCleared) {
-            return started && !ready && waves < RIFT_WAVE_COUNT && previousCleared
+            return started && !ready && !destroyed && waves < RIFT_WAVE_COUNT && previousCleared
                     && now >= startedAt + RIFT_WAVE_FIRST + waves * RIFT_WAVE_SPACING;
         }
         public void waveSpawned() {
-            if (!started || waves >= RIFT_WAVE_COUNT) throw new IllegalStateException("No rift wave is due");
+            if (!started || destroyed || waves >= RIFT_WAVE_COUNT) throw new IllegalStateException("No rift wave is due");
             waves++;
         }
         /** Stabilization ends with the run time, even if a late wave is still alive. */
         public boolean complete(long now) {
-            if (!started || ready || now - startedAt < RIFT_STABILIZATION_TICKS) return false;
+            if (!started || ready || destroyed || now - startedAt < RIFT_STABILIZATION_TICKS) return false;
             ready = true;
+            leftAt = -1L;
             return true;
         }
         public boolean claim() {
-            if (!ready || claimed) return false;
+            if (!ready || claimed || destroyed) return false;
             claimed = true;
             return true;
         }
         /** One percent per second of run time; never negative and never over the finish. */
         public int progress(long now) {
+            if (destroyed) return 0;
             if (ready) return 100;
             if (!started) return 0;
             long elapsed = Math.max(0, now - startedAt);

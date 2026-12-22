@@ -9,12 +9,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class FramedGround {
     private static final boolean PRESENT = ModList.get().isLoaded("framedblocks");
-    private static final Map<BlockState, Boolean> STANDABLE = new IdentityHashMap<>();
+    private static final Map<BlockState, Boolean> STANDABLE = new ConcurrentHashMap<>();
 
     private FramedGround() { }
 

@@ -11,17 +11,17 @@ public final class TradeLootContentTest {
 
     public static void main(String[] args) {
         var definitions = TradeLootContent.definitions();
-        check(definitions.size() == 40, "expected 40 trade-loot definitions");
+        check(definitions.size() == 42, "expected 42 trade-loot definitions");
         check(definitions.stream().filter(value -> value.rarity() == Rarity.COMMON).count() == 24,
                 "expected 24 common items");
         check(definitions.stream().filter(value -> value.rarity() == Rarity.UNCOMMON).count() == 10,
                 "expected 10 uncommon items");
-        check(definitions.stream().filter(value -> value.rarity() == Rarity.RARE).count() == 6,
-                "expected 6 rare items");
-        check(definitions.stream().mapToInt(TradeLootContent.Definition::weight).sum() == 322,
+        check(definitions.stream().filter(value -> value.rarity() == Rarity.RARE).count() == 8,
+                "expected 8 rare items");
+        check(definitions.stream().mapToInt(TradeLootContent.Definition::weight).sum() == 324,
                 "unexpected total loot weight");
         var ticketCounts = new java.util.HashMap<String, Integer>();
-        for (int ticket = 0; ticket < 322; ticket++) {
+        for (int ticket = 0; ticket < 324; ticket++) {
             ticketCounts.merge(TradeLootContent.definitionForTicket(ticket).id(), 1, Integer::sum);
         }
         for (var definition : definitions) {
@@ -70,6 +70,10 @@ public final class TradeLootContentTest {
         check(TradeLootContent.archiveIds().containsAll(archiveItems), "all new items belong to the archive pool");
         check(TradeLootContent.genericDefinitions().stream().noneMatch(value -> archiveItems.contains(value.id())),
                 "new archive items do not leak into the generic NPC pool");
+        check(TradeLootContent.genericDefinitions().stream()
+                        .noneMatch(value -> TradeLootContent.svalkaOnlyIds().contains(value.id())),
+                "Svalka T2 trophies do not leak into the generic pool");
+        check(poolTicketResolves(TradeLootContent.svalkaOnlyIds()), "Svalka T2 tickets resolve in pool");
         check(poolTicketResolves(TradeLootContent.archiveIds()), "archive tickets resolve in archive pool");
         var bulkyIds = java.util.Set.of("dead_laptop", "armor_parts");
         int ordinaryMax = definitions.stream()

@@ -9,13 +9,16 @@ import com.raidpack.inventory.ProjectYCurrency;
 import com.raidpack.inventory.ProjectYInventoryLayout;
 import com.raidpack.inventory.ProjectYInventoryMenu;
 import com.raidpack.inventory.ProjectYWeaponLoadout;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
@@ -23,21 +26,29 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 import net.minecraftforge.network.NetworkHooks;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.phys.AABB;
 import org.joml.Vector3f;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
@@ -56,6 +67,12 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     private static final EntityDataAccessor<CompoundTag> DATA_POSE =
             SynchedEntityData.defineId(CorpseEntity.class,
                     EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<Boolean> DATA_SETTLED =
+            SynchedEntityData.defineId(CorpseEntity.class,
+                    EntityDataSerializers.BOOLEAN);
+    private static final Map<VoxelShape, List<AABB>> SHAPE_BOX_CACHE = new IdentityHashMap<>();
+    private static final int MAX_CACHED_SHAPES = 1024;
+    private static final int MAX_DETAIL_BOXES = 32;
     private CorpseRig rig;
     private CorpsePose previousPose, currentPose, renderPose;
     private double originX, originY, originZ;
@@ -102,6 +119,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
                 new Vector3f((float) impulse.x, (float) impulse.y, (float) impulse.z).mul(20));
         currentPose = new CorpsePose(skeleton.bones.length);
         poseSeq = 0;
+        syncSettledState();
         updatePhysicsBounds();
         publishPose();
     }
@@ -109,6 +127,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     /** Advance the usual collapse before adding a body that was dead on arrival. */
     public void settleBeforeSpawn() {
         for (int tick = 0; tick < 60 && !rig.asleep(); tick++) advancePhysics();
+        syncSettledState();
         publishPose();
     }
 
@@ -134,18 +153,28 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
                 return;
             }
             if (advancePhysics()) publishPose();
+            syncSettledState();
         }
         if (corpseBounds != null) setBoundingBox(corpseBounds);
+    }
+
+    private void syncSettledState() {
+        boolean settled = rig != null && rig.settled();
+        noPhysics = settled;
+        if (entityData.get(DATA_SETTLED) != settled) {
+            entityData.set(DATA_SETTLED, settled);
+        }
+    }
+
+    /** True once the articulated ragdoll has come to rest on terrain and becomes pass-through. */
+    public boolean isSettled() {
+        return !level().isClientSide && rig != null ? rig.settled() : entityData.get(DATA_SETTLED);
     }
 
     private boolean advancePhysics() {
         List<CorpseRig.Box> terrain = new ArrayList<>();
         // Corners are swept between substeps, so only nearby terrain is needed.
-        for (var shape : level().getBlockCollisions(this, corpseBounds.inflate(0.35))) {
-            for (var box : shape.toAabbs()) terrain.add(new CorpseRig.Box(
-                    (float) (box.minX - originX), (float) (box.minY - originY), (float) (box.minZ - originZ),
-                    (float) (box.maxX - originX), (float) (box.maxY - originY), (float) (box.maxZ - originZ)));
-        }
+        collectTerrainBoxes(corpseBounds.inflate(0.35), terrain);
         terrain = CorpseRig.mergeTerrain(terrain);
         if (rig.asleep() && !terrain.equals(lastTerrain)) rig.wake();
         lastTerrain = terrain;
@@ -153,6 +182,83 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         rig.tick(terrain);
         updatePhysicsBounds();
         return true;
+    }
+
+    private void collectTerrainBoxes(AABB scan, List<CorpseRig.Box> terrain) {
+        Level level = level();
+        int minX = Mth.floor(scan.minX - 1.0E-7D) - 1;
+        int maxX = Mth.floor(scan.maxX + 1.0E-7D) + 1;
+        int minY = Math.max(level.getMinBuildHeight(), Mth.floor(scan.minY - 1.0E-7D) - 1);
+        int maxY = Math.min(level.getMaxBuildHeight() - 1, Mth.floor(scan.maxY + 1.0E-7D) + 1);
+        int minZ = Mth.floor(scan.minZ - 1.0E-7D) - 1;
+        int maxZ = Mth.floor(scan.maxZ + 1.0E-7D) + 1;
+        CollisionContext context = CollisionContext.of(this);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+        for (int bx = minX; bx <= maxX; bx++) {
+            for (int bz = minZ; bz <= maxZ; bz++) {
+                if (!level.hasChunk(bx >> 4, bz >> 4)) continue;
+                for (int by = minY; by <= maxY; by++) {
+                    cursor.set(bx, by, bz);
+                    BlockState state = level.getBlockState(cursor);
+                    if (state.isAir()) continue;
+                    VoxelShape shape = state.getCollisionShape(level, cursor, context);
+                    if (shape.isEmpty()) continue;
+                    if (shape == Shapes.block()) {
+                        if (bx < scan.maxX && bx + 1.0D > scan.minX
+                                && by < scan.maxY && by + 1.0D > scan.minY
+                                && bz < scan.maxZ && bz + 1.0D > scan.minZ) {
+                            addTerrainBox(terrain, bx, by, bz, bx + 1.0D, by + 1.0D, bz + 1.0D);
+                        }
+                        continue;
+                    }
+                    AABB bounds = shape.bounds();
+                    double bMinX = bounds.minX + bx, bMinY = bounds.minY + by, bMinZ = bounds.minZ + bz;
+                    double bMaxX = bounds.maxX + bx, bMaxY = bounds.maxY + by, bMaxZ = bounds.maxZ + bz;
+                    if (bMaxX <= scan.minX || bMinX >= scan.maxX
+                            || bMaxY <= scan.minY || bMinY >= scan.maxY
+                            || bMaxZ <= scan.minZ || bMinZ >= scan.maxZ) {
+                        continue;
+                    }
+                    if (isCoarseCollisionBlock(state)) {
+                        addTerrainBox(terrain, bMinX, bMinY, bMinZ, bMaxX, bMaxY, bMaxZ);
+                        continue;
+                    }
+                    List<AABB> boxes;
+                    synchronized (SHAPE_BOX_CACHE) {
+                        if (SHAPE_BOX_CACHE.size() > MAX_CACHED_SHAPES) SHAPE_BOX_CACHE.clear();
+                        boxes = SHAPE_BOX_CACHE.computeIfAbsent(shape, VoxelShape::toAabbs);
+                    }
+                    if (boxes.size() > MAX_DETAIL_BOXES) {
+                        addTerrainBox(terrain, bMinX, bMinY, bMinZ, bMaxX, bMaxY, bMaxZ);
+                        continue;
+                    }
+                    for (AABB box : boxes) {
+                        double x0 = box.minX + bx, y0 = box.minY + by, z0 = box.minZ + bz;
+                        double x1 = box.maxX + bx, y1 = box.maxY + by, z1 = box.maxZ + bz;
+                        if (x1 > scan.minX && x0 < scan.maxX
+                                && y1 > scan.minY && y0 < scan.maxY
+                                && z1 > scan.minZ && z0 < scan.maxZ) {
+                            addTerrainBox(terrain, x0, y0, z0, x1, y1, z1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private void addTerrainBox(List<CorpseRig.Box> terrain,
+                               double minX, double minY, double minZ,
+                               double maxX, double maxY, double maxZ) {
+        terrain.add(new CorpseRig.Box(
+                (float) (minX - originX), (float) (minY - originY), (float) (minZ - originZ),
+                (float) (maxX - originX), (float) (maxY - originY), (float) (maxZ - originZ)));
+    }
+
+    /** Decorative full-mode props can carry multi-million-cell BitSet voxel shapes; use their AABB bounds. */
+    private static boolean isCoarseCollisionBlock(BlockState state) {
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        return id != null && "zcraft_decorations".equals(id.getNamespace());
     }
 
     @Override
@@ -164,6 +270,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     @Override protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(DATA_POSE, new CompoundTag());
+        entityData.define(DATA_SETTLED, false);
     }
 
     private void updatePhysicsBounds() {
@@ -219,6 +326,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         buffer.writeDouble(corpseBounds.maxX);
         buffer.writeDouble(corpseBounds.maxY);
         buffer.writeDouble(corpseBounds.maxZ);
+        buffer.writeBoolean(rig != null && rig.settled());
         buffer.writeVarIntArray(currentPose.encode());
     }
 
@@ -233,6 +341,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         corpseBounds = new AABB(
                 buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
                 buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+        boolean settled = buffer.readBoolean();
         CorpsePose incoming = CorpsePose.decode(buffer.readVarIntArray());
         currentPose = incoming;
         previousPose = new CorpsePose(incoming.positions.length);
@@ -241,11 +350,17 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         renderPose.copyFrom(incoming);
         poseTick = tickCount;
         lastReceivedSeq = seq;
+        entityData.set(DATA_SETTLED, settled);
+        noPhysics = settled;
         setBoundingBox(corpseBounds);
     }
 
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
+        if (DATA_SETTLED.equals(key)) {
+            noPhysics = entityData.get(DATA_SETTLED);
+            return;
+        }
         if (!DATA_POSE.equals(key) || !level().isClientSide) return;
         CompoundTag tag = entityData.get(DATA_POSE);
         if (!tag.contains("bones")) return;
@@ -502,6 +617,30 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     }
 
     @Override
+    protected void pushEntities() {
+        if (isSettled()) {
+            return;
+        }
+        super.pushEntities();
+    }
+
+    @Override
+    protected void doPush(Entity entity) {
+        if (isSettled()) {
+            return;
+        }
+        super.doPush(entity);
+    }
+
+    @Override
+    public void push(Entity entity) {
+        if (isSettled()) {
+            return;
+        }
+        super.push(entity);
+    }
+
+    @Override
     public boolean isPickable() {
         return true;
     }
@@ -513,6 +652,11 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
 
     @Override
     public boolean canBeCollidedWith() {
+        return false;
+    }
+
+    @Override
+    public boolean canCollideWith(Entity entity) {
         return false;
     }
 

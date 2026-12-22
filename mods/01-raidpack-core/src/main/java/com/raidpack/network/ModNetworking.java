@@ -15,7 +15,7 @@ import java.util.Optional;
 /** Network contract between the zone editor screen and the authoritative server. */
 public final class ModNetworking {
     // The full Project Y backpack uses sparse server-to-client updates.
-    private static final String PROTOCOL_VERSION = "80";
+    private static final String PROTOCOL_VERSION = "85";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ExampleMod.MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -49,6 +49,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, OpenFieldDialoguePacket.class,
                 OpenFieldDialoguePacket::encode, OpenFieldDialoguePacket::decode, OpenFieldDialoguePacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, OpenVectorPdaPacket.class,
+                OpenVectorPdaPacket::encode, OpenVectorPdaPacket::decode, OpenVectorPdaPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, FieldDialogueActionPacket.class,
                 FieldDialogueActionPacket::encode, FieldDialogueActionPacket::decode, FieldDialogueActionPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -75,6 +78,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, com.raidpack.hideout.HideoutSnapshotPacket.class,
                 com.raidpack.hideout.HideoutSnapshotPacket::encode, com.raidpack.hideout.HideoutSnapshotPacket::decode,
                 com.raidpack.hideout.HideoutSnapshotPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.raidpack.hideout.HideoutNeededSyncPacket.class,
+                com.raidpack.hideout.HideoutNeededSyncPacket::encode, com.raidpack.hideout.HideoutNeededSyncPacket::decode,
+                com.raidpack.hideout.HideoutNeededSyncPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, com.raidpack.hideout.DeliveryMapPacket.class,
                 com.raidpack.hideout.DeliveryMapPacket::encode, com.raidpack.hideout.DeliveryMapPacket::decode,
                 com.raidpack.hideout.DeliveryMapPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
@@ -192,6 +198,9 @@ public final class ModNetworking {
         CHANNEL.registerMessage(nextPacketId++, AnomalyFieldSyncPacket.class,
                 AnomalyFieldSyncPacket::encode, AnomalyFieldSyncPacket::decode,
                 AnomalyFieldSyncPacket::handle);
+        CHANNEL.registerMessage(nextPacketId++, DynamicExposureSyncPacket.class,
+                DynamicExposureSyncPacket::encode, DynamicExposureSyncPacket::decode,
+                DynamicExposureSyncPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextPacketId++, RaidTransitionPacket.class,
                 RaidTransitionPacket::encode, RaidTransitionPacket::decode,
                 RaidTransitionPacket::handle);
@@ -299,6 +308,16 @@ public final class ModNetworking {
                 com.raidpack.hideout.StartHideoutIntroPacket::encode,
                 com.raidpack.hideout.StartHideoutIntroPacket::decode,
                 com.raidpack.hideout.StartHideoutIntroPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, RoamingAnomalySyncPacket.class,
+                RoamingAnomalySyncPacket::encode,
+                RoamingAnomalySyncPacket::decode,
+                RoamingAnomalySyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, RoamingAnomalyEventPacket.class,
+                RoamingAnomalyEventPacket::encode,
+                RoamingAnomalyEventPacket::decode,
+                RoamingAnomalyEventPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 

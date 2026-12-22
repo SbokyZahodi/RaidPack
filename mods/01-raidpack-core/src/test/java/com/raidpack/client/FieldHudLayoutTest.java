@@ -57,6 +57,7 @@ public final class FieldHudLayoutTest {
         require(ContaminationRings.stepSmooth(0.4F, 0.0F, 0.016F) == 0.0F,
                 "Cleared value below settle epsilon must finish at zero");
         require(StatusEffectHud.isWatchEffectId("effect.raidpack.healing")
+                        && StatusEffectHud.isWatchEffectId("effect.raidpack.prophylaxis")
                         && StatusEffectHud.isWatchEffectId("effect.raidpack.meal_hearty")
                         && StatusEffectHud.isWatchEffectId("effect.raidpack.mutagen_mobility")
                         && StatusEffectHud.isWatchEffectId("effect.minecraft.speed"),

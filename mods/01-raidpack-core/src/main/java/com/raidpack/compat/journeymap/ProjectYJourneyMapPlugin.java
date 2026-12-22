@@ -151,6 +151,7 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
         journeyMap.removeAll(ExampleMod.MODID);
 
         List<String> activeExits = RaidHudClient.snapshot().activeExits();
+        List<String> lockedExits = RaidHudClient.snapshot().lockedExits();
 
         for (ZoneRegion region : ZoneRegionClientCache.getRegions()) {
             if (!region.dimensionId().equals(dimensionId)) {
@@ -169,9 +170,13 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                         }
                     }
                     case "extraction" -> {
-                        // Exits are only shown while they are active in the current raid.
-                        if (markersAccepted && activeExits.contains(region.id())) {
+                        if (!markersAccepted) {
+                            break;
+                        }
+                        if (activeExits.contains(region.id())) {
                             journeyMap.show(createExitMarker(region, dimension));
+                        } else if (lockedExits.contains(region.id())) {
+                            journeyMap.show(createLockedExitMarker(region, dimension));
                         }
                     }
                     default -> {
@@ -245,9 +250,10 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                                 .setStrokeColor(color).setStrokeWidth(1.5f)
                                 .setStrokeOpacity("unstable".equals(marker.kind()) ? .25f : .8f);
                         var area = new PolygonOverlay(ExampleMod.MODID, dimension, shape, polygon);
+                        String markerLabel = MapMarkerClient.displayLabel(marker);
                         area.setOverlayGroupName(BOSS_OVERLAY_GROUP);
-                        area.setTitle(marker.label());
-                        area.setLabel(marker.label());
+                        area.setTitle(markerLabel);
+                        area.setLabel(markerLabel);
                         area.setDisplayOrder(220);
                         journeyMap.show(area);
                         continue;
@@ -262,9 +268,10 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
                     MarkerOverlay pin = new MarkerOverlay(ExampleMod.MODID,
                             new BlockPos(marker.x(), mapY, marker.z()), icon);
                     pin.setDimension(dimension);
+                    String markerLabel = MapMarkerClient.displayLabel(marker);
                     pin.setOverlayGroupName(BOSS_OVERLAY_GROUP);
-                    pin.setTitle(marker.label());
-                    pin.setLabel(marker.label());
+                    pin.setTitle(markerLabel);
+                    pin.setLabel(markerLabel);
                     pin.setDisplayOrder(220);
                     journeyMap.show(pin);
                 } catch (Exception exception) {
@@ -379,6 +386,22 @@ public final class ProjectYJourneyMapPlugin implements IClientPlugin {
         overlay.setOverlayGroupName(EXTRACT_OVERLAY_GROUP);
         overlay.setTitle(tr("g5.map.active_exit"));
         overlay.setLabel(markerLabel(region, tr("g5.map.active_exit_label", region.id())));
+        overlay.setDisplayOrder(120);
+        return overlay;
+    }
+
+    private static MarkerOverlay createLockedExitMarker(ZoneRegion region, ResourceKey<Level> dimension) {
+        MapImage icon = new MapImage(EXIT_ICON, 16, 16)
+                .setDisplayWidth(ICON_DISPLAY_SIZE)
+                .setDisplayHeight(ICON_DISPLAY_SIZE)
+                .setColor(0xFF878E8A)
+                .centerAnchors();
+        MarkerOverlay overlay = new MarkerOverlay(
+                ExampleMod.MODID, regionCenter(region), icon);
+        overlay.setDimension(dimension);
+        overlay.setOverlayGroupName(EXTRACT_OVERLAY_GROUP);
+        overlay.setTitle(tr("g5.map.locked_exit"));
+        overlay.setLabel(tr("pda.raidpack.map.exit_locked"));
         overlay.setDisplayOrder(120);
         return overlay;
     }

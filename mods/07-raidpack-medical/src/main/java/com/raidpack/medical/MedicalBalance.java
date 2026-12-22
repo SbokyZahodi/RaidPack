@@ -81,11 +81,11 @@ public final class MedicalBalance {
         };
     }
 
-    /** Быстрин: stimulant injector on the same quick jab channel as the med cocktail. */
-    public static final int BYSTRIN_USE_TICKS = MED_COCKTAIL_USE_TICKS;
+    /** Адреналин: stimulant injector on the same quick jab channel as the med cocktail. */
+    public static final int ADRENALINE_USE_TICKS = MED_COCKTAIL_USE_TICKS;
     /** Twenty minutes of Speed I (+20% movement speed). */
-    public static final int BYSTRIN_SPEED_TICKS = 20 * 60 * 20;
-    public static final int BYSTRIN_SPEED_AMPLIFIER = 0;
+    public static final int ADRENALINE_SPEED_TICKS = 20 * 60 * 20;
+    public static final int ADRENALINE_SPEED_AMPLIFIER = 0;
 
     /** Morphine: the same quick jab channel as the other injectors. */
     public static final int MORPHINE_USE_TICKS = MED_COCKTAIL_USE_TICKS;
@@ -104,7 +104,7 @@ public final class MedicalBalance {
     public static final int ARMY_MEDKIT_HUNGER_PERCENT = 10;
     public static final int SCI_MEDKIT_HUNGER_PERCENT = 15;
     public static final int MED_COCKTAIL_HUNGER_PERCENT = 15;
-    public static final int BYSTRIN_HUNGER_PERCENT = 7;
+    public static final int ADRENALINE_HUNGER_PERCENT = 7;
     public static final int MORPHINE_HUNGER_PERCENT = 7;
     public static final int CAFFEINE_HUNGER_PERCENT = 7;
 
@@ -115,7 +115,7 @@ public final class MedicalBalance {
     public static final int MED_COCKTAIL_TOXICITY = 375;
     public static final int MORPHINE_TOXICITY = 450;
     public static final int CAFFEINE_TOXICITY = 100;
-    public static final int BYSTRIN_TOXICITY = 200;
+    public static final int ADRENALINE_TOXICITY = 200;
 
     /** Specialized 15-second detox tablets: clear 300 contamination over 300 ticks while adding toxicity. */
     public static final int INFECTION_TABLET_USE_TICKS = CAFFEINE_USE_TICKS;

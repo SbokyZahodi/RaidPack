@@ -1,0 +1,21 @@
+{
+  "blend": { "func": "add", "srcrgb": "srcalpha", "dstrgb": "1-srcalpha" },
+  "vertex": "raidpack:bloodsucker_cloak",
+  "fragment": "raidpack:bloodsucker_cloak",
+  "attributes": ["Position", "Color", "UV0", "Normal"],
+  "samplers": [
+    { "name": "SceneColor" }
+  ],
+  "uniforms": [
+    {"name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name": "ColorModulator", "type": "float", "count": 4, "values": [1,1,1,1]},
+    {"name": "OutSize", "type": "float", "count": 2, "values": [1920, 1080]},
+    {"name": "CloakAmount", "type": "float", "count": 1, "values": [1]},
+    {"name": "CloakTime", "type": "float", "count": 1, "values": [0]},
+    {"name": "CloakGlitch", "type": "float", "count": 1, "values": [0]},
+    {"name": "DissolveDir", "type": "float", "count": 1, "values": [1]},
+    {"name": "DepthOnly", "type": "float", "count": 1, "values": [0]},
+    {"name": "WakeAlpha", "type": "float", "count": 1, "values": [0]}
+  ]
+}

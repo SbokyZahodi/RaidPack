@@ -15,7 +15,8 @@ import java.util.function.Supplier;
 public record SyncRaidHudPacket(boolean active, Component result, int remainingSeconds,
                                 String channelExit, int channelRemainingSeconds,
                                 int bio, int thermal, int radiation, int psi, int toxicity,
-                                List<String> activeExits, boolean outsideBoundary) {
+                                List<String> activeExits, List<String> lockedExits,
+                                boolean outsideBoundary) {
     public static void encode(SyncRaidHudPacket packet, FriendlyByteBuf buffer) {
         buffer.writeBoolean(packet.active());
         buffer.writeComponent(packet.result());
@@ -27,10 +28,8 @@ public record SyncRaidHudPacket(boolean active, Component result, int remainingS
         buffer.writeVarInt(Math.max(0, packet.radiation()));
         buffer.writeVarInt(Math.max(0, packet.psi()));
         buffer.writeVarInt(Math.max(0, packet.toxicity()));
-        buffer.writeVarInt(packet.activeExits().size());
-        for (String exitId : packet.activeExits()) {
-            buffer.writeUtf(exitId, 64);
-        }
+        writeStrings(buffer, packet.activeExits());
+        writeStrings(buffer, packet.lockedExits());
         buffer.writeBoolean(packet.outsideBoundary());
     }
 
@@ -45,14 +44,27 @@ public record SyncRaidHudPacket(boolean active, Component result, int remainingS
         int radiation = Math.max(0, buffer.readVarInt());
         int psi = Math.max(0, buffer.readVarInt());
         int toxicity = Math.max(0, buffer.readVarInt());
-        int exitCount = Math.max(0, buffer.readVarInt());
-        List<String> activeExits = new ArrayList<>(exitCount);
-        for (int index = 0; index < exitCount; index++) {
-            activeExits.add(buffer.readUtf(64));
-        }
+        List<String> activeExits = readStrings(buffer);
+        List<String> lockedExits = readStrings(buffer);
         return new SyncRaidHudPacket(active, result, remainingSeconds, channelExit,
                 channelRemainingSeconds, bio, thermal, radiation, psi, toxicity,
-                List.copyOf(activeExits), buffer.readBoolean());
+                activeExits, lockedExits, buffer.readBoolean());
+    }
+
+    private static void writeStrings(FriendlyByteBuf buffer, List<String> values) {
+        buffer.writeVarInt(values.size());
+        for (String value : values) {
+            buffer.writeUtf(value, 64);
+        }
+    }
+
+    private static List<String> readStrings(FriendlyByteBuf buffer) {
+        int count = Math.max(0, buffer.readVarInt());
+        List<String> values = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            values.add(buffer.readUtf(64));
+        }
+        return List.copyOf(values);
     }
 
     public static void handle(SyncRaidHudPacket packet,

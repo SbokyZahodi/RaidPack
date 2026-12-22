@@ -102,6 +102,7 @@ public final class BlowoutSkyHandler {
     /** Called after LevelRenderer returns, before the hand pass clears world depth. */
     public static void renderCompletedWorld(float partialTick, PoseStack worldPose, Matrix4f worldProjection) {
         Minecraft mc = Minecraft.getInstance();
+        CompletedWorldRender.dispatch(mc, partialTick, worldPose, worldProjection);
         BlowoutClient.Snapshot snapshot = BlowoutClient.snapshot();
         if (mc.level == null || mc.player == null || !snapshot.active()
                 || !mc.level.dimension().equals(Level.OVERWORLD)
@@ -130,10 +131,11 @@ public final class BlowoutSkyHandler {
         }
 
         ShaderInstance skyboxPass = skybox;
+        boolean indoors = snapshot.sheltered() || BlowoutEffectsClient.isSubterranean();
         float flashAmount = BlowoutSkyCurve.flash(Math.max(pulse, boltFlash * 0.85F), intensity);
         float skyAlpha = Math.max(overcast, BlowoutSkyCurve.skyboxAlpha(intensity));
         float hazeAlpha = BlowoutSkyCurve.hazeAlpha(intensity, pulse, skyboxPass != null);
-        float flashAlpha = BlowoutSkyCurve.flashOverlayAlpha(pulse, boltFlash, snapshot.sheltered());
+        float flashAlpha = BlowoutSkyCurve.flashOverlayAlpha(pulse, boltFlash, indoors);
         float daylight = Math.max(0.0F, Math.min(1.0F, 1.0F - mc.level.getSkyDarken() / 11.0F));
 
         // World composition has returned; the main target retains world depth.
@@ -191,7 +193,7 @@ public final class BlowoutSkyHandler {
                 // Starts as cool overcast gloom during early WARNING, then deepens into crimson.
                 RenderSystem.disableDepthTest();
                 RenderSystem.blendFuncSeparate(GL11.GL_DST_COLOR, GL11.GL_ZERO, GL11.GL_ZERO, GL11.GL_ONE);
-                float gradeStrength = BlowoutSkyCurve.gradeIntensity(intensity, boltFlash, snapshot.sheltered());
+                float gradeStrength = BlowoutSkyCurve.gradeIntensity(intensity, boltFlash, indoors);
                 int red = Math.round(255.0F * BlowoutSkyCurve.overcastLightMultiplier(overcast, gradeStrength, 0));
                 int green = Math.round(255.0F * BlowoutSkyCurve.overcastLightMultiplier(overcast, gradeStrength, 1));
                 int blue = Math.round(255.0F * BlowoutSkyCurve.overcastLightMultiplier(overcast, gradeStrength, 2));

@@ -2,6 +2,7 @@ package com.raidpack.client;
 
 import com.raidpack.ExampleMod;
 import com.raidpack.client.hudshader.HudShaderSystem;
+import com.raidpack.inventory.HeadlampProfile;
 import com.raidpack.inventory.NvgProfile;
 import com.raidpack.inventory.ProjectYNvgStorage;
 import com.raidpack.network.ModNetworking;
@@ -65,12 +66,22 @@ public final class ProjectYNvgClient {
         return nvg;
     }
 
+    /** True only when night-vision goggles (not a headlamp) are equipped and turned on. */
     public static boolean isActive() {
-        return !nvg.isEmpty() && enabled;
+        return ProjectYNvgStorage.isNvg(nvg) && enabled;
+    }
+
+    /** True when a wearable headlamp is equipped in the head device slot and turned on. */
+    public static boolean isHeadlampActive() {
+        return ProjectYNvgStorage.isHeadlamp(nvg) && enabled;
     }
 
     public static NvgProfile activeProfile() {
         return isActive() ? ProjectYNvgStorage.profileOf(nvg) : null;
+    }
+
+    public static HeadlampProfile activeHeadlampProfile() {
+        return isHeadlampActive() ? ProjectYNvgStorage.headlampProfileOf(nvg) : null;
     }
 
     /** Keeps the vanilla lightmap and shader-pack night vision uniform in step with the optics. */

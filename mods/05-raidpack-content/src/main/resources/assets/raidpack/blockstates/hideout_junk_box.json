@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "raidpack:block/hideout_junk_box"
+    },
+    "facing=east": {
+      "model": "raidpack:block/hideout_junk_box",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "raidpack:block/hideout_junk_box",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "raidpack:block/hideout_junk_box",
+      "y": 270
+    }
+  }
+}

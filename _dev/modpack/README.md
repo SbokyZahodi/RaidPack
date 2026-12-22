@@ -23,6 +23,12 @@
   обвесов расширенного магазина (`extended_mag_1..3`, `light_extended_mag_1..3`,
   `shotgun_extended_mag_1..3`, `sniper_extended_mag_1..3`) в слот с
   прозрачным фоном; собирается из `_dev/assets-source/tacz-extended-mags/`;
+- `overrides/tacz/zz_project_y_weapon_balance.zip` — data-оверрайд баланса
+  оружия (FN FAL: повышен урон и смягчено падение урона с дистанции под
+  3 выстрела по «Булату» вместо 5–6 у G3). Должен сортироваться **после**
+  `tacz_default_gun`, так как `DelegatingPackResources.listResources`
+  перебирает делегаты по порядку и при `data/`-сканировании побеждает
+  последний совпавший файл;
 - `overrides/shaderpacks/` — выбранные shader packs или их manifest;
 - `catalog/` — список модов, версии, назначение и обязательность.
 

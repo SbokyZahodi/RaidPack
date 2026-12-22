@@ -9,18 +9,22 @@ import com.raidpack.infection.InfectionType;
 import com.raidpack.infection.PlayerInfections;
 import com.raidpack.network.ModNetworking;
 import com.raidpack.network.SyncBlowoutPacket;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -409,13 +413,46 @@ public final class BlowoutDirector {
         if (players.isEmpty()) {
             return;
         }
-        ServerPlayer target = players.get(overworld.random.nextInt(players.size()));
-        double x = target.getX() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
-        double y = target.getY() + 8.0D;
-        double z = target.getZ() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
-        // Audio is mixed once per client from the synced phase, independent of player count.
-        overworld.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z,
-                12, 0.5D, 3.0D, 0.5D, 0.1D);
+        List<ServerPlayer> outdoorPlayers = new ArrayList<>(players.size());
+        for (ServerPlayer player : players) {
+            if (!player.isAlive()) {
+                continue;
+            }
+            BlockPos feet = player.blockPosition();
+            if (!BlowoutShelter.isSheltered(overworld, feet) && overworld.canSeeSky(feet.above())) {
+                outdoorPlayers.add(player);
+            }
+        }
+        if (outdoorPlayers.isEmpty()) {
+            return;
+        }
+        ServerPlayer target = outdoorPlayers.get(overworld.random.nextInt(outdoorPlayers.size()));
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+        for (int attempt = 0; attempt < 6; attempt++) {
+            double x = target.getX() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
+            double z = target.getZ() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
+            int bx = Mth.floor(x);
+            int bz = Mth.floor(z);
+            probe.set(bx, overworld.getMinBuildHeight(), bz);
+            if (!overworld.isLoaded(probe)) {
+                continue;
+            }
+            int surfaceY = Math.max(
+                    overworld.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz),
+                    overworld.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz));
+            if (surfaceY <= overworld.getMinBuildHeight()) {
+                continue;
+            }
+            double y = Math.max(target.getY() + 6.0D, surfaceY + 4.0D);
+            probe.set(bx, Mth.floor(y), bz);
+            if (!overworld.canSeeSky(probe)) {
+                continue;
+            }
+            // Audio is mixed once per client from the synced phase, independent of player count.
+            overworld.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z,
+                    12, 0.5D, 3.0D, 0.5D, 0.1D);
+            return;
+        }
     }
 
     // -- sync -----------------------------------------------------------------

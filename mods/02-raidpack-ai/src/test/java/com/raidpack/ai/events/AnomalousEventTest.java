@@ -52,6 +52,20 @@ public final class AnomalousEventTest {
         check(!rift.complete(finish + 1) && rift.progress(finish) == 100, "the monitor reads 100 and completion fires once");
         check(rift.waves() == 2, "both waves count toward the run");
         check(rift.claim() && !rift.claim(), "reward cannot be claimed twice");
+        // Leaving an active installation undefended lets mutants destroy it and forfeit the reward.
+        var abandoned = new AnomalousEventRules.Rift();
+        check(!abandoned.abandonTick(100, false) && !abandoned.abandoned(), "idle device is never destroyed for leaving");
+        check(abandoned.start(200, true), "second rift starts");
+        check(!abandoned.abandonTick(220, false) && abandoned.abandoned(), "leaving starts the abandon grace timer");
+        check(!abandoned.abandonTick(220 + AnomalousEventRules.RIFT_ABANDON_TICKS - 1, false), "grace timer has not expired yet");
+        check(!abandoned.abandonTick(230, true) && !abandoned.abandoned(), "returning resets the abandon grace timer");
+        check(!abandoned.abandonTick(300, false) && abandoned.abandoned(), "leaving again starts a fresh grace timer");
+        check(abandoned.abandonTick(300 + AnomalousEventRules.RIFT_ABANDON_TICKS, false) && abandoned.destroyed(),
+                "staying away past the grace timer destroys the installation");
+        check(!abandoned.abandoned() && !abandoned.complete(100000) && !abandoned.claim()
+                        && !abandoned.waveDue(100000, true) && abandoned.progress(100000) == 0,
+                "destroyed installation cannot finish, spawn waves, advance progress or pay out");
+        check(!abandoned.start(200000, true), "destroyed installation cannot be restarted");
         check(AnomalousEventRules.unstableRaidTier(RaidLocations.AGROPROM) == RaidTier.SOUTH
                         && AnomalousEventRules.unstableRaidTier(RaidLocations.SVALKA) == RaidTier.MIDDLE
                         && AnomalousEventRules.unstableRaidTier(RaidLocations.DARK_VALLEY) == RaidTier.MIDDLE
@@ -100,6 +114,17 @@ public final class AnomalousEventTest {
                 "the second-location rift pays uncommon artefacts");
         check(AnomalousEventRules.riftRewardTier(3) == ArtefactCatalog.Tier.UNCOMMON,
                 "higher-level locations keep the uncommon rift reward");
+        long rareT2Count = ArtefactCatalog.lootEntries().stream()
+                .filter(e -> e.profile().tier() == AnomalousEventRules.RARE_PACK_TIER
+                        && e.tier() == ArtefactCatalog.Tier.RARE)
+                .count();
+        check(rareT2Count >= AnomalousEventRules.RARE_PACK_ARTEFACTS,
+                "rare T2 artefact pool has enough distinct entries for the barter pack");
+        check(AnomalousEventRules.rarePackBrightness(0) == 3
+                        && AnomalousEventRules.rarePackBrightness(74) == 3
+                        && AnomalousEventRules.rarePackBrightness(75) == 4
+                        && AnomalousEventRules.rarePackBrightness(99) == 4,
+                "barter rare pack rolls high brightness 3..4 (75/25)");
         InfectionChannel trace = new InfectionChannel(0, 0);
         for (int tick = 0; tick < AnomalousEventRules.BACKGROUND_INTERVAL; tick++)
             trace = trace.expose(1, 1F / AnomalousEventRules.BACKGROUND_INTERVAL);

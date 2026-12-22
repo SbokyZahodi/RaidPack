@@ -37,6 +37,12 @@ public final class AnomalyCommands {
             .toList();
     private static final SuggestionProvider<CommandSourceStack> TYPE_SUGGESTIONS =
             (context, builder) -> SharedSuggestionProvider.suggest(TYPE_IDS, builder);
+    private static final List<String> PREDATOR_IDS = Arrays.stream(
+            com.raidpack.anomalies.roaming.RoamingAnomalyType.values())
+            .map(com.raidpack.anomalies.roaming.RoamingAnomalyType::id)
+            .toList();
+    private static final SuggestionProvider<CommandSourceStack> PREDATOR_SUGGESTIONS =
+            (context, builder) -> SharedSuggestionProvider.suggest(PREDATOR_IDS, builder);
 
     private AnomalyCommands() {
     }
@@ -72,6 +78,15 @@ public final class AnomalyCommands {
                                 .then(Commands.argument("type", StringArgumentType.word())
                                         .suggests(TYPE_SUGGESTIONS)
                                         .executes(AnomalyCommands::react)))
+                        .then(Commands.literal("predator")
+                                .then(Commands.literal("spawn")
+                                        .then(Commands.argument("type", StringArgumentType.word())
+                                                .suggests(PREDATOR_SUGGESTIONS)
+                                                .executes(AnomalyCommands::spawnPredator)))
+                                .then(Commands.literal("list").executes(AnomalyCommands::listPredators))
+                                .then(Commands.literal("remove").executes(AnomalyCommands::removePredator))
+                                .then(Commands.literal("clear").executes(AnomalyCommands::clearPredators))
+                                .then(Commands.literal("status").executes(AnomalyCommands::statusPredator)))
                         .then(Commands.literal("remove").executes(AnomalyCommands::remove))));
     }
 
@@ -287,6 +302,98 @@ public final class AnomalyCommands {
         }
         instances.addAll(AnomalyZoneSpawner.activeInstances(dimensionId));
         return instances;
+    }
+
+    private static int spawnPredator(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        String typeId = StringArgumentType.getString(context, "type").toLowerCase(Locale.ROOT);
+        var type = com.raidpack.anomalies.roaming.RoamingAnomalyType.fromId(typeId);
+        if (type == null) {
+            context.getSource().sendFailure(Component.literal(
+                    "[RaidPack] Неизвестная аномалия-хищник: " + typeId + ". Доступны: " + String.join(", ", PREDATOR_IDS)));
+            return 0;
+        }
+        var look = player.getLookAngle();
+        var horiz = new net.minecraft.world.phys.Vec3(look.x, 0.0D, look.z);
+        if (horiz.lengthSqr() < 0.01D) {
+            horiz = new net.minecraft.world.phys.Vec3(1.0D, 0.0D, 0.0D);
+        }
+        var spawnPos = player.position().add(horiz.normalize().scale(9.0D));
+        var created = com.raidpack.anomalies.roaming.RoamingAnomalyManager.spawn(
+                player.serverLevel(), type, spawnPos, 48.0D, "", true, Long.MAX_VALUE);
+        if (created == null) {
+            context.getSource().sendFailure(Component.literal("[RaidPack] Не удалось создать аномалию-хищника."));
+            return 0;
+        }
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Создана аномалия-хищник: ")
+                .append(type.titleComponent())
+                .append(" (#" + created.id() + ")")
+                .withStyle(ChatFormatting.GREEN), true);
+        return 1;
+    }
+
+    private static int listPredators(CommandContext<CommandSourceStack> context) {
+        String dim = context.getSource().getLevel().dimension().location().toString();
+        var list = com.raidpack.anomalies.roaming.RoamingAnomalyManager.activeInDimension(dim);
+        if (list.isEmpty()) {
+            context.getSource().sendSuccess(() -> Component.literal(
+                    "[RaidPack] Активных бродячих аномалий нет. Типы: " + String.join(", ", PREDATOR_IDS)), false);
+            return 0;
+        }
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[RaidPack] Бродячие аномалии: " + list.size()).withStyle(ChatFormatting.YELLOW), false);
+        for (var inst : list) {
+            context.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                    "#%d | %s | %s | (%.1f, %.1f, %.1f) | int=%.2f sec=%.2f",
+                    inst.id(), inst.type().id(), inst.phase().name(),
+                    inst.pos().x, inst.pos().y, inst.pos().z,
+                    inst.intensity(), inst.secondaryMetric())), false);
+        }
+        return list.size();
+    }
+
+    private static int removePredator(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        var removed = com.raidpack.anomalies.roaming.RoamingAnomalyManager.removeNearest(
+                player.serverLevel(), player.position(), 24.0D);
+        if (removed == null) {
+            context.getSource().sendFailure(Component.literal("[RaidPack] Рядом (24 бл.) нет бродячих аномалий."));
+            return 0;
+        }
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Удалена аномалия: ")
+                .append(removed.type().titleComponent())
+                .append(" (#" + removed.id() + ")")
+                .withStyle(ChatFormatting.GREEN), true);
+        return 1;
+    }
+
+    private static int clearPredators(CommandContext<CommandSourceStack> context) {
+        int count = com.raidpack.anomalies.roaming.RoamingAnomalyManager.clearDimension(
+                context.getSource().getLevel(), true, null);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[RaidPack] Удалено бродячих аномалий: " + count).withStyle(ChatFormatting.GREEN), true);
+        return count;
+    }
+
+    private static int statusPredator(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        var nearest = com.raidpack.anomalies.roaming.RoamingAnomalyManager.findNearest(
+                player.serverLevel(), player.position(), 48.0D);
+        if (nearest == null) {
+            context.getSource().sendFailure(Component.literal("[RaidPack] В радиусе 48 бл. нет бродячих аномалий."));
+            return 0;
+        }
+        double dist = nearest.pos().distanceTo(player.position());
+        context.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "[RaidPack] #%d %s | фаза=%s (%d/%d) | dist=%.1f | int=%.2f sec=%.2f aux=%d",
+                nearest.id(), nearest.type().id(), nearest.phase().name(),
+                nearest.phaseTicks(), nearest.phaseDurationTicks(), dist,
+                nearest.intensity(), nearest.secondaryMetric(), nearest.auxCounter()))
+                .withStyle(ChatFormatting.AQUA), false);
+        return 1;
     }
 
     private static String trim(float value) {

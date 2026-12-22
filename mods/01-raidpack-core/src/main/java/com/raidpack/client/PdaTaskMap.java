@@ -54,10 +54,11 @@ public final class PdaTaskMap implements AutoCloseable {
     private boolean loading;
 
     public static void install(Provider value) { provider = value; }
-    public static boolean available() { return provider != null; }
+    public static boolean available() { return PdaMapAtlas.hasSectors() || provider != null; }
 
     static Terrain createTerrain() {
-        return provider == null ? null : provider.createTerrain();
+        Terrain fallback = provider == null ? null : provider.createTerrain();
+        return new PdaAtlasTerrain(fallback);
     }
 
     public void select(TaskSnapshot task) {

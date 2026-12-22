@@ -44,7 +44,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
     private static ShaderInstance ribbonShader;
     private static ShaderInstance kisselShader;
     private static ShaderInstance singularityShader;
-    private static ShaderInstance steamShader;
+    private static ShaderInstance hazeShader;
     private static ShaderInstance fireShader;
     private static ShaderInstance heatShader;
     private static ShaderInstance emberShader;
@@ -84,8 +84,8 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                 new ResourceLocation(ExampleMod.MODID, "anomaly_singularity"), DefaultVertexFormat.POSITION_COLOR_TEX),
                 shader -> { singularityShader = shader; FIELD_SHADERS[4] = shader; });
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                new ResourceLocation(ExampleMod.MODID, "anomaly_steam"), DefaultVertexFormat.POSITION_COLOR_TEX),
-                shader -> { steamShader = shader; FIELD_SHADERS[5] = shader; });
+                new ResourceLocation(ExampleMod.MODID, "anomaly_haze"), DefaultVertexFormat.POSITION_COLOR_TEX),
+                shader -> { hazeShader = shader; FIELD_SHADERS[5] = shader; });
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
                 new ResourceLocation(ExampleMod.MODID, "anomaly_fire"), DefaultVertexFormat.POSITION_COLOR_TEX),
                 shader -> { fireShader = shader; FIELD_SHADERS[6] = shader; });
@@ -118,7 +118,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                 : AnomalyPresentation.daylight(level.getDayTime(), 1.0F));
     }
 
-    static void setBrightness(float brightness) {
+    public static void setBrightness(float brightness) {
         for (ShaderInstance shader : FIELD_SHADERS) {
             if (shader != null) setUniform(shader, "NightBrightness", brightness);
         }
@@ -130,6 +130,10 @@ public final class AnomalyRenderTypes extends RenderStateShard {
 
     static boolean lightReady() {
         return lightShader != null;
+    }
+
+    static boolean hazeReady() {
+        return hazeShader != null;
     }
 
     static boolean energyReady() {
@@ -170,7 +174,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     .createCompositeState(false));
 
     /** Additive luminous plasma arcs, coronas and glowing droplets. */
-    static RenderType energy() { return ENERGY; }
+    public static RenderType energy() { return ENERGY; }
 
     private static final RenderType RIBBON = RenderType.create("projecty_anomaly_ribbon",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 65536, false, false,
@@ -184,7 +188,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     .createCompositeState(false));
 
     /** Directional wind/dust ribbons and 3D tumbling debris shards. */
-    static RenderType ribbon() { return RIBBON; }
+    public static RenderType ribbon() { return RIBBON; }
 
     private static final RenderType KISSEL = RenderType.create("projecty_anomaly_kissel",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 32768, false, false,
@@ -212,18 +216,55 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     .createCompositeState(false));
 
     /** Event horizon core and tilted accretion disk for Blackhole anomalies. */
-    static RenderType singularity() { return SINGULARITY; }
+    public static RenderType singularity() { return SINGULARITY; }
 
-    private static final RenderType STEAM = RenderType.create("projecty_anomaly_steam",
-            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 32768, false, false,
+    private static final RenderType HAZE = RenderType.create("projecty_anomaly_haze",
+            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 65536, false, false,
             RenderType.CompositeState.builder()
-                    .setShaderState(new ShaderStateShard(() -> steamShader))
+                    .setShaderState(new ShaderStateShard(() -> hazeShader))
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setCullState(NO_CULL).setWriteMaskState(COLOR_WRITE)
                     .setDepthTestState(LEQUAL_DEPTH_TEST).setOutputState(MAIN_TARGET)
                     .createCompositeState(false));
 
-    static RenderType steam() { return STEAM; }
+    /** Soft world-space haze/vapor; depth-aware and composited after the shader pack. */
+    public static RenderType haze() { return HAZE; }
+
+    /**
+     * Points the haze shader at this frame's scene depth so puffs can fade into
+     * terrain and dissolve near the camera. Invalidates GlStateManager's texture
+     * cache so ShaderInstance.apply() always issues real binds after Oculus.
+     */
+    static void configureHaze(Matrix4f projection) {
+        if (hazeShader == null) {
+            return;
+        }
+        int depthTex = AnomalySceneCapture.depthTextureId();
+        boolean depthReady = AnomalySceneCapture.hasDepth() && depthTex > 0;
+        int fallback = AnomalySceneCapture.target() == null
+                ? 0 : AnomalySceneCapture.target().getColorTextureId();
+        hazeShader.setSampler("SceneDepth", depthReady ? depthTex : fallback);
+        setUniform(hazeShader, "OutSize", AnomalySceneCapture.width(), AnomalySceneCapture.height());
+        float near = 0.05F;
+        float far = 512.0F;
+        if (projection != null) {
+            float m22 = projection.m22();
+            float m32 = projection.m32();
+            float pNear = m32 / (m22 - 1.0F);
+            float pFar = m32 / (m22 + 1.0F);
+            if (Float.isFinite(pNear) && Float.isFinite(pFar) && pNear > 0.0F && pFar > pNear) {
+                near = pNear;
+                far = pFar;
+            }
+        }
+        setUniform(hazeShader, "HazeNear", near);
+        setUniform(hazeShader, "HazeFar", far);
+        setUniform(hazeShader, "HazeDepthReady", depthReady ? 1.0F : 0.0F);
+        GlStateManager._activeTexture(GL13.GL_TEXTURE1);
+        GlStateManager._bindTexture(0);
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0);
+        GlStateManager._bindTexture(0);
+    }
 
     private static final RenderType FIRE = RenderType.create("projecty_anomaly_fire",
             DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 32768, false, false,
@@ -276,7 +317,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
                     .setOutputState(MAIN_TARGET)
                     .createCompositeState(false));
 
-    static RenderType volume() {
+    public static RenderType volume() {
         return VOLUME;
     }
 
@@ -289,7 +330,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
         fixed.put(EMBER, new BufferBuilder(32768));
         fixed.put(KISSEL, new BufferBuilder(65536));
         fixed.put(SINGULARITY, new BufferBuilder(32768));
-        fixed.put(STEAM, new BufferBuilder(65536));
+        fixed.put(HAZE, new BufferBuilder(65536));
         fixed.put(HEAT, new BufferBuilder(32768));
         fixed.put(FIRE, new BufferBuilder(32768));
         fixed.put(RIBBON, new BufferBuilder(65536));
@@ -301,6 +342,28 @@ public final class AnomalyRenderTypes extends RenderStateShard {
     static void bindVolume(AnomalyType type, AnomalyVolumeParams.Shape shape, Vec3 camera,
                            float strength, float density, float mode) {
         bindVolume(volumeShader, type, shape, camera, strength, density, mode);
+    }
+
+    /** Binds the world-space volumetric refraction shader with explicit parameters (used by roaming predators). */
+    public static void bindCustomVolume(int volumeKind, AnomalyVolumeParams.Shape shape, Vec3 camera,
+                                        float strength, float chromatic, float density, float nightBrightness) {
+        if (volumeShader == null || AnomalySceneCapture.target() == null) {
+            return;
+        }
+        setUniform(volumeShader, "NightBrightness", nightBrightness);
+        volumeShader.setSampler("Sampler0", AnomalySceneCapture.target());
+        setUniform(volumeShader, "OutSize", AnomalySceneCapture.width(), AnomalySceneCapture.height());
+        setUniform(volumeShader, "VolumeKind", (float) volumeKind);
+        setUniform(volumeShader, "VolumeStrength", strength);
+        setUniform(volumeShader, "VolumeChromatic", chromatic);
+        setUniform(volumeShader, "VolumeDensity", density);
+        setUniform(volumeShader, "VolumeMode", 0.0F);
+        if (volumeShader.getUniform("VolumeShape") != null) {
+            volumeShader.getUniform("VolumeShape").set(shape.rx(), shape.ry(), shape.rz(), shape.yCenter());
+        }
+        if (volumeShader.getUniform("CameraPos") != null) {
+            volumeShader.getUniform("CameraPos").set((float) camera.x, (float) camera.y, (float) camera.z);
+        }
     }
 
     static void drawVolumeScreen(AnomalyType type, float strength, float density) {
@@ -351,7 +414,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
     }
 
     static void drawLights(Matrix4f projection, Matrix4f inverseProjection,
-                           float daylight, Matrix4f[] packs, int lightCount) {
+                           float daylight, Matrix4f[] packs, int lightCount, boolean airOnly) {
         if (lightShader == null || lightCount <= 0
                 || AnomalySceneCapture.target() == null || !AnomalySceneCapture.hasDepth()) {
             return;
@@ -364,6 +427,7 @@ public final class AnomalyRenderTypes extends RenderStateShard {
         setMatrix(lightShader, "InverseProjMat", inverseProjection);
         setUniform(lightShader, "OutSize", AnomalySceneCapture.width(), AnomalySceneCapture.height());
         setUniform(lightShader, "Daylight", daylight);
+        setUniform(lightShader, "AirOnly", airOnly ? 1.0F : 0.0F);
         setUniform(lightShader, "LightCount", (float) lightCount);
         for (int i = 0; i < packs.length; i++) {
             setMatrix(lightShader, "LightPack" + i, packs[i]);

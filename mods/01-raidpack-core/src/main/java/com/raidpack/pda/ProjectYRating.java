@@ -42,6 +42,15 @@ public final class ProjectYRating {
         return scaled > 0 ? awardField(player, scaled * 2L, tier) : change(player, scaled);
     }
 
+    public static int forfeitRaidGain(ServerPlayer player) {
+        if (player == null) {
+            return 0;
+        }
+        int before = get(player);
+        int after = RatingData.forfeitRaidGain(player.getPersistentData());
+        return announceRank(player, before, after);
+    }
+
     private static int announceRank(ServerPlayer player, int before, int after) {
         int direction = RatingProgression.rankDirection(before, after);
         if (direction != 0) {

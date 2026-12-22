@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "status": "planned",
+  "site_id": "nii-underground-lab",
+  "character": "Подземная научно-исследовательская лаборатория под НИИ Агропром: кольцевой зал с центральной решётчатой камерой над колодцем охлаждения, восточный насосно-генераторный зал и два герметично изолированных спецпомещения — Архив/серверная (nii_archive) на севере и Закрытый хим/био лабораторный отсек (nii_lab) на юге. Заброшенный объект с радиационным фоном, следами спешной эвакуации и разнопрофильным научным оборудованием.",
+  "compare_sites": [
+    "granit-vault",
+    "svalka-electrical-yard"
+  ],
+  "history_gaps": "В журнале нет полной инвентаризации наземных корпусов НИИ; сравнение выполнено с ближайшим спецхранилищем «Гранита» и технической мастерской.",
+  "selections": [
+    {"area": "nii_archive: западная стена", "role": "Сейф секретных отчётов архива", "id": "sfz_baoxiangui", "count": 1, "alternatives": ["sfz_baoxianxiang"], "reason": "Компактный сейф для носителей и грифованных дел рядом с картотеками.", "repeat_reason": ""},
+    {"area": "nii_archive и северная галерея", "role": "Шкафы архивных дел", "id": "sfz_wenjiangui", "count": 2, "alternatives": ["zi_liao_gui_1"], "reason": "Один шкаф в закрытом архиве и один на посту наблюдения для рабочих журналов.", "repeat_reason": "Штатная советская архивная мебель НИИ."},
+    {"area": "nii_archive: серверная группа", "role": "Кейс комплектующих и ЗИП серверной", "id": "sfz_peijianxiang", "count": 1, "alternatives": ["sfz_gongjuxiang"], "reason": "Хранение плат и запчастей рядом с электрошкафами.", "repeat_reason": ""},
+    {"area": "nii_archive: западный ряд", "role": "Картотечные шкафы архива", "id": "zi_liao_gui_1", "count": 2, "alternatives": ["zi_liao_gui_2"], "reason": "Низкие картотеки вдоль западной стены фасадами в проход.", "repeat_reason": "Парный архивный ряд."},
+    {"area": "nii_archive: восточный ряд", "role": "Серверные и распределительные шкафы", "id": "dian_xiang_6", "count": 1, "alternatives": ["dian_xiang_8"], "reason": "Крупный шкаф серверной стойки у восточной стены.", "repeat_reason": ""},
+    {"area": "nii_archive: восточный ряд", "role": "Секция автоматики серверной", "id": "dian_xiang_8", "count": 1, "alternatives": ["dian_xiang_5"], "reason": "Дополняет стойку автоматикой питания.", "repeat_reason": ""},
+    {"area": "nii_archive: рабочее место", "role": "Стол оператора с ПК", "id": "dian_nao_zhuo", "count": 1, "alternatives": ["sfz_zmzhuozi"], "reason": "Место работы с базой данных и папками архива.", "repeat_reason": ""},
+    {"area": "nii_lab: рабочая стойка", "role": "Медицинский чемодан спецотсека", "id": "sfz_yiliaoxiangzi", "count": 1, "alternatives": ["yi_lao_xiang_1"], "reason": "Закрытый лутабельный медкейс на столе подготовки проб.", "repeat_reason": ""},
+    {"area": "nii_lab: восточная стена", "role": "Высокий сейф-шкаф спецпроб", "id": "sfz_baoxianxiang", "count": 1, "alternatives": ["sfz_baoxiangui"], "reason": "Хранение особо опасных реагентов и артефактных образцов.", "repeat_reason": ""},
+    {"area": "nii_lab и восточный зал", "role": "Кейс специнструмента", "id": "sfz_gongjuxiang", "count": 2, "alternatives": ["sfz_peijianxiang"], "reason": "Один кейс в закрытой лаборатории для калибровки, второй у генератора.", "repeat_reason": "Разные помещения и функции."},
+    {"area": "nii_lab: западная линия", "role": "Лабораторная приборная стойка", "id": "yao_xiang_4", "count": 1, "alternatives": ["yi_liao_gui_1"], "reason": "Главная исследовательская станция в закрытом отсеке.", "repeat_reason": ""},
+    {"area": "nii_lab и северная галерея", "role": "Вертикальный лабораторный прибор", "id": "yao_xiang_2", "count": 2, "alternatives": ["yao_xiang_3"], "reason": "Аналитические стенды лаборатории.", "repeat_reason": "Серийное приборное оснащение НИИ."},
+    {"area": "Центральная камера", "role": "Контрольно-измерительные приборы шахты", "id": "yao_xiang_3", "count": 2, "alternatives": ["yao_xiang_2"], "reason": "Симметричные стойки мониторинга у центральной шахты.", "repeat_reason": "Парные контрольные посты."},
+    {"area": "nii_lab: восточная линия", "role": "Медицинская тумба и полка препаратов", "id": "yi_liao_gui_1", "count": 1, "alternatives": ["yi_liao_gui_2"], "reason": "Рабочая тумба хим/мед секции.", "repeat_reason": ""},
+    {"area": "nii_lab: северная стена", "role": "Полка с лекарствами и реактивами", "id": "sfz_yaojiazi", "count": 1, "alternatives": ["sfz_tiejiazi"], "reason": "Хранение препаратов на виду у рабочего стола.", "repeat_reason": ""},
+    {"area": "nii_lab: угол дезактивации", "role": "Бочка с биомаркировкой и заражённый контейнер", "id": "du_yao_tong_1", "count": 1, "alternatives": ["du_yao_tong_2"], "reason": "Обозначает опасные пробы внутри спецотсека.", "repeat_reason": ""},
+    {"area": "nii_lab: угол дезактивации", "role": "Заражённый контейнер", "id": "sfz_ganranwuzhi", "count": 1, "alternatives": ["sfz_fushetong"], "reason": "Сюжетный контейнер проб в лабораторном отсеке.", "repeat_reason": ""},
+    {"area": "Южная галерея и шлюз", "role": "Бочки радиации и знак заражения", "id": "sfz_fushetong", "count": 2, "alternatives": ["sfz_fushetonglan"], "reason": "Визуально объясняют радиационный фон подземной лаборатории.", "repeat_reason": "Парное хранение радиоактивных отходов."},
+    {"area": "Восточный технический зал", "role": "Резервный генератор и электрошкаф", "id": "sfz_fadianji", "count": 1, "alternatives": ["dian_xiang_5"], "reason": "Резервное питание насосов и освещения подземки.", "repeat_reason": ""},
+    {"area": "Посты и комнаты", "role": "Рабочие столы и стулья", "id": "sfz_zhuozi_2", "count": 2, "alternatives": ["sfz_zmzhuozi"], "reason": "Пост наблюдения и пост дезактивации.", "repeat_reason": "Типовые лабораторные столы."},
+    {"area": "Все помещения", "role": "Напольный мусор, бумаги и следы эвакуации", "id": "sfz_laji_4", "count": 4, "alternatives": ["sfz_laji_5", "sfz_lajidai"], "reason": "Локальные скопления мусора и бумаг у рабочих зон вне маршрутов.", "repeat_reason": "Мелкий сор распределён по разным комнатам и поворотам."}
+  ]
+}

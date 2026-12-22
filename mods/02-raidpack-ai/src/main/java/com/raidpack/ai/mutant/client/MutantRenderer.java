@@ -2,6 +2,7 @@ package com.raidpack.ai.mutant.client;
 
 import com.raidpack.ExampleMod;
 import com.raidpack.ai.compat.render.MutantBufferCompat;
+import com.raidpack.ai.mutant.BloodsuckerRules;
 import com.raidpack.ai.mutant.MutantContent;
 import com.raidpack.ai.mutant.MutantEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -42,6 +43,7 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         event.registerReloadListener((ResourceManagerReloadListener) manager -> {
             MutantModel.invalidateAll();
             MutantCorpseRenderer.invalidateAll();
+            BloodsuckerCloakRenderer.invalidateAll();
         });
     }
     @Override public ResourceLocation getTextureLocation(MutantEntity entity) {
@@ -50,16 +52,23 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
     @Override public void render(MutantEntity entity, float yaw, float partial, PoseStack pose,
                                  MultiBufferSource buffers, int light) {
         if (entity.hasCorpse()) return;
-        if (entity.isInvisible()) return;
         var kind = MutantContent.kind(entity.getType());
+        boolean bloodsucker = "krovosos".equals(kind.id());
+        if (!bloodsucker && entity.isInvisible()) return;
         double distSqr = distSqr(entity);
         boolean shadowPass = com.raidpack.compat.oculus.ShadowPassState.active();
         if (distSqr > (shadowPass ? SHADOW_FAR_SQR : MAIN_FAR_SQR)) return;
+        float cloak = bloodsucker && entity.deathTime == 0 ? entity.cloakAmount(partial) : 0.0F;
+        float glitch = bloodsucker && entity.deathTime == 0 ? entity.cloakGlitch(partial) : 0.0F;
+        boolean fullyInvisible = bloodsucker && entity.deathTime == 0 && BloodsuckerRules.isFullyInvisible(cloak, glitch);
+        if (bloodsucker && shadowPass && (fullyInvisible || !BloodsuckerRules.castsShadow(cloak))) return;
+        boolean transitioning = bloodsucker && entity.deathTime == 0 && BloodsuckerRules.isTransitioning(cloak, glitch);
         // Fur tufts do not read at shadow-map resolution or at range; skipping them
         // halves the shadow-pass skin cost without quantizing the animation itself.
         boolean fur = distSqr <= LOD_MID_SQR && !shadowPass;
         boolean smooth = distSqr <= LOD_FAR_SQR;
-        shadowRadius = distSqr > LOD_FAR_SQR ? 0 : kind.width() * .5F;
+        shadowRadius = (distSqr > LOD_FAR_SQR || fullyInvisible) ? 0
+                : kind.width() * .5F * (bloodsucker ? BloodsuckerRules.shadowScale(cloak) : 1.0F);
         MutantModel model = MutantModel.obtain(kind.id());
         entity.advanceLocomotion(model.walkClipSpeed, model.walkDuration, model.runClipSpeed, model.runDuration);
         float speed = entity.motionSpeed(partial);
@@ -71,6 +80,17 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         String gait = !moving ? "idle" : running && model.clips.containsKey("run") ? "run" : "walk";
         float gaitTime = locomotionTime(entity, model, gait, partial);
         entity.noteGait(gait);
+        // Fully cloaked bloodsuckers are 100% invisible (zero pixels, zero shadows, zero particles).
+        if (fullyInvisible) {
+            if (!shadowPass && entity.consumeWakeCapture() && BloodsuckerCloakRenderer.isReady()) {
+                float wakeYaw = entity.hasMotionYaw()
+                        ? entity.motionYaw(partial)
+                        : Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+                model.pose(gait, gaitTime, true);
+                BloodsuckerCloakRenderer.captureWakeOnly(entity, model, partial, wakeYaw);
+            }
+            return;
+        }
         String state = gait;
         float time = gaitTime;
         boolean loop = true;
@@ -82,22 +102,50 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
             time = (entity.deathTime + partial) / 20F;
             if (clip != null) time *= (clip.frames() - 1) * clip.rate();
             loop = false;
-        } else if (attack != null && model.clips.containsKey(attack.clip())) {
-            var timing = attack.timing(kind.id());
-            float age = entity.clientAttackAge(partial);
-            if (age < timing.durationTicks()) {
-                state = attack.clip();
-                time = age * timing.speed() / 20F;
-                loop = false;
-                attackBlend = Math.min(1F, Math.min(age, timing.durationTicks() - age) / ATTACK_BLEND_TICKS);
+        } else if (attack != null) {
+            String clipName = model.clips.containsKey(attack.clip()) ? attack.clip()
+                    : (attack == com.raidpack.ai.mutant.MutantAttack.MELEE_MOVE && model.clips.containsKey("attack")
+                    ? "attack" : null);
+            if (clipName != null) {
+                var timing = attack.timing(kind.id());
+                float age = entity.clientAttackAge(partial);
+                if (age < timing.durationTicks()) {
+                    state = clipName;
+                    time = age * timing.speed() / 20F;
+                    loop = false;
+                    attackBlend = Math.min(1F, Math.min(age, timing.durationTicks() - age) / ATTACK_BLEND_TICKS);
+                }
             }
         }
         float hz = quantHz(distSqr);
-        pose.pushPose();
         float bodyYaw = entity.hasMotionYaw()
                 ? entity.motionYaw(partial)
                 : Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
         bodyYaw = Mth.rotLerp(attackBlend, bodyYaw, Mth.rotLerp(partial, entity.yRotO, entity.getYRot()));
+        float blend = entity.gaitBlend(partial);
+        boolean crossfade = loop && smooth && blend < .999F && !entity.gaitFrom().equals(state);
+
+        // During cloak-in / ambush-reveal / gunfire disruption: dissolve solid triangles inside
+        // the native entity pass (full Hysteria/Oculus lighting & fog), and overlay only the brief
+        // optical-refraction frontier in CompletedWorldRender.
+        if (transitioning) {
+            poseForCloak(entity, model, gait, gaitTime, state, time, loop, attackBlend, blend, crossfade, partial);
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
+            pose.translate(0, -model.groundMinY, 0);
+            float dissolveDir = entity.cloakState() == BloodsuckerRules.CLOAK_AMBUSH ? -1.0F : 1.0F;
+            float timeSeconds = (entity.tickCount + partial) * 0.05F;
+            model.renderDissolvedSnapshot(pose, buffers, light, OverlayTexture.NO_OVERLAY,
+                    model.workingPosed(), fur, cloak, dissolveDir, glitch, timeSeconds);
+            pose.popPose();
+            if (!shadowPass && BloodsuckerCloakRenderer.isReady()) {
+                BloodsuckerCloakRenderer.enqueue(entity, model, partial, bodyYaw, cloak, glitch,
+                        distSqr, entity.consumeWakeCapture());
+            }
+            return;
+        }
+
+        pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
         // MCSA sources are modelled in blocks (the StalCraft 2019 player mesh is
         // 1.95 units tall), so the body is drawn 1:1. The hitbox only drives
@@ -106,32 +154,58 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         if (entity.deathTime > 0 && !model.clips.containsKey("death"))
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(90, (entity.deathTime + partial) * 4.5F)));
         int overlay = OverlayTexture.NO_OVERLAY;
-        float blend = entity.gaitBlend(partial);
-        boolean crossfade = loop && smooth && blend < .999F && !entity.gaitFrom().equals(state);
+        boolean wakeCaptured = false;
         if (crossfade) {
             float fromTime = locomotionTime(entity, model, entity.gaitFrom(), partial);
             model.poseBlend(entity.gaitFrom(), fromTime, state, time, true, blend);
             model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), fur);
+            wakeCaptured = true;
         } else if (loop) {
             if (smooth || shadowPass) {
                 model.pose(state, time, true);
                 model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), fur);
+                wakeCaptured = true;
             } else if (!model.drawLooped(pose, light, overlay, state, time, hz, false)) {
                 model.pose(state, time, true);
                 model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), false);
+                wakeCaptured = true;
             }
         } else if (entity.deathTime == 0 && attackBlend < 1F) {
             model.poseBlend(gait, gaitTime, state, time, false, attackBlend);
             model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), fur);
+            wakeCaptured = true;
         } else {
             model.oneShot(state, time);
+            wakeCaptured = true;
             if (smooth || shadowPass || !model.drawPosed(pose, light, overlay, model.workingPosed(),
                     MutantModel.poseKey(state, time, hz), fur, -1)) {
                 model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), fur);
             }
         }
+        if (bloodsucker && !shadowPass && entity.deathTime == 0 && entity.consumeWakeCapture()
+                && BloodsuckerCloakRenderer.isReady()) {
+            if (!wakeCaptured) {
+                poseForCloak(entity, model, gait, gaitTime, state, time, loop, attackBlend, blend, crossfade, partial);
+            }
+            BloodsuckerCloakRenderer.captureWakeOnly(entity, model, partial, bodyYaw);
+        }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
+    }
+
+    private static void poseForCloak(MutantEntity entity, MutantModel model, String gait, float gaitTime,
+                                     String state, float time, boolean loop, float attackBlend,
+                                     float blend, boolean crossfade, float partial) {
+        if (crossfade) {
+            float fromTime = locomotionTime(entity, model, entity.gaitFrom(), partial);
+            model.poseBlend(entity.gaitFrom(), fromTime, state, time, true, blend);
+        } else if (loop) {
+            model.pose(state, time, true);
+        } else if (entity.deathTime == 0 && attackBlend < 1F) {
+            model.poseBlend(gait, gaitTime, state, time, false, attackBlend);
+        } else {
+            model.oneShot(state, time);
+        }
     }
 
     private static float locomotionTime(MutantEntity entity, MutantModel model, String state, float partial) {
@@ -165,6 +239,7 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         @SubscribeEvent public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
             MutantModel.invalidateAll();
             MutantCorpseRenderer.invalidateAll();
+            BloodsuckerCloakRenderer.invalidateAll();
         }
     }
 }

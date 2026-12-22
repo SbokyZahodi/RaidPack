@@ -45,10 +45,10 @@ public final class DecorCrateStorageTest {
         require(DecorCrateStorage.migrateItems(unusual).getInt("Size") == 5000, "positive saved size preserved");
         CompoundTag badSlot = small.copy();
         ListTag invalidEntries = new ListTag();
-        CompoundTag invalid = stack(71, "minecraft:stone", 1);
-        invalid.putString("Slot", "71");
+        CompoundTag invalid = stack(com.raidpack.inventory.LootGridLayout.MAX_CAPACITY - 1, "minecraft:stone", 1);
+        invalid.putString("Slot", Integer.toString(com.raidpack.inventory.LootGridLayout.MAX_CAPACITY - 1));
         invalidEntries.add(invalid);
-        invalidEntries.add(stack(72, "minecraft:stone", 1));
+        invalidEntries.add(stack(com.raidpack.inventory.LootGridLayout.MAX_CAPACITY, "minecraft:stone", 1));
         badSlot.put("Items", invalidEntries);
         require(DecorCrateStorage.migrateItems(badSlot).getInt("Size") == 18, "invalid and unsupported indices ignored");
         require(DecorCrateStorage.migrateItems(badSlot).getList("Items", Tag.TAG_COMPOUND).equals(invalidEntries),

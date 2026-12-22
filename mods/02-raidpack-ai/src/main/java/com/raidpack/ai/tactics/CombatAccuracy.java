@@ -40,6 +40,29 @@ public final class CombatAccuracy {
         return settling * movement * suppressive * shock * strafe;
     }
 
+    /**
+     * Doctrine-aware aim deviation: suppressive machine gunners lay a wider
+     * saturation cone so four simultaneous LMGs pin the player down without
+     * turning into instant cross-map lasers.
+     */
+    public static double deviationMultiplier(
+            SquadRank rank,
+            int lockedTicks,
+            boolean surprised,
+            boolean movingFire,
+            boolean suppressing,
+            double suppressionLevel,
+            double targetLateralSpeed,
+            NpcCombatStyle style
+    ) {
+        double base = deviationMultiplier(rank, lockedTicks, surprised, movingFire,
+                suppressing, suppressionLevel, targetLateralSpeed);
+        if (style != null && style.suppressive()) {
+            return base * (suppressing ? 1.55 : 1.85);
+        }
+        return base;
+    }
+
     /** First few shots after spotting an unexpected enemy are wider, then tighten as the shooter zeros in. */
     public static double settlingMultiplier(SquadRank rank, int lockedTicks, boolean surprised) {
         double peak;

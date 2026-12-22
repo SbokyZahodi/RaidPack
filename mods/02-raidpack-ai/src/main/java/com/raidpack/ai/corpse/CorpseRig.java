@@ -191,6 +191,13 @@ public final class CorpseRig {
 
     public boolean asleep() { return asleep; }
 
+    /**
+     * True once the ragdoll has visibly come to rest on terrain (a brief beat before
+     * full physics sleep), so living creatures and players can walk straight over it
+     * instead of getting blocked by piles of bodies.
+     */
+    public boolean settled() { return asleep || quietTicks >= 6; }
+
     public void wake() {
         asleep = false;
         quietTicks = 0;

@@ -38,7 +38,7 @@ public final class WorkshopArmorScreen extends Screen {
     private static String statName(int index) {
         return WorkshopCanvas.tr(STAT_NAME_KEYS[index]);
     }
-    private static final int[] STAT_ICON_INDEX = {0, 1, 2, 4, 5, 6, 3, 8, 9};
+    private static final int[] STAT_ICON_INDEX = {0, 1, 2, 4, 5, 6, 3, 7, 9};
 
     private final WorkshopCanvas c = new WorkshopCanvas();
     private final float[] branchHover = new float[Branch.values().length];
@@ -50,6 +50,11 @@ public final class WorkshopArmorScreen extends Screen {
     private String feedback = "", lastHoveredId = "", pulseNodeId = "", pendingInstallId = "";
     private long lastFrameNanos = System.nanoTime();
     private float openProgress, elapsedSec, cardReveal, pulseAge = 1.0F;
+    private float suitYaw = -12.0F;
+    private float suitYawVelocity;
+    private boolean draggingSuit;
+    private double lastDragDesignX;
+    private static final Rect SUIT_DRAG_AREA = new Rect(RADIAL_CENTER_X - 96, 206, 192, 294);
     private boolean waiting, transition;
 
     public WorkshopArmorScreen(HideoutSnapshotPacket packet) {
@@ -88,7 +93,7 @@ public final class WorkshopArmorScreen extends Screen {
     @Override public void render(GuiGraphics g, int x, int y, float delta) {
         c.begin(g, width, height, x, y);
         try {
-            c.armorFrame(state.roubles(), () -> request("weapon", ""));
+            c.armorFrame(state.roubles(), () -> request("weapon", ""), () -> request("storage", ""));
             c.closeControl(this::onClose);
 
             var suits = state.armors();
@@ -115,6 +120,11 @@ public final class WorkshopArmorScreen extends Screen {
             Node hovered = findHoveredNode(profile, nodes, branches);
             Specialization hoveredSpec = hovered == null ? findHoveredSpec(profile, branches) : null;
             float dt = stepClock();
+            if (!draggingSuit && Math.abs(suitYawVelocity) > 0.05F) {
+                suitYaw += suitYawVelocity * dt;
+                suitYawVelocity *= (float) Math.exp(-dt * 4.8F);
+                if (Math.abs(suitYawVelocity) <= 0.05F) suitYawVelocity = 0.0F;
+            }
             openProgress = Math.min(1.0F, openProgress + dt * 4.2F);
             float openEase = 1.0F - (float) Math.pow(1.0F - openProgress, 3);
             if (pulseAge < 1.0F) {
@@ -202,10 +212,10 @@ public final class WorkshopArmorScreen extends Screen {
                 + " · " + source;
         if (state.armors().size() > 1) {
             c.button(new Rect(left, 132, 22, 22), "‹", !waiting, () -> cycle(-1));
-            c.textFit(meta, left + 28, 137, 0.98F, 212, 0xFFC0C7C6);
+            c.textFit(meta, left + 28, 137, 0.98F, 212, 0xFFC4C6CA);
             c.button(new Rect(left + 246, 132, 22, 22), "›", !waiting, () -> cycle(1));
         } else {
-            c.textFit(meta, left, 132, 1.00F, 272, 0xFFC0C7C6);
+            c.textFit(meta, left, 132, 1.00F, 272, 0xFFC4C6CA);
         }
     }
 
@@ -216,7 +226,7 @@ public final class WorkshopArmorScreen extends Screen {
         c.scissor(RADIAL_CENTER_X - 115, 194, 230, 314);
         try {
             if (suit.stack().getItem() instanceof LegacyArmorItem) {
-                WorkshopArmorFigure.draw(g, suit.stack(), RADIAL_CENTER_X, 500, 286);
+                WorkshopArmorFigure.draw(g, suit.stack(), RADIAL_CENTER_X, 500, 286, suitYaw, elapsedSec);
             } else {
                 GlassItemIcons.renderModel(g, c.font, suit.stack(), RADIAL_CENTER_X, 356, 126, 126);
             }
@@ -242,7 +252,7 @@ public final class WorkshopArmorScreen extends Screen {
 
         float arcStart = 108F;
         float arcEnd = 72F;
-        c.arc(RADIAL_CENTER_X, RADIAL_CENTER_Y, 182, arcEnd, arcStart, 2.1F, withAlpha(0x3D3B4548, openEase));
+        c.arc(RADIAL_CENTER_X, RADIAL_CENTER_Y, 182, arcEnd, arcStart, 2.1F, withAlpha(0x46383B42, openEase));
         if (ratio > 0.005F) {
             c.arc(RADIAL_CENTER_X, RADIAL_CENTER_Y, 182, arcStart - (arcStart - arcEnd) * ratio, arcStart, 2.1F,
                     withAlpha(color, openEase));
@@ -313,12 +323,12 @@ public final class WorkshopArmorScreen extends Screen {
             float h = specHover[i];
 
             int body = installed ? withAlpha(ACCENT_FILL, openEase)
-                    : available ? withAlpha(h > 0.01F ? 0x5A252E32 : 0x42151C20, openEase)
-                    : withAlpha(0x2C111619, openEase);
+                    : available ? withAlpha(h > 0.01F ? 0x62261F16 : 0x4E14161A, openEase)
+                    : withAlpha(0x360C0D0F, openEase);
             int border = installed ? withAlpha(ACCENT, openEase)
                     : canApply && h > 0.01F ? withAlpha(ACCENT_BRIGHT, openEase)
-                    : available ? withAlpha(0x706B7578, openEase)
-                    : withAlpha(0x36454F52, openEase);
+                    : available ? withAlpha(0x7650545C, openEase)
+                    : withAlpha(0x42363940, openEase);
             c.box(card, body, border, 5);
 
             String pulseId = "spec:" + spec.id();
@@ -666,7 +676,7 @@ public final class WorkshopArmorScreen extends Screen {
 
             Rect row = new Rect(STATS_LEFT - 10, y - 5, STATS_WIDTH, 34);
             if (hi > 0.01F) {
-                c.box(row, withAlpha(0x2ED8B878, hi), 0, 4);
+                c.box(row, withAlpha(0x2EFFAF32, hi), 0, 4);
                 c.g.fill(row.x(), row.y() + 4, row.x() + 2, row.bottom() - 4, withAlpha(ACCENT, hi));
             }
 
@@ -759,6 +769,9 @@ public final class WorkshopArmorScreen extends Screen {
             if (suits.get(i).slot() == suitSlot) index = i;
         }
         suitSlot = suits.get(Math.floorMod(index + step, suits.size())).slot();
+        suitYaw = -12.0F;
+        suitYawVelocity = 0.0F;
+        draggingSuit = false;
         feedback = "";
     }
 
@@ -769,7 +782,37 @@ public final class WorkshopArmorScreen extends Screen {
         ModNetworking.sendToServer(new HideoutActionPacket(state.session(), state.revision(), action, argument, List.of()));
     }
 
-    @Override public boolean mouseClicked(double x, double y, int button) { return c.click(x, y, button); }
+    @Override public boolean mouseClicked(double x, double y, int button) {
+        if (c.click(x, y, button)) return true;
+        if (button == 0 && c.over(SUIT_DRAG_AREA)) {
+            draggingSuit = true;
+            lastDragDesignX = c.mx;
+            suitYawVelocity = 0.0F;
+            return true;
+        }
+        return false;
+    }
+
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (draggingSuit && button == 0) {
+            c.point(x, y);
+            double deltaX = c.mx - lastDragDesignX;
+            lastDragDesignX = c.mx;
+            float deltaDeg = (float) deltaX * 0.85F;
+            suitYaw += deltaDeg;
+            suitYawVelocity = deltaDeg * 24.0F;
+            return true;
+        }
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override public boolean mouseReleased(double x, double y, int button) {
+        if (draggingSuit && button == 0) {
+            draggingSuit = false;
+            return true;
+        }
+        return super.mouseReleased(x, y, button);
+    }
 
     @Override public void removed() {
         if (!transition) {

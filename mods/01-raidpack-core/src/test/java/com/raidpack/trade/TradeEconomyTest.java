@@ -19,7 +19,7 @@ public final class TradeEconomyTest {
     public static void main(String[] args) {
         List<ProjectYTradeCatalog.Offer> offers = ProjectYTradeCatalog.all();
         var storage = offers.stream().filter(offer -> offer.capacity() > 0).toList();
-        require(storage.size() == 22, "all sold storage is classified");
+        require(storage.size() == 20, "all sold storage is classified");
         for (var offer : storage)
             require(offer.price() == CrateCapacity.price(offer.capacity()),
                     "storage price follows capacity: " + offer.id());
@@ -42,7 +42,7 @@ public final class TradeEconomyTest {
                                 "minecraft:bread", "minecraft:cooked_beef", "minecraft:golden_carrot", "raidpack:energy_drink")),
                 "Trader sells exactly the four Project Y foods");
         var detector = ProjectYTradeCatalog.byId("detector_otklik");
-        require(detector != null && detector.price() == 15_000, "Otklik must cost 15,000 roubles");
+        require(detector != null && detector.price() == 20_000, "Otklik must cost 20,000 roubles");
         require(detector.count() == 1 && detector.itemId().equals("raidpack:detector_otklik"),
                 "Detector offer must deliver one Otklik");
         require(detector.category() == ProjectYTradeCatalog.Category.DEVICES
@@ -50,6 +50,18 @@ public final class TradeEconomyTest {
                 && ProjectYTradeCatalog.subsOf(ProjectYTradeCatalog.Category.DEVICES).contains(detector.sub()),
                 "Detector must appear in the Devices/Detectors category");
         require(detector.isUnlocked(0), "Otklik must be available to a novice");
+        var radar = ProjectYTradeCatalog.byId("detector_radar");
+        require(radar != null && radar.price() == 60_000 && radar.isUnlocked(0),
+                "Radar detector must cost 60,000 roubles and be available to a novice");
+        var headlamp = ProjectYTradeCatalog.byId("headlamp");
+        require(headlamp != null && headlamp.price() == 5_000 && headlamp.isUnlocked(0)
+                        && headlamp.itemId().equals("raidpack:headlamp")
+                        && headlamp.category() == ProjectYTradeCatalog.Category.DEVICES
+                        && headlamp.sub() == ProjectYTradeCatalog.Sub.NVG,
+                "Headlamp must cost 5,000 roubles in Devices/Light & NVG and be available to a novice");
+        var nvg = ProjectYTradeCatalog.byId("nvg_makeshift");
+        require(nvg != null && nvg.price() == 30_000 && nvg.isUnlocked(0),
+                "Makeshift NVG must cost 30,000 roubles and be available to a novice");
         for (var offer : offers) {
             require(offer.price() > 0, "Non-positive price: " + offer.id());
             if (offer.sub() == ProjectYTradeCatalog.Sub.RIFLE) {
@@ -100,10 +112,31 @@ public final class TradeEconomyTest {
                 "Medium rounds and 12g shells must cost less than medium-heavy 7.62x39");
         require(medHeavy < minHeavy, "Medium-heavy 7.62x39 must cost less than every heavy/sniper round");
 
-        // Rank is now an availability tier, not a strict price tier: the plan
-        // allows individual inversions (for example, a cheaper Veteran rifle
-        // next to a more expensive Experienced one). The average still has to
-        // rise, otherwise the rank would stop meaning progression.
+        // Every weapon class progresses monotonically in price across ranks:
+        // a higher-rank gun in the same class must not be cheaper than a
+        // lower-rank gun (prevents regressions like an 8k .22 revolver in Master).
+        for (var sub : List.of(ProjectYTradeCatalog.Sub.PISTOL, ProjectYTradeCatalog.Sub.SMG,
+                ProjectYTradeCatalog.Sub.RIFLE, ProjectYTradeCatalog.Sub.SHOTGUN,
+                ProjectYTradeCatalog.Sub.SNIPER, ProjectYTradeCatalog.Sub.MG)) {
+            int previousMax = 0;
+            for (Rank rank : Rank.values()) {
+                int[] prices = offers.stream()
+                        .filter(offer -> offer.sub() == sub && offer.minRank() == rank)
+                        .mapToInt(ProjectYTradeCatalog.Offer::price).toArray();
+                if (prices.length == 0) {
+                    continue;
+                }
+                int min = java.util.Arrays.stream(prices).min().orElseThrow();
+                int max = java.util.Arrays.stream(prices).max().orElseThrow();
+                require(min > previousMax,
+                        "Weapon price band must rise strictly with rank for " + sub + " at " + rank
+                                + " (min=" + min + ", previousMax=" + previousMax + ")");
+                previousMax = max;
+            }
+        }
+        require(ProjectYTradeCatalog.byId("pistol_taurus943").minRank() == Rank.NOVICE,
+                "Taurus 943 (.22 WMR, 8k) must be a Novice pistol");
+
         double previousRifle = 0;
         int previousArmor = 0;
         for (Rank rank : Rank.values()) {

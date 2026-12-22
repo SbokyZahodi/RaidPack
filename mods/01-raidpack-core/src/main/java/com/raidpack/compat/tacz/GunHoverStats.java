@@ -110,7 +110,7 @@ public final class GunHoverStats {
                     Component.translatable("ui.raidpack.hover.per_minute", rpm).getString(),
                     GlassTheme.TEXT));
         }
-        String modes = fireModes(data.getFireModeSet());
+        String modes = fireModes(UniqueWeapons.fireModes(data.getFireModeSet(), stack));
         if (!modes.isBlank()) {
             rows.add(GlassHoverCard.row("ui.raidpack.hover.fire_modes", modes, GlassTheme.TEXT));
         }

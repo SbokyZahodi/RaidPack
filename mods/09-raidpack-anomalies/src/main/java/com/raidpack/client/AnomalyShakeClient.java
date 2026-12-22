@@ -44,9 +44,11 @@ public final class AnomalyShakeClient {
             }
         }
         float scale = mc.options.screenEffectScale().get().floatValue();
-        event.setPitch(event.getPitch() + Mth.clamp(pitch, -4, 4) * scale);
-        event.setYaw(event.getYaw() + Mth.clamp(yaw, -3, 3) * scale);
-        event.setRoll(event.getRoll() + Mth.clamp(roll, -3, 3) * scale);
+        float[] extra = new float[3];
+        com.raidpack.client.roaming.RoamingAnomalyFeedbackClient.addCameraAngles(t, partial, scale, extra);
+        event.setPitch(event.getPitch() + Mth.clamp(pitch, -4, 4) * scale + extra[0]);
+        event.setYaw(event.getYaw() + Mth.clamp(yaw, -3, 3) * scale + extra[1]);
+        event.setRoll(event.getRoll() + Mth.clamp(roll, -3, 3) * scale + extra[2]);
     }
     @SubscribeEvent
     public static void onFov(ViewportEvent.ComputeFov event) {
@@ -58,6 +60,9 @@ public final class AnomalyShakeClient {
             float candidate = hit * hit * AnomalyPresentation.profile(type).fov();
             if (Math.abs(candidate) > Math.abs(amount)) amount = candidate;
         }
-        event.setFOV(event.getFOV() + amount * mc.options.screenEffectScale().get());
+        float screenScale = mc.options.screenEffectScale().get().floatValue();
+        float roamingFov = com.raidpack.client.roaming.RoamingAnomalyFeedbackClient.fovOffset(
+                (float) event.getPartialTick(), screenScale);
+        event.setFOV(event.getFOV() + amount * screenScale + roamingFov);
     }
 }

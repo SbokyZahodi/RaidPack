@@ -20,6 +20,11 @@ public final class WorkshopArmorFigure {
     private static PlayerModel<?> pose;
     private WorkshopArmorFigure() { }
     public static void draw(GuiGraphics g, ItemStack stack, int centerX, int feetY, int height) {
+        draw(g, stack, centerX, feetY, height, -12.0F, 0.0F);
+    }
+
+    public static void draw(GuiGraphics g, ItemStack stack, int centerX, int feetY, int height,
+                            float yawDegrees, float timeSec) {
         if (!(stack.getItem() instanceof LegacyArmorItem item)) return;
         Minecraft mc = Minecraft.getInstance();
         if (pose == null) pose = new PlayerModel<>(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
@@ -27,7 +32,13 @@ public final class WorkshopArmorFigure {
         pose.young = false; pose.crouching = false; pose.swimAmount = 0; pose.attackTime = 0;
         pose.head.resetPose(); pose.body.resetPose(); pose.hat.resetPose();
         pose.leftArm.resetPose(); pose.rightArm.resetPose(); pose.leftLeg.resetPose(); pose.rightLeg.resetPose();
-        pose.leftArm.zRot = -.08F; pose.rightArm.zRot = .08F;
+        float breathe = timeSec > 0.0F ? (float) Math.sin(timeSec * 1.6F) : 0.0F;
+        pose.head.xRot = breathe * 0.022F;
+        pose.hat.copyFrom(pose.head);
+        pose.leftArm.zRot = -.08F - breathe * 0.014F;
+        pose.rightArm.zRot = .08F + breathe * 0.014F;
+        pose.leftArm.xRot = -breathe * 0.02F;
+        pose.rightArm.xRot = breathe * 0.02F;
         var model = ArmorPlayerSkin.model(item);
         model.setPoseSource(pose); model.setDetailGroupsEnabled(true);
         g.flush(); g.pose().pushPose();
@@ -37,7 +48,7 @@ public final class WorkshopArmorFigure {
             g.pose().translate(centerX, feetY, 100);
             g.pose().scale(scale, scale, -scale);
             g.pose().mulPose(Axis.ZP.rotationDegrees(180));
-            g.pose().mulPose(Axis.YP.rotationDegrees(-12));
+            g.pose().mulPose(Axis.YP.rotationDegrees(yawDegrees));
             g.pose().scale(-1, -1, 1); g.pose().translate(0, -1.5, 0);
             Lighting.setupForEntityInInventory(); RenderSystem.enableDepthTest(); RenderSystem.depthMask(true);
             RenderSystem.clearDepth(1); RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, false);

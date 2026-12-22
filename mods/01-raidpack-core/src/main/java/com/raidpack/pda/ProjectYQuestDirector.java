@@ -178,9 +178,11 @@ public final class ProjectYQuestDirector {
                         .equals(ContractRules.key(offer.type(), offer.objective())))) {
             return TaskResult.failure(Component.translatable("pda.raidpack.task.same_contact_in_progress"));
         }
-        if (activeContractCount(player) >= OfferEconomy.MAX_OPEN_CONTRACTS) {
+        int contractTier = OfferEconomy.contractTier(offer.tier());
+        int tierLimit = OfferEconomy.maxOpenContracts(contractTier);
+        if (activeContractCount(player, contractTier) >= tierLimit) {
             return TaskResult.failure(Component.translatable(
-                    "pda.raidpack.task.contract_limit", OfferEconomy.MAX_OPEN_CONTRACTS));
+                    "pda.raidpack.task.contract_limit_tier", contractTier, tierLimit));
         }
         if (activeTaskIds(player).size() >= 32) {
             return TaskResult.failure(Component.translatable("pda.raidpack.task.finish_one_first"));
@@ -950,14 +952,56 @@ public final class ProjectYQuestDirector {
     }
 
     /**
-     * Accepted contracts held at once, including completed ones waiting for
-     * their reward. The offer board subtracts this from its shared capacity,
-     * so accepted work never raises the total above the limit.
+     * Raid assignments of the current destination whose field work is done:
+     * hunt targets are eliminated, territory points are checked, or delivery
+     * cargo is ready in the backpack. Delivery counts here before extraction
+     * because it opens the raid exits; the final reward still requires the
+     * cargo to be handed in.
+     */
+    public static int completedRaidAssignmentCount(ServerPlayer player, String locationId) {
+        if (player == null || locationId == null || locationId.isBlank() || tasksDisabled(player)) {
+            return 0;
+        }
+        int completed = 0;
+        for (String taskId : activeTaskIds(player)) {
+            CompoundTag data = taskState(player, taskId);
+            if (!data.getBoolean(ASSIGNMENT_KEY) || data.getBoolean(UNAVAILABLE_KEY)) continue;
+            ActiveMeta meta = metaFromState(data, taskId);
+            if (meta == null || ContractRules.isContract(meta.type())
+                    || !meta.location().id().equals(locationId)) continue;
+            if (isReadyForCompletion(player, meta.type(), taskId, data)) {
+                completed++;
+            }
+        }
+        return completed;
+    }
+
+    /**
+     * Accepted contracts held at once across all tiers, including completed
+     * ones waiting for their reward.
      */
     public static int activeContractCount(net.minecraft.world.entity.player.Player player) {
         int count = 0;
         for (Snapshot snapshot : snapshots(player)) {
             if (ContractRules.isContract(ProjectYPdaCatalog.typeOf(snapshot.type()))) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Accepted contracts of one progression tier held at once, including
+     * completed ones waiting for their reward. Each tier tracks its own
+     * capacity independently so T1 and T2 boards never steal slots from each
+     * other.
+     */
+    public static int activeContractCount(net.minecraft.world.entity.player.Player player, int tier) {
+        int targetTier = OfferEconomy.contractTier(tier);
+        int count = 0;
+        for (Snapshot snapshot : snapshots(player)) {
+            if (ContractRules.isContract(ProjectYPdaCatalog.typeOf(snapshot.type()))
+                    && OfferEconomy.contractTier(snapshot.tier()) == targetTier) {
                 count++;
             }
         }
@@ -1328,13 +1372,13 @@ public final class ProjectYQuestDirector {
             if (!boundary.containsHorizontal(dimensionId, column)
                     || (safeZone != null && safeZone.containsHorizontal(dimensionId, column))
                     || (safeZone != null && safeZoneDistance(safeZone, x, z) < SAFE_ZONE_CLEARANCE)
-                    || RaidSpawnSafety.protectedCharacterSpawn(level, column)
-                    || insideAnomalyHazard(anomalyHazards, dimensionId, column)) {
+                    || RaidSpawnSafety.protectedCharacterSpawn(level, column)) {
                 continue;
             }
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos position = new BlockPos(x, y, z);
-            if (level.getWorldBorder().isWithinBounds(position) && isStandableSpawn(level, position)) {
+            if (!insideAnomalyHazard(anomalyHazards, dimensionId, position)
+                    && level.getWorldBorder().isWithinBounds(position) && isStandableSpawn(level, position)) {
                 return position;
             }
         }
@@ -1354,11 +1398,11 @@ public final class ProjectYQuestDirector {
         return Math.hypot(dx, dz);
     }
 
-    /** Whether a column falls into one of the anomaly hazard footprints. */
+    /** Whether a 3D position falls into one of the anomaly hazards (box regions respect Y). */
     private static boolean insideAnomalyHazard(List<ZoneRegion> hazards, String dimensionId,
-                                               BlockPos column) {
+                                               BlockPos position) {
         for (ZoneRegion hazard : hazards) {
-            if (hazard.containsHorizontal(dimensionId, column)) {
+            if (AnomalyManager.containsHazardRegion(hazard, dimensionId, position)) {
                 return true;
             }
         }
@@ -1401,13 +1445,13 @@ public final class ProjectYQuestDirector {
                 if (!boundary.containsHorizontal(dimension, column)
                         || (safeZone != null && safeZone.containsHorizontal(dimension, column))
                         || (safeZone != null
-                        && safeZoneDistance(safeZone, x, z) < SAFE_ZONE_CLEARANCE)
-                        || insideAnomalyHazard(anomalyHazards, dimension, column)) {
+                        && safeZoneDistance(safeZone, x, z) < SAFE_ZONE_CLEARANCE)) {
                     continue;
                 }
                 BlockPos point = new BlockPos(x,
                         level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-                if (!level.getWorldBorder().isWithinBounds(point) || !isStandableSpawn(level, point)) {
+                if (insideAnomalyHazard(anomalyHazards, dimension, point)
+                        || !level.getWorldBorder().isWithinBounds(point) || !isStandableSpawn(level, point)) {
                     continue;
                 }
                 targets.add(point);
@@ -2130,7 +2174,7 @@ public final class ProjectYQuestDirector {
                 boolean tieredContract = ContractRules.isContract(type) && data.contains(STATE_CONTRACT_TIER_KEY);
                 int contractTier = tieredContract && location == QuestLocation.SVALKA
                         && data.getInt(STATE_CONTRACT_TIER_KEY) == 2 ? 2 : 1;
-                QuestLocation gearLocation = tieredContract
+                QuestLocation gearLocation = tieredContract && contractTier < 2
                         ? ContractRules.gearLocation(ContractRules.difficulty(type, objective)) : location;
                 return new ActiveMeta(type, factionIndex, location,
                         Math.max(0, data.getInt(STATE_MONEY_KEY)),

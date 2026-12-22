@@ -46,12 +46,12 @@ public final class MedicalBalanceTest {
         if (MedicalBalance.MED_COCKTAIL_USE_TICKS >= MedicalBalance.MEDKIT_USE_TICKS) {
             throw new AssertionError("med cocktail must channel faster than a medkit");
         }
-        // Bystrin reuses the med cocktail injector choreography and grants a flat speed boost.
-        if (MedicalBalance.BYSTRIN_USE_TICKS != MedicalBalance.MED_COCKTAIL_USE_TICKS) {
-            throw new AssertionError("bystrin must reuse the med cocktail injection channel");
+        // Adrenaline reuses the med cocktail injector choreography and grants a flat speed boost.
+        if (MedicalBalance.ADRENALINE_USE_TICKS != MedicalBalance.MED_COCKTAIL_USE_TICKS) {
+            throw new AssertionError("adrenaline must reuse the med cocktail injection channel");
         }
-        if (MedicalBalance.BYSTRIN_SPEED_TICKS != 20 * 60 * 20 || MedicalBalance.BYSTRIN_SPEED_AMPLIFIER != 0) {
-            throw new AssertionError("bystrin must grant speed I for exactly twenty minutes");
+        if (MedicalBalance.ADRENALINE_SPEED_TICKS != 20 * 60 * 20 || MedicalBalance.ADRENALINE_SPEED_AMPLIFIER != 0) {
+            throw new AssertionError("adrenaline must grant speed I for exactly twenty minutes");
         }
         // Morphine reuses the same injector channel and pays the stimulant hunger cost.
         if (MedicalBalance.MORPHINE_USE_TICKS != MedicalBalance.MED_COCKTAIL_USE_TICKS) {
@@ -63,13 +63,13 @@ public final class MedicalBalanceTest {
                 || MedicalBalance.ARMY_MEDKIT_HUNGER_PERCENT != 10
                 || MedicalBalance.SCI_MEDKIT_HUNGER_PERCENT != 15
                 || MedicalBalance.MED_COCKTAIL_HUNGER_PERCENT != 15
-                || MedicalBalance.BYSTRIN_HUNGER_PERCENT != 7
+                || MedicalBalance.ADRENALINE_HUNGER_PERCENT != 7
                 || MedicalBalance.MORPHINE_HUNGER_PERCENT != 7
                 || MedicalBalance.CAFFEINE_HUNGER_PERCENT != 7) {
             throw new AssertionError("medical hunger costs must stay at the tuned percentages");
         }
         if (MedicalBalance.CAFFEINE_HUNGER_PERCENT >= MedicalBalance.MEDKIT_HUNGER_PERCENT
-                || MedicalBalance.BYSTRIN_HUNGER_PERCENT >= MedicalBalance.MEDKIT_HUNGER_PERCENT) {
+                || MedicalBalance.ADRENALINE_HUNGER_PERCENT >= MedicalBalance.MEDKIT_HUNGER_PERCENT) {
             throw new AssertionError("a single stimulant dose must cost less hunger than a medkit");
         }
         if (MedicalBalance.MEDKIT_HEAL_TICKS != 400
@@ -110,7 +110,7 @@ public final class MedicalBalanceTest {
                 || MedicalBalance.MED_COCKTAIL_TOXICITY != 375
                 || MedicalBalance.MORPHINE_TOXICITY != 450
                 || MedicalBalance.CAFFEINE_TOXICITY != 100
-                || MedicalBalance.BYSTRIN_TOXICITY != 200) {
+                || MedicalBalance.ADRENALINE_TOXICITY != 200) {
             throw new AssertionError("ordinary medicine toxicity doses changed unexpectedly");
         }
         if (MedicalBalance.ENTEROSORBENT_CURE_AMOUNT != 600

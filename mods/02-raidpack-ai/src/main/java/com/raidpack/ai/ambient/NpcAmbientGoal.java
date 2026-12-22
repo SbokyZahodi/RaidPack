@@ -4,6 +4,7 @@ import com.raidpack.ExampleMod;
 import com.raidpack.ai.FactionTraits;
 import com.raidpack.ai.NpcScavengeGoal;
 import com.raidpack.ai.awareness.CombatAwareness;
+import com.raidpack.ai.behavior.NpcBrain;
 import com.raidpack.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.raidpack.ai.compat.tacznpcs.NpcFactions;
 import com.raidpack.simulation.api.FactionMembership;
@@ -81,7 +82,7 @@ public final class NpcAmbientGoal extends Goal {
 
     private boolean calm() {
         return npc.isAlive() && !npc.isNoAi() && npc.onGround() && !npc.isInWaterOrBubble()
-                && !NpcAmbient.threatened(npc) && !NpcScavengeGoal.busy(npc);
+                && NpcBrain.allowsRest(npc) && !NpcAmbient.threatened(npc) && !NpcScavengeGoal.busy(npc);
     }
 
     @Override public boolean canUse() {

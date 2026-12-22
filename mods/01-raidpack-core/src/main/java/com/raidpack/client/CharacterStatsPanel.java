@@ -45,12 +45,12 @@ final class CharacterStatsPanel {
     private static final int COLOR_DIM = FieldInventoryTheme.DIM;
     private static final int COLOR_ACCENT = FieldInventoryTheme.ACCENT;
     private static final int COLOR_ACCENT_SOFT = FieldInventoryTheme.ACCENT_SOFT;
-    private static final int COLOR_ROW_HOVER = 0x3A4E5D61;
-    private static final int COLOR_UNIQUE_FILL = 0x18C3B796;
-    private static final int COLOR_UNIQUE_HOVER = 0x34C3B796;
-    private static final int COLOR_METER_TRACK = 0x560E1417;
-    private static final int COLOR_TICK_ON_FILL = 0x881A2125;
-    private static final int COLOR_TICK_ON_TRACK = 0x48808E91;
+    private static final int COLOR_ROW_HOVER = 0x483A2B14;
+    private static final int COLOR_UNIQUE_FILL = 0x1EFFAF32;
+    private static final int COLOR_UNIQUE_HOVER = 0x38FFAF32;
+    private static final int COLOR_METER_TRACK = 0x62090A0C;
+    private static final int COLOR_TICK_ON_FILL = 0x880E0F11;
+    private static final int COLOR_TICK_ON_TRACK = 0x4C7A7E84;
 
     private static final ResourceLocation ICON_UNIQUE_TRAIT = statIcon("unique_trait");
     private static final Map<Stat, ResourceLocation> STAT_ICONS = new EnumMap<>(Stat.class);
@@ -242,8 +242,8 @@ final class CharacterStatsPanel {
                 int pillLeft = pillRight - pillW;
                 int pillTop = rowTop + 1;
                 int pillBottom = rowTop + 11;
-                GlassTheme.fillRoundRect(modern, pillLeft, pillTop, pillRight, pillBottom, 0x26C3B796, 2.0F);
-                modern.setColor(0x66C3B796);
+                GlassTheme.fillRoundRect(modern, pillLeft, pillTop, pillRight, pillBottom, 0x28FFAF32, 2.0F);
+                modern.setColor(0x70FFAF32);
                 modern.setStrokeWidth(0.55F);
                 modern.strokeRoundRect(pillLeft + 0.5F, pillTop + 0.5F, pillRight - 0.5F, pillBottom - 0.5F, 2.0F);
                 drawScaledCentered(graphics, font, tier, (pillLeft + pillRight) * 0.5F, pillTop + 2, 0.78F, COLOR_ACCENT);
@@ -307,8 +307,8 @@ final class CharacterStatsPanel {
             influenceScroll = 0;
             int emptyTop = listTop + 6;
             int emptyBottom = Math.min(listBottom, emptyTop + 26);
-            GlassTheme.fillRoundRect(modern, rowLeft, emptyTop, rowRight, emptyBottom, 0x1A101518, 3.5F);
-            modern.setColor(0x38596469);
+            GlassTheme.fillRoundRect(modern, rowLeft, emptyTop, rowRight, emptyBottom, 0x3408090B, 3.5F);
+            modern.setColor(0x4E3A3D42);
             modern.setStrokeWidth(0.55F);
             modern.strokeRoundRect(rowLeft + 0.5F, emptyTop + 0.5F, rowRight - 0.5F, emptyBottom - 0.5F, 3.5F);
             String emptyText = tr("g1.inventory.stats_no_artefacts");
@@ -383,15 +383,15 @@ final class CharacterStatsPanel {
                         && inside(designMouseX, designMouseY, rowLeft, rowTop, effectiveRowRight, rowBottom);
                 drawHoverPlate(modern, rowLeft, rowTop, effectiveRowRight, rowBottom,
                         hovered ? COLOR_UNIQUE_HOVER : COLOR_UNIQUE_FILL,
-                        hovered ? COLOR_ACCENT : 0x55C3B796);
+                        hovered ? COLOR_ACCENT : 0x5CFFAF32);
 
                 drawTintedStatIcon(graphics, ICON_UNIQUE_TRAIT, innerLeft, rowTop + 3, 13,
-                        hovered ? 0xFFF3E7C6 : COLOR_ACCENT);
+                        hovered ? FieldInventoryTheme.ACCENT_BRIGHT : COLOR_ACCENT);
 
                 int labelX = innerLeft + 19;
                 int maxLabelW = Math.max(24, effectiveInnerRight - labelX - 4);
                 String label = ellipsize(font, Component.translatable(unique.titleKey()).getString(), maxLabelW);
-                drawText(graphics, font, label, labelX, rowTop + 5, hovered ? 0xFFF7EED4 : COLOR_ACCENT);
+                drawText(graphics, font, label, labelX, rowTop + 5, hovered ? 0xFFFFDDA0 : COLOR_ACCENT);
 
                 if (hovered) {
                     int clampedTop = Math.max(listTop, rowTop);
@@ -410,7 +410,7 @@ final class CharacterStatsPanel {
             int trackX = panelRight - 7;
             int thumbHeight = Math.max(18, Math.round(viewportHeight * (viewportHeight / (float) contentHeight)));
             int thumbTop = listTop + Math.round((viewportHeight - thumbHeight) * (influenceScroll / (float) lastMaxScroll));
-            modern.setColor(0x45101518);
+            modern.setColor(0x4C08090B);
             modern.fillRoundRect(trackX, listTop, trackX + 2.5F, listBottom, 1.2F);
             modern.setColor(COLOR_ACCENT);
             modern.fillRoundRect(trackX, thumbTop, trackX + 2.5F, thumbTop + thumbHeight, 1.2F);

@@ -28,7 +28,22 @@ public final class ArtefactDetectorSignalTest {
         require(ArtefactDetectorSignal.lampBlinking(1000L, 1240L), "The blink window covers the full flash");
         require(!ArtefactDetectorSignal.lampBlinking(1000L, 1241L), "Between beeps the lens is dark again");
         require(!ArtefactDetectorSignal.lampBlinking(null, 1000L), "A device without flashes stays dark");
-        System.out.println("Artefact detector distance, range, cadence, cooldown and lamp blink checks passed (no game started).");
+        // Vertical underground shielding checks
+        require(ArtefactDetectorSignal.isSignalReachable(73.0, 71.0, 10),
+                "Same-level wall separation must still allow detection");
+        require(ArtefactDetectorSignal.isSignalReachable(84.0, 70.0, 0),
+                "Open outdoor hill-to-valley line must still allow detection");
+        require(ArtefactDetectorSignal.isSignalReachable(73.0, 62.0, 2),
+                "Thin roof or open hatch with <3 solid blocks allows weak signal");
+        require(!ArtefactDetectorSignal.isSignalReachable(73.0, 62.0, 3),
+                "Surface player must NOT detect upper underground lab artefacts through >=3 solid blocks");
+        require(!ArtefactDetectorSignal.isSignalReachable(73.0, 49.0, 15),
+                "Surface player must NOT detect lower underground lab artefacts");
+        require(!ArtefactDetectorSignal.isSignalReachable(49.0, 73.0, 15),
+                "Underground player must NOT detect surface artefacts through rock");
+        require(!ArtefactDetectorSignal.isSignalReachable(62.0, 49.0, 5),
+                "Upper underground tier must NOT detect lower tier artefacts through rock");
+        System.out.println("Artefact detector distance, range, cadence, cooldown, lamp blink and underground shielding checks passed (no game started).");
     }
 
     private static void require(boolean condition, String message) {

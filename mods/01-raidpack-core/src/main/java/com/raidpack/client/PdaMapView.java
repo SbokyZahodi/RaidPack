@@ -21,6 +21,8 @@ final class PdaMapView implements AutoCloseable {
     private static final int WIDTH = RIGHT - LEFT, HEIGHT = BOTTOM - TOP;
     private static final float MID_X = (LEFT + RIGHT) * .5f, MID_Y = (TOP + BOTTOM) * .5f;
     private static final int AMBER = 0xFFD6BD8C, AMBER_BRIGHT = 0xFFE8D3A2, AMBER_SOFT = 0xFF8E7B57;
+    private static final int EXIT_LOCKED = 0xFF858D89, EXIT_LOCKED_BRIGHT = 0xFFB5BCB8,
+            EXIT_LOCKED_ACCENT = 0xFF9AA19D;
     private final PdaMapViewport viewport = new PdaMapViewport();
     private final PdaEventMap events = new PdaEventMap();
     private ResourceKey<Level> dimension;
@@ -79,22 +81,31 @@ final class PdaMapView implements AutoCloseable {
     private void drawBackgroundGrid(ExtendedGuiGraphics ui) {
         ui.setColor(0xFF0B100E);
         ui.fillRoundRect(LEFT, TOP, RIGHT, BOTTOM, 0);
+        drawGridLines(ui, 0xFF131B17, 0.35f);
+    }
+
+    private void drawTacticalGrid(ExtendedGuiGraphics ui) {
+        // Subtle hairline recon grid over the aerial map (keeps crisp screen-pixel thickness at every zoom).
+        drawGridLines(ui, 0x16E8ECEA, 0.30f);
+    }
+
+    private void drawGridLines(ExtendedGuiGraphics ui, int color, float halfThickness) {
         double scale = projection.scale();
         int step = scale < 0.5 ? 256 : scale < 1.2 ? 128 : 64;
         double minX = projection.centerX() - WIDTH * 0.5 / scale;
         double maxX = projection.centerX() + WIDTH * 0.5 / scale;
         double minZ = projection.centerZ() - HEIGHT * 0.5 / scale;
         double maxZ = projection.centerZ() + HEIGHT * 0.5 / scale;
-        ui.setColor(0xFF131B17);
+        ui.setColor(color);
         double firstX = Math.floor(minX / step) * step;
         for (double wx = firstX; wx <= maxX; wx += step) {
             float sx = screenX(wx);
-            if (sx > LEFT && sx < RIGHT) ui.fillRoundRect(sx - 0.35f, TOP, sx + 0.35f, BOTTOM, 0);
+            if (sx > LEFT && sx < RIGHT) ui.fillRoundRect(sx - halfThickness, TOP, sx + halfThickness, BOTTOM, 0);
         }
         double firstZ = Math.floor(minZ / step) * step;
         for (double wz = firstZ; wz <= maxZ; wz += step) {
             float sy = screenY(wz);
-            if (sy > TOP && sy < BOTTOM) ui.fillRoundRect(LEFT, sy - 0.35f, RIGHT, sy + 0.35f, 0);
+            if (sy > TOP && sy < BOTTOM) ui.fillRoundRect(LEFT, sy - halfThickness, RIGHT, sy + halfThickness, 0);
         }
     }
 
@@ -103,7 +114,9 @@ final class PdaMapView implements AutoCloseable {
                              PdaEventMap.Bounds assignments, String highlightedTaskId) {
         boolean interactiveHover = hoverAllowed && !dragging;
         events.beginFrame(assignments);
-        if (!rendered) {
+        if (rendered) {
+            drawTacticalGrid(ui);
+        } else {
             String key = failed ? "pda.raidpack.map.failed" : "pda.raidpack.journal.map_unavailable";
             text(graphics, Component.translatable(key), LEFT + 16, TOP + 52, GlassTheme.MUTED, 8.5f);
         }
@@ -114,7 +127,7 @@ final class PdaMapView implements AutoCloseable {
         for (var marker : MapMarkerClient.markers(dimensionId)) {
             if (!events.drawMark(graphics, ui, marker, screenX(marker.x()), screenY(marker.z()), projection.scale())) {
                 marker(ui, marker.x(), marker.z(), marker.radius(), PdaGlyphs.Icon.TARGET,
-                        Component.literal(marker.label()), mouseX, mouseY, interactiveHover, playerX, playerZ);
+                        false, Component.literal(MapMarkerClient.displayLabel(marker)), mouseX, mouseY, interactiveHover, playerX, playerZ);
             }
         }
         for (TaskSnapshot task : PdaClient.activeTasks()) {
@@ -150,11 +163,16 @@ final class PdaMapView implements AutoCloseable {
             if (!region.dimensionId().equals(dimensionId)) continue;
             boolean exit = region.type().equals("extraction") && raid.active()
                     && raid.activeExits().contains(region.id());
-            if (!exit && !region.type().equals("safe")) continue;
+            boolean lockedExit = region.type().equals("extraction") && raid.active()
+                    && raid.lockedExits().contains(region.id());
+            if (!exit && !lockedExit && !region.type().equals("safe")) continue;
             marker(ui, (region.min().getX() + region.max().getX()) * .5,
                     (region.min().getZ() + region.max().getZ()) * .5, 0,
-                    exit ? PdaGlyphs.Icon.EVACUATION : PdaGlyphs.Icon.FURNITURE,
-                    Component.translatable(exit ? "pda.raidpack.map.exit" : "pda.raidpack.map.safe"),
+                    exit || lockedExit ? PdaGlyphs.Icon.EVACUATION : PdaGlyphs.Icon.FURNITURE,
+                    lockedExit,
+                    Component.translatable(exit ? "pda.raidpack.map.exit"
+                            : lockedExit ? "pda.raidpack.map.exit_locked"
+                            : "pda.raidpack.map.safe"),
                     mouseX, mouseY, interactiveHover, playerX, playerZ);
         }
         var intel = RaidIntelClient.snapshot();
@@ -162,7 +180,7 @@ final class PdaMapView implements AutoCloseable {
             for (var cache : intel.caches()) {
                 if (!cache.found() && cache.radius() > 0) {
                     marker(ui, cache.x(), cache.z(), cache.radius(), PdaGlyphs.Icon.CRATE,
-                            Component.translatable("ui.raidpack.intel.map_label", cache.level()),
+                            false, Component.translatable("ui.raidpack.intel.map_label", cache.level()),
                             mouseX, mouseY, interactiveHover, playerX, playerZ);
                 }
             }
@@ -170,7 +188,7 @@ final class PdaMapView implements AutoCloseable {
         var shipment = HideoutClient.delivery();
         if (shipment.active() && shipment.dimension().equals(dimensionId)) {
             marker(ui, shipment.pos().getX(), shipment.pos().getZ(), 24,
-                    PdaGlyphs.Icon.CRATE,
+                    PdaGlyphs.Icon.CRATE, false,
                     Component.translatable("pda.raidpack.map.shipment"),
                     mouseX, mouseY, interactiveHover, playerX, playerZ);
         }
@@ -211,7 +229,7 @@ final class PdaMapView implements AutoCloseable {
     }
 
     private void marker(ExtendedGuiGraphics ui, double worldX, double worldZ,
-                        int radius, PdaGlyphs.Icon icon, Component label,
+                        int radius, PdaGlyphs.Icon icon, boolean locked, Component label,
                         double mouseX, double mouseY, boolean hoverAllowed,
                         double playerX, double playerZ) {
         float x = screenX(worldX), y = screenY(worldZ);
@@ -223,7 +241,8 @@ final class PdaMapView implements AutoCloseable {
         if (exit) {
             ui.setColor(hovered ? 0xF51A241F : 0xF2111815);
             ui.fillRoundRect(x - 15, y - 15, x + 15, y + 15, 5);
-            ui.setColor(hovered ? 0xFFF2DFB0 : AMBER);
+            ui.setColor(locked ? (hovered ? EXIT_LOCKED_BRIGHT : EXIT_LOCKED)
+                    : (hovered ? 0xFFF2DFB0 : AMBER));
             ui.setStrokeWidth(1.1f);
             ui.strokeRoundRect(x - 15, y - 15, x + 15, y + 15, 5);
             ui.setStrokeWidth(1f);
@@ -236,11 +255,13 @@ final class PdaMapView implements AutoCloseable {
             ui.setStrokeWidth(1f);
         }
         float glyphSize = exit ? 20 : 14;
-        PdaGlyphs.draw(ui, icon, x - glyphSize / 2, y - glyphSize / 2, glyphSize,
-                hovered ? AMBER_BRIGHT : AMBER);
+        int glyphColor = locked ? (hovered ? EXIT_LOCKED_BRIGHT : EXIT_LOCKED)
+                : (hovered ? AMBER_BRIGHT : AMBER);
+        PdaGlyphs.draw(ui, icon, x - glyphSize / 2, y - glyphSize / 2, glyphSize, glyphColor);
         if (hovered) {
             hoveredMarker = new HoveredMarker(x, y, badgeRadius, label,
-                    distanceMeters(playerX, playerZ, worldX, worldZ), AMBER);
+                    distanceMeters(playerX, playerZ, worldX, worldZ),
+                    locked ? EXIT_LOCKED_ACCENT : AMBER);
         }
     }
 
@@ -344,6 +365,13 @@ final class PdaMapView implements AutoCloseable {
         if (x != dragX || y != dragY) {
             following = false;
             viewport.pan(x - dragX, y - dragY);
+            if (terrain instanceof PdaAtlasTerrain atlasTerrain) {
+                PdaMapAtlas.Sector active = atlasTerrain.activeSector();
+                if (active != null) {
+                    PdaMapAtlas.Bounds clamp = active.panClampBounds();
+                    viewport.clamp(clamp.minX(), clamp.maxX(), clamp.minZ(), clamp.maxZ());
+                }
+            }
         }
         dragX = x;
         dragY = y;

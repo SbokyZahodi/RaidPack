@@ -6,6 +6,7 @@ uniform mat4 LightProjMat;
 uniform mat4 InverseProjMat;
 uniform vec2 OutSize;
 uniform float Daylight;
+uniform float AirOnly;
 uniform float LightCount;
 uniform mat4 LightPack0;
 uniform mat4 LightPack1;
@@ -131,7 +132,7 @@ void main() {
         vec3 lightRGB = colScat.rgb;
         float scatter = colScat.a;
 
-        if (isSurface) {
+        if (isSurface && AirOnly < 0.5) {
             vec3 toLight = lightPos - pC;
             float distSqr = dot(toLight, toLight);
             float radSqr = radius * radius;
@@ -258,20 +259,22 @@ void main() {
     vec3 sceneLin = pow(max(sceneSRGB, vec3(0.0)), vec3(2.2));
     float sceneLuma = dot(sceneSRGB, vec3(0.299, 0.587, 0.114));
     float day = clamp(Daylight, 0.0, 1.0);
-    // Preserve real night-time block & terrain textures instead of painting a flat gray floor.
-    float refWhite = mix(0.075, 0.55, day);
-    float texCurve = pow(smoothstep(0.001, refWhite, sceneLuma), 0.78);
-    float albedoMin = mix(0.055, 0.14, day);
-    float albedoMax = mix(0.76, 0.85, day);
+    // Preserve real block & terrain textures without washing dark surfaces into flat gray.
+    float refWhite = mix(0.082, 0.52, day);
+    float texCurve = pow(smoothstep(0.002, refWhite, sceneLuma), 0.84);
+    float albedoMin = mix(0.016, 0.08, day);
+    float albedoMax = mix(0.82, 0.88, day);
     float albedoLuma = mix(albedoMin, albedoMax, texCurve);
     // Keep thin grass blades softly lit even when their unlit night color is near black.
     albedoLuma = mix(albedoLuma, max(albedoLuma, 0.20), thinBlade);
-    float chromaWeight = 0.52 * smoothstep(0.003, 0.032, sceneLuma);
-    vec3 chromaTint = mix(vec3(1.0), clamp(sceneSRGB / max(sceneLuma, 0.014), 0.50, 1.45), chromaWeight);
+    float chromaWeight = 0.88 * smoothstep(0.004, 0.024, sceneLuma);
+    vec3 chromaTint = mix(vec3(1.0), clamp(sceneSRGB / max(sceneLuma, 0.009), 0.28, 2.05), chromaWeight);
     vec3 surfaceAlbedo = albedoLuma * chromaTint;
 
-    float dayDamp = mix(1.0, 0.18, smoothstep(0.05, 0.85, day));
-    vec3 addedLin = ((totalDiffuse + totalSpec) * surfaceAlbedo + totalAir) * dayDamp;
+    // Scene-brightness headroom keeps anomalies vivid in underground tunnels even at noon
+    // while preventing bright sunlit outdoor ground from blowing out.
+    float headRoom = 1.0 / (1.0 + sceneLuma * 3.8);
+    vec3 addedLin = (totalDiffuse + totalSpec) * surfaceAlbedo * headRoom + totalAir * mix(1.0, 0.28, smoothstep(0.15, 0.70, sceneLuma));
     // Luminance-preserving soft rolloff keeps overlapping anomaly fields rich and colorful
     // instead of desaturating bright spots into harsh chalky white.
     float addedLuma = dot(addedLin, vec3(0.2126, 0.7152, 0.0722));

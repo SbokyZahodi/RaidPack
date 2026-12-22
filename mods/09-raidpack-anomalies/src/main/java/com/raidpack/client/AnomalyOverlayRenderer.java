@@ -22,6 +22,8 @@ import org.joml.Matrix4f;
 /** One animated peripheral veil below the HUD; the aiming area stays clear. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class AnomalyOverlayRenderer {
+    /** Earlier dosimeter clicks outside floating radiation pockets since they use subtle visuals. */
+    private static final double RAD_POCKET_WARNING_DISTANCE = 6.0D;
     private static final AnomalyType[] TYPES = AnomalyType.values();
     private static final float[] strength = new float[TYPES.length];
     private static final float[] previous = new float[TYPES.length];
@@ -70,16 +72,18 @@ public final class AnomalyOverlayRenderer {
         boolean[] inside = new boolean[TYPES.length];
         String dimension = mc.level.dimension().location().toString();
         double px = mc.player.getX();
+        double py = mc.player.getY();
         double pz = mc.player.getZ();
         for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
             if (AnomalyGround.touches(field, mc.level, mc.player.getBoundingBox())) inside[field.type().ordinal()] = true;
         }
         float bioProximity = 0.0F, thermalProximity = 0.0F, radiationProximity = 0.0F;
+        boolean dynamicBioContact = false, dynamicThermalContact = false, dynamicRadiationContact = false;
         for (AnomalyInstance zone : AnomalyClientStore.getExposureZones()) {
-            if (zone.region().containsHorizontal(dimension, mc.player.blockPosition())) {
+            if (zone.region().containsHazard(dimension, mc.player.blockPosition())) {
                 inside[zone.type().ordinal()] = true;
             }
-            double dist = zone.region().horizontalDistanceWithin(dimension, px, pz,
+            double dist = zone.region().hazardDistanceWithin(dimension, px, py, pz,
                     ContaminationProximity.WARNING_DISTANCE);
             float proximity = ContaminationProximity.proximityForDistance(dist);
             if (proximity > 0.0F) {
@@ -89,8 +93,35 @@ public final class AnomalyOverlayRenderer {
                 else if (channel == InfectionType.RADIATION) radiationProximity = Math.max(radiationProximity, proximity);
             }
         }
+        for (AnomalyClientStore.DynamicExposure dynamic : AnomalyClientStore.getDynamicExposures()) {
+            if (dynamic.contains(dimension, px, py, pz)) {
+                if (dynamic.anomalyType() != null) {
+                    inside[dynamic.anomalyType().ordinal()] = true;
+                } else {
+                    if (dynamic.infectionType() == InfectionType.BIO) dynamicBioContact = true;
+                    else if (dynamic.infectionType() == InfectionType.THERMAL) dynamicThermalContact = true;
+                    else if (dynamic.infectionType() == InfectionType.RADIATION) dynamicRadiationContact = true;
+                }
+            }
+            double warnDist = dynamic.isRadiationPocket()
+                    ? RAD_POCKET_WARNING_DISTANCE
+                    : ContaminationProximity.WARNING_DISTANCE;
+            double dist = dynamic.distanceWithin(dimension, px, py, pz, warnDist);
+            float proximity = Double.isFinite(dist)
+                    ? (dist <= 0.0D ? 1.0F : (float) Mth.clamp(1.0D - dist / warnDist, 0.0D, 1.0D))
+                    : 0.0F;
+            if (proximity > 0.0F) {
+                InfectionType channel = dynamic.infectionType();
+                if (channel == InfectionType.BIO) bioProximity = Math.max(bioProximity, proximity);
+                else if (channel == InfectionType.THERMAL) thermalProximity = Math.max(thermalProximity, proximity);
+                else if (channel == InfectionType.RADIATION) radiationProximity = Math.max(radiationProximity, proximity);
+            }
+        }
         ContaminationProximity.publish(mc.level, bioProximity, thermalProximity, radiationProximity);
-        boolean bioContact = false, thermalContact = false, radiationContact = false, psiContact = false;
+        boolean bioContact = dynamicBioContact;
+        boolean thermalContact = dynamicThermalContact;
+        boolean radiationContact = dynamicRadiationContact;
+        boolean psiContact = false;
         for (AnomalyType type : TYPES) {
             int i = type.ordinal();
             if (inside[i]) {
@@ -124,6 +155,8 @@ public final class AnomalyOverlayRenderer {
         GuiGraphics g = event.getGuiGraphics();
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
         float effects = mc.options.screenEffectScale().get().floatValue();
+        com.raidpack.client.roaming.RoamingAnomalyFeedbackClient.renderFlashOverlay(
+                g, w, h, partial, effects);
         float flash = Mth.lerp(partial, previousFlash, flashStrength) * effects;
         if (flash > 0.01F && (flashType == null
                 || !HudShaderSystem.handlesContamination(flashType.infectionType()))) {

@@ -50,7 +50,7 @@ public class Config
             "sfz_bingxiang", "sfz_lengdongcang",
             "sfz_shipingui", "sfz_daxingshipingui", "sfz_kongshipingui",
             "sfz_ju_zi", "sfz_kong_ju_zi", "sfz_mu_yi_ju_guan",
-            "sfz_wenjiangui", "sfz_caidanxiang");
+            "sfz_wenjiangui", "sfz_caidanxiang", "tie_gui_2");
 
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 

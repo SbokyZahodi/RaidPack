@@ -266,6 +266,7 @@ public final class InventoryItemOrder {
                 || item instanceof AnomalousContainerItem
                 || item instanceof AnomalyScannerItem
                 || item instanceof NvgItem
+                || item instanceof HeadlampItem
                 || safeIsDetector(stack);
     }
 
@@ -273,7 +274,7 @@ public final class InventoryItemOrder {
         var item = stack.getItem();
         if (item instanceof ArtefactContainerItem) return 0;
         if (item instanceof AnomalousContainerItem) return 1;
-        if (item instanceof NvgItem) return 2;
+        if (item instanceof NvgItem || item instanceof HeadlampItem) return 2;
         if (item instanceof AnomalyScannerItem) return 3;
         return 4;
     }

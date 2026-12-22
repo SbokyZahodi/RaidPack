@@ -45,6 +45,7 @@ public final class ProjectYFenceCatalog {
         List<Item> items = new java.util.ArrayList<>();
         items.add(ExampleMod.LOOT_PDA.get());
         TradeLootContent.entries().forEach(entry -> items.add(entry.item().get()));
+        com.raidpack.content.RadioCassetteContent.entries().forEach(entry -> items.add(entry.item().get()));
         ArtefactContent.entries().stream().filter(entry -> entry.definition().price() > 0)
                 .forEach(entry -> items.add(entry.item().get()));
         for (com.raidpack.ai.mutant.MutantContent.Kind kind
@@ -148,6 +149,9 @@ public final class ProjectYFenceCatalog {
         int tradeLootPrice = TradeLootContent.price(item);
         if (tradeLootPrice > 0) {
             return tradeLootPrice;
+        }
+        if (item instanceof com.raidpack.content.RadioCassetteContent.CassetteItem) {
+            return com.raidpack.content.RadioCassetteContent.FENCE_PRICE;
         }
         int artefactPrice = ArtefactContent.price(item);
         if (artefactPrice > 0) {

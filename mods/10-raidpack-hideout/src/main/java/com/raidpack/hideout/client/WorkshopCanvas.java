@@ -5,6 +5,7 @@ import com.raidpack.client.GlassTheme;
 import com.raidpack.client.PdaGlyphs;
 import com.raidpack.client.ProjectYUiSounds;
 import com.raidpack.client.SmoothGuiTextures;
+import com.raidpack.client.UiAnim;
 import com.mojang.math.Axis;
 import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.Minecraft;
@@ -17,8 +18,13 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /** Shared workshop surface; design units never depend on the player's GUI scale. */
 public final class WorkshopCanvas {
@@ -26,14 +32,14 @@ public final class WorkshopCanvas {
     public static final int MUTED = FieldInventoryTheme.MUTED;
     public static final int DIM = FieldInventoryTheme.DIM;
     public static final int ACCENT = FieldInventoryTheme.ACCENT;
-    public static final int ACCENT_BRIGHT = 0xFFD9CFAF;
+    public static final int ACCENT_BRIGHT = FieldInventoryTheme.ACCENT_BRIGHT;
     public static final int ACCENT_SOFT = FieldInventoryTheme.ACCENT_SOFT;
-    public static final int ACCENT_FILL = 0x26C3B796;
+    public static final int ACCENT_FILL = 0x2AFFAF32;
     public static final int LINE = FieldInventoryTheme.CELL_BORDER;
     public static final int PANEL = FieldInventoryTheme.PANEL;
     public static final int PANEL_EDGE = FieldInventoryTheme.PANEL_BORDER;
-    public static final int SUBPANEL = 0x420E1417;
-    public static final int SUBPANEL_EDGE = 0x4A596469;
+    public static final int SUBPANEL = FieldInventoryTheme.TRAY_FILL;
+    public static final int SUBPANEL_EDGE = FieldInventoryTheme.TRAY_BORDER;
     public static final int SEPARATOR = FieldInventoryTheme.DIVIDER;
     public static final int ERROR = 0xFFD87868;
     private static final float TEXT_SCALE = 1.25F;
@@ -58,6 +64,10 @@ public final class WorkshopCanvas {
     }
 
     private final List<Hit> hits = new ArrayList<>();
+    private final UiAnim.FrameClock frameClock = new UiAnim.FrameClock();
+    private final Map<WorkshopLayout.Rect, Float> hoverWeights = new HashMap<>();
+    private final Set<WorkshopLayout.Rect> touchedHover = new HashSet<>();
+    private float frameDt;
     public final Font font = Minecraft.getInstance().font;
     public GuiGraphics g;
     public ExtendedGuiGraphics ui;
@@ -74,19 +84,21 @@ public final class WorkshopCanvas {
     private List<String> cardEffects = List.of();
 
     public void begin(GuiGraphics graphics, int width, int height, int mouseX, int mouseY) {
-        GlassTheme.drawBackdrop(graphics, width, height);
+        FieldInventoryTheme.drawBackdrop(graphics, width, height);
         beginContent(graphics, width, height, mouseX, mouseY);
     }
 
     public void beginWeapon(GuiGraphics graphics, int width, int height, int mouseX, int mouseY) {
-        graphics.fill(0, 0, width, height, 0x42090D0F);
-        graphics.fillGradient(0, 0, width, height / 3, 0x56090C0E, 0x00090C0E);
-        graphics.fillGradient(0, height * 2 / 3, width, height, 0x00090C0E, 0x66090C0E);
+        graphics.fill(0, 0, width, height, 0x42060708);
+        graphics.fillGradient(0, 0, width, height / 3, 0x56050607, 0x00050607);
+        graphics.fillGradient(0, height * 2 / 3, width, height, 0x00050607, 0x66050607);
         beginContent(graphics, width, height, mouseX, mouseY);
     }
 
     private void beginContent(GuiGraphics graphics, int width, int height, int mouseX, int mouseY) {
         g = graphics;
+        frameDt = frameClock.step();
+        touchedHover.clear();
         hits.clear();
         tooltipTitle = "";
         tooltipDetail = "";
@@ -112,7 +124,47 @@ public final class WorkshopCanvas {
     public void end() {
         drawHoverCard();
         drawTooltip();
+        pruneUnusedHover();
         g.pose().popPose();
+    }
+
+    public float frameDt() {
+        return frameDt;
+    }
+
+    /** Returns a frame-rate-independent hover weight in [0, 1] for the given design rect. */
+    public float hover(WorkshopLayout.Rect area) {
+        return hover(area, true);
+    }
+
+    public float hover(WorkshopLayout.Rect area, boolean enabled) {
+        if (!touchedHover.add(area)) {
+            return hoverWeights.getOrDefault(area, 0.0F);
+        }
+        float target = (enabled && over(area)) ? 1.0F : 0.0F;
+        float current = hoverWeights.getOrDefault(area, 0.0F);
+        float next = UiAnim.approach(current, target, frameDt, 18.0F);
+        if (next <= 0.003F && target == 0.0F) {
+            hoverWeights.remove(area);
+            return 0.0F;
+        }
+        hoverWeights.put(area, next);
+        return next;
+    }
+
+    private void pruneUnusedHover() {
+        Iterator<Map.Entry<WorkshopLayout.Rect, Float>> it = hoverWeights.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<WorkshopLayout.Rect, Float> entry = it.next();
+            if (!touchedHover.contains(entry.getKey())) {
+                float next = UiAnim.approach(entry.getValue(), 0.0F, frameDt, 18.0F);
+                if (next <= 0.003F) {
+                    it.remove();
+                } else {
+                    entry.setValue(next);
+                }
+            }
+        }
     }
 
     private void drawHoverCard() {
@@ -148,17 +200,17 @@ public final class WorkshopCanvas {
         g.pose().translate(0, 0, 400.0F);
         try {
             drawNineSliceShadow(x - 18, y - 14, w + 36, h + 32, alpha * 0.92F);
-            GlassTheme.fillRoundRect(ui, x, y, x + w, y + h, withAlpha(0xF61B2427, alpha), 6);
+            GlassTheme.fillRoundRect(ui, x, y, x + w, y + h, withAlpha(0xF40E0F12, alpha), 6);
             if (footerH > 0) {
                 scissor(x, y + bodyH, w, footerH);
                 try {
-                    GlassTheme.fillRoundRect(ui, x, y, x + w, y + h, withAlpha(0xFA12181A, alpha), 6);
+                    GlassTheme.fillRoundRect(ui, x, y, x + w, y + h, withAlpha(0xFA090A0C, alpha), 6);
                 } finally {
                     g.disableScissor();
                 }
-                line(x + 1, y + bodyH, x + w - 1, y + bodyH, withAlpha(0x446B7578, alpha));
+                line(x + 1, y + bodyH, x + w - 1, y + bodyH, withAlpha(0x44505358, alpha));
             }
-            outline(new WorkshopLayout.Rect(x, y, w, h), withAlpha(0xAE8C7D5E, alpha), 0.75F, 6);
+            outline(new WorkshopLayout.Rect(x, y, w, h), withAlpha(0xB4966B2B, alpha), 0.75F, 6);
 
             int curY = y + 15;
             for (String line : titleLines) {
@@ -237,7 +289,7 @@ public final class WorkshopCanvas {
         g.pose().translate(0, 0, 400.0F);
         try {
             GlassTheme.fillRoundRect(ui, x - 2, y + 2, x + w + 2, y + h + 4, 0x52000000, 6);
-            box(new WorkshopLayout.Rect(x, y, w, h), 0xF4161D20, 0x98616C6F, 5);
+            box(new WorkshopLayout.Rect(x, y, w, h), 0xF40C0D0F, 0xA4565960, 5);
             int curY = y + 9;
             for (String line : titleLines) {
                 text(line, x + 12, curY, 1.04F, TEXT);
@@ -253,21 +305,27 @@ public final class WorkshopCanvas {
         }
     }
 
-    public void armorFrame(int balance, Runnable guns) {
+    public void armorFrame(int balance, Runnable guns, Runnable storage) {
         FieldInventoryTheme.panel(g, ui, 20, 20, 1260, 700);
         line(46, 79, 1234, 79, SEPARATOR);
-        heading(false, balance, () -> {}, guns);
+        heading(0, balance, () -> {}, guns, storage);
     }
 
-    public void weaponFrame(int balance, Runnable armor) {
+    public void weaponFrame(int balance, Runnable armor, Runnable storage) {
         surfacePanel(WorkshopLayout.HEADER);
-        heading(true, balance, armor, () -> {});
+        heading(1, balance, armor, () -> {}, storage);
+    }
+
+    public void storageFrame(int balance, Runnable armor, Runnable guns) {
+        FieldInventoryTheme.panel(g, ui, 20, 20, 1260, 700);
+        line(46, 79, 1234, 79, SEPARATOR);
+        heading(2, balance, armor, guns, () -> {});
     }
 
     /** Matte field surface with drop shadow and worn edge texture for floating panels. */
     public void surfacePanel(WorkshopLayout.Rect r) {
-        GlassTheme.fillRoundRect(ui, r.x() - 2, r.y() + 2, r.right() + 2, r.bottom() + 3, 0x40000000, 7.0F);
-        GlassTheme.fillRoundRect(ui, r.x(), r.y(), r.right(), r.bottom(), 0xEB1A2125, 6.0F);
+        GlassTheme.fillRoundRect(ui, r.x() - 2, r.y() + 2, r.right() + 2, r.bottom() + 3, 0x4C000000, 7.0F);
+        GlassTheme.fillRoundRect(ui, r.x(), r.y(), r.right(), r.bottom(), 0xD80F1012, 6.0F);
         FieldInventoryTheme.material(g, r.x(), r.y(), r.right(), r.bottom(), 6, 22);
         g.flush();
         outline(r, PANEL_EDGE, 0.65F, 6.0F);
@@ -277,29 +335,31 @@ public final class WorkshopCanvas {
         box(r, SUBPANEL, SUBPANEL_EDGE, 5);
     }
 
-    private void heading(boolean weapon, int balance, Runnable armor, Runnable guns) {
+    private void heading(int activeTab, int balance, Runnable armor, Runnable guns, Runnable storage) {
         PdaGlyphs.draw(ui, PdaGlyphs.Icon.TOOL, 46, 41, 17, ACCENT);
         text(tr("g2.workshop.title_upper"), 71, 42, 1.44F, TEXT);
-        tab(WorkshopLayout.ARMOR_TAB, PdaGlyphs.Icon.ARMOR, tr("g2.workshop.tab_armor"), !weapon, armor);
-        tab(WorkshopLayout.GUN_TAB, PdaGlyphs.Icon.WEAPON, tr("g2.workshop.tab_gun"), weapon, guns);
+        tab(WorkshopLayout.ARMOR_TAB, PdaGlyphs.Icon.ARMOR, tr("g2.workshop.tab_armor"), activeTab == 0, armor);
+        tab(WorkshopLayout.GUN_TAB, PdaGlyphs.Icon.WEAPON, tr("g2.workshop.tab_gun"), activeTab == 1, guns);
+        tab(WorkshopLayout.STORAGE_TAB, PdaGlyphs.Icon.CRATE, tr("g2.workshop.tab_storage"), activeTab == 2, storage);
         String moneyText = money(balance);
         right(tr("g2.workshop.balance_upper"), 1234, 31, 0.78F, MUTED);
         right(moneyText, 1234, 45, 1.34F, TEXT);
     }
 
     private void tab(WorkshopLayout.Rect area, PdaGlyphs.Icon icon, String value, boolean selected, Runnable action) {
-        boolean hovered = !selected && over(area);
+        float hov = hover(area, !selected);
         if (selected) {
-            g.fillGradient(area.x() + 2, area.y() + 16, area.right() - 2, 78, 0x00C3B796, 0x20C3B796);
-        } else if (hovered) {
-            g.fillGradient(area.x() + 2, area.y() + 16, area.right() - 2, 78, 0x00536266, 0x22536266);
+            g.fillGradient(area.x() + 2, area.y() + 16, area.right() - 2, 78, 0x00FFAF32, 0x22FFAF32);
+        } else if (hov > 0.01F) {
+            g.fillGradient(area.x() + 2, area.y() + 16, area.right() - 2, 78,
+                    0x003D301C, UiAnim.scaleAlpha(0x243D301C, hov));
         }
         float size = 1.12F;
         float iconSize = 12;
         float gap = 6;
         float contentW = iconSize + gap + measure(value, size);
         float startX = area.centerX() - contentW / 2;
-        int color = selected ? ACCENT : hovered ? TEXT : MUTED;
+        int color = selected ? ACCENT : UiAnim.lerpArgb(MUTED, TEXT, hov);
         PdaGlyphs.draw(ui, icon, startX, area.y() + 20, iconSize, color);
         text(value, startX + iconSize + gap, area.y() + 20, size, color);
         if (selected) {
@@ -348,11 +408,12 @@ public final class WorkshopCanvas {
 
     public void closeControl(Runnable close) {
         var area = WorkshopLayout.CLOSE;
-        boolean hovered = over(area);
+        float hov = hover(area, true);
         box(new WorkshopLayout.Rect(area.x(), area.y() + 6, 40, 26),
-                hovered ? 0x703D372C : 0x58101518, hovered ? ACCENT : ACCENT_SOFT, 4);
+                UiAnim.lerpArgb(0x6A1B1C20, 0x723A2B14, hov),
+                UiAnim.lerpArgb(ACCENT_SOFT, ACCENT, hov), 4);
         center("ESC", area.x() + 20, area.y() + 14, 0.94F, ACCENT);
-        text(tr("g2.common.close"), area.x() + 50, area.y() + 13, 1.08F, hovered ? TEXT : MUTED);
+        text(tr("g2.common.close"), area.x() + 50, area.y() + 13, 1.08F, UiAnim.lerpArgb(MUTED, TEXT, hov));
         hit(area, close);
     }
 
@@ -361,11 +422,12 @@ public final class WorkshopCanvas {
     }
 
     public void primaryButton(WorkshopLayout.Rect area, String label, boolean enabled, boolean clickSound, Runnable action) {
-        boolean hovered = enabled && over(area);
-        box(area, enabled ? (hovered ? ACCENT_BRIGHT : ACCENT) : 0x35252D30, enabled ? 0 : LINE, 4);
+        float hov = hover(area, enabled);
+        int fill = enabled ? UiAnim.lerpArgb(ACCENT, ACCENT_BRIGHT, hov) : 0x3E16181B;
+        box(area, fill, enabled ? 0 : LINE, 4);
         float fit = Math.min(1.16F, (area.width() - 16F) / Math.max(1F, measure(label, 1)));
         center(label, area.centerX(), area.y() + (area.height() - 11.25F * fit) / 2F,
-                fit, enabled ? 0xFF17191A : DIM);
+                fit, enabled ? 0xFF14120E : DIM);
         if (enabled) hit(area, clickSound, action);
     }
 
@@ -433,12 +495,13 @@ public final class WorkshopCanvas {
     }
 
     public void button(WorkshopLayout.Rect r, String label, boolean enabled, boolean clickSound, Runnable action) {
-        boolean hovered = enabled && over(r);
-        box(r, hovered ? FieldInventoryTheme.CELL_HOVER : enabled ? FieldInventoryTheme.CHIP : 0x261B2225,
-                hovered ? ACCENT : enabled ? LINE : 0x38454F52, 4);
+        float hov = hover(r, enabled);
+        int fill = enabled ? UiAnim.lerpArgb(FieldInventoryTheme.CHIP, FieldInventoryTheme.CHIP_HOVER, hov) : 0x32141619;
+        int border = enabled ? UiAnim.lerpArgb(LINE, ACCENT, hov) : 0x383A3D42;
+        box(r, fill, border, 4);
         float fit = Math.min(1.06F, (r.width() - 12F) / Math.max(1F, measure(label, 1)));
         center(label, r.centerX(), r.y() + (r.height() - 11.25F * fit) / 2F, fit,
-                !enabled ? DIM : hovered ? ACCENT : TEXT);
+                !enabled ? DIM : UiAnim.lerpArgb(TEXT, ACCENT, hov));
         if (enabled) hit(r, clickSound, action);
     }
 
@@ -481,8 +544,9 @@ public final class WorkshopCanvas {
     }
 
     public List<String> wrap(String value, float size, int width) {
-        return font.getSplitter().splitLines(value, Math.max(1, (int) (width / (size * TEXT_SCALE))), Style.EMPTY)
-                .stream().map(FormattedText::getString).toList();
+        int raw = Math.max(1, (int) Math.floor((width - 2) / (size * TEXT_SCALE)));
+        return font.getSplitter().splitLines(value, raw, Style.EMPTY)
+                .stream().map(line -> line.getString().trim()).filter(s -> !s.isEmpty()).toList();
     }
 
     public void textFit(String value, float x, float y, float size, int width, int color) {
@@ -625,12 +689,21 @@ public final class WorkshopCanvas {
             if (message.indexOf(1) >= 0) {
                 String[] parts = message.split("\u0001", -1);
                 Object[] args = new Object[parts.length - 1];
-                for (int i = 1; i < parts.length; i++) args[i - 1] = parts[i].startsWith("g2.") ? tr(parts[i]) : parts[i];
+                for (int i = 1; i < parts.length; i++) args[i - 1] = resolveMessageArg(parts[i]);
                 return tr(parts[0], args);
             }
             return tr(message);
         }
         return message == null ? "" : message;
+    }
+
+    private static String resolveMessageArg(String arg) {
+        if (arg.startsWith("g2.")) return tr(arg);
+        if (arg.startsWith("block.") || arg.startsWith("item.")) {
+            if (I18n.exists(arg)) return tr(arg);
+            if (arg.startsWith("block.zcraft_decorations.")) return tr("g2.hideout.obstructed_furniture");
+        }
+        return arg;
     }
 
     public static String money(int value) {

@@ -167,6 +167,14 @@ public final class PlayerDeathEvents {
 
         // 2. Direct anomaly impacts (with exact AnomalyType for the radio report)
         if (source instanceof AnomalyImpactDamage anomalyDamage) {
+            if (anomalyDamage.roamingType() != null) {
+                RadioCause cause = switch (anomalyDamage.roamingType()) {
+                    case BALL_LIGHTNING -> RadioCause.ANOMALY_ELECTRA;
+                    case KATUN, VORTEX -> RadioCause.ANOMALY_CAROUSEL;
+                    case MOLE -> RadioCause.ANOMALY_TRAMPOLINE;
+                };
+                return new Classification(Kind.TORSO, ImpactStyle.NONE, cause);
+            }
             AnomalyType type = anomalyDamage.anomalyType();
             Kind animKind = (type == AnomalyType.KISSEL || type == AnomalyType.STEAM)
                     ? Kind.CONTAMINATION : Kind.TORSO;

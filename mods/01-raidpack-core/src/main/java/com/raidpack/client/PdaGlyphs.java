@@ -53,11 +53,11 @@ public final class PdaGlyphs {
                     ui.fillCircle(8, 8, 1.5F);
                 }
                 case PERIMETER -> {
-                    path(ui, 1, 6, 1, 2, 5, 2);
-                    path(ui, 11, 2, 15, 2, 15, 6);
-                    path(ui, 15, 10, 15, 14, 11, 14);
-                    path(ui, 5, 14, 1, 14, 1, 10);
-                    path(ui, 4, 10, 7, 7, 9, 9, 12, 6);
+                    // Guarded sector emblem: shield silhouette with a warning mark.
+                    path(ui, 8, 1.5F, 13.5F, 3.6F, 13.5F, 7.8F, 11.4F, 12.2F, 8, 14.5F,
+                            4.6F, 12.2F, 2.5F, 7.8F, 2.5F, 3.6F, 8, 1.5F);
+                    line(ui, 8, 5, 8, 8.8F);
+                    ui.fillCircle(8, 11.2F, 0.75F);
                 }
                 case HAZARD -> {
                     path(ui, 8, 1, 15, 8, 8, 15, 1, 8, 8, 1);

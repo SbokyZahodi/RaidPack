@@ -15,6 +15,7 @@ public final class MutantNavigation extends GroundPathNavigation {
     protected PathFinder createPathFinder(int maxVisitedNodes) {
         this.nodeEvaluator = new MutantNodeEvaluator();
         this.nodeEvaluator.setCanPassDoors(true);
+        this.nodeEvaluator.setCanFloat(true);
         return new PathFinder(this.nodeEvaluator, maxVisitedNodes);
     }
 

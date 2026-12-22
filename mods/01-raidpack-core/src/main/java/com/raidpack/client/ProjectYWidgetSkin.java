@@ -120,14 +120,14 @@ final class ProjectYWidgetSkin {
         int boxLeft = checkbox.getX() + 3;
         int boxRight = boxLeft + 14;
         int boxBottom = boxTop + 14;
-        graphics.fill(boxLeft, boxTop, boxRight, boxBottom, enabled ? 0x9A0A1011 : 0x60080C0D);
+        graphics.fill(boxLeft, boxTop, boxRight, boxBottom, enabled ? 0xA80B0C0E : 0x60070809);
         graphics.fill(boxLeft, boxTop, boxRight, boxTop + 1,
                 enabled ? ProjectYMenuArt.AMBER : ProjectYMenuArt.DISABLED_TEXT);
         graphics.fill(boxLeft, boxBottom - 1, boxRight, boxBottom,
-                enabled ? 0x996A7376 : 0x60414B4D);
+                enabled ? 0x8E4E5258 : 0x5C35383E);
         if (checkbox.selected()) {
             graphics.fill(boxLeft + 3, boxTop + 4, boxRight - 3, boxBottom - 4,
-                    enabled ? ProjectYMenuArt.AMBER : 0x776E7C78);
+                    enabled ? ProjectYMenuArt.AMBER : 0x7766696E);
         }
         int textX = checkbox.getX() + CHECKBOX_BOX + TEXT_PADDING;
         int maxWidth = checkbox.getX() + checkbox.getWidth() - textX - TEXT_PADDING;
@@ -154,9 +154,9 @@ final class ProjectYWidgetSkin {
         int trackTop = y + height / 2 - 1;
         int trackBottom = y + height / 2 + 1;
         graphics.fill(x + 2, trackTop, x + width - 2, trackBottom,
-                enabled ? 0x4AC9D3CD : 0x2A6E7C78);
+                enabled ? 0x4A9A9DA2 : 0x2A66696E);
         if (enabled) {
-            graphics.fill(x + 2, trackTop, handleX + SLIDER_HANDLE_WIDTH / 2, trackBottom, 0x8CE7B675);
+            graphics.fill(x + 2, trackTop, handleX + SLIDER_HANDLE_WIDTH / 2, trackBottom, 0x94FFAF32);
             graphics.fill(handleX, y + 3, handleX + SLIDER_HANDLE_WIDTH, y + height - 3,
                     hovered ? 0xFFFFC566 : ProjectYMenuArt.AMBER);
             graphics.fill(handleX, y + 3, handleX + SLIDER_HANDLE_WIDTH, y + 4, 0x60FFF3DA);
@@ -177,7 +177,7 @@ final class ProjectYWidgetSkin {
         ProjectYUiProbe.plate(widget, left, top, right, bottom);
         // The stock art and its own label are still underneath this layer, so an
         // opaque backing keeps the vanilla glyphs from ghosting through the glass.
-        graphics.fill(left, top, right, bottom, enabled ? 0xFF0B1112 : 0xFF080C0D);
+        graphics.fill(left, top, right, bottom, enabled ? 0xFF0A0B0D : 0xFF070809);
         ProjectYMenuArt.secondaryButton(graphics, left, top, right, bottom, hovered, focused, enabled);
         // Minecraft batches glyphs separately from fills. Submit the backing now,
         // before queuing the replacement label, so old text cannot reappear above it.

@@ -109,8 +109,7 @@ final class RaidEventLoot {
      * Deterministic caravan stock: every unique weapon that drew a base
      * catalogue offer (boss exclusives stay with the boss) plus the two
      * specialised injectors. The gun price carries half the fitted
-     * attachments on top, so a refit costs something without doubling the
-     * blueprint.
+     * attachments on top plus a 30k markup, scaled 1.5x for rarity.
      */
     static List<FieldTrade.Entry> roamer(ServerLevel level) {
         List<FieldTrade.Entry> offers = new ArrayList<>();
@@ -129,12 +128,12 @@ final class RaidEventLoot {
                         .map(index -> index.getData().getExtendedMagLevel()).orElse(0);
                 attachmentValue += TaczWorkshop.price(attachmentId, part.getKey(), magazineLevel);
             }
-            int price = base.price() + attachmentValue / 2 + 30_000;
+            int price = (base.price() + attachmentValue / 2 + 30_000) * 3 / 2;
             offers.add(new FieldTrade.Entry("unique_" + blueprint.id(), stack, price, 1,
                     Category.WEAPONS, base.sub()));
         }
         // One jab item each: the caravan keeps a small, repeatable medical stock.
-        offers.add(new FieldTrade.Entry("bystrin", new ItemStack(MedicalContent.BYSTRIN.get()),
+        offers.add(new FieldTrade.Entry("adrenaline", new ItemStack(MedicalContent.ADRENALINE.get()),
                 10_000, 4, Category.CONSUMABLES, Sub.MEDICINE));
         offers.add(new FieldTrade.Entry("morphine", new ItemStack(MedicalContent.MORPHINE.get()),
                 7_000, 4, Category.CONSUMABLES, Sub.MEDICINE));
@@ -158,21 +157,22 @@ final class RaidEventLoot {
         return List.of(new FieldTrade.Entry("find", offer.createStack(), discount(offer.price()), 1, offer.category(), offer.sub()));
     }
     private static int discount(int price) { return Math.max(1, (price * 35 + 99) / 100); }
-    private static ArtefactCatalog.Entry artefact(ServerLevel level) {
-        int roll = level.random.nextInt(100);
-        var tier = roll < 65 ? ArtefactCatalog.Tier.COMMON : roll < 90 ? ArtefactCatalog.Tier.UNCOMMON
-                : roll < 99 ? ArtefactCatalog.Tier.RARE : ArtefactCatalog.Tier.EPIC;
+    private static ArtefactCatalog.Entry artefact(ServerLevel level, int locationLevel) {
+        var tier = RaidEventBalance.assistanceArtefactTier(locationLevel, level.random.nextInt(100));
         var pool = ArtefactCatalog.lootEntries().stream().filter(entry -> entry.tier() == tier)
                 .filter(entry -> artefactItem(entry) instanceof ArtefactItem).toList();
         if (pool.isEmpty()) throw new IllegalStateException("Missing artefact tier " + tier);
         return pool.get(level.random.nextInt(pool.size()));
     }
+    private static ArtefactCatalog.Entry artefact(ServerLevel level) {
+        return artefact(level, 1);
+    }
     private static Item artefactItem(ArtefactCatalog.Entry entry) {
         return ForgeRegistries.ITEMS.getValue(new ResourceLocation("raidpack", "artefact_" + entry.id()));
     }
-    static List<ItemStack> assistanceArtifacts(ServerLevel level) {
-        return List.of(ArtefactItem.createFind(artefactItem(artefact(level)), level.random),
-                ArtefactItem.createFind(artefactItem(artefact(level)), level.random));
+    static List<ItemStack> assistanceArtifacts(ServerLevel level, int locationLevel) {
+        return List.of(ArtefactItem.createFind(artefactItem(artefact(level, locationLevel)), level.random),
+                ArtefactItem.createFind(artefactItem(artefact(level, locationLevel)), level.random));
     }
     /**
      * The rift pays artefacts of the anomaly field that actually opened:
@@ -223,6 +223,23 @@ final class RaidEventLoot {
     static List<ItemStack> unstableArtefacts(ServerLevel level, RaidTier raidTier) {
         return distinctArtefacts(level, AnomalousEventRules.UNSTABLE_ARTEFACTS,
                 () -> AnomalousEventRules.unstableRewardTier(raidTier, level.random.nextInt(100)));
+    }
+    static List<ItemStack> rareTier2Artefacts(ServerLevel level) {
+        List<ArtefactCatalog.Entry> available = new ArrayList<>(ArtefactCatalog.lootEntries().stream()
+                .filter(entry -> entry.profile().tier() == AnomalousEventRules.RARE_PACK_TIER
+                        && entry.tier() == ArtefactCatalog.Tier.RARE)
+                .filter(entry -> artefactItem(entry) instanceof ArtefactItem)
+                .toList());
+        if (available.size() < AnomalousEventRules.RARE_PACK_ARTEFACTS) {
+            throw new IllegalStateException("Not enough rare T2 artefacts for barter pack");
+        }
+        List<ItemStack> result = new ArrayList<>(AnomalousEventRules.RARE_PACK_ARTEFACTS);
+        for (int i = 0; i < AnomalousEventRules.RARE_PACK_ARTEFACTS; i++) {
+            var picked = available.remove(level.random.nextInt(available.size()));
+            int brightness = AnomalousEventRules.rarePackBrightness(level.random.nextInt(100));
+            result.add(ArtefactItem.withBrightness(new ItemStack(artefactItem(picked)), brightness));
+        }
+        return result;
     }
     static List<ItemStack> convoyArtefacts(ServerLevel level, RaidTier raidTier) {
         return distinctArtefacts(level, AnomalousEventRules.RIFT_ARTEFACTS, () -> {

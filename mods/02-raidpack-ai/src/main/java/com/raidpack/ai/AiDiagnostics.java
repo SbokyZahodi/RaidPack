@@ -4,6 +4,7 @@ import com.raidpack.ExampleMod;
 import com.raidpack.ai.awareness.CombatAwareness;
 import com.raidpack.ai.awareness.CombatPerception;
 import com.raidpack.ai.awareness.ThreatSelectionRules;
+import com.raidpack.ai.behavior.NpcBrain;
 import com.raidpack.ai.compat.tacznpcs.NpcFactions;
 import com.raidpack.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.raidpack.ai.mutant.MutantEntity;
@@ -73,9 +74,9 @@ public final class AiDiagnostics {
                     target == null ? Component.translatable("g4.ai.none") : target.getName(),
                     !mob.getNavigation().isDone());
             source.sendSuccess(() -> summary, false);
-            LOGGER.info("[AI inspect] entity={} id={} type={} pos={} age={} health={} noAI={} effectiveAI={} tags={} sim={} cover={} fire={} templateReady={}",
+            LOGGER.info("[AI inspect] entity={} id={} type={} pos={} age={} health={} noAI={} effectiveAI={} mode={} tags={} sim={} cover={} fire={} templateReady={}",
                     mob.getUUID(), mob.getId(), ForgeRegistries.ENTITY_TYPES.getKey(mob.getType()), position(mob),
-                    mob.tickCount, mob.getHealth(), mob.isNoAi(), mob.isEffectiveAi(), mob.getTags(),
+                    mob.tickCount, mob.getHealth(), mob.isNoAi(), mob.isEffectiveAi(), NpcBrain.mode(mob), mob.getTags(),
                     TaczSimulationAdapter.identity(mob).orElse(null), cover,
                     mob instanceof AutoGunOperator npc ? npc.fireAtNearestTargetGoal.getClass().getSimpleName() : "n/a",
                     !(mob instanceof AutoGunOperator npc) || npc.getTemplate() != null);

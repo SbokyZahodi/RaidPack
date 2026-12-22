@@ -76,11 +76,12 @@ public final class BlowoutSoundClient {
         gustClockTicks++;
         boolean sheltered = state.sheltered();
         float progress = state.progress();
+        float undergroundWeight = UndergroundAmbienceClient.currentWeight();
         SoundManager soundManager = mc.getSoundManager();
         ONE_SHOTS.removeIf(sound -> !soundManager.isActive(sound));
 
         if (phase != state.phase()) {
-            onPhaseChanged(mc, phase, state);
+            onPhaseChanged(mc, phase, state, undergroundWeight);
             phase = state.phase();
         }
 
@@ -88,6 +89,7 @@ public final class BlowoutSoundClient {
         BlowoutAudioProfile.Beds beds = phase == BlowoutPhase.FADING
                 ? BlowoutAudioProfile.fadingBeds(progress, sheltered, gust)
                 : BlowoutAudioProfile.activeBeds(phase, progress, sheltered, gust);
+        beds = BlowoutAudioProfile.applyUnderground(beds, undergroundWeight);
 
         WIND_CHANNEL.update(soundManager, beds.wind());
         RUMBLE_CHANNEL.update(soundManager, beds.rumble());
@@ -95,10 +97,15 @@ public final class BlowoutSoundClient {
         STORM_CHANNEL.update(soundManager, beds.storm());
         PSY_CHANNEL.update(soundManager, beds.psy());
 
-        tickPhaseEvents(mc, state, sheltered, progress);
+        tickPhaseEvents(mc, state, sheltered, progress, undergroundWeight);
     }
 
-    private static void onPhaseChanged(Minecraft mc, BlowoutPhase previous, BlowoutClient.Snapshot state) {
+    private static void onPhaseChanged(
+            Minecraft mc,
+            BlowoutPhase previous,
+            BlowoutClient.Snapshot state,
+            float undergroundWeight
+    ) {
         BlowoutPhase next = state.phase();
         boolean sheltered = state.sheltered();
         float progress = state.progress();
@@ -112,7 +119,8 @@ public final class BlowoutSoundClient {
         if (next == BlowoutPhase.WARNING) {
             if (progress < 0.15F) {
                 play(mc, ExampleMod.BLOWOUT_BEGIN.get(),
-                        BlowoutAudioProfile.beginVolume(sheltered), 1.0F);
+                        BlowoutAudioProfile.beginVolume(sheltered) * BlowoutAudioProfile.deepBoomScale(undergroundWeight),
+                        1.0F);
                 BlowoutOverlay.impulse(sheltered ? 0.36F : 0.56F);
                 BlowoutEffectsClient.onShockwave(0.42F, sheltered, false);
                 sirenDelay = state.secondsLeft() <= 25 ? 16 : 42;
@@ -128,7 +136,8 @@ public final class BlowoutSoundClient {
             nextStrikeWave = true;
             if (progress < 0.12F) {
                 play(mc, ExampleMod.BLOWOUT_IMPACT.get(),
-                        BlowoutAudioProfile.impactVolume(sheltered), 1.0F);
+                        BlowoutAudioProfile.impactVolume(sheltered) * BlowoutAudioProfile.deepImpactScale(undergroundWeight),
+                        1.0F);
                 BlowoutOverlay.impulse(sheltered ? 0.72F : 1.0F);
                 BlowoutEffectsClient.onShockwave(1.0F, sheltered, true);
                 nextBoom = 115;
@@ -139,7 +148,8 @@ public final class BlowoutSoundClient {
             }
         } else if (next == BlowoutPhase.FADING && progress < 0.25F) {
             play(mc, ExampleMod.BLOWOUT_OUTRO.get(),
-                    BlowoutAudioProfile.outroVolume(sheltered), 1.0F);
+                    BlowoutAudioProfile.outroVolume(sheltered) * BlowoutAudioProfile.deepBoomScale(undergroundWeight),
+                    1.0F);
         }
     }
 
@@ -147,18 +157,21 @@ public final class BlowoutSoundClient {
             Minecraft mc,
             BlowoutClient.Snapshot state,
             boolean sheltered,
-            float progress
+            float progress,
+            float undergroundWeight
     ) {
         if (phase == BlowoutPhase.WARNING) {
             if (sirenDelay > 0 && --sirenDelay == 0) {
                 play(mc, ExampleMod.BLOWOUT_SIREN.get(),
-                        BlowoutAudioProfile.sirenVolume(sheltered), 1.0F);
+                        BlowoutAudioProfile.sirenVolume(sheltered) * BlowoutAudioProfile.sirenScale(undergroundWeight),
+                        1.0F);
                 sirenDelay = -1;
             }
             if (--nextBoom <= 0) {
                 float pitch = 0.92F + mc.level.random.nextFloat() * 0.12F;
                 play(mc, ExampleMod.BLOWOUT_DISTANT.get(),
-                        BlowoutAudioProfile.distantVolume(progress, sheltered), pitch);
+                        BlowoutAudioProfile.distantVolume(progress, sheltered) * BlowoutAudioProfile.deepBoomScale(undergroundWeight),
+                        pitch);
                 BlowoutOverlay.impulse((0.28F + 0.34F * progress) * (sheltered ? 0.68F : 1.0F));
                 if (progress >= 0.45F) {
                     BlowoutEffectsClient.onShockwave(0.35F + 0.45F * progress, sheltered, false);
@@ -179,8 +192,8 @@ public final class BlowoutSoundClient {
                         ? ExampleMod.BLOWOUT_WAVE.get()
                         : ExampleMod.BLOWOUT_STRIKE.get();
                 float vol = nextStrikeWave
-                        ? BlowoutAudioProfile.waveVolume(sheltered)
-                        : BlowoutAudioProfile.strikeVolume(sheltered);
+                        ? BlowoutAudioProfile.waveVolume(sheltered) * BlowoutAudioProfile.surfaceWeatherScale(undergroundWeight)
+                        : BlowoutAudioProfile.strikeVolume(sheltered) * BlowoutAudioProfile.deepImpactScale(undergroundWeight);
                 float pitch = 0.93F + mc.level.random.nextFloat() * 0.12F;
                 play(mc, sound, vol, pitch);
                 BlowoutOverlay.impulse((nextStrikeWave ? 0.80F : 0.66F) * (sheltered ? 0.68F : 1.0F));

@@ -32,8 +32,11 @@ public final class NpcLootTable {
     private static final double MEDS_MEDKIT = 0.65D;
 
     private static final double PDA_CHANCE = 0.025D;
-    /** Flat one-percent chance for any corpse, independent of rank and faction. */
-    private static final double VAULT_KEY_CHANCE = 0.01D;
+    /** Combined chance for any one-shot locked-room key on a corpse. */
+    private static final double VAULT_KEY_CHANCE = 0.022D;
+    /** Chance for a ready-to-use North Trail Map (T2) on military/mercenary (skilled+) or high-rank corpses. */
+    private static final double TIER2_PASS_PROFESSIONAL_CHANCE = 0.030D;
+    private static final double TIER2_PASS_VETERAN_CHANCE = 0.015D;
     /** Independent one-percent chance for a rare suit modification kit on any corpse. */
     private static final double MODIFICATION_KIT_CHANCE = 0.01D;
     /** Independent two-percent chance for a compact small modification kit on any corpse. */
@@ -67,7 +70,22 @@ public final class NpcLootTable {
             place(container, new ItemStack(ExampleMod.LOOT_PDA.get()));
         }
         if (level.random.nextDouble() < VAULT_KEY_CHANCE) {
-            place(container, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()));
+            place(container, rollNpcRoomKey(level, professional));
+        }
+        boolean inSvalka = com.raidpack.pda.ContractLoot.insideSvalka(level, member.blockPosition());
+        if (inSvalka && level.random.nextDouble() < 0.024D) {
+            place(container, rollSvalkaNpcRoomKey(level, professional));
+        }
+        if (inSvalka && ((professional && rank.ordinal() >= SquadRank.SKILLED.ordinal())
+                || rank.ordinal() >= SquadRank.VETERAN.ordinal())
+                && level.random.nextDouble() < 0.025D) {
+            place(container, TradeLootContent.randomSvalkaRareLoot(level.random));
+        }
+        double passChance = (professional && rank.ordinal() >= SquadRank.SKILLED.ordinal())
+                ? TIER2_PASS_PROFESSIONAL_CHANCE
+                : (rank.ordinal() >= SquadRank.VETERAN.ordinal() ? TIER2_PASS_VETERAN_CHANCE : 0.0D);
+        if (passChance > 0.0D && level.random.nextDouble() < passChance) {
+            place(container, new ItemStack(ExampleMod.TIER2_PASS.get()));
         }
         if (level.random.nextDouble() < MODIFICATION_KIT_CHANCE) {
             place(container, new ItemStack(com.raidpack.content.ModificationKitContent.KIT.get()));
@@ -134,6 +152,32 @@ public final class NpcLootTable {
             return new ItemStack(MedicalContent.MEDKIT.get());
         }
         return new ItemStack(MedicalContent.ARMY_MEDKIT.get());
+    }
+
+    private static ItemStack rollNpcRoomKey(ServerLevel level, boolean professional) {
+        int roll = level.random.nextInt(100);
+        if (professional) {
+            if (roll < 35) return new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get());
+            if (roll < 70) return new ItemStack(ExampleMod.NII_LAB_KEY.get());
+            if (roll < 85) return new ItemStack(ExampleMod.NII_ARCHIVE_KEY.get());
+            return new ItemStack(ExampleMod.BUNKER_B12_KEY.get());
+        }
+        if (roll < 35) return new ItemStack(ExampleMod.BUNKER_B12_KEY.get());
+        if (roll < 65) return new ItemStack(ExampleMod.NII_ARCHIVE_KEY.get());
+        if (roll < 85) return new ItemStack(ExampleMod.NII_LAB_KEY.get());
+        return new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get());
+    }
+
+    private static ItemStack rollSvalkaNpcRoomKey(ServerLevel level, boolean professional) {
+        int roll = level.random.nextInt(100);
+        if (professional) {
+            if (roll < 40) return new ItemStack(ExampleMod.SVALKA_ATP_KEY.get());
+            if (roll < 75) return new ItemStack(ExampleMod.SVALKA_SUBSTATION_KEY.get());
+            return new ItemStack(ExampleMod.SVALKA_DEPOT_KEY.get());
+        }
+        if (roll < 45) return new ItemStack(ExampleMod.SVALKA_DEPOT_KEY.get());
+        if (roll < 75) return new ItemStack(ExampleMod.SVALKA_ATP_KEY.get());
+        return new ItemStack(ExampleMod.SVALKA_SUBSTATION_KEY.get());
     }
 
     /** First-fit placement; silently drops the roll when the container is full. */

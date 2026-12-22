@@ -61,7 +61,9 @@ public final class HideoutStateTest {
         shipmentWithdrawal();
         packetLimits();
         introScenario();
-        System.out.println("Shelter checks passed: radio and workshop stations, model/table geometry, armor NBT/durability, radio playlist state, persisted partial shipments, stale access, intro cutscene curves and packet bounds. No game started.");
+        progressionAndStorageRules();
+        radioForecast();
+        System.out.println("Shelter checks passed: radio and workshop stations, progression stages, cassette unlocking, attachment tiers, specialized storage rules, model/table geometry, armor NBT/durability, radio playlist state, radio forecast, persisted partial shipments, stale access, intro cutscene curves and packet bounds. No game started.");
     }
 
     private static void workshopEconomy() {
@@ -114,6 +116,14 @@ public final class HideoutStateTest {
         // Geometry only: no Screen is instantiated and no game renderer is started.
         require(FOOTER.contains(INSTALL.x(), INSTALL.y()) && FOOTER.contains(INSTALL.right() - 1, INSTALL.bottom() - 1),
                 "the install action fits in the footer");
+        require(HEADER.contains(ARMOR_TAB.x(), ARMOR_TAB.y()) && HEADER.contains(ARMOR_TAB.right() - 1, ARMOR_TAB.bottom() - 1)
+                        && HEADER.contains(GUN_TAB.x(), GUN_TAB.y()) && HEADER.contains(GUN_TAB.right() - 1, GUN_TAB.bottom() - 1)
+                        && HEADER.contains(STORAGE_TAB.x(), STORAGE_TAB.y()) && HEADER.contains(STORAGE_TAB.right() - 1, STORAGE_TAB.bottom() - 1),
+                "all three workshop tabs fit inside the header");
+        require(ARMOR_TAB.right() + 8 <= GUN_TAB.x() && GUN_TAB.right() + 8 <= STORAGE_TAB.x(),
+                "workshop tabs stay clearly separated");
+        require(ARMOR_TAB.x() >= 300 && STORAGE_TAB.right() <= 1020,
+                "workshop tabs leave generous clearance for the left title and right balance");
         require(REPAIR.y() > RADIAL_CENTER_Y + 140 && REPAIR.bottom() < FOOTER.y(),
                 "the repair button sits below the suit durability arc and above the footer");
         for (int branches : new int[]{1, 4}) {
@@ -164,17 +174,22 @@ public final class HideoutStateTest {
     }
 
     private static void remainingUpgrades() {
-        require(HideoutRules.UPGRADES.equals(List.of("radio", "workshop")), "Only radio and workshop remain purchasable");
-        require(HideoutRules.price("radio") == 50_000 && HideoutRules.price("workshop") == 100_000,
-                "Remaining station budgets");
-        require(HideoutRules.title("radio").equals("g2.radio.title") && HideoutRules.title("workshop").equals("g2.workshop.title"),
-                "Remaining station titles");
+        require(HideoutRules.UPGRADES.equals(List.of("radio", "workshop", "laptop", "medbay")),
+                "Radio, workshop, laptop and medbay are purchasable");
+        require(HideoutRules.price("radio") == 50_000 && HideoutRules.price("workshop") == 100_000
+                        && HideoutRules.price("laptop") == 45_000 && HideoutRules.price("medbay") == 40_000,
+                "Station budgets");
+        require(HideoutRules.title("radio").equals("g2.radio.title")
+                        && HideoutRules.title("workshop").equals("g2.workshop.title")
+                        && HideoutRules.title("laptop").equals("g2.laptop.title")
+                        && HideoutRules.title("medbay").equals("g2.medbay.title"),
+                "Station titles");
         require(HideoutRadio.TRACK_TITLES.equals(List.of("g2.radio.track.kino_cigarette_pack", "g2.radio.track.lumen_three_paths",
                 "g2.radio.track.moral_code_first_snow", "g2.radio.track.mikhail_krug_vladimir_central",
                 "g2.radio.track.pyatiletka_shira_abakan", "g2.radio.track.alliance_at_dawn", "g2.radio.track.kino_blood_group",
                 "g2.radio.track.firelake_time_to_live", "g2.radio.track.dispetcher_2000_bucks",
                 "g2.radio.track.vodkasalo_choice")), "Radio playlist keeps ten tracks in order");
-        for (String retired : List.of("kitchen", "laptop", "laboratory")) {
+        for (String retired : List.of("kitchen", "laboratory")) {
             expectFailure(() -> HideoutRules.price(retired));
             require(HideoutLayout.equipment(retired).isEmpty(), "Retired upgrade places no equipment: " + retired);
             require(HideoutLayout.SITES.stream().noneMatch(s -> s.id().equals(retired)),
@@ -272,10 +287,11 @@ public final class HideoutStateTest {
                 && legacy.getBoolean(HideoutRadio.PLAYING),
                 "Migration strips legacy keys and preserves enabled state");
 
-        // Skipping 10 times visits all 10 tracks cleanly at offset 0.
+        // Skipping 10 times visits all 10 tracks cleanly at offset 0 when all cassettes are unlocked.
         CompoundTag station = new CompoundTag();
         station.putBoolean("radio", true);
         station.putBoolean(HideoutRadio.PLAYING, true);
+        station.putInt(HideoutRadio.UNLOCKED_MASK, RadioSchedule.ALL_TRACKS_MASK);
         station.putLong(HideoutRadio.SEED, seed);
         station.putLong(HideoutRadio.CLOCK_OFFSET, -1_000L);
         long now = 1_000L + 1_234L; // mid-track 0
@@ -364,7 +380,7 @@ public final class HideoutStateTest {
     }
 
     private static void geometryAndPrice() {
-        require(HideoutLayout.SITES.size() == 3, "Only board, radio and workshop occupy shelter sites");
+        require(HideoutLayout.SITES.size() == 5, "Board, radio, workshop, laptop and medbay occupy shelter sites");
         for (var r : HideoutLayout.SITES) {
             for (var other : HideoutLayout.SITES) if (r != other)
                 require(!r.bounds().intersects(other.bounds()), "Station layout limits must stay separate: " + r.id());
@@ -535,7 +551,7 @@ public final class HideoutStateTest {
                 System.out.println("Reserved model cells: " + area.id() + " = " + area.cells().size());
             }
             var firstFloor = all.stream().filter(p -> p.getY() < 74).toList();
-            require(firstFloor.size() < 40, "Room must not be reserved as large boxes");
+            require(firstFloor.size() < 55, "Room must not be reserved as large boxes");
             for (var prop : HideoutLayout.RETIRED_WORKSHOP_DECOR)
                 require(!all.contains(prop.pos()), "Former workshop decoration anchors return to the room: " + prop.pos());
             for (BlockPos cell : BlockPos.betweenClosed(-5355, 71, 2715, -5350, 73, 2732))
@@ -543,7 +559,7 @@ public final class HideoutStateTest {
             for (BlockPos cell : BlockPos.betweenClosed(-5363, 71, 2724, -5342, 73, 2725))
                 require(!all.contains(cell), "Stair aisle is not an equipment reservation: " + cell);
             for (BlockPos cell : List.of(
-                    new BlockPos(-5363, 71, 2720), new BlockPos(-5363, 71, 2727), new BlockPos(-5363, 75, 2720),
+                    new BlockPos(-5363, 71, 2727), new BlockPos(-5363, 75, 2720),
                     HideoutLayout.LEGACY_BOARD,
                     new BlockPos(-5358, 71, 2728), new BlockPos(-5357, 75, 2723)))
                 require(!all.contains(cell), "Retired station spots and unused cells must stay available for personal furniture: " + cell);
@@ -620,13 +636,13 @@ public final class HideoutStateTest {
             DeliveryMapPacket.encode(marker, buffer);
             require(marker.equals(DeliveryMapPacket.decode(buffer)), "Shipment map source survives round trip");
             buffer.clear();
-            var radioPacket = new HideoutRadioPacket(true, true, 0xCAFE_BABEL, -12_345L, 98_765L,
+            var radioPacket = new HideoutRadioPacket(true, true, 1, RadioSchedule.DEFAULT_UNLOCKED_MASK, 0xCAFE_BABEL, -12_345L, 98_765L,
                     new BlockPos(-5358, 72, 2731), HideoutRadioPacket.ACTION_SKIP);
             HideoutRadioPacket.encode(radioPacket, buffer);
             require(radioPacket.equals(HideoutRadioPacket.decode(buffer)), "Radio state packet survives round trip");
             buffer.clear();
             var introPacket = new StartHideoutIntroPacket(new BlockPos(-5342, 71, 2728), 90.0F,
-                    -5342.5D, 71.0D, 2728.5D, StartHideoutIntroPacket.WEAPON_IN_HAND);
+                    -5342.5D, 71.0D, 2728.5D);
             StartHideoutIntroPacket.encode(introPacket, buffer);
             require(introPacket.equals(StartHideoutIntroPacket.decode(buffer)), "Hideout intro packet survives round trip");
         } finally {
@@ -635,17 +651,17 @@ public final class HideoutStateTest {
     }
 
     private static void introScenario() {
-        var start = HideoutIntroScenario.sample(0.0F, true);
+        var start = HideoutIntroScenario.sample(0.0F);
         require(start.pitchDeg() < -15.0F, "Intro starts leaning back looking slightly upward");
         require(start.eyeY() < 1.30F, "Intro starts at relaxed seated sofa eye height");
         require(start.hidingHands() && start.movementLocked() && start.cameraControlled(),
                 "Hands hidden and movement locked while seated");
 
-        var lookFwd = HideoutIntroScenario.sample(HideoutIntroScenario.T_LOOK_END, true);
+        var lookFwd = HideoutIntroScenario.sample(HideoutIntroScenario.T_LOOK_END);
         require(lookFwd.pitchDeg() > 0.0F && lookFwd.pitchDeg() < 5.0F,
                 "Gaze settles forward before stand-up begins");
 
-        var stood = HideoutIntroScenario.sample(HideoutIntroScenario.T_STAND_END, true);
+        var stood = HideoutIntroScenario.sample(HideoutIntroScenario.T_STAND_END);
         require(Math.abs(stood.eyeY() - HideoutIntroScenario.STANDING_EYE_Y) < 0.002F,
                 "Standing end matches vanilla eye height without snap");
         require(Math.abs(stood.forwardOffset() - HideoutIntroScenario.STAND_FORWARD_DISTANCE) < 0.002F,
@@ -653,35 +669,263 @@ public final class HideoutStateTest {
         require(Math.abs(stood.pitchDeg()) < 0.05F && Math.abs(stood.rollDeg()) < 0.05F,
                 "Camera levels cleanly at end of stand-up");
         require(!stood.cameraControlled(), "Camera hands over to native look at stand end");
-
-        var drawFrame = HideoutIntroScenario.sample(HideoutIntroScenario.T_DRAW_START + 0.01F, true);
-        require(!drawFrame.hidingHands(), "Hands become visible as weapon draw starts");
-        var unlockFrame = HideoutIntroScenario.sample(HideoutIntroScenario.T_CONTROL_UNLOCK_WITH_GUN + 0.01F, true);
-        require(!unlockFrame.movementLocked(), "Movement unlocks before/during weapon inspect");
+        require(!stood.hidingHands() && !stood.movementLocked(),
+                "Hands and movement return as soon as the player finishes standing");
+        require(HideoutIntroScenario.duration() == HideoutIntroScenario.T_STAND_END
+                        && HideoutIntroScenario.controlUnlockTime() == HideoutIntroScenario.T_STAND_END,
+                "Intro ends on stand-up without a weapon draw or inspect stage");
 
         // C1 continuity sanity check across the entire seated + stand-up curve (25ms steps).
         HideoutIntroScenario.Frame prev = start;
         for (int i = 1; i <= 220; i++) {
             float t = i * 0.025F;
-            var cur = HideoutIntroScenario.sample(t, true);
+            var cur = HideoutIntroScenario.sample(t);
             require(Math.abs(cur.eyeY() - prev.eyeY()) < 0.03F, "No abrupt vertical eye snap at t=" + t);
             require(Math.abs(cur.forwardOffset() - prev.forwardOffset()) < 0.04F, "No abrupt forward jump at t=" + t);
             require(Math.abs(cur.pitchDeg() - prev.pitchDeg()) < 1.2F, "No abrupt pitch jump at t=" + t);
             prev = cur;
         }
 
-        // Audio and weapon cues stay strictly ordered and unique.
+        // Foley cues stay strictly ordered and unique; no weapon cue remains.
         float prevTime = -1.0F;
         Set<HideoutIntroScenario.CueKind> seen = new java.util.HashSet<>();
-        for (var cue : HideoutIntroScenario.cues(true)) {
+        for (var cue : HideoutIntroScenario.cues()) {
             require(cue.timeSeconds() >= prevTime, "Intro cues must be monotonically ordered");
             require(seen.add(cue.kind()), "Duplicate intro cue kind: " + cue.kind());
             prevTime = cue.timeSeconds();
         }
-        require(seen.contains(HideoutIntroScenario.CueKind.DRAW_WEAPON), "Weapon mode includes DRAW_WEAPON cue");
-        require(HideoutIntroScenario.cues(false).stream()
-                .noneMatch(c -> c.kind() == HideoutIntroScenario.CueKind.DRAW_WEAPON),
-                "Empty-handed intro omits weapon draw cue");
+        require(seen.equals(java.util.EnumSet.of(
+                        HideoutIntroScenario.CueKind.CLOTH_HEAD,
+                        HideoutIntroScenario.CueKind.SOFA_LEAN,
+                        HideoutIntroScenario.CueKind.SOFA_RISE,
+                        HideoutIntroScenario.CueKind.GEAR_STAND,
+                        HideoutIntroScenario.CueKind.BOOT_STEP_1,
+                        HideoutIntroScenario.CueKind.BOOT_STEP_2)),
+                "Intro plays only seated/stand-up foley cues");
+    }
+
+    private static void progressionAndStorageRules() {
+        // Legacy boolean ownership migrates to level 1 cleanly.
+        CompoundTag state = new CompoundTag();
+        require(HideoutProgression.level(state, "workshop") == 0, "Empty state starts at level 0");
+        state.putBoolean("workshop", true);
+        require(HideoutProgression.level(state, "workshop") == 1, "Legacy boolean maps to level 1");
+
+        // Stage 2 requires gradual contribution of all items before completion.
+        var w2 = HideoutProgression.nextStage("workshop", 1);
+        require(w2 != null && w2.level() == 2 && !w2.items().isEmpty(), "Workshop level 2 requires raid materials");
+        require(!HideoutProgression.itemsComplete(state, w2), "Stage 2 starts incomplete");
+        var initialNeeded = HideoutProgression.neededForNextUpgrades(state);
+        require(initialNeeded.size() == w2.items().size(), "Needed entries match missing workshop level 2 items");
+
+        for (var req : w2.items()) {
+            HideoutProgression.setContributed(state, "workshop", 2, req.itemId(), req.count());
+        }
+        require(HideoutProgression.itemsComplete(state, w2), "All items contributed completes stage 2 requirements");
+        require(HideoutProgression.neededForNextUpgrades(state).isEmpty(), "Completed stage leaves no missing needs");
+
+        HideoutProgression.setLevel(state, "workshop", 2);
+        HideoutProgression.clearStageProgress(state, "workshop", 2);
+        require(HideoutProgression.level(state, "workshop") == 2, "Level persists after upgrade");
+        require(!HideoutProgression.neededForNextUpgrades(state).isEmpty(), "Level 3 needs appear after reaching level 2");
+
+        // HideoutNeededSyncPacket round-trip preserves entries.
+        var needed = HideoutProgression.neededForNextUpgrades(state);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        HideoutNeededSyncPacket.encode(new HideoutNeededSyncPacket(needed), buf);
+        var decodedNeeded = HideoutNeededSyncPacket.decode(buf);
+        require(decodedNeeded.entries().equals(needed), "HideoutNeededSyncPacket round-trips intact");
+
+        // Radio starter mask plays only tracks 0..2; unlocking cassette 6 adds it and advanceToTrack lands at offset 0.
+        int starterMask = RadioSchedule.DEFAULT_UNLOCKED_MASK;
+        require(Integer.bitCount(starterMask) == 3, "Starter radio has exactly 3 built-in tracks");
+        for (int t = 0; t < 10; t++) {
+            var s = RadioSchedule.sample(0x1234L, t * 5000L, starterMask);
+            require(s.track() >= 0 && s.track() <= 2, "Starter radio never plays locked cassette track: " + s.track());
+        }
+        int withBloodGroup = starterMask | (1 << 6);
+        long jump = RadioSchedule.advanceToTrackTicks(0x1234L, 2500L, withBloodGroup, 6);
+        var landed = RadioSchedule.sample(0x1234L, 2500L + jump, withBloodGroup);
+        require(landed.track() == 6 && landed.phase() == RadioSchedule.Phase.TRACK && landed.phaseOffsetTicks() == 0L,
+                "Inserting a cassette jumps cleanly to the start of the unlocked track");
+
+        // HideoutRadioPacket round-trip preserves level and unlockedMask.
+        FriendlyByteBuf radioBuf = new FriendlyByteBuf(Unpooled.buffer());
+        HideoutRadioPacket radioPacket = new HideoutRadioPacket(true, true, 3, withBloodGroup, 99L, -50L, 1200L,
+                new BlockPos(1, 2, 3), HideoutRadioPacket.ACTION_SKIP);
+        HideoutRadioPacket.encode(radioPacket, radioBuf);
+        require(HideoutRadioPacket.decode(radioBuf).equals(radioPacket), "HideoutRadioPacket round-trips with level & mask");
+
+        // TaCZ attachment tier gating: collimators/basic grips at lvl 1, mid optics/mags I-II/entry silencers at lvl 2, top gear at lvl 3.
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "sight_okp7"), AttachmentType.SCOPE, 0) == 1,
+                "Collimators unlock at Workshop level 1");
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "grip_cobra"), AttachmentType.GRIP, 0) == 1,
+                "Basic grips unlock at Workshop level 1");
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "laser_nightstick"), AttachmentType.LASER, 0) == 1,
+                "Basic laser unlocks at Workshop level 1");
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "scope_acog_ta31"), AttachmentType.SCOPE, 0) == 2,
+                "Mid optics unlock at Workshop level 2");
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "muzzle_silencer_phantom_s1"), AttachmentType.MUZZLE, 0) == 2,
+                "Entry suppressors unlock at Workshop level 2");
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "extended_mag_1"), AttachmentType.EXTENDED_MAG, 1) == 2,
+                "Extended mag I unlocks at Workshop level 2");
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "extended_mag_3"), AttachmentType.EXTENDED_MAG, 3) == 3,
+                "Extended mag III unlocks at Workshop level 3");
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "scope_mk5hd"), AttachmentType.SCOPE, 0) == 3,
+                "Top optics unlock at Workshop level 3");
+        require(TaczWorkshop.requiredWorkshopLevel(new ResourceLocation("tacz", "muzzle_silencer_wraith"), AttachmentType.MUZZLE, 0) == 3,
+                "Top suppressors unlock at Workshop level 3");
+
+        // Specialized storage capacities and filters match recipes.
+        for (var recipe : HideoutProgression.STORAGES) {
+            require(com.raidpack.decor.CrateCapacity.configured(recipe.blockId()) == recipe.capacity(),
+                    "CrateCapacity matches recipe for " + recipe.blockId());
+            require(com.raidpack.decor.CrateFilter.forId(recipe.blockId()) != com.raidpack.decor.CrateFilter.NONE,
+                    "Specialized storage must define a filter: " + recipe.blockId());
+        }
+
+        // Tier 2 route scouting & North Trail Map exchange rules.
+        CompoundTag t2State = new CompoundTag();
+        require(!HideoutProgression.isTier2Unlocked(t2State), "T2 route starts locked");
+        HideoutProgression.setLevel(t2State, "radio", 1);
+        require(HideoutProgression.neededForNextUpgrades(t2State).stream()
+                .anyMatch(e -> HideoutProgression.TIER2_ROUTE_STATION.equals(e.station())),
+                "T2 route requirements surface in needed list once radio is installed");
+        for (var req : HideoutProgression.TIER2_ROUTE_STAGE.items()) {
+            HideoutProgression.setContributed(t2State, HideoutProgression.TIER2_ROUTE_STATION, 1, req.itemId(), req.count());
+        }
+        require(HideoutProgression.itemsComplete(t2State, HideoutProgression.TIER2_ROUTE_STAGE),
+                "All T2 route documents complete the stage");
+        HideoutProgression.setTier2Unlocked(t2State, true);
+        require(HideoutProgression.isTier2Unlocked(t2State), "T2 unlock flag persists");
+        require(HideoutProgression.passExchange("research") != null
+                && HideoutProgression.passExchange("archive") != null
+                && HideoutProgression.passExchange("tech") != null,
+                "All three T2 pass exchange recipes exist");
+        require(HideoutProgression.isPassExchangeIngredient("raidpack:sealed_research_container")
+                && HideoutProgression.isPassExchangeIngredient("raidpack:flight_recorder_module"),
+                "Research container & flight recorder flag as T2 pass exchange ingredients");
+        FriendlyByteBuf t2Buf = new FriendlyByteBuf(Unpooled.buffer());
+        HideoutNeededSyncPacket.encode(new HideoutNeededSyncPacket(List.of(), true), t2Buf);
+        require(HideoutNeededSyncPacket.decode(t2Buf).tier2Unlocked(),
+                "HideoutNeededSyncPacket round-trips tier2Unlocked flag");
+
+        // Laptop barter & Medbay progression checks.
+        require(HideoutProgression.nextStage("laptop", 1) != null && HideoutProgression.nextStage("laptop", 2) != null,
+                "Laptop has stages II and III");
+        require(HideoutProgression.nextStage("medbay", 1) != null && HideoutProgression.nextStage("medbay", 2) != null,
+                "Medbay has stages II and III");
+        require(HideoutProgression.LAPTOP_BARTERS.size() == 5, "Laptop defines 5 barter orders across levels I..III");
+        for (int tier = 1; tier <= HideoutProgression.MAX_BARTER_LEVEL; tier++) {
+            require(!HideoutProgression.bartersForLevel(tier).isEmpty(), "Barter orders exist for laptop level " + tier);
+        }
+        require(HideoutProgression.isBarterIngredient("raidpack:flight_recorder_module")
+                        && HideoutProgression.isBarterIngredient("raidpack:sealed_research_container")
+                        && HideoutProgression.isBarterIngredient("raidpack:prototype_night_optics")
+                        && HideoutProgression.isBarterIngredient("raidpack:encrypted_flash_drive")
+                        && HideoutProgression.isBarterIngredient("raidpack:convoy_cipher")
+                        && HideoutProgression.isBarterIngredient("raidpack:substation_resonator"),
+                "Rare finds flag as laptop barter ingredients");
+        require(HideoutProgression.LAPTOP_BARTERS.stream()
+                        .anyMatch(r -> HideoutProgression.RARE_ARTEFACT_PACK_ITEM_ID.equals(r.outputItemId())
+                                && r.requiredLaptopLevel() == 3
+                                && r.roubles() == 0),
+                "Rare artefact pack is available via level III pure barter");
+        require(HideoutProgression.LAPTOP_BARTERS.stream()
+                        .anyMatch(r -> HideoutProgression.TIER2_PASS_ITEM_ID.equals(r.outputItemId())
+                                && r.requiredLaptopLevel() == 2),
+                "North Trail Map (T2) is available via level II laptop barter");
+        require(HideoutProgression.LAPTOP_BARTERS.stream()
+                        .noneMatch(r -> r.outputItemId().contains("key")
+                                || r.outputItemId().contains("container")
+                                || r.outputItemId().contains("medkit")
+                                || r.outputItemId().contains("mutagen")
+                                || r.outputItemId().equals("raidpack:modification_kit")),
+                "Keys, containers, medkits, mutagens, and full modification kit are excluded from laptop barter orders");
+
+        // Medbay medicine crafting recipes (Level II, zero rouble fee).
+        require(HideoutProgression.MEDBAY_CRAFTS.size() == 2,
+                "Medbay must provide adrenaline and morphine crafting recipes");
+        var adrenalineCraft = HideoutProgression.medicalCraft("adrenaline");
+        require(adrenalineCraft != null
+                        && "raidpack:adrenaline".equals(adrenalineCraft.outputItemId())
+                        && adrenalineCraft.requiredMedbayLevel() == 2
+                        && adrenalineCraft.roubles() == 0
+                        && adrenalineCraft.items().size() == 4,
+                "Adrenaline craft recipe must be Medbay Lvl II, free, with 4 ingredients");
+        var morphineCraft = HideoutProgression.medicalCraft("morphine");
+        require(morphineCraft != null
+                        && "raidpack:morphine".equals(morphineCraft.outputItemId())
+                        && morphineCraft.requiredMedbayLevel() == 2
+                        && morphineCraft.roubles() == 0
+                        && morphineCraft.items().size() == 4,
+                "Morphine craft recipe must be Medbay Lvl II, free, with 4 ingredients");
+
+        // Custom field medkit rules (kept detached from the current medbay UI for future use).
+        require(com.raidpack.medical.CustomMedkitRules.maxComponentsForMedbayLevel(1) == 0,
+                "Medbay level 1 cannot assemble custom medkits");
+        require(com.raidpack.medical.CustomMedkitRules.maxComponentsForMedbayLevel(2) == 3,
+                "Medbay level 2 allows up to 3 components");
+        require(com.raidpack.medical.CustomMedkitRules.maxComponentsForMedbayLevel(3) == 4,
+                "Medbay level 3 allows up to 4 components");
+        require(!com.raidpack.medical.CustomMedkitRules.validate(List.of("raidpack:medkit"), 2).isBlank(),
+                "Single component must be rejected");
+        require(!com.raidpack.medical.CustomMedkitRules.validate(
+                        List.of("raidpack:medkit", "raidpack:medkit"), 2).isBlank(),
+                "Duplicate components must be rejected");
+        require(!com.raidpack.medical.CustomMedkitRules.validate(
+                        List.of("raidpack:medkit", "raidpack:mutagen_mobility"), 2).isBlank(),
+                "Non-medical or mutagen items must be rejected");
+        require(com.raidpack.medical.CustomMedkitRules.validate(
+                        List.of("raidpack:sci_medkit", "raidpack:antirad_tablets", "raidpack:enterosorbent_tablets"), 2).isBlank(),
+                "Three distinct valid drugs pass on Medbay level 2");
+        require(!com.raidpack.medical.CustomMedkitRules.validate(
+                        List.of("raidpack:sci_medkit", "raidpack:morphine", "raidpack:antirad_tablets", "raidpack:enterosorbent_tablets"), 2).isBlank(),
+                "Four components exceed Medbay level 2 cap");
+        require(com.raidpack.medical.CustomMedkitRules.validate(
+                        List.of("raidpack:sci_medkit", "raidpack:morphine", "raidpack:antirad_tablets", "raidpack:enterosorbent_tablets"), 3).isBlank(),
+                "Four distinct valid drugs pass on Medbay level 3");
+    }
+
+    private static void radioForecast() {
+        var locked = RadioForecast.evaluate(2, true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                1000L, 1000L + 600L * 20L, true, com.raidpack.world.RaidModifier.ANOMALY_SURGE);
+        require(!locked.unlocked() && !locked.blowoutAvailable() && !locked.surgeNextRaid(),
+                "Forecast stays locked below radio level 3");
+
+        // Spread is always 3..5 minutes, deterministic for a given blowout deadline, and contains actual ETA.
+        long target = 1000L + 10L * 1200L; // 10 minutes out
+        var f1 = RadioForecast.evaluate(3, true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                1000L, target, false, com.raidpack.world.RaidModifier.NONE);
+        var f2 = RadioForecast.evaluate(3, true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                1000L, target, false, com.raidpack.world.RaidModifier.NONE);
+        require(f1.equals(f2), "Forecast window is deterministic per blowout deadline");
+        int spread = f1.blowoutMaxMin() - f1.blowoutMinMin();
+        require(f1.blowoutAvailable() && spread >= 3 && spread <= 5,
+                "Blowout ETA spread must be 3..5 minutes, got " + spread);
+        require(f1.blowoutMinMin() <= 10 && f1.blowoutMaxMin() >= 10,
+                "Actual ETA must fall inside the forecasted window");
+
+        // Active strike / warning / fading do not emit useless live-phase blowout ETA.
+        var strike = RadioForecast.evaluate(3, true, com.raidpack.blowout.BlowoutPhase.STRIKE,
+                1000L, target, false, com.raidpack.world.RaidModifier.NONE);
+        require(!strike.blowoutAvailable(), "No blowout ETA during active strike");
+
+        // Pre-rolled ANOMALY_SURGE modifier flags surge for next raid.
+        var modSurge = RadioForecast.evaluate(3, true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                1000L, target, false, com.raidpack.world.RaidModifier.ANOMALY_SURGE);
+        require(modSurge.surgeNextRaid(), "Pre-rolled ANOMALY_SURGE forecasts next-raid surge");
+
+        // Pending post-blowout aftermath also flags surge for next raid.
+        var aftermathSurge = RadioForecast.evaluate(3, true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                1000L, target, true, com.raidpack.world.RaidModifier.NONE);
+        require(aftermathSurge.surgeNextRaid(), "Pending blowout aftermath forecasts next-raid surge");
+
+        // Disabled blowouts report no blowout ETA while still allowing surge forecast.
+        var disabled = RadioForecast.evaluate(3, false, com.raidpack.blowout.BlowoutPhase.IDLE,
+                1000L, target, false, com.raidpack.world.RaidModifier.ANOMALY_SURGE);
+        require(!disabled.blowoutAvailable() && disabled.surgeNextRaid(),
+                "Disabled blowouts omit ETA but preserve surge forecast");
     }
 
     private static void require(boolean value, String message) { if (!value) throw new AssertionError(message); }

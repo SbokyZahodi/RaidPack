@@ -47,6 +47,37 @@ public final class NpcCombatTiming {
         return Math.max(3, (int) Math.round(base * weaponScale * rankScale * modeScale));
     }
 
+    /** Burst cadence with operator doctrine: suppressive machine gunners keep near-continuous fire. */
+    public static int burstPauseTicks(int weaponCooldown, WeaponClass weapon, SquadRank rank,
+                                      boolean suppressing, NpcCombatStyle style, int jitter) {
+        if (style != null && style.suppressive()) {
+            return 1 + Math.floorMod(jitter, 2);
+        }
+        return burstPauseTicks(weaponCooldown, weapon, rank, suppressing, jitter);
+    }
+
+    /** Number of shots in one burst for aimed, moving or suppressive fire. */
+    public static int burstShots(int baseBurst, boolean movingFire, boolean suppressiveFire,
+                                 NpcCombatStyle style, int jitter) {
+        int safeBase = Math.max(1, baseBurst);
+        if (style != null && style.suppressive()) {
+            if (movingFire) {
+                return 5 + Math.floorMod(jitter, 4);
+            }
+            if (suppressiveFire) {
+                return 12 + Math.floorMod(jitter, 7);
+            }
+            return 10 + Math.floorMod(jitter, 7);
+        }
+        if (movingFire) {
+            return Math.max(1, Math.min(2, safeBase));
+        }
+        if (suppressiveFire) {
+            return Math.max(3, Math.min(5, safeBase + 1));
+        }
+        return safeBase;
+    }
+
     /** Healthy fighters push to medium range; wounded fighters keep more space. */
     public static double preferredRange(double healthRatio, int salt) {
         return (healthRatio < 0.4 ? 16.0 : 9.0) + Math.floorMod(salt, 4);

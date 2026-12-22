@@ -22,28 +22,43 @@ public final class SuppressionModel {
     public long lastImpulseTick() { return lastImpulseTick; }
 
     public void addImpact(double distance, SquadRank rank, boolean zombified, long now) {
+        addImpact(distance, rank, zombified, false, now);
+    }
+
+    public void addImpact(double distance, SquadRank rank, boolean zombified, boolean heavySuppressor, long now) {
         if (distance > IMPACT_RADIUS || distance < 0.0) return;
         double proximity = 1.0 - (distance / IMPACT_RADIUS);
-        add(0.15 + 0.18 * proximity, rank, zombified, now);
+        add(0.15 + 0.18 * proximity, rank, zombified, heavySuppressor, now);
     }
 
     public void addNearMiss(double distanceToPath, SquadRank rank, boolean zombified, long now) {
+        addNearMiss(distanceToPath, rank, zombified, false, now);
+    }
+
+    public void addNearMiss(double distanceToPath, SquadRank rank, boolean zombified, boolean heavySuppressor, long now) {
         if (distanceToPath > NEAR_MISS_RADIUS || distanceToPath < 0.0) return;
         double proximity = 1.0 - (distanceToPath / NEAR_MISS_RADIUS);
-        add(0.12 + 0.14 * proximity, rank, zombified, now);
+        add(0.12 + 0.14 * proximity, rank, zombified, heavySuppressor, now);
     }
 
     public void addDirectHit(SquadRank rank, boolean zombified, long now) {
-        add(0.45, rank, zombified, now);
+        addDirectHit(rank, zombified, false, now);
     }
 
-    private void add(double raw, SquadRank rank, boolean zombified, long now) {
+    public void addDirectHit(SquadRank rank, boolean zombified, boolean heavySuppressor, long now) {
+        add(0.45, rank, zombified, heavySuppressor, now);
+    }
+
+    private void add(double raw, SquadRank rank, boolean zombified, boolean heavySuppressor, long now) {
         double scale = zombified ? 0.15 : switch (rank == null ? SquadRank.SKILLED : rank) {
             case NOVICE -> 1.25;
             case SKILLED -> 1.00;
             case VETERAN -> 0.80;
             case MASTER -> 0.65;
         };
+        if (heavySuppressor && !zombified) {
+            scale *= 0.45;
+        }
         level = Math.min(1.0, level + raw * scale);
         lastImpulseTick = now;
     }

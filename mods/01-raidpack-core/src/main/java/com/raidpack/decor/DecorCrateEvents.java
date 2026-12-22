@@ -175,7 +175,8 @@ public final class DecorCrateEvents
         }
         boolean alreadySearched = playerPlaced || storage.isSearched(pos, player.getUUID());
         storage.markOpened(pos);
-        Component title = crateTitle(state.getBlock());
+        CrateFilter filter = CrateFilter.forBlock(state.getBlock());
+        Component title = crateTitle(state.getBlock(), filter);
         int roubles = ProjectYCurrency.getRoubles(player);
         var layout = ProjectYInventoryLayout.loadFor(player);
         var armor = ProjectYArmorStorage.loadFor(player);
@@ -186,7 +187,8 @@ public final class DecorCrateEvents
                 (id, inventory, p) -> ProjectYInventoryMenu.serverLoot(
                         id, inventory, roubles, layout, armor, weaponLoadout,
                         new DecorCrateInventory(contents, storage::setDirty,
-                                () -> level.getBlockState(pos).is(state.getBlock()) && storage.getIfExists(pos) == contents),
+                                () -> level.getBlockState(pos).is(state.getBlock()) && storage.getIfExists(pos) == contents,
+                                filter),
                         pos, title, alreadySearched).whenLootSearchCompleted(
                                 () -> storage.markSearched(pos, player.getUUID())),
                 title);
@@ -201,8 +203,9 @@ public final class DecorCrateEvents
             buffer.writeBlockPos(pos);
             buffer.writeComponent(title);
             ProjectYInventoryMenu.writeLootData(buffer, alreadySearched, false, null,
-                    RaidCrateLoot.isVaultSafe(state.getBlock())
-                            ? LootContainerKind.SAFE : LootContainerKind.CRATE);
+                    RaidCrateLoot.isVaultSafe(state.getBlock()) || filter == CrateFilter.SAFE
+                            ? LootContainerKind.SAFE : LootContainerKind.CRATE,
+                    filter);
         });
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
@@ -342,15 +345,19 @@ public final class DecorCrateEvents
             "sfz_bingxiang", "sfz_lengdongcang",
             "sfz_shipingui", "sfz_daxingshipingui", "sfz_kongshipingui",
             "sfz_ju_zi", "sfz_kong_ju_zi", "sfz_mu_yi_ju_guan",
-            "sfz_wenjiangui", "sfz_caidanxiang", "granit_gold_safe");
+            "sfz_wenjiangui", "sfz_caidanxiang", "tie_gui_2", "granit_gold_safe",
+            "hideout_junk_box", "hideout_ammo_box", "hideout_med_cabinet", "hideout_vault_safe");
 
-    private static Component crateTitle(Block block)
+    private static Component crateTitle(Block block, CrateFilter filter)
     {
         ResourceLocation name = ForgeRegistries.BLOCKS.getKey(block);
         String path = name == null ? "" : name.getPath();
-        if (NAMED_CRATE_PATHS.contains(path))
-            return Component.translatable("loot.raidpack.crate." + path);
-        // Custom config blocks without our key: real block name, never the raw path.
-        return block.getName();
+        Component base = NAMED_CRATE_PATHS.contains(path)
+                ? Component.translatable("loot.raidpack.crate." + path)
+                : block.getName();
+        if (filter != null && filter != CrateFilter.NONE && !filter.hintKey().isBlank()) {
+            return Component.empty().append(base).append(" · ").append(Component.translatable(filter.hintKey()));
+        }
+        return base;
     }
 }

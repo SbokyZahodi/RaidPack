@@ -297,10 +297,17 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     public static void writeLootData(FriendlyByteBuf buffer, boolean alreadySearched,
                                      boolean skinning, LootNpcIdentity identity,
                                      LootContainerKind kind) {
+        writeLootData(buffer, alreadySearched, skinning, identity, kind, com.raidpack.decor.CrateFilter.NONE);
+    }
+
+    public static void writeLootData(FriendlyByteBuf buffer, boolean alreadySearched,
+                                     boolean skinning, LootNpcIdentity identity,
+                                     LootContainerKind kind, com.raidpack.decor.CrateFilter filter) {
         buffer.writeBoolean(alreadySearched);
         buffer.writeBoolean(skinning);
         LootNpcIdentity.writeOptional(buffer, identity);
         buffer.writeVarInt((kind == null ? LootContainerKind.CRATE : kind).wireId());
+        buffer.writeVarInt((filter == null ? com.raidpack.decor.CrateFilter.NONE : filter).wireId());
     }
 
     public int getRoubles() {
@@ -622,7 +629,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         if (ProjectYArmorStorage.isChestArmor(stack)) {
             return ARMOR_SLOT;
         }
-        if (ProjectYNvgStorage.isNvg(stack)) {
+        if (ProjectYNvgStorage.isHeadDevice(stack)) {
             return NVG_SLOT;
         }
         return -1;
@@ -811,7 +818,8 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
     public static boolean isFurniture(ItemStack stack) {
         if (stack.isEmpty() || !(stack.getItem() instanceof net.minecraft.world.item.BlockItem)) return false;
         var id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
-        return id != null && id.getNamespace().equals("zcraft_decorations");
+        return id != null && (id.getNamespace().equals("zcraft_decorations")
+                || com.raidpack.content.HideoutStorageContent.isStorageId(id));
     }
 
     public boolean useConsumableFromSlot(ServerPlayer player, int menuSlot) {
@@ -1116,7 +1124,7 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return ProjectYNvgStorage.isNvg(stack);
+            return ProjectYNvgStorage.isHeadDevice(stack);
         }
 
         @Override
@@ -1214,7 +1222,15 @@ public final class ProjectYInventoryMenu extends AbstractContainerMenu {
         LootContainerKind kind = data.isReadable()
                 ? LootContainerKind.fromWire(data.readVarInt())
                 : LootContainerKind.derive(skinning, identity);
-        return new LootData(new SimpleContainer(size), position, title, searched,
+        com.raidpack.decor.CrateFilter filter = data.isReadable()
+                ? com.raidpack.decor.CrateFilter.fromWire(data.readVarInt())
+                : com.raidpack.decor.CrateFilter.NONE;
+        Container container = filter == com.raidpack.decor.CrateFilter.NONE
+                ? new SimpleContainer(size)
+                : new SimpleContainer(size) {
+                    @Override public boolean canPlaceItem(int slot, ItemStack stack) { return filter.allows(stack); }
+                };
+        return new LootData(container, position, title, searched,
                 skinning, identity, kind);
     }
 

@@ -99,7 +99,7 @@ try {
             }
         } finally { $zip.Dispose() }
     } finally { $stream.Dispose() }
-    if (Test-Path -LiteralPath $output) { [IO.File]::Replace($temporary, $output, [NullString]::Value) }
+    if (Test-Path -LiteralPath $output) { Move-Item -LiteralPath $temporary -Destination $output -Force }
     else { [IO.File]::Move($temporary, $output) }
 } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary } }
 Write-Host "Built $output"

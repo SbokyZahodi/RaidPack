@@ -38,6 +38,25 @@ public final class AnomalySounds {
         register(soundEvents, "anomaly_blackhole_active");
         register(soundEvents, "anomaly_lighter");
         register(soundEvents, "anomaly_lighter_hit");
+        // Roaming predator anomaly cues (Katun, Ball Lightning, Mole, Vortex)
+        register(soundEvents, "predator_katun_loop");
+        register(soundEvents, "predator_katun_telegraph");
+        register(soundEvents, "predator_katun_bounce");
+        register(soundEvents, "predator_katun_strike");
+        register(soundEvents, "predator_katun_cooldown");
+        register(soundEvents, "predator_ball_lightning_loop");
+        register(soundEvents, "predator_ball_lightning_crackle");
+        register(soundEvents, "predator_ball_lightning_telegraph");
+        register(soundEvents, "predator_ball_lightning_strike");
+        register(soundEvents, "predator_mole_loop");
+        register(soundEvents, "predator_mole_telegraph");
+        register(soundEvents, "predator_mole_churn");
+        register(soundEvents, "predator_mole_erupt");
+        register(soundEvents, "predator_mole_subside");
+        register(soundEvents, "predator_vortex_loop");
+        register(soundEvents, "predator_vortex_pull");
+        register(soundEvents, "predator_vortex_spin");
+        register(soundEvents, "predator_vortex_throw");
     }
 
     private static void register(DeferredRegister<SoundEvent> soundEvents, String name) {

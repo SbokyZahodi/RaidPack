@@ -116,6 +116,7 @@ public final class NpcCorpseRenderer extends EntityRenderer<NpcCorpseEntity> {
                     light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
             if (armor != null) {
                 ArmorPlayerSkin.renderHands(pose, buffers, light, model, armor, skin, entity.isSlim());
+                ArmorPlayerSkin.renderHead(pose, buffers, light, model, armor, definition.profile().breathing(), skin);
                 renderArmor(definition, armor, model, pose, buffers, light, bloodVariant, distSqr <= DETAIL_FAR_SQR);
             }
         } finally {

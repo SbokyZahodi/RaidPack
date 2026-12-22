@@ -4,6 +4,7 @@ import com.raidpack.ExampleMod;
 import com.raidpack.extraction.AgropromRaid;
 import com.raidpack.inventory.ProjectYCurrency;
 import com.raidpack.region.ZoneRegionStore;
+import com.raidpack.trade.ProjectYTradeCatalog;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -19,21 +20,22 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Personal per-player offer board for every grouping contact.
  *
- * <p>The whole board keeps up to {@link OfferEconomy#MAX_OPEN_CONTRACTS}
- * contracts at once, accepted ones included; accepted offers leave the board
- * and their slots stay taken until the rotation. Every
- * {@link OfferEconomy#ROTATION_MILLIS} of real server time the board tops the
- * untaken offers up to the remaining capacity, spread across the four
- * channels. Rolls are deterministic per player and rotation index, so
+ * <p>Each progression tier tracks its own capacity, accepted contracts included:
+ * up to {@link OfferEconomy#MAX_OPEN_CONTRACTS} on T1 and
+ * {@link OfferEconomy#MAX_OPEN_TIER2_CONTRACTS} on T2. Accepted offers leave
+ * the board and keep their tier's slots taken until completion or abandonment.
+ * Every {@link OfferEconomy#ROTATION_MILLIS} of real server time the board tops
+ * each tier's untaken offers up to its remaining capacity, spread across the
+ * four channels. Rolls are deterministic per player and rotation index, so
  * relogging cannot reroll a bad board. A paid replacement changes one untaken
- * offer, carrying its increasing replacement price to the new id. Untaken
- * offers expire when the next rotation arrives. One active contract per type
- * prevents multiplying one set of kills or one delivery into several identical
- * rewards.</p>
+ * offer, keeping its tier and slot. Untaken offers expire when the next
+ * rotation arrives. One active contract per target prevents multiplying one set
+ * of kills or one delivery into several identical rewards.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ProjectYOfferBoard {
@@ -59,9 +61,9 @@ public final class ProjectYOfferBoard {
     private static final String VERSION_KEY = "version";
     /**
      * Bumped when contract families, their payout model or board capacity change;
-     * old boards reroll at once. Version 9 adds the artefact-family contract.
+     * old boards reroll at once. Version 10 separates T1 (10) and T2 (5) capacities.
      */
-    private static final int BOARD_VERSION = 9;
+    private static final int BOARD_VERSION = 10;
     private static final long SEED_XOR = 0x9E3779B97F4A7C15L;
 
     private ProjectYOfferBoard() {
@@ -144,7 +146,7 @@ public final class ProjectYOfferBoard {
             ProjectYPdaCatalog.Urgency urgency = ProjectYPdaCatalog.Urgency.byName(tag.getString(URGENCY_KEY));
             ContractRules.Objective objective = ContractRules.read(type, tag);
             if (ContractRules.isContract(type) && objective.required() == 0) return null;
-            QuestLocation gearLocation = ContractRules.isContract(type)
+            QuestLocation gearLocation = ContractRules.isContract(type) && location.level() < 2
                     ? ContractRules.gearLocation(ContractRules.difficulty(type, objective)) : location;
             return new Offer(id, factionIndex, type, location,
                     Math.max(0, tag.getInt(MONEY_KEY)), Math.max(0, tag.getInt(RATING_KEY)),
@@ -374,26 +376,10 @@ public final class ProjectYOfferBoard {
 
         Random random = new Random(player.getUUID().getMostSignificantBits()
                 ^ player.getUUID().getLeastSignificantBits() ^ (rotationIndex * SEED_XOR));
-        List<Offer> rolled = new ArrayList<>();
-        Set<String> usedIds = new HashSet<>();
-        Set<String> excluded = activeTargetKeys(player);
-        // Accepted contracts keep their slots, so the fresh board only fills
-        // whatever capacity is left up to the shared ten-contract limit.
-        int capacity = Math.max(0, OfferEconomy.MAX_OPEN_CONTRACTS
-                - ProjectYQuestDirector.activeContractCount(player));
-        int factionCount = ProjectYPdaCatalog.FACTIONS.size();
-        int[] slots = OfferEconomy.slotsFor(capacity, factionCount, random);
-        for (int faction = 0; faction < factionCount && rolled.size() < capacity; faction++) {
-            for (int slot = 0; slot < slots[faction] && rolled.size() < capacity; slot++) {
-                boolean middleTier = capacity == 1 ? Math.floorMod(rotationIndex, 3) == 0 : rolled.size() % 3 == 1;
-                int tier = middleTier ? 2 : 1;
-                Offer offer = contractOffer(random, usedIds, faction, excluded, 0, tier);
-                if (offer == null) offer = contractOffer(random, usedIds, faction, excluded, 0, 3 - tier);
-                if (offer == null) break;
-                rolled.add(offer);
-                excluded.add(ContractRules.key(offer.type(), offer.objective()));
-            }
-        }
+        List<Offer> rolled = rollBoard(random, activeTargetKeys(player),
+                ProjectYQuestDirector.activeContractCount(player, 1),
+                ProjectYQuestDirector.activeContractCount(player, 2),
+                ProjectYTradeCatalog.Offer::isAvailable);
 
         CompoundTag board = new CompoundTag();
         ListTag stored = new ListTag();
@@ -408,13 +394,86 @@ public final class ProjectYOfferBoard {
         data.putLong(NEXT_KEY, now + OfferEconomy.ROTATION_MILLIS);
     }
 
+    /**
+     * Rolls untaken offers independently for each tier up to its remaining
+     * capacity (T1 up to 10, T2 up to 5), avoiding target collisions with
+     * accepted contracts and across tiers. Tier 2 rolls first so its smaller
+     * Svalka target pool keeps full variety before the larger tier-1 pool runs.
+     */
+    static List<Offer> rollBoard(Random random, Set<String> activeTargets,
+                                 int activeTier1, int activeTier2,
+                                 Predicate<ProjectYTradeCatalog.Offer> gearAvailable) {
+        List<Offer> rolled = new ArrayList<>();
+        Set<String> usedIds = new HashSet<>();
+        Set<String> excluded = new HashSet<>(activeTargets);
+        rollTier(random, rolled, usedIds, excluded, 2, activeTier2, gearAvailable);
+        rollTier(random, rolled, usedIds, excluded, 1, activeTier1, gearAvailable);
+        return List.copyOf(rolled);
+    }
+
+    private static void rollTier(Random random, List<Offer> rolled, Set<String> usedIds,
+                                 Set<String> excluded, int tier, int activeCount,
+                                 Predicate<ProjectYTradeCatalog.Offer> gearAvailable) {
+        int capacity = OfferEconomy.remainingCapacity(tier, activeCount);
+        if (capacity <= 0) {
+            return;
+        }
+        int factionCount = ProjectYPdaCatalog.FACTIONS.size();
+        int[] slots = OfferEconomy.slotsFor(capacity, factionCount, random);
+        int tierRolled = 0;
+        for (int faction = 0; faction < factionCount && tierRolled < capacity; faction++) {
+            for (int slot = 0; slot < slots[faction] && tierRolled < capacity; slot++) {
+                Offer offer = contractOffer(random, usedIds, faction, excluded, 0, tier, gearAvailable);
+                if (offer == null) break;
+                rolled.add(offer);
+                excluded.add(ContractRules.key(offer.type(), offer.objective()));
+                tierRolled++;
+            }
+        }
+        if (tierRolled < capacity) {
+            // Channels with smaller pools (Scientists and Trade Association on T2)
+            // may exhaust their unique targets; spill remaining slots into other
+            // channels of the same tier instead of underfilling or crossing tiers.
+            int[] order = new int[factionCount];
+            for (int index = 0; index < factionCount; index++) {
+                order[index] = index;
+            }
+            for (int index = factionCount - 1; index > 0; index--) {
+                int swap = random.nextInt(index + 1);
+                int value = order[index];
+                order[index] = order[swap];
+                order[swap] = value;
+            }
+            boolean progress = true;
+            while (tierRolled < capacity && progress) {
+                progress = false;
+                for (int faction : order) {
+                    if (tierRolled >= capacity) break;
+                    Offer offer = contractOffer(random, usedIds, faction, excluded, 0, tier, gearAvailable);
+                    if (offer == null) continue;
+                    rolled.add(offer);
+                    excluded.add(ContractRules.key(offer.type(), offer.objective()));
+                    tierRolled++;
+                    progress = true;
+                }
+            }
+        }
+    }
+
     private static Offer contractOffer(Random random, Set<String> ids, int faction,
                                        Set<String> excluded, int refreshes, int tier) {
+        return contractOffer(random, ids, faction, excluded, refreshes, tier,
+                ProjectYTradeCatalog.Offer::isAvailable);
+    }
+
+    private static Offer contractOffer(Random random, Set<String> ids, int faction,
+                                       Set<String> excluded, int refreshes, int tier,
+                                       Predicate<ProjectYTradeCatalog.Offer> gearAvailable) {
         ContractRules.Rolled terms = ContractRules.roll(random, faction, excluded, tier);
         if (terms == null) return null;
         String id = uniqueId(random, ids, faction, terms.type(), tier);
         ids.add(id);
-        var gear = QuestRewardTable.rollContractGear(random, terms.difficulty(), terms.rewardLocation());
+        var gear = QuestRewardTable.rollContractGear(random, terms.difficulty(), terms.rewardLocation(), gearAvailable);
         QuestLocation location = tier == 2 ? QuestLocation.SVALKA : QuestLocation.AGROPROM;
         return new Offer(id, faction, terms.type(), location, terms.money(), terms.rating(), gear,
                 ProjectYPdaCatalog.Urgency.REGULAR, refreshes, terms.objective());

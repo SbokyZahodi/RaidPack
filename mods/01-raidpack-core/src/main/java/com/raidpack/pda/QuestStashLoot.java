@@ -121,7 +121,7 @@ public final class QuestStashLoot {
                                                       ProjectYTradeCatalog.Category category) {
         return ProjectYTradeCatalog.all().stream()
                 .filter(offer -> offer.category() == category
-                        && offer.sub() != ProjectYTradeCatalog.Sub.AMMO
+                        && QuestRewardTable.isGear(offer)
                         && QuestRewardTable.allows(offer, location))
                 .toList();
     }

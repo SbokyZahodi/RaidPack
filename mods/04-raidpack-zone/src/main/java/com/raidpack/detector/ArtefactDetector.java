@@ -6,11 +6,15 @@ import com.raidpack.content.ArtefactDetectorContent;
 import com.raidpack.inventory.ProjectYInventoryMenu;
 import com.raidpack.inventory.ProjectYWeaponLoadout;
 import com.raidpack.network.ModNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -69,7 +73,7 @@ public final class ArtefactDetector {
         double nearestSquared = Double.POSITIVE_INFINITY;
         AABB search = new AABB(player.position(), player.position()).inflate(ArtefactDetectorSignal.RANGE);
         for (ItemEntity entity : player.serverLevel().getEntitiesOfClass(ItemEntity.class, search,
-                item -> item.isAlive() && isArtefact(item.getItem()))) {
+                item -> item.isAlive() && isArtefact(item.getItem()) && isSignalReachable(player, item))) {
             nearestSquared = Math.min(nearestSquared, player.distanceToSqr(entity));
         }
         int interval = ArtefactDetectorSignal.intervalTicks(nearestSquared);
@@ -98,7 +102,7 @@ public final class ArtefactDetector {
         int nearestTier = 0;
 
         for (ItemEntity entity : player.serverLevel().getEntitiesOfClass(ItemEntity.class, search,
-                item -> item.isAlive() && artefactTier(item.getItem()) >= 0)) {
+                item -> item.isAlive() && artefactTier(item.getItem()) >= 0 && isSignalReachable(player, item))) {
             double distSq = player.distanceToSqr(entity);
             if (distSq > RadarSignal.RANGE * RadarSignal.RANGE) continue;
             byte tier = (byte) artefactTier(entity.getItem());
@@ -168,6 +172,56 @@ public final class ArtefactDetector {
                 ? menu.getWeaponLoadout() : ProjectYWeaponLoadout.loadFor(player);
         return loadout.getActiveSlot() >= ProjectYWeaponLoadout.WEAPON_SLOT_COUNT
                 && loadout.isActiveWeaponAt(player.getInventory().selected);
+    }
+
+    private static boolean isSignalReachable(ServerPlayer player, ItemEntity artefact) {
+        double playerY = player.getY();
+        double targetY = artefact.getY();
+        if (Math.abs(playerY - targetY) < ArtefactDetectorSignal.SHIELD_MIN_DY) {
+            return true;
+        }
+        int solidBlocks = countSolidShieldingBlocks(
+                player.serverLevel(),
+                player.getEyePosition(),
+                artefact.position().add(0.0D, 0.25D, 0.0D),
+                ArtefactDetectorSignal.SHIELD_MIN_SOLID_BLOCKS);
+        return ArtefactDetectorSignal.isSignalReachable(playerY, targetY, solidBlocks);
+    }
+
+    private static int countSolidShieldingBlocks(ServerLevel level, Vec3 from, Vec3 to, int limit) {
+        double dx = to.x - from.x;
+        double dy = to.y - from.y;
+        double dz = to.z - from.z;
+        double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        int steps = Math.max(1, (int) Math.ceil(length));
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int lastX = Integer.MIN_VALUE;
+        int lastY = Integer.MIN_VALUE;
+        int lastZ = Integer.MIN_VALUE;
+        int solid = 0;
+        for (int i = 1; i < steps; i++) {
+            double t = (double) i / (double) steps;
+            int bx = (int) Math.floor(from.x + dx * t);
+            int by = (int) Math.floor(from.y + dy * t);
+            int bz = (int) Math.floor(from.z + dz * t);
+            if (bx == lastX && by == lastY && bz == lastZ) {
+                continue;
+            }
+            lastX = bx;
+            lastY = by;
+            lastZ = bz;
+            cursor.set(bx, by, bz);
+            if (!level.isLoaded(cursor)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(cursor);
+            if (state.canOcclude() && state.isCollisionShapeFullBlock(level, cursor)) {
+                if (++solid >= limit) {
+                    return solid;
+                }
+            }
+        }
+        return solid;
     }
 
     private static boolean isArtefact(ItemStack stack) {

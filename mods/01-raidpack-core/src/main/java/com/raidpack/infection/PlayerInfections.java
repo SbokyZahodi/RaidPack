@@ -1,6 +1,7 @@
 package com.raidpack.infection;
 
 import com.raidpack.ExampleMod;
+import com.raidpack.armor.ArmorProtectionEvents;
 import com.raidpack.armor.ArmorStats;
 import com.raidpack.content.artefact.ArtefactProperties.Stat;
 import com.raidpack.content.artefact.ArtefactProperties.UniqueEffect;
@@ -29,6 +30,9 @@ import java.util.Map;
 public final class PlayerInfections {
     private static final String ROOT_KEY = "project_y_infections";
     private static final String LAST_EXTERNAL_RADIATION = "radiation_external_tick";
+    private static final String CONTACT_WEAR_TICK_KEY = "project_y_contamination_wear_tick";
+    /** Durability points lost per second of direct contact with one contamination channel. */
+    private static final float CONTACT_WEAR_PER_SECOND = 0.25F;
     private static final ResourceKey<DamageType> INFECTION_DAMAGE = ResourceKey.create(
             Registries.DAMAGE_TYPE, new ResourceLocation(ExampleMod.MODID, "infection"));
 
@@ -83,6 +87,11 @@ public final class PlayerInfections {
         InfectionLevels current = get(player);
         if (player == null || player.level().isClientSide || type == null || amount <= 0) {
             return current;
+        }
+        if (continuous) {
+            applyContinuousContactWear(player, timeScale);
+        } else {
+            applyContactWear(player, timeScale, 1);
         }
         ArmorStats stats = com.raidpack.armor.ArmorModifications.effectiveStats(player);
         if (stats != null && stats.neutralizes(type, tier)) {
@@ -192,9 +201,13 @@ public final class PlayerInfections {
         ArmorStats stats = com.raidpack.armor.ArmorModifications.effectiveStats(player);
         int clearanceQuarters = totalClearanceQuarters(player);
         boolean changed = false;
+        int contactChannels = 0;
         for (InfectionType type : InfectionType.values()) {
             InfectionDose dose = exposureRates == null ? null : exposureRates.get(type);
             int exposure = dose == null ? 0 : dose.perTick();
+            if (exposure > 0) {
+                contactChannels++;
+            }
             float multiplier = stats == null ? 1.0F : 1.0F - stats.infectionProtection(type);
             if (exposure > 0 && stats != null && stats.neutralizes(type, dose.tier())) {
                 // Tier reached while standing in the field: the dose cannot
@@ -237,7 +250,28 @@ public final class PlayerInfections {
         if (changed) {
             persist(player, data, updated, !updated.equals(current));
         }
+        applyContactWear(player, elapsedTicks / 20.0F, contactChannels);
         return updated;
+    }
+
+    private static void applyContactWear(ServerPlayer player, float seconds, int channels) {
+        if (player == null || player.level().isClientSide || seconds <= 0.0F || channels <= 0) {
+            return;
+        }
+        ArmorProtectionEvents.applyPlayerArmorWear(player, CONTACT_WEAR_PER_SECOND * seconds * channels);
+    }
+
+    private static void applyContinuousContactWear(ServerPlayer player, float seconds) {
+        if (player == null || player.level().isClientSide || seconds <= 0.0F) {
+            return;
+        }
+        CompoundTag persistent = player.getPersistentData();
+        long now = player.level().getGameTime();
+        if (persistent.getLong(CONTACT_WEAR_TICK_KEY) == now) {
+            return;
+        }
+        persistent.putLong(CONTACT_WEAR_TICK_KEY, now);
+        applyContactWear(player, seconds, 1);
     }
 
     /** Like gradual healing, drain fractional HP without a vanilla hit every second. */

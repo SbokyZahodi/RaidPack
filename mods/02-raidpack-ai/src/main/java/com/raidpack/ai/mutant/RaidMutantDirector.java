@@ -217,7 +217,6 @@ public final class RaidMutantDirector {
         if (!level.addFreshEntity(member)) {
             return null;
         }
-        member.setTarget(owner);
         return member;
     }
 

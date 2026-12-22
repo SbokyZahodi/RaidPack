@@ -171,6 +171,43 @@ public record ZoneRegion(String id, String type, String dimensionId, BlockPos mi
     }
 
     /**
+     * Whether this region defines a bounded 3D volume for hazards and anomaly
+     * zones. Box regions carry explicit vertical bounds (used for underground
+     * facilities, tunnels and sunken pits), whereas polygons and chunk zones
+     * remain horizontal map footprints.
+     */
+    public boolean isVerticallyBounded() {
+        return shape == Shape.BOX;
+    }
+
+    /**
+     * Hazard containment: 3D {@link #contains(String, BlockPos)} for box
+     * regions so underground zones never leak onto the surface, and horizontal
+     * footprint containment for polygons and chunk regions.
+     */
+    public boolean containsHazard(String currentDimensionId, BlockPos position) {
+        return isVerticallyBounded()
+                ? contains(currentDimensionId, position)
+                : containsHorizontal(currentDimensionId, position);
+    }
+
+    /**
+     * Hazard proximity distance for detector early warnings. For vertically
+     * bounded box regions, points outside {@code [min.y, max.y]} return
+     * {@link Double#POSITIVE_INFINITY} so subterranean radiation never triggers
+     * surface dosimeters through solid rock or floors.
+     */
+    public double hazardDistanceWithin(String currentDimensionId, double x, double y, double z, double maxDistance) {
+        if (isVerticallyBounded()) {
+            int blockY = (int) Math.floor(y);
+            if (blockY < min.getY() || blockY > max.getY()) {
+                return Double.POSITIVE_INFINITY;
+            }
+        }
+        return horizontalDistanceWithin(currentDimensionId, x, z, maxDistance);
+    }
+
+    /**
      * Horizontal Euclidean distance from {@code (x, z)} to this region's
      * footprint, or {@code 0.0} when inside it. Returns
      * {@link Double#POSITIVE_INFINITY} if the dimension differs or the region

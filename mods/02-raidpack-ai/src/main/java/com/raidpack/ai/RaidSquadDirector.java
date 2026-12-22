@@ -79,6 +79,7 @@ public final class RaidSquadDirector {
                 || member.getTags().contains(com.raidpack.ai.events.RaidEventDirector.TAG)
                 || member.getTags().contains(com.raidpack.ai.events.ConvoyEventDirector.TAG)
                 || member.getTags().contains(com.raidpack.ai.events.BanditAmbushDirector.TAG)
+                || member.getTags().contains(com.raidpack.ai.events.HitSquadDirector.TAG)
                 || member.getTags().contains(QUEST_ENTITY_TAG)
                 || member.getTags().contains(com.raidpack.ai.boss.BossDirector.TAG);
     }

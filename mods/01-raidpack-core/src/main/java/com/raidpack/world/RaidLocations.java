@@ -10,8 +10,8 @@ public final class RaidLocations {
             List.of("raid_spawn_north", "raid_spawn_south", "raid_spawn_west", "raid_spawn_east"),
             List.of("north", "west", "northwest", "east", "northeast", "central", "south"), "");
     public static final Location SVALKA = new Location("svalka", "svalka", "svalka_boundary",
-            List.of("svalka_spawn_west", "svalka_spawn_south"),
-            List.of("north", "west", "east"), "svalka_");
+            List.of("svalka_spawn_west", "svalka_spawn_south", "svalka_spawn_north", "svalka_spawn_east"),
+            List.of("north", "west", "east", "south", "northwest", "southeast"), "svalka_");
     public static final Location KISHKA = new Location("kishka", "kishka", "kishka_boundary",
             List.of("kishka_spawn_west", "kishka_spawn_south"),
             List.of("west", "south"), "kishka_");

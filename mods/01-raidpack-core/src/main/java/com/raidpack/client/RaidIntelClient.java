@@ -22,6 +22,10 @@ public final class RaidIntelClient {
     public static SyncRaidIntelPacket snapshot() { return snapshot; }
 
     public static RaidIntelRules.Status status(ItemStack stack) {
+        if (RaidIntelData.isHotZone(stack)) {
+            return RaidIntelRules.status(RaidIntelData.session(stack), snapshot.session(),
+                    RaidIntelData.isRead(stack), RaidIntelData.isFound(stack));
+        }
         String id = RaidIntelData.cacheId(stack);
         String resolved = id.isBlank() ? "legacy" : id;
         var cache = snapshot.caches().stream().filter(view -> view.id().equals(resolved)).findFirst();

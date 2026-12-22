@@ -53,10 +53,10 @@ public final class TaczWeaponBalanceTest {
         check(!TaczWeaponBalance.isShotgunWeapon("rifle", ammo556), "rifle must not match shotgun");
         check(!TaczWeaponBalance.isShotgunWeapon(null, null), "null must not match shotgun");
 
-        // Shotgun mutant damage multiplier (1.75x vs mutants only; non-shotguns unchanged)
-        checkFloat(63.0F, TaczWeaponBalance.scaleDamage(36.0F, ammo12g, "shotgun", true));   // M870 vs mutant
-        checkFloat(112.0F, TaczWeaponBalance.scaleDamage(64.0F, ammo12g, "shotgun", true));  // SPAS-12 vs mutant
-        checkFloat(52.5F, TaczWeaponBalance.scaleDamage(30.0F, ammo12g, "shotgun", true));   // DB Long vs mutant
+        // Shotgun mutant damage multiplier (1.4x vs mutants only; non-shotguns unchanged)
+        checkFloat(50.4F, TaczWeaponBalance.scaleDamage(36.0F, ammo12g, "shotgun", true));   // M870 vs mutant
+        checkFloat(89.6F, TaczWeaponBalance.scaleDamage(64.0F, ammo12g, "shotgun", true));   // SPAS-12 vs mutant
+        checkFloat(42.0F, TaczWeaponBalance.scaleDamage(30.0F, ammo12g, "shotgun", true));   // DB Long vs mutant
         checkFloat(36.0F, TaczWeaponBalance.scaleDamage(36.0F, ammo12g, "shotgun", false));  // M870 vs NPC unchanged
         checkFloat(14.0F, TaczWeaponBalance.scaleDamage(14.0F, ammo("308"), "rifle", true)); // .308 unchanged
 

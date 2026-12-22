@@ -39,7 +39,21 @@ public final class AnomalyGroundTest {
         require(AnomalyContact.horizontal(4.6, 0, 0, 0, 5, 1, .95), "long field axis");
         require(!AnomalyContact.horizontal(0, 1.1, 0, 0, 5, 1, .95), "short axis must not become circle");
         require(!AnomalyContact.horizontal(4.5, .9, 0, 0, 5, 1, .95), "outside ellipse corner");
-        System.out.println("AnomalyGroundTest: slabs, four slope directions, raised ground, roofs, ellipse and contact height passed");
+        require(AnomalyGround.descendBelowCanopy(72, -64, y -> y <= 71) == 72,
+                "open terrain must stay on top surface");
+        require(AnomalyGround.descendBelowCanopy(84, -64, y -> y <= 67) == 68,
+                "tree canopy must step down to terrain surface");
+        require(AnomalyGround.descendBelowCanopy(80, -64, y -> false) == -64,
+                "empty column must fall back to min build height");
+        require(AnomalyGround.descendOpenGround(82, 64, -64, y -> y <= 70 ? 1 : 0) == 71,
+                "open ground beneath tree pass-through must resolve to ground surface");
+        require(AnomalyGround.descendOpenGround(82, 64, -64, y -> (y == 74 || y <= 70) ? 1 : 0) == Integer.MIN_VALUE,
+                "bus-stop roof with air underneath must be rejected");
+        require(AnomalyGround.descendOpenGround(82, 64, -64, y -> y == 68 ? 2 : (y < 68 ? 1 : 0)) == Integer.MIN_VALUE,
+                "fluid surface must be rejected for open radiation ground");
+        require(AnomalyGround.descendOpenGround(82, 72, -64, y -> y <= 65 ? 1 : 0) == Integer.MIN_VALUE,
+                "ground far below vertical slice must be rejected");
+        System.out.println("AnomalyGroundTest: slabs, four slope directions, raised ground, roofs, canopy descent, open ground slice, ellipse and contact height passed");
     }
 
     private static void near(double actual, double expected, String message) {

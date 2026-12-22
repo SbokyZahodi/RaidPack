@@ -50,30 +50,35 @@ public final class QuickRadialScreen extends Screen {
     private static final int GAUGE_TICKS = 72;
     private static final long HOLD_THRESHOLD_MS = 180L;
 
-    private static final int COLOR_BACKDROP = 0x38000000;
-    private static final int COLOR_HUB_FILL = 0xD8101518;
-    private static final int COLOR_HUB_BORDER = 0x885C676B;
-    private static final int COLOR_HUB_INNER_RING = 0x45616C6F;
-    private static final int COLOR_GAUGE_RING = 0x48616C6F;
+    private static final int COLOR_BACKDROP = 0x44050607;
+    private static final int COLOR_HUB_FILL = 0xD80C0D0F;
+    private static final int COLOR_HUB_BORDER = 0x8A4E5258;
+    private static final int COLOR_HUB_INNER_RING = 0x4A54585E;
+    private static final int COLOR_GAUGE_RING = 0x4654585E;
 
-    private static final int COLOR_FILL_INNER_NORMAL = 0xE01A2126;
-    private static final int COLOR_FILL_OUTER_NORMAL = 0xE6141A1E;
-    private static final int COLOR_FILL_INNER_ACTIVE = 0xE4222D31;
-    private static final int COLOR_FILL_OUTER_ACTIVE = 0xEA1B2428;
-    private static final int COLOR_FILL_INNER_HOVER = 0xEE2B363A;
-    private static final int COLOR_FILL_OUTER_HOVER = 0xF2212B2F;
+    private static final int COLOR_FILL_INNER_NORMAL = 0xCC14161A;
+    private static final int COLOR_FILL_OUTER_NORMAL = 0xD60D0E10;
+    private static final int COLOR_FILL_INNER_ACTIVE = 0xD8221B12;
+    private static final int COLOR_FILL_OUTER_ACTIVE = 0xE016130E;
+    private static final int COLOR_FILL_INNER_HOVER = 0xE42D2316;
+    private static final int COLOR_FILL_OUTER_HOVER = 0xEC1C160F;
 
-    private static final int COLOR_BORDER_NORMAL = 0x8C606B70;
-    private static final int COLOR_BORDER_ACTIVE = 0xFFC3B796;
-    private static final int COLOR_BORDER_HOVER = 0xFFFFB238;
-    private static final int COLOR_BORDER_HOVER_SOFT = 0xFFD99E46;
-    private static final int COLOR_TICK_MINOR = 0x42616C6F;
-    private static final int COLOR_TICK_MAJOR = 0x70828E92;
+    private static final int COLOR_BORDER_NORMAL = 0x884A4D52;
+    private static final int COLOR_BORDER_ACTIVE = FieldInventoryTheme.ACCENT;
+    private static final int COLOR_BORDER_HOVER = FieldInventoryTheme.ACCENT_BRIGHT;
+    private static final int COLOR_BORDER_HOVER_SOFT = 0xD8B87E2E;
+    private static final int COLOR_TICK_MINOR = 0x4254585E;
+    private static final int COLOR_TICK_MAJOR = 0x747C8088;
 
     private final int triggerKeyCode;
     private final long openedAtMs;
     private final float[] hoverProgress = new float[ProjectYWeaponLoadout.SLOT_COUNT];
     private long lastFrameNanos;
+    private float openElapsed;
+    private static final float OPEN_DURATION_SEC = 0.095F;
+    private float pointerAlpha;
+    private double pointerAngle;
+    private boolean pointerInitialized;
     private float layoutScale = 1.0F;
     private float originX;
     private float originY;
@@ -95,6 +100,9 @@ public final class QuickRadialScreen extends Screen {
         updateLayout();
         entries = collectEntries();
         lastFrameNanos = System.nanoTime();
+        openElapsed = 0.0F;
+        pointerInitialized = false;
+        pointerAlpha = 0.0F;
     }
 
     @Override
@@ -122,18 +130,24 @@ public final class QuickRadialScreen extends Screen {
         entries = collectEntries();
         hoveredIndex = sectorAt(mouseX, mouseY);
         float dt = frameDeltaSeconds();
+        openElapsed = Math.min(OPEN_DURATION_SEC, openElapsed + Math.max(dt, openElapsed == 0.0F ? 1.0F / 120.0F : 0.0F));
+        float openAlpha = UiAnim.easeOutCubic(openElapsed / OPEN_DURATION_SEC);
+        float openScale = UiAnim.lerp(0.90F, 1.0F, openAlpha);
         updateHoverAnimations(dt);
 
-        graphics.fill(0, 0, width, height, COLOR_BACKDROP);
+        graphics.fill(0, 0, width, height, UiAnim.scaleAlpha(COLOR_BACKDROP, openAlpha));
 
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
         graphics.pose().scale(layoutScale, layoutScale, 1.0F);
+        graphics.pose().translate(CENTER_X, CENTER_Y, 0.0F);
+        graphics.pose().scale(openScale, openScale, 1.0F);
+        graphics.pose().translate(-CENTER_X, -CENTER_Y, 0.0F);
         try {
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-            drawGaugeRing(graphics, modern);
-            drawSectors(graphics);
-            drawHub(graphics, modern);
+            drawGaugeRing(graphics, modern, openAlpha);
+            drawSectors(graphics, openAlpha);
+            drawHub(graphics, modern, openAlpha);
         } finally {
             graphics.pose().popPose();
         }
@@ -147,15 +161,28 @@ public final class QuickRadialScreen extends Screen {
     }
 
     private void updateHoverAnimations(float dt) {
-        float rate = Math.min(1.0F, dt * 16.0F);
         for (int i = 0; i < hoverProgress.length; i++) {
             float target = (i == hoveredIndex) ? 1.0F : 0.0F;
-            hoverProgress[i] += (target - hoverProgress[i]) * rate;
+            hoverProgress[i] = UiAnim.approach(hoverProgress[i], target, dt, 20.0F);
+        }
+        boolean hasHover = hoveredIndex >= 0 && hoveredIndex < entries.size();
+        pointerAlpha = UiAnim.approach(pointerAlpha, hasHover ? 1.0F : 0.0F, dt, 24.0F);
+        if (hasHover) {
+            double targetAngle = sectorMidAngle(hoveredIndex, entries.size());
+            if (!pointerInitialized || pointerAlpha < 0.05F) {
+                pointerAngle = targetAngle;
+                pointerInitialized = true;
+            } else {
+                double diff = targetAngle - pointerAngle;
+                while (diff > Math.PI) diff -= Math.PI * 2.0D;
+                while (diff < -Math.PI) diff += Math.PI * 2.0D;
+                pointerAngle += diff * (1.0D - Math.exp(-dt * 24.0D));
+            }
         }
     }
 
-    private void drawGaugeRing(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        modern.setColor(COLOR_GAUGE_RING);
+    private void drawGaugeRing(GuiGraphics graphics, ExtendedGuiGraphics modern, float openAlpha) {
+        modern.setColor(UiAnim.scaleAlpha(COLOR_GAUGE_RING, openAlpha));
         modern.setStrokeWidth(0.75F);
         modern.strokeCircle(CENTER_X, CENTER_Y, GAUGE_RADIUS);
         graphics.flush();
@@ -170,7 +197,7 @@ public final class QuickRadialScreen extends Screen {
             float r0 = major ? GAUGE_RADIUS - 2.0F : GAUGE_RADIUS - 0.5F;
             float r1 = major ? GAUGE_RADIUS + 5.5F : GAUGE_RADIUS + 3.0F;
             float halfW = major ? 0.45F : 0.30F;
-            int color = major ? COLOR_TICK_MAJOR : COLOR_TICK_MINOR;
+            int color = UiAnim.scaleAlpha(major ? COLOR_TICK_MAJOR : COLOR_TICK_MINOR, openAlpha);
             emitLineQuadAA(buffer, matrix,
                     CENTER_X + (float) Math.cos(angle) * r0,
                     CENTER_Y + (float) Math.sin(angle) * r0,
@@ -181,13 +208,15 @@ public final class QuickRadialScreen extends Screen {
         BufferUploader.drawWithShader(buffer.end());
     }
 
-    private void drawSectors(GuiGraphics graphics) {
+    private void drawSectors(GuiGraphics graphics, float openAlpha) {
         Matrix4f matrix = graphics.pose().last().pose();
         graphics.flush();
 
         if (entries.isEmpty()) {
             drawFullRing(matrix, SECTOR_INNER, SECTOR_OUTER,
-                    COLOR_FILL_INNER_NORMAL, COLOR_FILL_OUTER_NORMAL, COLOR_BORDER_NORMAL, 0.9F);
+                    UiAnim.scaleAlpha(COLOR_FILL_INNER_NORMAL, openAlpha),
+                    UiAnim.scaleAlpha(COLOR_FILL_OUTER_NORMAL, openAlpha),
+                    UiAnim.scaleAlpha(COLOR_BORDER_NORMAL, openAlpha), 0.9F);
             return;
         }
 
@@ -198,12 +227,12 @@ public final class QuickRadialScreen extends Screen {
             float lift = HOVER_LIFT * anim;
             float rIn = SECTOR_INNER + lift;
             float rOut = SECTOR_OUTER + lift;
-            int innerFill = lerpArgb(active ? COLOR_FILL_INNER_ACTIVE : COLOR_FILL_INNER_NORMAL,
-                    COLOR_FILL_INNER_HOVER, anim);
-            int outerFill = lerpArgb(active ? COLOR_FILL_OUTER_ACTIVE : COLOR_FILL_OUTER_NORMAL,
-                    COLOR_FILL_OUTER_HOVER, anim);
-            int border = lerpArgb(active ? COLOR_BORDER_ACTIVE : COLOR_BORDER_NORMAL,
-                    COLOR_BORDER_HOVER, anim);
+            int innerFill = UiAnim.scaleAlpha(lerpArgb(active ? COLOR_FILL_INNER_ACTIVE : COLOR_FILL_INNER_NORMAL,
+                    COLOR_FILL_INNER_HOVER, anim), openAlpha);
+            int outerFill = UiAnim.scaleAlpha(lerpArgb(active ? COLOR_FILL_OUTER_ACTIVE : COLOR_FILL_OUTER_NORMAL,
+                    COLOR_FILL_OUTER_HOVER, anim), openAlpha);
+            int border = UiAnim.scaleAlpha(lerpArgb(active ? COLOR_BORDER_ACTIVE : COLOR_BORDER_NORMAL,
+                    COLOR_BORDER_HOVER, anim), openAlpha);
             drawFullRing(matrix, rIn, rOut, innerFill, outerFill, border, 1.0F + 1.5F * anim);
             drawSectorItem(graphics, only, CENTER_X, CENTER_Y - (rIn + rOut) * 0.5F);
             return;
@@ -222,14 +251,14 @@ public final class QuickRadialScreen extends Screen {
             double rawStart = mid - step * 0.5;
             double rawEnd = mid + step * 0.5;
 
-            int innerFill = lerpArgb(active ? COLOR_FILL_INNER_ACTIVE : COLOR_FILL_INNER_NORMAL,
-                    COLOR_FILL_INNER_HOVER, anim);
-            int outerFill = lerpArgb(active ? COLOR_FILL_OUTER_ACTIVE : COLOR_FILL_OUTER_NORMAL,
-                    COLOR_FILL_OUTER_HOVER, anim);
-            int sideColor = lerpArgb(active ? COLOR_BORDER_ACTIVE : COLOR_BORDER_NORMAL,
-                    COLOR_BORDER_HOVER_SOFT, anim);
-            int outerColor = lerpArgb(active ? COLOR_BORDER_ACTIVE : COLOR_BORDER_NORMAL,
-                    COLOR_BORDER_HOVER, anim);
+            int innerFill = UiAnim.scaleAlpha(lerpArgb(active ? COLOR_FILL_INNER_ACTIVE : COLOR_FILL_INNER_NORMAL,
+                    COLOR_FILL_INNER_HOVER, anim), openAlpha);
+            int outerFill = UiAnim.scaleAlpha(lerpArgb(active ? COLOR_FILL_OUTER_ACTIVE : COLOR_FILL_OUTER_NORMAL,
+                    COLOR_FILL_OUTER_HOVER, anim), openAlpha);
+            int sideColor = UiAnim.scaleAlpha(lerpArgb(active ? COLOR_BORDER_ACTIVE : COLOR_BORDER_NORMAL,
+                    COLOR_BORDER_HOVER_SOFT, anim), openAlpha);
+            int outerColor = UiAnim.scaleAlpha(lerpArgb(active ? COLOR_BORDER_ACTIVE : COLOR_BORDER_NORMAL,
+                    COLOR_BORDER_HOVER, anim), openAlpha);
             float sideWidth = 0.85F + 0.35F * anim + (active ? 0.15F : 0.0F);
             float outerWidth = 0.95F + 1.65F * anim + (active ? 0.20F : 0.0F);
 
@@ -240,7 +269,7 @@ public final class QuickRadialScreen extends Screen {
                     innerFill, outerFill);
 
             if (anim > 0.02F) {
-                int glowTop = withAlpha(COLOR_BORDER_HOVER, Math.round(0x30 * anim));
+                int glowTop = withAlpha(COLOR_BORDER_HOVER, Math.round(0x30 * anim * openAlpha));
                 int glowBottom = withAlpha(COLOR_BORDER_HOVER, 0);
                 drawParallelWedge(matrix, rawStart, rawEnd,
                         Math.max(rIn + sideWidth, rOut - outerWidth - 6.0F), rOut - outerWidth * 0.8F,
@@ -281,31 +310,35 @@ public final class QuickRadialScreen extends Screen {
         ArmorUpgradeIcon.drawUniqueBadge(graphics, entry.stack(), cx - 15, cy - 15, cx + 15, cy + 15);
     }
 
-    private void drawHub(GuiGraphics graphics, ExtendedGuiGraphics modern) {
-        modern.setColor(COLOR_HUB_FILL);
+    private void drawHub(GuiGraphics graphics, ExtendedGuiGraphics modern, float openAlpha) {
+        modern.setColor(UiAnim.scaleAlpha(COLOR_HUB_FILL, openAlpha));
         modern.fillCircle(CENTER_X, CENTER_Y, HUB_RADIUS);
-        modern.setColor(COLOR_HUB_BORDER);
+        modern.setColor(UiAnim.scaleAlpha(COLOR_HUB_BORDER, openAlpha));
         modern.setStrokeWidth(0.9F);
         modern.strokeCircle(CENTER_X, CENTER_Y, HUB_RADIUS);
-        modern.setColor(COLOR_HUB_INNER_RING);
+        modern.setColor(UiAnim.scaleAlpha(COLOR_HUB_INNER_RING, openAlpha));
         modern.setStrokeWidth(0.65F);
         modern.strokeCircle(CENTER_X, CENTER_Y, HUB_INNER_RING);
         graphics.flush();
 
-        if (hoveredIndex >= 0 && hoveredIndex < entries.size()) {
-            double pointerAngle = sectorMidAngle(hoveredIndex, entries.size());
+        float ptrAlpha = pointerAlpha * openAlpha;
+        if (ptrAlpha > 0.02F && !entries.isEmpty()) {
             Matrix4f matrix = graphics.pose().last().pose();
             double arcSpan = 0.42;
             drawArcRibbonAA(matrix, pointerAngle - arcSpan, pointerAngle + arcSpan,
                     HUB_INNER_RING - 1.15F, HUB_INNER_RING + 1.15F,
-                    COLOR_BORDER_HOVER, aaWidth, 32);
-            drawDirectionalPointerAA(matrix, pointerAngle, aaWidth);
+                    UiAnim.scaleAlpha(COLOR_BORDER_HOVER, ptrAlpha), aaWidth, 32);
+            drawDirectionalPointerAA(matrix, pointerAngle, aaWidth, ptrAlpha);
+        }
+        if (openAlpha < 0.05F) {
+            return;
         }
 
         if (entries.isEmpty()) {
-            drawCenteredText(graphics, tr("g1.quick.empty"), CENTER_X, CENTER_Y - 10, GlassTheme.MUTED);
+            drawCenteredText(graphics, tr("g1.quick.empty"), CENTER_X, CENTER_Y - 10,
+                    UiAnim.scaleAlpha(FieldInventoryTheme.MUTED, openAlpha));
             drawCenteredScaledText(graphics, tr("g1.quick.slots_upper"), CENTER_X, CENTER_Y + 3,
-                    0.75F, GlassTheme.DIM);
+                    0.75F, UiAnim.scaleAlpha(FieldInventoryTheme.DIM, openAlpha));
             return;
         }
 
@@ -318,28 +351,29 @@ public final class QuickRadialScreen extends Screen {
             boolean hasCount = selected.getCount() > 1;
             int totalHeight = visibleLines * font.lineHeight + (hasCount ? 11 : 0);
             float textY = CENTER_Y - 4.0F - totalHeight * 0.5F;
+            int textColor = UiAnim.scaleAlpha(FieldInventoryTheme.TEXT, openAlpha);
             for (int line = 0; line < visibleLines; line++) {
                 FormattedCharSequence seq = lines.get(line);
                 int lineWidth = font.width(seq);
                 graphics.drawString(font, seq, Math.round(CENTER_X - lineWidth * 0.5F),
-                        Math.round(textY + line * font.lineHeight), GlassTheme.TEXT, false);
+                        Math.round(textY + line * font.lineHeight), textColor, false);
             }
             if (hasCount) {
                 drawCenteredScaledText(graphics, "×" + selected.getCount(), CENTER_X,
-                        textY + visibleLines * font.lineHeight + 3, 0.92F, COLOR_BORDER_HOVER);
+                        textY + visibleLines * font.lineHeight + 3, 0.92F, UiAnim.scaleAlpha(COLOR_BORDER_HOVER, openAlpha));
             }
             drawCenteredScaledText(graphics, "[" + QuickRadialClient.keyLabel() + "]",
-                    CENTER_X, CENTER_Y + HUB_INNER_RING - 15.0F, 0.75F, GlassTheme.DIM);
+                    CENTER_X, CENTER_Y + HUB_INNER_RING - 15.0F, 0.75F, UiAnim.scaleAlpha(FieldInventoryTheme.DIM, openAlpha));
             return;
         }
 
         drawCenteredScaledText(graphics, tr("g1.quick.slots_upper"), CENTER_X, CENTER_Y - 10,
-                0.76F, GlassTheme.MUTED);
+                0.76F, UiAnim.scaleAlpha(FieldInventoryTheme.MUTED, openAlpha));
         drawCenteredScaledText(graphics, "[" + QuickRadialClient.keyLabel() + "]",
-                CENTER_X, CENTER_Y + 5, 0.85F, COLOR_BORDER_ACTIVE);
+                CENTER_X, CENTER_Y + 5, 0.85F, UiAnim.scaleAlpha(COLOR_BORDER_ACTIVE, openAlpha));
     }
 
-    private void drawDirectionalPointerAA(Matrix4f matrix, double angle, float aa) {
+    private void drawDirectionalPointerAA(Matrix4f matrix, double angle, float aa, float alphaScale) {
         float cos = (float) Math.cos(angle);
         float sin = (float) Math.sin(angle);
         float perpX = -sin;
@@ -358,7 +392,7 @@ public final class QuickRadialScreen extends Screen {
         float r = ((COLOR_BORDER_HOVER >>> 16) & 0xFF) / 255.0F;
         float g = ((COLOR_BORDER_HOVER >>> 8) & 0xFF) / 255.0F;
         float b = (COLOR_BORDER_HOVER & 0xFF) / 255.0F;
-        float a = ((COLOR_BORDER_HOVER >>> 24) & 0xFF) / 255.0F;
+        float a = (((COLOR_BORDER_HOVER >>> 24) & 0xFF) / 255.0F) * UiAnim.clamp01(alphaScale);
 
         beginPositionColor();
         BufferBuilder buffer = Tesselator.getInstance().getBuilder();

@@ -92,6 +92,15 @@ public final class RainStormAudioClient {
                 float gustMod = RainStormAudioProfile.gustModulation(gustClockTicks);
                 targets = RainStormAudioProfile.compute(
                         rain, exposed, precipitating, skyLight, roofDepth, gustMod, false);
+                float rainScale = UndergroundAmbienceProfile.surfaceRainScale(
+                        UndergroundAmbienceClient.currentWeight());
+                if (rainScale < 0.999F) {
+                    targets = new RainStormAudioProfile.Targets(
+                            targets.windTreesVolume() * rainScale,
+                            targets.windStormVolume() * rainScale,
+                            targets.windShelterVolume() * rainScale,
+                            targets.thunderAudibility() * rainScale);
+                }
             }
         }
 

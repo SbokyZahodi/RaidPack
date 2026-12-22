@@ -106,6 +106,48 @@ public final class BlowoutAudioProfile {
                 clamp01(peak.psy() * envelope * remaining));
     }
 
+    /**
+     * Attenuates surface weather layers when the listener descends deep underground while
+     * preserving muffled bunker resonance and heavy structural earth tremor.
+     */
+    public static Beds applyUnderground(Beds beds, float undergroundWeight) {
+        if (beds == null) {
+            return Beds.SILENT;
+        }
+        float u = clamp01(undergroundWeight);
+        if (u <= 0.005F) {
+            return beds;
+        }
+        float weather = surfaceWeatherScale(u);
+        float depthCurve = smoothstep(u);
+        return new Beds(
+                clamp01(beds.wind() * weather),
+                clamp01(beds.rumble() * lerp(1.0F, 0.92F, depthCurve)),
+                clamp01(beds.shelter() * lerp(1.0F, 0.70F, depthCurve)),
+                clamp01(beds.storm() * weather),
+                clamp01(beds.psy() * lerp(1.0F, 0.55F, depthCurve)));
+    }
+
+    /** Surface wind, storm, roaring wave surges, and overhead thunderclaps vanish deep underground. */
+    public static float surfaceWeatherScale(float undergroundWeight) {
+        return 1.0F - smoothstep(clamp01(undergroundWeight) / 0.60F);
+    }
+
+    /** Outdoor emission siren fades completely under thick concrete and earth overburden. */
+    public static float sirenScale(float undergroundWeight) {
+        return 1.0F - smoothstep(clamp01(undergroundWeight) / 0.55F);
+    }
+
+    /** Heavy seismic emission impacts and strikes remain perceptible through concrete and rock. */
+    public static float deepImpactScale(float undergroundWeight) {
+        return lerp(1.0F, 0.48F, smoothstep(clamp01(undergroundWeight)));
+    }
+
+    /** Distant booms, onset, and outro soften to muffled low-end thuds underground. */
+    public static float deepBoomScale(float undergroundWeight) {
+        return lerp(1.0F, 0.36F, smoothstep(clamp01(undergroundWeight)));
+    }
+
     public static float beginVolume(boolean sheltered) {
         return sheltered ? 0.68F : 0.95F;
     }
@@ -173,6 +215,10 @@ public final class BlowoutAudioProfile {
             return 95 + Math.round(70.0F * r);
         }
         return 105 + Math.round(65.0F * r);
+    }
+
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
     }
 
     private static float smoothstep(float value) {

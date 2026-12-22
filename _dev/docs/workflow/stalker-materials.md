@@ -98,3 +98,4 @@
 > **Предупреждения:**
 > - `coal_block` в этом ресурс-паке **полностью прозрачен** — никогда не использовать его как тёмный материал!
 > - Ванильные бочки `minecraft:barrel` **запрещено использовать** в постройках и интерьерах (по указанию пользователя) — вместо них использовать пропсы ZCraft (`sfz_youtong`, `sfz_gongwenbao`, `sfz_wenjian_*` и др.).
+> - **Запрещены любые неперетекстуренные 16×16 ванильные блоки** (`*deepslate*`, `*copper*`, `*basalt*`, `*blackstone*`, `blast_furnace`, `lightning_rod`, `chain`, `hopper`) и **ванильные светящиеся блоки** (`lantern`, `soul_lantern`, `sea_lantern`, `end_rod`, `shroomlight`, `glowstone`, `*froglight*`, `torch*`, `redstone_torch*`, горящие `redstone_lamp`) — они резко контрастируют с 256×256 текстурами пака и ломают стиль. Использовать только перечисленные выше HD-блоки пака (в том числе для камуфляжа `FramedBlocks`) и промышленные светильники ZCraft (`deng_1`, `sfz_taidengai`, `sfz_jingdeng`).

@@ -47,7 +47,8 @@ public final class DistantSoundClient {
             return;
         }
         BlowoutClient.Snapshot blowout = BlowoutClient.snapshot();
-        if (blowout.active() || blowout.phase() == BlowoutPhase.PRESSURE) {
+        if (blowout.active() || blowout.phase() == BlowoutPhase.PRESSURE
+                || UndergroundAmbienceClient.isSuppressingSurfaceAmbience()) {
             nextDelayTicks = RESUME_DELAY_TICKS;
             return;
         }

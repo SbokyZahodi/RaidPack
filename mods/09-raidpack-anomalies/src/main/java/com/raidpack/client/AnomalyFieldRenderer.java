@@ -14,8 +14,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -29,26 +27,83 @@ import java.util.function.DoubleBinaryOperator;
 public final class AnomalyFieldRenderer {
     private static final double RANGE = AnomalyRenderBudget.RANGE;
     private static final int ORIGIN_REFRESH_TICKS = 100;
+    private static final double RAD_FIELD_RANGE = 46.0D;
+    private static final double RAD_FIELD_FULL_RANGE = 24.0D;
+    private static final int MAX_VISIBLE_RAD_POCKETS = 3;
+    private static final int RAD_GROUND_REFRESH_TICKS = 200;
+    private static final int RAD_GROUND_RETRY_TICKS = 10;
+    private static final int RAD_GROUND_GRID = 5;
+    private static final double RAD_GROUND_SLOPE_CLAMP = 10.0D;
     // Own the source with per-shader fixed buffers: Oculus ignores endBatch(RenderType)
     // on its deferred source, while a single-buffer source would flush on every layer switch.
     private static final MultiBufferSource.BufferSource FIELD_BUFFERS =
             new AnomalyFastBuffers(AnomalyRenderTypes.newFieldBuffers());
-    private static AnomalyRenderView renderView;
-    private static ClientLevel viewLevel;
     private static ClientLevel terrainLevel;
     private static List<AnomalyInstance> terrainSnapshot;
+    private static List<AnomalyClientStore.DynamicExposure> radExposureSnapshot;
     private static final java.util.Map<FootprintKey, AnomalyTerrainSurface> TERRAIN =
             new java.util.HashMap<>();
     /** Ground origin of a field, keyed by stable world footprint so sync packets never wipe caches. */
     private static final java.util.Map<FootprintKey, CachedOrigin> FIELD_ORIGIN =
             new java.util.HashMap<>();
+    private static final java.util.Map<RadPocketKey, CachedRadGround> RAD_POCKET_GROUND =
+            new java.util.HashMap<>();
     private static final List<Vec3> SCRATCH_PATH = new ArrayList<>(18);
     private static final List<VisibleField> SCRATCH_VOLUMES = new ArrayList<>(AnomalyRenderBudget.MAX_VOLUMES);
     private static final List<AnomalyClientStore.Trigger> SCRATCH_TRIGGERS = new ArrayList<>(16);
+    private static final List<VisibleRadPocket> SCRATCH_RAD_POCKETS = new ArrayList<>(MAX_VISIBLE_RAD_POCKETS + 1);
     private static long insideTick = Long.MIN_VALUE;
     private static AnomalyType insideCachedType;
     private static String insideCachedDimension;
     private static final org.joml.Matrix4f[] LIGHT_PACKS = createLightPacks();
+    private static final org.joml.Matrix4f IDENTITY_VIEW = new org.joml.Matrix4f();
+
+    private record RadPocketKey(String dimensionId, int centerX, int centerZ, int radius, int minY, int maxY) { }
+
+    private static final class CachedRadGround {
+        final double[] gridY = new double[RAD_GROUND_GRID * RAD_GROUND_GRID];
+        double centerY;
+        double minY, maxY;
+        long updatedTick;
+        boolean hasValid;
+        boolean complete;
+
+        double offsetAt(double dx, double dz, float radius) {
+            double step = Math.max(2.0D, radius * 0.45D);
+            double gx = Mth.clamp(dx / step + 2.0D, 0.0D, RAD_GROUND_GRID - 1.0D);
+            double gz = Mth.clamp(dz / step + 2.0D, 0.0D, RAD_GROUND_GRID - 1.0D);
+            int nearestX = (int) Math.round(gx);
+            int nearestZ = (int) Math.round(gz);
+            if (!Double.isFinite(gridY[nearestZ * RAD_GROUND_GRID + nearestX])) {
+                return Double.NaN;
+            }
+            int x0 = Math.min(RAD_GROUND_GRID - 2, (int) Math.floor(gx));
+            int z0 = Math.min(RAD_GROUND_GRID - 2, (int) Math.floor(gz));
+            double tx = gx - x0;
+            double tz = gz - z0;
+            double w00 = (1.0D - tx) * (1.0D - tz);
+            double w10 = tx * (1.0D - tz);
+            double w01 = (1.0D - tx) * tz;
+            double w11 = tx * tz;
+            double sum = 0.0D;
+            double weightSum = 0.0D;
+            double y00 = gridY[z0 * RAD_GROUND_GRID + x0];
+            if (Double.isFinite(y00)) { sum += y00 * w00; weightSum += w00; }
+            double y10 = gridY[z0 * RAD_GROUND_GRID + x0 + 1];
+            if (Double.isFinite(y10)) { sum += y10 * w10; weightSum += w10; }
+            double y01 = gridY[(z0 + 1) * RAD_GROUND_GRID + x0];
+            if (Double.isFinite(y01)) { sum += y01 * w01; weightSum += w01; }
+            double y11 = gridY[(z0 + 1) * RAD_GROUND_GRID + x0 + 1];
+            if (Double.isFinite(y11)) { sum += y11 * w11; weightSum += w11; }
+            if (weightSum <= 1.0E-6D) {
+                return Double.NaN;
+            }
+            return (sum / weightSum) - centerY;
+        }
+    }
+
+    private record VisibleRadPocket(AnomalyClientStore.DynamicExposure pocket, CachedRadGround ground,
+                                    float fade, double distanceSqr, long seed) { }
 
     private record FootprintKey(String dimensionId, int minX, int minY, int minZ,
                                 int maxX, int maxY, int maxZ) {
@@ -81,22 +136,31 @@ public final class AnomalyFieldRenderer {
 
     private AnomalyFieldRenderer() { }
 
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
-            // AFTER_LEVEL's stack already includes projection in Forge 1.20.1.
-            renderView = new AnomalyRenderView(event.getPoseStack().last().pose(), event.getProjectionMatrix());
-            viewLevel = mc.level;
-            return;
+    @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class ClientSetup {
+        private ClientSetup() { }
+
+        @SubscribeEvent
+        public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
+            event.enqueueWork(() -> {
+                com.raidpack.client.CompletedWorldRender.register(AnomalyFieldRenderer::renderCompletedWorld);
+                com.raidpack.compat.oculus.OculusAnomalyLightUniforms.setProvider(
+                        AnomalyFieldRenderer::fillSceneLightsForOculus);
+            });
         }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-        AnomalyRenderView view = renderView;
-        renderView = null;
-        if (mc.level == null || viewLevel != mc.level || view == null) return;
-        Vec3 camera = event.getCamera().getPosition();
+    }
+
+    /**
+     * Runs after Oculus has composited the world and before the hand clears depth.
+     * Drawing these late passes at AFTER_LEVEL injects them into the shader-pack
+     * pipeline and corrupts its low-resolution buffers.
+     */
+    public static void renderCompletedWorld(Minecraft mc, float partial, PoseStack worldPose,
+                                            org.joml.Matrix4f worldProjection) {
+        if (mc.level == null || mc.player == null) return;
+        AnomalyRenderView view = new AnomalyRenderView(worldPose.last().pose(), worldProjection);
+        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
         long tick = mc.level.getGameTime();
-        float partial = event.getPartialTick();
         double time = (tick % 24000L) + partial;
         String dimension = mc.level.dimension().location().toString();
         syncFields(mc.level);
@@ -106,13 +170,13 @@ public final class AnomalyFieldRenderer {
                 ? collectLights(mc.level, dimension, camera, view, time, tick, partial)
                 : List.of();
         collectVisibleTriggers(camera, view, tick);
+        collectVisibleRadPockets(mc.level, dimension, camera, view, tick);
         boolean hasPlayerReactions = AnomalyReactionClient.hasAnyActive();
+        boolean hasRoaming = com.raidpack.client.roaming.RoamingAnomalyRenderer.hasAnyActive(dimension);
         if (visible.isEmpty() && screen == null && lights.isEmpty() && SCRATCH_TRIGGERS.isEmpty()
-                && !hasPlayerReactions) {
+                && SCRATCH_RAD_POCKETS.isEmpty() && !hasPlayerReactions && !hasRoaming) {
             return;
         }
-        // After Oculus composition, custom shaders can write color again. LOW
-        // lets world geometry (including natural grass) populate depth first.
         try (AnomalyRenderPass ignored = new AnomalyRenderPass(mc, view)) {
             drawFields(mc, view, camera, tick, partial, time, visible, screen, lights);
         }
@@ -142,9 +206,18 @@ public final class AnomalyFieldRenderer {
         MultiBufferSource.BufferSource buffers = FIELD_BUFFERS;
         AnomalyRenderTypes.setTime((float) (time / 20.0));
         boolean needLight = !lights.isEmpty();
+        String dimension = mc.level.dimension().location().toString();
+        boolean hasRoamingVolumes = com.raidpack.client.roaming.RoamingAnomalyRenderer
+                .hasVisibleVolumes(dimension, camera, view, partial);
         boolean needVolume = AnomalyRenderTypes.volumeReady()
-                && (screen != null || hasVisibleWorldVolume(visible));
-        boolean captured = (needLight || needVolume) && AnomalySceneCapture.capture(needLight);
+                && (screen != null || hasVisibleWorldVolume(visible) || hasRoamingVolumes);
+        boolean needHaze = needsHaze(visible)
+                || com.raidpack.client.roaming.RoamingAnomalyRenderer.hasAnyActive(dimension);
+        boolean captured = (needLight || needVolume || needHaze)
+                && AnomalySceneCapture.capture(needLight || needHaze);
+        if (needHaze) {
+            AnomalyRenderTypes.configureHaze(view.projection());
+        }
         boolean volume = false;
         float daylight = AnomalyPresentation.daylight(mc.level.getDayTime(), partial);
         if (captured && needLight && AnomalySceneCapture.hasDepth()) {
@@ -152,7 +225,8 @@ public final class AnomalyFieldRenderer {
             if (lightCount > 0) {
                 org.joml.Matrix4f proj = view.projection();
                 org.joml.Matrix4f invProj = new org.joml.Matrix4f(proj).invert();
-                AnomalyRenderTypes.drawLights(proj, invProj, daylight, LIGHT_PACKS, lightCount);
+                boolean airOnly = com.raidpack.compat.oculus.OculusAnomalyLightUniforms.isNativeShaderConsuming();
+                AnomalyRenderTypes.drawLights(proj, invProj, daylight, LIGHT_PACKS, lightCount, airOnly);
                 if (needVolume) {
                     AnomalySceneCapture.captureColorOnly();
                 }
@@ -161,6 +235,10 @@ public final class AnomalyFieldRenderer {
         if (captured && needVolume) {
             volume = true;
             drawVolumes(buffers, poses, camera, visible, screen, tick);
+            if (screen == null && hasRoamingVolumes) {
+                com.raidpack.client.roaming.RoamingAnomalyRenderer.drawVolumes(
+                        dimension, buffers, poses, camera, view, time, partial);
+            }
         }
         // Prepare adaptive crowd LOD and budgeted terrain refreshes (closest fields first).
         int totalVisible = visible.size();
@@ -193,6 +271,8 @@ public final class AnomalyFieldRenderer {
             for (int i = totalVisible - 1; i >= 0; i--) {
                 drawFieldItem(buffers, poses, camera, visible.get(i), time, tick, volume, screen != null);
             }
+            drawRadPocketsAsh(buffers, poses, camera, time);
+            drawRadPocketsIonization(buffers, poses, camera, time);
             buffers.endBatch();
         } else {
             boolean drewDimmed = false;
@@ -202,6 +282,10 @@ public final class AnomalyFieldRenderer {
                 AnomalyType type = item.field.type();
                 if (type == AnomalyType.ELECTRA || type == AnomalyType.KISSEL) continue;
                 drawFieldItem(buffers, poses, camera, item, time, tick, volume, screen != null);
+                drewDimmed = true;
+            }
+            if (!SCRATCH_RAD_POCKETS.isEmpty()) {
+                drawRadPocketsAsh(buffers, poses, camera, time);
                 drewDimmed = true;
             }
             if (drewDimmed) {
@@ -214,6 +298,10 @@ public final class AnomalyFieldRenderer {
                 AnomalyType type = item.field.type();
                 if (type != AnomalyType.ELECTRA && type != AnomalyType.KISSEL) continue;
                 drawFieldItem(buffers, poses, camera, item, time, tick, volume, screen != null);
+                drewEmissive = true;
+            }
+            if (!SCRATCH_RAD_POCKETS.isEmpty()) {
+                drawRadPocketsIonization(buffers, poses, camera, time);
                 drewEmissive = true;
             }
             if (drewEmissive) {
@@ -244,8 +332,23 @@ public final class AnomalyFieldRenderer {
             }
             buffers.endBatch();
         }
+        com.raidpack.client.roaming.RoamingAnomalyRenderer.drawBodiesAndEvents(
+                mc, dimension, buffers, poses, camera, view, tick, partial, time, daylight);
         AnomalyPlayerVfxRenderer.renderAll(mc, buffers, poses, camera, partial, time);
         AnomalyRenderTypes.setBrightness(1.0F);
+    }
+
+    private static boolean needsHaze(List<VisibleField> visible) {
+        if (!SCRATCH_TRIGGERS.isEmpty()) {
+            return true;
+        }
+        for (VisibleField item : visible) {
+            AnomalyType type = item.field.type();
+            if (type == AnomalyType.STEAM || type == AnomalyType.LIGHTER || type == AnomalyType.KISSEL) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void drawFieldItem(MultiBufferSource.BufferSource buffers, PoseStack poses, Vec3 camera,
@@ -285,20 +388,202 @@ public final class AnomalyFieldRenderer {
 
     private static void syncFields(ClientLevel level) {
         List<AnomalyInstance> snapshot = AnomalyClientStore.getInstances();
-        if (terrainLevel == level && terrainSnapshot == snapshot) return;
+        List<AnomalyClientStore.DynamicExposure> dynamicSnapshot = AnomalyClientStore.getDynamicExposures();
+        if (terrainLevel == level && terrainSnapshot == snapshot && radExposureSnapshot == dynamicSnapshot) return;
         if (terrainLevel != level) {
             TERRAIN.clear();
             FIELD_ORIGIN.clear();
+            RAD_POCKET_GROUND.clear();
         }
         terrainLevel = level;
-        terrainSnapshot = snapshot;
-        java.util.Set<FootprintKey> active = new java.util.HashSet<>(snapshot.size() * 2);
-        for (AnomalyInstance field : snapshot) {
-            active.add(FootprintKey.of(field.region()));
+        if (terrainSnapshot != snapshot) {
+            terrainSnapshot = snapshot;
+            java.util.Set<FootprintKey> active = new java.util.HashSet<>(snapshot.size() * 2);
+            for (AnomalyInstance field : snapshot) {
+                active.add(FootprintKey.of(field.region()));
+            }
+            TERRAIN.keySet().retainAll(active);
+            FIELD_ORIGIN.keySet().retainAll(active);
         }
-        TERRAIN.keySet().retainAll(active);
-        FIELD_ORIGIN.keySet().retainAll(active);
+        if (radExposureSnapshot != dynamicSnapshot) {
+            radExposureSnapshot = dynamicSnapshot;
+            java.util.Set<RadPocketKey> activePockets = new java.util.HashSet<>(dynamicSnapshot.size() * 2);
+            for (AnomalyClientStore.DynamicExposure exposure : dynamicSnapshot) {
+                if (exposure.isRadiationPocket()) {
+                    activePockets.add(new RadPocketKey(exposure.dimensionId(),
+                            exposure.centerX(), exposure.centerZ(), exposure.radius(),
+                            exposure.minY(), exposure.maxY()));
+                }
+            }
+            RAD_POCKET_GROUND.keySet().retainAll(activePockets);
+        }
         insideTick = Long.MIN_VALUE;
+    }
+
+    private static void collectVisibleRadPockets(ClientLevel level, String dimension, Vec3 camera,
+                                                 AnomalyRenderView view, long tick) {
+        SCRATCH_RAD_POCKETS.clear();
+        List<AnomalyClientStore.DynamicExposure> exposures = AnomalyClientStore.getDynamicExposures();
+        if (exposures.isEmpty()) {
+            return;
+        }
+        for (int i = 0, size = exposures.size(); i < size; i++) {
+            AnomalyClientStore.DynamicExposure exposure = exposures.get(i);
+            if (!exposure.isRadiationPocket() || !exposure.dimensionId().equals(dimension)) {
+                continue;
+            }
+            if (exposure.hasVerticalBounds()
+                    && (camera.y < exposure.minY() - 14.0D || camera.y > exposure.maxY() + 26.0D)) {
+                continue;
+            }
+            double cx = exposure.centerX() + 0.5D;
+            double cz = exposure.centerZ() + 0.5D;
+            double dx = cx - camera.x;
+            double dz = cz - camera.z;
+            double distSqr = dx * dx + dz * dz;
+            double maxCenterDist = exposure.radius() + RAD_FIELD_RANGE;
+            if (distSqr > maxCenterDist * maxCenterDist) {
+                continue;
+            }
+            double edgeDist = Math.max(0.0D, Math.sqrt(distSqr) - exposure.radius());
+            if (edgeDist >= RAD_FIELD_RANGE) {
+                continue;
+            }
+            CachedRadGround ground = cachedRadGround(level, exposure, tick);
+            if (!ground.hasValid) {
+                continue;
+            }
+            double r = exposure.radius() + 4.0D;
+            if (!view.visible(dx - r, ground.minY - camera.y - 2.0D, dz - r,
+                    dx + r, ground.maxY - camera.y + 6.0D, dz + r)) {
+                continue;
+            }
+            float fade = edgeDist <= RAD_FIELD_FULL_RANGE
+                    ? 1.0F
+                    : (float) ((RAD_FIELD_RANGE - edgeDist) / (RAD_FIELD_RANGE - RAD_FIELD_FULL_RANGE));
+            long seed = (exposure.centerX() * 73428767L) ^ (exposure.centerZ() * 912931L) ^ exposure.radius();
+            SCRATCH_RAD_POCKETS.add(new VisibleRadPocket(exposure, ground, fade, distSqr, seed));
+        }
+        if (SCRATCH_RAD_POCKETS.size() > 1) {
+            SCRATCH_RAD_POCKETS.sort(Comparator.comparingDouble(VisibleRadPocket::distanceSqr));
+            while (SCRATCH_RAD_POCKETS.size() > MAX_VISIBLE_RAD_POCKETS) {
+                SCRATCH_RAD_POCKETS.remove(SCRATCH_RAD_POCKETS.size() - 1);
+            }
+        }
+    }
+
+    private static CachedRadGround cachedRadGround(ClientLevel level,
+                                                   AnomalyClientStore.DynamicExposure exposure, long tick) {
+        RadPocketKey key = new RadPocketKey(exposure.dimensionId(),
+                exposure.centerX(), exposure.centerZ(), exposure.radius(),
+                exposure.minY(), exposure.maxY());
+        CachedRadGround cached = RAD_POCKET_GROUND.get(key);
+        if (cached != null && tick >= cached.updatedTick) {
+            long refreshWindow = cached.complete ? RAD_GROUND_REFRESH_TICKS : RAD_GROUND_RETRY_TICKS;
+            if (tick - cached.updatedTick < refreshWindow) {
+                return cached;
+            }
+        }
+        if (cached == null) {
+            cached = new CachedRadGround();
+            RAD_POCKET_GROUND.put(key, cached);
+        }
+        int cx = exposure.centerX();
+        int cz = exposure.centerZ();
+        int step = Math.max(2, (int) Math.round(exposure.radius() * 0.45D));
+        double centerRaw = AnomalyGround.openGroundInSlice(level, cx, cz, exposure.minY(), exposure.maxY());
+        cached.updatedTick = tick;
+
+        boolean allChunksLoaded = true;
+        int validCount = 0;
+        double sumY = 0.0D;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        for (int gz = 0; gz < RAD_GROUND_GRID; gz++) {
+            int sz = cz + (gz - 2) * step;
+            for (int gx = 0; gx < RAD_GROUND_GRID; gx++) {
+                int sx = cx + (gx - 2) * step;
+                if (level.getChunk(sx >> 4, sz >> 4, net.minecraft.world.level.chunk.ChunkStatus.FULL, false) == null) {
+                    allChunksLoaded = false;
+                }
+                double raw = (gx == 2 && gz == 2)
+                        ? centerRaw
+                        : AnomalyGround.openGroundInSlice(level, sx, sz, exposure.minY(), exposure.maxY());
+                cached.gridY[gz * RAD_GROUND_GRID + gx] = raw;
+                if (Double.isFinite(raw)) {
+                    validCount++;
+                    sumY += raw;
+                }
+            }
+        }
+        if (validCount == 0) {
+            cached.hasValid = false;
+            cached.complete = allChunksLoaded;
+            return cached;
+        }
+        double refY = Double.isFinite(centerRaw) ? centerRaw : (sumY / validCount);
+        for (int i = 0; i < cached.gridY.length; i++) {
+            double v = cached.gridY[i];
+            if (Double.isFinite(v)) {
+                double clamped = refY + Mth.clamp(v - refY, -RAD_GROUND_SLOPE_CLAMP, RAD_GROUND_SLOPE_CLAMP);
+                cached.gridY[i] = clamped;
+                if (clamped < minY) minY = clamped;
+                if (clamped > maxY) maxY = clamped;
+            }
+        }
+        cached.centerY = refY;
+        cached.minY = minY;
+        cached.maxY = maxY;
+        cached.hasValid = true;
+        cached.complete = allChunksLoaded;
+        return cached;
+    }
+
+    private static void drawRadPocketsAsh(MultiBufferSource.BufferSource buffers, PoseStack poses,
+                                          Vec3 camera, double time) {
+        if (SCRATCH_RAD_POCKETS.isEmpty()) {
+            return;
+        }
+        VertexConsumer ribbonBuffer = buffers.getBuffer(AnomalyRenderTypes.ribbon());
+        for (int i = SCRATCH_RAD_POCKETS.size() - 1; i >= 0; i--) {
+            VisibleRadPocket visible = SCRATCH_RAD_POCKETS.get(i);
+            AnomalyClientStore.DynamicExposure pocket = visible.pocket();
+            double ox = pocket.centerX() + 0.5D;
+            double oy = visible.ground().centerY;
+            double oz = pocket.centerZ() + 0.5D;
+            poses.pushPose();
+            poses.translate(ox - camera.x, oy - camera.y, oz - camera.z);
+            float radius = pocket.radius();
+            CachedRadGround ground = visible.ground();
+            AnomalyRadiationMesh.emitAsh(ribbonBuffer, poses.last().pose(),
+                    time, visible.seed(), visible.fade(), radius, pocket.isStrong(),
+                    (dx, dz) -> ground.offsetAt(dx, dz, radius));
+            poses.popPose();
+        }
+    }
+
+    private static void drawRadPocketsIonization(MultiBufferSource.BufferSource buffers, PoseStack poses,
+                                                 Vec3 camera, double time) {
+        if (SCRATCH_RAD_POCKETS.isEmpty()) {
+            return;
+        }
+        VertexConsumer energyBuffer = buffers.getBuffer(AnomalyRenderTypes.energy());
+        for (int i = SCRATCH_RAD_POCKETS.size() - 1; i >= 0; i--) {
+            VisibleRadPocket visible = SCRATCH_RAD_POCKETS.get(i);
+            AnomalyClientStore.DynamicExposure pocket = visible.pocket();
+            double ox = pocket.centerX() + 0.5D;
+            double oy = visible.ground().centerY;
+            double oz = pocket.centerZ() + 0.5D;
+            poses.pushPose();
+            poses.translate(ox - camera.x, oy - camera.y, oz - camera.z);
+            Vec3 localCamera = new Vec3(camera.x - ox, camera.y - oy, camera.z - oz);
+            float radius = pocket.radius();
+            CachedRadGround ground = visible.ground();
+            AnomalyRadiationMesh.emitIonization(energyBuffer, poses.last().pose(), localCamera,
+                    time, visible.seed(), visible.fade(), radius, pocket.isStrong(),
+                    (dx, dz) -> ground.offsetAt(dx, dz, radius));
+            poses.popPose();
+        }
     }
 
     private static List<VisibleField> visibleFields(ClientLevel level, String dimension, Vec3 camera, AnomalyRenderView view) {
@@ -390,11 +675,34 @@ public final class AnomalyFieldRenderer {
      * discharges whose light sphere intersects the camera frustum — including
      * offscreen or behind-camera fields whose light still spills onto visible surfaces.
      */
+    /**
+     * Collects dynamic anomaly point lights directly in scene space (world-relative-to-camera)
+     * for Oculus shaderpacks (Hysteria, Zone Lite) so surface illumination uses true G-buffer albedo.
+     */
+    private static int fillSceneLightsForOculus(Minecraft mc, float partial, org.joml.Matrix4f[] packs) {
+        if (mc.level == null || mc.player == null) {
+            return 0;
+        }
+        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        long tick = mc.level.getGameTime();
+        double time = (tick % 24000L) + partial;
+        String dimension = mc.level.dimension().location().toString();
+        syncFields(mc.level);
+        List<AnomalyLightEmitter.Light> lights = collectLights(
+                mc.level, dimension, camera, null, IDENTITY_VIEW, time, tick, partial);
+        return AnomalyLightEmitter.pack(lights, packs);
+    }
+
     private static List<AnomalyLightEmitter.Light> collectLights(
             ClientLevel level, String dimension, Vec3 camera, AnomalyRenderView view,
             double time, long tick, float partial) {
+        return collectLights(level, dimension, camera, view, view.worldView(), time, tick, partial);
+    }
+
+    private static List<AnomalyLightEmitter.Light> collectLights(
+            ClientLevel level, String dimension, Vec3 camera, AnomalyRenderView view,
+            org.joml.Matrix4f worldView, double time, long tick, float partial) {
         List<AnomalyLightEmitter.Light> result = new ArrayList<>();
-        org.joml.Matrix4f worldView = view.worldView();
         for (AnomalyInstance field : AnomalyClientStore.getInstances()) {
             AnomalyType type = field.type();
             if (type == AnomalyType.STEAM || type == AnomalyType.CAROUSEL || type == AnomalyType.TRAMPOLINE) {
@@ -428,7 +736,7 @@ public final class AnomalyFieldRenderer {
             double ry = origin.y + spec.heightOffset() - camera.y;
             double rz = origin.z - camera.z;
             double r = spec.radius();
-            if (!view.visible(rx - r, ry - r, rz - r, rx + r, ry + r, rz + r)) continue;
+            if (view != null && !view.visible(rx - r, ry - r, rz - r, rx + r, ry + r, rz + r)) continue;
             result.add(AnomalyLightEmitter.build(worldView, rx, ry, rz, spec, false));
         }
         double triggerRange = RANGE + 20.0;
@@ -445,9 +753,11 @@ public final class AnomalyFieldRenderer {
             if (spec == null || spec.intensity() <= 0.02F) continue;
             double ry = ty + spec.heightOffset();
             double r = spec.radius();
-            if (!view.visible(tx - r, ry - r, tz - r, tx + r, ry + r, tz + r)) continue;
+            if (view != null && !view.visible(tx - r, ry - r, tz - r, tx + r, ry + r, tz + r)) continue;
             result.add(AnomalyLightEmitter.build(worldView, tx, ry, tz, spec, true));
         }
+        com.raidpack.client.roaming.RoamingAnomalyRenderer.collectLights(
+                dimension, camera, view, worldView, time, partial, result);
         return result;
     }
 
@@ -596,19 +906,21 @@ public final class AnomalyFieldRenderer {
                         pose, 0.72F, 0.24F, fade, seed, terrainOffset, steps);
                 AnomalyBoltMesh.drawZharkaIdleSmoke(
                         buffers.getBuffer(AnomalyRenderTypes.ribbon()), pose, time, fade, seed, steps);
-                AnomalySteamMesh.zharkaIdle(buffers.getBuffer(AnomalyRenderTypes.steam()),
+                AnomalySteamMesh.zharkaIdle(buffers.getBuffer(AnomalyRenderTypes.haze()),
                         pose, camera, time, seed, fade, terrainOffset, steps);
                 AnomalyBoltMesh.drawHeatHaze(
                         buffers.getBuffer(AnomalyRenderTypes.heat()), pose, time,
                         volume ? fade * 0.60F : fade, steps);
             }
             case ELECTRA -> drawElectraIdle(buffers, pose, camera, time, tick, seed, fade, steps, terrainOffset);
-            case STEAM -> AnomalySteamMesh.idle(buffers.getBuffer(AnomalyRenderTypes.steam()),
+            case STEAM -> AnomalySteamMesh.idle(buffers.getBuffer(AnomalyRenderTypes.haze()),
                     pose, camera, time, seed, fade, terrainOffset, steps);
             case KISSEL -> {
                 AnomalyBoltMesh.drawLiquid(buffers.getBuffer(AnomalyRenderTypes.kissel()),
                         pose, time, fade, steps, terrainOffset);
                 if (steps >= 16) {
+                    AnomalySteamMesh.kissel(buffers.getBuffer(AnomalyRenderTypes.haze()),
+                            pose, camera, time, seed, fade, terrainOffset);
                     AnomalyBoltMesh.drawKisselFumes(
                             new AnomalyTerrainMesh(buffers.getBuffer(AnomalyRenderTypes.ribbon()), terrainOffset),
                             pose, camera, time, fade, seed, (int) (95 * fade), steps);
@@ -771,7 +1083,7 @@ public final class AnomalyFieldRenderer {
         AnomalyType type = trigger.type();
         org.joml.Matrix4f pose = poses.last().pose();
         if (type == AnomalyType.STEAM) {
-            AnomalySteamMesh.burst(buffers.getBuffer(AnomalyRenderTypes.steam()), pose,
+            AnomalySteamMesh.burst(buffers.getBuffer(AnomalyRenderTypes.haze()), pose,
                     camera, age, trigger.expireGameTime());
             return;
         }
@@ -789,7 +1101,7 @@ public final class AnomalyFieldRenderer {
                 AnomalyBoltMesh.drawZharkaEruptionField(
                         buffers.getBuffer(AnomalyRenderTypes.ribbon()), pose, time, age, 0.95F);
                 AnomalySteamMesh.zharkaBurst(
-                        buffers.getBuffer(AnomalyRenderTypes.steam()), pose, camera, age, trigger.expireGameTime());
+                        buffers.getBuffer(AnomalyRenderTypes.haze()), pose, camera, age, trigger.expireGameTime());
                 AnomalyBoltMesh.drawHeatHaze(
                         buffers.getBuffer(AnomalyRenderTypes.heat()), pose, time, 1.0F);
             }

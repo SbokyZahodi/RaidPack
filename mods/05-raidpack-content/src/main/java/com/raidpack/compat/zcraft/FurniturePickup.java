@@ -62,7 +62,9 @@ public final class FurniturePickup {
                 || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())) return;
         var state = level.getBlockState(pos);
         var id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-        if (id == null || !id.getNamespace().equals("zcraft_decorations") || state.isAir()
+        boolean supported = id != null && (id.getNamespace().equals("zcraft_decorations")
+                || com.raidpack.content.HideoutStorageContent.isStorageId(id));
+        if (!supported || state.isAir()
                 || state.getDestroySpeed(level, pos) < 0 || state.getBlock().asItem() == Items.AIR) return;
         if (player.getCooldowns().isOnCooldown(ConstructionTools.SLEDGEHAMMER.get())) return;
         player.getCooldowns().addCooldown(ConstructionTools.SLEDGEHAMMER.get(), 6);

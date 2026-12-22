@@ -179,6 +179,27 @@
       "projecty_mutants:krovosos/attack4slow"
     ]
   },
+  "krovosos.cloak_on": {
+    "sounds": [
+      "projecty_mutants:krovosos/cloak_on"
+    ]
+  },
+  "krovosos.cloak_off": {
+    "sounds": [
+      "projecty_mutants:krovosos/cloak_off"
+    ]
+  },
+  "krovosos.cloak_break": {
+    "sounds": [
+      "projecty_mutants:krovosos/cloak_break"
+    ]
+  },
+  "krovosos.stalk_breath": {
+    "sounds": [
+      "projecty_mutants:krovosos/stalk_breath1",
+      "projecty_mutants:krovosos/stalk_breath2"
+    ]
+  },
   "chimera.idle": {
     "sounds": [
       "projecty_mutants:chimera/idle1",

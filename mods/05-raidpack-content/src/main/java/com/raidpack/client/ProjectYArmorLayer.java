@@ -71,7 +71,16 @@ public final class ProjectYArmorLayer
             return;
         }
         LegacyArmorModel model = ArmorPlayerSkin.model(armorItem);
+        var breathing = armorItem.definition().profile().breathing();
         ArmorPlayerSkin.renderHands(poseStack, buffer, packedLight, player, getParentModel(), model);
+        boolean localFirstPerson = !npc
+                && player == Minecraft.getInstance().getCameraEntity()
+                && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+        boolean allowHead = !localFirstPerson
+                && !com.raidpack.client.anim.FirstPersonArticulatedBridge.isFpmBodyPass();
+        if (allowHead) {
+            ArmorPlayerSkin.renderHead(poseStack, buffer, packedLight, player, getParentModel(), model, breathing);
+        }
         if (npc) return; // TaCZ's equipped armor layer draws the suit.
         // Heavy servo/hose geometry is pointless far away; drop it for LOD.
         model.setDetailGroupsEnabled(player.getEyePosition().distanceToSqr(
@@ -88,9 +97,13 @@ public final class ProjectYArmorLayer
         model.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY,
                 1.0F, 1.0F, 1.0F, 1.0F);
         if (PlayerDeathClient.isBloodied(player)) {
+            ResourceLocation bloodOverlay = PlayerDeathBloodTextures.skinOverlay(PlayerDeathClient.bloodVariant());
             ArmorPlayerSkin.renderHandsOverlay(poseStack, buffer, packedLight, getParentModel(), model,
-                    PlayerDeathBloodTextures.skinOverlay(PlayerDeathClient.bloodVariant()),
-                    getParentModel().leftArm.getInitialPose().y > 2.0F);
+                    bloodOverlay, getParentModel().leftArm.getInitialPose().y > 2.0F);
+            if (allowHead) {
+                ArmorPlayerSkin.renderHeadOverlay(poseStack, buffer, packedLight, getParentModel(), model,
+                        breathing, bloodOverlay);
+            }
         }
     }
 }

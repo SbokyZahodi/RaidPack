@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.List;
@@ -121,18 +122,61 @@ public final class BlowoutShelter {
         return false;
     }
 
-    private static boolean shapeCoversRay(VoxelShape shape, double localX, double localZ,
-                                          double minY, double maxY) {
-        if (shape.isEmpty()) {
+    public static boolean shapeCoversRay(VoxelShape shape, double localX, double localZ,
+                                         double minY, double maxY) {
+        if (shape.isEmpty() || maxY <= minY) {
             return false;
         }
-        for (AABB box : shape.toAabbs()) {
-            if (box.minX <= localX && localX < box.maxX
-                    && box.minZ <= localZ && localZ < box.maxZ
-                    && box.maxY > minY && box.minY < maxY) {
-                return true;
-            }
+        if (shape == Shapes.block()) {
+            return localX >= 0.0D && localX < 1.0D
+                    && localZ >= 0.0D && localZ < 1.0D
+                    && 1.0D > minY && 0.0D < maxY;
         }
-        return false;
+        double top = shape.max(Direction.Axis.Y, localZ, localX);
+        if (top <= minY) {
+            return false;
+        }
+        double bottom = shape.min(Direction.Axis.Y, localZ, localX);
+        if (bottom >= maxY) {
+            return false;
+        }
+        if (top <= maxY || bottom >= minY) {
+            return true;
+        }
+        // Rare case: column spans both below minY and above maxY (e.g. tall fence/shelf at eye block).
+        // Verify whether any solid part actually intersects (minY, maxY) without invoking toAabbs()/forAllBoxes().
+        double eps = 1.0E-5D;
+        double span = maxY - minY;
+        AABB downFromMax = new AABB(
+                localX - eps, maxY, localZ - eps,
+                localX + eps, maxY + 0.01D, localZ + eps);
+        double downMoved = shape.collide(Direction.Axis.Y, downFromMax, -span);
+        if (maxY + downMoved > minY + 1.0E-6D) {
+            return true;
+        }
+        double upSpan = top - minY + 0.01D;
+        AABB upFromMin = new AABB(
+                localX - eps, minY - 0.01D, localZ - eps,
+                localX + eps, minY, localZ + eps);
+        double upMoved = shape.collide(Direction.Axis.Y, upFromMin, upSpan);
+        if (upMoved >= upSpan - 1.0E-5D) {
+            // No new voxel starts above minY even though top > maxY: solid wall continues through minY..top.
+            return true;
+        }
+        double nextStart = minY + upMoved;
+        if (nextStart < maxY - 1.0E-6D) {
+            return true;
+        }
+        // Check if a solid span runs through maxY and stops below nextStart (e.g. [0, 1.2] U [1.3, 1.5]).
+        double probeY = nextStart - 1.0E-4D;
+        double probeDrop = probeY - minY;
+        if (probeDrop <= 1.0E-6D) {
+            return false;
+        }
+        AABB downBelowNext = new AABB(
+                localX - eps, probeY, localZ - eps,
+                localX + eps, probeY + 0.01D, localZ + eps);
+        double hitBelowNext = probeY + shape.collide(Direction.Axis.Y, downBelowNext, -probeDrop);
+        return hitBelowNext > minY + 1.0E-6D;
     }
 }

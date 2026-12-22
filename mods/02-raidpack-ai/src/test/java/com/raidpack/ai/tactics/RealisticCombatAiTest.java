@@ -34,6 +34,7 @@ public final class RealisticCombatAiTest {
         testExpandedCoverSearch();
         testFieldHealing();
         testCycleInterruptAndOverwatch();
+        testSuppressiveMachineGunners();
         System.out.println("Realistic combat AI: " + checks + " checks passed (no game started).");
     }
 
@@ -267,6 +268,60 @@ public final class RealisticCombatAiTest {
         cycle.arrive(200, true, 0);
         cycle.extendHide(210, 40);
         check(!cycle.decide(240) && cycle.decide(250), "extendHide keeps suppressed fighter behind cover longer");
+    }
+
+    private static void testSuppressiveMachineGunners() {
+        for (int jitter = 0; jitter < 16; jitter++) {
+            int aimed = NpcCombatTiming.burstShots(3, false, false, NpcCombatStyle.SUPPRESSIVE, jitter);
+            int suppressing = NpcCombatTiming.burstShots(3, false, true, NpcCombatStyle.SUPPRESSIVE, jitter);
+            int moving = NpcCombatTiming.burstShots(3, true, false, NpcCombatStyle.SUPPRESSIVE, jitter);
+            int pause = NpcCombatTiming.burstPauseTicks(4, WeaponClass.ASSAULT, SquadRank.VETERAN,
+                    true, NpcCombatStyle.SUPPRESSIVE, jitter);
+            check(aimed >= 10 && aimed <= 16, "suppressive MG aimed burst is 10..16 rounds");
+            check(suppressing >= 12 && suppressing <= 18, "suppressive MG cover burst is 12..18 rounds");
+            check(moving >= 5 && moving <= 8, "suppressive MG moving burst stays aggressive");
+            check(pause >= 1 && pause <= 2, "suppressive MG pauses only 1..2 ticks between bursts");
+        }
+        int stdPause = NpcCombatTiming.burstPauseTicks(4, WeaponClass.ASSAULT, SquadRank.VETERAN,
+                true, NpcCombatStyle.STANDARD, 0);
+        check(stdPause >= 3, "standard burst pause remains unchanged");
+
+        double stdAim = CombatAccuracy.deviationMultiplier(SquadRank.VETERAN, 40, false, false,
+                false, 0.0, 0.0, NpcCombatStyle.STANDARD);
+        double mgAim = CombatAccuracy.deviationMultiplier(SquadRank.VETERAN, 40, false, false,
+                false, 0.0, 0.0, NpcCombatStyle.SUPPRESSIVE);
+        check(mgAim > stdAim * 1.5, "suppressive MG uses a wider saturation cone than precision rifles");
+
+        SuppressionModel regular = new SuppressionModel();
+        SuppressionModel heavyMg = new SuppressionModel();
+        for (int i = 0; i < 4; i++) {
+            regular.addNearMiss(0.8, SquadRank.VETERAN, false, false, i * 2);
+            heavyMg.addNearMiss(0.8, SquadRank.VETERAN, false, true, i * 2);
+        }
+        check(heavyMg.level() < regular.level() * 0.55,
+                "heavy exoskeleton suppressors resist incoming suppression much better");
+
+        SquadTactics squad = new SquadTactics();
+        UUID boss = UUID.fromString("00000000-0000-0000-0000-000000000010");
+        UUID g1 = UUID.fromString("00000000-0000-0000-0000-000000000011");
+        UUID g2 = UUID.fromString("00000000-0000-0000-0000-000000000012");
+        UUID g3 = UUID.fromString("00000000-0000-0000-0000-000000000013");
+        UUID g4 = UUID.fromString("00000000-0000-0000-0000-000000000014");
+        List<SquadTactics.MemberSnapshot> crew = List.of(
+                new SquadTactics.MemberSnapshot(boss, true, true, false, false, false, WeaponClass.LONG, 1.0, 0, false),
+                new SquadTactics.MemberSnapshot(g1, true, true, false, false, false, WeaponClass.ASSAULT, 1.0, 0, true),
+                new SquadTactics.MemberSnapshot(g2, true, true, false, false, false, WeaponClass.ASSAULT, 1.0, 0, true),
+                new SquadTactics.MemberSnapshot(g3, true, true, false, false, false, WeaponClass.ASSAULT, 1.0, 0, true),
+                new SquadTactics.MemberSnapshot(g4, true, true, false, false, false, WeaponClass.ASSAULT, 1.0, 0, true)
+        );
+        Map<UUID, SquadTactics.Directive> orders = squad.assign(500, crew);
+        check(orders.get(boss).role() == SquadTactics.Role.MANEUVER,
+                "boss marksman stays free to maneuver while MG escort covers");
+        for (UUID guard : List.of(g1, g2, g3, g4)) {
+            check(orders.get(guard).role() == SquadTactics.Role.OVERWATCH
+                    && orders.get(guard).shouldSuppress(),
+                    "all four MG guards with LOS hold overwatch and continuously suppress");
+        }
     }
 
     private static void check(boolean condition, String message) {

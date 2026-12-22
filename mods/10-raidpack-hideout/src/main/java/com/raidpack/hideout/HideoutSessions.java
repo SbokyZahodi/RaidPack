@@ -20,12 +20,14 @@ import java.util.UUID;
 public final class HideoutSessions {
     private static final Map<UUID, Session> OPEN = new HashMap<>();
 
+    private enum WorkshopMode { ARMOR, WEAPON, STORAGE }
+
     private static final class Session {
         final UUID token = UUID.randomUUID();
         final String kind;
         final BlockPos pos;
         int revision;
-        boolean weaponMode;
+        WorkshopMode workshopMode = WorkshopMode.ARMOR;
         int gunSlot = Integer.MIN_VALUE;
         List<HideoutWorkshop.Armor> weapons = List.of();
         int kits, smallKits, credit;
@@ -39,7 +41,8 @@ public final class HideoutSessions {
     private HideoutSessions() { }
 
     public static void open(ServerPlayer player, String kind, BlockPos pos) {
-        if (!kind.equals("board") && !kind.equals("workshop")) return;
+        if (!kind.equals("board") && !kind.equals("workshop") && !kind.equals("laptop")
+                && !kind.equals("medbay") && !kind.equals("radio")) return;
         if (!HideoutService.access(player, kind, pos)) {
             if (kind.equals("board") && !HideoutService.owns(player)) ProjectYNotifications.notify(player, Component.translatable("g2.hideout.other_stalker_shelter"));
             return;
@@ -74,23 +77,36 @@ public final class HideoutSessions {
         String error;
         session.revision++;
         switch (packet.action()) {
+            // Planning board: station installation and level upgrades only.
             case "buy" -> error = session.kind.equals("board") ? HideoutService.purchase(player, packet.argument()) : "g2.session.buy_at_board";
-            case "modify" -> error = session.kind.equals("workshop") && !session.weaponMode
+            case "contribute" -> error = session.kind.equals("board") ? HideoutService.contribute(player, packet.argument()) : "g2.session.buy_at_board";
+            case "upgrade" -> error = session.kind.equals("board") ? HideoutService.upgrade(player, packet.argument()) : "g2.session.buy_at_board";
+            // Workshop: armor, weapons and specialized storage crafting.
+            case "craft_storage" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.STORAGE
+                    ? HideoutService.craftStorage(player, packet.argument()) : "g2.session.approach_workshop";
+            case "modify" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.ARMOR
                     ? HideoutWorkshop.install(player, packet.argument(), session.armors) : "g2.session.approach_workshop";
-            case "modify_branch" -> error = session.kind.equals("workshop") && !session.weaponMode
+            case "modify_branch" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.ARMOR
                     ? HideoutWorkshop.installBranch(player, packet.argument(), session.armors) : "g2.session.approach_workshop";
-            case "specialize" -> error = session.kind.equals("workshop") && !session.weaponMode
+            case "specialize" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.ARMOR
                     ? HideoutWorkshop.specialize(player, packet.argument(), session.armors) : "g2.session.approach_workshop";
-            case "repair" -> error = session.kind.equals("workshop") && !session.weaponMode
+            case "repair" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.ARMOR
                     ? HideoutWorkshop.repair(player, packet.argument(), session.armors) : "g2.session.approach_workshop";
             case "weapon" -> {
                 if (!session.kind.equals("workshop")) error = "g2.session.approach_workshop";
-                else { session.weaponMode = true; error = ""; }
+                else { session.workshopMode = WorkshopMode.WEAPON; error = ""; }
             }
-            case "armor" -> { session.weaponMode = false; error = ""; }
+            case "armor" -> {
+                if (!session.kind.equals("workshop")) error = "g2.session.approach_workshop";
+                else { session.workshopMode = WorkshopMode.ARMOR; error = ""; }
+            }
+            case "storage" -> {
+                if (!session.kind.equals("workshop")) error = "g2.session.approach_workshop";
+                else { session.workshopMode = WorkshopMode.STORAGE; error = ""; }
+            }
             case "weapon_select" -> {
                 error = "g2.weapon.unavailable";
-                if (session.kind.equals("workshop") && session.weaponMode) try {
+                if (session.kind.equals("workshop") && session.workshopMode == WorkshopMode.WEAPON) try {
                     int selector = Integer.parseInt(packet.argument());
                     var requested = session.weapons.stream().filter(w -> w.slot() == selector).findFirst().orElse(null);
                     var current = com.raidpack.hideout.compat.TaczWorkshop.target(player, selector);
@@ -100,34 +116,119 @@ public final class HideoutSessions {
                     }
                 } catch (NumberFormatException ignored) { }
             }
-            case "detach" -> error = session.kind.equals("workshop") && session.weaponMode
+            case "detach" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.WEAPON
                     ? com.raidpack.hideout.compat.TaczWorkshop.remove(player, packet.argument(), session.gun, session.gunSlot)
                     : "g2.session.approach_workshop";
-            case "laser" -> error = session.kind.equals("workshop") && session.weaponMode
+            case "laser" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.WEAPON
                     ? com.raidpack.hideout.compat.TaczWorkshop.laser(player, packet.argument(), session.gun, session.gunSlot)
                     : "g2.session.approach_workshop";
-            case "attachment" -> error = session.kind.equals("workshop") && session.weaponMode
+            case "attachment" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.WEAPON
                     ? com.raidpack.hideout.compat.TaczWorkshop.install(player, packet.argument(), session.gun, session.gunSlot)
                     : "g2.session.approach_workshop";
+            // Radio station: receiver controls, Tier 2 route scouting & North Trail Map barter.
+            case "contribute_t2" -> error = session.kind.equals("radio") ? HideoutService.contributeTier2Route(player, packet.argument()) : "g2.session.approach_radio";
+            case "unlock_t2" -> error = session.kind.equals("radio") ? HideoutService.unlockTier2Route(player) : "g2.session.approach_radio";
+            case "exchange_t2_pass" -> error = session.kind.equals("radio") ? HideoutService.exchangeTier2Pass(player, packet.argument()) : "g2.session.approach_radio";
+            case "radio_toggle" -> error = session.kind.equals("radio") ? HideoutRadio.togglePower(player) : "g2.session.approach_radio";
+            case "radio_next" -> error = session.kind.equals("radio") ? HideoutRadio.skipTrack(player) : "g2.session.approach_radio";
+            case "radio_load_cassette" -> error = session.kind.equals("radio") ? HideoutRadio.loadCassetteFromBackpack(player) : "g2.session.approach_radio";
+            // Laptop terminal: barter orders beyond the perimeter.
+            case "barter_laptop" -> error = session.kind.equals("laptop") ? HideoutService.executeLaptopBarter(player, packet.argument()) : "g2.session.approach_laptop";
+            // Medbay station: instant rehabilitation and medicine crafting.
+            case "medbay_rehab" -> error = session.kind.equals("medbay") ? HideoutService.rehabilitateAtMedbay(player) : "g2.session.approach_medbay";
+            case "craft_medicine" -> error = session.kind.equals("medbay") ? HideoutService.craftMedicine(player, packet.argument()) : "g2.session.approach_medbay";
             default -> error = "g2.session.unknown_action";
         }
-        sync(player, session, error, packet.action().equals("weapon") || packet.action().equals("armor") || packet.action().equals("weapon_select"));
+        boolean includeCatalog = packet.action().equals("weapon")
+                || packet.action().equals("armor")
+                || packet.action().equals("storage")
+                || packet.action().equals("weapon_select");
+        sync(player, session, error, includeCatalog);
     }
 
     private static void sync(ServerPlayer player, Session s, String message, boolean catalog) {
         var state = HideoutService.state(player);
         var details = new CompoundTag();
         for (String kind : HideoutRules.UPGRADES) {
-            details.putBoolean(kind, state.getBoolean(kind));
+            int lvl = HideoutProgression.level(state, kind);
+            details.putBoolean(kind, lvl > 0);
+            details.putInt(HideoutProgression.levelKey(kind), lvl);
             if (s.kind.equals("board")) details.putString(kind + "Error", HideoutService.installationError(player, kind));
         }
         details.putBoolean("RadioPlaying", state.getBoolean("RadioPlaying"));
-        if (s.kind.equals("workshop")) {
+        details.putInt("RadioUnlockedCount", HideoutRadio.unlockedCount(state));
+        details.putInt("RadioTotalTracks", RadioSchedule.TRACK_COUNT);
+        details.putBoolean("MedbayNeedsTreatment", HideoutService.needsMedbayTreatment(player));
+
+        var neededIds = new java.util.LinkedHashSet<String>();
+        var progressTag = new CompoundTag();
+        if (s.kind.equals("board")) {
+            for (String station : HideoutRules.UPGRADES) {
+                int lvl = HideoutProgression.level(state, station);
+                HideoutProgression.Stage next = HideoutProgression.nextStage(station, lvl);
+                if (next != null) {
+                    var stageTag = new CompoundTag();
+                    for (HideoutProgression.Requirement req : next.items()) {
+                        neededIds.add(req.itemId());
+                        stageTag.putInt(req.itemId(), HideoutProgression.contributed(state, station, next.level(), req.itemId()));
+                    }
+                    progressTag.put(station + "_" + next.level(), stageTag);
+                }
+            }
+            details.put("UpgradeProgress", progressTag);
+        } else if (s.kind.equals("laptop")) {
+            for (HideoutProgression.BarterRecipe recipe : HideoutProgression.LAPTOP_BARTERS) {
+                for (HideoutProgression.Requirement req : recipe.items()) {
+                    neededIds.add(req.itemId());
+                }
+            }
+        } else if (s.kind.equals("medbay")) {
+            for (HideoutProgression.MedicalRecipe recipe : HideoutProgression.MEDBAY_CRAFTS) {
+                for (HideoutProgression.Requirement req : recipe.items()) {
+                    neededIds.add(req.itemId());
+                }
+            }
+        } else if (s.kind.equals("radio")) {
+            details.putString("RadioTrackKey", HideoutRadio.currentTrackKey(player));
+            details.putBoolean("RadioInterlude", HideoutRadio.isInInterlude(player));
+            details.putInt("RadioLoadableCassettes", HideoutRadio.countLoadableCassettes(player));
+            int radioLvl = HideoutProgression.level(state, "radio");
+            RadioForecast.Forecast forecast = RadioForecast.sample(player, radioLvl);
+            details.putBoolean(RadioForecast.KEY_UNLOCKED, forecast.unlocked());
+            details.putBoolean(RadioForecast.KEY_BLOWOUT_AVAIL, forecast.blowoutAvailable());
+            details.putInt(RadioForecast.KEY_BLOWOUT_MIN, forecast.blowoutMinMin());
+            details.putInt(RadioForecast.KEY_BLOWOUT_MAX, forecast.blowoutMaxMin());
+            details.putBoolean(RadioForecast.KEY_SURGE_NEXT, forecast.surgeNextRaid());
+            boolean t2Unlocked = HideoutProgression.isTier2Unlocked(state);
+            details.putBoolean(HideoutProgression.TIER2_UNLOCKED_KEY, t2Unlocked);
+            details.putInt("Tier2PassCount", HideoutService.countTier2Passes(player));
+            var t2StageTag = new CompoundTag();
+            for (HideoutProgression.Requirement req : HideoutProgression.TIER2_ROUTE_STAGE.items()) {
+                neededIds.add(req.itemId());
+                t2StageTag.putInt(req.itemId(), HideoutProgression.contributed(
+                        state, HideoutProgression.TIER2_ROUTE_STATION, 1, req.itemId()));
+            }
+            progressTag.put(HideoutProgression.TIER2_ROUTE_STATION + "_1", t2StageTag);
+            details.put("UpgradeProgress", progressTag);
+            for (HideoutProgression.PassExchangeRecipe recipe : HideoutProgression.PASS_EXCHANGES) {
+                for (HideoutProgression.Requirement req : recipe.items()) {
+                    neededIds.add(req.itemId());
+                }
+            }
+        } else if (s.kind.equals("workshop")) {
             s.armors = HideoutWorkshop.armors(player);
             details.putInt("Kits", HideoutWorkshop.kits(player));
             details.putInt("SmallKits", HideoutWorkshop.smallKits(player));
             details.putInt("WorkshopCredit", Math.max(0, state.getInt("WorkshopCredit")));
-            details.putBoolean("WeaponMode", s.weaponMode);
+            details.putBoolean("WeaponMode", s.workshopMode == WorkshopMode.WEAPON);
+            details.putString("WorkshopMode", s.workshopMode.name());
+            if (s.workshopMode == WorkshopMode.STORAGE) {
+                for (HideoutProgression.StorageRecipe recipe : HideoutProgression.STORAGES) {
+                    for (HideoutProgression.Requirement req : recipe.items()) {
+                        neededIds.add(req.itemId());
+                    }
+                }
+            }
             s.weapons = com.raidpack.hideout.compat.TaczWorkshop.weapons(player);
             if (s.weapons.stream().noneMatch(w -> w.slot() == s.gunSlot))
                 s.gunSlot = s.weapons.isEmpty() ? Integer.MIN_VALUE : s.weapons.get(0).slot();
@@ -148,7 +249,12 @@ public final class HideoutSessions {
             s.credit = Math.max(0, state.getInt("WorkshopCredit"));
             s.owned = com.raidpack.hideout.compat.TaczWorkshop.ownedIds(player);
         }
-        List<HideoutSnapshotPacket.Offer> offers = catalog && s.weaponMode
+        if (!neededIds.isEmpty()) {
+            var bagTag = new CompoundTag();
+            HideoutService.backpackCounts(player, neededIds).forEach(bagTag::putInt);
+            details.put("BackpackCounts", bagTag);
+        }
+        List<HideoutSnapshotPacket.Offer> offers = catalog && s.workshopMode == WorkshopMode.WEAPON
                 ? com.raidpack.hideout.compat.TaczWorkshop.catalog(s.gun)
                 : List.of();
         ModNetworking.sendToPlayer(player, new HideoutSnapshotPacket(s.token, s.revision, s.kind, s.pos,
@@ -162,7 +268,7 @@ public final class HideoutSessions {
         if (!HideoutService.access(player, session.kind, session.pos)) { close(player.getUUID()); return; }
         if (player.tickCount % 20 == 0) {
             var selectedTarget = com.raidpack.hideout.compat.TaczWorkshop.target(player, session.gunSlot);
-            boolean gunChanged = session.weaponMode && (!ItemStack.matches(session.gun,
+            boolean gunChanged = session.workshopMode == WorkshopMode.WEAPON && (!ItemStack.matches(session.gun,
                     selectedTarget == null ? ItemStack.EMPTY : selectedTarget.stack())
                     || !sameArmors(session.weapons, com.raidpack.hideout.compat.TaczWorkshop.weapons(player)));
             boolean pricesChanged = session.kind.equals("workshop") && (session.kits != HideoutWorkshop.kits(player)

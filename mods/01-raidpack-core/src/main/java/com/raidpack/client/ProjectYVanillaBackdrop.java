@@ -12,10 +12,10 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 final class ProjectYVanillaBackdrop {
     /** Extra dimming on top of the still's own vignette for stock label contrast. */
-    private static final int STILL_SCRIM = 0x2A070C0E;
+    private static final int STILL_SCRIM = 0x2A050607;
 
     /** In-world wash, close to the value the Project Y pause screen uses. */
-    private static final int WORLD_WASH = 0x5C070B09;
+    private static final int WORLD_WASH = 0x5C050607;
 
     private ProjectYVanillaBackdrop() {
     }

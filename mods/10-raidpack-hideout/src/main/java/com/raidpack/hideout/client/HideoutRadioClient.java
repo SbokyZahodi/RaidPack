@@ -64,6 +64,8 @@ public final class HideoutRadioClient {
     private static boolean synced;
     private static boolean owned;
     private static boolean playing;
+    private static int radioLevel = 1;
+    private static int unlockedMask = RadioSchedule.DEFAULT_UNLOCKED_MASK;
     private static long seed;
     private static long clockOffset;
     private static BlockPos receiverPos = BlockPos.ZERO;
@@ -86,6 +88,8 @@ public final class HideoutRadioClient {
         synced = true;
         owned = packet.owned();
         playing = packet.playing();
+        radioLevel = Math.max(1, packet.radioLevel());
+        unlockedMask = RadioSchedule.sanitizeMask(packet.unlockedMask());
         seed = packet.seed();
         clockOffset = packet.clockOffset();
         receiverPos = packet.receiverPos();
@@ -97,28 +101,28 @@ public final class HideoutRadioClient {
 
         switch (packet.action()) {
             case HideoutRadioPacket.ACTION_POWER_OFF -> {
-                if (isNearReceiver(mc, STOP_RANGE_SQR)) {
+                if (isNearReceiver(mc, stopRangeSqr())) {
                     playControlSound(mc, ExampleMod.RADIO_POWER_OFF.get(), POWER_OFF_VOLUME);
                 }
                 fadeOutAll(3);
                 inAudibleZone = false;
             }
             case HideoutRadioPacket.ACTION_POWER_ON -> {
-                if (isNearReceiver(mc, STOP_RANGE_SQR)) {
+                if (isNearReceiver(mc, stopRangeSqr())) {
                     playControlSound(mc, ExampleMod.RADIO_TUNE.get(), TUNE_VOLUME);
                 }
                 fadeOutAll(3);
-                if (owned && playing && isNearReceiver(mc, START_RANGE_SQR)) {
+                if (owned && playing && isNearReceiver(mc, startRangeSqr())) {
                     inAudibleZone = true;
                     updatePlayback(mc, true);
                 }
             }
             case HideoutRadioPacket.ACTION_SKIP -> {
-                if (isNearReceiver(mc, STOP_RANGE_SQR)) {
+                if (isNearReceiver(mc, stopRangeSqr())) {
                     playControlSound(mc, ExampleMod.RADIO_TUNE.get(), TUNE_VOLUME);
                 }
                 fadeOutAll(4);
-                if (owned && playing && isNearReceiver(mc, START_RANGE_SQR)) {
+                if (owned && playing && isNearReceiver(mc, startRangeSqr())) {
                     inAudibleZone = true;
                     updatePlayback(mc, true);
                 }
@@ -127,6 +131,18 @@ public final class HideoutRadioClient {
                 // Routine sync: let client tick keep playing seamlessly without cutting audio.
             }
         }
+    }
+
+    private static float musicVolume() {
+        return radioLevel >= 3 ? 0.50F : MUSIC_VOLUME;
+    }
+
+    private static double startRangeSqr() {
+        return radioLevel >= 3 ? 58.0D * 58.0D : START_RANGE_SQR;
+    }
+
+    private static double stopRangeSqr() {
+        return radioLevel >= 3 ? 72.0D * 72.0D : STOP_RANGE_SQR;
     }
 
     @SubscribeEvent
@@ -148,12 +164,12 @@ public final class HideoutRadioClient {
 
         double distSqr = distanceToReceiverSqr(mc);
         if (!inAudibleZone) {
-            if (distSqr <= START_RANGE_SQR) {
+            if (distSqr <= startRangeSqr()) {
                 inAudibleZone = true;
             } else {
                 return;
             }
-        } else if (distSqr > STOP_RANGE_SQR) {
+        } else if (distSqr > stopRangeSqr()) {
             fadeOutAll(4);
             inAudibleZone = false;
             return;
@@ -187,6 +203,8 @@ public final class HideoutRadioClient {
         synced = false;
         owned = false;
         playing = false;
+        radioLevel = 1;
+        unlockedMask = RadioSchedule.DEFAULT_UNLOCKED_MASK;
         seed = 0L;
         clockOffset = 0L;
         receiverPos = BlockPos.ZERO;
@@ -200,7 +218,7 @@ public final class HideoutRadioClient {
     private static void updatePlayback(Minecraft mc, boolean immediateAction) {
         long now = currentOverworldTime(mc);
         long broadcastTick = Math.max(0L, now + clockOffset);
-        RadioSchedule.BroadcastSample sample = RadioSchedule.sample(seed, broadcastTick);
+        RadioSchedule.BroadcastSample sample = RadioSchedule.sample(seed, broadcastTick, unlockedMask);
 
         if (sample.phase() == RadioSchedule.Phase.TRACK) {
             if (activeInterlude != null) {
@@ -286,7 +304,7 @@ public final class HideoutRadioClient {
         int index = Math.floorMod(sample.track(), ExampleMod.RADIO_MUSIC.size());
         SoundEvent event = ExampleMod.RADIO_MUSIC.get(index).get();
         RadioTrackSound sound = new RadioTrackSound(
-                event, receiverPos, sample.phaseOffsetTicks(), MUSIC_VOLUME, fadeInTicks);
+                event, receiverPos, sample.phaseOffsetTicks(), musicVolume(), fadeInTicks);
         activeTrack = sound;
         activeTrackSlotId = sample.slotId();
         activeTrackIndex = index;

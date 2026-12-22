@@ -62,8 +62,59 @@ public final class AnomalyInfectionTest {
             throw new AssertionError("polygon vertical range was not preserved");
         }
         checkHorizontalDistance(zone);
+        checkVerticalHazardBounds(zone);
         System.out.println("Anomaly infection table: "
                 + AnomalyType.values().length + " types carry contamination.");
+    }
+
+    /**
+     * Underground BOX zones (such as the Agroprom NII underground lab) must
+     * never leak radiation or dosimeter proximity onto the surface above them,
+     * while surface POLYGON footprints keep working at any ground height.
+     */
+    private static void checkVerticalHazardBounds(ZoneRegion polyZone) {
+        String dim = "minecraft:overworld";
+        // Surface polygon stays horizontal: feet above polygon Y are still inside.
+        if (!polyZone.containsHazard(dim, new BlockPos(4, 70, 4))) {
+            throw new AssertionError("surface polygon must remain vertically unbounded for hazards");
+        }
+        if (polyZone.hazardDistanceWithin(dim, 10.5D, 75.0D, 4.5D, 3.0D) != 2.0D) {
+            throw new AssertionError("surface polygon proximity must remain horizontal");
+        }
+
+        ZoneRegion upperLab = new ZoneRegion("agroprom_nii_lab_rad", "anomaly_zone_electra", dim,
+                new BlockPos(-5177, 58, 2335), new BlockPos(-5151, 69, 2377));
+        ZoneRegion lowerLab = new ZoneRegion("agroprom_nii_lab_lower_rad", "anomaly_zone_electra", dim,
+                new BlockPos(-5316, 48, 2452), new BlockPos(-5170, 62, 2595));
+
+        // Inside the underground lab levels: both containment and proximity trigger.
+        if (!upperLab.containsHazard(dim, new BlockPos(-5164, 62, 2355))
+                || !lowerLab.containsHazard(dim, new BlockPos(-5250, 49, 2500))) {
+            throw new AssertionError("underground lab BOX must contain players inside the lab");
+        }
+        if (upperLab.hazardDistanceWithin(dim, -5164.0D, 62.0D, 2355.0D, 3.0D) != 0.0D) {
+            throw new AssertionError("inside underground BOX must report zero proximity distance");
+        }
+        double approach = upperLab.hazardDistanceWithin(dim, -5179.0D, 62.0D, 2355.0D, 3.0D);
+        if (Math.abs(approach - 2.0D) > 1.0E-6D) {
+            throw new AssertionError("horizontal approach inside lab corridor must warn at 2.0m, got " + approach);
+        }
+
+        // Directly on the surface above the lab: zero contamination and silent dosimeter.
+        if (upperLab.containsHazard(dim, new BlockPos(-5164, 71, 2355))
+                || upperLab.containsHazard(dim, new BlockPos(-5164, 70, 2355))
+                || lowerLab.containsHazard(dim, new BlockPos(-5250, 71, 2500))) {
+            throw new AssertionError("underground lab BOX must never reach surface players");
+        }
+        if (Double.isFinite(upperLab.hazardDistanceWithin(dim, -5164.0D, 71.0D, 2355.0D, 3.0D))
+                || Double.isFinite(lowerLab.hazardDistanceWithin(dim, -5250.0D, 71.0D, 2500.0D, 3.0D))) {
+            throw new AssertionError("underground lab BOX must not trigger surface dosimeter");
+        }
+        // Below the lab floor: also outside.
+        if (upperLab.containsHazard(dim, new BlockPos(-5164, 57, 2355))
+                || Double.isFinite(upperLab.hazardDistanceWithin(dim, -5164.0D, 57.0D, 2355.0D, 3.0D))) {
+            throw new AssertionError("points below underground BOX must be outside");
+        }
     }
 
     private static void checkHorizontalDistance(ZoneRegion polyZone) {

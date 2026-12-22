@@ -414,12 +414,13 @@ public final class SimulationProfileLoader {
                 continue;
             }
             BlockPos localBlock = initialBlock;
-            if (anomalyHazards.containsZone(localBlock.getX(), localBlock.getZ(), 1)) {
+            int y = surfaceY(level, localBlock.getX(), localBlock.getZ());
+            if (anomalyHazards.containsZone(localBlock.getX(), y, localBlock.getZ(), 1)) {
                 // An authored anomaly zone covers this map point: nudge the patrol stop
                 // just outside the anomaly perimeter so squads and mutant packs do not
                 // spawn or march into dense anomaly fields.
                 int[] shifted = anomalyHazards.nearestSafePoint(
-                        localBlock.getX(), localBlock.getZ(), 3, 96, 4, true,
+                        localBlock.getX(), y, localBlock.getZ(), 3, 96, 4, true,
                         (x, z) -> {
                             BlockPos candidate = new BlockPos(x, 70, z);
                             return boundary.containsHorizontal(dimension, candidate)
@@ -428,9 +429,9 @@ public final class SimulationProfileLoader {
                 if (shifted != null) {
                     local = new Position(shifted[0] + 0.5, local.y(), shifted[1] + 0.5);
                     localBlock = new BlockPos(shifted[0], localBlock.getY(), shifted[1]);
+                    y = surfaceY(level, localBlock.getX(), localBlock.getZ());
                 }
             }
-            int y = surfaceY(level, localBlock.getX(), localBlock.getZ());
             Position grounded = StandingSurface.find(level, local.x(), y, local.z(), .6, 2).position();
             pois.add(grounded != null ? grounded : new Position(local.x(), y, local.z()));
         }
@@ -503,10 +504,16 @@ public final class SimulationProfileLoader {
         boolean crowded = false;
         for (Position other : chosen) if (Math.hypot(other.x() - x, other.z() - z) < SPAWN_SPACING) { crowded = true; break; }
         if (crowded) { stats.crowded++; return null; }
-        if (noGo.stream().anyMatch(region -> region.containsHorizontal(dimension, block))
-                || anomalyHazards.containsZone(x, z, 1)
-                || anomalyHazards.containsField(x, z, 0)) { stats.protectedZone++; return null; }
+        if (noGo.stream().anyMatch(region -> region.containsHorizontal(dimension, block))) {
+            stats.protectedZone++;
+            return null;
+        }
         int y = surfaceY(level, x, z);
+        if (anomalyHazards.containsZone(x, y, z, 1)
+                || anomalyHazards.containsField(x, y, z, 0)) {
+            stats.protectedZone++;
+            return null;
+        }
         Position surface = StandingSurface.find(level, x + .5, y, z + .5, .6, 2).position();
         if (surface == null) { stats.badGround++; return null; }
         return surface;

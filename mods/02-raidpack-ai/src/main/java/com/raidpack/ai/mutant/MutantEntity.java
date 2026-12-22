@@ -1,12 +1,16 @@
 package com.raidpack.ai.mutant;
 
+import com.raidpack.ai.awareness.AwarenessTiming;
 import com.raidpack.ai.awareness.CombatPerception;
+import com.raidpack.ai.awareness.DetectionRules;
 import com.raidpack.ai.awareness.ThreatSelectionRules;
+import com.raidpack.ai.corpse.CorpseEntity;
 import com.raidpack.anomalies.AnomalyImpactDamage;
 import com.raidpack.anomalies.AnomalyManager;
 import com.raidpack.world.StandingSurface;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -53,13 +57,34 @@ public final class MutantEntity extends Monster {
             SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Long> DATA_ATTACK_START =
             SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.LONG);
+    /** Optical camouflage presentation state for bloodsuckers ({@link BloodsuckerRules}). */
+    private static final EntityDataAccessor<Byte> DATA_CLOAK_STATE =
+            SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BYTE);
+    /** Monotonic pulse counter that triggers client glitch/afterimage bursts on state transitions. */
+    private static final EntityDataAccessor<Byte> DATA_CLOAK_PULSE =
+            SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BYTE);
     private Vec3 attackAdvance = Vec3.ZERO;
-    /** Ticks until the snork may lunge again. */
+    /** Server-side gate: true while attackAdvance owns planar velocity; false during mobile follow-through. */
+    private boolean attackMovementLocked;
+    /** Ticks until the snork/chimera/cat may lunge again. */
     private int lungeCooldown;
-    /** Ticks until the bloodsucker may vanish again. */
+    /** Active pounce window for mid-air and landing contact damage. */
+    private int lungeActiveTicks;
+    private int lungeGroundedTicks;
+    private boolean lungeHitDone;
+    /** Brief fall-damage grace after executing a purposeful leap. */
+    private int lungeGraceTicks;
+    /** Smoothed horizontal velocity of the current visible combat target (blocks/tick). */
+    private double trackedTargetVx, trackedTargetVz;
+    /** Ticks until the bloodsucker may enter optical camouflage again. */
     private int vanishCooldown;
-    /** Ticks the bloodsucker has been invisible in the current stalk. */
+    /** Ticks the bloodsucker has remained in active camouflage during the current stalk. */
     private int hiddenTicks;
+    /** Ticks until the next close-range predatory breathing cue while cloaked. */
+    private int stalkBreathCooldown;
+    /** Damage accumulated within a short window while exposed (drives evasive breakaway). */
+    private float recentDamageSum;
+    private int recentDamageTicks;
     /** Ticks until the canine pack may howl again. */
     private int howlCooldown;
     private int packAlertCooldown;
@@ -73,6 +98,15 @@ public final class MutantEntity extends Monster {
     /** Prey only: the danger the herd is currently running from (never a combat target). */
     private LivingEntity fleeThreat;
     private int fleeTicks;
+    /** Unseen gunshot/scream investigation point owned by MutantInvestigateGoal. */
+    private Vec3 investigatePos;
+    private int investigateTicks;
+    private long lastNoiseTick = Long.MIN_VALUE;
+    /** Cached underground territory bounds/home to avoid per-tick NBT parsing. */
+    private boolean ugResolved;
+    private UndergroundMutantRules.Bounds ugBoundsCache;
+    private BlockPos ugHomeCache;
+    private boolean ugReturningHome;
     private int threatMemoryTicks;
     private Vec3 lastThreatPosition;
     private boolean threatVisible;
@@ -93,6 +127,10 @@ public final class MutantEntity extends Monster {
     private long clientAttackStartKey;
     private int clientAttackTicks, prevClientAttackTicks;
     private boolean clientAttackActive, clientAttackJustStarted;
+    private float cloakAmount, prevCloakAmount;
+    private float cloakGlitch, prevCloakGlitch;
+    private byte lastCloakPulse;
+    private boolean cloakPulseReady, pendingWakeCapture;
 
     public MutantEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -106,40 +144,51 @@ public final class MutantEntity extends Monster {
         // Prey never fights first, so flight owns the same slot: the two goals are
         // mutually exclusive (a target means the combat goal already decided).
         goalSelector.addGoal(2, new MutantFleeGoal(this));
-        goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, .50) {
+        goalSelector.addGoal(3, new MutantInvestigateGoal(this));
+        goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, .50) {
             { setInterval(10); }
             @Override public boolean canUse() {
-                if (getTarget() != null || isEscapingAnomaly() || getTags().contains(
+                if (getTarget() != null || isEscapingAnomaly() || isFleeing()
+                        || isInvestigatingNoise() || ugReturningHome || getTags().contains(
                         com.raidpack.ai.compat.tacznpcs.TaczSimulationAdapter.TAG)) return false;
                 if (getTags().contains(RaidMutantDirector.QUEST_ENTITY_TAG)) {
                     var data = getPersistentData();
                     if (!data.contains(RaidMutantDirector.HOME_KEY))
                         data.putLong(RaidMutantDirector.HOME_KEY, blockPosition().asLong());
                     restrictTo(BlockPos.of(data.getLong(RaidMutantDirector.HOME_KEY)), 16);
+                } else if (UndergroundMutantDirector.isUnderground(MutantEntity.this)) {
+                    BlockPos ugHome = undergroundHome();
+                    if (ugHome != null) restrictTo(ugHome, 14);
                 }
                 return super.canUse();
             }
             @Override public boolean canContinueToUse() {
-                return getTarget() == null && !isEscapingAnomaly() && super.canContinueToUse();
+                return getTarget() == null && !isEscapingAnomaly() && !isFleeing()
+                        && !isInvestigatingNoise() && !ugReturningHome && super.canContinueToUse();
             }
             @Override protected Vec3 getPosition() {
+                UndergroundMutantRules.Bounds ugBounds = undergroundBounds();
                 for (int attempt = 0; attempt < 6; attempt++) {
                     Vec3 candidate = super.getPosition();
                     if (candidate == null) return null;
-                    if (!inAnomalyZone(candidate.x, candidate.z, 1)) return candidate;
+                    if (!UndergroundMutantRules.allowsStrollTarget(ugBounds, candidate.x, candidate.y, candidate.z)) continue;
+                    if (!inAnomalyZone(candidate.x, candidate.y, candidate.z, 1)) return candidate;
                 }
                 return null;
             }
         });
-        goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8));
-        goalSelector.addGoal(5, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8));
+        goalSelector.addGoal(6, new RandomLookAroundGoal(this));
         // Perception and threat memory have one owner (tickThreat). Vanilla target
         // goals used to clear communicated targets when their own range/LOS expired.
     }
     @Override public void aiStep() {
         if (!level().isClientSide && isAlive() && !isNoAi()) {
-            tickThreat();
-            if (MutantCombatRules.prey(MutantContent.kind(getType()).id())) tickFear();
+            boolean returningHome = enforceUndergroundTerritory();
+            if (!returningHome) {
+                tickThreat();
+                if (MutantCombatRules.prey(MutantContent.kind(getType()).id())) tickFear();
+            }
         }
         super.aiStep();
         if (level().isClientSide || !isAlive() || isNoAi()) return;
@@ -153,11 +202,25 @@ public final class MutantEntity extends Monster {
             speedInitialized = true;
         }
         if (lungeCooldown > 0) lungeCooldown--;
+        if (lungeGraceTicks > 0) lungeGraceTicks--;
+        if (lungeActiveTicks > 0) {
+            lungeActiveTicks--;
+            if (onGround()) {
+                if (++lungeGroundedTicks >= 3) {
+                    lungeActiveTicks = 0;
+                }
+            } else {
+                lungeGroundedTicks = 0;
+            }
+        }
         if (vanishCooldown > 0) vanishCooldown--;
+        if (stalkBreathCooldown > 0) stalkBreathCooldown--;
+        if (recentDamageTicks > 0 && --recentDamageTicks == 0) recentDamageSum = 0.0F;
         if (howlCooldown > 0) howlCooldown--;
         if (packAlertCooldown > 0) packAlertCooldown--;
         if (pressureTicks > 0) pressureTicks--;
         if (anomalyRecoilTicks > 0) anomalyRecoilTicks--;
+        if (investigateTicks > 0 && --investigateTicks == 0) investigatePos = null;
         if (hazardDisengageTicks > 0 && --hazardDisengageTicks == 0) hazardDisengageTarget = null;
         if (Math.floorMod(tickCount + getId(), 4) == 0 && inAnomalyZone(getX(), getZ(), 0)) {
             anomalyRecoilTicks = Math.max(anomalyRecoilTicks, 40);
@@ -166,81 +229,279 @@ public final class MutantEntity extends Monster {
         if (target != null && target.isAlive()) {
             if ((packAlertCooldown == 0 || !target.getUUID().equals(alertedTarget))
                     && threatVisible) {
-                alertPack(target, false);
+                alertPack(target, false, 32);
                 alertedTarget = target.getUUID();
                 packAlertCooldown = 60;
             }
         } else {
             alertedTarget = null;
-            if (!isEscapingAnomaly() && !isFleeing()) setRunning(false);
+            if (!isEscapingAnomaly() && !isFleeing() && !isInvestigatingNoise()) setRunning(false);
         }
         switch (MutantContent.kind(getType()).id()) {
             case "snork", "chimera", "cat" -> { if (!isAttacking() && !isEscapingAnomaly()) tickLunge(); }
-            case "krovosos" -> { if (!isAttacking()) tickVanish(); }
+            case "krovosos" -> tickBloodsuckerCloak();
             case "dog", "pseudodog" -> tickHowl();
             default -> { }
         }
     }
-    /** Snork: a lunging leap that closes the last stretch onto its prey. */
+    @Override
+    public boolean causeFallDamage(float fallDistance, float multiplier,
+                                   net.minecraft.world.damagesource.DamageSource source) {
+        float effective = lungeGraceTicks > 0 ? Math.max(0.0F, fallDistance - 3.0F) : fallDistance;
+        return super.causeFallDamage(effective, multiplier, source);
+    }
+    /** Snork, chimera and cat: velocity-led, distance-scaled pounce with collider-LOS and ceiling checks. */
     private void tickLunge() {
         LivingEntity target = getTarget();
-        if (target == null || !onGround() || lungeCooldown > 0 || !getSensing().hasLineOfSight(target)) return;
+        if (target == null || !onGround() || lungeCooldown > 0 || !CombatPerception.visible(this, target)) return;
         String kind = MutantContent.kind(getType()).id();
-        double distance = distanceTo(target);
-        double maxDistance = "cat".equals(kind) ? 6 : "chimera".equals(kind) ? 12 : 10;
-        if (distance < 3 || distance > maxDistance || Math.abs(target.getY() - getY()) > 3) return;
-        Vec3 direction = target.position().subtract(position()).multiply(1, 0, 1);
+        Vec3 rawDir = target.position().subtract(position()).multiply(1, 0, 1);
+        if (rawDir.lengthSqr() < 1.0E-6) return;
+        double rawDist = Math.sqrt(rawDir.lengthSqr());
+        double heightDiff = target.getY() - getY();
+        boolean lowCeiling = hasLowCeiling(target);
+        MutantCombatRules.LungeImpulse baseImpulse = MutantCombatRules.lungeImpulse(kind, rawDist, heightDiff, lowCeiling);
+        if (baseImpulse == null) return;
+        double airTicks = MutantCombatRules.lungeAirTicks(baseImpulse.vertical(), heightDiff);
+        MutantCombatRules.Point2D predicted = MutantCombatRules.lungeAimPoint(
+                getX(), getZ(), target.getX(), target.getZ(), trackedTargetVx, trackedTargetVz, airTicks, 0.78D);
+        Vec3 aimPoint = new Vec3(predicted.x(), target.getY(), predicted.z());
+        // Verify the predicted leap lane is unobstructed by walls/pillars; fall back to direct target if blocked.
+        Vec3 eye = getEyePosition();
+        Vec3 chestAim = new Vec3(aimPoint.x, target.getY() + target.getBbHeight() * 0.55D, aimPoint.z);
+        if (level().clip(new ClipContext(eye, chestAim, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
+                .getType() != HitResult.Type.MISS) {
+            aimPoint = target.position();
+        }
+        Vec3 direction = aimPoint.subtract(position()).multiply(1, 0, 1);
         if (direction.lengthSqr() < 1.0E-6) return;
+        if (DetectionRules.horizontalAngleDegrees(getYRot(), direction.x, direction.z) > 42.0D) return;
+        double aimDist = Math.sqrt(direction.lengthSqr());
+        MutantCombatRules.LungeImpulse impulse = MutantCombatRules.lungeImpulse(kind, aimDist, heightDiff, lowCeiling);
+        if (impulse == null) impulse = baseImpulse;
         Vec3 norm = direction.normalize();
-        Vec3 landing = target.position().add(norm.scale(2.0));
+        Vec3 landing = aimPoint.add(norm.scale(0.8D));
+        UndergroundMutantRules.Bounds ugBounds = undergroundBounds();
+        if (!UndergroundMutantRules.allowsThreat(ugBounds, landing.x, landing.y, landing.z)) return;
         if (!MutantCombatRules.allowSpecialAdvance(inAnomalyZone(target),
                 laneCrossesAnomalyZone(getX(), getZ(), landing.x, landing.z, 0))) return;
-        Vec3 leap = norm.scale("chimera".equals(kind) ? 1.2 : "cat".equals(kind) ? .75 : .9);
-        setDeltaMovement(leap.x, "cat".equals(kind) ? .35 : .55, leap.z);
+        setYRot((float) Math.toDegrees(Math.atan2(norm.z, norm.x)) - 90.0F);
+        setDeltaMovement(norm.x * impulse.horizontal(), impulse.vertical(), norm.z * impulse.horizontal());
         hasImpulse = true;
-        lungeCooldown = "chimera".equals(kind) ? 100 : "cat".equals(kind) ? 60 : 80;
+        lungeGraceTicks = 24;
+        lungeActiveTicks = 18;
+        lungeGroundedTicks = 0;
+        lungeHitDone = false;
+        lungeCooldown = "chimera".equals(kind) ? 80 : "cat".equals(kind) ? 50 : 65;
         playSound(MutantContent.sound(getType(), "attack"), 1, 0.8F);
     }
-    /** Bloodsucker: stalks invisible, sheds the veil briefly on every strike or wound. */
-    private void tickVanish() {
+
+    void setTrackedTargetVelocity(double vx, double vz) {
+        trackedTargetVx = vx;
+        trackedTargetVz = vz;
+    }
+
+    boolean isPouncing() {
+        return lungeActiveTicks > 0 && !lungeHitDone;
+    }
+
+    void consumePounceHit() {
+        lungeHitDone = true;
+        lungeActiveTicks = 0;
+        Vec3 v = getDeltaMovement();
+        setDeltaMovement(v.x * 0.35D, Math.min(v.y, 0.05D), v.z * 0.35D);
+        inertiaX *= 0.35D;
+        inertiaZ *= 0.35D;
+    }
+
+    double planarSpeed() {
+        return Math.hypot(inertiaX, inertiaZ);
+    }
+    private boolean hasLowCeiling(LivingEntity target) {
+        double headClearY = Math.max(getY(), target.getY()) + getBbHeight() + 1.15D;
+        BlockPos aboveSelf = BlockPos.containing(getX(), headClearY, getZ());
+        if (!level().getBlockState(aboveSelf).getCollisionShape(level(), aboveSelf).isEmpty()) return true;
+        BlockPos aboveMid = BlockPos.containing((getX() + target.getX()) * 0.5D, headClearY, (getZ() + target.getZ()) * 0.5D);
+        return !level().getBlockState(aboveMid).getCollisionShape(level(), aboveMid).isEmpty();
+    }
+    /** Bloodsucker optical-camouflage maintenance: fatigue, shadow handoff and close-range stalking breath. */
+    private void tickBloodsuckerCloak() {
         LivingEntity target = getTarget();
-        if (target == null) {
-            if (isInvisible()) unVanish(0);
-            return;
-        }
-        if (isInvisible()) {
-            hiddenTicks++;
-            if (hiddenTicks > 200) unVanish(100);
-            return;
-        }
-        if (vanishCooldown == 0 && distanceTo(target) > 5) {
-            setInvisible(true);
-            hiddenTicks = 0;
-            if (level() instanceof ServerLevel server) {
-                server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + getBbHeight() * 0.5,
-                        getZ(), 10, 0.3, 0.4, 0.3, 0.02);
+        if (target == null || !target.isAlive()) {
+            if (cloakState() != BloodsuckerRules.CLOAK_VISIBLE) {
+                revealBloodsucker(BloodsuckerRules.CLOAK_VISIBLE, 0);
+            } else if (isInvisible()) {
+                setInvisible(false);
             }
+            return;
+        }
+        if (isCloaked()) {
+            hiddenTicks++;
+            if (hiddenTicks >= 5 && !isInvisible()) {
+                setInvisible(true);
+            }
+            if (hiddenTicks >= BloodsuckerRules.MAX_CLOAK_TICKS) {
+                revealBloodsucker(BloodsuckerRules.CLOAK_VISIBLE, BloodsuckerRules.FATIGUE_COOLDOWN_TICKS);
+                return;
+            }
+            if (stalkBreathCooldown == 0 && distanceToSqr(target)
+                    <= BloodsuckerRules.STALK_BREATH_RANGE * BloodsuckerRules.STALK_BREATH_RANGE) {
+                playSound(MutantContent.bloodsuckerSound("stalk_breath"), 0.72F,
+                        0.94F + random.nextFloat() * 0.12F);
+                stalkBreathCooldown = 44 + random.nextInt(28);
+            }
+        } else {
+            if (isInvisible()) setInvisible(false);
+            hiddenTicks = 0;
         }
     }
-    private void unVanish(int cooldown) {
+
+    public boolean isBloodsucker() {
+        return "krovosos".equals(MutantContent.kind(getType()).id());
+    }
+
+    public byte cloakState() {
+        return entityData.get(DATA_CLOAK_STATE);
+    }
+
+    public boolean isCloaked() {
+        return cloakState() == BloodsuckerRules.CLOAK_STALKING;
+    }
+
+    /** Server-side concealment estimate [0..1] consumed by human NPC visual perception. */
+    public float serverCloakStrength() {
+        if (!isBloodsucker() || !isCloaked()) return 0.0F;
+        return hiddenTicks >= 5 ? 1.0F : Math.min(1.0F, hiddenTicks / 5.0F);
+    }
+
+    int vanishCooldown() {
+        return vanishCooldown;
+    }
+
+    boolean canEnterBloodsuckerCloak(double distance, boolean targetVisible, boolean targetInHazard) {
+        return isBloodsucker() && !isCloaked()
+                && BloodsuckerRules.canEnterCloak(vanishCooldown, isAttacking(), distance, targetVisible, targetInHazard);
+    }
+
+    void enterBloodsuckerCloak() {
+        if (!isBloodsucker() || isCloaked()) return;
+        entityData.set(DATA_CLOAK_STATE, BloodsuckerRules.CLOAK_STALKING);
+        bumpCloakPulse();
+        hiddenTicks = 0;
+        stalkBreathCooldown = 34 + random.nextInt(24);
+        playSound(MutantContent.bloodsuckerSound("cloak_on"), 0.95F,
+                0.94F + random.nextFloat() * 0.12F);
+    }
+
+    void revealBloodsucker(byte reason, int cooldown) {
+        boolean wasCloaked = isCloaked() || isInvisible();
+        entityData.set(DATA_CLOAK_STATE, reason);
         setInvisible(false);
-        vanishCooldown = cooldown;
-        if (level() instanceof ServerLevel server) {
-            server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + getBbHeight() * 0.5,
-                    getZ(), 10, 0.3, 0.4, 0.3, 0.02);
+        vanishCooldown = Math.max(vanishCooldown, cooldown);
+        hiddenTicks = 0;
+        if (wasCloaked || reason == BloodsuckerRules.CLOAK_DISRUPTED) {
+            bumpCloakPulse();
+        }
+        if (reason == BloodsuckerRules.CLOAK_AMBUSH && wasCloaked) {
+            playSound(MutantContent.bloodsuckerSound("cloak_off"), 1.25F,
+                    0.96F + random.nextFloat() * 0.10F);
+        } else if (reason == BloodsuckerRules.CLOAK_DISRUPTED && wasCloaked) {
+            playSound(MutantContent.bloodsuckerSound("cloak_break"), 1.15F,
+                    0.95F + random.nextFloat() * 0.12F);
+        } else if (wasCloaked) {
+            playSound(MutantContent.bloodsuckerSound("cloak_on"), 0.55F,
+                    0.84F + random.nextFloat() * 0.08F);
         }
     }
-    /** Pseudogiant: a shockwave slam that hurls every creature around the epicentre. */
+
+    boolean consumeBurstDamage(float threshold) {
+        if (recentDamageTicks > 0 && recentDamageSum >= threshold) {
+            recentDamageSum = 0.0F;
+            recentDamageTicks = 0;
+            return true;
+        }
+        return false;
+    }
+
+    boolean withinTerritory(double x, double y, double z) {
+        return UndergroundMutantRules.allowsThreat(undergroundBounds(), x, y, z);
+    }
+
+    private UndergroundMutantRules.Bounds undergroundBounds() {
+        if (!UndergroundMutantDirector.isUnderground(this)) return null;
+        if (!ugResolved) resolveUndergroundCache();
+        return ugBoundsCache;
+    }
+
+    private BlockPos undergroundHome() {
+        if (!UndergroundMutantDirector.isUnderground(this)) return null;
+        if (!ugResolved) resolveUndergroundCache();
+        return ugHomeCache;
+    }
+
+    private void resolveUndergroundCache() {
+        UndergroundMutantRules.Bounds bounds = UndergroundMutantDirector.boundsOf(this);
+        if (bounds != null) {
+            ugBoundsCache = bounds;
+            ugHomeCache = UndergroundMutantDirector.homeOf(this);
+            ugResolved = true;
+        }
+    }
+
+    private void bumpCloakPulse() {
+        byte next = (byte) ((entityData.get(DATA_CLOAK_PULSE) + 1) & 0x7F);
+        entityData.set(DATA_CLOAK_PULSE, next);
+    }
+
+    /** Smoothly interpolated client optical-camouflage factor [0 = solid, 1 = full refraction]. */
+    public float cloakAmount(float partial) {
+        return Mth.lerp(partial, prevCloakAmount, cloakAmount);
+    }
+
+    /** Smoothly interpolated client optical disruption pulse [0..1]. */
+    public float cloakGlitch(float partial) {
+        return Mth.lerp(partial, prevCloakGlitch, cloakGlitch);
+    }
+
+    /** Consumes a one-shot flag requesting a refractive afterimage wake snapshot. */
+    public boolean consumeWakeCapture() {
+        boolean capture = pendingWakeCapture;
+        pendingWakeCapture = false;
+        return capture;
+    }
+    /** Pseudogiant: a ground shockwave slam that hurls unobstructed hostile creatures within 7m. */
     void performSlam() {
         double damage = getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.5;
-        for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class,
-                getBoundingBox().inflate(6), entity -> entity != this && entity.isAlive())) {
-            victim.hurt(damageSources().mobAttack(this), (float) damage);
-            Vec3 away = victim.position().subtract(position()).normalize();
-            victim.setDeltaMovement(victim.getDeltaMovement().add(away.x * 1.2, 0.5, away.z * 1.2));
-            victim.hurtMarked = true;
+        String kind = MutantContent.kind(getType()).id();
+        double r = MutantCombatRules.SLAM_RADIUS;
+        AABB area = new AABB(getX() - r, getY() - MutantCombatRules.SLAM_MAX_DY_DOWN, getZ() - r,
+                getX() + r, getY() + MutantCombatRules.SLAM_MAX_DY_UP, getZ() + r);
+        for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, area,
+                entity -> entity != this && entity.isAlive() && !entity.isSpectator()
+                        && !(entity instanceof CorpseEntity)
+                        && !(entity instanceof Player player && player.getAbilities().invulnerable)
+                        && !isAlliedTo(entity)
+                        && !(entity instanceof MutantEntity m && MutantCombatRules.related(
+                                kind, MutantContent.kind(m.getType()).id())))) {
+            double dx = victim.getX() - getX();
+            double dy = victim.getY() - getY();
+            double dz = victim.getZ() - getZ();
+            if (!MutantCombatRules.inSlamShockwave(dx, dy, dz)) continue;
+            if (!CombatPerception.visible(this, victim) && !clearShockwave(victim)) continue;
+            if (victim.hurt(damageSources().mobAttack(this), (float) damage)) {
+                Vec3 horiz = new Vec3(dx, 0.0D, dz);
+                Vec3 away = horiz.lengthSqr() > 1.0E-4D ? horiz.normalize() : new Vec3(1.0D, 0.0D, 0.0D);
+                victim.setDeltaMovement(victim.getDeltaMovement().add(away.x * 1.2D, 0.5D, away.z * 1.2D));
+                victim.hurtMarked = true;
+            }
         }
         playSound(MutantContent.sound(getType(), "attack"), 2, 0.7F);
+    }
+    private boolean clearShockwave(LivingEntity victim) {
+        Vec3 from = position().add(0.0D, 0.5D, 0.0D);
+        Vec3 to = victim.position().add(0.0D, 0.5D, 0.0D);
+        return level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
+                .getType() == HitResult.Type.MISS;
     }
     /** Canine packs: a howl in combat calls nearby packs of the same kind onto the prey. */
     private void tickHowl() {
@@ -248,12 +509,14 @@ public final class MutantEntity extends Monster {
         if (target == null || howlCooldown > 0) return;
         howlCooldown = 400;
         playSound(MutantContent.sound(getType(), "idle"), 3, 1);
-        alertPack(target, false);
+        if (packAlertCooldown < 55) {
+            alertPack(target, false, 48);
+        }
     }
     /** Shared hurt alarm includes fatal shots and works for summon/egg packs as well. */
-    private void alertPack(LivingEntity threat, boolean casualty) {
+    private void alertPack(LivingEntity threat, boolean casualty, double radius) {
         if (!validThreat(threat)) return;
-        for (MutantEntity kin : nearbyKin(casualty ? 64 : 48)) {
+        for (MutantEntity kin : nearbyKin(radius)) {
             if (kin == this) continue;
             kin.noticeThreat(threat, ThreatSelectionRules.Signal.ALLY_HIT);
             if (casualty) kin.pressureTicks = Math.max(kin.pressureTicks, 160);
@@ -284,17 +547,118 @@ public final class MutantEntity extends Monster {
         noticeThreat(threat, ThreatSelectionRules.Signal.DIRECT_HIT);
     }
     public void noticeThreat(LivingEntity threat, ThreatSelectionRules.Signal signal) {
+        UndergroundMutantRules.Bounds ugBounds = undergroundBounds();
+        if (ugBounds != null && (threat == null
+                || !UndergroundMutantRules.allowsThreat(ugBounds, threat.getX(), threat.getY(), threat.getZ()))) {
+            return;
+        }
         if (!ThreatSelectionRules.replace(CombatPerception.contact(this, rememberedThreat, validThreat(rememberedThreat)),
                 CombatPerception.contact(this, threat, validThreat(threat)), threat == rememberedThreat, signal)) return;
         rememberedThreat = threat;
         lastThreatPosition = threat.position();
         threatMemoryTicks = MutantCombatRules.THREAT_MEMORY_TICKS;
+        clearInvestigation();
         setTarget(threat);
+    }
+    /** Called by CombatAwareness when gunshots, impacts, wounds or deaths occur within hearing range. */
+    public void hearNoise(LivingEntity threat, Vec3 noise) {
+        if (level().isClientSide || !isAlive() || isNoAi() || threat == null || threat == this || noise == null) return;
+        long now = level().getGameTime();
+        if (now - lastNoiseTick < MutantCombatRules.NOISE_THROTTLE_TICKS) return;
+        if (!UndergroundMutantDirector.allowsNoise(this, noise)) return;
+        lastNoiseTick = now;
+        String kind = MutantContent.kind(getType()).id();
+        if (MutantCombatRules.prey(kind)) {
+            if (getTarget() == null && validFearSource(threat)
+                    && distanceToSqr(noise) <= MutantCombatRules.FEAR_RANGE * MutantCombatRules.FEAR_RANGE) {
+                panicFrom(threat);
+            }
+            return;
+        }
+        if (!com.raidpack.ai.compat.tacznpcs.NpcFactions.attacks(this, threat)) return;
+        if (validThreat(threat) && !inAnomalyZone(threat)
+                && distanceToSqr(threat) <= MutantCombatRules.NOISE_VISIBLE_AGGRO_RADIUS
+                        * MutantCombatRules.NOISE_VISIBLE_AGGRO_RADIUS
+                && CombatPerception.visible(this, threat)) {
+            noticeThreat(threat, ThreatSelectionRules.Signal.GUNSHOT);
+            return;
+        }
+        if (getTarget() != null || isEscapingAnomaly() || isFleeing() || ugReturningHome) return;
+        double[] spread = AwarenessTiming.personalTarget(noise.x, noise.z, getUUID().getLeastSignificantBits(), 4.5D);
+        Vec3 dest = new Vec3(spread[0], noise.y, spread[1]);
+        if (level() instanceof ServerLevel server) {
+            var ground = com.raidpack.ai.compat.tacznpcs.TaczSimulationAdapter.findWalkableGround(
+                    server, this, dest.x, dest.y, dest.z);
+            if (ground != null) dest = new Vec3(ground.x(), ground.y(), ground.z());
+        }
+        if (inAnomalyZone(dest.x, dest.y, dest.z, 0) || !withinTerritory(dest.x, dest.y, dest.z)) return;
+        investigatePos = dest;
+        investigateTicks = Math.max(investigateTicks,
+                MutantCombatRules.investigateTicks(Math.sqrt(distanceToSqr(noise))));
+    }
+    public boolean isInvestigatingNoise() {
+        return investigateTicks > 0 && investigatePos != null && getTarget() == null;
+    }
+    Vec3 investigatePosition() {
+        return isInvestigatingNoise() ? investigatePos : null;
+    }
+    void clearInvestigation() {
+        investigatePos = null;
+        investigateTicks = 0;
+    }
+    /** Drops a hidden remembered threat after arriving at its last known spot and finding nobody there. */
+    void expireLostThreat() {
+        if (threatVisible) return;
+        rememberedThreat = null;
+        threatMemoryTicks = 0;
+        setTarget(null);
+    }
+    private boolean enforceUndergroundTerritory() {
+        UndergroundMutantRules.Bounds ugBounds = undergroundBounds();
+        if (ugBounds == null) return false;
+        BlockPos home = undergroundHome();
+        if (home == null) return false;
+        if (ugBounds.isHardBreach(getX(), getY(), getZ())) {
+            ugReturningHome = false;
+            rememberedThreat = null;
+            threatMemoryTicks = 0;
+            threatVisible = false;
+            clearInvestigation();
+            setTarget(null);
+            getNavigation().stop();
+            setDeltaMovement(Vec3.ZERO);
+            teleportTo(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D);
+            return true;
+        }
+        if (UndergroundMutantRules.shouldReturnHome(ugBounds, getX(), getY(), getZ())) {
+            ugReturningHome = true;
+        } else if (ugReturningHome) {
+            boolean safeBack = UndergroundMutantRules.safeInsideInterior(ugBounds, getX(), getY(), getZ())
+                    || distanceToSqr(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D) <= 16.0D;
+            if (safeBack) {
+                ugReturningHome = false;
+            }
+        }
+        if (ugReturningHome) {
+            rememberedThreat = null;
+            threatMemoryTicks = 0;
+            threatVisible = false;
+            clearInvestigation();
+            setTarget(null);
+            if (Math.floorMod(tickCount + getId(), 5) == 0) {
+                getNavigation().moveTo(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D, 1.15D);
+            }
+            return true;
+        }
+        return false;
     }
     private boolean validThreat(LivingEntity threat) {
         if (threat == null || !threat.isAlive() || threat.level() != level() || !canAttack(threat)
                 || isAlliedTo(threat) || threat.isSpectator()
                 || threat instanceof Player player && player.getAbilities().invulnerable) return false;
+        UndergroundMutantRules.Bounds ugBounds = undergroundBounds();
+        if (ugBounds != null && !UndergroundMutantRules.allowsThreat(
+                ugBounds, threat.getX(), threat.getY(), threat.getZ())) return false;
         if (hazardDisengageTicks > 0 && threat.getUUID().equals(hazardDisengageTarget)
                 && inAnomalyZone(threat)) return false;
         if (threat instanceof MutantEntity mutant && MutantCombatRules.related(
@@ -318,10 +682,29 @@ public final class MutantEntity extends Monster {
         // Reassess even with a living remembered target: unreachable prey must not
         // suppress point-blank enemies or a pack's response to a new attacker.
         if (Math.floorMod(tickCount + getId(), 4) == 0) {
-            double range = rememberedThreat != null && threatVisible ? ThreatSelectionRules.CLOSE_RANGE : 40;
-            LivingEntity nearest = CombatPerception.nearby(this, range, other -> validThreat(other)
-                    && MutantCombatRules.allowSightTarget(inAnomalyZone(other))
-                    && com.raidpack.ai.compat.tacznpcs.NpcFactions.attacks(this, other));
+            boolean closeOnly = rememberedThreat != null && threatVisible;
+            double range = closeOnly ? ThreatSelectionRules.CLOSE_RANGE : 40.0D;
+            String kind = MutantContent.kind(getType()).id();
+            boolean alert = rememberedThreat != null || isInvestigatingNoise() || pressureTicks > 0;
+            ServerLevel serverLevel = level() instanceof ServerLevel sl ? sl : null;
+            LivingEntity nearest = CombatPerception.nearby(this, range, other -> {
+                if (!validThreat(other)
+                        || !MutantCombatRules.allowSightTarget(inAnomalyZone(other))
+                        || !com.raidpack.ai.compat.tacznpcs.NpcFactions.attacks(this, other)) {
+                    return false;
+                }
+                if (closeOnly) return true;
+                double angle = DetectionRules.horizontalAngleDegrees(getYRot(),
+                        other.getX() - getX(), other.getZ() - getZ());
+                DetectionRules.Posture posture = CombatPerception.postureOf(other);
+                double envVis = serverLevel != null
+                        ? CombatPerception.environmentAt(serverLevel, other).visibilityFactor() : 1.0D;
+                double effective = MutantCombatRules.sightRange(kind, angle,
+                        posture == DetectionRules.Posture.CROUCHING,
+                        posture == DetectionRules.Posture.PRONE,
+                        other.isSprinting(), envVis, alert);
+                return distanceToSqr(other) <= effective * effective;
+            });
             if (nearest != null) {
                 noticeThreat(nearest, ThreatSelectionRules.Signal.SIGHT);
                 threatVisible = rememberedThreat == nearest || threatVisible;
@@ -339,27 +722,51 @@ public final class MutantEntity extends Monster {
      * therefore starts a panic, and the herd breaks together.
      */
     private void tickFear() {
-        if (fleeTicks > 0) fleeTicks--;
         // A prey that already has a target is defending itself; combat owns that.
         if (getTarget() != null) {
             fleeThreat = null;
             fleeTicks = 0;
             return;
         }
-        if (fleeThreat != null && (!fleeThreat.isAlive() || fleeThreat.level() != level()
-                || MutantCombatRules.panicEnds(distanceToSqr(fleeThreat), CombatPerception.visible(this, fleeThreat)))) {
-            fleeThreat = null;
-            fleeTicks = 0;
+        if (fleeThreat != null) {
+            boolean dangerValid = validFearSource(fleeThreat);
+            int nextTicks = MutantCombatRules.stepFearTicks(
+                    fleeTicks, dangerValid,
+                    dangerValid ? distanceToSqr(fleeThreat) : Double.POSITIVE_INFINITY,
+                    dangerValid && CombatPerception.visible(this, fleeThreat));
+            if (nextTicks == 0) {
+                fleeThreat = null;
+                fleeTicks = 0;
+            } else {
+                fleeTicks = nextTicks;
+                return;
+            }
         }
-        if (fleeTicks > 0) return;
+        if (fleeTicks > 0) {
+            fleeTicks--;
+            return;
+        }
         if (Math.floorMod(tickCount + getId(), 4) != 0) return;
         LivingEntity danger = CombatPerception.nearby(this, MutantCombatRules.FEAR_RANGE,
-                other -> other != this && com.raidpack.ai.compat.tacznpcs.NpcFactions.attacks(other, this));
+                other -> validFearSource(other)
+                        && com.raidpack.ai.compat.tacznpcs.NpcFactions.attacks(other, this));
         if (danger != null) panicFrom(danger);
+    }
+    private boolean validFearSource(LivingEntity other) {
+        if (other == null || other == this || !other.isAlive() || other.level() != level()
+                || other.isSpectator()
+                || (other instanceof Player player && player.getAbilities().invulnerable)) {
+            return false;
+        }
+        if (other instanceof MutantEntity mutant && mutant.isBloodsucker()
+                && !BloodsuckerRules.npcCanTrackVisually(mutant.serverCloakStrength())) {
+            return false;
+        }
+        return true;
     }
     /** Starts a herd panic; nearby kin break with the stampede they can see. */
     void panicFrom(LivingEntity danger) {
-        if (danger == null || danger == this || !danger.isAlive()) return;
+        if (!validFearSource(danger)) return;
         boolean fresh = fleeTicks == 0 || fleeThreat != danger;
         startFlee(danger);
         if (!fresh) return;
@@ -385,6 +792,9 @@ public final class MutantEntity extends Monster {
     void triggerAnomalyEscape(int ticks) {
         anomalyRecoilTicks = Math.max(anomalyRecoilTicks, ticks);
     }
+    void clearAnomalyEscape() {
+        anomalyRecoilTicks = 0;
+    }
     void disengageHazardTarget() {
         if (rememberedThreat != null) {
             hazardDisengageTarget = rememberedThreat.getUUID();
@@ -396,27 +806,36 @@ public final class MutantEntity extends Monster {
         setTarget(null);
     }
     boolean inAnomalyZone(LivingEntity entity) {
-        return entity != null && inAnomalyZone(entity.getX(), entity.getZ(), 0);
+        return entity != null && inAnomalyZone(entity.getX(), entity.getY(), entity.getZ(), 0);
     }
     boolean inAnomalyZone(double x, double z, int margin) {
+        return inAnomalyZone(x, getY(), z, margin);
+    }
+    boolean inAnomalyZone(double x, double y, double z, int margin) {
+        // Underground facility mutants are adapted to the lab's ambient radiation zone
+        // so they patrol and hunt inside instead of fleeing onto the surface.
+        if (UndergroundMutantDirector.isUnderground(this)) return false;
         return level() instanceof ServerLevel server
-                && AnomalyManager.insideAnomalyZone(server, (int) Math.floor(x), (int) Math.floor(z), margin);
+                && AnomalyManager.insideAnomalyZone(server,
+                        (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), margin);
     }
     boolean nearAnomalyZone(int margin) {
-        return inAnomalyZone(getX(), getZ(), margin);
+        return inAnomalyZone(getX(), getY(), getZ(), margin);
     }
     boolean laneCrossesAnomalyZone(double x0, double z0, double x1, double z1, int margin) {
+        if (UndergroundMutantDirector.isUnderground(this)) return false;
         return level() instanceof ServerLevel server
-                && AnomalyManager.hazardIndex(server).segmentCrossesZone(x0, z0, x1, z1, margin, 1.5D);
+                && AnomalyManager.hazardIndex(server).segmentCrossesZone(
+                        x0, getY(), z0, x1, getY(), z1, margin, 1.5D);
     }
     Vec3 findSafeEscapePoint() {
         if (!(level() instanceof ServerLevel server)) return null;
         int[] safe = AnomalyManager.hazardIndex(server).nearestSafePoint(
-                getBlockX(), getBlockZ(), 3, 48, 3, true,
+                getBlockX(), getBlockY(), getBlockZ(), 3, 48, 3, true,
                 (x, z) -> server.hasChunk(x >> 4, z >> 4) && server.getWorldBorder().isWithinBounds(x, z));
         if (safe == null) {
             safe = AnomalyManager.hazardIndex(server).nearestSafePoint(
-                    getBlockX(), getBlockZ(), 1, 64, 4, true,
+                    getBlockX(), getBlockY(), getBlockZ(), 1, 64, 4, true,
                     (x, z) -> server.hasChunk(x >> 4, z >> 4) && server.getWorldBorder().isWithinBounds(x, z));
         }
         if (safe == null) return null;
@@ -424,6 +843,7 @@ public final class MutantEntity extends Monster {
                 getBbWidth(), getBbHeight()).position();
         if (ground != null) return new Vec3(ground.x(), ground.y(), ground.z());
         int y = server.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, safe[0], safe[1]);
+        if (Math.abs(y - getY()) > 6.0D) return null;
         return new Vec3(safe[0] + 0.5, y, safe[1] + 0.5);
     }
     LivingEntity fleeThreat() {
@@ -432,11 +852,17 @@ public final class MutantEntity extends Monster {
     public boolean isRunning() { return entityData.get(DATA_RUNNING); }
     void setRunning(boolean running) { entityData.set(DATA_RUNNING, running); }
 
-    boolean isAttacking() { return entityData.get(DATA_ATTACK) != 0; }
+    public boolean isAttacking() { return entityData.get(DATA_ATTACK) != 0; }
+    boolean isAttackMovementLocked() { return isAttacking() && attackMovementLocked; }
+    void setAttackMovementLocked(boolean locked) {
+        attackMovementLocked = locked;
+        if (!locked) attackAdvance = Vec3.ZERO;
+    }
     public MutantAttack activeAttack() {
         return switch (entityData.get(DATA_ATTACK)) {
             case 1 -> MutantAttack.MELEE;
             case 2 -> MutantAttack.SLAM;
+            case 3 -> MutantAttack.MELEE_MOVE;
             default -> null;
         };
     }
@@ -484,13 +910,22 @@ public final class MutantEntity extends Monster {
         }
     }
     void startAttack(MutantAttack attack, long now) {
-        if (isInvisible()) unVanish(100);
+        if (isBloodsucker() && (isCloaked() || isInvisible())) {
+            revealBloodsucker(BloodsuckerRules.CLOAK_AMBUSH, BloodsuckerRules.AMBUSH_COOLDOWN_TICKS);
+        }
+        attackMovementLocked = true;
         entityData.set(DATA_ATTACK_START, now);
-        entityData.set(DATA_ATTACK, (byte) (attack == MutantAttack.MELEE ? 1 : 2));
+        byte code = switch (attack) {
+            case MELEE -> 1;
+            case SLAM -> 2;
+            case MELEE_MOVE -> 3;
+        };
+        entityData.set(DATA_ATTACK, code);
     }
     void setAttackAdvance(Vec3 advance) { attackAdvance = advance; }
     void finishAttack() {
         attackAdvance = Vec3.ZERO;
+        attackMovementLocked = false;
         entityData.set(DATA_ATTACK, (byte) 0);
     }
 
@@ -499,6 +934,36 @@ public final class MutantEntity extends Monster {
         super.tick();
         if (level().isClientSide) {
             syncClientAttack(true);
+            prevCloakAmount = cloakAmount;
+            prevCloakGlitch = cloakGlitch;
+            if (isBloodsucker()) {
+                byte pulse = entityData.get(DATA_CLOAK_PULSE);
+                if (!cloakPulseReady) {
+                    lastCloakPulse = pulse;
+                    cloakAmount = isCloaked() ? 1.0F : 0.0F;
+                    prevCloakAmount = cloakAmount;
+                    cloakPulseReady = true;
+                } else {
+                    if (pulse != lastCloakPulse) {
+                        lastCloakPulse = pulse;
+                        byte state = cloakState();
+                        if (state == BloodsuckerRules.CLOAK_DISRUPTED) {
+                            cloakGlitch = 1.0F;
+                            pendingWakeCapture = true;
+                        } else if (state == BloodsuckerRules.CLOAK_AMBUSH) {
+                            cloakGlitch = Math.max(cloakGlitch, 0.40F);
+                            pendingWakeCapture = true;
+                        } else if (state == BloodsuckerRules.CLOAK_STALKING) {
+                            pendingWakeCapture = true;
+                        }
+                    }
+                    cloakAmount = BloodsuckerRules.stepCloak(cloakAmount, cloakState());
+                    cloakGlitch = BloodsuckerRules.stepGlitch(cloakGlitch);
+                    if (deathTime > 0) {
+                        cloakAmount = Math.max(0.0F, cloakAmount - 0.35F);
+                    }
+                }
+            }
             previousTravel = travel;
             previousMotionSpeed = motionSpeed;
             prevMotionYaw = motionYaw;
@@ -555,13 +1020,20 @@ public final class MutantEntity extends Monster {
             rememberVanilla();
             return;
         }
-        if (inertiaAir) inertiaAir = false;
-        boolean attacking = isAttacking();
-        Vec3 wish = attacking ? attackAdvance : wishPlanar(input, friction, slip);
+        if (inertiaAir) {
+            inertiaAir = false;
+            if (lungeGraceTicks > 8) {
+                // Bleed off landing slide so leaping predators stick the landing instead of skating past.
+                inertiaX *= 0.45D;
+                inertiaZ *= 0.45D;
+            }
+        }
+        boolean attackDrive = isAttackMovementLocked();
+        Vec3 wish = attackDrive ? attackAdvance : wishPlanar(input, friction, slip);
         MutantLocomotion.Gait gait = MutantLocomotion.gait(MutantContent.kind(getType()).id());
         double[] steered = new double[2];
-        float accelerate = attacking ? MutantCombatRules.ATTACK_ACCELERATION : gait.accelerate();
-        float brake = attacking ? MutantCombatRules.ATTACK_BRAKING : gait.brake();
+        float accelerate = attackDrive ? MutantCombatRules.ATTACK_ACCELERATION : gait.accelerate();
+        float brake = attackDrive ? MutantCombatRules.ATTACK_BRAKING : gait.brake();
         MutantLocomotion.steerPlanar(inertiaX, inertiaZ, wish.x, wish.z, accelerate, brake, steered);
         inertiaX = steered[0];
         inertiaZ = steered[1];
@@ -671,7 +1143,7 @@ public final class MutantEntity extends Monster {
         float blocksPerSec = motionSpeed * 20F;
         if (blocksPerSec < .05F) return;
         float walkRate = Math.min(1.85F, blocksPerSec / Math.max(.4F, walkClipSpeed));
-        float runRate = Math.min(2.10F, blocksPerSec / Math.max(.4F, runClipSpeed));
+        float runRate = Math.min(2.45F, blocksPerSec / Math.max(.4F, runClipSpeed));
         walkTime += walkRate * .05F;
         runTime += runRate * .05F;
     }
@@ -707,7 +1179,17 @@ public final class MutantEntity extends Monster {
     }
     @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
         boolean hurt = super.hurt(source, amount);
-        if (hurt && isInvisible()) unVanish(100); // Pain breaks the veil.
+        if (hurt && !level().isClientSide && isBloodsucker()) {
+            if (isCloaked() || isInvisible()) {
+                // Shattering cloak shifts into EXPOSED without counting the break hit as exposed burst fire.
+                recentDamageSum = 0.0F;
+                recentDamageTicks = 0;
+                revealBloodsucker(BloodsuckerRules.CLOAK_DISRUPTED, BloodsuckerRules.DISRUPT_COOLDOWN_TICKS);
+            } else {
+                recentDamageSum += amount;
+                recentDamageTicks = BloodsuckerRules.BURST_WINDOW_TICKS;
+            }
+        }
         if (hurt && !level().isClientSide && source instanceof AnomalyImpactDamage && isAlive()
                 && inAnomalyZone(getX(), getZ(), 0)) {
             finishAttack();
@@ -719,11 +1201,12 @@ public final class MutantEntity extends Monster {
             pressureTicks = 160;
             if (isAlive()) rememberThreat(attacker);
             // Do not throttle wounds with the howl: even the first lethal bullet alerts kin.
-            alertPack(attacker, !isAlive());
+            alertPack(attacker, !isAlive(), isAlive() ? 48 : 64);
         }
         return hurt;
     }
     @Override protected net.minecraft.sounds.SoundEvent getAmbientSound() {
+        if (isBloodsucker() && isCloaked()) return null;
         return MutantContent.sound(getType(), "idle");
     }
     @Override protected net.minecraft.sounds.SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource source) {
@@ -738,6 +1221,8 @@ public final class MutantEntity extends Monster {
         entityData.define(DATA_RUNNING, false);
         entityData.define(DATA_ATTACK, (byte) 0);
         entityData.define(DATA_ATTACK_START, 0L);
+        entityData.define(DATA_CLOAK_STATE, BloodsuckerRules.CLOAK_VISIBLE);
+        entityData.define(DATA_CLOAK_PULSE, (byte) 0);
     }
     /** True once {@code CorpseSpawnEvents} replaced this body with a ragdoll. */
     public boolean hasCorpse() { return entityData.get(DATA_CORPSE); }

@@ -10,6 +10,22 @@ uniform sampler2D texture;
 #endif
 #ifdef LIT
 uniform sampler2D lightmap;
+uniform mat4 gbufferModelViewInverse;
+uniform float projectyHeadlampPower;
+uniform vec3 projectyHeadlampPos;
+uniform vec3 projectyHeadlampDir;
+uniform vec4 projectyHeadlampBeam;
+uniform vec4 projectyHeadlampSpill;
+uniform vec3 projectyHeadlampColor;
+uniform float projectyAnomalyLightCount;
+uniform mat4 projectyAnomalyLightPack0;
+uniform mat4 projectyAnomalyLightPack1;
+uniform mat4 projectyAnomalyLightPack2;
+uniform mat4 projectyAnomalyLightPack3;
+uniform mat4 projectyAnomalyLightPack4;
+uniform mat4 projectyAnomalyLightPack5;
+uniform mat4 projectyAnomalyLightPack6;
+uniform mat4 projectyAnomalyLightPack7;
 #endif
 #ifdef ENTITY
 uniform vec4 entityColor;
@@ -67,7 +83,78 @@ void main() {
 #endif
 #ifdef LIT
     // Engine lightmap preserves local lights, night vision and modded illumination.
-    color.rgb *= texture2D(lightmap, clamp(lmcoord, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;
+    vec3 lit = texture2D(lightmap, clamp(lmcoord, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;
+    float hlPower = clamp(projectyHeadlampPower, 0.0, 1.0);
+    if (hlPower > 0.001) {
+        vec3 fromLight = playerPosition - projectyHeadlampPos;
+        float distSqr = dot(fromLight, fromLight);
+        float maxRange = max(projectyHeadlampBeam.x, 1.0);
+        if (distSqr < maxRange * maxRange) {
+            float dist = sqrt(max(distSqr, 1.0e-5));
+            float nearMask = smoothstep(0.28, 0.56, dist);
+            vec3 dirFromLight = fromLight / dist;
+            float cosAngle = dot(dirFromLight, projectyHeadlampDir);
+            float coreRaw = smoothstep(projectyHeadlampBeam.z, projectyHeadlampBeam.y, cosAngle);
+            float coreCone = mix(coreRaw * coreRaw, coreRaw, 0.52);
+            float ratio = dist / maxRange;
+            float win = clamp(1.0 - ratio * ratio, 0.0, 1.0);
+            float coreLight = coreCone * (win * win) / (1.0 + 0.032 * dist + 0.0085 * distSqr) * projectyHeadlampBeam.w * 0.62;
+            float spillCone = smoothstep(projectyHeadlampSpill.y, 0.94, cosAngle);
+            float sRatio = dist / max(projectyHeadlampSpill.x, 1.0);
+            float sWin = clamp(1.0 - sRatio * sRatio, 0.0, 1.0);
+            float spillLight = spillCone * (sWin * sWin) / (1.0 + 0.070 * dist + 0.020 * distSqr) * projectyHeadlampSpill.z * 0.45;
+            float nearCone = smoothstep(0.18, 0.72, cosAngle);
+            float nRatio = dist / 3.8;
+            float nWin = clamp(1.0 - nRatio * nRatio, 0.0, 1.0);
+            float nearLight = nearCone * (nWin * nWin) * 0.08 / (1.0 + 0.25 * distSqr);
+            float beam = (coreLight + spillLight + nearLight) * nearMask;
+            if (beam > 0.0005) {
+                vec3 nScene = normalize((gbufferModelViewInverse * vec4(worldNormal, 0.0)).xyz);
+                float wrap = clamp((dot(nScene, -dirFromLight) + 0.24) / 1.24, 0.0, 1.0);
+                float shade = 0.14 + 0.86 * pow(wrap, 1.05);
+                vec3 hlAdd = projectyHeadlampColor * (beam * shade * hlPower);
+                lit = min(vec3(1.18), lit + hlAdd / (1.0 + lit * 1.4));
+            }
+        }
+    }
+    int anCount = int(clamp(projectyAnomalyLightCount + 0.5, 0.0, 16.0));
+    if (anCount > 0) {
+        vec3 nSceneAn = normalize((gbufferModelViewInverse * vec4(worldNormal, 0.0)).xyz);
+        vec3 anAdd = vec3(0.0);
+        for (int ai = 0; ai < 16; ai++) {
+            if (ai >= anCount) break;
+            vec4 posRad;
+            vec4 colScat;
+            if (ai == 0)       { posRad = projectyAnomalyLightPack0[0]; colScat = projectyAnomalyLightPack0[1]; }
+            else if (ai == 1)  { posRad = projectyAnomalyLightPack0[2]; colScat = projectyAnomalyLightPack0[3]; }
+            else if (ai == 2)  { posRad = projectyAnomalyLightPack1[0]; colScat = projectyAnomalyLightPack1[1]; }
+            else if (ai == 3)  { posRad = projectyAnomalyLightPack1[2]; colScat = projectyAnomalyLightPack1[3]; }
+            else if (ai == 4)  { posRad = projectyAnomalyLightPack2[0]; colScat = projectyAnomalyLightPack2[1]; }
+            else if (ai == 5)  { posRad = projectyAnomalyLightPack2[2]; colScat = projectyAnomalyLightPack2[3]; }
+            else if (ai == 6)  { posRad = projectyAnomalyLightPack3[0]; colScat = projectyAnomalyLightPack3[1]; }
+            else if (ai == 7)  { posRad = projectyAnomalyLightPack3[2]; colScat = projectyAnomalyLightPack3[3]; }
+            else if (ai == 8)  { posRad = projectyAnomalyLightPack4[0]; colScat = projectyAnomalyLightPack4[1]; }
+            else if (ai == 9)  { posRad = projectyAnomalyLightPack4[2]; colScat = projectyAnomalyLightPack4[3]; }
+            else if (ai == 10) { posRad = projectyAnomalyLightPack5[0]; colScat = projectyAnomalyLightPack5[1]; }
+            else if (ai == 11) { posRad = projectyAnomalyLightPack5[2]; colScat = projectyAnomalyLightPack5[3]; }
+            else if (ai == 12) { posRad = projectyAnomalyLightPack6[0]; colScat = projectyAnomalyLightPack6[1]; }
+            else if (ai == 13) { posRad = projectyAnomalyLightPack6[2]; colScat = projectyAnomalyLightPack6[3]; }
+            else if (ai == 14) { posRad = projectyAnomalyLightPack7[0]; colScat = projectyAnomalyLightPack7[1]; }
+            else               { posRad = projectyAnomalyLightPack7[2]; colScat = projectyAnomalyLightPack7[3]; }
+            vec3 toL = posRad.xyz - playerPosition;
+            float d2 = dot(toL, toL);
+            float rad = max(posRad.w, 0.5);
+            if (d2 >= rad * rad) continue;
+            float d = sqrt(max(d2, 0.0001));
+            float r = d / rad;
+            float w = clamp(1.0 - r * r, 0.0, 1.0);
+            float att = (w * w * w) / (1.35 + 0.52 * d2) * 0.72;
+            float wrap = clamp((dot(nSceneAn, toL / d) + 0.52) / 1.52, 0.0, 1.0);
+            anAdd += colScat.rgb * (att * (0.14 + 0.86 * pow(wrap, 1.2)));
+        }
+        lit = min(vec3(1.25), lit + anAdd / (1.0 + lit * 1.2));
+    }
+    color.rgb *= lit;
 #endif
 #ifdef ENTITY
     color.rgb = mix(color.rgb, entityColor.rgb, entityColor.a);

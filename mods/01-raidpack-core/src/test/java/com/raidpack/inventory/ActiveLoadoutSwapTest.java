@@ -24,6 +24,7 @@ public final class ActiveLoadoutSwapTest {
     private static final String MARKER = "project_y_active_weapon";
     private static Item gunItem;
     private static Item nvgItem;
+    private static Item headlampItem;
 
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
@@ -38,6 +39,8 @@ public final class ActiveLoadoutSwapTest {
         ForgeRegistries.ITEMS.register(new ResourceLocation("projecty_test", "gun"), gunItem);
         nvgItem = new com.raidpack.content.NvgContent.GogglesItem(NvgProfile.MAKESHIFT);
         ForgeRegistries.ITEMS.register(new ResourceLocation("projecty_test", "nvg"), nvgItem);
+        headlampItem = new com.raidpack.content.NvgContent.HeadlampDeviceItem(HeadlampProfile.STALKER_LED);
+        ForgeRegistries.ITEMS.register(new ResourceLocation("projecty_test", "headlamp"), headlampItem);
         itemRegistry.freeze();
         net.minecraft.core.registries.BuiltInRegistries.ITEM.freeze();
         net.minecraftforge.registries.GameData.vanillaSnapshot();
@@ -206,6 +209,19 @@ public final class ActiveLoadoutSwapTest {
         require(menu.equipFromInventory(player, ProjectYInventoryMenu.NVG_SLOT, 11), "NVG returns to backpack");
         require(!nvg.isEnabled() && nvg.isEmpty() && !ProjectYNvgStorage.loadFor(player).isEnabled(),
                 "removing NVG clears enabled state");
+        backpack.setItem(12, new ItemStack(headlampItem));
+        require(menu.equipFromInventory(player, 12, ProjectYInventoryMenu.NVG_SLOT), "headlamp equips into head slot");
+        require(ProjectYNvgStorage.isHeadlamp(nvg.getNvg())
+                && !ProjectYNvgStorage.isNvg(nvg.getNvg())
+                && ProjectYNvgStorage.headlampProfileOf(nvg.getNvg()) == HeadlampProfile.STALKER_LED
+                && ProjectYNvgStorage.profileOf(nvg.getNvg()) == null,
+                "headlamp preserves distinct profile without triggering NVG profile");
+        nvg.setEnabled(true);
+        require(nvg.isActive() && ProjectYNvgStorage.loadFor(player).isActive(), "equipped headlamp can be enabled");
+        require(!ProjectYWeaponLoadout.accepts(2, new ItemStack(headlampItem)),
+                "headlamp does not belong in quick slots");
+        require(menu.equipFromInventory(player, ProjectYInventoryMenu.NVG_SLOT, 12), "headlamp returns to backpack");
+        require(!nvg.isEnabled() && nvg.isEmpty(), "removing headlamp clears enabled state");
         System.out.println("Menu exchanges: armor, NVG, weapons, quick stacks, active source/target and rejection passed.");
     }
 
@@ -219,6 +235,8 @@ public final class ActiveLoadoutSwapTest {
                         == ProjectYInventoryMenu.ARMOR_SLOT, "chestplate routes to armor card");
         require(ProjectYInventoryMenu.quickEquipTarget(new ItemStack(nvgItem))
                         == ProjectYInventoryMenu.NVG_SLOT, "NVG routes to NVG card");
+        require(ProjectYInventoryMenu.quickEquipTarget(new ItemStack(headlampItem))
+                        == ProjectYInventoryMenu.NVG_SLOT, "headlamp routes to head device card");
         require(ProjectYInventoryMenu.quickEquipTarget(new ItemStack(Items.APPLE)) < 0,
                 "food has no quick-equip target");
         require(ProjectYInventoryMenu.quickEquipTarget(ItemStack.EMPTY) < 0,

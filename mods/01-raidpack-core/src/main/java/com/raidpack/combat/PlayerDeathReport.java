@@ -50,6 +50,9 @@ public final class PlayerDeathReport {
 
         // 2. Direct anomaly impacts
         if (source instanceof AnomalyImpactDamage anomalyDamage) {
+            if (anomalyDamage.roamingType() != null) {
+                return forRoamingAnomaly(anomalyDamage.roamingType());
+            }
             return forAnomaly(anomalyDamage.anomalyType());
         }
 
@@ -171,6 +174,18 @@ public final class PlayerDeathReport {
             return Component.translatable("death.raidpack.summary.gun.weapon", weapon);
         }
         return Component.translatable("death.raidpack.summary.gun.generic");
+    }
+
+    public static Component forRoamingAnomaly(com.raidpack.anomalies.roaming.RoamingAnomalyType type) {
+        if (type == null) {
+            return Component.translatable("death.raidpack.summary.anomaly.generic");
+        }
+        return switch (type) {
+            case KATUN -> Component.translatable("death.raidpack.summary.anomaly.katun");
+            case BALL_LIGHTNING -> Component.translatable("death.raidpack.summary.anomaly.ball_lightning");
+            case MOLE -> Component.translatable("death.raidpack.summary.anomaly.mole");
+            case VORTEX -> Component.translatable("death.raidpack.summary.anomaly.vortex");
+        };
     }
 
     public static Component forAnomaly(AnomalyType type) {

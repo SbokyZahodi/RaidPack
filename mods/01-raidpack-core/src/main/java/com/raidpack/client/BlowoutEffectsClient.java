@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -20,8 +21,12 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -78,14 +83,23 @@ public final class BlowoutEffectsClient {
     private static int nextAmbientFlash;
     private static int nextCeilingTrickle;
     private static int boltSoundCooldown;
+    private static boolean playerSubterranean;
 
     private BlowoutEffectsClient() {
+    }
+
+    /** True when the player is sealed underground (lab, bunker, tunnel) with no sky exposure. */
+    static boolean isSubterranean() {
+        return playerSubterranean;
     }
 
     /** Triggered in sync with sharp sky thunder cracks in late WARNING and STRIKE. */
     public static void onCrack(boolean sheltered) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || !mc.level.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+        if (computeSubterranean(mc.level, mc.player)) {
             return;
         }
         // Spawn a visible 3D bolt paired with its own directional 3D thunderclap.
@@ -102,12 +116,15 @@ public final class BlowoutEffectsClient {
             return;
         }
         float clamped = Mth.clamp(strength, 0.2F, 1.0F);
-        spawnBolt(mc, clamped, clamped >= 0.85F, playBoltCrack);
-        if (clamped >= 0.90F) {
-            // Opening impact / massive strike: fire a second fork off to the side.
-            spawnBolt(mc, 0.85F, false, false);
+        boolean subterranean = computeSubterranean(mc.level, mc.player);
+        if (!subterranean) {
+            spawnBolt(mc, clamped, clamped >= 0.85F, playBoltCrack);
+            if (clamped >= 0.90F) {
+                // Opening impact / massive strike: fire a second fork off to the side.
+                spawnBolt(mc, 0.85F, false, false);
+            }
         }
-        if (sheltered) {
+        if (sheltered || subterranean) {
             int count = Math.round(12.0F + 18.0F * clamped);
             spawnCeilingDust(mc, count, clamped);
         }
@@ -151,6 +168,7 @@ public final class BlowoutEffectsClient {
         nextAmbientFlash = 0;
         nextCeilingTrickle = 0;
         boltSoundCooldown = 0;
+        playerSubterranean = false;
     }
 
     @SubscribeEvent
@@ -202,6 +220,13 @@ public final class BlowoutEffectsClient {
         }
         boltFlash = Mth.clamp(peakBolt, 0.0F, 1.0F);
 
+        playerSubterranean = computeSubterranean(level, mc.player);
+        if (playerSubterranean) {
+            BOLTS.clear();
+            sheetFlash = 0.0F;
+            boltFlash = 0.0F;
+        }
+
         boolean active = snapshot.active();
         float wind = active ? OculusWindUniforms.blowoutWind(snapshot.phase(), snapshot.progress()) : 0.0F;
         if (boltSoundCooldown > 0) {
@@ -210,9 +235,11 @@ public final class BlowoutEffectsClient {
 
         if (active) {
             tickPendingBoltSounds(mc, snapshot.sheltered());
-            tickAmbientLightning(mc, snapshot);
-            tickOutdoorWindParticles(mc, level, snapshot, wind);
-            if (snapshot.sheltered() && snapshot.phase() == BlowoutPhase.STRIKE) {
+            if (!playerSubterranean) {
+                tickAmbientLightning(mc, snapshot);
+                tickOutdoorWindParticles(mc, level, snapshot, wind);
+            }
+            if ((snapshot.sheltered() || playerSubterranean) && snapshot.phase() == BlowoutPhase.STRIKE) {
                 if (--nextCeilingTrickle <= 0) {
                     spawnCeilingDust(mc, 4 + RANDOM.nextInt(4), 0.35F);
                     nextCeilingTrickle = 18 + RANDOM.nextInt(26);
@@ -244,22 +271,27 @@ public final class BlowoutEffectsClient {
             SoundEvent event = sheltered
                     ? ExampleMod.BLOWOUT_BOLT_SHELTER.get()
                     : ExampleMod.BLOWOUT_BOLT.get();
-            float vol = BlowoutEffectsMath.boltSoundVolume(pending.distance, pending.strength, sheltered);
-            float pitch = BlowoutEffectsMath.boltSoundPitch(pending.distance, RANDOM.nextFloat());
-            // Place the directional mono source 0.25 blocks from the listener's head in the
-            // bolt's world direction with Attenuation.NONE: OpenAL gives true 3D L/R panning
-            // while Sound Physics Remastered cannot crush or wall-occlude it to silence.
-            Vec3 eye = mc.player.getEyePosition();
-            double sx = eye.x + pending.dirX * 0.25D;
-            double sy = eye.y + pending.dirY * 0.12D;
-            double sz = eye.z + pending.dirZ * 0.25D;
-            SoundInstance sound = new SimpleSoundInstance(
-                    event.getLocation(), SoundSource.WEATHER,
-                    vol, pitch, SoundInstance.createUnseededRandom(),
-                    false, 0, SoundInstance.Attenuation.NONE,
-                    sx, sy, sz, false);
-            ACTIVE_BOLT_SOUNDS.add(sound);
-            manager.play(sound);
+            float undergroundScale = com.raidpack.blowout.BlowoutAudioProfile.surfaceWeatherScale(
+                    UndergroundAmbienceClient.currentWeight());
+            float vol = BlowoutEffectsMath.boltSoundVolume(pending.distance, pending.strength, sheltered)
+                    * undergroundScale;
+            if (vol > 0.03F) {
+                float pitch = BlowoutEffectsMath.boltSoundPitch(pending.distance, RANDOM.nextFloat());
+                // Place the directional mono source 0.25 blocks from the listener's head in the
+                // bolt's world direction with Attenuation.NONE: OpenAL gives true 3D L/R panning
+                // while Sound Physics Remastered cannot crush or wall-occlude it to silence.
+                Vec3 eye = mc.player.getEyePosition();
+                double sx = eye.x + pending.dirX * 0.25D;
+                double sy = eye.y + pending.dirY * 0.12D;
+                double sz = eye.z + pending.dirZ * 0.25D;
+                SoundInstance sound = new SimpleSoundInstance(
+                        event.getLocation(), SoundSource.WEATHER,
+                        vol, pitch, SoundInstance.createUnseededRandom(),
+                        false, 0, SoundInstance.Attenuation.NONE,
+                        sx, sy, sz, false);
+                ACTIVE_BOLT_SOUNDS.add(sound);
+                manager.play(sound);
+            }
 
             // Close thunderclaps give a crisp arrival jolt and dislodge a little ceiling dust indoors.
             if (pending.distance <= 80.0D) {
@@ -310,6 +342,9 @@ public final class BlowoutEffectsClient {
     }
 
     private static void triggerSheetLightning(Minecraft mc, float strength, boolean sheltered) {
+        if (playerSubterranean) {
+            return;
+        }
         double yaw = pickStrikeYaw(mc, sheltered);
         double elev = sheltered
                 ? (0.09D + RANDOM.nextDouble() * 0.23D)
@@ -323,37 +358,118 @@ public final class BlowoutEffectsClient {
     }
 
     private static void spawnBolt(Minecraft mc, float strength, boolean massive, boolean playPositionalSound) {
+        ClientLevel level = mc.level;
+        LocalPlayer player = mc.player;
+        if (level == null || player == null || playerSubterranean) {
+            return;
+        }
+        boolean sheltered = BlowoutClient.snapshot().sheltered();
+        Vec3 eye = player.getEyePosition();
+        int renderBlocks = Math.max(32, mc.options.getEffectiveRenderDistance() * 16 - 8);
+        double minDist = sheltered ? (massive ? 30.0D : 24.0D) : (massive ? 40.0D : 32.0D);
+        double maxDist = Math.min(sheltered ? (massive ? 80.0D : 90.0D) : (massive ? 102.0D : 120.0D), renderBlocks);
+        if (maxDist <= minDist + 4.0D) {
+            minDist = Math.max(16.0D, maxDist - 12.0D);
+        }
+
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+        BlowoutEffectsMath.SurfaceHeightLookup surfaceLookup = (bx, bz) -> outdoorSurfaceY(level, bx, bz, probe);
+
+        List<BlowoutEffectsMath.Segment> chosenSegments = null;
+        float chosenTopX = 0.0F;
+        float chosenTopY = 0.0F;
+        float chosenTopZ = 0.0F;
+        float chosenBotY = 0.0F;
+        double chosenDist = 0.0D;
+
+        List<BlowoutEffectsMath.Segment> fallbackSegments = null;
+        float fallbackTopX = 0.0F;
+        float fallbackTopY = 0.0F;
+        float fallbackTopZ = 0.0F;
+        float fallbackBotY = 0.0F;
+        double fallbackDist = 0.0D;
+
+        final int maxAttempts = 10;
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            double yaw = pickStrikeYaw(mc, sheltered);
+            double dist = minDist + RANDOM.nextDouble() * Math.max(4.0D, maxDist - minDist);
+            float botX = (float) (eye.x + Math.cos(yaw) * dist);
+            float botZ = (float) (eye.z + Math.sin(yaw) * dist);
+            int surfaceY = surfaceLookup.surfaceY(Mth.floor(botX), Mth.floor(botZ));
+            if (surfaceY == Integer.MIN_VALUE) {
+                continue;
+            }
+            // When looking out from a surface building, prefer open ground outside windows
+            // over high roofs on the first few tries while still never striking below any roof.
+            if (sheltered && attempt < 6 && surfaceY > eye.y + 12.0D) {
+                continue;
+            }
+
+            float botY = (float) surfaceY;
+            float topY = botY + (sheltered
+                    ? (46.0F + RANDOM.nextFloat() * 34.0F)
+                    : (64.0F + RANDOM.nextFloat() * 48.0F));
+            float topX = botX + (RANDOM.nextFloat() * 2.0F - 1.0F) * 20.0F;
+            float topZ = botZ + (RANDOM.nextFloat() * 2.0F - 1.0F) * 20.0F;
+            int topSurfaceY = surfaceLookup.surfaceY(Mth.floor(topX), Mth.floor(topZ));
+            if (topSurfaceY == Integer.MIN_VALUE || topY < topSurfaceY + 12.0F) {
+                continue;
+            }
+
+            float width = (massive ? 2.4F : 1.6F) + RANDOM.nextFloat() * 0.75F;
+            List<BlowoutEffectsMath.Segment> rawSegments = BlowoutEffectsMath.buildBolt(
+                    topX, topY, topZ, botX, botY, botZ, width, RANDOM);
+
+            boolean trunkClear = rawSegments.size() >= BlowoutEffectsMath.MAIN_TRUNK_SEGMENTS;
+            for (int i = 0; trunkClear && i < BlowoutEffectsMath.MAIN_TRUNK_SEGMENTS; i++) {
+                if (!BlowoutEffectsMath.isSegmentOutdoor(rawSegments.get(i), surfaceLookup, 0.25F)) {
+                    trunkClear = false;
+                }
+            }
+            List<BlowoutEffectsMath.Segment> outdoorSegments = BlowoutEffectsMath.filterOutdoorSegments(
+                    rawSegments, surfaceLookup, 0.25F);
+            if (trunkClear && !outdoorSegments.isEmpty()) {
+                chosenSegments = outdoorSegments;
+                chosenTopX = topX;
+                chosenTopY = topY;
+                chosenTopZ = topZ;
+                chosenBotY = botY;
+                chosenDist = dist;
+                break;
+            }
+            if (outdoorSegments.size() >= 6
+                    && (fallbackSegments == null || outdoorSegments.size() > fallbackSegments.size())) {
+                fallbackSegments = outdoorSegments;
+                fallbackTopX = topX;
+                fallbackTopY = topY;
+                fallbackTopZ = topZ;
+                fallbackBotY = botY;
+                fallbackDist = dist;
+            }
+        }
+
+        if (chosenSegments == null) {
+            if (fallbackSegments == null) {
+                return;
+            }
+            chosenSegments = fallbackSegments;
+            chosenTopX = fallbackTopX;
+            chosenTopY = fallbackTopY;
+            chosenTopZ = fallbackTopZ;
+            chosenBotY = fallbackBotY;
+            chosenDist = fallbackDist;
+        }
+
         if (BOLTS.size() >= MAX_BOLTS) {
             BOLTS.remove(0);
         }
-        boolean sheltered = BlowoutClient.snapshot().sheltered();
-        Vec3 eye = mc.player.getEyePosition();
-        double yaw = pickStrikeYaw(mc, sheltered);
-        double dist;
-        if (sheltered) {
-            dist = massive ? (36.0D + RANDOM.nextDouble() * 44.0D) : (28.0D + RANDOM.nextDouble() * 62.0D);
-        } else {
-            dist = massive ? (48.0D + RANDOM.nextDouble() * 54.0D) : (38.0D + RANDOM.nextDouble() * 82.0D);
-        }
-        float botX = (float) (eye.x + Math.cos(yaw) * dist);
-        float botZ = (float) (eye.z + Math.sin(yaw) * dist);
-        float botY = (float) (eye.y - 10.0D + RANDOM.nextDouble() * 16.0D);
-        float topY = (float) (eye.y + (sheltered
-                ? (42.0D + RANDOM.nextDouble() * 36.0D)
-                : (64.0D + RANDOM.nextDouble() * 48.0D)));
-        float topX = botX + (RANDOM.nextFloat() * 2.0F - 1.0F) * 20.0F;
-        float topZ = botZ + (RANDOM.nextFloat() * 2.0F - 1.0F) * 20.0F;
-
-        float width = (massive ? 2.4F : 1.6F) + RANDOM.nextFloat() * 0.75F;
-        List<BlowoutEffectsMath.Segment> segments = BlowoutEffectsMath.buildBolt(
-                topX, topY, topZ, botX, botY, botZ, width, RANDOM);
 
         // Direction toward upper cloud origin for localized skybox sheet-lightning bloom.
         // Keep sheltered flash elevation lower so the sky bloom is visible through window apertures.
-        float dx = topX - (float) eye.x;
-        float bloomY = sheltered ? (topY * 0.42F + botY * 0.58F) : (topY * 0.65F + botY * 0.35F);
+        float dx = chosenTopX - (float) eye.x;
+        float bloomY = sheltered ? (chosenTopY * 0.42F + chosenBotY * 0.58F) : (chosenTopY * 0.65F + chosenBotY * 0.35F);
         float dy = bloomY - (float) eye.y;
-        float dz = topZ - (float) eye.z;
+        float dz = chosenTopZ - (float) eye.z;
         float len = Math.max(0.001F, Mth.sqrt(dx * dx + dy * dy + dz * dz));
         float dirX = dx / len;
         float dirY = dy / len;
@@ -367,12 +483,12 @@ public final class BlowoutEffectsClient {
 
         int maxAge = (massive ? 9 : 7) + RANDOM.nextInt(4);
         float clampedStrength = Mth.clamp(strength, 0.38F, 1.0F);
-        BOLTS.add(new Bolt(segments, topX, topY, topZ, dirX, dirY, dirZ,
+        BOLTS.add(new Bolt(chosenSegments, chosenTopX, chosenTopY, chosenTopZ, dirX, dirY, dirZ,
                 clampedStrength, r, g, b, maxAge));
 
         if (playPositionalSound) {
-            int delay = BlowoutEffectsMath.boltSoundDelayTicks(dist);
-            PENDING_SOUNDS.add(new PendingBoltSound(dirX, dirY, dirZ, dist, clampedStrength, delay));
+            int delay = BlowoutEffectsMath.boltSoundDelayTicks(chosenDist);
+            PENDING_SOUNDS.add(new PendingBoltSound(dirX, dirY, dirZ, chosenDist, clampedStrength, delay));
             boltSoundCooldown = 14;
         }
 
@@ -381,6 +497,58 @@ public final class BlowoutEffectsClient {
         flashDirZ = dirZ;
         sheetFlash = Math.max(sheetFlash, strength * 0.90F);
         boltFlash = Math.max(boltFlash, strength);
+    }
+
+    /**
+     * Returns the Y directly above the highest surface/roof block in the column, or
+     * {@link Integer#MIN_VALUE} when the column is unloaded.
+     */
+    private static int outdoorSurfaceY(ClientLevel level, int bx, int bz, BlockPos.MutableBlockPos probe) {
+        int minY = level.getMinBuildHeight();
+        probe.set(bx, minY, bz);
+        if (!level.hasChunkAt(probe)) {
+            return Integer.MIN_VALUE;
+        }
+        int motion = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+        int surface = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz);
+        int highest = Math.max(motion, surface);
+        return highest > minY ? highest : Integer.MIN_VALUE;
+    }
+
+    /**
+     * Detects subterranean labs, bunkers, and tunnels immediately (even on the first tick
+     * after login or inside subterranean safe zones where {@link UndergroundAmbienceClient}
+     * stays silent for safe-zone music).
+     */
+    private static boolean computeSubterranean(ClientLevel level, LocalPlayer player) {
+        if (UndergroundAmbienceClient.isSuppressingSurfaceAmbience()) {
+            return true;
+        }
+        BlockPos head = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+        if (!level.hasChunkAt(head)) {
+            return false;
+        }
+        if (level.getBrightness(LightLayer.SKY, head) > 0) {
+            return false;
+        }
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int surfaceY = outdoorSurfaceY(level, head.getX(), head.getZ(), cursor);
+        if (surfaceY == Integer.MIN_VALUE || surfaceY - head.getY() < 6) {
+            return false;
+        }
+        int solid = 0;
+        int maxScanY = Math.min(surfaceY, head.getY() + 24);
+        for (int y = head.getY() + 1; y < maxScanY; y++) {
+            cursor.set(head.getX(), y, head.getZ());
+            BlockState state = level.getBlockState(cursor);
+            if (!state.isAir() && !state.is(BlockTags.LEAVES)
+                    && (state.isSolidRender(level, cursor) || state.isCollisionShapeFullBlock(level, cursor))) {
+                if (++solid >= 3) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Biases strikes toward the player's viewing cone—more tightly when looking through a shelter window. */

@@ -1,0 +1,6 @@
+{
+  "name": "cave.lush",
+  "regions": ["cave"],
+  "features": ["lush"],
+  "sounds": []
+}

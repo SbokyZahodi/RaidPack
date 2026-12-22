@@ -57,6 +57,19 @@ public final class ActiveRaidState {
         queuedOverride = modifier;
     }
 
+    /** Pre-rolls and caches the next raid modifier without consuming it so the hideout radio can forecast it honestly. */
+    public static RaidModifier peekOrRollNext(java.util.function.IntUnaryOperator nextInt) {
+        if (queuedOverride == null) {
+            queuedOverride = RaidModifier.roll(nextInt);
+        }
+        return enabledOrNone(queuedOverride);
+    }
+
+    /** Returns the already queued/pre-rolled modifier for the next raid, or null if none is decided yet. */
+    public static RaidModifier peekNext() {
+        return queuedOverride == null ? null : enabledOrNone(queuedOverride);
+    }
+
     public static RaidModifier consumeOverrideOrRoll(java.util.function.IntUnaryOperator nextInt) {
         RaidModifier override = queuedOverride;
         queuedOverride = null;

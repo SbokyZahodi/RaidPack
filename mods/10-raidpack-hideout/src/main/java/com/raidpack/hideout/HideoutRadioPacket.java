@@ -10,16 +10,15 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * Authoritative snapshot of the shelter radio station.
- *
- * <p>The server never pushes vanilla sound packets or pauses playback on raid
- * start: it only replicates station ownership, power state, broadcast clock
- * parameters, receiver position, and any explicit user action so the client can
- * run an autonomous local receiver whenever the player is within earshot.
+ * Authoritative snapshot of the shelter radio station, including station level
+ * (for range/volume scaling) and unlocked track bitmask (starter tracks plus
+ * any cassettes found in the Zone and loaded into the receiver).
  */
 public record HideoutRadioPacket(
         boolean owned,
         boolean playing,
+        int radioLevel,
+        int unlockedMask,
         long seed,
         long clockOffset,
         long serverOverworldTime,
@@ -33,6 +32,8 @@ public record HideoutRadioPacket(
     public static void encode(HideoutRadioPacket p, FriendlyByteBuf b) {
         b.writeBoolean(p.owned);
         b.writeBoolean(p.playing);
+        b.writeVarInt(p.radioLevel);
+        b.writeVarInt(p.unlockedMask);
         b.writeLong(p.seed);
         b.writeLong(p.clockOffset);
         b.writeLong(p.serverOverworldTime);
@@ -44,6 +45,8 @@ public record HideoutRadioPacket(
         return new HideoutRadioPacket(
                 b.readBoolean(),
                 b.readBoolean(),
+                b.readVarInt(),
+                b.readVarInt(),
                 b.readLong(),
                 b.readLong(),
                 b.readLong(),

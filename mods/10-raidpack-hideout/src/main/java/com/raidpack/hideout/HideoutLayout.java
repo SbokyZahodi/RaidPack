@@ -29,6 +29,10 @@ public final class HideoutLayout {
             area("workshop", "g2.workshop.title_acc", -5346, 71, 2719, -5343, 73, 2720, WORKSHOP),
             area("radio", "g2.radio.title_acc", -5359, 71, 2730, -5357, 73, 2732,
                     new BlockPos(-5358, 71, 2732)),
+            area("laptop", "g2.laptop.title_acc", -5362, 71, 2730, -5360, 73, 2732,
+                    new BlockPos(-5361, 71, 2731)),
+            area("medbay", "g2.medbay.title_acc", -5363, 71, 2720, -5362, 73, 2723,
+                    new BlockPos(-5363, 71, 2721)),
             area("board", "g2.board.title", -5359, 71, 2719, -5357, 73, 2721, BOARD));
 
     private HideoutLayout() { }
@@ -49,6 +53,12 @@ public final class HideoutLayout {
             case "radio" -> List.of(
                     new Equipment("sfz_zhuozi_5", new BlockPos(-5358, 71, 2731), Direction.NORTH),
                     new Equipment("sfz_laoshishouyinji", new BlockPos(-5358, 72, 2731), Direction.NORTH, Mount.TABLE));
+            case "laptop" -> List.of(
+                    new Equipment("sfz_zhuozi_5", new BlockPos(-5361, 71, 2731), Direction.NORTH),
+                    new Equipment("sfz_diannao", new BlockPos(-5361, 72, 2731), Direction.NORTH, Mount.TABLE));
+            case "medbay" -> List.of(
+                    new Equipment("yao_xiang_2", new BlockPos(-5363, 71, 2721), Direction.EAST),
+                    new Equipment("sfz_dakaideyiliaoxiang", new BlockPos(-5363, 71, 2723), Direction.EAST));
             default -> List.of();
         };
     }

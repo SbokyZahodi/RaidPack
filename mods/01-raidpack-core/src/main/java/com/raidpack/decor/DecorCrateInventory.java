@@ -15,17 +15,31 @@ public class DecorCrateInventory implements Container
     private final ItemStackHandler handler;
     private final Runnable markDirty;
     private final java.util.function.BooleanSupplier valid;
+    private final CrateFilter filter;
 
     public DecorCrateInventory(ItemStackHandler handler, Runnable markDirty)
     {
-        this(handler, markDirty, () -> true);
+        this(handler, markDirty, () -> true, CrateFilter.NONE);
     }
 
     public DecorCrateInventory(ItemStackHandler handler, Runnable markDirty, java.util.function.BooleanSupplier valid)
     {
+        this(handler, markDirty, valid, CrateFilter.NONE);
+    }
+
+    public DecorCrateInventory(ItemStackHandler handler, Runnable markDirty,
+                               java.util.function.BooleanSupplier valid, CrateFilter filter)
+    {
         this.handler = handler;
         this.markDirty = markDirty;
         this.valid = valid;
+        this.filter = filter == null ? CrateFilter.NONE : filter;
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack)
+    {
+        return filter.allows(stack);
     }
 
     @Override

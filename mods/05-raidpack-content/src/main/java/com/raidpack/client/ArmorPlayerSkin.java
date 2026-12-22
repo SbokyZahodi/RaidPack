@@ -3,6 +3,7 @@ package com.raidpack.client;
 import com.raidpack.ExampleMod;
 import com.raidpack.armor.ArmorProfile;
 import com.raidpack.client.model.ArmorSkinHand;
+import com.raidpack.client.model.ArmorSkinHead;
 import com.raidpack.client.model.ArmorSleeveCuff;
 import com.raidpack.client.model.LegacyArmorModel;
 import com.raidpack.content.LegacyArmorDefinition;
@@ -37,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ArmorPlayerSkin {
     private static final Map<String, LegacyArmorModel> MODELS = new ConcurrentHashMap<>();
     private static final Map<HandKey, ArmorSkinHand> HANDS = new ConcurrentHashMap<>();
+    private static volatile ArmorSkinHead HEAD;
     private static final Map<PlayerModel<?>, Visibility> VISIBILITY = new IdentityHashMap<>();
     private static final Set<PlayerRenderer> NPC_HAND_LAYERS = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -78,8 +80,11 @@ public final class ArmorPlayerSkin {
         boolean[] previous = new boolean[parts.length];
         for (int i = 0; i < parts.length; i++) previous[i] = parts[i].visible;
         if (armor.hasBodyGroup("head")) {
+            // Hide both hat and the full 8x8x8 head cube whenever the suit has headwear:
+            // closed masks omit the skin face completely, while open hoods/helmets/caps
+            // draw the fitted ArmorSkinHead so the skull never pokes through the mesh.
+            player.head.visible = false;
             player.hat.visible = false;
-            if (breathing != ArmorProfile.Breathing.NONE || armor.coversFace()) player.head.visible = false;
         }
         if (armor.hasBodyGroup("body")) { player.body.visible = false; player.jacket.visible = false; }
         if (armor.hasFirstPersonArm(HumanoidArm.RIGHT)) { player.rightArm.visible = false; player.rightSleeve.visible = false; }
@@ -89,6 +94,53 @@ public final class ArmorPlayerSkin {
         Visibility visibility = new Visibility(player, parts, previous, VISIBILITY.get(player));
         VISIBILITY.put(player, visibility);
         return visibility;
+    }
+
+    /** True when the suit has open headwear that should render the fitted under-hood skin head. */
+    public static boolean showsFittedHead(LegacyArmorModel armor, ArmorProfile.Breathing breathing) {
+        return armor.hasBodyGroup("head")
+                && breathing == ArmorProfile.Breathing.NONE
+                && !armor.coversFace();
+    }
+
+    /** Called with the player's model matrix after the body pose has been set. */
+    public static void renderHead(PoseStack pose, MultiBufferSource buffers, int light,
+                                  AbstractClientPlayer player, PlayerModel<?> model,
+                                  LegacyArmorModel armor, ArmorProfile.Breathing breathing) {
+        renderHead(pose, buffers, light, model, armor, breathing, player.getSkinTextureLocation());
+    }
+
+    public static void renderHead(PoseStack pose, MultiBufferSource buffers, int light,
+                                  PlayerModel<?> model, LegacyArmorModel armor,
+                                  ArmorProfile.Breathing breathing, ResourceLocation texture) {
+        renderHead(pose, buffers, light, model, armor, breathing, RenderType.entityCutoutNoCull(texture));
+    }
+
+    public static void renderHeadOverlay(PoseStack pose, MultiBufferSource buffers, int light,
+                                         PlayerModel<?> model, LegacyArmorModel armor,
+                                         ArmorProfile.Breathing breathing, ResourceLocation texture) {
+        renderHead(pose, buffers, light, model, armor, breathing, RenderType.entityTranslucent(texture));
+    }
+
+    private static void renderHead(PoseStack pose, MultiBufferSource buffers, int light,
+                                   PlayerModel<?> model, LegacyArmorModel armor,
+                                   ArmorProfile.Breathing breathing, RenderType renderType) {
+        if (!showsFittedHead(armor, breathing)) return;
+        Visibility visibility = VISIBILITY.get(model);
+        if (visibility == null || !visibility.wasVisible(model.head)) return;
+        ArmorSkinHead head = HEAD;
+        if (head == null) {
+            ModelPart root = Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER);
+            head = ArmorSkinHead.bake(root.getChild("head"));
+            HEAD = head;
+        }
+        pose.pushPose();
+        try {
+            model.head.translateAndRotate(pose);
+            head.render(pose, buffers.getBuffer(renderType), light);
+        } finally {
+            pose.popPose();
+        }
     }
 
     /** Called with the player's model matrix after the body pose has been set. */

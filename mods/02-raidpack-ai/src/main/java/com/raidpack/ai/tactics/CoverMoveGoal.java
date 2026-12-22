@@ -193,6 +193,7 @@ public final class CoverMoveGoal extends Goal {
 
         SquadRank rank = mob instanceof AutoGunOperator npc ? RankedNpcCombat.rankOf(npc) : SquadRank.SKILLED;
         WeaponClass weapon = SquadCoordinator.weaponClassOf(mob);
+        boolean heavySuppressor = SquadCoordinator.combatStyleOf(mob).suppressive();
         boolean zombified = FactionTraits.shambles(FactionMembership.of(mob));
         boolean pinned = SquadCoordinator.isPinned(mob);
         boolean underFire = SquadCoordinator.isUnderFire(mob);
@@ -295,6 +296,26 @@ public final class CoverMoveGoal extends Goal {
             }
         }
 
+        // Heavy suppressive machine gunners anchor their firing lane and pour nonstop fire until reload or heal.
+        if (heavySuppressor && !reloading && !pinned && !wantsHeal) {
+            boolean canHoldSuppression = !visible && mob instanceof AutoGunOperator operator
+                    && ((directive.shouldSuppress()
+                    || (NpcCombatGoals.lastVisibleTick(operator) != Long.MIN_VALUE
+                    && now >= NpcCombatGoals.lastVisibleTick(operator)
+                    && (now - NpcCombatGoals.lastVisibleTick(operator)) <= 360L))
+                    && CombatPerception.findSuppressionPoint(mob, known) != null);
+            if (cycle.phase() == NpcCombatCycle.Phase.FIRING && (visible || canHoldSuppression)) {
+                cycle.holdOverwatch(now, 30);
+                return;
+            }
+            if (cycle.phase() == NpcCombatCycle.Phase.HIDDEN && shelter != null) {
+                CoverSearch.Candidate firing = shelter.firing();
+                movingToShelter = false;
+                if (walkTo(firing.x(), firing.y(), firing.z(), true, COMBAT_SPEED)) return;
+                shelter = null;
+            }
+        }
+
         // Overwatch squadmate holds firing lane to suppress while an ally bounds or recovers.
         if (directive.role() == SquadTactics.Role.OVERWATCH && directive.shouldSuppress()
                 && !reloading && !pinned) {
@@ -323,10 +344,12 @@ public final class CoverMoveGoal extends Goal {
 
         boolean seekHealCover = wantsHeal && now >= healCoverRetryTick;
         // Never bounce back into cover before firing at least once unless reloading, pinned or directly hit.
+        // Heavy suppressors stay on the trigger through grazes, retreating only for reload, pin or healing.
+        boolean hurtRetreat = !heavySuppressor && mob.hurtTime > 0 && burstsInLane > 0;
         boolean urgent = cycle.phase() != NpcCombatCycle.Phase.HIDDEN
-                && (reloadStarted || pinned || seekHealCover
-                || (mob.hurtTime > 0 && burstsInLane > 0));
+                && (reloadStarted || pinned || seekHealCover || hurtRetreat);
         boolean squadBound = directive.role() == SquadTactics.Role.MANEUVER
+                && !(heavySuppressor && visible)
                 && cycle.phase() == NpcCombatCycle.Phase.FIRING
                 && burstsInLane >= 1
                 && !reloading && !wantsHeal
@@ -378,9 +401,11 @@ public final class CoverMoveGoal extends Goal {
 
         movingToShelter = false;
         if (!visible) {
-            // Overwatch stays watching the angle rather than blindly marching when an ally is moving.
-            if (directive.role() == SquadTactics.Role.OVERWATCH && directive.shouldSuppress()) {
-                cycle.arrive(now, false, salt, 4);
+            // Overwatch stays watching the angle rather than blindly marching when an ally is moving;
+            // heavy suppressors keep hammering cover whenever a valid suppression line exists.
+            if (directive.role() == SquadTactics.Role.OVERWATCH && directive.shouldSuppress()
+                    && (!heavySuppressor || CombatPerception.findSuppressionPoint(mob, known) != null)) {
+                cycle.arrive(now, false, salt, heavySuppressor ? 2 : 4);
                 return;
             }
             // Inspect the last contact and its surroundings, never live hidden coordinates.

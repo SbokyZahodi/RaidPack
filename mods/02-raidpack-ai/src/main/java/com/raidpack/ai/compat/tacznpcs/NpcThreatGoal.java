@@ -152,10 +152,12 @@ final class NpcThreatGoal extends Goal {
         double bestSuspiciousLevel = DetectionRules.SUSPICION_THRESHOLD;
 
         for (LivingEntity candidate : nearby) {
-            CombatPerception.Visibility vis = CombatPerception.visibilityParts(npc, candidate);
-            if (!vis.any()) continue;
             double distSqr = npc.distanceToSqr(candidate);
             double dist = Math.sqrt(distSqr);
+            double cloakScale = CombatPerception.cloakVisibilityScale(candidate, dist);
+            if (cloakScale <= 0.0) continue;
+            CombatPerception.Visibility vis = CombatPerception.visibilityParts(npc, candidate);
+            if (!vis.any()) continue;
             double angle = DetectionRules.horizontalAngleDegrees(npc.getYHeadRot(),
                     candidate.getX() - npc.getX(), candidate.getZ() - npc.getZ());
             Vec3 vel = candidate.getDeltaMovement();
@@ -173,7 +175,7 @@ final class NpcThreatGoal extends Goal {
                     zombified,
                     range,
                     CombatPerception.environmentAt(level, candidate));
-            double levelNow = detection.observe(candidate, sample, interval, now);
+            double levelNow = detection.observe(candidate, sample, interval, now, cloakScale);
             if (levelNow >= DetectionRules.DETECTED_THRESHOLD) {
                 if (distSqr < bestDetectedDistSqr) {
                     bestDetectedDistSqr = distSqr;

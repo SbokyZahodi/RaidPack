@@ -1,6 +1,7 @@
 package com.raidpack.movement;
 
 import com.raidpack.ExampleMod;
+import com.raidpack.ai.client.ScannerFirstPersonAnimator;
 import com.raidpack.ai.corpse.client.SkinningClient;
 import com.raidpack.client.PdaDeviceScene;
 import com.raidpack.client.detector.DetectorFirstPersonAnimator;
@@ -15,6 +16,7 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraftforge.api.distmarker.Dist;
@@ -28,11 +30,15 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 /**
  * First-person sprinting animation for empty hands and non-weapon held items.
  *
- * <p>Runs at {@link EventPriority#LOWEST} so dedicated item/weapon renderers
- * (TaCZ guns, detector, sledgehammer, food, PDA, watch, skinning) claim their
- * hands first. Transforms the pose stack in-place around the vanilla hand
- * pivot so any vanilla or modded item, armor sleeve, and attack swing stay
- * intact, and draws the free empty off-hand pumping in counter-phase.</p>
+ * <p>Dedicated item/weapon renderers (TaCZ guns, detector, scanner,
+ * sledgehammer, food, PDA, watch, skinning) claim their hands first. When
+ * sprinting with an empty main hand, {@link #onRenderEmptySprintHand} runs at
+ * {@link EventPriority#LOW} before {@code EmptyHandGuardClient} and smoothly
+ * raises both bare arms from below the viewport into the sprint pump, then
+ * lowers them back out of view on stop so no idle bare hand stays on screen.
+ * For held items, {@link #onRenderHand} transforms the pose stack in-place at
+ * {@link EventPriority#LOWEST} and draws the free empty off-hand pumping in
+ * counter-phase.</p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 public final class SprintFirstPersonAnimator {
@@ -60,6 +66,7 @@ public final class SprintFirstPersonAnimator {
                 || PdaDeviceScene.ownsHands(player)
                 || SkinningClient.ownsHands(player)
                 || DetectorFirstPersonAnimator.ownsHands(player)
+                || ScannerFirstPersonAnimator.ownsHands(player)
                 || SledgehammerFirstPersonAnimator.ownsHands(player)
                 || MedicalFirstPersonAnimator.isReturningHands(player)
                 || FoodFirstPersonAnimator.isReturningHands(player)
@@ -67,9 +74,48 @@ public final class SprintFirstPersonAnimator {
                 || SprintClientMotion.isTaczKeepingGun(player);
     }
 
+    /**
+     * Draws the bare main arm (and bare off-arm when empty) with a smooth
+     * bottom-edge rise/drop during sprint, before {@code EmptyHandGuardClient}
+     * suppresses idle empty hands at {@link EventPriority#LOWEST}.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onRenderEmptySprintHand(RenderHandEvent event) {
+        if (event.isCanceled() || event.getHand() != InteractionHand.MAIN_HAND
+                || !event.getItemStack().isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || !player.isAlive() || player.isSpectator()
+                || mc.getCameraEntity() != player || !mc.options.getCameraType().isFirstPerson()
+                || hasDedicatedScene(player)) {
+            return;
+        }
+        float partial = event.getPartialTick();
+        SprintMotion.Frame frame = SprintClientMotion.frame(player, partial);
+        if (frame.sprint() <= 0.002F) {
+            return;
+        }
+        float lookDown = lookDownDrop(player.getXRot());
+        if (lookDown >= 1.0F) {
+            return;
+        }
+        event.setCanceled(true);
+        if (player.isInvisible()) {
+            return;
+        }
+        if (SprintClientMotion.offHand(player).isEmpty()) {
+            renderEmptyOffhandSprint(event, player, partial);
+        }
+        boolean mainRight = player.getMainArm() == HumanoidArm.RIGHT;
+        renderEmptySprintArm(event, player, frame, partial, mainRight, true,
+                event.getEquipProgress(), event.getSwingProgress(), false);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRenderHand(RenderHandEvent event) {
-        if (event.isCanceled()) {
+        if (event.isCanceled() || event.getItemStack().isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -137,12 +183,21 @@ public final class SprintFirstPersonAnimator {
         if (player == null || player.isInvisible()) {
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) {
-            return;
-        }
         SprintMotion.Frame frame = SprintClientMotion.frame(player, partial);
         if (frame.sprint() <= 0.002F) {
+            return;
+        }
+        boolean offRight = player.getMainArm() != HumanoidArm.RIGHT;
+        renderEmptySprintArm(event, player, frame, partial, offRight, false, 0.0F, 0.0F, true);
+    }
+
+    private static void renderEmptySprintArm(RenderHandEvent event, LocalPlayer player,
+                                             SprintMotion.Frame frame, float partial,
+                                             boolean rightSide, boolean isMainHand,
+                                             float equipProgress, float swingProgress,
+                                             boolean applyWatchLower) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) {
             return;
         }
         float lookDown = lookDownDrop(player.getXRot());
@@ -150,25 +205,35 @@ public final class SprintFirstPersonAnimator {
         if (lookDown >= 1.0F || watchLower >= 0.99F) {
             return;
         }
-        boolean offRight = player.getMainArm() != HumanoidArm.RIGHT;
-        float side = offRight ? 1.0F : -1.0F;
+        float side = rightSide ? 1.0F : -1.0F;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         try {
             float rise = 1.0F - frame.sprint();
-            pose.translate(0.0F, -0.70F * rise - 0.55F * lookDown - 0.75F * watchLower, 0.12F * rise);
+            float watchDrop = applyWatchLower ? 0.75F * watchLower : 0.0F;
+            pose.translate(0.0F, -0.70F * rise - 0.55F * lookDown - watchDrop, 0.12F * rise);
             applyHandTransform(pose, frame, player.walkAnimation.position(partial),
-                    offRight, false, 0.0F);
-            // Match vanilla ItemInHandRenderer.renderPlayerArm placement so both
-            // forearms share identical proportions, skin mapping and armor sleeves.
-            pose.translate(side * 0.64F, -0.60F, -0.72F);
+                    rightSide, isMainHand, 0.0F);
+            // Match vanilla ItemInHandRenderer.renderPlayerArm placement (including equip/swing)
+            // so both forearms share identical proportions, skin mapping and armor sleeves.
+            float swingSqrt = Mth.sqrt(swingProgress);
+            float swingX = -0.3F * Mth.sin(swingSqrt * Mth.PI);
+            float swingY = 0.4F * Mth.sin(swingSqrt * Mth.TWO_PI);
+            float swingZ = -0.4F * Mth.sin(swingProgress * Mth.PI);
+            pose.translate(side * (swingX + 0.64F), swingY - 0.60F - 0.60F * equipProgress, swingZ - 0.72F);
             pose.mulPose(Axis.YP.rotationDegrees(side * 45.0F));
+            if (swingProgress > 0.0F) {
+                float swingYaw = Mth.sin(swingSqrt * Mth.PI);
+                float swingRoll = Mth.sin(swingProgress * swingProgress * Mth.PI);
+                pose.mulPose(Axis.YP.rotationDegrees(side * swingYaw * 70.0F));
+                pose.mulPose(Axis.ZP.rotationDegrees(side * swingRoll * -20.0F));
+            }
             pose.translate(side * -1.0F, 3.6F, 3.5F);
             pose.mulPose(Axis.ZP.rotationDegrees(side * 120.0F));
             pose.mulPose(Axis.XP.rotationDegrees(200.0F));
             pose.mulPose(Axis.YP.rotationDegrees(side * -135.0F));
             pose.translate(side * 5.6F, 0.0F, 0.0F);
-            if (offRight) {
+            if (rightSide) {
                 renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
             } else {
                 renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);

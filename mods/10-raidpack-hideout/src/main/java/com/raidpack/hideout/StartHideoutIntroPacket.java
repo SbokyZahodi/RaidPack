@@ -8,24 +8,13 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/**
- * Server-to-client trigger for the hideout login sofa cutscene.
- *
- * <p>{@code drawLoadoutSlot}:
- * {@code -2} = no weapon to draw (stand up empty-handed);
- * {@code -1} = weapon is already in main hand (hide during rise, then play TaCZ draw + inspect);
- * {@code >= 0} = draw this Project Y weapon loadout slot (primary/secondary) after rising, then inspect.</p>
- */
+/** Server-to-client trigger for the hideout login sofa cutscene. */
 public record StartHideoutIntroPacket(
         BlockPos sofaPos,
         float facingYaw,
         double standX,
         double standY,
-        double standZ,
-        int drawLoadoutSlot) {
-
-    public static final int NO_WEAPON = -2;
-    public static final int WEAPON_IN_HAND = -1;
+        double standZ) {
 
     public static void encode(StartHideoutIntroPacket packet, FriendlyByteBuf buf) {
         buf.writeBlockPos(packet.sofaPos);
@@ -33,7 +22,6 @@ public record StartHideoutIntroPacket(
         buf.writeDouble(packet.standX);
         buf.writeDouble(packet.standY);
         buf.writeDouble(packet.standZ);
-        buf.writeByte(packet.drawLoadoutSlot);
     }
 
     public static StartHideoutIntroPacket decode(FriendlyByteBuf buf) {
@@ -42,8 +30,7 @@ public record StartHideoutIntroPacket(
                 buf.readFloat(),
                 buf.readDouble(),
                 buf.readDouble(),
-                buf.readDouble(),
-                buf.readByte());
+                buf.readDouble());
     }
 
     public static void handle(StartHideoutIntroPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {

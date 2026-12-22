@@ -53,6 +53,32 @@ public final class BlowoutSkyCurveTest {
             check(Float.isFinite(seg.x0() + seg.y0() + seg.z0() + seg.x1() + seg.y1() + seg.z1())
                     && seg.width() > 0.0F && seg.brightness() > 0.0F, "bolt segment stays finite and visible");
         }
+        // Branches must never punch below the bolt's strike surface (e.g. through roofs or into labs).
+        for (long seed = 1L; seed <= 40L; seed++) {
+            var seeded = BlowoutEffectsMath.buildBolt(0.0F, 130.0F, 0.0F, 5.0F, 68.0F, 5.0F, 2.0F,
+                    new java.util.Random(seed));
+            for (var seg : seeded) {
+                check(seg.y0() >= 67.99F && seg.y1() >= 67.99F,
+                        "no bolt trunk or branch segment dips below strike surface");
+            }
+        }
+        // Outdoor segment filtering rejects indoor/subterranean and unloaded columns while keeping open-sky bolts.
+        var undergroundSegments = BlowoutEffectsMath.buildBolt(0.0F, 72.0F, 0.0F, 0.0F, 20.0F, 0.0F, 1.8F,
+                new java.util.Random(7L));
+        var keptUnderground = BlowoutEffectsMath.filterOutdoorSegments(undergroundSegments, (bx, bz) -> 75, 0.25F);
+        check(keptUnderground.isEmpty(), "segments beneath terrain/roof surface are rejected");
+        var keptOutdoor = BlowoutEffectsMath.filterOutdoorSegments(segments, (bx, bz) -> 65, 0.25F);
+        check(keptOutdoor.size() == segments.size(), "segments above open ground are kept");
+        var keptUnloaded = BlowoutEffectsMath.filterOutdoorSegments(segments, (bx, bz) -> Integer.MIN_VALUE, 0.25F);
+        check(keptUnloaded.isEmpty(), "segments in unloaded chunks are rejected");
+        var buildingClipped = BlowoutEffectsMath.filterOutdoorSegments(
+                java.util.List.of(
+                        new BlowoutEffectsMath.Segment(0.0F, 80.0F, 0.0F, 0.0F, 70.0F, 0.0F, 1.5F, 1.0F),
+                        new BlowoutEffectsMath.Segment(10.0F, 80.0F, 0.0F, 10.0F, 70.0F, 0.0F, 1.5F, 1.0F)),
+                (bx, bz) -> bx >= 8 ? 90 : 65,
+                0.25F);
+        check(buildingClipped.size() == 1 && buildingClipped.get(0).x0() == 0.0F,
+                "segments entering a taller building roof volume are clipped");
         check(BlowoutEffectsMath.boltSoundDelayTicks(42.0D) < BlowoutEffectsMath.boltSoundDelayTicks(130.0D),
                 "distant lightning thunder arrives later than close lightning");
         check(BlowoutEffectsMath.boltSoundVolume(45.0D, 0.9F, true)

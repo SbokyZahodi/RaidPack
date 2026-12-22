@@ -17,6 +17,7 @@ import com.raidpack.compat.tacz.GunfireAcoustics;
 import com.raidpack.simulation.api.GunfireCadence;
 import com.raidpack.ai.awareness.AwarenessTiming;
 import com.raidpack.ai.awareness.CombatAwareness;
+import com.raidpack.ai.behavior.NpcBrain;
 import com.raidpack.ai.mutant.MutantContent;
 import com.raidpack.ai.tactics.CoverMoveGoal;
 import com.raidpack.ai.mutant.MutantEntity;
@@ -24,6 +25,8 @@ import com.raidpack.anomalies.AnomalyManager;
 import com.raidpack.simulation.api.NpcAdapter;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import com.raidpack.world.StandingSurface;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -37,6 +40,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -309,22 +313,27 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     @Override public boolean supportsVirtualization() { return true; }
     @Override public boolean canVirtualize(UUID entity) {
         if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()) return false;
-        if (mob.getTarget() != null) return false; // Combat owns the body until the fight ends.
-        if (fleeing(mob)) return false; // A panicking herd finishes its flight in the world.
-        if (NpcScavengeGoal.busy(mob)) return false;
-        if (com.raidpack.ai.ambient.NpcAmbientGoal.busy(mob)) return false;
-        if (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200) return false;
-        if (CombatAwareness.isInvestigating(mob) || CombatAwareness.isAlert(mob)) return false;
+        if (mob instanceof AutoGunOperator) {
+            if (!NpcBrain.canVirtualize(mob)) return false;
+        } else {
+            if (mob.getTarget() != null) return false; // Combat owns the body until the fight ends.
+            if (fleeing(mob)) return false; // A panicking herd finishes its flight in the world.
+            if (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200) return false;
+        }
+        if (CombatAwareness.isAlert(mob)) return false;
         for (var player : level.players()) if (player.distanceToSqr(mob) < 64 * 64) return false;
         return true;
     }
-    /** Prey in flight or escaping an anomaly owns its own navigation and gaze until safe. */
+    /** Prey in flight, escaping an anomaly, mid-attack or investigating noise owns its own navigation and gaze. */
     private static boolean fleeing(Mob mob) {
-        return mob instanceof MutantEntity mutant && (mutant.isFleeing() || mutant.isEscapingAnomaly());
+        return mob instanceof MutantEntity mutant
+                && (mutant.isFleeing() || mutant.isEscapingAnomaly()
+                        || mutant.isAttacking() || mutant.isInvestigatingNoise());
     }
     /** Liquids, cliff walls and authored anomaly zones block a virtual route; unloaded chunks stay unjudged. */
     @Override public boolean segmentPassable(Position from, Position to) {
-        if (AnomalyManager.hazardIndex(level).segmentCrossesZone(from.x(), from.z(), to.x(), to.z(), 0, 4.0D)) {
+        if (AnomalyManager.hazardIndex(level).segmentCrossesZone(
+                from.x(), from.y(), from.z(), to.x(), to.y(), to.z(), 0, 4.0D)) {
             return false;
         }
         double length = from.distance(to);
@@ -343,12 +352,14 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         return true;
     }
     @Override public void move(UUID entity, Position target) {
-        if (!(level.getEntity(entity) instanceof Mob mob) || mob.getTarget() != null || fleeing(mob)
-                || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
-        if (CombatAwareness.isInvestigating(mob)) return;
-        if (NpcScavengeGoal.busy(mob)) return;
-        com.raidpack.ai.ambient.NpcAmbientGoal.routeChanged(mob, vec(target));
-        if (com.raidpack.ai.ambient.NpcAmbientGoal.busy(mob)) return;
+        if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()) return;
+        if (mob instanceof AutoGunOperator) {
+            com.raidpack.ai.ambient.NpcAmbientGoal.routeChanged(mob, vec(target));
+            if (!NpcBrain.allowsPatrol(mob)) return;
+        } else {
+            if (mob.getTarget() != null || fleeing(mob)
+                    || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
+        }
         long now = level.getGameTime();
         RouteMotion state = routeMotion.computeIfAbsent(entity, id -> new RouteMotion());
         Vec3 dest = vec(target);
@@ -366,21 +377,23 @@ public final class TaczSimulationAdapter implements NpcAdapter {
             state.progress = mob.position();
             state.progressAt = now;
         }
-        mob.getLookControl().setLookAt(dest.x, mob.getEyeY(), dest.z, 20, 20);
+        lookAlongPath(mob, dest.x, mob.getEyeY(), dest.z, 20, 20);
         if (now < state.lookUntil || mob.position().distanceToSqr(dest) < 4) return;
         if (now < nextMove.getOrDefault(entity, 0L)) return;
         boolean stalled = now - state.progressAt >= 30;
         var path = mob.getNavigation().getPath();
         boolean replan = state.planned == null || state.planned.distanceToSqr(dest) > 4;
+        boolean farFromDest = mob.position().distanceToSqr(dest) > 36;
+        int chainNodes = path != null && path.getNodeCount() >= 8 ? 5 : 2;
         if (!replan && !stalled && !mob.getNavigation().isDone() && path != null && path.getEndNode() != null
-                && mob.position().distanceToSqr(path.getEndNode().asVec3()) > 9) return;
+                && (!farFromDest || path.getNodeCount() - path.getNextNodeIndex() > chainNodes)) return;
         long hash = mob.getUUID().getLeastSignificantBits();
         double pace = mob instanceof AutoGunOperator ? .77 + Math.floorMod(hash, 5L) * .035
                 : mob instanceof MutantEntity ? .55 : .85;
         pace = FactionTraits.walkingPace(FactionMembership.of(mob), pace);
         boolean found = walkTo(mob, dest, pace, stalled);
         if (found) state.planned = dest;
-        nextMove.put(entity, now + (found ? 6 : 10));
+        nextMove.put(entity, now + (found ? 6 : 8));
         if (stalled && found) {
             state.progress = mob.position();
             state.progressAt = now;
@@ -396,12 +409,77 @@ public final class TaczSimulationAdapter implements NpcAdapter {
      * the fire) wins, exactly as it does for movement.
      */
     @Override public void look(UUID entity, Position target) {
-        if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()
-                || mob.getTarget() != null || fleeing(mob)
-                || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
-        if (CombatAwareness.isInvestigating(mob)) return;
-        if (NpcScavengeGoal.busy(mob) || com.raidpack.ai.ambient.NpcAmbientGoal.busy(mob)) return;
-        mob.getLookControl().setLookAt(target.x(), mob.getEyeY(), target.z(), 20, 20);
+        if (!(level.getEntity(entity) instanceof Mob mob) || !mob.isAlive()) return;
+        if (mob instanceof AutoGunOperator) {
+            if (!NpcBrain.allowsPatrol(mob)) return;
+        } else {
+            if (mob.getTarget() != null || fleeing(mob)
+                    || (mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) return;
+        }
+        lookAlongPath(mob, target.x(), mob.getEyeY(), target.z(), 20, 20);
+    }
+
+    /**
+     * Steers gaze several nodes ahead along an active path so walking NPCs look where they are
+     * actually going instead of craning sideways through hills or trees toward a distant waypoint.
+     */
+    public static void lookAlongPath(Mob mob, double fallbackX, double fallbackY, double fallbackZ,
+                                     float maxYaw, float maxPitch) {
+        Path path = mob.getNavigation().getPath();
+        if (!mob.getNavigation().isDone() && path != null && path.getNextNodeIndex() < path.getNodeCount()) {
+            int lookIdx = Math.min(path.getNodeCount() - 1, path.getNextNodeIndex() + 3);
+            Vec3 ahead = path.getEntityPosAtNode(mob, lookIdx);
+            double dx = ahead.x - mob.getX();
+            double dz = ahead.z - mob.getZ();
+            if (dx * dx + dz * dz >= 0.25D) {
+                mob.getLookControl().setLookAt(ahead.x, mob.getEyeY(), ahead.z, maxYaw, maxPitch);
+                return;
+            }
+        }
+        mob.getLookControl().setLookAt(fallbackX, fallbackY, fallbackZ, maxYaw, maxPitch);
+    }
+
+    /**
+     * Resolves a standable floor near {@code refY}, preserving indoor floors first.
+     * Falls back to the tree-free outdoor terrain surface only when the mob itself is outdoors,
+     * so hills steeper than StandingSurface's +-6m window do not stall navigation and indoor
+     * NPCs never target roofs.
+     */
+    public static Position findWalkableGround(ServerLevel level, Mob mob, double x, double refY, double z) {
+        Position direct = StandingSurface.find(level, x, refY, z, mob.getBbWidth(), mob.getBbHeight()).position();
+        if (direct != null) return direct;
+        if (isUnderRoof(level, mob.blockPosition())) return null;
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        if (!level.hasChunk(bx >> 4, bz >> 4)) return null;
+        int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+        int minY = Math.max(level.getMinBuildHeight(), Mth.floor(mob.getY()) - 18);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, topY, bz);
+        while (cursor.getY() >= minY) {
+            var state = level.getBlockState(cursor);
+            if (!state.isAir() && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES)
+                    && !state.getCollisionShape(level, cursor).isEmpty()) {
+                double surfaceRef = cursor.getY() + 1.0D;
+                if (Math.abs(surfaceRef - mob.getY()) > 16.0D) return null;
+                return StandingSurface.find(level, x, surfaceRef, z, mob.getBbWidth(), mob.getBbHeight()).position();
+            }
+            cursor.move(0, -1, 0);
+        }
+        return null;
+    }
+
+    private static boolean isUnderRoof(ServerLevel level, BlockPos feet) {
+        int maxY = Math.min(level.getMaxBuildHeight() - 1, feet.getY() + 26);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(feet.getX(), feet.getY() + 2, feet.getZ());
+        while (cursor.getY() <= maxY) {
+            var state = level.getBlockState(cursor);
+            if (!state.isAir() && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES)
+                    && !state.getCollisionShape(level, cursor).isEmpty()) {
+                return true;
+            }
+            cursor.move(0, 1, 0);
+        }
+        return false;
     }
     public static void configureMovement(Mob mob) {
         NpcSlopeMovement.install(mob);
@@ -410,6 +488,15 @@ public final class TaczSimulationAdapter implements NpcAdapter {
                 .filter(goal -> goal.getGoal() instanceof net.minecraft.world.entity.ai.goal.RandomStrollGoal)
                 .map(net.minecraft.world.entity.ai.goal.WrappedGoal::getGoal).toList()
                 .forEach(mob.goalSelector::removeGoal);
+        if (mob instanceof MutantEntity) {
+            // Simulation runtime drives patrol gaze; remove idle look goals that fight applyGaze().
+            mob.goalSelector.getAvailableGoals().stream()
+                    .filter(goal -> goal.getGoal() instanceof net.minecraft.world.entity.ai.goal.LookAtPlayerGoal
+                            || goal.getGoal() instanceof net.minecraft.world.entity.ai.goal.RandomLookAroundGoal)
+                    .map(net.minecraft.world.entity.ai.goal.WrappedGoal::getGoal).toList()
+                    .forEach(mob.goalSelector::removeGoal);
+            return;
+        }
         if (!(mob instanceof AutoGunOperator operator)) {
             return;
         }
@@ -451,20 +538,34 @@ public final class TaczSimulationAdapter implements NpcAdapter {
     }
     private boolean walkTo(Mob mob, Vec3 destination, double speed, boolean stalled) {
         Vec3 delta = destination.subtract(mob.position());
-        Vec3 waypoint = delta.lengthSqr() > 16 * 16
-                ? mob.position().add(delta.normalize().scale(16)) : destination;
+        double dist = delta.length();
+        if (dist < 0.5) return false;
+        Vec3 dir = delta.scale(1.0 / dist);
         Vec3 tangent = new Vec3(-delta.z, 0, delta.x).normalize();
         boolean startedInZone = AnomalyManager.insideAnomalyZone(level, mob.blockPosition(), 0);
-        for (double side : stalled ? new double[]{3, -3, 0, 6, -6} : new double[]{0, 3, -3}) {
+        double[] sides = stalled ? new double[]{3, -3, 0, 6, -6} : new double[]{0, 3, -3};
+        double primaryStep = Math.min(16.0, dist);
+        if (tryWalkLeg(mob, dir, tangent, primaryStep, sides, speed, startedInZone)) return true;
+        if (dist > 10.0) {
+            return tryWalkLeg(mob, dir, tangent, 9.0, new double[]{0, 4, -4}, speed, startedInZone);
+        }
+        return false;
+    }
+    private boolean tryWalkLeg(Mob mob, Vec3 dir, Vec3 tangent, double stepDist,
+                               double[] sides, double speed, boolean startedInZone) {
+        Vec3 waypoint = mob.position().add(dir.scale(stepDist));
+        for (double side : sides) {
             Vec3 candidate = waypoint.add(tangent.scale(side));
             BlockPos column = BlockPos.containing(candidate);
             if (!loadedBox(column) || !inside.test(column) || restricted.test(column)
-                    || AnomalyManager.insideAnomalyZone(level, column, 0)) continue;
-            // Use the actual nearby floor, including indoor floors, rather than the roof heightmap.
-            Position ground = StandingSurface.find(level, candidate.x, candidate.y, candidate.z,
-                    mob.getBbWidth(), mob.getBbHeight()).position();
+                    || (!startedInZone && AnomalyManager.insideAnomalyZone(level, column, 0))) continue;
+            // Use the actual nearby floor, including indoor floors, with tree-free outdoor hill fallback.
+            Position ground = findWalkableGround(level, mob, candidate.x, candidate.y, candidate.z);
             if (ground == null) continue;
-            var path = mob.getNavigation().createPath(BlockPos.containing(ground.x(), ground.y(), ground.z()), 0);
+            BlockPos feet = BlockPos.containing(ground.x(), ground.y(), ground.z());
+            if (!inside.test(feet) || restricted.test(feet)
+                    || (!startedInZone && AnomalyManager.insideAnomalyZone(level, feet, 0))) continue;
+            var path = mob.getNavigation().createPath(feet, 0);
             if (path == null || path.isDone() || path.getEndNode() == null
                     || mob.position().distanceToSqr(path.getEndNode().asVec3()) < 1) continue;
             boolean allowed = true;

@@ -27,7 +27,7 @@ public final class MedkitVisual {
 
     @SubscribeEvent
     public static void register(ModelEvent.RegisterAdditional event) {
-        for (String kit : new String[]{"medkit", "army_medkit", "sci_medkit"}) {
+        for (String kit : new String[]{"medkit", "army_medkit", "sci_medkit", "custom_medkit"}) {
             event.register(model(kit + "_body"));
             event.register(model(kit + "_lid"));
         }

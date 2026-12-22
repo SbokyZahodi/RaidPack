@@ -3,6 +3,7 @@ package com.raidpack.ai.compat.tacznpcs.client;
 import com.raidpack.ExampleMod;
 import com.raidpack.client.ArmorPlayerSkin;
 import com.raidpack.client.NpcRenderContext;
+import com.raidpack.client.anim.CharacterAnimClient;
 import com.raidpack.ai.ambient.NpcActivity;
 import com.raidpack.compat.tacz.OculusGunBuffers;
 import com.raidpack.content.LegacyArmorItem;
@@ -56,11 +57,17 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
                 if (com.raidpack.compat.oculus.ShadowPassState.active()) return;
                 super.render(pose, buffers, light, npc, stride, movement, partial, age, yaw, pitch);
                 if (!npc.isInvisible() && npc.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof LegacyArmorItem item) {
-                    ArmorPlayerSkin.renderHands(pose, buffers, light, getParentModel(), ArmorPlayerSkin.model(item),
+                    var armorModel = ArmorPlayerSkin.model(item);
+                    ArmorPlayerSkin.renderHands(pose, buffers, light, getParentModel(), armorModel,
                             npc.getPlayerSkin(), npc.isSlim());
+                    ArmorPlayerSkin.renderHead(pose, buffers, light, getParentModel(), armorModel,
+                            item.definition().profile().breathing(), npc.getPlayerSkin());
                 }
             }
         });
+        // HumanoidMobRenderer already registers a vanilla ItemInHandLayer; remove it so
+        // held TaCZ guns stay out of shadow passes and obey our LOW_READY posture check.
+        layers.removeIf(ItemInHandLayer.class::isInstance);
         addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()) {
             @Override public void render(PoseStack pose, MultiBufferSource buffers, int light,
                                          AutoGunOperator npc, float stride, float movement, float partial,
@@ -108,7 +115,7 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
         try (var npcScope = NpcRenderContext.enter(); var scope = OculusGunBuffers.beginNpcRender()) {
             // The hurt-overlay wrapper is only meaningful while the red flash is
             // active; otherwise it re-wraps every vertex consumer for nothing.
-            MultiBufferSource untinted = npc.hurtTime > 0
+            MultiBufferSource untinted = (npc.hurtTime > 0 || npc.deathTime > 0)
                     ? type -> new NoHurtOverlayConsumer(buffers.getBuffer(type))
                     : buffers;
             renderNpc(npc, yaw, partial, pose, untinted, light);
@@ -117,8 +124,14 @@ public final class AmbientNpcRenderer extends HumanoidMobRenderer<AutoGunOperato
 
     private void renderNpc(AutoGunOperator npc, float yaw, float partial, PoseStack pose,
                            MultiBufferSource buffers, int light) {
-        if (NpcActivityClient.activity(npc) == NpcActivity.READY || !npc.isAlive()
-                || npc.isPassenger() || npc.isInWaterOrBubble() || npc.isFallFlying()) {
+        if (!npc.isAlive() || npc.isPassenger() || npc.isInWaterOrBubble() || npc.isFallFlying()) {
+            combat.render(npc, yaw, partial, pose, buffers, light);
+            return;
+        }
+        if (CharacterAnimClient.tryRenderArticulatedNpc(npc, partial, pose, buffers, light)) {
+            return;
+        }
+        if (NpcActivityClient.activity(npc) == NpcActivity.READY) {
             combat.render(npc, yaw, partial, pose, buffers, light);
             return;
         }

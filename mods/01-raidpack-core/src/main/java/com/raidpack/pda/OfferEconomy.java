@@ -15,10 +15,15 @@ public final class OfferEconomy {
     /** Every contract reroll costs this much; the price never escalates. */
     public static final int REFRESH_PRICE = 10_000;
     /**
-     * Open contracts a character may hold at once, accepted ones included.
-     * The board only offers what the remaining capacity allows.
+     * Open tier-1 contracts a character may hold at once, accepted ones included.
+     * The board only offers what the remaining tier-1 capacity allows.
      */
     public static final int MAX_OPEN_CONTRACTS = 10;
+    /**
+     * Open tier-2 contracts a character may hold at once, accepted ones included.
+     * Tier 2 keeps its own capacity independently from tier 1.
+     */
+    public static final int MAX_OPEN_TIER2_CONTRACTS = 5;
     public static final int MAX_REWARD_ITEMS = 5;
     public static final int MIN_RATING_REWARD = 60;
     public static final int MAX_RATING_REWARD = 80;
@@ -114,6 +119,25 @@ public final class OfferEconomy {
     /** Final money payout; the character's rank never scales it. */
     public static int moneyFor(int baseMoney) {
         return Math.max(0, baseMoney);
+    }
+
+    /** Normalizes a contract progression tier into its capacity bucket (1 for T1, 2 for T2+). */
+    public static int contractTier(int tier) {
+        return tier >= 2 ? 2 : 1;
+    }
+
+    /**
+     * Open contracts a character may hold at once in one progression tier,
+     * accepted ones included: up to {@link #MAX_OPEN_CONTRACTS} on T1 and
+     * {@link #MAX_OPEN_TIER2_CONTRACTS} on T2.
+     */
+    public static int maxOpenContracts(int tier) {
+        return contractTier(tier) == 2 ? MAX_OPEN_TIER2_CONTRACTS : MAX_OPEN_CONTRACTS;
+    }
+
+    /** Remaining board slots for one tier after subtracting its accepted contracts. */
+    public static int remainingCapacity(int tier, int activeContracts) {
+        return Math.max(0, maxOpenContracts(tier) - Math.max(0, activeContracts));
     }
 
     /**

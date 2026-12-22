@@ -61,6 +61,10 @@ public final class StalkerHud {
             ProtectionVisuals.BIO.icon, ProtectionVisuals.THERMAL.icon,
             ProtectionVisuals.RADIATION.icon, ProtectionVisuals.PSI.icon
     };
+    private static final UiAnim.FrameClock AIR_CLOCK = new UiAnim.FrameClock();
+    private static net.minecraft.client.multiplayer.ClientLevel lastAirLevel;
+    private static float airAlpha;
+    private static float displayedAirRatio = 1.0F;
     private StalkerHud() {
     }
 
@@ -86,8 +90,20 @@ public final class StalkerHud {
             int scaledWidth = Math.round(width / hudScale);
             int scaledHeight = Math.round(height / hudScale);
             boolean showAir = player.getAirSupply() < player.getMaxAirSupply();
+            if (minecraft.level != lastAirLevel) {
+                lastAirLevel = minecraft.level;
+                AIR_CLOCK.reset();
+                airAlpha = showAir ? 1.0F : 0.0F;
+                displayedAirRatio = player.getAirSupply() / (float) Math.max(1, player.getMaxAirSupply());
+            }
+            float airDt = minecraft.isPaused() ? 0.0F : AIR_CLOCK.step();
+            float rawAirRatio = clamp(player.getAirSupply() / (float) Math.max(1, player.getMaxAirSupply()));
+            airAlpha = UiAnim.approach(airAlpha, showAir ? 1.0F : 0.0F, airDt, 16.0F);
+            displayedAirRatio = UiAnim.approach(displayedAirRatio, rawAirRatio, airDt, 14.0F, 0.002F);
+            float airEase = UiAnim.easeOutCubic(airAlpha);
+
             RaidHudClient.Snapshot raid = RaidHudClient.snapshot();
-            int contaminationBottom = ContaminationRings.rowBottom(scaledHeight, showAir);
+            int contaminationBottom = scaledHeight - FieldHudLayout.MARGIN - Math.round(18.0F * airEase);
             float pixelScale = hudScale * (float) minecraft.getWindow().getGuiScale();
             NpcFactionClient.draw(graphics, modern, scaledWidth, scaledHeight, partialTick);
             ExtractionHud.draw(graphics, modern, font, raid, scaledWidth);
@@ -95,9 +111,9 @@ public final class StalkerHud {
                     FieldHudLayout.MARGIN, contaminationBottom, pixelScale, minecraft.isPaused(),
                     INFECTION_COLORS, INFECTION_ICONS, CRITICAL_THRESHOLDS);
             NotificationHud.draw(graphics, modern, font, scaledWidth, stackAnchorTop, partialTick);
-            if (showAir) {
-                int vitalsTop = getVitalsTop(player, scaledHeight);
-                drawAirReadout(graphics, font, player, vitalsTop);
+            if (airEase > 0.04F) {
+                int vitalsTop = FieldHudLayout.vitalsTop(scaledHeight, true);
+                drawAirReadout(graphics, font, displayedAirRatio, vitalsTop, airEase);
             }
         } finally {
             graphics.pose().popPose();
@@ -110,36 +126,33 @@ public final class StalkerHud {
      * the rest of the bottom HUD, so this row must stay somewhere while the player is
      * losing air; it keeps the vitals baseline.
      */
-    private static void drawAirReadout(GuiGraphics graphics, Font font, Player player, int top) {
+    private static void drawAirReadout(GuiGraphics graphics, Font font, float airRatio, int top, float alpha) {
         int left = FieldHudLayout.MARGIN;
         int right = left + FieldHudLayout.VITALS_WIDTH;
-        float airRatio = player.getAirSupply() / (float) player.getMaxAirSupply();
-        drawBar(graphics, font, Math.round(airRatio * 100.0f), airRatio, AIR, 16, 18, left + 2, top + 66, right);
-    }
-
-    private static int getVitalsTop(Player player, int screenHeight) {
-        // The oxygen row is anchored to the same baseline the vitals panel used, so
-        // contamination chips and notifications keep their established positions.
-        boolean showAir = player.getAirSupply() < player.getMaxAirSupply();
-        return FieldHudLayout.vitalsTop(screenHeight, showAir);
+        drawBar(graphics, font, Math.round(airRatio * 100.0f), airRatio, AIR, 16, 18, left + 2, top + 66, right, alpha);
     }
 
     private static void drawBar(GuiGraphics graphics, Font font, int value, float ratio, int color,
-                                int iconU, int iconV, int left, int top, int panelRight) {
+                                int iconU, int iconV, int left, int top, int panelRight, float alpha) {
         // Use the explicit texture-size overload: it keeps the source UVs stable
         // across Forge/Minecraft GUI scale settings and makes the icons visible.
-        graphics.blit(GUI_ICONS, left, top - 1, 0, (float) iconU, (float) iconV, 9, 9, 256, 256);
+        graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
+        try {
+            graphics.blit(GUI_ICONS, left, top - 1, 0, (float) iconU, (float) iconV, 9, 9, 256, 256);
+        } finally {
+            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
 
         String valueText = value + "%";
         int valueX = panelRight - font.width(valueText) - 2;
         int barLeft = left + 20;
         int barRight = valueX - 7;
-        graphics.fill(barLeft, top + 3, barRight, top + 8, BAR_BACKGROUND);
+        graphics.fill(barLeft, top + 3, barRight, top + 8, UiAnim.scaleAlpha(BAR_BACKGROUND, alpha));
         int filledRight = barLeft + Math.round((barRight - barLeft) * clamp(ratio));
         if (filledRight > barLeft) {
-            graphics.fill(barLeft, top + 3, filledRight, top + 8, color);
+            graphics.fill(barLeft, top + 3, filledRight, top + 8, UiAnim.scaleAlpha(color, alpha));
         }
-        drawText(graphics, font, valueText, valueX, top, TEXT);
+        drawText(graphics, font, valueText, valueX, top, UiAnim.scaleAlpha(TEXT, alpha));
     }
 
     private static void drawText(GuiGraphics graphics, Font font, String text, int x, int y, int color) {

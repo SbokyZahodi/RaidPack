@@ -1,0 +1,364 @@
+{
+  "variants": {
+    "facing=north,half=lower,lock=b12_storage,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed"
+    },
+    "facing=north,half=lower,lock=b12_storage,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open"
+    },
+    "facing=north,half=upper,lock=b12_storage,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed"
+    },
+    "facing=north,half=upper,lock=b12_storage,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open"
+    },
+    "facing=east,half=lower,lock=b12_storage,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 90
+    },
+    "facing=east,half=lower,lock=b12_storage,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=b12_storage,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=b12_storage,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 90
+    },
+    "facing=south,half=lower,lock=b12_storage,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 180
+    },
+    "facing=south,half=lower,lock=b12_storage,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=b12_storage,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=b12_storage,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 180
+    },
+    "facing=west,half=lower,lock=b12_storage,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 270
+    },
+    "facing=west,half=lower,lock=b12_storage,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=b12_storage,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=b12_storage,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 270
+    },
+    "facing=north,half=lower,lock=nii_archive,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed"
+    },
+    "facing=north,half=lower,lock=nii_archive,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open"
+    },
+    "facing=north,half=upper,lock=nii_archive,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed"
+    },
+    "facing=north,half=upper,lock=nii_archive,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open"
+    },
+    "facing=east,half=lower,lock=nii_archive,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 90
+    },
+    "facing=east,half=lower,lock=nii_archive,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=nii_archive,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=nii_archive,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 90
+    },
+    "facing=south,half=lower,lock=nii_archive,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 180
+    },
+    "facing=south,half=lower,lock=nii_archive,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=nii_archive,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=nii_archive,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 180
+    },
+    "facing=west,half=lower,lock=nii_archive,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 270
+    },
+    "facing=west,half=lower,lock=nii_archive,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=nii_archive,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=nii_archive,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 270
+    },
+    "facing=north,half=lower,lock=nii_lab,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed"
+    },
+    "facing=north,half=lower,lock=nii_lab,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open"
+    },
+    "facing=north,half=upper,lock=nii_lab,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed"
+    },
+    "facing=north,half=upper,lock=nii_lab,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open"
+    },
+    "facing=east,half=lower,lock=nii_lab,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 90
+    },
+    "facing=east,half=lower,lock=nii_lab,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=nii_lab,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=nii_lab,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 90
+    },
+    "facing=south,half=lower,lock=nii_lab,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 180
+    },
+    "facing=south,half=lower,lock=nii_lab,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=nii_lab,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=nii_lab,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 180
+    },
+    "facing=west,half=lower,lock=nii_lab,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 270
+    },
+    "facing=west,half=lower,lock=nii_lab,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=nii_lab,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=nii_lab,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 270
+    },
+    "facing=north,half=lower,lock=svalka_depot,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed"
+    },
+    "facing=north,half=lower,lock=svalka_depot,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open"
+    },
+    "facing=north,half=upper,lock=svalka_depot,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed"
+    },
+    "facing=north,half=upper,lock=svalka_depot,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open"
+    },
+    "facing=east,half=lower,lock=svalka_depot,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 90
+    },
+    "facing=east,half=lower,lock=svalka_depot,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=svalka_depot,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=svalka_depot,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 90
+    },
+    "facing=south,half=lower,lock=svalka_depot,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 180
+    },
+    "facing=south,half=lower,lock=svalka_depot,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=svalka_depot,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=svalka_depot,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 180
+    },
+    "facing=west,half=lower,lock=svalka_depot,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 270
+    },
+    "facing=west,half=lower,lock=svalka_depot,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=svalka_depot,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=svalka_depot,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 270
+    },
+    "facing=north,half=lower,lock=svalka_atp,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed"
+    },
+    "facing=north,half=lower,lock=svalka_atp,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open"
+    },
+    "facing=north,half=upper,lock=svalka_atp,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed"
+    },
+    "facing=north,half=upper,lock=svalka_atp,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open"
+    },
+    "facing=east,half=lower,lock=svalka_atp,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 90
+    },
+    "facing=east,half=lower,lock=svalka_atp,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=svalka_atp,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=svalka_atp,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 90
+    },
+    "facing=south,half=lower,lock=svalka_atp,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 180
+    },
+    "facing=south,half=lower,lock=svalka_atp,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=svalka_atp,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=svalka_atp,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 180
+    },
+    "facing=west,half=lower,lock=svalka_atp,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 270
+    },
+    "facing=west,half=lower,lock=svalka_atp,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=svalka_atp,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=svalka_atp,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 270
+    },
+    "facing=north,half=lower,lock=svalka_substation,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed"
+    },
+    "facing=north,half=lower,lock=svalka_substation,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open"
+    },
+    "facing=north,half=upper,lock=svalka_substation,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed"
+    },
+    "facing=north,half=upper,lock=svalka_substation,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open"
+    },
+    "facing=east,half=lower,lock=svalka_substation,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 90
+    },
+    "facing=east,half=lower,lock=svalka_substation,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=svalka_substation,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=svalka_substation,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 90
+    },
+    "facing=south,half=lower,lock=svalka_substation,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 180
+    },
+    "facing=south,half=lower,lock=svalka_substation,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=svalka_substation,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=svalka_substation,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 180
+    },
+    "facing=west,half=lower,lock=svalka_substation,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 270
+    },
+    "facing=west,half=lower,lock=svalka_substation,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=svalka_substation,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=svalka_substation,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 270
+    }
+  }
+}

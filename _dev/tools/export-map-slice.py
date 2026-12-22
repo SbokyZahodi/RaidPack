@@ -53,6 +53,7 @@ MCA_RE = re.compile(r"^r\.(-?\d+)\.(-?\d+)\.mca$")
 # Named release profiles: which boundary/zone IDs from raidpack_zones.json to include
 PROFILES: dict[str, list[str]] = {
     "t1-agroprom": ["safe_zone", "raid_boundary"],
+    "t1-t2": ["safe_zone", "raid_boundary", "svalka_boundary"],
     "t1-south": [
         "safe_zone",
         "raid_boundary",

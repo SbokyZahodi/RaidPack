@@ -37,6 +37,8 @@ public final class HubNpcScreen extends Screen {
 
     @Override public boolean isPauseScreen() { return false; }
 
+    public int entityId() { return state.entity(); }
+
     @Override public void tick() {
         var npc = minecraft.level == null ? null : minecraft.level.getEntity(state.entity());
         if (npc == null || minecraft.player == null || !npc.isAlive()
@@ -52,19 +54,19 @@ public final class HubNpcScreen extends Screen {
         ox = (width - 960 * scale) / 2;
         oy = (height - 540 * scale) / 2;
         double x = (mx - ox) / scale, y = (my - oy) / scale;
-        GlassTheme.drawBackdrop(g, width, height);
+        FieldInventoryTheme.drawBackdrop(g, width, height);
         g.pose().pushPose();
         g.pose().translate(ox, oy, 0);
         g.pose().scale(scale, scale, 1);
         var ui = new ExtendedGuiGraphics(g);
-        GlassTheme.drawShell(ui, g, 240, 140, 720, 400);
-        g.drawString(font, station.name(), 264, 164, GlassTheme.TEXT, false);
+        FieldInventoryTheme.panel(g, ui, 240, 140, 720, 400);
+        g.drawString(font, station.name(), 264, 164, FieldInventoryTheme.TEXT, false);
         g.drawString(font, Component.translatable("hub.raidpack.role." + station.role()),
-                264, 186, GlassTheme.ACCENT, false);
+                264, 186, FieldInventoryTheme.ACCENT, false);
         g.drawWordWrap(font, Component.translatable("hub.raidpack.service." + station.role()),
-                264, 212, 420, GlassTheme.MUTED);
+                264, 212, 420, FieldInventoryTheme.MUTED);
         g.drawString(font, Component.translatable("hub.raidpack.balance", state.roubles()),
-                264, 276, GlassTheme.MUTED, false);
+                264, 276, FieldInventoryTheme.MUTED, false);
         if (!state.message().isEmpty()) {
             g.drawString(font, Component.translatable(state.message()), 264, 298, GlassTheme.DANGER, false);
         }
@@ -80,9 +82,10 @@ public final class HubNpcScreen extends Screen {
 
     private void button(GuiGraphics g, ExtendedGuiGraphics ui, int left, int top, int right, int bottom,
                         String key, double mx, double my) {
-        ui.setColor(mx >= left && mx < right && my >= top && my < bottom ? 0xE82C3536 : 0xC4182023);
-        ui.fillRoundRect(left, top, right, bottom, 4);
-        g.drawCenteredString(font, Component.translatable(key), (left + right) / 2, top + 12, GlassTheme.ACCENT);
+        boolean hovered = mx >= left && mx < right && my >= top && my < bottom;
+        FieldInventoryTheme.control(ui, left, top, right, bottom, false, hovered, true);
+        g.drawCenteredString(font, Component.translatable(key), (left + right) / 2, top + 12,
+                hovered ? FieldInventoryTheme.ACCENT_BRIGHT : FieldInventoryTheme.ACCENT);
     }
 
     @Override public boolean mouseClicked(double mx, double my, int button) {

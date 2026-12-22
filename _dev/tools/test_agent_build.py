@@ -52,7 +52,24 @@ def fresh_dir():
         f.write('print("SLEEPSTART", flush=True)\n')
         f.write('time.sleep(float(sys.argv[1]))\n')
         f.write('print("SLEEPDONE", flush=True)\n')
+    with open(os.path.join(d, 'game-check.ps1'), 'w', encoding='utf-8-sig') as f:
+        f.write("$state = ''\n")
+        f.write("$stateFile = Join-Path $PSScriptRoot 'game.state'\n")
+        f.write("if (Test-Path -LiteralPath $stateFile) { $state = ([IO.File]::ReadAllText($stateFile)).Trim() }\n")
+        f.write("if ($state -eq 'running') { Write-Output 'fake game running'; exit 1 }\n")
+        f.write("if ($state -eq 'unknown') { Write-Output 'fake game check failed'; exit 2 }\n")
+        f.write("exit 0\n")
     return d
+
+
+def set_game(q, state):
+    p = os.path.join(q, 'game.state')
+    if state is None:
+        if os.path.exists(p):
+            os.remove(p)
+    else:
+        with open(p, 'w') as f:
+            f.write(state)
 
 
 def make_env(q):
@@ -61,6 +78,7 @@ def make_env(q):
     env['RAIDPACK_BUILD_STALE_SEC'] = '2.5'
     env['RAIDPACK_BUILD_MOD'] = os.path.join(q, 'build-mod.bat')
     env['RAIDPACK_GRADLEW'] = os.path.join(q, 'gradlew.bat')
+    env['RAIDPACK_GAME_CHECK_SCRIPT'] = os.path.join(q, 'game-check.ps1')
     return env
 
 
@@ -292,6 +310,63 @@ def scenario_ghost_client():
         shutil.rmtree(q, ignore_errors=True)
 
 
+def scenario_game_block():
+    print('== game: build waits while the game is running ==')
+    q = fresh_dir()
+    try:
+        set_game(q, 'running')
+        p1 = bg(q, ['--gradle', 'build', '--no-daemon'], wait='40')
+        p2 = bg(q, ['--mod'], wait='40')
+        if not wait_until(lambda: queued_n(q) >= 2, 10):
+            check('game.setup', False)
+            return
+        time.sleep(1.2)
+        st = load(q)
+        check('game.no_build_while_running',
+              not st.get('running') and not st.get('last_build'),
+              'running=%s last_build=%s' % (st.get('running'), st.get('last_build')))
+        set_game(q, None)
+        r1, r2 = finish(p1), finish(p2)
+        check('game.exits', [r1['exit'], r2['exit']] == [0, 0], [r1['exit'], r2['exit']])
+        st = load(q)
+        # A full mod build may legitimately cover the queued gradle request.
+        check('game.both_done',
+              any(t['kind'] == 'gradle' and t['status'] in ('done', 'covered') for t in st['tickets'].values())
+              and any(t['kind'] == 'mod' and t['status'] == 'done' for t in st['tickets'].values()),
+              [(t['kind'], t['status']) for t in st['tickets'].values()])
+    finally:
+        shutil.rmtree(q, ignore_errors=True)
+
+
+def scenario_game_timeout():
+    print('== game timeout: wait expiry while game is running or state unknown ==')
+    q = fresh_dir()
+    try:
+        set_game(q, 'running')
+        r = client(q, ['--mod'], wait='1.5')
+        check('game_timeout.exit3_running',
+              r['exit'] == 3 and r.get('json', {}).get('reason') == 'running',
+              r.get('stdout', '')[-400:])
+        st = load(q)
+        tk = [t for t in st['tickets'].values() if t['kind'] == 'mod']
+        check('game_timeout.note_running',
+              tk and tk[0]['status'] == 'abandoned' and 'game is running' in (tk[0].get('note') or ''),
+              tk and tk[0].get('note'))
+        check('game_timeout.no_build_running', not st.get('last_build'))
+        set_game(q, 'unknown')
+        r = client(q, ['--mod'], wait='1.5')
+        check('game_timeout.exit3_unknown',
+              r['exit'] == 3 and r.get('json', {}).get('reason') == 'unknown',
+              r.get('stdout', '')[-400:])
+        st = load(q)
+        check('game_timeout.no_build_unknown', not st.get('last_build'))
+        set_game(q, None)
+        r = client(q, ['--gradle', 'build', '--no-daemon'])
+        check('game_timeout.recovers_after_close', r['exit'] == 0, r.get('stdout', '')[-400:])
+    finally:
+        shutil.rmtree(q, ignore_errors=True)
+
+
 def main():
     scenario_single()
     scenario_coalesce()
@@ -299,6 +374,8 @@ def main():
     scenario_timeout()
     scenario_stale()
     scenario_ghost_client()
+    scenario_game_block()
+    scenario_game_timeout()
     print('checks failed:', failures)
     print('results entries:', len(results))
 

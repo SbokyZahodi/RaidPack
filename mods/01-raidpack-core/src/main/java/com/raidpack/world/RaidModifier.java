@@ -13,9 +13,9 @@ public enum RaidModifier {
     MILITARY_SWEEP("military_sweep", "Military Sweep",
             "Military ordered a sweep: reinforced squads secure the sector, radio chatter on every channel"),
     MUTANT_MIGRATION("mutant_migration", "Mutant Migration",
-            "Large mutant packs poured past the perimeter"),
-    ANOMALY_FEVER("anomaly_fever", "Anomaly Fever",
-            "Anomalous fields boil after the spike — anomalies fire fast, full of fresh artefacts"),
+            "Large mutant packs poured in from the north"),
+    ANOMALY_SURGE("anomaly_surge", "Anomaly Surge",
+            "Anomaly fields flare after the spike — more radiation pockets, roaming and clustered anomalies, and richer artefacts"),
     TERRITORY_CLASH("territory_clash", "Territory Clash",
             "Mercenaries and military carve up the sector — try not to get caught in the crossfire"),
     SCARY_ROAR("scary_roar", "Scary Roar",
@@ -85,12 +85,18 @@ public enum RaidModifier {
         return enabled[index];
     }
 
+    /** Saved ids from older worlds keep resolving to the renamed modifier. */
+    private static String canonicalId(String raw) {
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        return "anomaly_fever".equals(normalized) ? ANOMALY_SURGE.id : normalized;
+    }
+
     /** Whether {@code raw} names a known modifier id, including {@code none}. */
     public static boolean isKnown(String raw) {
         if (raw == null) {
             return false;
         }
-        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        String normalized = canonicalId(raw);
         for (RaidModifier modifier : values()) {
             if (modifier.id.equals(normalized)) {
                 return true;
@@ -103,13 +109,17 @@ public enum RaidModifier {
         if (raw == null || raw.isBlank()) {
             return NONE;
         }
-        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        String normalized = canonicalId(raw);
         for (RaidModifier modifier : values()) {
             if (modifier.id.equals(normalized)) {
                 return modifier.isEnabled() ? modifier : NONE;
             }
         }
         return NONE;
+    }
+
+    public boolean isAnomalySurge() {
+        return this == ANOMALY_SURGE;
     }
 
     /** Fair acoustic scaling shared by all factions and mutants. */
@@ -119,12 +129,12 @@ public enum RaidModifier {
 
     /** Anomaly cooldown recovery speed multiplier. */
     public double anomalyCooldownStepScale() {
-        return this == ANOMALY_FEVER ? 1.35D : 1.0D;
+        return isAnomalySurge() ? 1.35D : 1.0D;
     }
 
     /** Basis-point chance (0..10000) for unstable container prepopulation. */
     public int unstableEventChanceBps() {
-        return this == ANOMALY_FEVER ? 5_500 : 3_000;
+        return isAnomalySurge() ? 5_500 : 3_000;
     }
 
     /** Basis-point chance (0..10000) for minute airdrop roll. */
@@ -169,7 +179,7 @@ public enum RaidModifier {
 
     /** Whether arch-anomaly standing artefacts roll an enhanced count and tier ceiling. */
     public boolean boostsStandingArtefacts() {
-        return this == ANOMALY_FEVER;
+        return isAnomalySurge();
     }
 
     /** Preference bias for reinforcement reserves: +1 mutant, -1 human, 0 neutral. */

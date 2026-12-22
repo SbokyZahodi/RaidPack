@@ -56,7 +56,31 @@ public final class ExtractionCommands {
                                         })
                                         .executes(context -> setModifier(context,
                                                 StringArgumentType.getString(context, "id")))))
+                        .then(Commands.literal("tier2")
+                                .then(Commands.literal("unlock").executes(ctx -> setTier2(ctx, true)))
+                                .then(Commands.literal("lock").executes(ctx -> setTier2(ctx, false)))
+                                .then(Commands.literal("map").executes(ExtractionCommands::giveTier2Pass))
+                                .then(Commands.literal("pass").executes(ExtractionCommands::giveTier2Pass)))
                         .then(Commands.literal("validate").executes(ExtractionCommands::validate))));
+    }
+
+    private static int setTier2(CommandContext<CommandSourceStack> context, boolean unlocked)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        com.raidpack.hideout.HideoutService.setTier2Unlocked(player, unlocked);
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Tier 2 route "
+                + (unlocked ? "unlocked" : "locked") + "."), false);
+        return 1;
+    }
+
+    private static int giveTier2Pass(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        var remainder = ProjectYPickupRelay.addBackpackFirst(player.getInventory(),
+                new net.minecraft.world.item.ItemStack(ExampleMod.TIER2_PASS.get()));
+        if (!remainder.isEmpty()) player.drop(remainder, false);
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] North Trail Map (T2) given."), false);
+        return 1;
     }
 
     private static int intelStatus(CommandContext<CommandSourceStack> context)

@@ -1,6 +1,7 @@
 package com.raidpack.hideout;
 
 import com.raidpack.ExampleMod;
+import com.raidpack.content.RadioCassetteContent;
 import com.raidpack.hideout.compat.ZcraftHideoutCompat;
 import com.raidpack.network.ModNetworking;
 import com.raidpack.network.ProjectYNotifications;
@@ -49,8 +50,29 @@ public final class HideoutEvents {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
             if (event.getHand() == InteractionHand.MAIN_HAND) {
-                if (kind.equals("radio")) HideoutRadio.use(player, event.getPos(), player.isShiftKeyDown());
-                else HideoutSessions.open(player, kind, event.getPos());
+                if (kind.equals("radio")) {
+                    if (!player.isShiftKeyDown() && RadioCassetteContent.isCassette(player.getMainHandItem())) {
+                        HideoutRadio.use(player, event.getPos(), false);
+                    } else if (player.isShiftKeyDown()) {
+                        HideoutRadio.toggleFromWorld(player, event.getPos());
+                    } else {
+                        HideoutSessions.open(player, "radio", event.getPos());
+                    }
+                } else if (kind.equals("medbay")) {
+                    if (HideoutService.access(player, "medbay", event.getPos()) && HideoutService.level(player, "medbay") > 0) {
+                        if (player.isShiftKeyDown()) {
+                            int lvl = HideoutService.level(player, "medbay");
+                            String err = HideoutService.rehabilitateAtMedbay(player);
+                            if (err.isBlank()) {
+                                player.displayClientMessage(Component.translatable("g2.medbay.rehab_done_" + lvl), true);
+                            } else {
+                                player.displayClientMessage(messageComponent(err), true);
+                            }
+                        } else {
+                            HideoutSessions.open(player, "medbay", event.getPos());
+                        }
+                    }
+                } else HideoutSessions.open(player, kind, event.getPos());
             }
         }
     }
@@ -83,6 +105,7 @@ public final class HideoutEvents {
 
     public static boolean protectedBlock(ServerLevel level, BlockPos pos) {
         if (HideoutService.managed(level, pos)) return true;
+        if (HideoutIntroService.isProtectedSofa(level, pos)) return true;
         for (var site : HideoutLayout.SITES) for (var equipment : HideoutLayout.equipment(site.id()))
             if (equipment.mount() == HideoutLayout.Mount.WALL
                     && equipment.pos().relative(equipment.facing().getOpposite()).equals(pos)) return true;
@@ -122,6 +145,8 @@ public final class HideoutEvents {
             if (!com.raidpack.extraction.AgropromRaid.isActive(player)) HideoutService.ensureBase(player);
             syncReservations(player);
             HideoutRadio.sync(player);
+            HideoutService.syncNeeded(player);
+            RadioForecast.tickAlerts(player);
         }
         HideoutSessions.tick(player);
     }
@@ -136,6 +161,7 @@ public final class HideoutEvents {
             HideoutService.ensureBase(player);
             syncReservations(player);
             HideoutRadio.sync(player);
+            HideoutService.syncNeeded(player);
             HideoutIntroService.tryStartOnLogin(player);
         }
     }
@@ -144,6 +170,7 @@ public final class HideoutEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             syncReservations(player);
             HideoutRadio.sync(player);
+            HideoutService.syncNeeded(player);
         }
     }
 
@@ -151,6 +178,7 @@ public final class HideoutEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             syncReservations(player);
             HideoutRadio.sync(player);
+            HideoutService.syncNeeded(player);
         }
     }
 
@@ -165,7 +193,10 @@ public final class HideoutEvents {
             if (sep >= 0) {
                 String[] parts = message.split("\u0001", -1);
                 Object[] args = new Object[parts.length - 1];
-                for (int i = 1; i < parts.length; i++) args[i - 1] = parts[i].startsWith("g2.") ? Component.translatable(parts[i]) : parts[i];
+                for (int i = 1; i < parts.length; i++) {
+                    args[i - 1] = (parts[i].startsWith("g2.") || parts[i].startsWith("block.") || parts[i].startsWith("item."))
+                            ? Component.translatable(parts[i]) : parts[i];
+                }
                 return Component.translatable(parts[0], args);
             }
             return Component.translatable(message);

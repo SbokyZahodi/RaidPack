@@ -58,8 +58,20 @@ public final class ProjectYNvgStorage implements Container {
         return stack != null && !stack.isEmpty() && stack.getItem() instanceof NvgItem;
     }
 
+    public static boolean isHeadlamp(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.getItem() instanceof HeadlampItem;
+    }
+
+    public static boolean isHeadDevice(ItemStack stack) {
+        return isNvg(stack) || isHeadlamp(stack);
+    }
+
     public static NvgProfile profileOf(ItemStack stack) {
         return isNvg(stack) ? ((NvgItem) stack.getItem()).nvgProfile(stack) : null;
+    }
+
+    public static HeadlampProfile headlampProfileOf(ItemStack stack) {
+        return isHeadlamp(stack) ? ((HeadlampItem) stack.getItem()).headlampProfile(stack) : null;
     }
 
     public ItemStack getNvg() {
@@ -173,6 +185,6 @@ public final class ProjectYNvgStorage implements Container {
     }
 
     private static ItemStack sanitize(ItemStack stack) {
-        return isNvg(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
+        return isHeadDevice(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
     }
 }

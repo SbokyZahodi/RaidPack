@@ -1,0 +1,133 @@
+{
+  "site_id": "svalka-open-areas",
+  "checked_on": "2026-12-16",
+  "atlas_reference": "_dev/docs/workflow/zcraft-atlas/README.md",
+  "history_checked": "_dev/docs/workflow/prop-usage.json",
+  "notes": "Палитра для 8 тактических микро-точек открытых пространств Свалки (Фаза 3). Без англоязычных табличек (sfz_cslupai_2/3 исключены), без ванильных источников света, без minecraft:barrel и minecraft:chain (для проводов используется raidpack:bunker_cable). Все пропсы ставятся только на ровные полноблочные площадки с проверкой audit_floating_props.py.",
+  "locations": [
+    {
+      "id": "site_1_east_bus_stop",
+      "label": "Восточное шоссе: советская остановка «Свалка-Восток»",
+      "center": [-3740, 2132],
+      "props": [
+        { "id": "sfz_publicseats", "role": "Скамья ожидания внутри бетонного павильона", "planned_count": 1 },
+        { "id": "sfz_lajitong", "role": "Уличная урна у входа в остановку", "planned_count": 1 },
+        { "id": "conwallblocker_2", "role": "Бетонный отбойник кромки площадки", "planned_count": 1 },
+        { "id": "lu_zhang_2", "role": "Покосившееся дорожное ограждение у обочины", "planned_count": 1 },
+        { "id": "sfz_luntai_2", "role": "Брошенная покрышка за стеной павильона", "planned_count": 1 },
+        { "id": "sfz_laji_4", "role": "Дорожный мусор и бумага в углу павильона", "planned_count": 1 },
+        { "id": "sfz_shuipinglaji", "role": "Пустая бутылка у скамьи", "planned_count": 1 },
+        { "id": "sfz_dishangsanluodezhuantou", "role": "Осыпавшийся бетон у кромки козырька", "planned_count": 1 }
+      ]
+    },
+    {
+      "id": "site_2_west_road_ambush",
+      "label": "Западное шоссе: дорожная засада и брошенный прицеп",
+      "center": [-4555, 2285],
+      "props": [
+        { "id": "conwallblocker_2", "role": "Бетонные блоки заслона вдоль трассы", "planned_count": 2 },
+        { "id": "sfz_tieluzhang", "role": "Противотранспортный ёж на обочине", "planned_count": 1 },
+        { "id": "lu_zhang_2", "role": "Дорожные барьеры засады", "planned_count": 2 },
+        { "id": "wu_zi_xiang_1", "role": "Выгруженные военные ящики снабжения", "planned_count": 2 },
+        { "id": "sfz_diancangbandui", "role": "Поддоны у разбитого борта", "planned_count": 1 },
+        { "id": "sfz_youtong", "role": "Ржавые бочки ГСМ у прицепа", "planned_count": 2 },
+        { "id": "sfz_luntai_2", "role": "Сорванное запасное колесо", "planned_count": 1 },
+        { "id": "sfz_laji_5", "role": "Раздавленная тара рядом с прицепом", "planned_count": 1 },
+        { "id": "sfz_dishangsanluodemuban", "role": "Щепки и доски борта", "planned_count": 1 }
+      ]
+    },
+    {
+      "id": "site_3_north_weighbridge",
+      "label": "Северо-центральный коридор: заброшенная весовая металлолома",
+      "center": [-4294, 2086],
+      "props": [
+        { "id": "dian_xiang_5", "role": "Распределительный электрошкаф на будке весовой", "planned_count": 1 },
+        { "id": "sfz_peijianxiang", "role": "Кейс запчастей в будке весовщика", "planned_count": 1 },
+        { "id": "sfz_gongjuxiang", "role": "Ящик с инструментами у входа", "planned_count": 1 },
+        { "id": "sfz_daxinggongjuxiang", "role": "Тяжёлая деревянная тара на площадке", "planned_count": 1 },
+        { "id": "sfz_gangjingdui", "role": "Штабель стальных балок на взвешивании", "planned_count": 1 },
+        { "id": "sfz_luntai_2", "role": "Старые покрышки у рампы", "planned_count": 2 },
+        { "id": "sfz_youtong", "role": "Ржавая бочка у стены будки", "planned_count": 1 },
+        { "id": "sfz_laji_4", "role": "Бумаги и мусор весовой", "planned_count": 1 },
+        { "id": "sfz_lajidai", "role": "Мешок мусора за будкой", "planned_count": 1 },
+        { "id": "sfz_dishangsanluodezhuantou", "role": "Битый кирпич у угла будки", "planned_count": 1 }
+      ]
+    },
+    {
+      "id": "site_4_ne_ktp_substation",
+      "label": "Северо-восточная равнина: полевая подстанция КТП и сломанная опора ЛЭП",
+      "center": [-3840, 2100],
+      "props": [
+        { "id": "dian_xiang_5", "role": "Высоковольтный шкаф управления КТП", "planned_count": 1 },
+        { "id": "dian_xiang_8", "role": "Низкий распределительный шкаф", "planned_count": 1 },
+        { "id": "sfz_fadianji", "role": "Резервный переносной генератор на площадке", "planned_count": 1 },
+        { "id": "sfz_gangguandui", "role": "Стальные кабель-каналы и трубы", "planned_count": 1 },
+        { "id": "sfz_luntai_2", "role": "Изоляционная покрышка у ворот", "planned_count": 1 },
+        { "id": "sfz_laji_4", "role": "Технический мусор у щитков", "planned_count": 1 },
+        { "id": "sfz_dishangsanluodezhuantou", "role": "Обломки бетона у сломанной опоры", "planned_count": 1 }
+      ]
+    },
+    {
+      "id": "site_5_east_scrap_yard",
+      "label": "Восточная равнина: сортировочная площадка ЖБИ и металлолома",
+      "center": [-3810, 2280],
+      "props": [
+        { "id": "sfz_jizhuangx_1", "role": "Оливковый грузовой контейнер-бытовка", "planned_count": 1 },
+        { "id": "sfz_shuiniguan", "role": "Сложенные бетонные дренажные трубы ЖБИ", "planned_count": 2 },
+        { "id": "sfz_gangjingdui", "role": "Штабель стальных двутавров", "planned_count": 1 },
+        { "id": "sfz_shizuandui", "role": "Паллета шлакоблоков", "planned_count": 1 },
+        { "id": "sfz_mubandui", "role": "Штабель строительных досок", "planned_count": 1 },
+        { "id": "you_tong_1", "role": "Партия бочек ГСМ у контейнера", "planned_count": 1 },
+        { "id": "sfz_diancangbandui", "role": "Пустые поддоны разгрузки", "planned_count": 1 },
+        { "id": "sfz_laji_5", "role": "Смятая тара и упаковка", "planned_count": 1 },
+        { "id": "sfz_dishangsanluodemuban", "role": "Разбросанные обрезки досок", "planned_count": 1 }
+      ]
+    },
+    {
+      "id": "site_6_south_trench_line",
+      "label": "Южный гребень: старая полевая линия обороны",
+      "center": [-3950, 2552],
+      "props": [
+        { "id": "sfz_csdanyaoxiang", "role": "Патронные ящики на стрелковых позициях", "planned_count": 2 },
+        { "id": "wu_zi_xiang_7", "role": "Длинный ящик снаряжения в нише окопа", "planned_count": 1 },
+        { "id": "sfz_ranhaodetietong", "role": "Ржавая бочка-кострище в укрытом колене", "planned_count": 1 },
+        { "id": "sfz_cstiesiwang", "role": "Бухты колючей проволоки перед бруствером", "planned_count": 3 },
+        { "id": "sfz_dishangsanluodemuban", "role": "Разбитый деревянный настил", "planned_count": 1 },
+        { "id": "sfz_dishangguantou_1", "role": "Пустые консервные банки в окопе", "planned_count": 1 },
+        { "id": "sfz_laji_4", "role": "Окопный мусор и обрывки", "planned_count": 1 }
+      ]
+    },
+    {
+      "id": "site_7_sw_forest_stash",
+      "label": "Юго-западная опушка: скрытая лесная стоянка сталкеров",
+      "center": [-4445, 2315],
+      "props": [
+        { "id": "sfz_micaizhangpeng", "role": "Камуфляжная палатка под елями", "planned_count": 1 },
+        { "id": "sfz_gouhuo", "role": "Потухшее кострище привала", "planned_count": 1 },
+        { "id": "sfz_lvsebeibao", "role": "Зелёный сталкерский рюкзак у палатки", "planned_count": 1 },
+        { "id": "sfz_heisebeibao", "role": "Чёрный рюкзак у бревна", "planned_count": 1 },
+        { "id": "sfz_gongjuxiang", "role": "Полевой ремкомплект", "planned_count": 1 },
+        { "id": "sfz_youtong", "role": "Ржавые бочки-тайники на краю поляны", "planned_count": 2 },
+        { "id": "sfz_dishangguantou_1", "role": "Консервные банки у кострища", "planned_count": 1 },
+        { "id": "sfz_shuipinglaji", "role": "Пустая бутылка", "planned_count": 1 },
+        { "id": "sfz_lajidai", "role": "Мешок с отходами лагеря", "planned_count": 1 }
+      ]
+    },
+    {
+      "id": "site_8_central_trackman_post",
+      "label": "Центральный перекрёсток: путевой пост дорожных ремонтников",
+      "center": [-4066, 2300],
+      "props": [
+        { "id": "sfz_shuiniguan", "role": "Запасная бетонная труба водоотвода", "planned_count": 1 },
+        { "id": "sfz_gangguandui", "role": "Связка стальных труб под навесом", "planned_count": 1 },
+        { "id": "sfz_peijianxiang", "role": "Кейс запчастей путевого инструмента", "planned_count": 1 },
+        { "id": "sfz_gongjuxiang", "role": "Ящик с ручным инструментом", "planned_count": 1 },
+        { "id": "sfz_youtong", "role": "Бочки смазки и ГСМ", "planned_count": 2 },
+        { "id": "sfz_diancangbandui", "role": "Деревянные поддоны", "planned_count": 1 },
+        { "id": "sfz_dishangsanluodemuban", "role": "Обрезки шпал и досок", "planned_count": 1 },
+        { "id": "sfz_shuipinglaji", "role": "Забытая бутылка у навеса", "planned_count": 1 },
+        { "id": "sfz_laji_4", "role": "Рабочий мусор на площадке", "planned_count": 1 }
+      ]
+    }
+  ]
+}

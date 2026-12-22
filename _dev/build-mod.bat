@@ -31,16 +31,16 @@ if not defined PRISM_INSTANCE (
     exit /b 1
 )
 
-rem A running client keeps the mod JAR open. Replacing that file breaks class and
-rem resource lookups in the live session (NoClassDefFoundError, "Missing bundled
-rem ... resource") and crashes the world server on exit. Building is safe, so only
-rem the instance update is blocked; use _dev\gradlew.bat build when the game stays open.
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\deploy-mod.ps1" -InstancePath "%PRISM_INSTANCE%" -CheckOnly
+rem Builds are forbidden while the game is running: the queue, build-mod.bat and
+rem gradlew.bat refuse to start, and a running client keeps the mod JAR open.
+rem Replacing that file breaks class and resource lookups in the live session
+rem (NoClassDefFoundError, "Missing bundled ... resource") and crashes the world
+rem server on exit. Refuse before compiling as well as before copying.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\assert-game-closed.ps1"
 if errorlevel 1 (
     echo.
-    echo Обновление instance отменено: игра RaidPack запущена.
+    echo Сборка отменена: игра RaidPack запущена или её состояние не проверено.
     echo Закройте игру и повторите _dev\build-mod.bat.
-    echo Только компиляция без копирования: _dev\gradlew.bat build
     pause
     exit /b 1
 )

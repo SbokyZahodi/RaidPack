@@ -19,6 +19,8 @@ public final class AnomalousEventContent {
             () -> new AnomalousContainerItem(false));
     public static final RegistryObject<Item> UNSTABLE_CASE = ExampleMod.ITEMS.register("unstable_artefact_case",
             () -> new AnomalousContainerItem(true));
+    public static final RegistryObject<Item> RARE_PACK = ExampleMod.ITEMS.register("rare_artefact_pack",
+            () -> new AnomalousContainerItem(false, true));
     public static final RegistryObject<Item> SCANNER = ExampleMod.ITEMS.register("anomaly_scanner",
             AnomalyScannerItem::new);
     private AnomalousEventContent() { }

@@ -31,6 +31,8 @@ public final class ProjectYCharacterCreationScreen extends ProjectYMenuDialog {
     private DialogButton backButton;
     private MultiLineLabel error = MultiLineLabel.EMPTY;
     private boolean busy;
+    private float errorShakeElapsed = 1.0F;
+    private static final float ERROR_SHAKE_DURATION = 0.28F;
 
     public ProjectYCharacterCreationScreen(Screen parent) {
         super(TITLE, 320);
@@ -87,6 +89,7 @@ public final class ProjectYCharacterCreationScreen extends ProjectYMenuDialog {
     private void fail(String message) {
         busy = false;
         error = MultiLineLabel.create(font, Component.literal(message), panelWidth - 2 * PADDING);
+        errorShakeElapsed = 0.0F;
         setInputsVisible(true);
         updateCreateButton();
     }
@@ -126,6 +129,9 @@ public final class ProjectYCharacterCreationScreen extends ProjectYMenuDialog {
 
     @Override
     void renderContent(GuiGraphics graphics) {
+        if (errorShakeElapsed < ERROR_SHAKE_DURATION) {
+            errorShakeElapsed += dialogFrameDt();
+        }
         if (busy) {
             ProjectYVanillaLoading.drawRotor(graphics, panelWidth / 2, 49, 0.7F);
             drawLabel(graphics, CREATING, (panelWidth - font.width(CREATING)) / 2.0F, 88, ProjectYMenuArt.AMBER, 9);
@@ -134,8 +140,26 @@ public final class ProjectYCharacterCreationScreen extends ProjectYMenuDialog {
         drawLabel(graphics, Component.translatable("menu.raidpack.creation.heading"), PADDING, PADDING,
                 ProjectYMenuArt.TEXT, 12);
         drawLabel(graphics, CALLSIGN, PADDING, 38, ProjectYMenuArt.MUTED, 8);
-        error.renderLeftAlignedNoShadow(graphics, PADDING, BUTTON_TOP + BUTTON_HEIGHT + 8,
+        float shakeX = UiAnim.dampedShake(errorShakeElapsed, ERROR_SHAKE_DURATION, 2.5F, 3.5F);
+        error.renderLeftAlignedNoShadow(graphics, Math.round(PADDING + shakeX), BUTTON_TOP + BUTTON_HEIGHT + 8,
                 10, ProjectYMenuArt.DANGER);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (!busy && (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)) {
+            if (nameEdit != null && nameEdit.getValue().trim().isEmpty()) {
+                errorShakeElapsed = 0.0F;
+                ProjectYUiSounds.itemDeny();
+                return true;
+            }
+            if (createButton != null && createButton.active) {
+                ProjectYUiSounds.click();
+                createCharacter();
+                return true;
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -147,6 +171,7 @@ public final class ProjectYCharacterCreationScreen extends ProjectYMenuDialog {
 
     private final class CallsignField extends EditBox {
         private static final int INSET = 7;
+        private float focusProgress;
 
         CallsignField() {
             super(ProjectYCharacterCreationScreen.this.font, PADDING, FIELD_TOP,
@@ -167,16 +192,22 @@ public final class ProjectYCharacterCreationScreen extends ProjectYMenuDialog {
 
         @Override
         public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            focusProgress = UiAnim.approach(focusProgress, isFocused() ? 1.0F : 0.0F, dialogFrameDt(), 18.0F);
+            float shakeX = UiAnim.dampedShake(errorShakeElapsed, ERROR_SHAKE_DURATION, 2.5F, 3.5F);
+            float dangerFlash = UiAnim.pulse(errorShakeElapsed, ERROR_SHAKE_DURATION);
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-            int right = getX() + getWidth();
+            int left = Math.round(getX() + shakeX);
+            int right = left + getWidth();
             int bottom = getY() + getHeight();
-            modern.setColor(0xE5182023);
-            modern.fillRoundRect(getX(), getY(), right, bottom, 3);
-            modern.setColor(isFocused() ? ProjectYMenuArt.AMBER : 0x996A7376);
-            modern.setStrokeWidth(0.65F);
-            modern.strokeRoundRect(getX() + 0.5F, getY() + 0.5F, right - 0.5F, bottom - 0.5F, 3);
+            modern.setColor(0xE8101114);
+            modern.fillRoundRect(left, getY(), right, bottom, 3);
+            int focusBorder = UiAnim.lerpArgb(0x8E4E5258, ProjectYMenuArt.AMBER, focusProgress);
+            int border = dangerFlash > 0.01F ? UiAnim.lerpArgb(focusBorder, ProjectYMenuArt.DANGER, dangerFlash) : focusBorder;
+            modern.setColor(border);
+            modern.setStrokeWidth(UiAnim.lerp(0.65F, 0.85F, Math.max(focusProgress, dangerFlash)));
+            modern.strokeRoundRect(left + 0.5F, getY() + 0.5F, right - 0.5F, bottom - 0.5F, 3);
             graphics.pose().pushPose();
-            graphics.pose().translate(INSET, (getHeight() - font.lineHeight) / 2.0F, 0);
+            graphics.pose().translate(INSET + shakeX, (getHeight() - font.lineHeight) / 2.0F, 0);
             try {
                 super.renderWidget(graphics, mouseX - INSET, mouseY, partialTick);
             } finally {

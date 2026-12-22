@@ -24,9 +24,11 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-MAP_ADAPT = Path(__file__).resolve().parents[1] / "map-adapt"
-if str(MAP_ADAPT) not in sys.path:
-    sys.path.insert(0, str(MAP_ADAPT))
+MAP_STUDIO = Path(__file__).resolve().parent
+MAP_ADAPT = MAP_STUDIO.parent / "map-adapt"
+for _p in (MAP_STUDIO, MAP_ADAPT):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 from dress_agroprom import (  # noqa: E402
     AIR,
@@ -47,6 +49,15 @@ from fortify_military_warehouse import refresh_chunk_timestamps  # noqa: E402
 from nbtlib import get, read_nbt, write_nbt  # noqa: E402
 import smooth_terrain as terrain  # noqa: E402
 from rework_military_bunker import world_hashes  # noqa: E402
+from scene_assets import (  # noqa: E402
+    CARDINAL_VEC,
+    FORBIDDEN_LIGHT_BLOCKS,
+    FORBIDDEN_POLICY_BLOCKS as FORBIDDEN_VANILLA_BLOCKS,
+    AssetLibrary,
+    PlanOverlay,
+    framed_camo_state,
+    opposite_cardinal,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WORLD_DEFAULT = INSTANCE / "saves/projecty-world"
@@ -55,72 +66,49 @@ BACKUPS_DEFAULT = REPO_ROOT / "_dev/backups"
 PALETTE_PATH = REPO_ROOT / "_dev/docs/workflow/stalker-materials/palette.json"
 
 # Protected blocks/entities that should never be silently overwritten unless explicitly allowed.
-PROTECTED_PREFIXES = ("examplemod:",)
+PROTECTED_PREFIXES = ("examplemod:", "raidpack:security_vault_door", "raidpack:granit_gold_safe", "raidpack:granit_vault_door")
 PROTECTED_VEGETATION = ("leaves", "_wood", "_log")
-
-# Vanilla light emitters forbidden by Project Y lighting policy (remove_light_sources.py).
-FORBIDDEN_LIGHT_BLOCKS = {
-    "minecraft:sea_lantern", "minecraft:glowstone", "minecraft:torch",
-    "minecraft:wall_torch", "minecraft:lantern", "minecraft:soul_lantern",
-    "minecraft:shroomlight", "minecraft:jack_o_lantern", "minecraft:ochre_froglight",
-    "minecraft:verdant_froglight", "minecraft:pearlescent_froglight", "minecraft:light",
-}
-
-# Vanilla blocks explicitly banned by user preference / STALKER_X256 compatibility.
-FORBIDDEN_VANILLA_BLOCKS = {
-    "minecraft:coal_block",      # Invisible in STALKER_X256
-    "minecraft:barrel",          # Banned by user preference — never use vanilla barrels as containers/props
-    "minecraft:spruce_door",     # Unretextured 16px vanilla wooden door (use oak_door or iron_door in STALKER_X256!)
-    "minecraft:birch_door",      # Unretextured 16px vanilla door
-    "minecraft:jungle_door",     # Unretextured 16px vanilla door
-    "minecraft:acacia_door",     # Unretextured 16px vanilla door
-    "minecraft:dark_oak_door",   # Unretextured 16px vanilla door
-}
+FACES = {"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}
 
 
 def load_stalker_palette() -> dict:
     return json.loads(PALETTE_PATH.read_text(encoding="utf-8"))
 
 
-def make_sign_be(pos: tuple[int, int, int], lines: list[str], color: str = "black") -> dict:
-    assert len(lines) <= 4
-    text = [json.dumps({"text": s}, ensure_ascii=False) for s in lines]
-    text += ['{"text":""}'] * (4 - len(text))
-    side = {"messages": (9, (8, text)), "color": (8, color), "has_glowing_text": (1, 0)}
-    return {
-        "id": (8, "minecraft:sign"),
-        "x": (3, pos[0]),
-        "y": (3, pos[1]),
-        "z": (3, pos[2]),
-        "front_text": (10, side),
-        "back_text": (10, copy.deepcopy(side)),
-        "is_waxed": (1, 1),
-    }
+def make_collapsible_state(face: str, rot_split: bool = False) -> dict:
+    return state(
+        "framedblocks:framed_collapsible_block",
+        face=face,
+        glowing="false",
+        propagates_skylight="false",
+        rot_split_line="true" if rot_split else "false",
+        waterlogged="false",
+    )
 
 
-def make_lore_barrel_be(pos: tuple[int, int, int], custom_name: str, title: str, author: str, pages: list[str]) -> dict:
-    """Create a minecraft:barrel BlockEntity containing a readable written_book."""
-    json_pages = [json.dumps({"text": p}, ensure_ascii=False) for p in pages]
-    book_tag = {
-        "title": (8, title),
-        "author": (8, author),
-        "resolved": (1, 1),
-        "generation": (3, 0),
-        "pages": (9, (8, json_pages)),
-    }
-    item = {
-        "Slot": (1, 13),
-        "id": (8, "minecraft:written_book"),
-        "Count": (1, 1),
-        "tag": (10, book_tag),
-    }
+def make_collapsible_be(
+    x: int, y: int, z: int, material: str, face: str, depths: tuple[int, int, int, int], props: dict[str, str] | None = None
+) -> dict:
+    full = material if ":" in material else "minecraft:" + material
+    if len(depths) != 4 or not all(isinstance(d, int) and 0 <= d <= 16 for d in depths) or max(depths) == 0:
+        raise ValueError(f"Invalid FramedBlocks depths {depths} at {(x, y, z)}")
+    offsets = sum((16 - d) << (5 * i) for i, d in enumerate(depths))
+    st: dict = {"Name": (8, full)}
+    if props:
+        st["Properties"] = (10, {k: (8, str(v)) for k, v in props.items()})
     return {
-        "id": (8, "minecraft:barrel"),
-        "x": (3, pos[0]),
-        "y": (3, pos[1]),
-        "z": (3, pos[2]),
-        "CustomName": (8, json.dumps({"text": custom_name}, ensure_ascii=False)),
-        "Items": (9, (10, [item])),
+        "id": (8, "framedblocks:framed_collapsible_block"),
+        "keepPacked": (1, 0),
+        "x": (3, x),
+        "y": (3, y),
+        "z": (3, z),
+        "camo": (10, {"type": (8, "framedblocks:block"), "state": (10, st)}),
+        "face": (3, FACES[face]),
+        "offsets": (3, offsets),
+        "glowing": (1, 0),
+        "intangible": (1, 0),
+        "reinforced": (1, 0),
+        "updated": (1, 3),
     }
 
 
@@ -134,9 +122,11 @@ def det_hash(x: int, y: int, z: int, salt: int = 0) -> float:
 class StudioWorkbench(OfficePlan):
     """High-level safe POI editor with architectural grammar and prop management."""
 
-    def __init__(self, view: WorldView, allowed_bounds: tuple[int, int, int, int, int, int]):
+    def __init__(self, view: WorldView, allowed_bounds: tuple[int, int, int, int, int, int], *, strict_hd: bool = True):
         super().__init__(view)
         self.allowed_bounds = allowed_bounds  # (x0, x1, y0, y1, z0, z1)
+        self.strict_hd = strict_hd
+        self.assets = AssetLibrary(tex_res=64)
         self.features = Counter()
         self.prop_log = []
         self.removed_props = []
@@ -152,6 +142,81 @@ class StudioWorkbench(OfficePlan):
         else:
             self.loot_allow = set()
 
+    def close(self):
+        self.assets.close()
+        if hasattr(self, "jar") and self.jar:
+            self.jar.close()
+
+    def to_overlay(self) -> PlanOverlay:
+        """Expose current uncommitted edits + BlockEntities as a live PlanOverlay."""
+        return PlanOverlay(view=self.view, edits=self.edits, bes=self.bes)
+
+    def create_solver(self):
+        """Return a LayoutSolver bound to this workbench and shared AssetLibrary."""
+        from layout_solver import LayoutSolver
+        return LayoutSolver(self, assets=self.assets)
+
+    def verify(
+        self,
+        bbox: tuple[int, int, int, int, int, int] | None = None,
+        *,
+        spec: dict | None = None,
+        outdoor: bool = False,
+        check_hd: bool = True,
+    ) -> dict:
+        """Run unified map_verify CI-gate against live uncommitted edits in memory."""
+        from map_verify import verify_region
+        return verify_region(
+            self.to_overlay(),
+            bbox or self.allowed_bounds,
+            assets=self.assets,
+            spec=spec,
+            outdoor=outdoor,
+            check_hd=check_hd,
+        )
+
+    def preview_gpu(
+        self,
+        out_dir: Path,
+        bbox: tuple[int, int, int, int, int, int] | None = None,
+        *,
+        spec: dict | None = None,
+        whitebox: bool = False,
+        outdoor: bool = False,
+        clip_y: int | None = None,
+        title: str = "StudioWorkbench Preview",
+    ) -> dict:
+        """Render Cutaway + Auto Player-POV + Beauty/CAD sheets from memory BEFORE writing to disk!"""
+        from gpu_inspector import (
+            CadOverlayData,
+            GpuInspector,
+            auto_cameras_from_report,
+            build_gpu_mesh,
+            make_contact_sheet,
+            render_beauty_vs_cad_pair,
+            render_cutaway_sheet,
+        )
+        target_box = bbox or self.allowed_bounds
+        overlay = self.to_overlay()
+        rep = self.verify(target_box, spec=spec, outdoor=outdoor)
+        cad = CadOverlayData.from_verify_report(rep)
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        with AssetLibrary(tex_res=256) as hd_assets, GpuInspector(hd_assets, tex_res=256) as insp:
+            cut_p = out_dir / "preview_cutaway.png"
+            render_cutaway_sheet(insp, overlay, target_box, clip_y=clip_y, cad_overlay=cad, whitebox=whitebox, title=f"{title} — Cutaway").save(cut_p)
+
+            cams = auto_cameras_from_report(target_box, rep, max_views=6)
+            pov_p = out_dir / "preview_pov.png"
+            mesh = build_gpu_mesh(overlay, hd_assets, target_box, whitebox=whitebox)
+            imgs = insp.render_views(mesh, cams, size=(840, 480), whitebox=whitebox, outdoor=outdoor)
+            make_contact_sheet(imgs, cols=2, title=f"{title} — Auto Player-POV").save(pov_p)
+
+            cad_p = out_dir / "preview_cad.png"
+            render_beauty_vs_cad_pair(insp, overlay, target_box, cams[:4], cad, title=f"{title} — Beauty vs CAD").save(cad_p)
+
+        return {"verify": rep, "cutaway": str(cut_p), "pov": str(pov_p), "cad": str(cad_p)}
+
     def in_bounds(self, p: tuple[int, int, int]) -> bool:
         x0, x1, y0, y1, z0, z1 = self.allowed_bounds
         return x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and z0 <= p[2] <= z1
@@ -162,9 +227,16 @@ class StudioWorkbench(OfficePlan):
     def put(self, p: tuple[int, int, int], block: dict, entity: dict | None = None, *, force: bool = False):
         assert self.in_bounds(p), f"Edit outside workbench bounds: {p}"
         new_name = get(block, "Name")
-        assert new_name not in FORBIDDEN_LIGHT_BLOCKS, f"Forbidden vanilla light block: {new_name} at {p}"
-        assert new_name not in FORBIDDEN_VANILLA_BLOCKS, f"Forbidden vanilla block: {new_name} at {p}"
-        assert not (new_name.startswith("minecraft:") and "sign" in new_name), f"Vanilla signs banned (show, don't tell): {new_name} at {p}"
+        raw_props = get(block, "Properties", {}) or {}
+        str_props = {k: str(v[1] if isinstance(v, tuple) else v) for k, v in raw_props.items()}
+        camo_name = framed_camo_state(entity)[0] if new_name.startswith("framedblocks:") else None
+        if self.strict_hd:
+            ok, reason = self.assets.is_block_allowed(new_name, str_props, camo_name=camo_name)
+            assert ok, f"Disallowed material/policy block at {p}: {reason} ({new_name})"
+        else:
+            assert new_name not in FORBIDDEN_LIGHT_BLOCKS, f"Forbidden vanilla light block: {new_name} at {p}"
+            assert new_name not in FORBIDDEN_VANILLA_BLOCKS, f"Forbidden vanilla block: {new_name} at {p}"
+            assert not (new_name.startswith("minecraft:") and "sign" in new_name), f"Vanilla signs banned: {new_name} at {p}"
 
         orig = self.view.block(p)
         orig_name = get(orig, "Name")
@@ -330,28 +402,235 @@ class StudioWorkbench(OfficePlan):
         self.features["props_placed"] += 1
         return True
 
-    def place_sign(self, pos: tuple[int, int, int], facing: str, lines: list[str], wood: str = "spruce"):
-        if self.name(pos) not in AIR and not self.name(pos).endswith("_wall_sign"):
-            return False
-        self.put(pos, state(f"{wood}_wall_sign", facing=facing, waterlogged="false"), make_sign_be(pos, lines))
-        self.features["signs"] += 1
-        return True
+    def place_sign(self, *args, **kwargs):
+        raise RuntimeError("Vanilla signs are banned in Project Y (show, don't tell).")
 
-    def place_lore_barrel(
+    def place_lore_barrel(self, *args, **kwargs):
+        raise RuntimeError("Vanilla minecraft:barrel is banned in Project Y (use ZCraft props).")
+
+    # =========================================================================
+    # PARAMETRIC NON-CUBIC ARCHITECTURE PRIMITIVES (FramedBlocks + RaidPack)
+    # =========================================================================
+
+    def put_collapsible(
         self,
         pos: tuple[int, int, int],
-        facing: str,
-        custom_name: str,
-        title: str,
-        author: str,
-        pages: list[str],
+        material: str,
+        face: str,
+        depths: tuple[int, int, int, int],
+        *,
+        rot_split: bool = False,
+        camo_props: dict[str, str] | None = None,
     ):
+        """Place a FramedBlocks collapsible block with strict HD camo validation."""
         self.put(
             pos,
-            state("barrel", facing=facing, open="false"),
-            make_lore_barrel_be(pos, custom_name, title, author, pages),
+            make_collapsible_state(face, rot_split=rot_split),
+            make_collapsible_be(*pos, material, face, depths, props=camo_props),
         )
-        self.features["lore_books"] += 1
+        self.features["framed_blocks"] += 1
+
+    def build_monolithic_beam(
+        self,
+        *,
+        axis: str,
+        span_min: int,
+        span_max: int,
+        cross_coord: int,
+        y_beam: int,
+        material: str = "stone_bricks",
+        depth: int = 8,
+    ):
+        """Build a monolithic FramedBlocks ceiling beam + zero-step (0/16) wall haunches."""
+        if axis == "x":
+            for x in range(span_min, span_max + 1):
+                if x == span_min:
+                    d = (16, 16, depth, depth)
+                elif x == span_max:
+                    d = (depth, depth, 16, 16)
+                else:
+                    d = (depth, depth, depth, depth)
+                self.put_collapsible((x, y_beam, cross_coord), material, "down", d)
+        else:
+            for z in range(span_min, span_max + 1):
+                if z == span_min:
+                    d = (depth, 16, 16, depth)
+                elif z == span_max:
+                    d = (16, depth, depth, 16)
+                else:
+                    d = (depth, depth, depth, depth)
+                self.put_collapsible((cross_coord, y_beam, z), material, "down", d)
+        self.features["monolithic_beams"] += 1
+
+    def route_bunker_cable(
+        self,
+        start: tuple[int, int, int],
+        end: tuple[int, int, int],
+        mount: str = "ceiling",
+        *,
+        require_min_len: int = 3,
+    ) -> int:
+        """Route a continuous raidpack:bunker_cable conduit with solid backing & zero-stub guarantee."""
+        x0, y0, z0 = start
+        x1, y1, z1 = end
+        changed = sum(1 for a, b in ((x0, x1), (y0, y1), (z0, z1)) if a != b)
+        assert changed <= 1, f"route_bunker_cable expects an axis-aligned segment: {start} -> {end}"
+        if x0 != x1:
+            axis = "x"
+            step = 1 if x1 >= x0 else -1
+            coords = [(x, y0, z0) for x in range(x0, x1 + step, step)]
+        elif y0 != y1:
+            axis = "y"
+            step = 1 if y1 >= y0 else -1
+            coords = [(x0, y, z0) for y in range(y0, y1 + step, step)]
+        else:
+            axis = "z"
+            step = 1 if z1 >= z0 else -1
+            coords = [(x0, y0, z) for z in range(z0, z1 + step, step)]
+
+        assert len(coords) >= require_min_len, (
+            f"Refusing to place short {len(coords)}-block bunker_cable stub at {start}->{end} (min={require_min_len})"
+        )
+        back_vec = {
+            "wall_north": (0, 0, -1), "wall_south": (0, 0, 1),
+            "wall_west": (-1, 0, 0), "wall_east": (1, 0, 0),
+            "ceiling": (0, 1, 0),
+        }[mount]
+        placed = 0
+        for p in coords:
+            bx, by, bz = p[0] + back_vec[0], p[1] + back_vec[1], p[2] + back_vec[2]
+            if self.name((bx, by, bz)) in AIR:
+                continue
+            if self.name(p) in AIR:
+                self.set_block(*p, "raidpack:bunker_cable", axis=axis, mount=mount)
+                placed += 1
+        self.features["bunker_cables"] += placed
+        return placed
+
+    def build_staircase_flight(
+        self,
+        start_pos: tuple[int, int, int],
+        direction: str,
+        steps: int,
+        width: int = 2,
+        *,
+        up: bool = True,
+        stair_mat: str = "stone_brick_stairs",
+        base_mat: str = "stone_bricks",
+        ceiling_mat: str = "stone_bricks",
+        clear_headroom: int = 3,
+    ):
+        """Build a guaranteed walkable stair flight with solid backing, ceiling lining, and >=3m headroom."""
+        sx, sy, sz = start_pos
+        vx, vz = CARDINAL_VEC[direction]
+        px, pz = -vz, vx
+        stair_fac = direction if up else opposite_cardinal(direction)
+        for i in range(steps):
+            ty = sy + i if up else sy - i
+            for w in range(width):
+                tx, tz = sx + vx * i + px * w, sz + vz * i + pz * w
+                self.set_block(tx, ty - 1, tz, base_mat)
+                self.set_block(tx, ty, tz, stair_mat, facing=stair_fac, half="bottom", shape="straight", waterlogged="false")
+                for h in range(1, clear_headroom + 1):
+                    self.set_block(tx, ty + h, tz, "air")
+                self.set_block(tx, ty + clear_headroom + 1, tz, ceiling_mat)
+        self.features["stair_flights"] += 1
+
+    def build_u_staircase(
+        self,
+        top_landing_pos: tuple[int, int, int],
+        first_dir: str,
+        first_steps: int,
+        turn_dir: str,
+        second_steps: int,
+        width: int = 2,
+        *,
+        stair_mat: str = "stone_brick_stairs",
+        base_mat: str = "stone_bricks",
+        ceiling_mat: str = "stone_bricks",
+    ):
+        """Build a guaranteed bidirectional U/L-turn staircase with a flush width x width turnaround landing."""
+        tx, ty, tz = top_landing_pos
+        v1x, v1z = CARDINAL_VEC[first_dir]
+        p1x, p1z = -v1z, v1x
+        # Top entry landing
+        for w in range(width):
+            lx, lz = tx + p1x * w, tz + p1z * w
+            self.set_block(lx, ty - 1, lz, base_mat)
+            for h in range(0, 3):
+                self.set_block(lx, ty + h, lz, "air")
+            self.set_block(lx, ty + 3, lz, ceiling_mat)
+        # First descending flight
+        self.build_staircase_flight(
+            (tx + v1x, ty - 1, tz + v1z), first_dir, first_steps, width,
+            up=False, stair_mat=stair_mat, base_mat=base_mat, ceiling_mat=ceiling_mat,
+        )
+        # Mid flush turnaround landing (width x width) at Y = ty - first_steps
+        mid_y = ty - first_steps
+        m_origin_x = tx + v1x * (first_steps + 1)
+        m_origin_z = tz + v1z * (first_steps + 1)
+        for d in range(width):
+            for w in range(width):
+                mx = m_origin_x + v1x * d + p1x * w
+                mz = m_origin_z + v1z * d + p1z * w
+                self.set_block(mx, mid_y - 1, mz, base_mat)
+                for h in range(0, 3):
+                    self.set_block(mx, mid_y + h, mz, "air")
+                self.set_block(mx, mid_y + 3, mz, ceiling_mat)
+        # Second descending flight along turn_dir, aligned cleanly to the mid landing edge!
+        v2x, v2z = CARDINAL_VEC[turn_dir]
+        p2x, p2z = -v2z, v2x
+        land_xs = [m_origin_x + v1x * d + p1x * w for d in range(width) for w in range(width)]
+        land_zs = [m_origin_z + v1z * d + p1z * w for d in range(width) for w in range(width)]
+        lx0, lx1, lz0, lz1 = min(land_xs), max(land_xs), min(land_zs), max(land_zs)
+        if turn_dir == "south":
+            s2_x, s2_z = (lx1 if p2x < 0 else lx0), lz1 + 1
+        elif turn_dir == "north":
+            s2_x, s2_z = (lx1 if p2x < 0 else lx0), lz0 - 1
+        elif turn_dir == "east":
+            s2_x, s2_z = lx1 + 1, (lz1 if p2z < 0 else lz0)
+        else:  # west
+            s2_x, s2_z = lx0 - 1, (lz1 if p2z < 0 else lz0)
+        self.build_staircase_flight(
+            (s2_x, mid_y - 1, s2_z), turn_dir, second_steps, width,
+            up=False, stair_mat=stair_mat, base_mat=base_mat, ceiling_mat=ceiling_mat,
+        )
+        self.features["u_staircases"] += 1
+
+    def cut_through_portal(
+        self,
+        *,
+        wall_axis: str,
+        wall_coord: int,
+        thickness: int,
+        span_min: int,
+        span_max: int,
+        y_floor: int,
+        height: int = 3,
+        frame_mat: str = "black_concrete",
+        arch_chamfer: bool = True,
+    ):
+        """Cut a doorway/archway cleanly through full wall thickness (1..3 blocks) with safe threshold."""
+        for t in range(thickness):
+            wc = wall_coord + t
+            for s in range(span_min, span_max + 1):
+                for h in range(height):
+                    pos = (wc, y_floor + h, s) if wall_axis == "x" else (s, y_floor + h, wc)
+                    self.set_block(*pos, "air")
+                thr = (wc, y_floor - 1, s) if wall_axis == "x" else (s, y_floor - 1, wc)
+                self.set_block(*thr, "chiseled_stone_bricks")
+                top_p = (wc, y_floor + height, s) if wall_axis == "x" else (s, y_floor + height, wc)
+                self.set_block(*top_p, frame_mat)
+            if arch_chamfer and (span_max - span_min + 1) >= 3 and height >= 3:
+                # 45-deg top corner haunches using FramedBlocks face=down
+                y_top = y_floor + height - 1
+                if wall_axis == "x":
+                    self.put_collapsible((wc, y_top, span_min), frame_mat, "down", (0, 16, 16, 0))
+                    self.put_collapsible((wc, y_top, span_max), frame_mat, "down", (16, 0, 0, 16))
+                else:
+                    self.put_collapsible((span_min, y_top, wc), frame_mat, "down", (16, 16, 0, 0))
+                    self.put_collapsible((span_max, y_top, wc), frame_mat, "down", (0, 0, 16, 16))
+        self.features["cut_portals"] += 1
 
     # =========================================================================
     # ARCHITECTURAL GRAMMAR PRIMITIVES (Anti-Boxiness Kit)
@@ -545,9 +824,13 @@ class StudioWorkbench(OfficePlan):
         start: tuple[int, int, int],
         end: tuple[int, int, int],
         *,
-        material: str = "chain",
+        material: str = "raidpack:bunker_cable",
     ):
-        """Run a thin industrial overhead pipe/cable conduit using horizontal chains or iron bars."""
+        """Run an overhead industrial cable tray (raidpack:bunker_cable; vanilla chains banned)."""
+        if material == "chain" or material == "minecraft:chain":
+            material = "raidpack:bunker_cable"
+        if material == "raidpack:bunker_cable":
+            return self.route_bunker_cable(start, end, mount="ceiling", require_min_len=1)
         x0, y, z0 = start
         x1, _, z1 = end
         axis = "z" if x0 == x1 else "x"
@@ -556,9 +839,7 @@ class StudioWorkbench(OfficePlan):
         coords = [(x0, y, z) for z in range(z0, z1 + dz, dz)] if axis == "z" else [(x, y, z0) for x in range(x0, x1 + dx, dx)]
         for p in coords:
             if self.name(p) in AIR:
-                if material == "chain":
-                    self.set_block(*p, "chain", axis=axis, waterlogged="false")
-                elif material == "iron_bars":
+                if material == "iron_bars":
                     props = {"waterlogged": "false"}
                     if axis == "x":
                         props.update(east="true", west="true", north="false", south="false")
@@ -665,6 +946,32 @@ class StudioWorkbench(OfficePlan):
         self.features["wall_panels"] += 1
 
 
+def _affected_pda_sectors(edits: dict) -> list[str]:
+    """Return PDA map atlas sector IDs whose rendered bounds intersect edited block coords."""
+    manifest_path = Path(__file__).resolve().parents[3] / "mods" / "01-raidpack-core" / "src" / "main" / "resources" / "assets" / "raidpack" / "pda_map" / "index.json"
+    if not edits or not manifest_path.is_file():
+        return []
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    xs = [p[0] for p in edits]
+    zs = [p[2] for p in edits]
+    ex0, ex1, ez0, ez1 = min(xs), max(xs), min(zs), max(zs)
+    hit: list[str] = []
+    for sec in data.get("sectors", []):
+        sid = sec.get("id")
+        if not isinstance(sid, str):
+            continue
+        sx0 = float(sec.get("minX", 0.0))
+        sz0 = float(sec.get("minZ", 0.0))
+        sx1 = sx0 + float(sec.get("widthBlocks", 0.0))
+        sz1 = sz0 + float(sec.get("heightBlocks", 0.0))
+        if ex1 >= sx0 and ex0 <= sx1 and ez1 >= sz0 and ez0 <= sz1:
+            hit.append(sid)
+    return hit
+
+
 def commit_workbench(
     plan_builder,
     *,
@@ -674,17 +981,36 @@ def commit_workbench(
     template_path: Path = TEMPLATE_DEFAULT,
     backups_dir: Path = BACKUPS_DEFAULT,
     description: str = "",
+    verify_bbox: tuple[int, int, int, int, int, int] | None = None,
+    verify_spec: dict | None = None,
+    verify_outdoor: bool = False,
+    enforce_verify: bool = True,
+    refresh_pda_map: bool = False,
+    build_mod_on_pda_refresh: bool = False,
 ):
-    """Safely dry-run or apply a StudioWorkbench plan with exclusive session.lock, staging & SHA-256 backup."""
+    """Safely dry-run or apply a StudioWorkbench plan with mandatory map_verify CI-gate & session.lock."""
     import msvcrt
 
     lock_path = world_path / "session.lock"
+    post_refresh_sectors: list[str] = []
     with lock_path.open("r+b") as lock:
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         try:
             view = WorldView(world_path)
             plan = plan_builder(view)
             try:
+                verify_report = None
+                if enforce_verify:
+                    v_box = verify_bbox or plan.allowed_bounds
+                    verify_report = plan.verify(v_box, spec=verify_spec, outdoor=verify_outdoor)
+                    if verify_report["status"] != "PASS":
+                        from map_verify import print_verify_summary
+                        print_verify_summary(verify_report, limit=15)
+                        if apply:
+                            raise RuntimeError(
+                                f"BLOCKED --apply: map_verify CI-gate FAILED with {verify_report['counts']['errors']} errors "
+                                f"({verify_report['counts']['errors_by_code']}). Fix defects before writing to world!"
+                            )
                 journal = [
                     {
                         "pos": list(p),
@@ -801,10 +1127,12 @@ def commit_workbench(
                         assert all(final_hashes[k] == v for k, v in original_hashes.items() if k not in changed_rel)
                         if template_hashes is not None:
                             assert template_hashes == world_hashes(template_path), "Protected template changed!"
+                        affected_pda = _affected_pda_sectors(plan.edits)
                         summary.update(
                             applied=True,
                             template_unchanged=True,
                             unchanged_world_files_verified=len(final_hashes) - len(changed_rel),
+                            pda_map_affected_sectors=affected_pda,
                         )
                         report_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
                     except BaseException:
@@ -813,9 +1141,26 @@ def commit_workbench(
                             assert p.read_bytes() == originals[p]
                         raise
                     print("APPLIED_AND_VERIFIED", json.dumps(summary, ensure_ascii=False))
-                    return summary
+                    if affected_pda and not refresh_pda_map:
+                        print(
+                            f"PDA_MAP_REFRESH_REMINDER: affected sectors={','.join(affected_pda)}. "
+                            "Run: py -3 _dev/tools/build_pda_map.py --sectors changed --export --build-mod"
+                        )
+                    post_refresh_sectors = affected_pda if (apply and refresh_pda_map and affected_pda) else []
             finally:
-                plan.jar.close()
+                plan.close()
         finally:
             lock.seek(0)
             msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+
+    if post_refresh_sectors:
+        import subprocess
+        import sys
+        pda_script = Path(__file__).resolve().parents[1] / "build_pda_map.py"
+        cmd = [sys.executable, str(pda_script), "--sectors", ",".join(post_refresh_sectors), "--world", str(world_path), "--export"]
+        if build_mod_on_pda_refresh:
+            cmd.append("--build-mod")
+        proc = subprocess.run(cmd, cwd=str(Path(__file__).resolve().parents[3]))
+        if proc.returncode != 0:
+            raise RuntimeError(f"PDA map refresh failed with exit code {proc.returncode}")
+    return summary

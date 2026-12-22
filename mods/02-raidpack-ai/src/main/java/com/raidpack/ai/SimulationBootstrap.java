@@ -104,6 +104,7 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
     }
     private void close() {
         com.raidpack.ai.boss.BossDirector.finish();
+        com.raidpack.ai.mutant.UndergroundMutantDirector.finish();
         com.raidpack.ai.events.RaidEventDirector.finish();
         if (runtime != null) { runtime.finish(); checkpoint(); }
         CombatAwareness.unbind();

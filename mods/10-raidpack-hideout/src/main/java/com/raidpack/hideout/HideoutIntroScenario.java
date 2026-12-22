@@ -5,8 +5,8 @@ import java.util.List;
 /**
  * Pure-Java choreography, monotone cubic camera curves, and foley markers for
  * the hideout login intro: sitting relaxed on the sofa looking slightly upward,
- * lowering the gaze forward, standing up reluctantly with body weight, then
- * drawing the weapon and entering TaCZ inspect with full player control.
+ * lowering the gaze forward, and standing up reluctantly with body weight
+ * before returning full player control.
  *
  * <p>Uses Fritsch-Carlson monotone cubic Hermite interpolation (matching
  * {@code PlayerDeathScenario}) so every camera channel stays C1-continuous
@@ -21,11 +21,6 @@ public final class HideoutIntroScenario {
     public static final float T_LOUNGE_END = 1.75F;
     public static final float T_LOOK_END = 2.90F;
     public static final float T_STAND_END = 5.25F;
-    public static final float T_DRAW_START = 5.45F;
-    public static final float T_CONTROL_UNLOCK_WITH_GUN = 5.85F;
-    public static final float T_INSPECT_EARLIEST = 5.85F;
-    public static final float T_INSPECT_DEADLINE = 8.25F;
-    public static final float T_TOTAL_NO_GUN = 5.30F;
 
     public enum CueKind {
         CLOTH_HEAD,
@@ -33,9 +28,7 @@ public final class HideoutIntroScenario {
         SOFA_RISE,
         GEAR_STAND,
         BOOT_STEP_1,
-        BOOT_STEP_2,
-        DRAW_WEAPON,
-        INSPECT_WEAPON
+        BOOT_STEP_2
     }
 
     public record Cue(float timeSeconds, CueKind kind) { }
@@ -129,17 +122,7 @@ public final class HideoutIntroScenario {
             {T_STAND_END, 0.0F}
     };
 
-    private static final List<Cue> CUES_WITH_GUN = List.of(
-            new Cue(T_LOUNGE_END + (T_LOOK_END - T_LOUNGE_END) * 0.22F, CueKind.CLOTH_HEAD),
-            new Cue(T_LOOK_END + 0.02F, CueKind.SOFA_LEAN),
-            new Cue(T_LOOK_END + S_DUR * 0.34F, CueKind.SOFA_RISE),
-            new Cue(T_LOOK_END + S_DUR * 0.58F, CueKind.GEAR_STAND),
-            new Cue(T_LOOK_END + S_DUR * 0.78F, CueKind.BOOT_STEP_1),
-            new Cue(T_STAND_END - 0.14F, CueKind.BOOT_STEP_2),
-            new Cue(T_DRAW_START, CueKind.DRAW_WEAPON)
-    );
-
-    private static final List<Cue> CUES_NO_GUN = List.of(
+    private static final List<Cue> CUES = List.of(
             new Cue(T_LOUNGE_END + (T_LOOK_END - T_LOUNGE_END) * 0.22F, CueKind.CLOTH_HEAD),
             new Cue(T_LOOK_END + 0.02F, CueKind.SOFA_LEAN),
             new Cue(T_LOOK_END + S_DUR * 0.34F, CueKind.SOFA_RISE),
@@ -151,19 +134,19 @@ public final class HideoutIntroScenario {
     private HideoutIntroScenario() {
     }
 
-    public static float duration(boolean hasWeapon) {
-        return hasWeapon ? T_INSPECT_DEADLINE : T_TOTAL_NO_GUN;
+    public static float duration() {
+        return T_STAND_END;
     }
 
-    public static float controlUnlockTime(boolean hasWeapon) {
-        return hasWeapon ? T_CONTROL_UNLOCK_WITH_GUN : T_STAND_END;
+    public static float controlUnlockTime() {
+        return T_STAND_END;
     }
 
-    public static List<Cue> cues(boolean hasWeapon) {
-        return hasWeapon ? CUES_WITH_GUN : CUES_NO_GUN;
+    public static List<Cue> cues() {
+        return CUES;
     }
 
-    public static Frame sample(float elapsedSeconds, boolean hasWeapon) {
+    public static Frame sample(float elapsedSeconds) {
         float t = Math.max(0.0F, elapsedSeconds);
         float fadeBlack = 1.0F - smootherstep(t / 1.05F);
         float eyelidClosed = 1.0F - smootherstep((t - 0.08F) / 1.15F);
@@ -181,16 +164,8 @@ public final class HideoutIntroScenario {
         float pitch = evalMonotoneSpline(PITCH_KEYS, t) + breathPitch;
         float roll = evalMonotoneSpline(ROLL_KEYS, t);
 
-        // Subtle sympathetic shoulder weight settle while raising the rifle.
-        if (hasWeapon && t >= T_DRAW_START && t < T_DRAW_START + 0.90F) {
-            float u = clamp((t - T_DRAW_START) / 0.90F, 0.0F, 1.0F);
-            pitch += (float) Math.sin(u * Math.PI) * 0.45F
-                    - (float) Math.sin(clamp((u - 0.55F) / 0.45F, 0.0F, 1.0F) * Math.PI) * 0.30F;
-            roll += (float) Math.sin(u * Math.PI) * -0.40F;
-        }
-
-        boolean hidingHands = hasWeapon ? t < T_DRAW_START : t < T_STAND_END;
-        boolean movementLocked = t < controlUnlockTime(hasWeapon);
+        boolean hidingHands = t < T_STAND_END;
+        boolean movementLocked = t < controlUnlockTime();
         boolean cameraControlled = t < T_STAND_END;
 
         return new Frame(eyeY, forward, right, yaw, pitch, roll,

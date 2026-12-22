@@ -71,7 +71,7 @@ final class MutantModel {
     private static volatile boolean gpuDisabled;
 
     record Mesh(ResourceLocation texture, float[] vertices, int[] bones, float[] weights,
-                int[] indices, float[] posed, byte[] used, boolean detail) {}
+                int[] indices, float[] posed, byte[] used, boolean detail, boolean eyes, float[] triNoise) {}
     record Clip(int frames, float rate, float[] transforms) {}
     final int[] parents;
     final Matrix4f[] inverse, world, skin;
@@ -156,8 +156,10 @@ final class MutantModel {
                 }
                 MutantMeshWeld.Result packed = MutantMeshWeld.compact(data, bones, weights, indices);
                 boolean detail = texture.getPath().contains("_fur");
+                boolean eyes = "krovosos".equals(id) && loaded.length >= 2 && m == 0 && packed.indices().length <= 360;
                 loaded[m] = new Mesh(texture, packed.vertices(), packed.bones(), packed.weights(),
-                        packed.indices(), new float[packed.vertices().length / 8 * 6], packed.used(), detail);
+                        packed.indices(), new float[packed.vertices().length / 8 * 6], packed.used(), detail, eyes,
+                        buildTriangleNoise(packed.vertices(), packed.indices()));
             }
             meshes = mergeSameTexture(loaded);
             int clipCount = count(input, 32);
@@ -247,7 +249,8 @@ final class MutantModel {
         boolean needsMerge = false;
         for (int i = 0; i < loaded.length && !needsMerge; i++) {
             for (int j = i + 1; j < loaded.length; j++) {
-                if (loaded[i].texture.equals(loaded[j].texture) && loaded[i].detail == loaded[j].detail) {
+                if (loaded[i].texture.equals(loaded[j].texture) && loaded[i].detail == loaded[j].detail
+                        && loaded[i].eyes == loaded[j].eyes) {
                     needsMerge = true;
                     break;
                 }
@@ -262,12 +265,14 @@ final class MutantModel {
             consumed[i] = true;
             for (int j = i + 1; j < loaded.length; j++) {
                 if (consumed[j] || !loaded[i].texture.equals(loaded[j].texture)
-                        || loaded[i].detail != loaded[j].detail) continue;
+                        || loaded[i].detail != loaded[j].detail
+                        || loaded[i].eyes != loaded[j].eyes) continue;
                 acc = MutantMeshWeld.merge(acc, resultOf(loaded[j]));
                 consumed[j] = true;
             }
             merged.add(new Mesh(loaded[i].texture, acc.vertices(), acc.bones(), acc.weights(),
-                    acc.indices(), new float[acc.vertices().length / 8 * 6], acc.used(), loaded[i].detail));
+                    acc.indices(), new float[acc.vertices().length / 8 * 6], acc.used(), loaded[i].detail, loaded[i].eyes,
+                    buildTriangleNoise(acc.vertices(), acc.indices())));
         }
         return merged.toArray(Mesh[]::new);
     }
@@ -408,6 +413,135 @@ final class MutantModel {
         return copy;
     }
     float[][] workingPosed() { return workingView; }
+
+    ResourceLocation primaryTexture() {
+        return meshes[meshes.length - 1].texture();
+    }
+
+    /**
+     * Renders only the still-solid triangles during a bloodsucker cloak transition
+     * through the native entity RenderType so Hysteria/Oculus lighting, shadows and
+     * atmospheric fog match the surrounding world 1:1.
+     */
+    void renderDissolvedSnapshot(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                                 float[][] posed, boolean details, float cloakAmount,
+                                 float dissolveDir, float glitch, float timeSeconds) {
+        Matrix4f poseMatrix = pose.last().pose();
+        Matrix3f normalMatrix = pose.last().normal();
+        float baseY = groundMinY;
+        float invSpan = 1.0F / Math.max(0.25F, groundMaxY - groundMinY);
+        float threshold = cloakAmount * 1.16F - 0.08F;
+        for (int m = 0; m < meshes.length; m++) {
+            Mesh mesh = meshes[m];
+            if (!details && mesh.detail) continue;
+            float[] skin = posed == null ? mesh.posed : posed[m];
+            float[] bind = mesh.vertices;
+            int[] indices = mesh.indices;
+            float[] triNoise = mesh.triNoise;
+            float[] view = transformed[m];
+            for (int i = 0; i < skin.length; i += 6) {
+                p.set(skin[i], skin[i + 1], skin[i + 2]);
+                poseMatrix.transformPosition(p);
+                n.set(skin[i + 3], skin[i + 4], skin[i + 5]);
+                normalMatrix.transform(n);
+                view[i] = p.x; view[i + 1] = p.y; view[i + 2] = p.z;
+                view[i + 3] = n.x; view[i + 4] = n.y; view[i + 5] = n.z;
+            }
+            VertexConsumer consumer = buffers.getBuffer(type(mesh.texture()));
+            int triCount = indices.length / 3;
+            for (int t = 0; t < triCount; t++) {
+                int base = t * 3;
+                int i0 = indices[base], i1 = indices[base + 1], i2 = indices[base + 2];
+                float cy = (skin[i0 * 6 + 1] + skin[i1 * 6 + 1] + skin[i2 * 6 + 1]) * (1.0F / 3.0F);
+                float h = (cy - baseY) * invSpan;
+                if (h < 0.0F) h = 0.0F; else if (h > 1.0F) h = 1.0F;
+                float dir = dissolveDir >= 0.0F ? h : (1.0F - h);
+                float noise = triNoise[t];
+                float field = dir * 0.62F + noise * 0.38F;
+                float localThresh = threshold;
+                if (glitch > 0.03F) {
+                    float wave = (float) Math.sin(noise * 19.0F + timeSeconds * 24.0F) * 0.5F + 0.5F;
+                    if (wave > 0.42F) localThresh -= glitch * 0.55F * wave;
+                }
+                if (field < localThresh) continue;
+                for (int c = 0; c < 3; c++) {
+                    int idx = indices[base + c], o = idx * 6, uv = idx * 8;
+                    consumer.vertex(view[o], view[o + 1], view[o + 2], 1, 1, 1, 1,
+                            bind[uv + 6], bind[uv + 7], overlay, light,
+                            view[o + 3], view[o + 4], view[o + 5]);
+                }
+            }
+        }
+    }
+
+    private static float[] buildTriangleNoise(float[] vertices, int[] indices) {
+        int triCount = indices.length / 3;
+        float[] out = new float[triCount];
+        for (int t = 0; t < triCount; t++) {
+            int i0 = indices[t * 3] * 8, i1 = indices[t * 3 + 1] * 8, i2 = indices[t * 3 + 2] * 8;
+            float cx = (vertices[i0] + vertices[i1] + vertices[i2]) * (1.0F / 3.0F);
+            float cy = (vertices[i0 + 1] + vertices[i1 + 1] + vertices[i2 + 1]) * (1.0F / 3.0F);
+            float cz = (vertices[i0 + 2] + vertices[i1 + 2] + vertices[i2 + 2]) * (1.0F / 3.0F);
+            out[t] = fbmBind3(cx * 3.7F, cy * 3.7F, cz * 3.7F);
+        }
+        return out;
+    }
+
+    private static float fbmBind3(float x, float y, float z) {
+        return noiseBind3(x, y, z) * 0.65F
+                + noiseBind3(x * 2.07F + 11.3F, y * 2.07F - 4.7F, z * 2.07F + 7.9F) * 0.35F;
+    }
+
+    private static float noiseBind3(float x, float y, float z) {
+        int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
+        float fx = x - ix, fy = y - iy, fz = z - iz;
+        fx = fx * fx * (3.0F - 2.0F * fx);
+        fy = fy * fy * (3.0F - 2.0F * fy);
+        fz = fz * fz * (3.0F - 2.0F * fz);
+        float nx00 = lerpF(hashBind3(ix, iy, iz), hashBind3(ix + 1, iy, iz), fx);
+        float nx10 = lerpF(hashBind3(ix, iy + 1, iz), hashBind3(ix + 1, iy + 1, iz), fx);
+        float nx01 = lerpF(hashBind3(ix, iy, iz + 1), hashBind3(ix + 1, iy, iz + 1), fx);
+        float nx11 = lerpF(hashBind3(ix, iy + 1, iz + 1), hashBind3(ix + 1, iy + 1, iz + 1), fx);
+        return lerpF(lerpF(nx00, nx10, fy), lerpF(nx01, nx11, fy), fz);
+    }
+
+    private static float hashBind3(int x, int y, int z) {
+        float px = fractF(x * 0.1031F), py = fractF(y * 0.1031F), pz = fractF(z * 0.1031F);
+        float d = px * (py + 33.33F) + py * (pz + 33.33F) + pz * (px + 33.33F);
+        return fractF((px + d + py + d) * (pz + d));
+    }
+
+    private static float fractF(float v) { return v - (float) Math.floor(v); }
+    private static float lerpF(float a, float b, float t) { return a + (b - a) * t; }
+
+    /**
+     * Emits entity-local skinned triangles into a {@link BloodsuckerCloakRenderer#CLOAK_FORMAT}
+     * builder. Packs normalized body height into Color.r and the eyeball mask into Color.g.
+     */
+    void emitCloakTriangles(BufferBuilder builder, float[][] posed) {
+        float baseY = groundMinY;
+        float invSpan = 1.0F / Math.max(0.25F, groundMaxY - groundMinY);
+        for (int m = 0; m < meshes.length; m++) {
+            Mesh mesh = meshes[m];
+            float[] skin = posed == null ? mesh.posed : posed[m];
+            float[] bind = mesh.vertices;
+            int[] indices = mesh.indices;
+            int eyeFlag = mesh.eyes ? 255 : 0;
+            for (int i = 0; i < indices.length; i++) {
+                int index = indices[i];
+                int o = index * 6;
+                int uv = index * 8;
+                float py = skin[o + 1];
+                float h = (py - baseY) * invSpan;
+                int heightByte = h <= 0.0F ? 0 : h >= 1.0F ? 255 : Math.round(h * 255.0F);
+                builder.vertex(skin[o], py, skin[o + 2])
+                        .color(heightByte, eyeFlag, 255, 255)
+                        .uv(bind[uv + 6], bind[uv + 7])
+                        .normal(skin[o + 3], skin[o + 4], skin[o + 5])
+                        .endVertex();
+            }
+        }
+    }
     /** Draws a looped clip through the GPU pose cache, or false when GL baking is unavailable. */
     boolean drawLooped(PoseStack pose, int light, int overlay, String state, float seconds,
                        float quantHz, boolean details) {

@@ -15,7 +15,7 @@ public final class ItemPickupCatalogTest {
         expect("raidpack:bio_sorbent_tablets", "tablets");
         expect("raidpack:psi_blocker_tablets", "tablets");
         expect("raidpack:enterosorbent_tablets", "tablets");
-        expect("raidpack:bystrin", "stim");
+        expect("raidpack:adrenaline", "stim");
         expect("raidpack:med_cocktail", "stim");
         expect("raidpack:empty_syringe", "syringe");
         expect("raidpack:energy_drink", "energy_drink");
@@ -41,6 +41,7 @@ public final class ItemPickupCatalogTest {
         expect("raidpack:artefact_meduza", "artefact");
         expect("raidpack:rift_artefact_case", "container");
         expect("raidpack:unstable_artefact_case", "container");
+        expect("raidpack:rare_artefact_pack", "container");
         require(ItemPickupCatalog.forId("other:artefact_meduza") == null, "prefix respects namespace");
         require(ItemPickupCatalog.forId(null) == null, "no id uses material fallback");
         require(ItemPickupCatalog.gunGroup("pistol").equals("weapon_pistol"), "pistol recording");

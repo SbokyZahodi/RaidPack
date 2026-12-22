@@ -64,6 +64,11 @@ final class ProjectYMenuFigure {
 
     static void render(GuiGraphics graphics, float x, float feetY, float pixelHeight, float yawDegrees,
                        float time, String armorId, float brightness) {
+        render(graphics, x, feetY, pixelHeight, yawDegrees, time, armorId, brightness, 0.0F, 0.0F);
+    }
+
+    static void render(GuiGraphics graphics, float x, float feetY, float pixelHeight, float yawDegrees,
+                       float time, String armorId, float brightness, float headLookYawDeg, float headLookPitchDeg) {
         if (pixelHeight < 8.0F) {
             return;
         }
@@ -73,7 +78,7 @@ final class ProjectYMenuFigure {
         if (model == null || skin == null) {
             return;
         }
-        pose(model, time, yawDegrees);
+        pose(model, time, yawDegrees, headLookYawDeg, headLookPitchDeg);
 
         PoseStack pose = graphics.pose();
         pose.pushPose();
@@ -106,6 +111,8 @@ final class ProjectYMenuFigure {
                         LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
                 if (armor != null) {
                     ArmorPlayerSkin.renderHands(pose, buffer, LightTexture.FULL_BRIGHT, model, armor, skin, slimSkin);
+                    ArmorPlayerSkin.renderHead(pose, buffer, LightTexture.FULL_BRIGHT, model, armor,
+                            definition.profile().breathing(), skin);
                     renderArmor(pose, buffer, definition, armor, model);
                 }
             }
@@ -168,7 +175,8 @@ final class ProjectYMenuFigure {
         return slimSkin ? slim : wide;
     }
 
-    private static void pose(PlayerModel<?> model, float time, float yawDegrees) {
+    private static void pose(PlayerModel<?> model, float time, float yawDegrees,
+                             float headLookYawDeg, float headLookPitchDeg) {
         model.setAllVisible(true);
         model.crouching = false;
         model.young = false;
@@ -181,8 +189,9 @@ final class ProjectYMenuFigure {
         reset(model.rightLeg);
         reset(model.leftLeg);
         float breathe = (float) Math.sin(time * 1.7F);
-        model.head.xRot = breathe * 0.03F;
-        model.head.yRot = (float) Math.toRadians(-yawDegrees * 0.2F);
+        model.head.xRot = breathe * 0.03F + (float) Math.toRadians(UiAnim.clamp(headLookPitchDeg, -8.0F, 8.0F));
+        model.head.yRot = (float) Math.toRadians(-yawDegrees * 0.2F + UiAnim.clamp(headLookYawDeg, -14.0F, 14.0F));
+        model.hat.copyFrom(model.head);
         model.rightArm.xRot = 0.05F + breathe * 0.04F;
         model.leftArm.xRot = 0.05F - breathe * 0.04F;
         model.rightArm.zRot = 0.08F;

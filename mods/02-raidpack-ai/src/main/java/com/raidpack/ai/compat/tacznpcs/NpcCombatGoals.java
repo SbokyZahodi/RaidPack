@@ -6,11 +6,13 @@ import com.raidpack.ai.FactionTraits;
 import com.raidpack.ai.SquadRank;
 import com.raidpack.ai.tactics.CombatAccuracy;
 import com.raidpack.ai.tactics.CoverMoveGoal;
+import com.raidpack.ai.tactics.NpcCombatStyle;
 import com.raidpack.ai.tactics.NpcCombatTiming;
 import com.raidpack.ai.tactics.SquadCoordinator;
 import com.raidpack.ai.tactics.WeaponClass;
 import com.raidpack.ai.awareness.CombatPerception;
 import com.raidpack.ai.awareness.ThreatPosition;
+import com.raidpack.compat.tacz.UniqueWeapons;
 import com.raidpack.simulation.api.FactionMembership;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
@@ -18,6 +20,7 @@ import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.entity.ShootResult;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.api.item.gun.FireMode;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
@@ -34,6 +37,7 @@ import java.util.EnumSet;
  */
 public final class NpcCombatGoals {
     private static final long SUPPRESSION_MEMORY_TICKS = 150L;
+    private static final long HEAVY_SUPPRESSION_MEMORY_TICKS = 360L;
 
     private NpcCombatGoals() { }
 
@@ -156,8 +160,9 @@ public final class NpcCombatGoals {
         public void attackDelay() {
             SquadRank rank = RankedNpcCombat.rankOf(npc);
             WeaponClass weapon = SquadCoordinator.weaponClassOf(npc);
+            NpcCombatStyle style = SquadCoordinator.combatStyleOf(npc);
             attackDelay = NpcCombatTiming.burstPauseTicks(npc.getStateRangedCooldown(), weapon, rank,
-                    lastSuppressing, npc.getRandom().nextInt(6));
+                    lastSuppressing, style, npc.getRandom().nextInt(6));
         }
 
         @Override public boolean requiresUpdateEveryTick() { return true; }
@@ -173,6 +178,7 @@ public final class NpcCombatGoals {
             var known = knownPosition(npc);
             SquadRank rank = RankedNpcCombat.rankOf(npc);
             WeaponClass weapon = SquadCoordinator.weaponClassOf(npc);
+            NpcCombatStyle style = SquadCoordinator.combatStyleOf(npc);
             boolean zombified = FactionTraits.shambles(FactionMembership.of(npc));
             boolean healing = CoverMoveGoal.isHealing(npc);
 
@@ -205,11 +211,12 @@ public final class NpcCombatGoals {
             Vec3 suppressionPoint = null;
             boolean suppressiveFire = false;
             if (!visible && !zombified && known != null && CoverMoveGoal.canSuppress(npc)
-                    && hasSuppressionAmmo(gun, stack)) {
+                    && hasSuppressionAmmo(gun, stack, style)) {
                 boolean squadWantsCover = SquadCoordinator.directive(npc).shouldSuppress();
                 long lastVis = lastVisibleTick(npc);
+                long memoryTicks = style.suppressive() ? HEAVY_SUPPRESSION_MEMORY_TICKS : SUPPRESSION_MEMORY_TICKS;
                 boolean recentHide = lastVis != Long.MIN_VALUE && now >= lastVis
-                        && (now - lastVis) <= SUPPRESSION_MEMORY_TICKS;
+                        && (now - lastVis) <= memoryTicks;
                 if (squadWantsCover || recentHide) {
                     suppressionPoint = CombatPerception.findSuppressionPoint(npc, known);
                     suppressiveFire = suppressionPoint != null;
@@ -261,14 +268,15 @@ public final class NpcCombatGoals {
             if (gunState == GunState.LOADED) {
                 if (--attackDelay > 0) return;
                 gunState = GunState.READY_TO_ATTACK;
-                int baseBurst = Math.max(1, npc.getStateBurst());
-                if (movingFire) {
-                    attackBurst = Math.max(1, Math.min(2, baseBurst));
-                } else if (suppressiveFire) {
-                    attackBurst = Math.max(3, Math.min(5, baseBurst + 1));
-                } else {
-                    attackBurst = baseBurst;
+                int baseBurst = npc.getStateBurst();
+                if (!style.suppressive() && gun.getFireMode(stack) == FireMode.AUTO) {
+                    UniqueWeapons.Blueprint unique = UniqueWeapons.of(stack);
+                    if (unique != null && unique.fireModes().contains(FireMode.AUTO)) {
+                        baseBurst = Math.max(baseBurst, 3 + npc.getRandom().nextInt(3));
+                    }
                 }
+                attackBurst = NpcCombatTiming.burstShots(baseBurst, movingFire, suppressiveFire,
+                        style, npc.getRandom().nextInt(16));
             }
 
             if (!(aimedFire || movingFire || suppressiveFire)) return;
@@ -303,8 +311,12 @@ public final class NpcCombatGoals {
             }
         }
 
-        private static boolean hasSuppressionAmmo(IGun gun, net.minecraft.world.item.ItemStack stack) {
+        private static boolean hasSuppressionAmmo(IGun gun, net.minecraft.world.item.ItemStack stack,
+                                                  NpcCombatStyle style) {
             int current = gun.getCurrentAmmoCount(stack);
+            if (style.suppressive()) {
+                return current >= 1;
+            }
             if (current <= 2) return false;
             var gunId = gun.getGunId(stack);
             int maxAmmo = 30;

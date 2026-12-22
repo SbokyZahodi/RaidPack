@@ -23,12 +23,50 @@ public final class QuestLocationRewardTest {
         for (Rank rank : Rank.values()) {
             require(LOCATION.allows(rank) == (rank == Rank.NOVICE || rank == Rank.EXPERIENCED),
                     "Wrong Agroprom gear ceiling: " + rank);
+            require(QuestLocation.SVALKA.allows(rank) == (rank == Rank.VETERAN),
+                    "Wrong Svalka gear rank band: " + rank);
+            require(QuestLocation.SVALKA.allowsMax(rank) == (rank.ordinal() <= Rank.VETERAN.ordinal()),
+                    "Wrong Svalka non-gear rank ceiling: " + rank);
         }
         checkRolls();
+        checkSvalkaRolls();
         checkStashGear();
         checkSavedRewards();
-        System.out.println("Quest location rewards: 2000 rolls, rank ceiling, stash pools, "
+        System.out.println("Quest location rewards: 2000 rolls, rank ceiling, tier-2 veteran band, stash pools, "
                 + "old board/active saves and reward round trips passed (no game started).");
+    }
+
+    private static void checkSvalkaRolls() {
+        HashSet<Rank> gearRanks = new HashSet<>();
+        for (int seed = 0; seed < 2_000; seed++) {
+            List<RewardItem> rewards = QuestRewardTable.roll(new Random(seed), QuestLocation.SVALKA, 5, offer -> true);
+            for (RewardItem reward : rewards) {
+                var offer = ProjectYTradeCatalog.byId(reward.catalogId());
+                require(offer != null && QuestRewardTable.allows(offer, QuestLocation.SVALKA),
+                        "Invalid Svalka reward: " + reward);
+                if (QuestRewardTable.isGear(offer)) {
+                    require(offer.minRank() == Rank.VETERAN,
+                            "Tier-2 reward rolled non-veteran gear: " + offer.id() + " (" + offer.minRank() + ")");
+                    gearRanks.add(offer.minRank());
+                }
+            }
+        }
+        require(gearRanks.equals(new HashSet<>(List.of(Rank.VETERAN))),
+                "Tier-2 board rewards must roll veteran gear only: " + gearRanks);
+        List<RewardItem> t1Gear = List.of(
+                new RewardItem("pistol_glock", 1),
+                new RewardItem("smg_ump45", 1),
+                new RewardItem("rifle_m4a1", 1),
+                new RewardItem("caffeine_tablets", 2));
+        var upgraded = QuestRewardTable.forLocation(t1Gear, QuestLocation.SVALKA);
+        require(upgraded.size() == t1Gear.size(), "Tier-2 migration must keep reward count");
+        for (int i = 0; i < 3; i++) {
+            var offer = ProjectYTradeCatalog.byId(upgraded.get(i).catalogId());
+            require(offer != null && offer.minRank() == Rank.VETERAN,
+                    "Tier-2 migration left non-veteran gear: " + upgraded.get(i));
+        }
+        require(upgraded.get(3).equals(t1Gear.get(3)),
+                "Tier-2 migration must keep consumables intact");
     }
 
     private static void checkRolls() {
@@ -67,6 +105,11 @@ public final class QuestLocationRewardTest {
                     && offer.sub() != ProjectYTradeCatalog.Sub.AMMO), "Advanced equipment in quest stash");
             require(offers.stream().noneMatch(offer -> "rifle_ak47".equals(offer.id())),
                     "Veteran AK-47 must not appear in an Agroprom quest cache");
+            var svalkaOffers = QuestStashLoot.gearOffers(QuestLocation.SVALKA, category);
+            require(!svalkaOffers.isEmpty(), "Empty Svalka stash equipment pool: " + category);
+            require(svalkaOffers.stream().allMatch(offer -> QuestRewardTable.isGear(offer)
+                    && offer.minRank() == Rank.VETERAN),
+                    "Svalka quest cache must contain only veteran gear");
         }
     }
 

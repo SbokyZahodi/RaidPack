@@ -206,7 +206,7 @@ public final class LootBackpackEntity extends Entity implements Container {
     }
 
     public void setAirdrop() {
-        while (inventory.size() < LootGridLayout.MAX_CAPACITY) inventory.add(ItemStack.EMPTY);
+        while (inventory.size() < 72) inventory.add(ItemStack.EMPTY);
         entityData.set(AIRDROP_VISUAL, true); setInvulnerable(true);
         entityData.set(AIRDROP_RELEASE_AT, level().getGameTime());
         refreshDimensions();

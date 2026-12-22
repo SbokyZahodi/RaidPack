@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "dimension": "minecraft:overworld",
-  "maxActive": 96,
+  "maxActive": 108,
   "maxGroupsPerTick": 4,
   "activationRadius": 192,
   "releaseRadius": 288,
@@ -70,7 +70,7 @@
   },
   "reinforcements": {
     "maxPerRaid": 4,
-    "maxBodies": 20,
+    "maxBodies": 24,
     "cooldownSeconds": 180,
     "retrySeconds": 30,
     "minSeconds": 180,
@@ -87,7 +87,7 @@
         "template": "mutant_dog",
         "behavior": "project_y:roam",
         "blocksPerTick": 0.15,
-        "size": 4,
+        "size": 5,
         "pois": [
           "poi_11"
         ],
@@ -100,7 +100,7 @@
         "template": "mutant_dog",
         "behavior": "project_y:roam",
         "blocksPerTick": 0.15,
-        "size": 4,
+        "size": 5,
         "pois": [
           {
             "id": "poi_01",
@@ -156,7 +156,7 @@
         "template": "mutant_snork",
         "behavior": "project_y:roam",
         "blocksPerTick": 0.15,
-        "size": 3,
+        "size": 4,
         "pois": [
           "poi_11",
           "poi_12"
@@ -171,7 +171,7 @@
         "template": "mutant_krovosos",
         "behavior": "project_y:roam",
         "blocksPerTick": 0.12,
-        "size": 1,
+        "size": 2,
         "pois": [
           "poi_06",
           "poi_09"
@@ -517,7 +517,7 @@
       "template": "mutant_dog",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.15,
-      "size": 4,
+      "size": 5,
       "pois": [
         "poi_12",
         {
@@ -534,7 +534,7 @@
       "template": "mutant_dog",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.15,
-      "size": 4,
+      "size": 5,
       "pois": [
         {
           "id": "poi_01",
@@ -555,7 +555,7 @@
       "template": "mutant_dog",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.15,
-      "size": 4,
+      "size": 5,
       "pois": [
         "poi_11",
         {
@@ -572,7 +572,7 @@
       "template": "mutant_tushkan",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.16,
-      "size": 5,
+      "size": 7,
       "pois": [
         {
           "id": "poi_12",
@@ -593,7 +593,7 @@
       "template": "mutant_tushkan",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.16,
-      "size": 5,
+      "size": 7,
       "pois": [
         {
           "id": "poi_01",
@@ -614,7 +614,7 @@
       "template": "mutant_flesh",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
-      "size": 3,
+      "size": 4,
       "pois": [
         "poi_06",
         {
@@ -631,7 +631,7 @@
       "template": "mutant_flesh",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
-      "size": 3,
+      "size": 4,
       "pois": [
         {
           "id": "poi_13",
@@ -652,7 +652,7 @@
       "template": "mutant_cat",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.13,
-      "size": 3,
+      "size": 4,
       "pois": [
         {
           "id": "poi_10",
@@ -673,7 +673,7 @@
       "template": "mutant_cat",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.13,
-      "size": 3,
+      "size": 4,
       "pois": [
         "poi_02",
         {
@@ -691,7 +691,7 @@
       "template": "mutant_snork",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.15,
-      "size": 3,
+      "size": 4,
       "pois": [
         {
           "id": "poi_04",
@@ -713,7 +713,7 @@
       "template": "mutant_krovosos",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.12,
-      "size": 1,
+      "size": 2,
       "pois": [
         {
           "id": "poi_06",

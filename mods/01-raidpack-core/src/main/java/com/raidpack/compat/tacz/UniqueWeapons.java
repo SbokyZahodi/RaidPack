@@ -9,6 +9,7 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
+import com.tacz.guns.api.item.gun.FireMode;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -29,9 +30,16 @@ public final class UniqueWeapons {
     public static final String ID_TAG = "ProjectYUniqueWeapon";
 
     public record Blueprint(String id, Rank rank, String gun, String name, String description,
-                            Map<AttachmentType, String> attachments, boolean bossOnly) {
+                            Map<AttachmentType, String> attachments, boolean bossOnly,
+                            List<FireMode> fireModes) {
         public Blueprint {
             attachments = Collections.unmodifiableMap(new LinkedHashMap<>(attachments));
+            fireModes = fireModes == null ? List.of() : List.copyOf(fireModes);
+        }
+
+        public Blueprint(String id, Rank rank, String gun, String name, String description,
+                         Map<AttachmentType, String> attachments, boolean bossOnly) {
+            this(id, rank, gun, name, description, attachments, bossOnly, List.of());
         }
     }
 
@@ -78,6 +86,15 @@ public final class UniqueWeapons {
                 && new ResourceLocation(blueprint.gun()).equals(gun.getGunId(stack)) ? blueprint : null;
     }
 
+    /** Effective fire modes for a gun stack: unique blueprint overrides take precedence over base pack data. */
+    public static List<FireMode> fireModes(List<FireMode> baseModes, ItemStack stack) {
+        Blueprint blueprint = of(stack);
+        if (blueprint != null && !blueprint.fireModes().isEmpty()) {
+            return blueprint.fireModes();
+        }
+        return baseModes;
+    }
+
     /** Fresh, unloaded stack; a missing/incompatible part rejects the entire blueprint. */
     public static ItemStack create(String id) {
         Blueprint blueprint = get(id);
@@ -122,10 +139,16 @@ public final class UniqueWeapons {
                 Map<AttachmentType, String> parts = new LinkedHashMap<>();
                 json.getAsJsonObject("attachments").entrySet().forEach(e ->
                         parts.put(AttachmentType.valueOf(e.getKey()), e.getValue().getAsString()));
+                List<FireMode> modes = new ArrayList<>();
+                if (json.has("fireModes") && json.get("fireModes").isJsonArray()) {
+                    for (var mode : json.getAsJsonArray("fireModes")) {
+                        modes.add(FireMode.valueOf(mode.getAsString().trim().toUpperCase(java.util.Locale.ROOT)));
+                    }
+                }
                 Blueprint b = new Blueprint(json.get("id").getAsString(),
                         Rank.valueOf(json.get("rank").getAsString()), json.get("gun").getAsString(),
                         json.get("name").getAsString(), json.get("description").getAsString(), parts,
-                        json.has("bossOnly") && json.get("bossOnly").getAsBoolean());
+                        json.has("bossOnly") && json.get("bossOnly").getAsBoolean(), modes);
                 if (result.putIfAbsent(b.id(), b) != null) throw new IllegalStateException("Duplicate " + b.id());
             }
             return Collections.unmodifiableMap(result);

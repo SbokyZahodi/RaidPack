@@ -26,7 +26,7 @@
   },
   "stim": {
     "items": [
-      "raidpack:bystrin",
+      "raidpack:adrenaline",
       "raidpack:morphine",
       "raidpack:med_cocktail"
     ],
@@ -184,7 +184,8 @@
   "nightvision": {
     "items": [
       "raidpack:prototype_night_optics",
-      "raidpack:makeshift_nvg"
+      "raidpack:makeshift_nvg",
+      "raidpack:headlamp"
     ]
   },
   "filter": {
@@ -223,6 +224,7 @@
   },
   "documents": {
     "items": [
+      "raidpack:tier2_pass",
       "raidpack:technical_blueprints",
       "raidpack:building_plan",
       "raidpack:secret_file",
@@ -233,8 +235,9 @@
       "minecraft:map",
       "minecraft:filled_map"
     ],
-    "appearance": "Paper sheets, rolls and document folders.",
+    "appearance": "Paper sheets, maps, rolls and document folders.",
     "textures": [
+      "raidpack:item/tier2_pass",
       "raidpack:item/trade_loot/technical_blueprints",
       "raidpack:item/trade_loot/building_plan",
       "raidpack:item/trade_loot/secret_file"
@@ -244,6 +247,7 @@
     "items": [
       "raidpack:rift_artefact_case",
       "raidpack:unstable_artefact_case",
+      "raidpack:rare_artefact_pack",
       "raidpack:anomaly_scanner",
       "raidpack:makeshift_artefact_container",
       "raidpack:stalker_artefact_container",

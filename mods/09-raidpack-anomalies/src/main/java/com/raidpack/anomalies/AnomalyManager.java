@@ -55,7 +55,7 @@ public final class AnomalyManager {
     private static final int SCAN_INTERVAL = 4;
     private static final double TRIGGER_BROADCAST_RANGE_SQR = 64.0D * 64.0D;
     /** Safety cap so deleted regions can never grow the state map. */
-    private static final int MAX_FIELD_STATES = 1024;
+    private static final int MAX_FIELD_STATES = 2048;
 
     private static final Map<String, AnomalyFieldState> FIELD_STATES = new HashMap<>();
     /** Current light positions; durable ownership lives in AnomalyLightStore. */
@@ -172,18 +172,36 @@ public final class AnomalyManager {
         for (AnomalyInstance instance : AnomalyZoneSpawner.ensureRaidPopulation(level)) {
             hazards.add(instance.region());
         }
+        for (DynamicRaidHazards.ExposureZone cluster : AnomalyZoneSpawner.dynamicClusters(dimensionId)) {
+            hazards.add(cluster.toPolygonRegion());
+        }
         return hazards;
     }
 
-    /** Whether the column lies inside any anomaly hazard footprint. */
-    public static boolean insideHazard(ServerLevel level, BlockPos column) {
+    /** Whether the position lies inside any anomaly hazard (box regions respect Y). */
+    public static boolean insideHazard(ServerLevel level, BlockPos position) {
         String dimensionId = level.dimension().location().toString();
         for (ZoneRegion hazard : hazardRegions(level)) {
-            if (hazard.containsHorizontal(dimensionId, column)) {
+            if (containsHazardRegion(hazard, dimensionId, position)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Matches authored anomaly zones strictly in 3D when boxed, and single fields with a small slope tolerance. */
+    public static boolean containsHazardRegion(ZoneRegion hazard, String dimensionId, BlockPos position) {
+        if (!AnomalyZoneSpawner.zoneAnomalyTypes(hazard.type()).isEmpty()) {
+            return hazard.containsHazard(dimensionId, position);
+        }
+        if (hazard.isVerticallyBounded()) {
+            int y = position.getY();
+            if (y < hazard.min().getY() - AnomalyHazardIndex.FIELD_VERTICAL_PADDING
+                    || y > hazard.max().getY() + AnomalyHazardIndex.FIELD_VERTICAL_PADDING) {
+                return false;
+            }
+        }
+        return hazard.containsHorizontal(dimensionId, position);
     }
 
     /**
@@ -220,6 +238,9 @@ public final class AnomalyManager {
         for (AnomalyInstance instance : AnomalyZoneSpawner.raidInstances(dimensionId)) {
             fields.add(instance.region());
         }
+        for (DynamicRaidHazards.ExposureZone cluster : AnomalyZoneSpawner.dynamicClusters(dimensionId)) {
+            zones.add(cluster.toPolygonRegion());
+        }
         AnomalyHazardIndex index = new AnomalyHazardIndex(dimensionId, zones, fields);
         HAZARD_CACHE.put(dimensionId, new CachedHazardIndex(now, index));
         return index;
@@ -230,9 +251,14 @@ public final class AnomalyManager {
         return hazardIndex(level).containsAny(x, z, margin);
     }
 
+    /** Fast cached height-aware check: box regions respect vertical bounds. */
+    public static boolean insideHazardFast(ServerLevel level, int x, int y, int z, int margin) {
+        return hazardIndex(level).containsAny(x, y, z, margin);
+    }
+
     /** Fast cached check: whether {@code pos} lies inside or within {@code margin} blocks of any anomaly hazard. */
     public static boolean insideHazardFast(ServerLevel level, BlockPos pos, int margin) {
-        return pos != null && hazardIndex(level).containsAny(pos.getX(), pos.getZ(), margin);
+        return pos != null && hazardIndex(level).containsAny(pos.getX(), pos.getY(), pos.getZ(), margin);
     }
 
     /** Fast cached check: whether (x, z) lies inside or within {@code margin} blocks of an authored anomaly zone. */
@@ -240,9 +266,14 @@ public final class AnomalyManager {
         return hazardIndex(level).containsZone(x, z, margin);
     }
 
+    /** Fast cached height-aware check: box zones respect {@code [min.y, max.y]}. */
+    public static boolean insideAnomalyZone(ServerLevel level, int x, int y, int z, int margin) {
+        return hazardIndex(level).containsZone(x, y, z, margin);
+    }
+
     /** Fast cached check: whether {@code pos} lies inside or within {@code margin} blocks of an authored anomaly zone. */
     public static boolean insideAnomalyZone(ServerLevel level, BlockPos pos, int margin) {
-        return pos != null && hazardIndex(level).containsZone(pos.getX(), pos.getZ(), margin);
+        return pos != null && hazardIndex(level).containsZone(pos.getX(), pos.getY(), pos.getZ(), margin);
     }
 
     private static void scanLevel(ServerLevel level) {
@@ -276,14 +307,16 @@ public final class AnomalyManager {
         blowoutResidueMotes(level, instances);
         Map<UUID, EnumMap<InfectionType, InfectionDose>> exposures = new HashMap<>();
         for (ZoneRegion zone : zones) {
-            // Authored anomaly zones are horizontal map footprints. Their
-            // polygon points are drawn on the ground plane, so a player
-            // standing on that ground is normally above the polygon's Y.
+            // Polygon/chunk zones are horizontal map footprints; box zones carry
+            // explicit vertical bounds so underground labs never leak to the surface.
             List<LivingEntity> occupants = zoneOccupants(level, zone, dimensionId);
             for (AnomalyType type : AnomalyZoneSpawner.zoneAnomalyTypes(zone.type())) {
                 registerExposure(new AnomalyInstance(zone, type,
                         AnomalyZoneSpawner.zoneTier(zone.type())), occupants, exposures);
             }
+        }
+        for (DynamicRaidHazards.ExposureZone dynamicZone : AnomalyZoneSpawner.dynamicExposureZones(dimensionId)) {
+            registerDynamicExposure(level, dimensionId, dynamicZone, exposures);
         }
         Set<String> zoneIds = new HashSet<>();
         for (ZoneRegion zone : zones) {
@@ -393,13 +426,17 @@ public final class AnomalyManager {
         return inside;
     }
 
-    /** Finds players in a full anomaly-zone footprint, independent of height. */
+    /**
+     * Finds players inside an authored anomaly zone. Box zones check their 3D
+     * bounds so underground facilities and pits stay isolated from the surface;
+     * polygons and chunk zones remain horizontal footprints.
+     */
     private static List<LivingEntity> zoneOccupants(ServerLevel level, ZoneRegion zone,
                                                      String dimensionId) {
         List<LivingEntity> inside = new ArrayList<>();
         for (ServerPlayer player : level.players()) {
             if (player.isAlive() && !player.isSpectator()
-                    && zone.containsHorizontal(dimensionId, player.blockPosition())) {
+                    && zone.containsHazard(dimensionId, player.blockPosition())) {
                 inside.add(player);
             }
         }
@@ -419,6 +456,25 @@ public final class AnomalyManager {
         InfectionDose dose = new InfectionDose(instance.type().infectionPerTick(), instance.tier());
         for (LivingEntity entity : occupants) {
             if (entity instanceof ServerPlayer player) {
+                exposures.computeIfAbsent(player.getUUID(), ignored ->
+                                new EnumMap<>(InfectionType.class))
+                        .merge(channel, dose, InfectionDose::merge);
+            }
+        }
+    }
+
+    private static void registerDynamicExposure(ServerLevel level, String dimensionId,
+                                                DynamicRaidHazards.ExposureZone zone,
+                                                Map<UUID, EnumMap<InfectionType, InfectionDose>> exposures) {
+        InfectionType channel = zone.infectionType();
+        int perTick = zone.infectionPerTick();
+        if (channel == null || perTick <= 0) {
+            return;
+        }
+        InfectionDose dose = new InfectionDose(perTick, zone.tier());
+        for (ServerPlayer player : level.players()) {
+            if (player.isAlive() && !player.isSpectator()
+                    && zone.contains(dimensionId, player.getX(), player.getY(), player.getZ())) {
                 exposures.computeIfAbsent(player.getUUID(), ignored ->
                                 new EnumMap<>(InfectionType.class))
                         .merge(channel, dose, InfectionDose::merge);

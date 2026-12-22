@@ -2,6 +2,7 @@ package com.raidpack.ai.trade.client;
 
 import com.raidpack.ExampleMod;
 import com.raidpack.ai.trade.InformantEntity;
+import com.raidpack.client.anim.CharacterAnimClient;
 import com.raidpack.client.model.LegacyArmorModel;
 import com.raidpack.content.LegacyArmorContent;
 import com.raidpack.content.LegacyArmorDefinition;
@@ -49,6 +50,9 @@ public final class InformantRenderer extends EntityRenderer<InformantEntity> {
 
         LegacyArmorDefinition definition = LegacyArmorContent.definition(INFORMANT_SUIT_ID);
         if (definition == null) {
+            return;
+        }
+        if (CharacterAnimClient.tryRenderArticulatedSuitNpc(entity, definition, partialTick, pose, buffers, packedLight)) {
             return;
         }
         LegacyArmorModel model = MODELS.computeIfAbsent(definition.id(),

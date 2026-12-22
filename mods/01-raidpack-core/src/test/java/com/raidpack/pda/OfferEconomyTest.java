@@ -50,10 +50,28 @@ public final class OfferEconomyTest {
         expect(5, OfferEconomy.itemCountFor(0.99F), "items5");
         expect(5, OfferEconomy.itemCountFor(0.999F), "items5Edge");
 
-        // The shared board limit counts accepted contracts, so every roll only
-        // fills the remaining slots. Ten open contracts spread 3/3/2/2 across
-        // four channels; the shuffled remainder must not always favour the first.
+        // Each progression tier keeps its own board limit, accepted contracts
+        // included: T1 holds up to ten (3/3/2/2 across four channels) and T2
+        // holds up to five (2/1/1/1), so the two boards never steal slots from
+        // each other. The shuffled remainder must not always favour the first.
         expect(10, OfferEconomy.MAX_OPEN_CONTRACTS, "openContractLimit");
+        expect(5, OfferEconomy.MAX_OPEN_TIER2_CONTRACTS, "openTier2ContractLimit");
+        expect(1, OfferEconomy.contractTier(0), "tierBelowOneNormalizesToT1");
+        expect(1, OfferEconomy.contractTier(1), "tierOneNormalizesToT1");
+        expect(2, OfferEconomy.contractTier(2), "tierTwoNormalizesToT2");
+        expect(2, OfferEconomy.contractTier(3), "higherTierNormalizesToT2");
+        expect(10, OfferEconomy.maxOpenContracts(1), "tier1Limit");
+        expect(5, OfferEconomy.maxOpenContracts(2), "tier2Limit");
+        expect(10, OfferEconomy.remainingCapacity(1, 0), "tier1FullCapacity");
+        expect(6, OfferEconomy.remainingCapacity(1, 4), "tier1PartialCapacity");
+        expect(0, OfferEconomy.remainingCapacity(1, 10), "tier1AtLimit");
+        expect(0, OfferEconomy.remainingCapacity(1, 14), "tier1OverLimit");
+        expect(10, OfferEconomy.remainingCapacity(1, -2), "tier1NegativeActive");
+        expect(5, OfferEconomy.remainingCapacity(2, 0), "tier2FullCapacity");
+        expect(3, OfferEconomy.remainingCapacity(2, 2), "tier2PartialCapacity");
+        expect(0, OfferEconomy.remainingCapacity(2, 5), "tier2AtLimit");
+        expect(0, OfferEconomy.remainingCapacity(2, 8), "tier2OverLimit");
+        expect(5, OfferEconomy.remainingCapacity(2, -1), "tier2NegativeActive");
         java.util.Random slotRandom = new java.util.Random(7);
         int[] full = OfferEconomy.slotsFor(OfferEconomy.MAX_OPEN_CONTRACTS, 4, slotRandom);
         expect(10, sum(full), "fullBoardFillsTenContracts");
@@ -63,6 +81,22 @@ public final class OfferEconomyTest {
             }
         }
         checks++;
+        int[] fullT2 = OfferEconomy.slotsFor(OfferEconomy.MAX_OPEN_TIER2_CONTRACTS, 4, slotRandom);
+        expect(5, sum(fullT2), "fullTier2BoardFillsFiveContracts");
+        for (int slots : fullT2) {
+            if (slots != 1 && slots != 2) {
+                throw new AssertionError("five T2 contracts must spread as 2/1/1/1, got " + slots);
+            }
+        }
+        checks++;
+        boolean t2RemainderVaries = false;
+        for (int seed = 0; seed < 32; seed++) {
+            if (OfferEconomy.slotsFor(OfferEconomy.MAX_OPEN_TIER2_CONTRACTS, 4, new java.util.Random(seed))[0] == 2) {
+                t2RemainderVaries = true;
+                break;
+            }
+        }
+        expect(true, t2RemainderVaries, "shuffledTier2Remainder");
         expect(0, sum(OfferEconomy.slotsFor(0, 4, slotRandom)), "emptyCapacity");
         expect(3, sum(OfferEconomy.slotsFor(3, 4, slotRandom)), "partialCapacity");
         expect(1, max(OfferEconomy.slotsFor(3, 4, slotRandom)), "partialCapacitySpreads");

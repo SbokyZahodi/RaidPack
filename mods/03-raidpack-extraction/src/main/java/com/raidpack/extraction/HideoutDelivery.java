@@ -13,6 +13,7 @@ import com.raidpack.inventory.*;
 import com.raidpack.network.ModNetworking;
 import com.raidpack.network.ProjectYNotifications;
 import com.raidpack.region.ZoneRegionStore;
+import com.raidpack.world.RaidLocations;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -44,18 +45,35 @@ import java.util.*;
 /** A real ZCraft shipment with a dedicated read-only loot source backed by the paid order. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class HideoutDelivery {
-    private static final int[][] SITES = {{-5260,2500},{-5470,2540},{-5300,2380},{-5150,2650},
+    private static final int[][] AGROPROM_SITES = {{-5260,2500},{-5470,2540},{-5300,2380},{-5150,2650},
             {-5490,2460},{-5240,2620},{-5400,2600},{-5080,2510}};
+    private static final int[][] SVALKA_SITES = {{-4352,2038},{-4140,2155},{-4470,2250},{-4139,2343},
+            {-4389,2491},{-4035,2485},{-3830,2220},{-3915,2535}};
     private HideoutDelivery() { }
+    static int[][] sitesFor(RaidLocations.Location location) {
+        if (location == null) return null;
+        return switch (location.id()) {
+            case "agroprom" -> AGROPROM_SITES;
+            case "svalka" -> SVALKA_SITES;
+            default -> null;
+        };
+    }
+    public static boolean supportsDelivery(RaidLocations.Location location) {
+        return sitesFor(location) != null;
+    }
     private static BlockState crate() {
         var id = new ResourceLocation("zcraft_decorations", "sfz_daxingwuqixiang");
         if (!ForgeRegistries.BLOCKS.containsKey(id)) return null;
         return HideoutService.oriented(ForgeRegistries.BLOCKS.getValue(id), Direction.NORTH);
     }
     public static BlockPos findLocation(ServerLevel level) {
+        return findLocation(level, RaidLocations.AGROPROM);
+    }
+    public static BlockPos findLocation(ServerLevel level, RaidLocations.Location location) {
         BlockState state = crate();
-        if (state == null) return null;
-        List<int[]> sites = new ArrayList<>(Arrays.asList(SITES));
+        int[][] candidates = sitesFor(location);
+        if (state == null || candidates == null) return null;
+        List<int[]> sites = new ArrayList<>(Arrays.asList(candidates));
         Collections.shuffle(sites, new Random(level.random.nextLong()));
         int loaded = 0;
         for (int[] site : sites) {
@@ -70,14 +88,14 @@ public final class HideoutDelivery {
                 if (!level.hasChunk(bx >> 4, bz >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
                 BlockPos pos = new BlockPos(bx, y, bz);
-                if (valid(level, pos, state)) return pos;
+                if (valid(level, pos, state, location)) return pos;
             }
         }
         return null;
     }
-    private static boolean valid(ServerLevel level, BlockPos origin, BlockState state) {
+    private static boolean valid(ServerLevel level, BlockPos origin, BlockState state, RaidLocations.Location location) {
         var regions = ZoneRegionStore.get(level);
-        var raid = regions.find(AgropromRaid.RAID_BOUNDARY_ID).orElse(null);
+        var raid = regions.find(location.boundaryId()).orElse(null);
         if (raid == null) return false;
         String dimension = level.dimension().location().toString();
         try {
@@ -123,18 +141,19 @@ public final class HideoutDelivery {
     public static void lifecycle(HideoutRaidEvent event) {
         cleanup(event.player);
         if (!event.starting) return;
-        if (!AgropromRaid.location(event.player).id().equals("agroprom")) return;
-        deploy(event.player);
+        RaidLocations.Location location = AgropromRaid.location(event.player);
+        if (!supportsDelivery(location)) return;
+        deploy(event.player, location);
     }
-    private static void deploy(ServerPlayer player) {
+    private static void deploy(ServerPlayer player, RaidLocations.Location location) {
         if (!pending(player)) return;
         ServerLevel level = player.serverLevel();
         BlockState state = crate();
         var order = contents(player);
         BlockPos pos = BlockPos.of(order.getLong("Location"));
         if (state == null) return;
-        if (!valid(level, pos, state)) {
-            pos = findLocation(level);
+        if (!valid(level, pos, state, location)) {
+            pos = findLocation(level, location);
             if (pos == null) {
                 ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.DELIVERY, Component.translatable("g6.delivery.delayed"));
                 return;
@@ -159,7 +178,8 @@ public final class HideoutDelivery {
             return;
         }
         ModNetworking.sendToPlayer(player, new DeliveryMapPacket(true, level.dimension().location().toString(), pos));
-        ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.DELIVERY, Component.translatable("g6.delivery.delivered"));
+        String deliveredKey = location.id().equals("svalka") ? "g6.delivery.delivered_svalka" : "g6.delivery.delivered";
+        ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.DELIVERY, Component.translatable(deliveredKey));
     }
     public static void cleanup(ServerPlayer player) {
         ServerLevel level = player.server.getLevel(net.minecraft.world.level.Level.OVERWORLD);

@@ -158,18 +158,36 @@ public final class ProjectYFenceMenu extends AbstractContainerMenu {
         return payout;
     }
 
-    /** Stages sellable backpack stacks without completing the sale. */
+    /** Stages bulk-sellable backpack stacks (id 0) or returns all staged stacks (id 1). */
     @Override
     public boolean clickMenuButton(Player player, int buttonId) {
-        if (buttonId != 0 || player.level().isClientSide || !stillValid(player)) return false;
-        int activeSlot = ProjectYWeaponLoadout.loadFor(player).getActiveInventorySlot();
-        for (int slot = 0; slot < PLAYER_SLOT_COUNT; slot++) {
-            if (slot != activeSlot && ProjectYFenceCatalog.isBulkSellable(slots.get(slot).getItem())) {
-                quickMoveStack(player, slot);
+        if (player.level().isClientSide || !stillValid(player)) return false;
+        if (buttonId == 0) {
+            int activeSlot = ProjectYWeaponLoadout.loadFor(player).getActiveInventorySlot();
+            for (int slot = 0; slot < PLAYER_SLOT_COUNT; slot++) {
+                if (slot != activeSlot && ProjectYFenceCatalog.isBulkSellable(slots.get(slot).getItem())) {
+                    quickMoveStack(player, slot);
+                }
             }
+            broadcastChanges();
+            return true;
         }
-        broadcastChanges();
-        return true;
+        if (buttonId == 1) {
+            boolean movedAny = false;
+            for (int slot = 0; slot < SELL_SLOT_COUNT; slot++) {
+                if (!sellContainer.getItem(slot).isEmpty()) {
+                    ItemStack moved = quickMoveStack(player, SELL_SLOT_START + slot);
+                    if (!moved.isEmpty()) {
+                        movedAny = true;
+                    }
+                }
+            }
+            if (movedAny) {
+                broadcastChanges();
+            }
+            return true;
+        }
+        return false;
     }
 
     @Override

@@ -114,8 +114,9 @@ public final class WorkshopLayout {
 
     public static final Rect HEADER = new Rect(20, 20, 1240, 59);
     public static final Rect FOOTER = new Rect(20, 632, 1240, 68);
-    public static final Rect ARMOR_TAB = new Rect(504, 24, 132, 54);
-    public static final Rect GUN_TAB = new Rect(644, 24, 132, 54);
+    public static final Rect ARMOR_TAB = new Rect(422, 24, 136, 54);
+    public static final Rect GUN_TAB = new Rect(570, 24, 136, 54);
+    public static final Rect STORAGE_TAB = new Rect(718, 24, 152, 54);
     public static final Rect INSTALL = new Rect(1071, 647, 173, 38);
     public static final Rect REPAIR = new Rect(RADIAL_CENTER_X - 66, 566, 132, 26);
     public static final Rect CLOSE = new Rect(36, 647, 130, 38);

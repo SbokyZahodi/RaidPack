@@ -52,6 +52,11 @@ public final class MutantContent {
         add("pseudogigant", .9F, 1.9F, 500, 16, basePartPrice("pseudogigant"));
         add("tushkan", .45F, .65F, 15, 2, basePartPrice("tushkan"));
         add("cat", .75F, 1.05F, 35, 3, basePartPrice("cat"));
+        for (String extra : List.of("cloak_on", "cloak_off", "cloak_break", "stalk_breath")) {
+            String key = "krovosos." + extra;
+            SOUND_EVENTS.put(key, SOUNDS.register(key, () -> SoundEvent.createVariableRangeEvent(
+                    new ResourceLocation("projecty_mutants", key))));
+        }
         SOUNDS.register(bus);
     }
     /** Base trophy value without requiring item/entity registration. */
@@ -77,6 +82,10 @@ public final class MutantContent {
     }
     public static SoundEvent sound(EntityType<?> type, String state) {
         return SOUND_EVENTS.get(kind(type).id() + "." + state).get();
+    }
+    /** Dedicated bloodsucker optical-camouflage and stalking cues. */
+    public static SoundEvent bloodsuckerSound(String cue) {
+        return SOUND_EVENTS.get("krovosos." + cue).get();
     }
     /** Per-frame hot path (renderers call this for every visible mutant), so cache the lookup. */
     private static final Map<EntityType<?>, Kind> BY_TYPE = new java.util.IdentityHashMap<>();

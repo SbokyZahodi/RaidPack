@@ -43,7 +43,7 @@ public final class ProjectYNvgSync {
         ProjectYNvgStorage storage = ProjectYNvgStorage.loadFor(player);
         ItemStack stack = storage.getNvg().copy();
         boolean active = storage.isActive();
-        updateNightVisionEffect(player, active);
+        updateNightVisionEffect(player, active && ProjectYNvgStorage.isNvg(stack));
         ModNetworking.sendToPlayer(player, new SyncNvgPacket(stack.copy(), active));
         LAST_KNOWN.put(player.getUUID(), new Snapshot(stack, active));
     }
@@ -72,11 +72,14 @@ public final class ProjectYNvgSync {
         }
 
         boolean next = !storage.isEnabled();
+        boolean headlamp = ProjectYNvgStorage.isHeadlamp(storage.getNvg());
         storage.setEnabled(next);
         syncPlayer(player);
+        var sound = headlamp
+                ? (next ? ExampleMod.UI_HEADLAMP_ON.get() : ExampleMod.UI_HEADLAMP_OFF.get())
+                : (next ? ExampleMod.UI_NVG_ON.get() : ExampleMod.UI_NVG_OFF.get());
         player.serverLevel().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
-                next ? ExampleMod.UI_NVG_ON.get() : ExampleMod.UI_NVG_OFF.get(),
-                SoundSource.PLAYERS, 0.55F, 1.0F);
+                sound, SoundSource.PLAYERS, headlamp ? 0.50F : 0.55F, 1.0F);
     }
 
     @SubscribeEvent
@@ -127,7 +130,7 @@ public final class ProjectYNvgSync {
                 LAST_KNOWN.put(player.getUUID(), snapshot);
             }
             if (player.isAlive()) {
-                updateNightVisionEffect(player, active && !player.isSpectator());
+                updateNightVisionEffect(player, active && ProjectYNvgStorage.isNvg(current) && !player.isSpectator());
             }
         }
     }

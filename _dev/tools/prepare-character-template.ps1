@@ -1,6 +1,9 @@
 param(
     [string]$InstancePath,
-    [string]$SourceWorldPath
+    [string]$SourceWorldPath,
+    [switch]$SkipPdaMap,
+    [switch]$SkipModBuild,
+    [string]$PdaSectors = 'changed'
 )
 
 Set-StrictMode -Version Latest
@@ -22,3 +25,24 @@ if (-not (Test-Path -LiteralPath $javaPath -PathType Leaf)) { throw 'Java 17 or 
 & $javaPath $templateSource ([IO.Path]::GetFullPath($SourceWorldPath)) $templatePath
 if ($LASTEXITCODE -ne 0) { throw 'Character template preparation failed; the previous template and source are preserved.' }
 Write-Host "Character creation now uses $templatePath independently of minecraft\saves."
+
+if (-not $SkipPdaMap) {
+    $pdaScript = Join-Path $PSScriptRoot 'build_pda_map.py'
+    if (-not (Test-Path -LiteralPath $pdaScript -PathType Leaf)) {
+        throw "PDA map generator not found: $pdaScript (template $templatePath was already published)."
+    }
+    $pyCmd = Get-Command py -ErrorAction SilentlyContinue
+    $pdaArgs = @($pdaScript, '--sectors', $PdaSectors, '--world', $templatePath, '--export')
+    if (-not $SkipModBuild) {
+        $pdaArgs += '--build-mod'
+    }
+    Write-Host "Checking/updating PDA map atlas from $templatePath (--sectors $PdaSectors)..."
+    if ($pyCmd) {
+        & py -3 @pdaArgs
+    } else {
+        & python @pdaArgs
+    }
+    if ($LASTEXITCODE -ne 0) {
+        throw "PDA map refresh or mod rebuild failed (exit code $LASTEXITCODE). Template $templatePath was already published; rerun build_pda_map.py --sectors $PdaSectors --world `"$templatePath`" --export --build-mod."
+    }
+}

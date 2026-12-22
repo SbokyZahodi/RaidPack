@@ -1,10 +1,15 @@
 package com.raidpack.ai.boss;
 
 import com.raidpack.ai.SquadRank;
+import com.raidpack.ai.tactics.NpcCombatStyle;
 import com.raidpack.simulation.api.Faction;
 
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -19,7 +24,8 @@ public record BossDefinition(String id, String name, String location, double spa
                              String announcement, String markerLabel, List<Zone> zones) {
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_]*");
 
-    public record Gear(String armor, String weapon, double health) {
+    public record Gear(String armor, String weapon, double health,
+                       Map<String, String> attachments, NpcCombatStyle combatStyle) {
         public Gear {
             if (armor == null || armor.isBlank() || weapon == null || weapon.isBlank()) {
                 throw new IllegalArgumentException("Boss gear must name armor and weapon");
@@ -27,6 +33,23 @@ public record BossDefinition(String id, String name, String location, double spa
             if (!(health > 0) || !Double.isFinite(health)) {
                 throw new IllegalArgumentException("Boss health must be positive");
             }
+            Map<String, String> clean = new LinkedHashMap<>();
+            if (attachments != null) {
+                for (var entry : attachments.entrySet()) {
+                    String slot = entry.getKey() == null ? "" : entry.getKey().trim().toUpperCase(Locale.ROOT);
+                    String part = entry.getValue() == null ? "" : entry.getValue().trim();
+                    if (slot.isBlank() || part.isBlank()) {
+                        throw new IllegalArgumentException("Boss gear attachment slot and id must not be blank");
+                    }
+                    clean.put(slot, part);
+                }
+            }
+            attachments = Collections.unmodifiableMap(clean);
+            combatStyle = combatStyle == null ? NpcCombatStyle.STANDARD : combatStyle;
+        }
+
+        public Gear(String armor, String weapon, double health) {
+            this(armor, weapon, health, Map.of(), NpcCombatStyle.STANDARD);
         }
     }
 

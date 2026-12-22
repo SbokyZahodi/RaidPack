@@ -117,6 +117,13 @@ tasks.register('armorSkinHandTest', JavaExec) {
     mainClass = 'com.raidpack.client.model.ArmorSkinHandTest'
 }
 
+tasks.register('articulatedArmorSkinningTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.client.model.ArticulatedArmorSkinningTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('articulatedArmorSkinningTest') }
+
 tasks.named('check').configure { dependsOn tasks.named('attachmentStatsTest') }
 
 tasks.register('characterTemplateTest', JavaExec) {
@@ -248,12 +255,59 @@ tasks.register('anomalyInfectionTest', JavaExec) {
     mainClass = 'com.raidpack.anomalies.AnomalyInfectionTest'
 }
 
+tasks.register('dynamicRaidHazardsTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anomalies.DynamicRaidHazardsTest'
+}
+tasks.named('check').configure { dependsOn 'dynamicRaidHazardsTest' }
+
+tasks.register('raidAnomalyLayoutTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anomalies.RaidAnomalyLayoutStoreTest'
+}
+tasks.named('check').configure { dependsOn 'raidAnomalyLayoutTest' }
+
 tasks.register('anomalyReactionMotionTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.raidpack.anomalies.AnomalyReactionMotionTest'
 }
 tasks.named('check').configure { dependsOn 'anomalyReactionMotionTest' }
+
+tasks.register('roamingAnomalyCoreTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anomalies.roaming.RoamingAnomalyCoreTest'
+}
+tasks.register('katunBehaviorTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anomalies.roaming.KatunBehaviorTest'
+}
+tasks.register('ballLightningBehaviorTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anomalies.roaming.BallLightningBehaviorTest'
+}
+tasks.register('moleBehaviorTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anomalies.roaming.MoleBehaviorTest'
+}
+tasks.register('vortexBehaviorTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anomalies.roaming.VortexBehaviorTest'
+}
+tasks.named('check').configure {
+    dependsOn tasks.named('roamingAnomalyCoreTest'),
+            tasks.named('katunBehaviorTest'),
+            tasks.named('ballLightningBehaviorTest'),
+            tasks.named('moleBehaviorTest'),
+            tasks.named('vortexBehaviorTest')
+}
 
 tasks.register('armorBalanceTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -346,6 +400,13 @@ tasks.register('banditAmbushRulesTest', JavaExec) {
     mainClass = 'com.raidpack.ai.events.BanditAmbushRulesTest'
 }
 tasks.named('check').configure { dependsOn tasks.named('banditAmbushRulesTest') }
+
+tasks.register('hitSquadRulesTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.ai.events.HitSquadRulesTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('hitSquadRulesTest') }
 
 tasks.register('scannerHoldMotionTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -455,6 +516,12 @@ tasks.register('npcAmbientTest', JavaExec) {
     mainClass = 'com.raidpack.ai.ambient.NpcAmbientTest'
 }
 tasks.named('check').configure { dependsOn tasks.named('npcAmbientTest') }
+tasks.register('npcBehaviorTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.ai.behavior.NpcBehaviorRulesTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('npcBehaviorTest') }
 tasks.register('coverSearchTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -612,6 +679,24 @@ tasks.register('sprintMotionTest', JavaExec) {
     mainClass = 'com.raidpack.movement.SprintMotionTest'
 }
 tasks.named('check').configure { dependsOn 'sprintMotionTest' }
+tasks.register('characterAnimEngineTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anim.CharacterAnimEngineTest'
+}
+tasks.named('check').configure { dependsOn 'characterAnimEngineTest' }
+tasks.register('worldSurfaceSamplerTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.client.anim.WorldSurfaceSamplerTest'
+}
+tasks.named('check').configure { dependsOn 'worldSurfaceSamplerTest' }
+tasks.register('exportAnimStudioJavaClips', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.anim.AnimStudioJavaBridge'
+    args = [file('tools/anim-studio/public/java_clips.json').absolutePath]
+}
 tasks.register('territoryCheckTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -1486,6 +1571,14 @@ tasks.register('rainStormAudioProfileTest', JavaExec) {
 
 tasks.named('check').configure { dependsOn tasks.named('rainStormAudioProfileTest') }
 
+tasks.register('undergroundAmbienceProfileTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.client.UndergroundAmbienceProfileTest'
+}
+
+tasks.named('check').configure { dependsOn tasks.named('undergroundAmbienceProfileTest') }
+
 tasks.register('contaminationHudStateTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -1752,6 +1845,14 @@ tasks.register('pdaMapViewportTest', JavaExec) {
 }
 tasks.named('check').configure { dependsOn 'pdaMapViewportTest' }
 
+tasks.register('pdaMapAtlasTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.client.PdaMapAtlasTest'
+    args file('../mods/01-raidpack-core/src/main/resources/assets/raidpack').absolutePath
+}
+tasks.named('check').configure { dependsOn 'pdaMapAtlasTest' }
+
 tasks.register('pdaJourneyMapTerrainTest', JavaExec) {
     dependsOn 'coremodTestClasses', 'classes'
     classpath = sourceSets.coremodTest.runtimeClasspath
@@ -1875,7 +1976,13 @@ tasks.register('uniqueWeaponsTest', JavaExec) {
                 file('../mods/01-raidpack-core/src/main/java/com/raidpack/trade/ProjectYTradeCatalog.java').absolutePath
     }
 }
-tasks.named('check').configure { dependsOn 'uniqueWeaponsTest' }
+tasks.register('taczUniqueFireModeTest', JavaExec) {
+    dependsOn 'coremodTestClasses'
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.TaczUniqueFireModeTest'
+    args taczJar.absolutePath, file('../mods/01-raidpack-core/src/main/resources/coremods/tacz_unique_fire_mode.js').absolutePath
+}
+tasks.named('check').configure { dependsOn 'uniqueWeaponsTest', 'taczUniqueFireModeTest' }
 
 // Data-driven boss catalog, 10% roll, exact squad gear, 50k loot and the
 // boss-exclusive unique AKM. No world or client is started.
@@ -1980,6 +2087,16 @@ tasks.register('zcraftShapePerfHookTest', JavaExec) {
 }
 tasks.named('check').configure { dependsOn 'zcraftShapePerfHookTest' }
 
+tasks.register('framedShapeCacheHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses'
+    onlyIf { framedBlocksJar.isFile() }
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.FramedShapeCacheHookTest'
+    args framedBlocksJar.absolutePath,
+            file('../mods/05-raidpack-content/src/main/resources/coremods/framed_shape_cache.js').absolutePath
+}
+tasks.named('check').configure { dependsOn 'framedShapeCacheHookTest' }
+
 tasks.register('zcraftShapePerfTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -2025,6 +2142,13 @@ tasks.register('fieldDialogueAnimatorTest', JavaExec) {
     mainClass = 'com.raidpack.client.FieldDialogueAnimatorTest'
 }
 tasks.named('check').configure { dependsOn 'fieldDialogueAnimatorTest' }
+
+tasks.register('uiAnimTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.client.UiAnimTest'
+}
+tasks.named('check').configure { dependsOn 'uiAnimTest' }
 
 // ---------------------------------------------------------------------------
 // Batch execution of offline checks inside two shared JVMs (unit + coremod).

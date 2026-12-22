@@ -15,7 +15,7 @@ public final class GeneratedGunMode {
         IGun gun = IGun.getIGunOrNull(stack);
         if (gun == null || gun.getGunId(stack) == null) return stack;
         TimelessAPI.getCommonGunIndex(gun.getGunId(stack)).ifPresent(index -> {
-            var modes = index.getGunData().getFireModeSet();
+            var modes = UniqueWeapons.fireModes(index.getGunData().getFireModeSet(), stack);
             if (modes != null && modes.contains(FireMode.AUTO)) {
                 gun.setFireMode(stack, FireMode.AUTO);
             }

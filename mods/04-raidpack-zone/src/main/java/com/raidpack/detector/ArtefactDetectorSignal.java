@@ -4,6 +4,10 @@ package com.raidpack.detector;
 public final class ArtefactDetectorSignal {
     public static final double RANGE = 32.0D;
     public static final int SCAN_TICKS = 4;
+    /** Minimum vertical gap (blocks) at which solid earth/concrete shielding blocks detector signals. */
+    public static final double SHIELD_MIN_DY = 6.0D;
+    /** Number of full solid blocks along the 3D ray needed to shield an artefact across vertical levels. */
+    public static final int SHIELD_MIN_SOLID_BLOCKS = 3;
     private static final int FAST_TICKS = 4;
     private static final int SLOW_TICKS = 40;
 
@@ -37,5 +41,20 @@ public final class ArtefactDetectorSignal {
     public static boolean lampBlinking(Long lastFlashMillis, long now) {
         return lastFlashMillis != null && now >= lastFlashMillis
                 && now - lastFlashMillis <= FLASH_MILLIS;
+    }
+
+    /**
+     * Underground artefacts (or surface artefacts scanned from underground) are
+     * shielded by thick rock/concrete ceilings once vertical separation exceeds
+     * {@link #SHIELD_MIN_DY}. Same-level rooms and open outdoor hills remain unaffected.
+     */
+    public static boolean isSignalReachable(double playerY, double targetY, int solidBlocksBetween) {
+        if (!Double.isFinite(playerY) || !Double.isFinite(targetY)) {
+            return false;
+        }
+        if (Math.abs(playerY - targetY) < SHIELD_MIN_DY) {
+            return true;
+        }
+        return solidBlocksBetween < SHIELD_MIN_SOLID_BLOCKS;
     }
 }

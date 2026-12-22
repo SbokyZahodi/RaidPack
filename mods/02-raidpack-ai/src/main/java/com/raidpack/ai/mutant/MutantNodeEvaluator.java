@@ -17,21 +17,25 @@ public final class MutantNodeEvaluator extends WalkNodeEvaluator {
     private AnomalyHazardIndex hazards;
     private boolean startedInsideZone;
     private boolean inCombat;
+    private boolean ignoreAnomalyZones;
 
     @Override
     public void prepare(PathNavigationRegion region, Mob mob) {
         super.prepare(region, mob);
         if (mob.level() instanceof ServerLevel serverLevel) {
             this.hazards = AnomalyManager.hazardIndex(serverLevel);
+            this.ignoreAnomalyZones = mob instanceof MutantEntity mutant
+                    && UndergroundMutantDirector.isUnderground(mutant);
             this.inCombat = mob.getTarget() != null
                     || (mob instanceof MutantEntity mutant && mutant.isFleeing());
-            if (this.hazards.hasZones()) {
+            if (!this.ignoreAnomalyZones && this.hazards.hasZones()) {
                 AABB box = mob.getBoundingBox();
-                this.startedInsideZone = this.hazards.containsZone(mob.getBlockX(), mob.getBlockZ(), 0)
-                        || this.hazards.containsZone((int) Math.floor(box.minX), (int) Math.floor(box.minZ), 0)
-                        || this.hazards.containsZone((int) Math.floor(box.maxX), (int) Math.floor(box.minZ), 0)
-                        || this.hazards.containsZone((int) Math.floor(box.minX), (int) Math.floor(box.maxZ), 0)
-                        || this.hazards.containsZone((int) Math.floor(box.maxX), (int) Math.floor(box.maxZ), 0);
+                int mobY = mob.getBlockY();
+                this.startedInsideZone = this.hazards.containsZone(mob.getBlockX(), mobY, mob.getBlockZ(), 0)
+                        || this.hazards.containsZone((int) Math.floor(box.minX), mobY, (int) Math.floor(box.minZ), 0)
+                        || this.hazards.containsZone((int) Math.floor(box.maxX), mobY, (int) Math.floor(box.minZ), 0)
+                        || this.hazards.containsZone((int) Math.floor(box.minX), mobY, (int) Math.floor(box.maxZ), 0)
+                        || this.hazards.containsZone((int) Math.floor(box.maxX), mobY, (int) Math.floor(box.maxZ), 0);
             } else {
                 this.startedInsideZone = false;
             }
@@ -39,6 +43,7 @@ public final class MutantNodeEvaluator extends WalkNodeEvaluator {
             this.hazards = null;
             this.startedInsideZone = false;
             this.inCombat = false;
+            this.ignoreAnomalyZones = false;
         }
     }
 
@@ -47,6 +52,7 @@ public final class MutantNodeEvaluator extends WalkNodeEvaluator {
         this.hazards = null;
         this.startedInsideZone = false;
         this.inCombat = false;
+        this.ignoreAnomalyZones = false;
         super.done();
     }
 
@@ -57,9 +63,10 @@ public final class MutantNodeEvaluator extends WalkNodeEvaluator {
             type = BlockPathTypes.WALKABLE;
         }
         if (this.hazards != null && !this.hazards.isEmpty()) {
-            // Large authored anomaly zones: keep packs from marching en masse into arch-anomalies,
+            // Large authored anomaly zones: keep surface packs from marching en masse into arch-anomalies,
             // while still allowing an entity trapped inside to find the shortest exit out.
-            if (this.hazards.containsZone(x, z, 0)) {
+            // Underground facility mutants are adapted to lab ambient radiation zones.
+            if (!this.ignoreAnomalyZones && this.hazards.containsZone(x, y, z, 0)) {
                 if (!this.startedInsideZone) {
                     if (isPassableIntoHazard(type)) {
                         return BlockPathTypes.DAMAGE_OTHER;
@@ -67,7 +74,7 @@ public final class MutantNodeEvaluator extends WalkNodeEvaluator {
                 } else if (isWalkableEscapeFloor(type)) {
                     return BlockPathTypes.DANGER_OTHER;
                 }
-            } else if (!this.inCombat && isWalkableEscapeFloor(type) && this.hazards.containsField(x, z, 0)) {
+            } else if (!this.inCombat && isWalkableEscapeFloor(type) && this.hazards.containsField(x, y, z, 0)) {
                 // Single scattered anomalies: only a mild soft cost when calm, and no radar at all
                 // in combat/panic, so mutants and NPCs still periodically stumble into traps and die.
                 return BlockPathTypes.DANGER_OTHER;

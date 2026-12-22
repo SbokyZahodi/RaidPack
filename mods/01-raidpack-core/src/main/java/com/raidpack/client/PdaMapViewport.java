@@ -29,6 +29,15 @@ public final class PdaMapViewport {
         centerZ -= dy / scale;
     }
 
+    public void clamp(double minX, double maxX, double minZ, double maxZ) {
+        if (minX <= maxX) {
+            centerX = Math.max(minX, Math.min(maxX, centerX));
+        }
+        if (minZ <= maxZ) {
+            centerZ = Math.max(minZ, Math.min(maxZ, centerZ));
+        }
+    }
+
     /** Keep the location under the pointer fixed while changing zoom. */
     public void zoom(double steps, double anchorX, double anchorY) {
         double x = worldX(anchorX), z = worldZ(anchorY);

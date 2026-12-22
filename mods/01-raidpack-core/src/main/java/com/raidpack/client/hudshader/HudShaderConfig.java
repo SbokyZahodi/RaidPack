@@ -31,7 +31,7 @@ public final class HudShaderConfig {
                 .defineInRange("strength", 0.7D, 0.0D, 1.5D);
         builder.pop();
         builder.push("bio");
-        BIO_ENABLED = builder.comment("Acidic droplets, spore haze, sickly grading and peripheral distortion from bio contamination.")
+        BIO_ENABLED = builder.comment("Spore haze, sickly grading and peripheral distortion from bio contamination.")
                 .define("enabled", true);
         BIO_STRENGTH = builder.comment("Visual intensity multiplier; does not change contamination or protection.")
                 .defineInRange("strength", 1.0D, 0.0D, 1.5D);

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Крот — переработка образа · внеигровой макет</title>
+<link rel="stylesheet" href="./style.css">
+<script>window.__THREE_URL = './vendor/three.module.js';</script>
+</head>
+<body>
+<div id="stage"><canvas id="view"></canvas></div>
+
+<div id="ui">
+  <header id="hud-top">
+    <div id="title-block">
+      <div class="eyebrow">аномалия · хищник · внеигровой макет</div>
+      <h1>КРОТ <span>новый образ</span></h1>
+    </div>
+    <div class="seg" id="seg-look" role="group" aria-label="Вид">
+      <button data-look="new" class="active">Новый вид</button>
+      <button data-look="old">Как было</button>
+    </div>
+    <div class="seg" id="seg-cam" role="group" aria-label="Камера">
+      <button data-cam="cine" class="active">Кинематограф</button>
+      <button data-cam="free">Свободная камера</button>
+      <button data-cam="hide" id="btn-hide" title="Скрыть интерфейс (H)">Скрыть UI</button>
+    </div>
+  </header>
+
+  <div id="state-card">
+    <div class="sc-title">Игрок</div>
+    <div class="sc-mode" id="pc-mode">—</div>
+    <div class="sc-note" id="pc-note"></div>
+    <div class="sc-signal-label"><span>шум шагов для крота</span><span>сигнал</span></div>
+    <div class="sc-meter"><div id="pc-signal"></div></div>
+  </div>
+
+  <div id="phase-plate">
+    <div class="phase-name" id="phase-name">ПОЛЗЁТ</div>
+    <div class="phase-desc" id="phase-desc"></div>
+  </div>
+
+  <footer id="hud-bottom">
+    <div id="timeline-wrap">
+      <div id="phase-bar"></div>
+      <input id="scrub" type="range" min="0" max="24" step="0.01" value="0" aria-label="Таймлайн">
+    </div>
+    <div id="controls">
+      <button id="btn-play" class="primary" title="Пробел">Пауза</button>
+      <span id="time-read">00.0 / 24.0 с</span>
+      <div class="seg small" id="seg-speed">
+        <button data-speed="0.5">0.5×</button>
+        <button data-speed="1" class="active">1×</button>
+      </div>
+      <span id="cam-hint">кинематографичная камера · драг/колесо — в свободном режиме</span>
+    </div>
+  </footer>
+</div>
+
+<div id="free-hint">Свободная камера: тяни мышью — вращение, колесо — приближение</div>
+<div id="restore-ui">Показать интерфейс (H)</div>
+
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>

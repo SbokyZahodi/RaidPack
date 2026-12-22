@@ -59,7 +59,22 @@ public final class FirstPersonItemUseBridge {
         return false;
     }
 
+    /** True when a registered scene other than {@code excluded} claims the hands. */
+    public static boolean sceneOwnsHandsExcluding(LivingEntity player, Predicate<LivingEntity> excluded) {
+        for (Predicate<LivingEntity> scene : SCENES) {
+            if (scene != excluded && scene.test(player)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean ownsHands(LivingEntity entity) {
+        return ownsHandsExcluding(entity, null);
+    }
+
+    /** Same as {@link #ownsHands} while ignoring one scene that is asking about its own turn. */
+    public static boolean ownsHandsExcluding(LivingEntity entity, Predicate<LivingEntity> excluded) {
         Minecraft minecraft = Minecraft.getInstance();
         var player = minecraft.player;
         if (player == null || entity != player || minecraft.getCameraEntity() != player
@@ -76,7 +91,7 @@ public final class FirstPersonItemUseBridge {
                 || FoodPresentation.of(player.getUseItem()) != null)) {
             return true;
         }
-        return sceneOwnsHands(player)
+        return sceneOwnsHandsExcluding(player, excluded)
                 || com.raidpack.client.PdaDeviceScene.ownsHands(player)
                 || com.raidpack.ai.corpse.client.SkinningClient.ownsHands(player)
                 || DetectorFirstPersonAnimator.ownsHands(player)

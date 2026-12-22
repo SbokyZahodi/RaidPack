@@ -34,6 +34,10 @@ public final class PopulationProfileTest {
                 array(SimulationProfileSource.resource("/project_y_raid_life_svalka_legacy.json")).get(1).toString(),
                 "/project_y_raid_life_svalka.json", "/project_y_raid_life_svalka_legacy.json");
         check(migratedSvalkaT2.bundledDefault(), "tier-one Svalka default migrates to tier two");
+        var migratedSvalkaT2Global = SimulationProfileSource.select(
+                array(SimulationProfileSource.resource("/project_y_raid_life_svalka_legacy.json")).get(2).toString(),
+                "/project_y_raid_life_svalka.json", "/project_y_raid_life_svalka_legacy.json");
+        check(migratedSvalkaT2Global.bundledDefault(), "whole-map tier-two Svalka default migrates to anchored landmarks");
         Map<String, Map<String, Integer>> svalkaPools = Map.of(
                 "svalka_field", Map.of("project_y_skilled", 55, "project_y_veteran", 35, "project_y_master", 10),
                 "svalka_mercs", Map.of("project_y_skilled", 10, "project_y_veteran", 55, "project_y_master", 35));
@@ -232,9 +236,10 @@ public final class PopulationProfileTest {
         check(factions.equals(Map.of("military", 15)), "normal-raid counting keeps only the always-present military squads");
         check(factions.keySet().equals(Set.of("military")), "excluded groups are covered by the Territory Clash check below");
         check(peopleMax + mutants <= profile.get("maxActive").getAsInt(), "population fits the active budget");
-        check(mutants == 34 && baselineGroups == 22, "authored population is 22 base groups: 34 mutants plus military and Territory Clash squads");
+        check(mutants == 45 && baselineGroups == 22, "authored population is 22 base groups: 45 mutants plus military and Territory Clash squads");
         checkReinforcements(profile, "Agroprom", points, boundary, protectedRegions);
 
+        JsonObject svalkaBoundary = boundary(zones, "svalka_boundary");
         int svalkaWorst = 0, zombies = 0, mercs = 0, bloodsuckers = 0, elites = 0, svalkaBaseline = 0;
         Set<String> svalkaIds = new HashSet<>();
         for (JsonElement value : svalka.getAsJsonArray("groups")) {
@@ -242,6 +247,14 @@ public final class PopulationProfileTest {
             String id = group.get("id").getAsString();
             boolean gated = group.has("modifier");
             check(svalkaIds.add(id), "unique Svalka group id: " + id);
+            check(PopulationSettings.spawnRadius(group) > 0, "every Svalka group has a local spawn area: " + id);
+            for (var ref : PopulationSettings.poiReferences(group.getAsJsonArray("pois"))) {
+                check(points.containsKey(ref.id()), "Svalka local anchor exists: " + ref.id());
+                Position target = ref.at(points.get(ref.id()));
+                check(inside(svalkaBoundary, target), "Svalka local destination stays inside raid: " + id);
+                check(protectedRegions.stream().noneMatch(region -> inside(region, target)),
+                        "Svalka destination avoids safe/extraction ground: " + id);
+            }
             if (!gated) svalkaBaseline++;
             int sizeMin = group.has("sizeMin") ? group.get("sizeMin").getAsInt() : group.get("size").getAsInt();
             int sizeMax = group.has("sizeMax") ? group.get("sizeMax").getAsInt() : sizeMin;
@@ -257,7 +270,7 @@ public final class PopulationProfileTest {
                     check(sizeMin == 1 && sizeMax == 1, "apex mutants are lone animals: " + id);
                     if (!gated) elites += sizeMax;
                 } else {
-                    check(sizeMin >= 4 && sizeMax <= 6, "tier-two mutant packs are four to six strong: " + id);
+                    check(sizeMin >= 5 && sizeMax <= 8, "tier-two mutant packs are five to eight strong: " + id);
                     check(Set.of("mutant_dog", "mutant_pseudodog", "mutant_snork", "mutant_boar").contains(template),
                             "tier-two mutant species: " + template);
                 }
@@ -287,8 +300,15 @@ public final class PopulationProfileTest {
         check(mercs > 0 && zombies > 0 && bloodsuckers > 0 && elites > 0,
                 "tier-two population includes mercenaries, infected, bloodsuckers and apex mutants");
         check(svalkaWorst <= svalka.get("maxActive").getAsInt(), "tier-two population fits the active budget");
-        check(svalkaBaseline == 18, "Svalka fields eighteen base groups (Territory Clash military joins only under that modifier)");
-        checkReinforcements(svalka, "Svalka", points, boundary(zones, "svalka_boundary"), protectedRegions);
+        check(svalkaBaseline == 20, "Svalka fields twenty base groups (Territory Clash military joins only under that modifier)");
+        double svalkaSpawnMinDistance = svalka.get("spawnMinDistance").getAsDouble();
+        for (String svalkaEntry : List.of("svalka_spawn_west", "svalka_spawn_south", "svalka_spawn_north", "svalka_spawn_east")) {
+            Position spawnPos = points.get(svalkaEntry);
+            check(spawnPos != null, "Svalka spawn exists: " + svalkaEntry);
+            checkPlacement(svalka.getAsJsonArray("groups"), svalkaSpawnMinDistance, points, spawnPos, svalkaBoundary, protectedRegions, false);
+            checkPlacement(svalka.getAsJsonArray("groups"), svalkaSpawnMinDistance, points, spawnPos, svalkaBoundary, protectedRegions, true);
+        }
+        checkReinforcements(svalka, "Svalka", points, svalkaBoundary, protectedRegions);
         JsonObject cordon = object(SimulationProfileSource.resource("/project_y_raid_life_cordon.json"));
         JsonObject kishka = object(SimulationProfileSource.resource("/project_y_raid_life_kishka.json"));
         checkReinforcements(cordon, "Cordon", points, boundary(zones, "cordon_boundary"), protectedRegions);
@@ -322,7 +342,7 @@ public final class PopulationProfileTest {
         check(Math.abs(veterans/(double)total-.05) < .006, "veterans remain near 5%");
         JsonObject darkValley = object(SimulationProfileSource.resource("/project_y_raid_life_dark_valley.json"));
         checkRoarGroups("Agroprom", profile, points, null, protectedRegions);
-        checkRoarGroups("Svalka", svalka, points, null, protectedRegions);
+        checkRoarGroups("Svalka", svalka, points, svalkaBoundary, protectedRegions);
         checkRoarGroups("Cordon", cordon, points, boundary(zones, "cordon_boundary"), protectedRegions);
         checkRoarGroups("Kishka", kishka, points, null, protectedRegions);
         checkRoarGroups("Dark Valley", darkValley, points, boundary(zones, "dark_valley_boundary"), protectedRegions);

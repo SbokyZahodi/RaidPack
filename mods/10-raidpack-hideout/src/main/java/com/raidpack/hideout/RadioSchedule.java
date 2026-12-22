@@ -4,10 +4,11 @@ package com.raidpack.hideout;
  * Pure, deterministic broadcast schedule for the shelter radio station.
  *
  * <p>The station broadcasts continuously from an unbounded game-tick clock:
- * each full cycle plays all ten tracks once in a deterministic shuffled order,
- * separated by short radio-air interludes, and never repeats the same track
- * across a cycle boundary. Both server and client evaluate the same function
- * from {@code (seed, broadcastTick)} with O(1) cost for any elapsed time.
+ * each full cycle plays all currently unlocked tracks once in a deterministic
+ * shuffled order, separated by short radio-air interludes, and never repeats
+ * the same track across a cycle boundary when at least 3 tracks are unlocked.
+ * Both server and client evaluate the same function from
+ * {@code (seed, broadcastTick, unlockedMask)} with O(1) cost.</p>
  */
 public final class RadioSchedule {
     /**
@@ -19,10 +20,13 @@ public final class RadioSchedule {
             5380L, 5510L, 5022L, 5329L, 6061L, 6882L, 4746L, 5927L, 4881L, 4057L
     };
     public static final int TRACK_COUNT = TRACK_DURATION_TICKS.length;
+    public static final int ALL_TRACKS_MASK = (1 << TRACK_COUNT) - 1;
+    /** Starter playlist built into a level 1 radio receiver (tracks 0, 1, 2). */
+    public static final int DEFAULT_UNLOCKED_MASK = 0b0000000111;
     /** Soft radio-static interlude between consecutive tracks (~3.2 s). */
     public static final long INTERLUDE_TICKS = 64L;
-    /** Total ticks of one full shuffled cycle (all tracks plus their interludes). */
-    public static final long CYCLE_TICKS = computeCycleTicks();
+    /** Total ticks of one full shuffled cycle of all ten tracks. */
+    public static final long CYCLE_TICKS = cycleTicks(ALL_TRACKS_MASK);
 
     public enum Phase {
         TRACK,
@@ -46,24 +50,50 @@ public final class RadioSchedule {
 
     private RadioSchedule() { }
 
-    private static long computeCycleTicks() {
-        long total = 0L;
-        for (long len : TRACK_DURATION_TICKS) {
-            total += len + INTERLUDE_TICKS;
+    /** Sanitizes any saved mask so at least the starter tracks are valid and in range. */
+    public static int sanitizeMask(int mask) {
+        int clean = mask & ALL_TRACKS_MASK;
+        return clean == 0 ? DEFAULT_UNLOCKED_MASK : clean;
+    }
+
+    public static int[] unlockedTracks(int mask) {
+        int clean = sanitizeMask(mask);
+        int count = Integer.bitCount(clean);
+        int[] tracks = new int[count];
+        int idx = 0;
+        for (int t = 0; t < TRACK_COUNT; t++) {
+            if ((clean & (1 << t)) != 0) {
+                tracks[idx++] = t;
+            }
         }
-        return total;
+        return tracks;
+    }
+
+    public static long cycleTicks(int mask) {
+        int[] pool = unlockedTracks(mask);
+        long total = 0L;
+        for (int track : pool) {
+            total += TRACK_DURATION_TICKS[track] + INTERLUDE_TICKS;
+        }
+        return Math.max(1L, total);
+    }
+
+    public static BroadcastSample sample(long seed, long broadcastTick) {
+        return sample(seed, broadcastTick, ALL_TRACKS_MASK);
     }
 
     /**
-     * Evaluates the station schedule at {@code broadcastTick}. Negative values
-     * clamp to tick 0 so corrupted or migrated timestamps stay valid.
+     * Evaluates the station schedule at {@code broadcastTick} over the active
+     * subset of tracks specified by {@code unlockedMask}.
      */
-    public static BroadcastSample sample(long seed, long broadcastTick) {
+    public static BroadcastSample sample(long seed, long broadcastTick, int unlockedMask) {
+        int cleanMask = sanitizeMask(unlockedMask);
+        long cycleLength = cycleTicks(cleanMask);
         long tick = Math.max(0L, broadcastTick);
-        long cycle = tick / CYCLE_TICKS;
-        long cursor = tick % CYCLE_TICKS;
-        int[] order = cycleOrder(seed, cycle);
-        for (int slot = 0; slot < TRACK_COUNT; slot++) {
+        long cycle = tick / cycleLength;
+        long cursor = tick % cycleLength;
+        int[] order = cycleOrder(seed, cycle, cleanMask);
+        for (int slot = 0; slot < order.length; slot++) {
             int track = order[slot];
             long trackLen = TRACK_DURATION_TICKS[track];
             long slotLen = trackLen + INTERLUDE_TICKS;
@@ -77,38 +107,79 @@ public final class RadioSchedule {
             }
             cursor -= slotLen;
         }
-        // Unreachable while CYCLE_TICKS equals the sum of slots; safe fallback.
         int fallback = order[0];
         long len = TRACK_DURATION_TICKS[fallback];
         return new BroadcastSample(cycle, 0, fallback, Phase.TRACK, 0L, len, len + INTERLUDE_TICKS);
     }
 
-    /** Ticks to add to the station clock offset to jump cleanly to the next track's start. */
     public static long skipAdvanceTicks(long seed, long broadcastTick) {
-        return sample(seed, broadcastTick).remainingSlotTicks();
+        return skipAdvanceTicks(seed, broadcastTick, ALL_TRACKS_MASK);
     }
 
-    /** Track that follows {@code (cycle, slot)} in the schedule. */
-    public static int nextTrack(long seed, long cycle, int slot) {
-        if (slot + 1 < TRACK_COUNT) {
-            return cycleOrder(seed, cycle)[slot + 1];
-        }
-        return cycleOrder(seed, cycle + 1L)[0];
+    /** Ticks to add to the station clock offset to jump cleanly to the next track's start. */
+    public static long skipAdvanceTicks(long seed, long broadcastTick, int unlockedMask) {
+        return sample(seed, broadcastTick, unlockedMask).remainingSlotTicks();
     }
 
     /**
-     * Deterministic permutation of {@code 0..TRACK_COUNT-1} for {@code cycle}.
-     * Guarantees {@code order[0]} never equals the previous cycle's last track
-     * while leaving {@code order[TRACK_COUNT - 1]} untouched, keeping lookup O(1).
+     * Computes a clock advance (in ticks) that lands exactly on the start of
+     * {@code targetTrack} in the current or following cycle, used when a player
+     * inserts a newly discovered cassette.
      */
+    public static long advanceToTrackTicks(long seed, long broadcastTick, int unlockedMask, int targetTrack) {
+        int cleanMask = sanitizeMask(unlockedMask);
+        if ((cleanMask & (1 << targetTrack)) == 0) {
+            return 0L;
+        }
+        long cycleLength = cycleTicks(cleanMask);
+        long tick = Math.max(0L, broadcastTick);
+        long baseCycle = tick / cycleLength;
+        for (long deltaCycle = 0L; deltaCycle <= 1L; deltaCycle++) {
+            long cycle = baseCycle + deltaCycle;
+            int[] order = cycleOrder(seed, cycle, cleanMask);
+            long offsetInCycle = 0L;
+            for (int track : order) {
+                long candidateTick = cycle * cycleLength + offsetInCycle;
+                if (track == targetTrack && candidateTick >= tick) {
+                    return candidateTick - tick;
+                }
+                offsetInCycle += TRACK_DURATION_TICKS[track] + INTERLUDE_TICKS;
+            }
+        }
+        return skipAdvanceTicks(seed, broadcastTick, cleanMask);
+    }
+
+    public static int nextTrack(long seed, long cycle, int slot) {
+        return nextTrack(seed, cycle, slot, ALL_TRACKS_MASK);
+    }
+
+    public static int nextTrack(long seed, long cycle, int slot, int unlockedMask) {
+        int cleanMask = sanitizeMask(unlockedMask);
+        int[] current = cycleOrder(seed, cycle, cleanMask);
+        if (slot + 1 < current.length) {
+            return current[slot + 1];
+        }
+        return cycleOrder(seed, cycle + 1L, cleanMask)[0];
+    }
+
     public static int[] cycleOrder(long seed, long cycle) {
-        int[] order = rawOrder(seed, cycle);
-        if (cycle > 0L && TRACK_COUNT > 2) {
-            int prevLast = rawOrder(seed, cycle - 1L)[TRACK_COUNT - 1];
+        return cycleOrder(seed, cycle, ALL_TRACKS_MASK);
+    }
+
+    /**
+     * Deterministic permutation of unlocked tracks for {@code cycle}.
+     * Guarantees {@code order[0]} never equals the previous cycle's last track
+     * while leaving {@code order[n - 1]} untouched when {@code n > 2}.
+     */
+    public static int[] cycleOrder(long seed, long cycle, int unlockedMask) {
+        int cleanMask = sanitizeMask(unlockedMask);
+        int[] order = rawOrder(seed, cycle, cleanMask);
+        int n = order.length;
+        if (cycle > 0L && n > 2) {
+            int prevLast = rawOrder(seed, cycle - 1L, cleanMask)[n - 1];
             if (order[0] == prevLast) {
                 long mix = splitMix64(seed ^ (cycle * 0xBF58476D1CE4E5B9L) ^ 0x94D049BB133111EBL);
-                // Swap with an interior index (1..TRACK_COUNT-2) so order[TRACK_COUNT-1] stays invariant.
-                int swapIdx = 1 + (int) Long.remainderUnsigned(mix, TRACK_COUNT - 2);
+                int swapIdx = 1 + (int) Long.remainderUnsigned(mix, n - 2);
                 int tmp = order[0];
                 order[0] = order[swapIdx];
                 order[swapIdx] = tmp;
@@ -117,13 +188,10 @@ public final class RadioSchedule {
         return order;
     }
 
-    private static int[] rawOrder(long seed, long cycle) {
-        int[] order = new int[TRACK_COUNT];
-        for (int i = 0; i < TRACK_COUNT; i++) {
-            order[i] = i;
-        }
-        long state = seed ^ (cycle * 0x9E3779B97F4A7C15L) ^ 0x517CC1B727220A95L;
-        for (int i = TRACK_COUNT - 1; i > 0; i--) {
+    private static int[] rawOrder(long seed, long cycle, int cleanMask) {
+        int[] order = unlockedTracks(cleanMask);
+        long state = seed ^ (cycle * 0x9E3779B97F4A7C15L) ^ ((long) cleanMask * 0x517CC1B727220A95L);
+        for (int i = order.length - 1; i > 0; i--) {
             state = splitMix64(state + 0x9E3779B97F4A7C15L);
             int j = (int) Long.remainderUnsigned(state, i + 1);
             int tmp = order[i];

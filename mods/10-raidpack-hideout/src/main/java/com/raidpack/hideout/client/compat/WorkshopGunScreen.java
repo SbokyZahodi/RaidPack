@@ -175,7 +175,7 @@ public final class WorkshopGunScreen extends Screen {
         c.beginWeapon(g, width, height, mouseX, mouseY);
         hover = ItemStack.EMPTY;
         try {
-            c.weaponFrame(state.roubles(), () -> request("armor", ""));
+            c.weaponFrame(state.roubles(), () -> request("armor", ""), () -> request("storage", ""));
             if (displayInventory == null) init();
             var api = IGun.getIGunOrNull(gunStack);
             if (api == null) {
@@ -194,7 +194,7 @@ public final class WorkshopGunScreen extends Screen {
             weaponPicker();
             if (!pickerOpen) {
                 boolean hovered = c.over(STATS_TOGGLE);
-                c.box(STATS_TOGGLE, hovered ? 0xEC242D31 : 0xEB1A2125,
+                c.box(STATS_TOGGLE, hovered ? 0xEC1F1B16 : 0xEA0F1012,
                         hovered ? WorkshopCanvas.ACCENT : WorkshopCanvas.PANEL_EDGE, 5);
                 c.text(statsOpen ? WorkshopCanvas.tr("g2.weapon.hide_stats") : WorkshopCanvas.tr("g2.weapon.show_stats"),
                         STATS_TOGGLE.x() + 16, STATS_TOGGLE.y() + 13, 1.12F, WorkshopCanvas.TEXT);
@@ -203,8 +203,8 @@ public final class WorkshopGunScreen extends Screen {
                 c.hit(STATS_TOGGLE, () -> statsOpen = !statsOpen);
             }
             footer(api);
-            if (!hover.isEmpty()) GlassHoverCard.draw(g, c.ui, font, GlassHoverCard.ofItem(hover),
-                    (int) c.mx, (int) c.my, 30, 88, 1250, 620, WorkshopCanvas.ACCENT, 0x403D3627);
+            if (!hover.isEmpty()) GlassHoverCard.drawField(g, c.ui, font, GlassHoverCard.ofItem(hover),
+                    (int) c.mx, (int) c.my, 30, 88, 1250, 620, WorkshopCanvas.ACCENT, WorkshopCanvas.ACCENT_SOFT);
             else GlassHoverCard.drawIdle(g, c.ui, font, c.mx, c.my);
         } finally { c.end(); }
     }
@@ -226,7 +226,7 @@ public final class WorkshopGunScreen extends Screen {
             Rect area = slot(i, slots.size());
             boolean active = type == shown;
             boolean hovered = c.over(area);
-            c.box(area, selectedBody(active, hovered), active ? WorkshopCanvas.ACCENT : hovered ? 0x80596469 : 0, 4);
+            c.box(area, selectedBody(active, hovered), active ? WorkshopCanvas.ACCENT : hovered ? 0x804C5058 : 0, 4);
             if (i > 0) {
                 c.line(area.x() - 3, area.y() + 4, area.x() - 3, area.y() + area.height() - 4, WorkshopCanvas.SEPARATOR);
             }
@@ -280,7 +280,7 @@ public final class WorkshopGunScreen extends Screen {
         int current = state.details().getInt("WeaponSlot");
         boolean canChoose = weapons.size() > 1;
         boolean highlighted = pickerOpen || canChoose && c.over(SELECTOR);
-        c.box(SELECTOR, highlighted ? 0xEC222B2F : 0xEB1A2125,
+        c.box(SELECTOR, highlighted ? 0xEC1E1B16 : 0xEA0F1012,
                 highlighted ? WorkshopCanvas.ACCENT : WorkshopCanvas.PANEL_EDGE, 5);
         GlassItemIcons.renderModel(c.g, font, gunStack, 64, 122, 45, 27);
         c.textFit(gunStack.getHoverName().getString(), 99, 114, 1.46F, 217, WorkshopCanvas.TEXT);
@@ -291,7 +291,7 @@ public final class WorkshopGunScreen extends Screen {
         if (!pickerOpen) return;
 
         Rect dropdown = weaponDropdown(weapons.size());
-        c.box(dropdown, 0xF4161D20, WorkshopCanvas.PANEL_EDGE, 5);
+        c.box(dropdown, 0xF40C0D0F, WorkshopCanvas.PANEL_EDGE, 5);
         int pages = pages(weapons.size(), WEAPONS_PER_PAGE);
         weaponPage = Math.min(weaponPage, pages - 1);
         int visibleCount = 0;
@@ -327,21 +327,36 @@ public final class WorkshopGunScreen extends Screen {
             actionX += 80;
         }
         if (colorType != null) c.button(new Rect(actionX, 572, 72, 27), WorkshopCanvas.tr("g2.weapon.color"), !waiting, this::editLaser);
+        int workshopLevel = Math.max(1, state.details().getInt("WorkshopLevel"));
         for (int i = 0; i < PARTS_PER_PAGE && page * PARTS_PER_PAGE + i < visible.size(); i++) {
             var offer = visible.get(page * PARTS_PER_PAGE + i);
             Rect area = part(i);
             boolean selected = offer.id().equals(selection);
             boolean current = offer.id().equals(String.valueOf(api.getAttachmentId(gunStack, shown)));
+            int reqLevel = TaczWorkshop.requiredWorkshopLevel(offer.stack());
+            boolean locked = !current && workshopLevel < reqLevel;
             boolean hovered = c.over(area);
-            c.box(area, selectedBody(selected, hovered),
-                    selected || hovered ? WorkshopCanvas.ACCENT : WorkshopCanvas.LINE, 4);
+            int bodyColor = locked
+                    ? (selected ? 0xD4261E14 : hovered ? 0xC81C1B1E : 0xB4111215)
+                    : selectedBody(selected, hovered);
+            int borderColor = locked
+                    ? (selected ? WorkshopCanvas.ERROR : hovered ? WorkshopCanvas.MUTED : WorkshopCanvas.LINE)
+                    : (selected || hovered ? WorkshopCanvas.ACCENT : WorkshopCanvas.LINE);
+            c.box(area, bodyColor, borderColor, 4);
             int center = area.x() + area.width() / 2;
             attachmentIcon(offer.stack(), center, area.y() + 25, 42);
             int cost = due(offer);
-            String label = current ? WorkshopCanvas.tr("g2.weapon.installed_short") : cost == 0 ? WorkshopCanvas.tr("g2.weapon.in_backpack") : WorkshopCanvas.money(cost);
+            String label = current
+                    ? WorkshopCanvas.tr("g2.weapon.installed_short")
+                    : locked
+                    ? WorkshopCanvas.tr("g2.weapon.locked_level_short", com.raidpack.hideout.HideoutProgression.roman(reqLevel))
+                    : cost == 0
+                    ? WorkshopCanvas.tr("g2.weapon.in_backpack")
+                    : WorkshopCanvas.money(cost);
             float fit = Math.min(1.0F, (area.width() - 10F) / Math.max(1F, c.measure(label, 1)));
             c.center(label, center, area.y() + 51, fit,
-                    selected || hovered || current || cost == 0 ? WorkshopCanvas.ACCENT : WorkshopCanvas.TEXT);
+                    locked ? WorkshopCanvas.ERROR
+                            : (selected || hovered || current || cost == 0 ? WorkshopCanvas.ACCENT : WorkshopCanvas.TEXT));
             if (hovered) hover = offer.stack();
             if (!waiting) c.hit(area, () -> selectPart(offer));
         }
@@ -353,15 +368,23 @@ public final class WorkshopGunScreen extends Screen {
     private void footer(IGun api) {
         var offer = selected();
         boolean current = offer != null && offer.id().equals(String.valueOf(api.getAttachmentId(gunStack, shown)));
+        int workshopLevel = Math.max(1, state.details().getInt("WorkshopLevel"));
+        int reqLevel = offer == null ? 1 : TaczWorkshop.requiredWorkshopLevel(offer.stack());
+        boolean locked = offer != null && !current && workshopLevel < reqLevel;
         Integer payment = null;
-        if (offer != null && !current) payment = due(offer);
+        if (offer != null && !current && !locked) payment = due(offer);
         String description = offer == null ? "" : net.minecraft.util.StringUtil.stripColor(offer.stack().getHoverName().getString());
         if (laserEditing) description = WorkshopCanvas.tr("g2.weapon.laser_color");
-        boolean ready = laserEditing || payment != null && payment <= state.roubles();
+        String statusText = feedback;
+        if (locked && statusText.isBlank()) {
+            statusText = WorkshopCanvas.tr("g2.weapon.requires_workshop_level",
+                    com.raidpack.hideout.HideoutProgression.roman(reqLevel));
+        }
+        boolean ready = laserEditing || (!locked && payment != null && payment <= state.roubles());
         c.footer(true, description, TaczWorkshop.value(preview), payment, !waiting && ready, laserEditing, () -> {
             if (laserEditing) request("laser", colorType.name() + ":" + Integer.toUnsignedString(laserColor(api)));
-            else requestInstall(offer);
-        }, this::onClose, feedback);
+            else if (!locked) requestInstall(offer);
+        }, this::onClose, statusText);
     }
 
     private static int selectedBody(boolean selected, boolean hovered) {
@@ -376,6 +399,7 @@ public final class WorkshopGunScreen extends Screen {
             c.comparison(magazineBefore, magazineAfter, right, 222, 1.02F);
         }
         int pages = pages(properties.size(), 7);
+        int width = right - left;
         for (int i = 0; i < 7 && propertyPage * 7 + i < properties.size(); i++) {
             var data = properties.get(propertyPage * 7 + i);
             int y = 242 + i * 33;
@@ -384,11 +408,10 @@ public final class WorkshopGunScreen extends Screen {
             String value = change > 0 ? data.positivelyString() : change < 0 ? data.negativeString() : data.defaultString();
             c.textFit(title, left, y, 1.0F, 161, WorkshopCanvas.MUTED);
             c.right(net.minecraft.util.StringUtil.stripColor(value), right, y, 1.0F, WorkshopCanvas.TEXT);
-            c.g.fill(left, y + 17, right, y + 19, 0x40545E61);
-            int width = right - left;
+            c.g.fill(left, y + 17, right, y + 19, 0x463C4047);
             int base = (int) (Math.max(0, Math.min(1, data.defaultPercent())) * width);
             int modified = (int) (Math.max(0, Math.min(1, data.defaultPercent() + data.modifierPercent())) * width);
-            c.g.fill(left, y + 17, left + modified, y + 19, 0xFFB1B9B7);
+            c.g.fill(left, y + 17, left + modified, y + 19, 0xFFB8BABE);
             if (modified != base) c.g.fill(left + Math.min(base, modified), y + 17,
                     left + Math.max(base, modified), y + 19, WorkshopCanvas.ACCENT);
         }

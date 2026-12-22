@@ -31,11 +31,20 @@ public final class CorpseRigTest {
         simulate("tiled", CorpseSkeleton.NPC, 1, CorpseRig.mergeTerrain(tiled));
         simulate("tiled-raw", CorpseSkeleton.NPC, 1, List.copyOf(tiled));
         CorpseRig falling = new CorpseRig(CorpseSkeleton.NPC, 1, 0, new Vector3f());
+        require(!falling.settled(), "Fresh corpse is not settled at frame 0");
         for (int i = 0; i < 250; i++) falling.tick(List.of());
-        require(!falling.asleep(), "Long fall froze on a timer");
+        require(!falling.asleep() && !falling.settled(), "Long fall froze on a timer");
         CorpseRig statue = new CorpseRig(CorpseSkeleton.NPC, 1, 0, new Vector3f());
-        for (int i = 0; i < 600; i++) statue.tick(FLOOR);
-        require(statue.asleep(), "Standing corpse never toppled into rest");
+        int settledAt = -1;
+        for (int i = 0; i < 600; i++) {
+            statue.tick(FLOOR);
+            if (settledAt < 0 && statue.settled()) settledAt = i;
+        }
+        require(statue.asleep() && statue.settled() && settledAt >= 0, "Standing corpse never settled into pass-through rest");
+        statue.wake();
+        require(!statue.asleep() && !statue.settled(), "Waking a corpse clears settled pass-through state");
+        for (int i = 0; i < 600 && !statue.asleep(); i++) statue.tick(FLOOR);
+        require(statue.asleep() && statue.settled(), "Re-woken corpse never settled back down");
         require(top(statue) < 1, "Standing corpse did not collapse flat: " + top(statue));
         Vector3f correction = new Vector3f();
         require(CorpseRig.project(new CorpseRig.Box(0, -2, -2, .01F, 2, 2),

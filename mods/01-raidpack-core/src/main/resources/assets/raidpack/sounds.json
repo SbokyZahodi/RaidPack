@@ -322,6 +322,166 @@
       "raidpack:anomalies/field/lighter"
     ]
   },
+  "predator_katun_loop": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/katun/loop",
+        "attenuation_distance": 34
+      }
+    ]
+  },
+  "predator_katun_telegraph": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/katun/telegraph",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "predator_katun_bounce": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/katun/bounce_1",
+        "attenuation_distance": 38
+      },
+      {
+        "name": "raidpack:anomalies/predators/katun/bounce_2",
+        "attenuation_distance": 38
+      }
+    ]
+  },
+  "predator_katun_strike": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/katun/strike",
+        "attenuation_distance": 38
+      }
+    ]
+  },
+  "predator_katun_cooldown": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/katun/cooldown",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "predator_ball_lightning_loop": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/ball_lightning/loop",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "predator_ball_lightning_crackle": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/ball_lightning/crackle",
+        "attenuation_distance": 38
+      }
+    ]
+  },
+  "predator_ball_lightning_telegraph": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/ball_lightning/telegraph",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "predator_ball_lightning_strike": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/ball_lightning/strike_1",
+        "attenuation_distance": 40
+      },
+      {
+        "name": "raidpack:anomalies/predators/ball_lightning/strike_2",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "predator_mole_loop": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/mole/crawl_loop",
+        "attenuation_distance": 34
+      }
+    ]
+  },
+  "predator_mole_telegraph": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/mole/telegraph",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "predator_mole_churn": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/mole/churn_loop",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "predator_mole_erupt": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/mole/erupt_1",
+        "attenuation_distance": 38
+      },
+      {
+        "name": "raidpack:anomalies/predators/mole/erupt_2",
+        "attenuation_distance": 38
+      }
+    ]
+  },
+  "predator_mole_subside": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/mole/subside",
+        "attenuation_distance": 30
+      }
+    ]
+  },
+  "predator_vortex_loop": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/vortex/loop",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "predator_vortex_pull": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/vortex/pull_loop",
+        "attenuation_distance": 38
+      }
+    ]
+  },
+  "predator_vortex_spin": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/vortex/spin",
+        "attenuation_distance": 38
+      }
+    ]
+  },
+  "predator_vortex_throw": {
+    "sounds": [
+      {
+        "name": "raidpack:anomalies/predators/vortex/throw_1",
+        "attenuation_distance": 40
+      },
+      {
+        "name": "raidpack:anomalies/predators/vortex/throw_2",
+        "attenuation_distance": 40
+      }
+    ]
+  },
   "zone_distant_roar": {
     "sounds": [
       "raidpack:zone/roar_1",
@@ -333,9 +493,7 @@
       "raidpack:zone/roar_7",
       "raidpack:zone/roar_8",
       "raidpack:zone/roar_9",
-      "raidpack:zone/roar_10",
-      "raidpack:zone/roar_11",
-      "raidpack:zone/roar_12"
+      "raidpack:zone/roar_10"
     ]
   },
   "zone_heartbeat": {
@@ -1454,6 +1612,16 @@
       "raidpack:ui/nvg_off"
     ]
   },
+  "ui_headlamp_on": {
+    "sounds": [
+      "raidpack:ui/headlamp_on"
+    ]
+  },
+  "ui_headlamp_off": {
+    "sounds": [
+      "raidpack:ui/headlamp_off"
+    ]
+  },
   "otklik_beep": {
     "sounds": [
       "raidpack:radar/otklik_beep"
@@ -1522,6 +1690,83 @@
   "hideout_intro_gear_stand": {
     "sounds": [
       "raidpack:hideout/intro_gear_stand"
+    ]
+  },
+  "underground_room_loop": {
+    "sounds": [
+      {
+        "name": "raidpack:underground/room_loop",
+        "stream": true
+      }
+    ]
+  },
+  "underground_drone_1": {
+    "sounds": [
+      {
+        "name": "raidpack:underground/drone_1",
+        "stream": true
+      }
+    ]
+  },
+  "underground_drone_2": {
+    "sounds": [
+      {
+        "name": "raidpack:underground/drone_2",
+        "stream": true
+      }
+    ]
+  },
+  "underground_drone_3": {
+    "sounds": [
+      {
+        "name": "raidpack:underground/drone_3",
+        "stream": true
+      }
+    ]
+  },
+  "underground_fx_metal": {
+    "sounds": [
+      { "name": "raidpack:underground/fx_metal_1", "attenuation_distance": 36 },
+      { "name": "raidpack:underground/fx_metal_2", "attenuation_distance": 36 },
+      { "name": "raidpack:underground/fx_metal_3", "attenuation_distance": 36 },
+      { "name": "raidpack:underground/fx_metal_4", "attenuation_distance": 36 }
+    ]
+  },
+  "underground_fx_thud": {
+    "sounds": [
+      { "name": "raidpack:underground/fx_thud_1", "attenuation_distance": 36 },
+      { "name": "raidpack:underground/fx_thud_2", "attenuation_distance": 36 },
+      { "name": "raidpack:underground/fx_thud_3", "attenuation_distance": 36 },
+      { "name": "raidpack:underground/fx_thud_4", "attenuation_distance": 36 }
+    ]
+  },
+  "underground_fx_drip": {
+    "sounds": [
+      { "name": "raidpack:underground/fx_drip_1", "attenuation_distance": 32 },
+      { "name": "raidpack:underground/fx_drip_2", "attenuation_distance": 32 },
+      { "name": "raidpack:underground/fx_drip_3", "attenuation_distance": 32 },
+      { "name": "raidpack:underground/fx_drip_4", "attenuation_distance": 32 }
+    ]
+  },
+  "underground_fx_draft": {
+    "sounds": [
+      { "name": "raidpack:underground/fx_draft_1", "attenuation_distance": 36 },
+      { "name": "raidpack:underground/fx_draft_2", "attenuation_distance": 36 },
+      { "name": "raidpack:underground/fx_draft_3", "attenuation_distance": 36 }
+    ]
+  },
+  "underground_fx_electric": {
+    "sounds": [
+      { "name": "raidpack:underground/fx_electric_1", "attenuation_distance": 30 },
+      { "name": "raidpack:underground/fx_electric_2", "attenuation_distance": 30 },
+      { "name": "raidpack:underground/fx_electric_3", "attenuation_distance": 30 }
+    ]
+  },
+  "underground_fx_eerie": {
+    "sounds": [
+      { "name": "raidpack:underground/fx_eerie_1", "attenuation_distance": 38 },
+      { "name": "raidpack:underground/fx_eerie_2", "attenuation_distance": 38 },
+      { "name": "raidpack:underground/fx_eerie_3", "attenuation_distance": 38 }
     ]
   }
 }

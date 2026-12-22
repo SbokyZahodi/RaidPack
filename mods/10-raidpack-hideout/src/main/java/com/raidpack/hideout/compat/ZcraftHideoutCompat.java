@@ -73,9 +73,17 @@ public final class ZcraftHideoutCompat {
         return entity != null && entity.getClass().getName().equals("com.zcraft.decorations.block.entity.CollisionProxyBlockEntity");
     }
     public static boolean proxyOf(ServerLevel level, BlockPos pos, BlockPos origin) {
-        if (!isProxy(level, pos)) return false;
-        try { return origin.equals(level.getBlockEntity(pos).getClass().getMethod("getOrigin").invoke(level.getBlockEntity(pos))); }
-        catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot verify furniture proxy owner", error); }
+        BlockPos owner = proxyOrigin(level, pos);
+        return origin.equals(owner);
+    }
+    public static BlockPos proxyOrigin(ServerLevel level, BlockPos pos) {
+        if (!isProxy(level, pos)) return null;
+        try {
+            Object origin = level.getBlockEntity(pos).getClass().getMethod("getOrigin").invoke(level.getBlockEntity(pos));
+            return origin instanceof BlockPos bp ? bp : null;
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot verify furniture proxy owner", error);
+        }
     }
     public static List<BlockPos> cells(BlockState state, BlockPos origin) {
         ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());

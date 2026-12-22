@@ -717,7 +717,7 @@ public final class AnomalyBoltMesh {
     }
 
     /** Two-pass mitered polyline computing billboard side vectors only once. */
-    static void drawRibbonPolyline2Pass(VertexConsumer consumer, Matrix4f pose, Vec3 camera,
+    public static void drawRibbonPolyline2Pass(VertexConsumer consumer, Matrix4f pose, Vec3 camera,
                                         List<Vec3> points, boolean connectedEnds, boolean taper,
                                         float w1, int r1, int g1, int b1, int a1,
                                         float w2, int r2, int g2, int b2, int a2) {
@@ -730,7 +730,7 @@ public final class AnomalyBoltMesh {
     }
 
     /** Three-pass mitered polyline (aura + body + hot core) computing side vectors only once. */
-    static void drawRibbonPolyline3Pass(VertexConsumer consumer, Matrix4f pose, Vec3 camera,
+    public static void drawRibbonPolyline3Pass(VertexConsumer consumer, Matrix4f pose, Vec3 camera,
                                         List<Vec3> points, boolean connectedEnds, boolean taper,
                                         float w1, int r1, int g1, int b1, int a1,
                                         float w2, int r2, int g2, int b2, int a2,
@@ -995,7 +995,7 @@ public final class AnomalyBoltMesh {
         return branches;
     }
 
-    static void vertex(VertexConsumer consumer, Matrix4f pose,
+    public static void vertex(VertexConsumer consumer, Matrix4f pose,
                        float x, float y, float z,
                        int red, int green, int blue, int alpha,
                        float u, float v) {
@@ -1007,7 +1007,7 @@ public final class AnomalyBoltMesh {
     }
 
     /** Outward-wound ellipsoid shell for analytical volumetric refraction. */
-    static void drawVolumeEllipsoid(VertexConsumer consumer, AnomalyVolumeParams.Shape shape,
+    public static void drawVolumeEllipsoid(VertexConsumer consumer, AnomalyVolumeParams.Shape shape,
                                     int slices, int stacks, int red, int green, int blue, int alpha) {
         if (alpha <= 0 || slices < 3 || stacks < 2) {
             return;

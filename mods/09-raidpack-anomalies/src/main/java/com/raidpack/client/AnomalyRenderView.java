@@ -6,7 +6,7 @@ import org.joml.Matrix4fc;
 import org.joml.FrustumIntersection;
 
 /** Camera and projection copied before Forge's late, projection-bearing stack. */
-final class AnomalyRenderView {
+public final class AnomalyRenderView {
     private final Matrix4f worldView;
     private final Matrix4f projection;
     private final FrustumIntersection frustum;
@@ -18,7 +18,7 @@ final class AnomalyRenderView {
     }
 
     /** Bounds must be camera-relative, just like the mesh vertices. */
-    boolean visible(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+    public boolean visible(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         return frustum.testAab((float) minX, (float) minY, (float) minZ,
                 (float) maxX, (float) maxY, (float) maxZ);
     }
@@ -31,5 +31,5 @@ final class AnomalyRenderView {
 
     Matrix4f projection() { return new Matrix4f(projection); }
 
-    Matrix4f worldView() { return new Matrix4f(worldView); }
+    public Matrix4f worldView() { return new Matrix4f(worldView); }
 }

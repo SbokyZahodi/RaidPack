@@ -11,8 +11,10 @@ $ErrorActionPreference = 'Stop'
 # the client reading classes and resources through the ZIP index it built at
 # startup: later lookups fail with ClassNotFoundException/NoClassDefFoundError
 # and messages like "Missing bundled simulation resource", and the integrated
-# server can crash while the world is closing. Building is harmless, so the
-# build itself stays available; only the copy into the instance is guarded.
+# server can crash while the world is closing. Builds are forbidden while the
+# game is running (agent_build.py, build-mod.bat and gradlew.bat refuse to
+# start via assert-game-closed.ps1); this check remains the last line of
+# defence against copying the JAR into a running instance.
 
 $clientPattern = 'net\.minecraft\.client\.main\.Main|bootstraplauncher|org\.prismlauncher\.EntryPoint'
 
@@ -76,12 +78,12 @@ foreach ($client in $clients) {
 
 if ($unknown.Count -gt 0) {
     throw (("Не удалось проверить командную строку запущенного Java-процесса (PID {0}). " +
-        "Закройте игру, чтобы исключить замену JAR под работающим клиентом.") -f (@($unknown | ForEach-Object { $_.ProcessId }) -join ', '))
+        "Сборка отменена: закройте игру, чтобы исключить замену JAR под работающим клиентом.") -f (@($unknown | ForEach-Object { $_.ProcessId }) -join ', '))
 }
 
 if ($forThisInstance.Count -gt 0) {
     $details = @($forThisInstance | ForEach-Object { "PID $($_.ProcessId) с $($_.CreationDate)" }) -join ', '
-    throw (("Игра запущена ({0}). JAR мода обновлять нельзя: клиент держит файл открытым, " +
+    throw (("Игра запущена ({0}). Сборка и обновление JAR запрещены: клиент держит файл открытым, " +
         "и после подмены читает классы и ресурсы по прежней таблице ZIP — это даёт " +
         "ClassNotFoundException/NoClassDefFoundError и ошибки вида 'Missing bundled ... resource', " +
         "вплоть до падения мира при выходе. Закройте игру и повторите сборку.") -f $details)

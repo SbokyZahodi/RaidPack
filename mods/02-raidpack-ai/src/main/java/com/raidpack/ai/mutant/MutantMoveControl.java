@@ -1,5 +1,7 @@
 package com.raidpack.ai.mutant;
 
+import com.raidpack.ai.behavior.NpcBehaviorMode;
+import com.raidpack.ai.behavior.NpcBrain;
 import com.raidpack.ai.tactics.NpcCombatMovement;
 import com.raidpack.ai.compat.tacznpcs.NpcCombatGoals;
 import net.minecraft.core.BlockPos;
@@ -26,7 +28,7 @@ public final class MutantMoveControl extends MoveControl {
 
     @Override
     public void tick() {
-        if (this.mob instanceof MutantEntity mutant && mutant.isAttacking()) {
+        if (this.mob instanceof MutantEntity mutant && mutant.isAttackMovementLocked()) {
             this.operation = Operation.WAIT;
             this.mob.setZza(0);
             this.mob.setXxa(0);
@@ -48,26 +50,41 @@ public final class MutantMoveControl extends MoveControl {
         }
         var target = this.mob instanceof MutantEntity ? null : NpcCombatGoals.knownPosition(this.mob);
         float speed = (float) (this.speedModifier * this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        Path path = this.mob.getNavigation().getPath();
+        boolean atFinalNode = path == null || path.isDone()
+                || path.getNextNodeIndex() >= path.getNodeCount() - 1;
         if (target != null) {
             float yaw = (float) (Mth.atan2(target.z() - this.mob.getZ(), target.x() - this.mob.getX())
                     * (180.0F / Math.PI)) - 90.0F;
             this.mob.setYRot(rotlerp(this.mob.getYRot(), yaw, 30));
-            speed *= (float) Math.min(1, Math.hypot(dx, dz) / .8);
+            float throttle = MutantLocomotion.combatThrottle(Math.hypot(dx, dz), atFinalNode);
+            // Keep throttle linear on directional input rather than squaring it across setSpeed() and zza/xxa.
             this.mob.setSpeed(speed);
             var input = NpcCombatMovement.input(dx, dz, this.mob.getYRot());
             // Match normal path speed, including gun/armor modifiers, in the new heading.
-            this.mob.setZza(input.forward() * speed);
-            this.mob.setXxa(input.lateral() * speed);
+            this.mob.setZza(input.forward() * speed * throttle);
+            this.mob.setXxa(input.lateral() * speed * throttle);
         } else {
             float yaw = (float) (Mth.atan2(dz, dx) * (180.0F / Math.PI)) - 90.0F;
             MutantLocomotion.Gait gait = gait();
-            this.mob.setYRot(MutantLocomotion.steerYaw(this.mob.getYRot(), yaw, gait.turnDegrees(), gait.ease()));
-            Path path = this.mob.getNavigation().getPath();
-            boolean urgent = this.mob instanceof MutantEntity mutant
-                    && (mutant.getTarget() != null || mutant.isFleeing() || mutant.isEscapingAnomaly());
-            boolean finalNode = !urgent && (path == null || path.isDone()
-                    || path.getNextNodeIndex() >= path.getNodeCount() - 1);
-            float approach = MutantLocomotion.approachSpeed(this.mob.getYRot(), yaw, Math.hypot(dx, dz), finalNode);
+            boolean urgent;
+            boolean closeCombat = false;
+            if (this.mob instanceof MutantEntity mutant) {
+                urgent = mutant.getTarget() != null || mutant.isFleeing() || mutant.isEscapingAnomaly();
+                closeCombat = mutant.getTarget() != null && mutant.distanceToSqr(mutant.getTarget()) <= 64.0D;
+            } else {
+                NpcBehaviorMode mode = NpcBrain.mode(this.mob);
+                urgent = mode == NpcBehaviorMode.COMBAT || mode == NpcBehaviorMode.INVESTIGATE;
+            }
+            float turnCap = closeCombat ? gait.turnDegrees() * 1.30F : gait.turnDegrees();
+            float turnEase = closeCombat ? Math.min(0.70F, gait.ease() * 1.25F) : gait.ease();
+            this.mob.setYRot(MutantLocomotion.steerYaw(this.mob.getYRot(), yaw, turnCap, turnEase));
+            boolean finalNode = !urgent && atFinalNode;
+            float approach = this.mob instanceof MutantEntity
+                    ? (urgent
+                            ? MutantLocomotion.combatApproachSpeed(this.mob.getYRot(), yaw, Math.hypot(dx, dz), finalNode)
+                            : MutantLocomotion.approachSpeed(this.mob.getYRot(), yaw, Math.hypot(dx, dz), finalNode))
+                    : MutantLocomotion.humanApproachSpeed(this.mob.getYRot(), yaw, Math.hypot(dx, dz), finalNode);
             if (this.mob instanceof MutantEntity) {
                 // Keep speedModifier and approach linear on actual velocity instead of
                 // squaring both via Mob.setSpeed() -> speed * zza.
@@ -106,6 +123,6 @@ public final class MutantMoveControl extends MoveControl {
         if (this.mob instanceof MutantEntity mutant) {
             return MutantLocomotion.gait(MutantContent.kind(mutant.getType()).id());
         }
-        return MutantLocomotion.gait("");
+        return MutantLocomotion.gait("human");
     }
 }

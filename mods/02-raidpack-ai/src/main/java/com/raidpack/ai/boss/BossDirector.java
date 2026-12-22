@@ -258,7 +258,8 @@ public final class BossDirector {
     private void configure(AutoGunOperator npc, boolean leader) {
         BossDefinition.Gear gear = leader ? definition.boss() : definition.guards().gear();
         SquadRank rank = leader ? definition.rank() : definition.guards().rank();
-        if (!BossGear.equip(npc, gear.armor(), gear.weapon())) {
+        String uniqueId = leader ? definition.loot().uniqueWeapon() : "";
+        if (!BossGear.equip(npc, gear, uniqueId)) {
             throw new IllegalStateException("Missing boss equipment " + gear.armor() + " / " + gear.weapon());
         }
         var health = npc.getAttribute(Attributes.MAX_HEALTH);
@@ -269,11 +270,16 @@ public final class BossDirector {
         npc.setHealth(npc.getMaxHealth());
         var follow = npc.getAttribute(Attributes.FOLLOW_RANGE);
         if (follow != null) {
-            follow.setBaseValue(leader ? 64.0D : 40.0D);
+            follow.setBaseValue(leader ? 64.0D : (gear.combatStyle().suppressive() ? 56.0D : 40.0D));
         }
         FactionMembership.assign(npc, definition.faction());
         npc.getPersistentData().putString(NpcNames.RANK_KEY, rank.name());
         npc.getPersistentData().putString(SQUAD_RANK_KEY, rank.name());
+        if (gear.combatStyle() != com.raidpack.ai.tactics.NpcCombatStyle.STANDARD) {
+            npc.getPersistentData().putString(
+                    com.raidpack.ai.tactics.NpcCombatStyle.NBT_KEY,
+                    gear.combatStyle().name());
+        }
         npc.getPersistentData().putString("project_y_squad_id",
                 "boss_" + definition.id() + "_" + session);
         npc.getPersistentData().putString(BOSS_ID, definition.id());

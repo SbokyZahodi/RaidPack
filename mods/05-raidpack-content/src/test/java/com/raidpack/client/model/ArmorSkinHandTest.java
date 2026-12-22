@@ -19,6 +19,7 @@ public final class ArmorSkinHandTest {
         var parse = LegacyArmorModel.class.getDeclaredMethod("parse", BufferedReader.class);
         parse.setAccessible(true);
         verifySkinVisibility(parse);
+        verifyFittedHead(parse);
         for (boolean slim : new boolean[]{false, true}) {
             ModelPart skin = PlayerModel.createMesh(CubeDeformation.NONE, slim).getRoot().bake(64, 64);
             for (String side : List.of("right", "left")) {
@@ -98,8 +99,11 @@ public final class ArmorSkinHandTest {
                 var armor = ArmorPlayerSkin.model(suit);
                 try (var coverage = ArmorPlayerSkin.hideCovered(model, armor, suit.profile().breathing())) {
                     require(!model.body.visible && !model.jacket.visible, "Covered torso skin must be hidden: " + id);
-                    require(model.head.visible == !(id.equals("sc2019_25040") || id.equals("sc2019_25045")),
-                            "Full masks hide the skin head and open hoods preserve the face: " + id);
+                    boolean hasHead = armor.hasBodyGroup("head");
+                    require(model.head.visible == !hasHead,
+                            "Suits with headwear must hide the full 8px vanilla head cube: " + id);
+                    require(ArmorPlayerSkin.showsFittedHead(armor, suit.profile().breathing()) == id.equals("zarya"),
+                            "Open headwear must use the fitted head while closed masks and bare vests do not: " + id);
                     boolean sleeveless = id.equals("bronj");
                     require(model.leftArm.visible == sleeveless && model.leftSleeve.visible == sleeveless,
                             "The base arm and sleeve must stay visible only on the vest: " + id);
@@ -119,6 +123,115 @@ public final class ArmorSkinHandTest {
             }
         }
         System.out.println("Armor skin visibility: covered skin, gas mask, open hood, vest and scoped restoration passed.");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyFittedHead(java.lang.reflect.Method parse) throws Exception {
+        ModelPart skin = PlayerModel.createMesh(CubeDeformation.NONE, false).getRoot().bake(64, 64);
+        ModelPart vanillaHead = skin.getChild("head");
+        ArmorSkinHead fitted = ArmorSkinHead.bake(vanillaHead);
+        var vertsField = ArmorSkinHead.class.getDeclaredField("vertices");
+        vertsField.setAccessible(true);
+        List<?> verts = (List<?>) vertsField.get(fitted);
+        require(verts.size() == 24, "Fitted skin head must keep all six quads (24 vertices)");
+
+        float minX = Float.POSITIVE_INFINITY, maxX = Float.NEGATIVE_INFINITY;
+        float minY = Float.POSITIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
+        float minZ = Float.POSITIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
+        for (Object v : verts) {
+            minX = Math.min(minX, value(v, "x"));
+            maxX = Math.max(maxX, value(v, "x"));
+            minY = Math.min(minY, value(v, "y"));
+            maxY = Math.max(maxY, value(v, "y"));
+            minZ = Math.min(minZ, value(v, "z"));
+            maxZ = Math.max(maxZ, value(v, "z"));
+        }
+        float expectedHalf = ArmorSkinHead.UNDER_HOOD_HALF_PX / 16.0F;
+        float expectedTop = (LegacyArmorModel.MODEL_Y_OFFSET_PX - ArmorSkinHead.UNDER_HOOD_MAX_Y_PX) / 16.0F;
+        float expectedBottom = (LegacyArmorModel.MODEL_Y_OFFSET_PX - ArmorSkinHead.UNDER_HOOD_MIN_Y_PX) / 16.0F;
+        require(Math.abs(minX + expectedHalf) < 1.0E-5F && Math.abs(maxX - expectedHalf) < 1.0E-5F,
+                "Fitted head X bounds must match UNDER_HOOD_HALF_PX");
+        require(Math.abs(minZ + expectedHalf) < 1.0E-5F && Math.abs(maxZ - expectedHalf) < 1.0E-5F,
+                "Fitted head Z bounds must match UNDER_HOOD_HALF_PX");
+        require(Math.abs(minY - expectedTop) < 1.0E-5F && Math.abs(maxY - expectedBottom) < 1.0E-5F,
+                "Fitted head Y bounds must align with LegacyArmorModel.MODEL_Y_OFFSET_PX");
+
+        var cacheField = LegacyArmorModel.class.getDeclaredField("CACHE");
+        cacheField.setAccessible(true);
+        var cache = (Map<String, Object>) cacheField.get(null);
+        int openSuitsChecked = 0;
+        for (var suit : LegacyArmorBalance.DEFINITIONS) {
+            Object parsed;
+            try (var reader = new BufferedReader(new InputStreamReader(
+                    ArmorSkinHandTest.class.getResourceAsStream("/assets/raidpack/" + suit.modelResourcePath()),
+                    StandardCharsets.UTF_8))) {
+                parsed = parse.invoke(null, reader);
+            }
+            cache.put(suit.id(), parsed);
+            try {
+                LegacyArmorModel armor = ArmorPlayerSkin.model(suit);
+                if (!ArmorPlayerSkin.showsFittedHead(armor, suit.profile().breathing())) continue;
+                openSuitsChecked++;
+                var groupsMethod = parsed.getClass().getDeclaredMethod("groups");
+                groupsMethod.setAccessible(true);
+                Map<String, ?> groups = (Map<String, ?>) groupsMethod.invoke(parsed);
+                Object headGroup = groups.get("head");
+                var groupVertsField = headGroup.getClass().getDeclaredField("vertices");
+                groupVertsField.setAccessible(true);
+                List<?> headVerts = (List<?>) groupVertsField.get(headGroup);
+
+                // Every ray from the head interior to the fitted box's sides/top/back/upper corners
+                // that hits headwear must clear the fitted head box cleanly (no skull poking out).
+                float ox = 0.0F, oy = 27.5F / 16.0F, oz = 0.0F;
+                float topDy = ArmorSkinHead.UNDER_HOOD_MAX_Y_PX / 16.0F - oy;
+                float[][] targets = {
+                        {expectedHalf, 0, 0}, {-expectedHalf, 0, 0},
+                        {0, topDy, 0}, {0, 0, -expectedHalf},
+                        {expectedHalf, topDy, expectedHalf}, {-expectedHalf, topDy, expectedHalf},
+                        {expectedHalf, topDy, -expectedHalf}, {-expectedHalf, topDy, -expectedHalf}
+                };
+                for (float[] dir : targets) {
+                    float minT = rayMinHitT(headVerts, ox, oy, oz, dir[0], dir[1], dir[2]);
+                    if (minT >= 0.0F) {
+                        require(minT > 1.0F, "Fitted head protrudes through headwear on " + suit.id()
+                                + " (hit ratio=" + minT + ")");
+                    }
+                }
+            } finally {
+                cache.remove(suit.id());
+            }
+        }
+        require(openSuitsChecked >= 30, "Expected at least 30 open-headwear suits verified, got " + openSuitsChecked);
+        System.out.println("Armor fitted head regression: " + openSuitsChecked
+                + " open-headwear suits clear fitted skin head on top, back, sides, and all upper corners.");
+    }
+
+    private static float rayMinHitT(List<?> meshVerts, float ox, float oy, float oz,
+                                    float dx, float dy, float dz) throws Exception {
+        float best = -1.0F;
+        for (int i = 0; i + 2 < meshVerts.size(); i += 3) {
+            Object va = meshVerts.get(i), vb = meshVerts.get(i + 1), vc = meshVerts.get(i + 2);
+            float ax = value(va, "x"), ay = value(va, "y"), az = value(va, "z");
+            float e1x = value(vb, "x") - ax, e1y = value(vb, "y") - ay, e1z = value(vb, "z") - az;
+            float e2x = value(vc, "x") - ax, e2y = value(vc, "y") - ay, e2z = value(vc, "z") - az;
+            float hx = dy * e2z - dz * e2y;
+            float hy = dz * e2x - dx * e2z;
+            float hz = dx * e2y - dy * e2x;
+            float det = e1x * hx + e1y * hy + e1z * hz;
+            if (Math.abs(det) < 1.0E-8F) continue;
+            float inv = 1.0F / det;
+            float sx = ox - ax, sy = oy - ay, sz = oz - az;
+            float u = (sx * hx + sy * hy + sz * hz) * inv;
+            if (u < -1.0E-4F || u > 1.0F + 1.0E-4F) continue;
+            float qx = sy * e1z - sz * e1y;
+            float qy = sz * e1x - sx * e1z;
+            float qz = sx * e1y - sy * e1x;
+            float v = (dx * qx + dy * qy + dz * qz) * inv;
+            if (v < -1.0E-4F || u + v > 1.0F + 1.0E-4F) continue;
+            float t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+            if (t > 0.1F && (best < 0.0F || t < best)) best = t;
+        }
+        return best;
     }
 
     private static void verify(List<?> trimmed, List<?> original, ArmorSleeveCuff cuff) throws Exception {

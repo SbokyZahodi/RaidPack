@@ -27,6 +27,7 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
     private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(AnomalousDeviceEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> PROGRESS = SynchedEntityData.defineId(AnomalousDeviceEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> RUN_AT = SynchedEntityData.defineId(AnomalousDeviceEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Boolean> DESTROYED = SynchedEntityData.defineId(AnomalousDeviceEntity.class, EntityDataSerializers.BOOLEAN);
     private final NonNullList<ItemStack> items = NonNullList.withSize(AnomalousEventRules.CASE_SLOTS, ItemStack.EMPTY);
     /** Server-only cache so the wide background is not scanned every tick. */
     private final List<UUID> backgroundPlayers = new ArrayList<>();
@@ -38,7 +39,7 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
     }
     @Override protected void defineSynchedData() {
         entityData.define(MODE, INSTALLATION); entityData.define(PROGRESS, 0);
-        entityData.define(RUN_AT, 0L);
+        entityData.define(RUN_AT, 0L); entityData.define(DESTROYED, false);
     }
     public int mode() { return entityData.get(MODE); }
     @Override public boolean shouldRenderAtSqrDistance(double distance) {
@@ -51,7 +52,13 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
     }
     public void progress(int value) { entityData.set(PROGRESS, value); }
     public void startPresentation() { entityData.set(RUN_AT, level().getGameTime()); }
-    public boolean running() { return entityData.get(RUN_AT) > 0 && progress() < 100; }
+    public boolean destroyed() { return entityData.get(DESTROYED); }
+    public void markDestroyed() {
+        entityData.set(DESTROYED, true);
+        entityData.set(PROGRESS, 0);
+        entityData.set(RUN_AT, 0L);
+    }
+    public boolean running() { return !destroyed() && entityData.get(RUN_AT) > 0 && progress() < 100; }
     public float runningAge(float partial) { return level().getGameTime() - entityData.get(RUN_AT) + partial; }
     @Override public EntityDimensions getDimensions(Pose pose) {
         if (mode() == INSTALLATION) return EntityDimensions.fixed(1.7F, 2.22F);
@@ -171,12 +178,14 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
         configure(tag.getInt("Mode")); progress(tag.getInt("Progress"));
         entityData.set(RUN_AT, tag.getLong("RunAt"));
+        entityData.set(DESTROYED, tag.getBoolean("Destroyed"));
         if (tag.hasUUID("Owner")) owner = tag.getUUID("Owner");
         raidBound = tag.getBoolean("RaidBound"); ContainerHelper.loadAllItems(tag, items);
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Mode", mode()); tag.putInt("Progress", progress()); tag.putBoolean("RaidBound", raidBound);
         tag.putLong("RunAt", entityData.get(RUN_AT));
+        tag.putBoolean("Destroyed", destroyed());
         if (owner != null) tag.putUUID("Owner", owner);
         ContainerHelper.saveAllItems(tag, items);
     }

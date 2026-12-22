@@ -1,9 +1,8 @@
 package com.raidpack.hideout;
 
+import com.raidpack.compat.zcraft.FurniturePickup;
 import com.raidpack.compat.zcraft.SofaSleep;
 import com.raidpack.extraction.AgropromRaid;
-import com.raidpack.inventory.ProjectYWeaponLoadout;
-import com.raidpack.inventory.WeaponLoadoutSync;
 import com.raidpack.network.ModNetworking;
 import com.raidpack.region.ZoneRegionStore;
 import net.minecraft.core.BlockPos;
@@ -73,35 +72,33 @@ public final class HideoutIntroService {
         player.setDeltaMovement(0.0D, 0.0D, 0.0D);
         player.hurtMarked = true;
 
-        int drawSlot = resolveIntroWeaponSlot(player);
         ModNetworking.sendToPlayer(player, new StartHideoutIntroPacket(
-                sofa.sofaPos(), facingYaw, standX, standY, standZ, drawSlot));
+                sofa.sofaPos(), facingYaw, standX, standY, standZ));
     }
 
-    private static int resolveIntroWeaponSlot(ServerPlayer player) {
-        ProjectYWeaponLoadout loadout = ProjectYWeaponLoadout.loadFor(player);
-        // If the player logged out with a loadout weapon in hand, stow it cleanly into
-        // its card during the sofa rise so TaCZ plays a genuine empty->drawn animation
-        // instead of popping the already-idle gun back onto screen.
-        int stowedSlot = loadout.stowActiveWeapon(player);
-        if (stowedSlot >= 0) {
-            player.containerMenu.broadcastChanges();
-            if (player.containerMenu != player.inventoryMenu) {
-                player.inventoryMenu.broadcastChanges();
-            }
-            WeaponLoadoutSync.syncPlayer(player);
-            return stowedSlot;
+    /** Returns true if {@code pos} (or its collision proxy origin) belongs to the active hideout sofa. */
+    public static boolean isProtectedSofa(ServerLevel level, BlockPos pos) {
+        if (pos == null || !level.hasChunkAt(pos)) {
+            return false;
         }
-        if (ProjectYWeaponLoadout.isTaCZWeapon(player.getMainHandItem())) {
-            return StartHideoutIntroPacket.WEAPON_IN_HAND;
+        BlockPos target = FurniturePickup.origin(level, pos);
+        if (target == null || !level.hasChunkAt(target)) {
+            return false;
         }
-        if (ProjectYWeaponLoadout.isTaCZWeapon(loadout.getItem(ProjectYWeaponLoadout.PRIMARY_SLOT))) {
-            return ProjectYWeaponLoadout.PRIMARY_SLOT;
+        if (!target.equals(DEFAULT_SOFA_POS) && !inHall(target)) {
+            return false;
         }
-        if (ProjectYWeaponLoadout.isTaCZWeapon(loadout.getItem(ProjectYWeaponLoadout.SECONDARY_SLOT))) {
-            return ProjectYWeaponLoadout.SECONDARY_SLOT;
+        if (!SofaSleep.isSofa(level.getBlockState(target))) {
+            return false;
         }
-        return StartHideoutIntroPacket.NO_WEAPON;
+        SofaAnchor active = findHideoutSofa(level);
+        return active != null && active.sofaPos().equals(target);
+    }
+
+    private static boolean inHall(BlockPos pos) {
+        return pos.getX() >= HALL_MIN_X && pos.getX() <= HALL_MAX_X
+                && pos.getY() >= HALL_MIN_Y && pos.getY() <= HALL_MAX_Y
+                && pos.getZ() >= HALL_MIN_Z && pos.getZ() <= HALL_MAX_Z;
     }
 
     private static SofaAnchor findHideoutSofa(ServerLevel level) {

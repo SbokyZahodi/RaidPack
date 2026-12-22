@@ -45,6 +45,7 @@ final class PdaEventMap {
         RIFT(PdaGlyphs.Icon.RIFT, VIOLET, "g1.pda_event.rift"),
         UNSTABLE(PdaGlyphs.Icon.RADIATION, AMBER, "g1.pda_event.unstable"),
         HOTZONE(PdaGlyphs.Icon.PERIMETER, RUST, "g1.pda_event.hotzone"),
+        HOTZONE_STASH(PdaGlyphs.Icon.CRATE, AMBER, "g1.pda_event.hotzone_stash"),
         ROAMER(PdaGlyphs.Icon.WAVEFORM, AMBER, "g1.pda_event.roamer"),
         LUCKY(PdaGlyphs.Icon.WAVEFORM, AMBER, "g1.pda_event.lucky"),
         RUNNER(PdaGlyphs.Icon.WAVEFORM, AMBER, "g1.pda_event.runner"),
@@ -69,6 +70,7 @@ final class PdaEventMap {
                 case "rift" -> RIFT;
                 case "unstable" -> UNSTABLE;
                 case "hotzone" -> HOTZONE;
+                case "hotzone_stash" -> HOTZONE_STASH;
                 case "roamer" -> ROAMER;
                 case "lucky" -> LUCKY;
                 case "runner" -> RUNNER;
@@ -205,9 +207,10 @@ final class PdaEventMap {
         Font font = Minecraft.getInstance().font;
         Card openCard = null;
         for (Report report : reports) {
+            String title = MapMarkerClient.displayLabel(report.marker);
             String subtitle = Component.translatableWithFallback("pda.raidpack.map.event." + report.marker.kind(),
                     I18n.get(report.style.fallback)).getString();
-            float titleW = scaledWidth(font, report.marker.label(), TITLE_SIZE);
+            float titleW = scaledWidth(font, title, TITLE_SIZE);
             float subW = scaledWidth(font, subtitle, SUBTITLE_SIZE);
             float width = Math.min(238, Math.max(108, Math.max(titleW, subW)
                     + 34 + (report.hasRadio() ? 16 : 4)));
@@ -303,7 +306,7 @@ final class PdaEventMap {
                 bounds.top + (CARD_HEIGHT - iconSize) * 0.5f, iconSize);
         float x = bounds.left + 26, y = bounds.top + 6;
         float textWidth = bounds.right - x - (report.hasRadio() ? 19 : 7);
-        drawScaled(graphics, font, fitScaled(font, report.marker.label(), textWidth, TITLE_SIZE),
+        drawScaled(graphics, font, fitScaled(font, MapMarkerClient.displayLabel(report.marker), textWidth, TITLE_SIZE),
                 x, y, TEXT, TITLE_SIZE);
         drawScaled(graphics, font, fitScaled(font, card.subtitle, textWidth, SUBTITLE_SIZE),
                 x, y + 10.5f, MUTED, SUBTITLE_SIZE);

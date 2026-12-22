@@ -51,9 +51,9 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private static final int COLOR_MUTED = ProjectYMenuArt.MUTED;
     private static final int COLOR_DIM = ProjectYMenuArt.DIM;
     private static final int COLOR_ACCENT = ProjectYMenuArt.AMBER;
-    private static final int COLOR_CARD_NAME_IDLE = 0xFFD6DCDA;
-    private static final int COLOR_CARD_HOVER_EDGE = 0xD4CBD3D2;
-    private static final int COLOR_CORNER_BRACKET = 0x7CE7B675;
+    private static final int COLOR_CARD_NAME_IDLE = 0xFFDCDAD4;
+    private static final int COLOR_CARD_HOVER_EDGE = 0xD4B8BBC0;
+    private static final int COLOR_CORNER_BRACKET = 0x88FFAF32;
 
     private static final ButtonSpec[] BUTTONS = {
             new ButtonSpec("menu.raidpack.title.enter_zone", 346, 422, 268, 40, Style.PRIMARY, ButtonAction.JOIN),
@@ -72,6 +72,15 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private final Screen lastScreen;
     private final ProjectYCharacterArmor characterArmor = new ProjectYCharacterArmor();
     private final Map<TextLayout, ButtonInk> buttonInkCache = new WeakHashMap<>();
+    private final UiAnim.FrameClock frameClock = new UiAnim.FrameClock();
+    private final float[] buttonHover = new float[BUTTONS.length];
+    private final UiAnim.HoverMap<Integer> cardHover = new UiAnim.HoverMap<>();
+    private final float[] dotActive = new float[MAX_INDIVIDUAL_DOTS];
+    private final float[] dotHover = new float[MAX_INDIVIDUAL_DOTS];
+    private float carouselPos;
+    private boolean carouselInitialized;
+    private float headLookYawDeg;
+    private float headLookPitchDeg;
     /** The buffer of the frame being drawn: plates and labels run in separate passes. */
     private GuiGraphics graphics;
     private WorldSelectionList worldList;
@@ -90,6 +99,11 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     protected void init() {
         updateLayout();
         buttonInkCache.clear();
+        frameClock.reset();
+        java.util.Arrays.fill(buttonHover, 0.0F);
+        java.util.Arrays.fill(dotHover, 0.0F);
+        cardHover.clear();
+        carouselInitialized = false;
         characterArmor.refresh();
         ProjectYMenuFigure.preload(minecraft);
         if (!hasLocalSaves()) {
@@ -163,24 +177,79 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         double designMouseX = toDesignX(mouseX);
         double designMouseY = toDesignY(mouseY);
         ensureSelection();
+        float dt = frameClock.step();
+        var entries = worldEntries();
+        int selection = selectedIndex();
+        updateCarouselAnimation(entries.size(), selection, designMouseX, designMouseY, dt);
+        List<Card> visibleCards = buildVisibleCards(entries.size());
+        int hoveredCardIndex = cardAt(visibleCards, designMouseX, designMouseY);
+        cardHover.step(dt, 18.0F, hoveredCardIndex >= 0 ? hoveredCardIndex : null);
+        int hoveredButtonIndex = buttonAt(designMouseX, designMouseY);
+        int activeButtonIndex = hoveredButtonIndex >= 0 ? hoveredButtonIndex : (focusActions ? focusedButton : -1);
+        UiAnim.stepHoverArray(buttonHover, activeButtonIndex, dt, 18.0F);
+        updateDotAnimations(entries.size(), selection, dotAt(designMouseX, designMouseY), dt);
 
-        ProjectYMenuArt.characterSelectionBackground(graphics, width, height);
+        ProjectYMenuArt.characterSelectionBackground(graphics, width, height, mouseX, mouseY);
 
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
         graphics.pose().scale(layoutScale, layoutScale, 1.0F);
         try {
-            drawCardPlates(designMouseX, designMouseY);
-            drawActionPlates(designMouseX, designMouseY);
+            drawCardPlates(visibleCards);
+            drawActionPlates();
             drawEmptyPlate();
-            drawCarouselIndicator(designMouseX, designMouseY);
-            drawCardLabels(designMouseX, designMouseY);
+            drawCarouselIndicator(entries.size(), selection);
+            drawCardLabels(entries, visibleCards);
             drawTitle();
             drawEmptyState();
-            drawActionLabels(designMouseX, designMouseY);
-            drawFigures(graphics);
+            drawActionLabels();
+            drawFigures(graphics, entries, visibleCards);
         } finally {
             graphics.pose().popPose();
+        }
+    }
+
+    private void updateCarouselAnimation(int count, int selection, double designMouseX, double designMouseY, float dt) {
+        if (count <= 0 || selection < 0) {
+            carouselInitialized = false;
+            carouselPos = 0.0F;
+        } else if (!carouselInitialized) {
+            carouselPos = selection;
+            carouselInitialized = true;
+            for (int i = 0; i < Math.min(count, MAX_INDIVIDUAL_DOTS); i++) {
+                dotActive[i] = i == selection ? 1.0F : 0.0F;
+            }
+        } else if (count == 2) {
+            carouselPos = UiAnim.approach(carouselPos, selection, dt, 14.0F, 0.002F);
+        } else {
+            float delta = UiAnim.shortestCyclicDelta(carouselPos, selection, count);
+            if (Math.abs(delta) <= 0.002F) {
+                carouselPos = selection;
+            } else {
+                float factor = 1.0F - (float) Math.exp(-dt * 14.0F);
+                carouselPos = UiAnim.wrapCyclic(carouselPos + delta * factor, count);
+            }
+        }
+
+        boolean pointerInBounds = designMouseX >= 0 && designMouseX <= DESIGN_WIDTH
+                && designMouseY >= 0 && designMouseY <= DESIGN_HEIGHT;
+        float targetYaw = pointerInBounds
+                ? UiAnim.clamp((float) ((designMouseX - CENTER_X) / 280.0D), -1.0F, 1.0F) * 9.5F
+                : 0.0F;
+        float targetPitch = pointerInBounds
+                ? UiAnim.clamp((float) ((designMouseY - 220.0D) / 240.0D), -1.0F, 1.0F) * 5.0F
+                : 0.0F;
+        headLookYawDeg = UiAnim.approach(headLookYawDeg, targetYaw, dt, 8.5F, 0.02F);
+        headLookPitchDeg = UiAnim.approach(headLookPitchDeg, targetPitch, dt, 8.5F, 0.02F);
+    }
+
+    private void updateDotAnimations(int count, int selection, int hoveredDot, float dt) {
+        int limit = Math.min(count, MAX_INDIVIDUAL_DOTS);
+        for (int i = 0; i < MAX_INDIVIDUAL_DOTS; i++) {
+            float activeTarget = (i < limit && i == selection) ? 1.0F : 0.0F;
+            float hoverTarget = (i < limit && i == hoveredDot) ? 1.0F : 0.0F;
+            dotActive[i] = UiAnim.approach(dotActive[i], activeTarget, dt, 16.0F);
+            dotHover[i] = UiAnim.approach(dotHover[i], hoverTarget, dt, 18.0F);
         }
     }
 
@@ -193,21 +262,63 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         return selected == null ? -1 : worldEntries().indexOf(selected);
     }
 
-    private record Card(int left, int top, int width, int height, int offset) {
-        int right() { return left + width; }
-        int bottom() { return top + height; }
+    private record Card(int index, float left, float top, float width, float height, float offset, float alpha) {
+        float right() { return left + width; }
+        float bottom() { return top + height; }
     }
 
-    private Card cardBounds(int index, int selection, int count) {
-        // Wrap the neighbours without duplicating saves when fewer than five exist.
-        int offset = Math.floorMod(index - selection + count / 2, count) - count / 2;
-        int abs = Math.abs(offset);
-        if (abs > 2) return null;
-        int width = abs == 0 ? SELECTED_CARD_WIDTH : abs == 1 ? NEIGHBOUR_CARD_WIDTH : OUTER_CARD_WIDTH;
-        int height = abs == 0 ? SELECTED_CARD_HEIGHT : abs == 1 ? NEIGHBOUR_CARD_HEIGHT : OUTER_CARD_HEIGHT;
-        int top = abs == 0 ? 130 : abs == 1 ? 146 : 160;
-        int distance = abs == 0 ? 0 : Integer.signum(offset) * (abs == 1 ? NEIGHBOUR_OFFSET : OUTER_OFFSET);
-        return new Card(CENTER_X + distance - width / 2, top, width, height, offset);
+    private List<Card> buildVisibleCards(int count) {
+        if (count <= 0) return List.of();
+        List<Card> cards = new ArrayList<>(Math.min(count, 6));
+        for (int index = 0; index < count; index++) {
+            Card card = cardBounds(index, carouselPos, count);
+            if (card != null && card.alpha() > 0.03F) {
+                cards.add(card);
+            }
+        }
+        // Paint back-to-front so the approaching center card rises smoothly in front of neighbours.
+        cards.sort((a, b) -> Float.compare(Math.abs(b.offset()), Math.abs(a.offset())));
+        return cards;
+    }
+
+    private Card cardBounds(int index, float position, int count) {
+        float offset = count == 2
+                ? index - position
+                : UiAnim.shortestCyclicDelta(position, index, count);
+        float abs = Math.abs(offset);
+        float maxVisible = count == 3 ? 1.5F : 2.55F;
+        if (abs > maxVisible) return null;
+
+        float width;
+        float height;
+        float top;
+        float dist;
+        if (abs <= 1.0F) {
+            width = UiAnim.lerp(SELECTED_CARD_WIDTH, NEIGHBOUR_CARD_WIDTH, abs);
+            height = UiAnim.lerp(SELECTED_CARD_HEIGHT, NEIGHBOUR_CARD_HEIGHT, abs);
+            top = UiAnim.lerp(130.0F, 146.0F, abs);
+            dist = UiAnim.lerp(0.0F, NEIGHBOUR_OFFSET, abs);
+        } else if (abs <= 2.0F) {
+            float t = abs - 1.0F;
+            width = UiAnim.lerp(NEIGHBOUR_CARD_WIDTH, OUTER_CARD_WIDTH, t);
+            height = UiAnim.lerp(NEIGHBOUR_CARD_HEIGHT, OUTER_CARD_HEIGHT, t);
+            top = UiAnim.lerp(146.0F, 160.0F, t);
+            dist = UiAnim.lerp(NEIGHBOUR_OFFSET, OUTER_OFFSET, t);
+        } else {
+            float t = abs - 2.0F;
+            width = OUTER_CARD_WIDTH - t * 14.0F;
+            height = OUTER_CARD_HEIGHT - t * 20.0F;
+            top = 160.0F + t * 10.0F;
+            dist = OUTER_OFFSET + t * (OUTER_OFFSET - NEIGHBOUR_OFFSET);
+        }
+        float alpha = 1.0F;
+        if (count == 3 && abs > 1.15F) {
+            alpha = 1.0F - UiAnim.smoothstep((abs - 1.15F) / 0.35F);
+        } else if (abs > 2.0F) {
+            alpha = 1.0F - UiAnim.smoothstep((abs - 2.0F) / 0.55F);
+        }
+        float centerX = CENTER_X + Math.signum(offset) * dist;
+        return new Card(index, centerX - width * 0.5F, top, width, height, offset, alpha);
     }
 
     private void drawPanel(int left, int top, int right, int bottom, int fill, int edge,
@@ -225,104 +336,103 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         modern.strokeRoundRect(left + 0.5F, top + 0.5F, right - 0.5F, bottom - 0.5F, radius);
     }
 
-    private void drawCardPlates(double mouseX, double mouseY) {
-        var entries = worldEntries();
-        int selection = selectedIndex();
-        for (int index = 0; index < entries.size(); index++) {
-            Card card = cardBounds(index, selection, entries.size());
-            if (card == null) continue;
-            boolean hovered = inside(mouseX, mouseY, card.left(), card.top(), card.right(), card.bottom());
-            int abs = Math.abs(card.offset());
-            if (abs == 0) {
-                drawSelectedCard(card);
-            } else {
-                drawSideCard(card, abs, hovered);
-            }
+    private void drawCardPlates(List<Card> visibleCards) {
+        for (Card card : visibleCards) {
+            drawCarouselCard(card, cardHover.get(card.index()));
         }
     }
 
-    private void drawSideCard(Card card, int abs, boolean hovered) {
-        int fill = abs == 1
-                ? (hovered ? 0xD21D262A : 0xBA101518)
-                : (hovered ? 0xC41A2226 : 0x9C0D1215);
-        int edge = abs == 1
-                ? (hovered ? COLOR_CARD_HOVER_EDGE : 0x88626A6C)
-                : (hovered ? 0xB8BFC9C9 : 0x66586163);
+    private void drawCarouselCard(Card card, float hover) {
+        float abs = Math.abs(card.offset());
+        float sel = UiAnim.clamp01(1.0F - abs);
+        float near = UiAnim.clamp01(2.0F - abs);
+        float a = card.alpha();
+        float sideHover = hover * (1.0F - sel);
+
+        int sideIdleFill = UiAnim.lerpArgb(0xA00C0D0F, 0xBC0F1012, near);
+        int sideHoverFill = UiAnim.lerpArgb(0xC617181C, 0xD41B1C20, near);
+        int sideFill = UiAnim.lerpArgb(sideIdleFill, sideHoverFill, sideHover);
+        int fill = UiAnim.scaleAlpha(UiAnim.lerpArgb(sideFill, 0xCE101113, sel), a);
+
+        int sideIdleEdge = UiAnim.lerpArgb(0x6640444A, 0x884E5258, near);
+        int sideHoverEdge = UiAnim.lerpArgb(0xB8A8ACB2, COLOR_CARD_HOVER_EDGE, near);
+        int sideEdge = UiAnim.lerpArgb(sideIdleEdge, sideHoverEdge, sideHover);
+        int edge = UiAnim.scaleAlpha(UiAnim.lerpArgb(sideEdge, COLOR_ACCENT, sel), a);
+
+        int shadow = UiAnim.scaleAlpha(UiAnim.lerpArgb(UiAnim.lerpArgb(0x30000000, 0x42000000, near), 0x5C000000, sel), a);
+        float radius = UiAnim.lerp(4.0F, 5.0F, sel);
+        float stroke = UiAnim.lerp(UiAnim.lerp(0.65F, 0.9F, sideHover), 1.1F, sel);
+
+        int left = Math.round(card.left());
+        int top = Math.round(card.top());
+        int right = Math.round(card.right());
+        int bottom = Math.round(card.bottom());
+
         ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-        modern.setColor(abs == 1 ? 0x42000000 : 0x30000000);
-        modern.fillRoundRect(card.left() - 2, card.top() + 2, card.right() + 2, card.bottom() + 4, 5.0F);
+        float shadowPad = UiAnim.lerp(2.0F, 3.0F, sel);
+        modern.setColor(shadow);
+        modern.fillRoundRect(card.left() - shadowPad, card.top() + shadowPad,
+                card.right() + shadowPad, card.bottom() + shadowPad * 2.0F, radius + 1.0F);
         modern.setColor(fill);
-        modern.fillRoundRect(card.left(), card.top(), card.right(), card.bottom(), 4.0F);
+        modern.fillRoundRect(card.left(), card.top(), card.right(), card.bottom(), radius);
         graphics.flush();
-        // Soft backdrop lift behind the 3D figure keeps dark armor separated from the glass.
-        graphics.fillGradient(card.left() + 2, card.top() + 2, card.right() - 2,
-                card.top() + Math.round(card.height() * 0.62F),
-                abs == 1 ? 0x1E4B5C63 : 0x14445258, 0x00101518);
-        graphics.fillGradient(card.left() + 2, card.bottom() - (abs == 1 ? 56 : 48),
-                card.right() - 2, card.bottom() - 2, 0x00000000, 0xCC060A0C);
+
+        // Soft studio key lift behind the 3D figure, warming smoothly into amber at center.
+        if (sel > 0.02F) {
+            graphics.fillGradient(left + 2, top + 2, right - 2, top + Math.round(card.height() * 0.59F),
+                    UiAnim.scaleAlpha(0x28FFAF32, sel * a), 0x00101113);
+        }
+        int coolLift = UiAnim.scaleAlpha(UiAnim.lerpArgb(0x143C4048, 0x1E464A52, Math.max(near, sel)), a);
+        graphics.fillGradient(left + 2, top + 2, right - 2, top + Math.round(card.height() * 0.68F),
+                coolLift, 0x000F1012);
+        int scrimHeight = Math.round(UiAnim.lerp(UiAnim.lerp(48.0F, 56.0F, near), 72.0F, sel));
+        int scrimBottom = UiAnim.scaleAlpha(UiAnim.lerpArgb(0xCC060708, 0xD4060708, sel), a);
+        graphics.fillGradient(left + 2, bottom - scrimHeight, right - 2, bottom - 2,
+                0x00000000, scrimBottom);
+
+        if (sel > 0.05F) {
+            int bracketColor = UiAnim.scaleAlpha(COLOR_CORNER_BRACKET, sel * a);
+            int bx1 = left + 5, by1 = top + 5;
+            int bx2 = right - 5, by2 = bottom - 5;
+            graphics.fill(bx1, by1, bx1 + 7, by1 + 1, bracketColor);
+            graphics.fill(bx1, by1 + 1, bx1 + 1, by1 + 7, bracketColor);
+            graphics.fill(bx2 - 7, by1, bx2, by1 + 1, bracketColor);
+            graphics.fill(bx2 - 1, by1 + 1, bx2, by1 + 7, bracketColor);
+            graphics.fill(bx1, by2 - 1, bx1 + 7, by2, bracketColor);
+            graphics.fill(bx1, by2 - 7, bx1 + 1, by2 - 1, bracketColor);
+            graphics.fill(bx2 - 7, by2 - 1, bx2, by2, bracketColor);
+            graphics.fill(bx2 - 1, by2 - 7, bx2, by2 - 1, bracketColor);
+        }
         graphics.flush();
         modern.setColor(edge);
-        modern.setStrokeWidth(hovered ? 0.9F : 0.65F);
+        modern.setStrokeWidth(stroke);
         modern.strokeRoundRect(card.left() + 0.5F, card.top() + 0.5F,
-                card.right() - 0.5F, card.bottom() - 0.5F, 4.0F);
+                card.right() - 0.5F, card.bottom() - 0.5F, radius);
     }
 
-    private void drawSelectedCard(Card card) {
-        ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-        modern.setColor(0x5C000000);
-        modern.fillRoundRect(card.left() - 3, card.top() + 3, card.right() + 3, card.bottom() + 6, 6.0F);
-        modern.setColor(0xCC12181B);
-        modern.fillRoundRect(card.left(), card.top(), card.right(), card.bottom(), 5.0F);
-        graphics.flush();
-        // Subtle warm studio key lift behind the active character silhouette and deep scrim behind the labels.
-        graphics.fillGradient(card.left() + 2, card.top() + 2, card.right() - 2, card.top() + 150,
-                0x26E7B675, 0x0012181B);
-        graphics.fillGradient(card.left() + 2, card.top() + 2, card.right() - 2, card.top() + 190,
-                0x1E56686E, 0x0012181B);
-        graphics.fillGradient(card.left() + 2, card.bottom() - 72, card.right() - 2, card.bottom() - 2,
-                0x00000000, 0xD4070B0D);
-        // Subtle tactical corner brackets echoing the field inventory and raid summary cards.
-        int bx1 = card.left() + 5, by1 = card.top() + 5;
-        int bx2 = card.right() - 5, by2 = card.bottom() - 5;
-        graphics.fill(bx1, by1, bx1 + 7, by1 + 1, COLOR_CORNER_BRACKET);
-        graphics.fill(bx1, by1 + 1, bx1 + 1, by1 + 7, COLOR_CORNER_BRACKET);
-        graphics.fill(bx2 - 7, by1, bx2, by1 + 1, COLOR_CORNER_BRACKET);
-        graphics.fill(bx2 - 1, by1 + 1, bx2, by1 + 7, COLOR_CORNER_BRACKET);
-        graphics.fill(bx1, by2 - 1, bx1 + 7, by2, COLOR_CORNER_BRACKET);
-        graphics.fill(bx1, by2 - 7, bx1 + 1, by2 - 1, COLOR_CORNER_BRACKET);
-        graphics.fill(bx2 - 7, by2 - 1, bx2, by2, COLOR_CORNER_BRACKET);
-        graphics.fill(bx2 - 1, by2 - 7, bx2, by2 - 1, COLOR_CORNER_BRACKET);
-        graphics.flush();
-        modern.setColor(COLOR_ACCENT);
-        modern.setStrokeWidth(1.1F);
-        modern.strokeRoundRect(card.left() + 0.5F, card.top() + 0.5F,
-                card.right() - 0.5F, card.bottom() - 0.5F, 5.0F);
-    }
-
-    private void drawCardLabels(double mouseX, double mouseY) {
-        var entries = worldEntries();
-        int selection = selectedIndex();
-        for (int index = 0; index < entries.size(); index++) {
-            Card card = cardBounds(index, selection, entries.size());
-            if (card == null) continue;
-            int abs = Math.abs(card.offset());
-            boolean selected = abs == 0;
-            boolean hovered = inside(mouseX, mouseY, card.left(), card.top(), card.right(), card.bottom());
-            String name = entries.get(index).getLevelName();
-            float nameY = card.bottom() - (selected ? 48 : abs == 1 ? 37 : 33);
-            float nameSize = selected ? 13.5F : abs == 1 ? 10.5F : 9.5F;
-            int nameColor = selected ? COLOR_TEXT
-                    : hovered ? COLOR_TEXT
-                    : abs == 1 ? COLOR_CARD_NAME_IDLE : COLOR_MUTED;
-            drawCenteredFittedText(name, card, nameY, nameColor, nameSize, selected);
+    private void drawCardLabels(List<WorldSelectionList.WorldListEntry> entries, List<Card> visibleCards) {
+        for (Card card : visibleCards) {
+            if (card.alpha() < 0.05F) continue;
+            float abs = Math.abs(card.offset());
+            float sel = UiAnim.clamp01(1.0F - abs);
+            float near = UiAnim.clamp01(2.0F - abs);
+            boolean bold = sel > 0.55F;
+            float hover = cardHover.get(card.index());
+            String name = entries.get(card.index()).getLevelName();
+            float nameInset = UiAnim.lerp(UiAnim.lerp(33.0F, 37.0F, near), 48.0F, sel);
+            float nameY = card.bottom() - nameInset;
+            float nameSize = UiAnim.lerp(UiAnim.lerp(9.5F, 10.5F, near), 13.5F, sel);
+            int baseNameColor = UiAnim.lerpArgb(UiAnim.lerpArgb(COLOR_MUTED, COLOR_CARD_NAME_IDLE, near), COLOR_TEXT, Math.max(sel, hover));
+            drawCenteredFittedText(name, card, nameY, UiAnim.scaleAlpha(baseNameColor, card.alpha()), nameSize, bold);
 
             var rank = characterArmor.rank(name);
             String rankLabel = tr("menu.raidpack.worlds.rank",
                     rank == null ? "—" : Component.translatable(rank.titleKey()).getString());
-            float rankY = card.bottom() - (selected ? 25 : abs == 1 ? 20 : 18);
-            float rankSize = selected ? 9.5F : abs == 1 ? 8.5F : 7.5F;
-            int rankColor = selected ? COLOR_ACCENT : abs == 1 ? COLOR_MUTED : COLOR_DIM;
-            float badgeSize = rank != null && abs <= 1 ? (selected ? 12.0F : 10.0F) : 0.0F;
+            float rankInset = UiAnim.lerp(UiAnim.lerp(18.0F, 20.0F, near), 25.0F, sel);
+            float rankY = card.bottom() - rankInset;
+            float rankSize = UiAnim.lerp(UiAnim.lerp(7.5F, 8.5F, near), 9.5F, sel);
+            int rankColor = UiAnim.scaleAlpha(UiAnim.lerpArgb(UiAnim.lerpArgb(COLOR_DIM, COLOR_MUTED, near), COLOR_ACCENT, sel), card.alpha());
+            float badgeSize = rank != null && abs < 1.35F ? UiAnim.lerp(10.0F, 12.0F, sel) : 0.0F;
             drawCenteredRankWithBadge(rankLabel, rank, card, rankY, rankColor, rankSize, badgeSize);
         }
     }
@@ -341,34 +451,31 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         drawText(graphics, fitted, groupLeft + badgeSize + gap, y, color, size, false);
     }
 
-    private void drawCarouselIndicator(double mouseX, double mouseY) {
-        var entries = worldEntries();
-        int count = entries.size();
+    private void drawCarouselIndicator(int count, int selection) {
         if (count <= 1) return;
-        int selection = selectedIndex();
         if (count > MAX_INDIVIDUAL_DOTS) {
             String counter = (selection + 1) + " / " + count;
             drawCenteredText(counter, CENTER_X, DOTS_CENTER_Y - 4.5F, COLOR_MUTED, 8.5F);
             return;
         }
         ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
-        int hoveredDot = dotAt(mouseX, mouseY);
-        float totalWidth = dotGroupWidth(count);
+        float totalWidth = 0.0F;
+        for (int i = 0; i < count; i++) {
+            totalWidth += UiAnim.lerp(6.0F, 18.0F, dotActive[i]);
+            if (i > 0) totalWidth += 6.0F;
+        }
         float cursor = CENTER_X - totalWidth / 2.0F;
         for (int i = 0; i < count; i++) {
-            boolean active = i == selection;
-            float w = active ? 18.0F : 6.0F;
+            float active = dotActive[i];
+            float hover = dotHover[i];
+            float w = UiAnim.lerp(6.0F, 18.0F, active);
             float h = 4.0F;
-            int color = active ? COLOR_ACCENT : (i == hoveredDot ? 0xD0DCE2DF : 0x6C9AA6A3);
+            int idleColor = UiAnim.lerpArgb(0x6C8C8F94, 0xD0DFDDD7, hover);
+            int color = UiAnim.lerpArgb(idleColor, COLOR_ACCENT, active);
             modern.setColor(color);
             modern.fillRoundRect(cursor, DOTS_CENTER_Y - h / 2.0F, cursor + w, DOTS_CENTER_Y + h / 2.0F, 2.0F);
             cursor += w + 6.0F;
         }
-    }
-
-    private static float dotGroupWidth(int count) {
-        // One active pill (18) + (count - 1) inactive dots (6) + (count - 1) gaps (6).
-        return 18.0F + (count - 1) * 12.0F;
     }
 
     private int dotAt(double mouseX, double mouseY) {
@@ -376,10 +483,14 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         int count = entries.size();
         if (count <= 1 || count > MAX_INDIVIDUAL_DOTS) return -1;
         if (mouseY < DOTS_CENTER_Y - 8 || mouseY > DOTS_CENTER_Y + 8) return -1;
-        int selection = selectedIndex();
-        float cursor = CENTER_X - dotGroupWidth(count) / 2.0F;
+        float totalWidth = 0.0F;
         for (int i = 0; i < count; i++) {
-            float w = i == selection ? 18.0F : 6.0F;
+            totalWidth += UiAnim.lerp(6.0F, 18.0F, dotActive[i]);
+            if (i > 0) totalWidth += 6.0F;
+        }
+        float cursor = CENTER_X - totalWidth / 2.0F;
+        for (int i = 0; i < count; i++) {
+            float w = UiAnim.lerp(6.0F, 18.0F, dotActive[i]);
             if (mouseX >= cursor - 3.0F && mouseX <= cursor + w + 3.0F) {
                 return i;
             }
@@ -439,39 +550,36 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         return new Rect(left, ARROW_TOP, ARROW_WIDTH, ARROW_HEIGHT);
     }
 
-    private void drawActionPlates(double mouseX, double mouseY) {
-        int hovered = buttonAt(mouseX, mouseY);
+    private void drawActionPlates() {
         for (int index = 0; index < BUTTONS.length; index++) {
             ButtonSpec button = BUTTONS[index];
             boolean enabled = isEnabled(index);
+            float hover = enabled ? buttonHover[index] : 0.0F;
             if (button.style() == Style.ARROW) {
                 if (!enabled) continue;
                 Rect rect = buttonRect(button);
-                boolean highlighted = index == hovered || (focusActions && index == focusedButton);
                 drawPanel(rect.left(), rect.top(), rect.right(), rect.bottom(),
-                        highlighted ? 0xD81E272B : 0xA811171A,
-                        highlighted ? COLOR_ACCENT : 0x80626A6C,
-                        4.0F, highlighted ? 0.9F : 0.65F, 0x3E000000);
+                        UiAnim.lerpArgb(0xAC0F1012, 0xD8201B14, hover),
+                        UiAnim.lerpArgb(0x804E5258, COLOR_ACCENT, hover),
+                        4.0F, UiAnim.lerp(0.65F, 0.9F, hover), 0x3E000000);
                 continue;
             }
             Rect rect = buttonRect(button);
-            boolean isHovered = index == hovered;
             boolean focused = focusActions && index == focusedButton;
             if (button.style() == Style.PRIMARY) {
                 ProjectYMenuArt.primaryButton(graphics, rect.left(), rect.top(),
-                        rect.right(), rect.bottom(), isHovered, focused, enabled);
+                        rect.right(), rect.bottom(), hover, focused, enabled, 1.0F);
             } else if (button.action() == ButtonAction.DELETE) {
                 ProjectYMenuArt.dangerActionButton(graphics, rect.left(), rect.top(),
-                        rect.right(), rect.bottom(), isHovered, focused, enabled);
+                        rect.right(), rect.bottom(), hover, focused, enabled, 1.0F);
             } else {
                 ProjectYMenuArt.menuActionButton(graphics, rect.left(), rect.top(),
-                        rect.right(), rect.bottom(), isHovered, focused, enabled);
+                        rect.right(), rect.bottom(), hover, focused, enabled, 1.0F);
             }
         }
     }
 
-    private void drawActionLabels(double mouseX, double mouseY) {
-        int hovered = buttonAt(mouseX, mouseY);
+    private void drawActionLabels() {
         ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
         for (int index = 0; index < BUTTONS.length; index++) {
             ButtonSpec button = BUTTONS[index];
@@ -480,9 +588,9 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
                 continue;
             }
             Rect rect = buttonRect(button);
-            boolean highlighted = enabled && (index == hovered || focusActions && index == focusedButton);
+            float hover = enabled ? buttonHover[index] : 0.0F;
             int color = !enabled ? ProjectYMenuArt.DISABLED_TEXT
-                    : highlighted ? COLOR_ACCENT : COLOR_TEXT;
+                    : UiAnim.lerpArgb(COLOR_TEXT, COLOR_ACCENT, hover);
             switch (button.style()) {
                 case PRIMARY -> {
                     int ink = enabled ? ProjectYMenuArt.ON_AMBER : ProjectYMenuArt.DISABLED_TEXT;
@@ -498,7 +606,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
                     // The destructive action keeps its danger identity in every state.
                     if (button.action() == ButtonAction.DELETE) {
                         color = !enabled ? ProjectYMenuArt.DISABLED_TEXT
-                                : highlighted ? ProjectYMenuArt.DANGER_HOVER : ProjectYMenuArt.DANGER;
+                                : UiAnim.lerpArgb(ProjectYMenuArt.DANGER, ProjectYMenuArt.DANGER_HOVER, hover);
                     }
                     drawButtonLabel(modern, rect, button.label(), 9.5F, color, false, false, false);
                 }
@@ -583,7 +691,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     private void drawEmptyPlate() {
         if (worldEntries().isEmpty()) {
-            drawPanel(300, 212, 660, 304, 0xD9101518, 0x99626A6C, 5.0F, 0.75F, 0x52000000);
+            drawPanel(300, 212, 660, 304, 0xE20E0F11, 0x904E5258, 5.0F, 0.75F, 0x52000000);
         }
     }
 
@@ -602,25 +710,27 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         }
     }
 
-    private void drawFigures(GuiGraphics graphics) {
+    private void drawFigures(GuiGraphics graphics, List<WorldSelectionList.WorldListEntry> entries, List<Card> visibleCards) {
         graphics.flush();
         float time = (System.currentTimeMillis() % 100000L) / 1000.0F;
-        var entries = worldEntries();
-        int selection = selectedIndex();
         characterArmor.request(minecraft, entries.stream()
                 .map(WorldSelectionList.WorldListEntry::getLevelName).toList());
-        for (int index = 0; index < entries.size(); index++) {
-            Card card = cardBounds(index, selection, entries.size());
-            if (card == null) continue;
-            int abs = Math.abs(card.offset());
-            float feetInset = abs == 0 ? 62 : abs == 1 ? 48 : 42;
-            float pixelHeight = abs == 0 ? 174 : abs == 1 ? 152 : 132;
-            float yaw = abs == 0 ? 10.0F : (card.offset() < 0 ? -12.0F : 12.0F);
-            float brightness = abs == 0 ? 1.38F : abs == 1 ? 1.08F : 0.94F;
+        for (Card card : visibleCards) {
+            if (card.alpha() < 0.25F) continue;
+            float abs = Math.abs(card.offset());
+            float sel = UiAnim.clamp01(1.0F - abs);
+            float near = UiAnim.clamp01(2.0F - abs);
+            float feetInset = UiAnim.lerp(UiAnim.lerp(42.0F, 48.0F, near), 62.0F, sel);
+            float pixelHeight = UiAnim.lerp(UiAnim.lerp(132.0F, 152.0F, near), 174.0F, sel) * UiAnim.lerp(0.88F, 1.0F, card.alpha());
+            float sideYaw = card.offset() < 0.0F ? -12.0F : 12.0F;
+            float yaw = UiAnim.lerp(sideYaw, 10.0F, sel);
+            float brightness = UiAnim.lerp(UiAnim.lerp(0.94F, 1.08F, near), 1.38F, sel) * card.alpha();
+            float lookYaw = headLookYawDeg * sel;
+            float lookPitch = headLookPitchDeg * sel;
             // Reserve the foot of each card for its labels and rank insignia.
             ProjectYMenuFigure.render(graphics, card.left() + card.width() / 2.0F,
-                    card.bottom() - feetInset, pixelHeight, yaw, time + index * 0.55F,
-                    characterArmor.suitId(entries.get(index).getLevelName()), brightness);
+                    card.bottom() - feetInset, pixelHeight, yaw, time + card.index() * 0.55F,
+                    characterArmor.suitId(entries.get(card.index()).getLevelName()), brightness, lookYaw, lookPitch);
         }
     }
 
@@ -815,12 +925,16 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     }
 
     private int cardAt(double mouseX, double mouseY) {
-        var entries = worldEntries();
-        int selection = selectedIndex();
-        for (int index = 0; index < entries.size(); index++) {
-            Card card = cardBounds(index, selection, entries.size());
-            if (card != null && inside(mouseX, mouseY, card.left(), card.top(), card.right(), card.bottom())) {
-                return index;
+        return cardAt(buildVisibleCards(worldEntries().size()), mouseX, mouseY);
+    }
+
+    private int cardAt(List<Card> visibleCards, double mouseX, double mouseY) {
+        // Test front-to-back (highest priority on foreground cards).
+        for (int i = visibleCards.size() - 1; i >= 0; i--) {
+            Card card = visibleCards.get(i);
+            if (mouseX >= card.left() && mouseX < card.right()
+                    && mouseY >= card.top() && mouseY < card.bottom()) {
+                return card.index();
             }
         }
         return -1;

@@ -4,6 +4,8 @@ import com.raidpack.ExampleMod;
 import com.raidpack.ai.FactionTraits;
 import com.raidpack.ai.NpcScavengeGoal;
 import com.raidpack.ai.awareness.CombatAwareness;
+import com.raidpack.ai.behavior.NpcBehaviorMode;
+import com.raidpack.ai.behavior.NpcBrain;
 import com.raidpack.network.ModNetworking;
 import com.raidpack.simulation.api.FactionMembership;
 import mod.cdv.tnpc.entity.AutoGunOperator;
@@ -30,6 +32,9 @@ public final class NpcAmbient {
     }
 
     public static boolean threatened(Mob npc) {
+        if (npc instanceof AutoGunOperator) {
+            return NpcBrain.mode(npc).keepsWeaponReady() || CombatAwareness.isAlert(npc);
+        }
         return NpcAmbientRules.threatened(npc.getTarget() != null, CombatAwareness.isInvestigating(npc),
                 CombatAwareness.isAlert(npc), CombatAwareness.holding(), npc.getLastHurtByMob() == null
                         ? Integer.MAX_VALUE : npc.tickCount - npc.getLastHurtByMobTimestamp());
@@ -53,16 +58,27 @@ public final class NpcAmbient {
     @SubscribeEvent public static void tick(LivingEvent.LivingTickEvent event) {
         if (!(event.getEntity() instanceof AutoGunOperator npc) || npc.level().isClientSide
                 || !npc.getPersistentData().getBoolean(MANAGED)) return;
-        if (threatened(npc) || !npc.isAlive() || npc.isNoAi()) {
+        if (!npc.isAlive() || npc.isNoAi()) {
             NpcAmbientGoal.interrupt(npc);
             set(npc, NpcActivity.READY);
+            return;
+        }
+        NpcBehaviorMode mode = NpcBrain.mode(npc);
+        if (mode.keepsWeaponReady()) {
+            NpcAmbientGoal.interrupt(npc);
+            set(npc, NpcActivity.READY);
+        } else if (mode == NpcBehaviorMode.SCAVENGE) {
+            NpcAmbientGoal.interrupt(npc);
+            set(npc, NpcScavengeGoal.isSearching(npc) ? NpcActivity.SEARCH
+                    : CombatAwareness.isAlert(npc) ? NpcActivity.LOW_READY : NpcActivity.RELAXED);
         } else if (FactionTraits.shambles(FactionMembership.of(npc))) {
             // A calm infected raider never rests, talks or checks gear: it shambles on.
             NpcAmbientGoal.interrupt(npc);
             set(npc, NpcActivity.SHAMBLE);
-        } else if (NpcScavengeGoal.busy(npc)) {
-            set(npc, npc.getNavigation().isDone() ? NpcActivity.SEARCH : NpcActivity.RELAXED);
-        } else if (!NpcAmbientGoal.busy(npc)) {
+        } else if (CombatAwareness.isAlert(npc)) {
+            NpcAmbientGoal.interrupt(npc);
+            set(npc, NpcActivity.READY);
+        } else if (mode != NpcBehaviorMode.REST && !NpcAmbientGoal.busy(npc)) {
             set(npc, NpcAmbientRules.travel(npc.getUUID().getLeastSignificantBits(), npc.level().getGameTime()));
         }
     }

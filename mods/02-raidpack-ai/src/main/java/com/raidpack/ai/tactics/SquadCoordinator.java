@@ -139,7 +139,8 @@ public final class SquadCoordinator {
                 mob -> mob.isAlive() && mob != shooter && NpcFactions.attacks(mob, shooter))) {
             double dist = npc.position().add(0, npc.getBbHeight() * 0.55, 0).distanceTo(hit);
             if (dist <= radius) {
-                suppressionOf(npc.getUUID()).addImpact(dist, rankOf(npc), isZombified(npc), now);
+                suppressionOf(npc.getUUID()).addImpact(dist, rankOf(npc), isZombified(npc),
+                        combatStyleOf(npc).suppressive(), now);
             }
         }
     }
@@ -149,7 +150,8 @@ public final class SquadCoordinator {
         if (!(event.getEntity() instanceof AutoGunOperator npc) || npc.level().isClientSide) return;
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
         if (!NpcFactions.attacks(npc, attacker)) return;
-        suppressionOf(npc.getUUID()).addDirectHit(rankOf(npc), isZombified(npc), npc.level().getGameTime());
+        suppressionOf(npc.getUUID()).addDirectHit(rankOf(npc), isZombified(npc),
+                combatStyleOf(npc).suppressive(), npc.level().getGameTime());
     }
 
     @SubscribeEvent
@@ -198,7 +200,8 @@ public final class SquadCoordinator {
                 double dist = prevPos.add(seg.scale(t)).distanceTo(center);
                 if (dist <= r) {
                     tracked.suppressed.add(npc.getUUID());
-                    suppressionOf(npc.getUUID()).addNearMiss(dist, rankOf(npc), isZombified(npc), now);
+                    suppressionOf(npc.getUUID()).addNearMiss(dist, rankOf(npc), isZombified(npc),
+                            combatStyleOf(npc).suppressive(), now);
                 }
             }
         }
@@ -267,7 +270,8 @@ public final class SquadCoordinator {
             double hp = npc.getMaxHealth() <= 0 ? 1.0 : npc.getHealth() / npc.getMaxHealth();
             snapshots.add(new SquadTactics.MemberSnapshot(
                     npc.getUUID(), hasLos, canShoot, reloading, healing, pinned,
-                    weaponClassOf(npc), hp, CoverMoveGoal.lastManeuverEndTick(npc)));
+                    weaponClassOf(npc), hp, CoverMoveGoal.lastManeuverEndTick(npc),
+                    combatStyleOf(npc).suppressive()));
         }
         tactics.assign(now, snapshots);
     }
@@ -406,11 +410,17 @@ public final class SquadCoordinator {
     public static double accuracyMultiplier(AutoGunOperator npc, SquadRank rank) {
         FireContext ctx = FIRE_CONTEXT.get(npc.getUUID());
         double suppression = suppressionLevel(npc);
+        NpcCombatStyle style = combatStyleOf(npc);
         if (ctx == null) {
-            return CombatAccuracy.deviationMultiplier(rank, 30, false, false, false, suppression, 0.0);
+            return CombatAccuracy.deviationMultiplier(rank, 30, false, false, false, suppression, 0.0, style);
         }
         return CombatAccuracy.deviationMultiplier(rank, ctx.lockedTicks(), ctx.surprised(),
-                ctx.movingFire(), ctx.suppressing(), suppression, ctx.targetLateralSpeed());
+                ctx.movingFire(), ctx.suppressing(), suppression, ctx.targetLateralSpeed(), style);
+    }
+
+    public static NpcCombatStyle combatStyleOf(Mob mob) {
+        if (mob == null) return NpcCombatStyle.STANDARD;
+        return NpcCombatStyle.parse(mob.getPersistentData().getString(NpcCombatStyle.NBT_KEY));
     }
 
     public static WeaponClass weaponClassOf(Mob mob) {

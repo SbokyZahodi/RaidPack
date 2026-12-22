@@ -32,6 +32,8 @@ $shaderFogBackup = Join-Path $mcRoot 'project-y-hysteria-fog-backup.json'
 $relativeConfigs = @(
     'config/sound_physics_remastered/soundphysics.properties',
     'config/sound_physics_remastered/sound_rates.properties',
+    'config/sound_physics_remastered/reflectivity.properties',
+    'config/sound_physics_remastered/occlusion.properties',
     "shaderpacks/$shaderName.txt",
     "resourcepacks/$packName"
 )
@@ -106,6 +108,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 if ($Restore) {
     & (Join-Path $PSScriptRoot 'configure-hysteria-armor.ps1') -InstancePath $InstancePath -Restore
     & (Join-Path $PSScriptRoot 'configure-hysteria-particles.ps1') -InstancePath $InstancePath -Restore
+    & (Join-Path $PSScriptRoot 'configure-hysteria-headlamp.ps1') -InstancePath $InstancePath -Restore
     & (Join-Path $PSScriptRoot 'configure-foliage.ps1') -InstancePath $InstancePath -Restore
     if (Test-Path -LiteralPath $shaderFogBackup) {
         $fogBackup = Get-Content -LiteralPath $shaderFogBackup -Raw | ConvertFrom-Json
@@ -204,6 +207,7 @@ if (Test-Path -LiteralPath $shaderPath) {
 # Rebuild independently of the game; only this installer touches instance settings.
 & (Join-Path $PSScriptRoot 'configure-hysteria-armor.ps1') -InstancePath $InstancePath
 & (Join-Path $PSScriptRoot 'configure-hysteria-particles.ps1') -InstancePath $InstancePath
+& (Join-Path $PSScriptRoot 'configure-hysteria-headlamp.ps1') -InstancePath $InstancePath
 & (Join-Path $PSScriptRoot 'configure-foliage.ps1') -InstancePath $InstancePath
 & (Join-Path $PSScriptRoot 'build-atmosphere-pack.ps1')
 

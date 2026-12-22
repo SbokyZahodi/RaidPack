@@ -6,6 +6,8 @@ import com.raidpack.anomalies.AnomalyInstance;
 import com.raidpack.anomalies.AnomalyPlacementStore;
 import com.raidpack.anomalies.AnomalyType;
 import com.raidpack.anomalies.AnomalyZoneSpawner;
+import com.raidpack.anomalies.RaidAnomalyLayoutStore;
+import com.raidpack.anomalies.DynamicRaidHazards;
 import com.raidpack.content.ArtefactContent;
 import com.raidpack.content.artefact.ArtefactItem;
 import com.raidpack.region.ZoneRegion;
@@ -75,8 +77,12 @@ public final class BlowoutAftermath {
     }
 
     public static void onStrikeEnd(ServerLevel overworld) {
+        RaidAnomalyLayoutStore.get(overworld).invalidateAll();
         AnomalyZoneSpawner.reshuffle(overworld, RESHUFFLE_FRACTION);
         AnomalyZoneSpawner.regenerateRaid(overworld);
+        for (ZoneRegion active : activeRaidBoundaries(overworld)) {
+            com.raidpack.anomalies.roaming.RoamingAnomalySpawner.regenerateRaid(overworld, active.id());
+        }
         BlowoutSavedData data = BlowoutSavedData.get(overworld);
         long now = overworld.getGameTime();
         clearRuntimeState();
@@ -282,7 +288,7 @@ public final class BlowoutAftermath {
         Set<String> seenZones = new HashSet<>();
         Set<String> seenFields = new HashSet<>();
         List<AnomalyInstance> placedAll = AnomalyPlacementStore.get(overworld).inDimension(dimensionId);
-        List<AnomalyInstance> raidFieldsAll = AnomalyZoneSpawner.raidInstances(dimensionId);
+        List<AnomalyInstance> raidFieldsAll = AnomalyZoneSpawner.wanderingRaidInstances(dimensionId);
         AnomalyType[] allTypes = AnomalyType.values();
 
         for (ZoneRegion boundary : boundaries) {
@@ -322,6 +328,23 @@ public final class BlowoutAftermath {
                 }
                 if (seenFields.add(placed.region().id())) {
                     candidates.add(new FieldCandidate(placed, fieldKey(placed)));
+                    boundaryCount++;
+                }
+            }
+
+            for (DynamicRaidHazards.ExposureZone cluster : AnomalyZoneSpawner.dynamicClusters(dimensionId, boundary.id())) {
+                if (cluster.anomalyType() == null) {
+                    continue;
+                }
+                String cKey = dimensionId + "\n" + cluster.id();
+                if (!seenZones.add(cKey)) {
+                    continue;
+                }
+                ZoneRegion clusterRegion = cluster.toPolygonRegion();
+                // Each dynamic cluster gets 3 roll slots but caps at 1 blowout artefact
+                // so fresh post-blowout finds spread across clusters without crowding one spot.
+                for (int i = 0; i < 3; i++) {
+                    candidates.add(new ZoneCandidate(boundary, clusterRegion, cluster.anomalyType(), cKey, 1));
                     boundaryCount++;
                 }
             }
@@ -560,7 +583,8 @@ public final class BlowoutAftermath {
                 continue;
             }
             BlockPos pos = new BlockPos(x, surface, z);
-            if (!overworld.getFluidState(pos).isEmpty() || !overworld.getFluidState(pos.below()).isEmpty()) {
+            if (!zone.containsHazard(dimensionId, pos)
+                    || !overworld.getFluidState(pos).isEmpty() || !overworld.getFluidState(pos.below()).isEmpty()) {
                 continue;
             }
             return pos;

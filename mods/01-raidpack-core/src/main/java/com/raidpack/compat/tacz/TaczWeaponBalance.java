@@ -38,7 +38,7 @@ public final class TaczWeaponBalance {
     public static final float MEDIUM_PENETRATION = 0.10F;
     public static final float MEDIUM_HEAVY_PENETRATION = 0.20F;
     public static final float HEAVY_PENETRATION = 0.30F;
-    public static final float SHOTGUN_MUTANT_DAMAGE_MULTIPLIER = 1.75F;
+    public static final float SHOTGUN_MUTANT_DAMAGE_MULTIPLIER = 1.4F;
 
     private record ActiveShotgunHit(UUID victimId, long gameTime) {
         boolean matches(UUID id, long tick) {

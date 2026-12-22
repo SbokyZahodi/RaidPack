@@ -10,6 +10,10 @@ public final class AwarenessTiming {
     public static final long ALERT_TICKS = 400;
     public static final double IMPACT_RADIUS = 28.0;
     public static final double MOVE_HOP = 8.0;
+    public static final double INVESTIGATION_LEG = 16.0;
+    public static final double PERSONAL_SPREAD = 3.0;
+    public static final long INVESTIGATION_STALL_TICKS = 120L;
+    public static final int INVESTIGATION_MAX_FAILURES = 3;
     public static final double SEARCH_RADIUS = 6.0;
     public static final double FLINCH_CRAWL_RANGE = 16.0;
 
@@ -99,5 +103,30 @@ public final class AwarenessTiming {
         }
         double angle = Math.floorMod(hopIndex, SEARCH_HOPS) * (Math.PI * 2.0 / SEARCH_HOPS) + 0.4;
         return new double[]{noiseX + Math.cos(angle) * radius, noiseZ + Math.sin(angle) * radius};
+    }
+
+    /**
+     * Deterministic personal offset around a noise source so squadmates fan out
+     * on approach instead of converging and colliding on one exact coordinate.
+     */
+    public static double[] personalTarget(double noiseX, double noiseZ, long seed, double spread) {
+        if (!Double.isFinite(noiseX) || !Double.isFinite(noiseZ) || !Double.isFinite(spread) || spread < 0) {
+            throw new IllegalArgumentException("Invalid personal target");
+        }
+        if (spread == 0) {
+            return new double[]{noiseX, noiseZ};
+        }
+        double angle = (Math.floorMod(seed, 360L) * Math.PI) / 180.0;
+        double radius = spread * (0.55 + Math.floorMod(seed >>> 9, 5L) * 0.11);
+        return new double[]{noiseX + Math.cos(angle) * radius, noiseZ + Math.sin(angle) * radius};
+    }
+
+    /**
+     * Abandon an unreachable investigation (noise behind an anomaly zone, cliff, or
+     * restricted boundary) instead of pacing back and forth until the full timer expires.
+     */
+    public static boolean shouldAbandonInvestigation(long ticksWithoutProgress, int consecutiveFailures) {
+        return consecutiveFailures >= INVESTIGATION_MAX_FAILURES
+                || ticksWithoutProgress >= INVESTIGATION_STALL_TICKS;
     }
 }

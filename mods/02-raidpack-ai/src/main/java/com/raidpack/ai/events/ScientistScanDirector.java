@@ -1025,7 +1025,7 @@ public final class ScientistScanDirector {
         event.claimed = true;
         clearMarker();
         removeWorldScanner(event);
-        give(player, new ItemStack(ModificationKitContent.SMALL_KIT.get()));
+        give(player, new ItemStack(ModificationKitContent.KIT.get()));
         give(player, new ItemStack(NvgContent.MAKESHIFT_NVG.get()));
         ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(contact.getId()));
         player.displayClientMessage(Component.translatable("g4.event.scientist.lost.reward_received"), true);
@@ -1052,7 +1052,7 @@ public final class ScientistScanDirector {
         }
         event.claimed = true;
         clearMarker();
-        give(player, new ItemStack(ModificationKitContent.SMALL_KIT.get()));
+        give(player, new ItemStack(ModificationKitContent.KIT.get()));
         boolean radar = ScientistScanRules.rollDetectorIsRadar(level.random.nextInt(100));
         ItemStack detector = new ItemStack(radar
                 ? ArtefactDetectorContent.RADAR.get()

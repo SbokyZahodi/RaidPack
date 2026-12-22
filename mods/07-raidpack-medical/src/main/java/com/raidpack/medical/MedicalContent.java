@@ -13,8 +13,8 @@ public final class MedicalContent {
             ExampleMod.ITEMS.register("sci_medkit", MedicalItem::sciMedkit);
     public static final RegistryObject<MedicalItem> MED_COCKTAIL =
             ExampleMod.ITEMS.register("med_cocktail", MedicalItem::medCocktail);
-    public static final RegistryObject<MedicalItem> BYSTRIN =
-            ExampleMod.ITEMS.register("bystrin", BystrinItem::new);
+    public static final RegistryObject<MedicalItem> ADRENALINE =
+            ExampleMod.ITEMS.register("adrenaline", AdrenalineItem::new);
     public static final RegistryObject<MedicalItem> MORPHINE =
             ExampleMod.ITEMS.register("morphine", MorphineItem::new);
     public static final RegistryObject<MedicalItem> CAFFEINE_TABLETS =
@@ -27,6 +27,8 @@ public final class MedicalContent {
             ExampleMod.ITEMS.register("psi_blocker_tablets", InfectionTabletItem::psiBlocker);
     public static final RegistryObject<EnterosorbentTabletsItem> ENTEROSORBENT_TABLETS =
             ExampleMod.ITEMS.register("enterosorbent_tablets", EnterosorbentTabletsItem::new);
+    public static final RegistryObject<CustomMedkitItem> CUSTOM_MEDKIT =
+            ExampleMod.ITEMS.register("custom_medkit", CustomMedkitItem::new);
 
     private MedicalContent() {
     }

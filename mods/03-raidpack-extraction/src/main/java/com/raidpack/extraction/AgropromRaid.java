@@ -135,8 +135,12 @@ public final class AgropromRaid {
     /** Radiation dose outside the raid boundary, in channel units per second. */
     private static final int BOUNDARY_RADIATION_PER_SECOND = 20;
     private static final String KEY_ACTIVE_EXITS = "project_y_raid_active_exits";
+    private static final String KEY_EXITS_LOCKED = "project_y_raid_exits_locked";
     private static final String KEY_RAID_MODIFIER = "project_y_raid_modifier";
     private static final int MAX_ACTIVE_EXITS = 2;
+    private static final int UNBOUNDED_EXIT_SPAN = 64;
+    private static final int EXIT_SURFACE_BELOW = 1;
+    private static final int EXIT_SURFACE_ABOVE = 14;
 
     private AgropromRaid() {
     }
@@ -181,10 +185,19 @@ public final class AgropromRaid {
         if (tier.locations().isEmpty()) {
             return StartResult.failure(Component.translatable("raid.raidpack.start.no_locations_for_tier"));
         }
+        boolean requireTier2Pass = tier.number() == 2 && !player.isCreative();
+        if (requireTier2Pass) {
+            if (!com.raidpack.hideout.HideoutService.isTier2Unlocked(player)) {
+                return StartResult.failure(Component.translatable("raid.raidpack.start.tier2_locked"));
+            }
+            if (com.raidpack.hideout.HideoutService.countTier2Passes(player) <= 0) {
+                return StartResult.failure(Component.translatable("raid.raidpack.start.tier2_pass_required"));
+            }
+        }
         List<RaidLocations.Location> destinations = tier.locations();
         RaidLocations.Location destination = destinations.get(
                 java.util.concurrent.ThreadLocalRandom.current().nextInt(destinations.size()));
-        return start(player, destination.id());
+        return start(player, destination.id(), requireTier2Pass);
     }
 
     public static RaidLocations.Location location(net.minecraft.world.entity.player.Player player) {
@@ -197,6 +210,10 @@ public final class AgropromRaid {
     }
 
     public static StartResult start(ServerPlayer player, String locationId) {
+        return start(player, locationId, false);
+    }
+
+    private static StartResult start(ServerPlayer player, String locationId, boolean consumeTier2Pass) {
         RaidLocations.Location location = RaidLocations.find(locationId).orElse(null);
         if (location == null) {
             return StartResult.failure(Component.translatable("raid.raidpack.start.unknown_location"));
@@ -235,7 +252,9 @@ public final class AgropromRaid {
             return StartResult.failure(Component.translatable(
                     "raid.raidpack.start.missing_exits", exitPool.size(), MAX_ACTIVE_EXITS));
         }
-        List<Exit> activeExits = selectRandomExits(exitPool);
+        boolean exitsUnlocked = RaidExitGate.isOpen(location.id(), 0,
+                ProjectYQuestDirector.tasksDisabled(player));
+        List<Exit> selectedExits = selectRandomExits(exitPool);
 
         com.raidpack.world.RaidModifier modifier =
                 com.raidpack.world.ActiveRaidState.consumeOverrideOrRoll(level.random::nextInt);
@@ -247,9 +266,15 @@ public final class AgropromRaid {
             return StartResult.failure(simulationError);
         }
 
-        // Спецхранилище «Гранита» снова запечатывается к новому рейду
-        // (и при необходимости восстанавливает дверь и сейф до раздачи лута).
+        if (consumeTier2Pass && !com.raidpack.hideout.HideoutService.consumeTier2Pass(player)) {
+            com.raidpack.world.ActiveRaidState.clear();
+            return StartResult.failure(Component.translatable("raid.raidpack.start.tier2_pass_required"));
+        }
+
+        // Спецхранилище «Гранита» и новые запертые двери снова запечатываются к новому рейду
+        // (и при необходимости восстанавливают дверь и сейф до раздачи лута).
         com.raidpack.content.structures.GranitVaultDoorBlock.reseal(level);
+        com.raidpack.content.structures.SecurityVaultDoorBlock.resealAll(level);
         // Рейдовый лут: все декор-ящики внутри raid_boundary (кроме safe_zone)
         // перезаполняются случайным лутом. Ящики из выгруженных чанков
         // догенерируются при первом открытии (см. RaidCrateLoot.fillIfNeeded).
@@ -264,7 +289,8 @@ public final class AgropromRaid {
         long fadeTimeoutTick = level.getGameTime() + FADE_ACK_TIMEOUT_TICKS;
         data.putLong(KEY_CHANNEL_END, 0L);
         data.putString(KEY_CHANNEL_EXIT, "");
-        data.putString(KEY_ACTIVE_EXITS, exitIds(activeExits));
+        data.putString(KEY_ACTIVE_EXITS, exitIds(selectedExits));
+        data.putBoolean(KEY_EXITS_LOCKED, !exitsUnlocked);
         data.putDouble(KEY_BASE_X, player.getX());
         data.putDouble(KEY_BASE_Y, player.getY());
         data.putDouble(KEY_BASE_Z, player.getZ());
@@ -298,12 +324,23 @@ public final class AgropromRaid {
         // the field. The switch is silent on purpose, without the chat line the
         // vanilla gamemode command would print.
         setGameModeSilently(player, GameType.ADVENTURE);
+        RaidLocations.Location loc = location(player);
+        boolean allowRare = com.raidpack.world.RaidTier.ratingTier(loc.id()) >= 2;
+        if (!hasOtherActivePlayerInBoundary(player, loc.boundaryId())) {
+            com.raidpack.anomalies.AnomalyZoneSpawner.regenerateRaid(
+                    player.serverLevel(), loc.boundaryId(), loc.id(), currentModifier(player));
+            com.raidpack.anomalies.roaming.RoamingAnomalySpawner.regenerateRaid(
+                    player.serverLevel(), loc.boundaryId(),
+                    currentModifier(player).isAnomalySurge());
+        } else {
+            com.raidpack.anomalies.AnomalyZoneSpawner.sendTo(player);
+            com.raidpack.anomalies.roaming.RoamingAnomalyManager.sendToPlayer(player);
+        }
         RaidSquadDirector.cleanupLegacyPatrolNpcs(player);
         ProjectYQuestDirector.onRaidStarted(player);
         com.raidpack.ai.events.RaidEventDirector.onRaidStarted(player);
         BossDirector.onRaidStarted(player);
-        RaidLocations.Location loc = location(player);
-        boolean allowRare = com.raidpack.world.RaidTier.ratingTier(loc.id()) >= 2;
+        com.raidpack.ai.mutant.UndergroundMutantDirector.onRaidStarted(player);
         com.raidpack.blowout.ArchAnomalyArtefacts.onRaidStarted(
                 player.serverLevel(), loc.boundaryId(), allowRare, currentModifier(player));
         com.raidpack.blowout.BlowoutAftermath.onRaidStarted(
@@ -349,6 +386,21 @@ public final class AgropromRaid {
         }
         return com.raidpack.world.RaidModifier.fromId(
                 player.getPersistentData().getString(KEY_RAID_MODIFIER));
+    }
+
+    private static boolean hasOtherActivePlayerInBoundary(ServerPlayer self, String boundaryId) {
+        if (self == null || boundaryId == null || boundaryId.isBlank()) {
+            return false;
+        }
+        for (ServerPlayer other : self.serverLevel().players()) {
+            if (other == self || other.isSpectator() || !isActive(other)) {
+                continue;
+            }
+            if (boundaryId.equals(location(other).boundaryId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -501,8 +553,9 @@ public final class AgropromRaid {
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
                     new com.raidpack.hideout.api.HideoutRaidEvent(player, false, BlockPos.ZERO));
             RaidSimulationLifecycle.finish(player);
-            // Apply the penalty before PlayerEvent.Clone so the new player
-            // entity receives the already-updated persistent rating.
+            // Discard any rating gained during the failed raid before applying
+            // the assignment penalty and before PlayerEvent.Clone copies state.
+            ProjectYRating.forfeitRaidGain(player);
             player.getPersistentData().putInt(KEY_SUMMARY_RATING, ProjectYRating.get(player));
             player.getPersistentData().putInt(KEY_SUMMARY_FAILED_TASKS,
                     ProjectYQuestDirector.currentRaidTaskCount(player));
@@ -510,6 +563,7 @@ public final class AgropromRaid {
                     RaidSummary.encodeReason(com.raidpack.combat.PlayerDeathEvents.summaryDeathCause(
                             event.getSource(), player)));
             var completed = ProjectYQuestDirector.onRaidFailed(player, false);
+            ProjectYRating.forfeitRaidGain(player);
             player.getPersistentData().put(KEY_SUMMARY_COMPLETED_TASKS, saveCompletedAssignments(completed));
             // The haul of a dead raid is lost as well. The death drops clear
             // the gear anyway; this keeps a keep-inventory world honest.
@@ -612,11 +666,22 @@ public final class AgropromRaid {
         keepOutOfSafeZone(player, now);
 
         CompoundTag data = player.getPersistentData();
+        if (hasLockedExits(data) && selectedExits(data).isEmpty()
+                && ensureLockedExitSelection(player, data)) {
+            syncHud(player);
+        }
+        if (maybeOpenExitGate(player, data)) {
+            syncHud(player);
+            data.putLong(KEY_LAST_STATUS_TICK, now);
+            ProjectYNotifications.radio(player,
+                    Component.translatable("g1.extraction.customer"),
+                    Component.translatable("g1.extraction.customer_unlocked"));
+        }
         if (now % 20L == 0L) {
             RaidDiscovery.tick(player);
         }
         if (now % 10L == 0L) {
-            spawnExitFlares(player, activeExits(player.getPersistentData()));
+            spawnExitFlares(player, activeExits(data));
         }
         if (now >= data.getLong(KEY_DEADLINE)) {
             returnToBase(player, Component.translatable("raid.raidpack.result.timeout"), ChatFormatting.RED, true);
@@ -737,15 +802,45 @@ public final class AgropromRaid {
     }
 
     private static Exit findCurrentExit(ServerPlayer player, List<Exit> exits) {
-        String dimensionId = dimensionId(player.serverLevel());
-        ZoneRegionStore regions = ZoneRegionStore.get(player.serverLevel());
+        ServerLevel level = player.serverLevel();
+        String dimensionId = dimensionId(level);
+        ZoneRegionStore regions = ZoneRegionStore.get(level);
+        BlockPos position = player.blockPosition();
         for (Exit exit : exits) {
             Optional<ZoneRegion> region = regions.find(exit.regionId());
-            if (region.isPresent() && region.get().contains(dimensionId, player.blockPosition())) {
+            if (region.isPresent() && isInsideExitRegion(region.get(), dimensionId, position,
+                    exitAnchorY(level, exit, region.get()))) {
                 return exit;
             }
         }
         return null;
+    }
+
+    /**
+     * Checks extraction zone containment with a vertical safety band for legacy
+     * full-height boxes ({@code sizeY > 64}) so subterranean tunnels/labs under
+     * an exit never trigger extraction even before {@code /raidpack zones sync}.
+     */
+    static boolean isInsideExitRegion(ZoneRegion region, String dimensionId, BlockPos position, int anchorY) {
+        if (region == null || !region.contains(dimensionId, position)) {
+            return false;
+        }
+        if (region.sizeY() <= UNBOUNDED_EXIT_SPAN) {
+            return true;
+        }
+        int y = position.getY();
+        return y >= anchorY - EXIT_SURFACE_BELOW && y <= anchorY + EXIT_SURFACE_ABOVE;
+    }
+
+    private static int exitAnchorY(ServerLevel level, Exit exit, ZoneRegion region) {
+        if (region.sizeY() <= UNBOUNDED_EXIT_SPAN) {
+            return region.min().getY();
+        }
+        BlockPos marker = markerForExit(level, exit);
+        if (marker == null) {
+            return region.min().getY();
+        }
+        return level.hasChunkAt(marker) ? surfaceY(level, marker) : marker.getY();
     }
 
     /** Personal raid signals: a flare stick, red smoke and the authoritative box perimeter. */
@@ -942,23 +1037,80 @@ public final class AgropromRaid {
         return ids.toString();
     }
 
-    private static List<Exit> activeExits(CompoundTag data) {
+    /**
+     * Opens tier 2 exits once at least two raid assignments are completed.
+     * Once opened, the exits stay available for the rest of the raid.
+     */
+    private static boolean maybeOpenExitGate(ServerPlayer player, CompoundTag data) {
+        if (!hasLockedExits(data)) {
+            return false;
+        }
+        RaidLocations.Location location = location(player);
+        int completed = ProjectYQuestDirector.completedRaidAssignmentCount(player, location.id());
+        if (!RaidExitGate.isOpen(location.id(), completed,
+                ProjectYQuestDirector.tasksDisabled(player))) {
+            return false;
+        }
+        if (selectedExits(data).isEmpty()
+                && !ensureLockedExitSelection(player, data)) {
+            return false;
+        }
+        data.putBoolean(KEY_EXITS_LOCKED, false);
+        return true;
+    }
+
+    private static boolean ensureLockedExitSelection(ServerPlayer player, CompoundTag data) {
+        if (!selectedExits(data).isEmpty()) {
+            return false;
+        }
+        RaidLocations.Location location = location(player);
+        List<Exit> pool = availableExits(ZoneRegionStore.get(player.serverLevel()), location);
+        if (pool.size() < MAX_ACTIVE_EXITS) {
+            return false;
+        }
+        data.putString(KEY_ACTIVE_EXITS, exitIds(selectRandomExits(pool)));
+        data.putBoolean(KEY_EXITS_LOCKED, true);
+        return true;
+    }
+
+    private static boolean hasLockedExits(CompoundTag data) {
+        return exitsLocked(data);
+    }
+
+    static boolean exitsLocked(CompoundTag data) {
+        if (data.contains(KEY_EXITS_LOCKED)) {
+            return data.getBoolean(KEY_EXITS_LOCKED);
+        }
+        // Raids saved before the gate flag existed kept an empty selection while closed.
+        return data.contains(KEY_ACTIVE_EXITS) && data.getString(KEY_ACTIVE_EXITS).isEmpty();
+    }
+
+    static List<Exit> activeExits(CompoundTag data) {
+        return exitsLocked(data) ? List.of() : selectedExits(data);
+    }
+
+    /** Exit positions chosen for the raid, including locked exits previewed on the map. */
+    static List<Exit> selectedExits(CompoundTag data) {
         List<Exit> pool = exits(RaidLocations.saved(data.getString(KEY_RAID_ID)));
-        String ids = data.getString(KEY_ACTIVE_EXITS);
-        List<Exit> active = new ArrayList<>();
-        for (String id : ids.split(",")) {
-            for (Exit exit : pool) {
-                if (exit.id().equals(id)) {
-                    active.add(exit);
-                    break;
+        List<Exit> selected = new ArrayList<>();
+        if (data.contains(KEY_ACTIVE_EXITS)) {
+            String ids = data.getString(KEY_ACTIVE_EXITS);
+            if (ids.isBlank()) {
+                return selected;
+            }
+            for (String id : ids.split(",")) {
+                for (Exit exit : pool) {
+                    if (exit.id().equals(id)) {
+                        selected.add(exit);
+                        break;
+                    }
                 }
             }
+            return selected;
         }
         // Fallback for raids started before per-raid exit selection existed.
-        if (active.isEmpty()) {
-            active.addAll(pool.subList(0, Math.min(MAX_ACTIVE_EXITS, pool.size())));
-        }
-        return active;
+        selected.addAll(pool.subList(0, Math.min(MAX_ACTIVE_EXITS, pool.size())));
+        return selected;
     }
 
     private static void cancelChannel(ServerPlayer player) {
@@ -1026,12 +1178,26 @@ public final class AgropromRaid {
         RaidSquadDirector.cleanupLootBackpacks(player);
         com.raidpack.ai.corpse.CorpseSpawnEvents.cleanupCorpses(player.getServer());
         if (!wasDeploying || interruptedDeploy.teleported) {
-            RaidGroundLoot.finish(player.serverLevel(), location(player));
+            RaidLocations.Location finishedLocation = location(player);
+            RaidGroundLoot.finish(player.serverLevel(), finishedLocation);
             com.raidpack.blowout.ArchAnomalyArtefacts.finish(player.serverLevel());
+            if (!hasOtherActivePlayerInBoundary(player, finishedLocation.boundaryId())) {
+                com.raidpack.anomalies.AnomalyZoneSpawner.clearRaidBoundary(
+                        player.serverLevel(), finishedLocation.boundaryId());
+                com.raidpack.anomalies.roaming.RoamingAnomalySpawner.clearRaidBoundary(
+                        player.serverLevel(), finishedLocation.boundaryId());
+            }
         }
 
+        boolean isFailedOutcome = !successfulExtraction && (failed || died);
+        if (isFailedOutcome) {
+            ProjectYRating.forfeitRaidGain(player);
+        }
         List<RaidSummary.Task> failedCompletions = !successfulExtraction
                 ? ProjectYQuestDirector.onRaidFailed(player, false) : List.of();
+        if (isFailedOutcome) {
+            ProjectYRating.forfeitRaidGain(player);
+        }
 
         double x = data.getDouble(KEY_BASE_X);
         double y = data.getDouble(KEY_BASE_Y);
@@ -1202,9 +1368,16 @@ public final class AgropromRaid {
     private static void syncHud(ServerPlayer player) {
         Status status = status(player);
         InfectionLevels infections = PlayerInfections.get(player);
-        List<String> activeExitIds = status.active()
-                ? activeExits(player.getPersistentData()).stream().map(Exit::regionId).toList()
-                : List.of();
+        List<String> activeExitIds = List.of();
+        List<String> lockedExitIds = List.of();
+        if (status.active()) {
+            CompoundTag raidData = player.getPersistentData();
+            if (exitsLocked(raidData)) {
+                lockedExitIds = selectedExits(raidData).stream().map(Exit::regionId).toList();
+            } else {
+                activeExitIds = selectedExits(raidData).stream().map(Exit::regionId).toList();
+            }
+        }
         ModNetworking.sendToPlayer(player, new SyncRaidHudPacket(
                 status.active(),
                 status.result(),
@@ -1213,7 +1386,8 @@ public final class AgropromRaid {
                 safeInt(seconds(status.channelRemainingTicks())),
                 infections.bio(), infections.thermal(), infections.radiation(), infections.psi(),
                 com.raidpack.infection.PlayerToxicity.get(player),
-                activeExitIds, status.active() && !PENDING_DEPLOYS.containsKey(player.getUUID())
+                activeExitIds, lockedExitIds,
+                status.active() && !PENDING_DEPLOYS.containsKey(player.getUUID())
                         && player.getPersistentData().getBoolean(KEY_OUTSIDE_BOUNDARY)));
     }
 
@@ -1230,6 +1404,7 @@ public final class AgropromRaid {
             KEY_CHANNEL_END,
             KEY_CHANNEL_EXIT,
             KEY_ACTIVE_EXITS,
+            KEY_EXITS_LOCKED,
             KEY_BASE_X,
             KEY_BASE_Y,
             KEY_BASE_Z,

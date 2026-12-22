@@ -38,20 +38,32 @@ final class FactionHudGlyphs {
     }
 
     static void draw(GuiGraphics graphics, ExtendedGuiGraphics ui, Faction faction, float x, float y) {
-        draw(graphics, ui, faction, x, y, switch (faction) {
+        draw(graphics, ui, faction, x, y, 1.0F);
+    }
+
+    static void draw(GuiGraphics graphics, ExtendedGuiGraphics ui, Faction faction, float x, float y, float alpha) {
+        float a = UiAnim.clamp01(alpha);
+        if (a <= 0.01F) return;
+        int baseColor = switch (faction) {
             case STALKER -> FRIENDLY_GREEN;
             case ZOMBIFIED -> 0xFF9BC27A;
             default -> FieldHudArt.AMBER;
-        });
+        };
+        draw(graphics, ui, faction, x, y, UiAnim.scaleAlpha(baseColor, a), UiAnim.scaleAlpha(OUTLINE, a));
     }
 
     /** Field HUD emblem with a dark halo so it stays legible against bright sky or concrete. */
     static void draw(GuiGraphics graphics, ExtendedGuiGraphics ui, Faction faction, float x, float y, int color) {
+        draw(graphics, ui, faction, x, y, color, OUTLINE);
+    }
+
+    private static void draw(GuiGraphics graphics, ExtendedGuiGraphics ui, Faction faction,
+                             float x, float y, int color, int outlineColor) {
         if (faction == Faction.NONE) return;
         ResourceLocation fill = FILL_TEXTURES.get(faction);
         ResourceLocation outline = OUTLINE_TEXTURES.get(faction);
         if (fill != null && outline != null) {
-            drawTintedTexture(graphics, outline, x, y, HUD_SIZE, OUTLINE);
+            drawTintedTexture(graphics, outline, x, y, HUD_SIZE, outlineColor);
             drawTintedTexture(graphics, fill, x, y, HUD_SIZE, color);
             return;
         }

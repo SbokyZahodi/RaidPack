@@ -1,0 +1,6 @@
+{
+  "name": "cave.deep-dark",
+  "regions": ["cave"],
+  "features": ["sculk"],
+  "sounds": []
+}

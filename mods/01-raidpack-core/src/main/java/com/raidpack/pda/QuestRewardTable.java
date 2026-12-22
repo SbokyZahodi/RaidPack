@@ -70,8 +70,17 @@ public final class QuestRewardTable {
         return List.copyOf(result);
     }
 
+    public static boolean isGear(ProjectYTradeCatalog.Offer offer) {
+        return offer != null && (offer.gunId() != null
+                || (offer.category() == ProjectYTradeCatalog.Category.ARMOR
+                && offer.sub() != ProjectYTradeCatalog.Sub.ARMOR_CLOTHING));
+    }
+
     public static boolean allows(ProjectYTradeCatalog.Offer offer, QuestLocation location) {
-        return offer != null && location.allows(offer.minRank());
+        if (offer == null || location == null) {
+            return false;
+        }
+        return isGear(offer) ? location.allows(offer.minRank()) : location.allowsMax(offer.minRank());
     }
 
     /**

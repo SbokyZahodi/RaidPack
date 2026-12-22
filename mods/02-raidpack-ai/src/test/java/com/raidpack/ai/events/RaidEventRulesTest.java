@@ -1,6 +1,7 @@
 package com.raidpack.ai.events;
 
 import com.raidpack.ai.SquadRank;
+import com.raidpack.content.ArtefactCatalog;
 import com.raidpack.pda.QuestLocation;
 import com.raidpack.pda.RatingProgression.Rank;
 import com.raidpack.simulation.api.Faction;
@@ -144,8 +145,8 @@ public final class RaidEventRulesTest {
         }
         check(RaidEventRules.roll(RaidEventRules.Channel.HOTZONE, 9999).orElseThrow() == RaidEventRules.Kind.HOTZONE,
                 "hot zone has no additional chance gate on raid entry");
-        check(HotZones.guards(bound -> 0) == 10 && HotZones.guards(bound -> bound - 1) == 15,
-                "hot zone has an independent budget of 10 to 15 guards");
+        check(HotZones.guards(bound -> 0) == 8 && HotZones.guards(bound -> bound - 1) == 10,
+                "hot zone has an independent budget of 8 to 10 guards");
         Set<Faction> factions = new HashSet<>();
         for (int i = 0; i < 3; i++) {
             int roll = i;
@@ -167,6 +168,25 @@ public final class RaidEventRulesTest {
                             && site.posts().stream().allMatch(post -> site.center().distSqr(post) <= radiusSqr),
                     "the displayed sector includes its stash and all guard posts");
         }
+        // Standard flow: perimeter -> cleared (marker drops) -> read PDA (stash marked) -> looted (marker drops).
+        var hotZoneFlow = new HotZones.Progress();
+        check(hotZoneFlow.marker() == HotZones.MarkerMode.PERIMETER, "active hot zone shows its perimeter");
+        check(hotZoneFlow.markCleared(), "first sweep clears the garrison");
+        check(!hotZoneFlow.markCleared(), "sweep transition happens only once");
+        check(hotZoneFlow.marker() == HotZones.MarkerMode.NONE, "clearing all guards removes the red perimeter");
+        check(hotZoneFlow.revealStash(), "reading the last guard's PDA reveals the internal stash");
+        check(!hotZoneFlow.revealStash(), "re-reading the PDA does not re-trigger the first reveal");
+        check(hotZoneFlow.marker() == HotZones.MarkerMode.STASH, "revealed hot-zone stash gets its own map marker");
+        check(hotZoneFlow.markStashFound(), "opening the stash marks it found once");
+        check(!hotZoneFlow.markStashFound(), "re-opening the stash is a no-op");
+        check(hotZoneFlow.marker() == HotZones.MarkerMode.NONE, "looting the stash clears its marker");
+        // Early-loot flow: looting the stash while guards are still alive keeps the red perimeter until cleared.
+        var earlyLoot = new HotZones.Progress();
+        check(earlyLoot.markStashFound(), "player may find the stash before wiping the garrison");
+        check(earlyLoot.marker() == HotZones.MarkerMode.PERIMETER, "red perimeter stays up while guards remain alive");
+        check(!earlyLoot.revealStash(), "an already looted stash cannot be re-revealed");
+        check(earlyLoot.markCleared(), "eliminating the remaining guards completes the sweep");
+        check(earlyLoot.marker() == HotZones.MarkerMode.NONE, "perimeter clears once the last guard falls");
         var drop = new RaidEventRules.Schedule(RaidEventRules.Channel.AIRDROP, 100, () -> 0);
         long minute = 100 + RaidEventRules.MINUTE;
         check(drop.check(minute - 1, 0, false, () -> 0).isEmpty(), "no drop before the first minute");
@@ -204,20 +224,22 @@ public final class RaidEventRulesTest {
                 "each drop squad has three soldiers");
         check(RaidEventBalance.airdropSquads(1) == 2,
                 "the first location fields two drop squads");
-        check(RaidEventBalance.airdropSquads(2) == 1,
-                "the second location fields one drop squad");
+        check(RaidEventBalance.airdropSquads(2) == 2,
+                "the second location also fields two drop squads");
         check(RaidEventBalance.airdropGuards(1).equals(
                         new RaidEventBalance.Squad(SquadRank.SKILLED, SquadRank.SKILLED)),
                 "the first-location drop squads are fully experienced");
         check(RaidEventBalance.airdropGuards(2).equals(
                         new RaidEventBalance.Squad(SquadRank.VETERAN, SquadRank.SKILLED)),
-                "the second-location drop squad keeps the veteran and experienced ranks");
+                "the second-location drop squads keep veteran leaders and experienced members");
         check(RaidEventBalance.airdropGearRank(1) == Rank.EXPERIENCED,
                 "the first-location drop pays experienced gear");
         check(RaidEventBalance.airdropGearRank(2) == Rank.VETERAN,
                 "the second-location drop pays veteran gear");
         check(RaidEventBalance.airdropWeaponChance(2) > RaidEventBalance.airdropWeaponChance(1),
                 "the second-location drop rolls weapons more often");
+        check(RaidEventBalance.airdropArmorChance(2) > RaidEventBalance.airdropArmorChance(1),
+                "the second-location drop rolls armor more often");
         check(RaidEventBalance.airdropArmorChance(1) < RaidEventBalance.airdropWeaponChance(1)
                         && RaidEventBalance.airdropArmorChance(2) < RaidEventBalance.airdropWeaponChance(2),
                 "drop armor stays rarer than a dropped weapon at every location");
@@ -232,6 +254,28 @@ public final class RaidEventRulesTest {
         check(RaidEventBalance.riftGuards() == 5
                         && RaidEventBalance.riftGuardRank(2) == SquadRank.VETERAN,
                 "the second-location rift is held by five veteran mercenaries");
+        check(RaidEventBalance.riftWaveMutants(1, 0).equals(java.util.List.of("dog", "dog", "dog", "dog"))
+                        && RaidEventBalance.riftWaveMutants(1, 1).equals(java.util.List.of("pseudodog", "pseudodog", "pseudodog", "boar")),
+                "first-location rift keeps dogs then pseudodogs and a boar");
+        check(RaidEventBalance.riftWaveMutants(2, 0).equals(java.util.List.of("pseudodog", "pseudodog", "boar", "boar"))
+                        && RaidEventBalance.riftWaveMutants(2, 1).equals(java.util.List.of("snork", "snork", "pseudodog", "krovosos")),
+                "second-location rift escalates mutant waves");
+        int[] assistT1 = new int[ArtefactCatalog.Tier.values().length];
+        int[] assistT2 = new int[ArtefactCatalog.Tier.values().length];
+        for (int roll = 0; roll < 100; roll++) {
+            assistT1[RaidEventBalance.assistanceArtefactTier(1, roll).ordinal()]++;
+            assistT2[RaidEventBalance.assistanceArtefactTier(2, roll).ordinal()]++;
+        }
+        check(assistT1[ArtefactCatalog.Tier.COMMON.ordinal()] == 65
+                        && assistT1[ArtefactCatalog.Tier.UNCOMMON.ordinal()] == 25
+                        && assistT1[ArtefactCatalog.Tier.RARE.ordinal()] == 9
+                        && assistT1[ArtefactCatalog.Tier.EPIC.ordinal()] == 1,
+                "first-location assistance artefacts stay 65/25/9/1");
+        check(assistT2[ArtefactCatalog.Tier.COMMON.ordinal()] == 35
+                        && assistT2[ArtefactCatalog.Tier.UNCOMMON.ordinal()] == 40
+                        && assistT2[ArtefactCatalog.Tier.RARE.ordinal()] == 20
+                        && assistT2[ArtefactCatalog.Tier.EPIC.ordinal()] == 5,
+                "second-location assistance artefacts scale to 35/40/20/5");
         int convoys = 0;
         for (int ticket = 0; ticket < 10_000; ticket++)
             if (RaidEventRules.roll(RaidEventRules.Channel.CONVOY, ticket).isPresent()) convoys++;

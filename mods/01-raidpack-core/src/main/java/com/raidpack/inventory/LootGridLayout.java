@@ -10,7 +10,7 @@ import java.util.List;
 public record LootGridLayout(int columns, int rows, List<Cell> slots) {
     public static final int COLUMNS = 6;
     public static final int DEFAULT_CAPACITY = COLUMNS * 5;
-    public static final int MAX_CAPACITY = 72;
+    public static final int MAX_CAPACITY = 144;
     private static final Cell HIDDEN = new Cell(-1, -1, 0, 0);
 
     public record Cell(int x, int y, int width, int height) {

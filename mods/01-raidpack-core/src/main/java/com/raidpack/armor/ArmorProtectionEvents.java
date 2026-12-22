@@ -170,6 +170,21 @@ public final class ArmorProtectionEvents {
 
     private static void applyPlayerArmorWear(ServerPlayer player, DamageSource source,
                                              ArmorStats.DamageCategory category, float rawDamage) {
+        PlayerHitZone zone = category == ArmorStats.DamageCategory.BULLET
+                ? TaczPlayerHitZones.zone(source, player)
+                : PlayerHitZone.BODY;
+        applyPlayerArmorWear(player, ArmorDurability.wearForDamage(category, zone, rawDamage));
+    }
+
+    /**
+     * Applies unscaled wear to the worn suit, respecting its progression wear
+     * multiplier. Works for both detached suit storage and the vanilla chest slot.
+     */
+    public static void applyPlayerArmorWear(ServerPlayer player, float wear) {
+        if (player == null || player.level().isClientSide || wear <= 0.0F
+                || !player.isAlive() || player.isCreative() || player.isSpectator()) {
+            return;
+        }
         ProjectYArmorStorage storage = ProjectYArmorStorage.loadFor(player);
         ItemStack detached = storage.getArmor();
         boolean fromStorage = !detached.isEmpty();
@@ -177,15 +192,12 @@ public final class ArmorProtectionEvents {
         if (armor.isEmpty() || !armor.isDamageableItem()) {
             return;
         }
-        PlayerHitZone zone = category == ArmorStats.DamageCategory.BULLET
-                ? TaczPlayerHitZones.zone(source, player)
-                : PlayerHitZone.BODY;
-        float wear = ArmorDurability.wearForDamage(category, zone, rawDamage) * ArmorProgression.wearMultiplier(armor);
-        if (wear <= 0.0F) {
+        float scaledWear = wear * ArmorProgression.wearMultiplier(armor);
+        if (scaledWear <= 0.0F) {
             return;
         }
         int beforeDamage = armor.getDamageValue();
-        ArmorDurability.applyWear(armor, wear);
+        ArmorDurability.applyWear(armor, scaledWear);
         boolean durabilityChanged = armor.getDamageValue() != beforeDamage;
         if (fromStorage) {
             storage.setItem(ProjectYArmorStorage.SLOT, armor);

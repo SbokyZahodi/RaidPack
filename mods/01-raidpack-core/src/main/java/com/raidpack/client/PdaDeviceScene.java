@@ -59,13 +59,30 @@ public final class PdaDeviceScene {
 
     static boolean opensMap() { return opensMap; }
 
+    private static boolean isClimbingLadder(LocalPlayer player) {
+        return player != null && (com.raidpack.movement.ladder.LadderClimbClient.isLocalClimbing()
+                || (player.onClimbable() && !player.onGround()));
+    }
+
+    /** Immediately stows/cancels an open or mid-draw PDA (e.g. when grabbing a ladder). */
+    public static void interrupt() {
+        Minecraft mc = Minecraft.getInstance();
+        releaseStowing();
+        if (onPowerStop != null) onPowerStop.run();
+        MOTION.reset();
+        opensMap = false;
+        if (mc.screen instanceof ProjectYPdaScreen) {
+            mc.setScreen(null);
+        }
+    }
+
     private static void requestOpen(boolean map) {
         Minecraft mc = Minecraft.getInstance();
         resetOwner(mc);
         if (stowingScreen != null) return;
         if (owner == null || !owner.isAlive() || owner.isSpectator() || mc.screen != null) return;
-        // Do not steal either hand from an in-progress food/medical action.
-        if (owner.isUsingItem()) return;
+        // Do not steal either hand from an in-progress food/medical action or ladder climb.
+        if (owner.isUsingItem() || isClimbingLadder(owner)) return;
         opensMap = map;
         MOTION.open(!owner.getInventory().getSelected().isEmpty()
                 || !owner.getInventory().offhand.get(0).isEmpty());
@@ -80,7 +97,7 @@ public final class PdaDeviceScene {
 
     public static boolean ownsHands(LocalPlayer player) {
         return player != null && owner == player && world == player.level() && player.isAlive() && !player.isSpectator()
-                && MOTION.deviceVisible();
+                && !isClimbingLadder(player) && MOTION.deviceVisible();
     }
 
     static boolean useDevice() {
@@ -133,7 +150,7 @@ public final class PdaDeviceScene {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         resetOwner(mc);
-        if (owner == null || !owner.isAlive() || owner.isSpectator()) {
+        if (owner == null || !owner.isAlive() || owner.isSpectator() || isClimbingLadder(owner)) {
             releaseStowing();
             if (onPowerStop != null) onPowerStop.run();
             MOTION.reset();

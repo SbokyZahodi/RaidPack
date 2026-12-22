@@ -1,6 +1,8 @@
 package com.raidpack.hideout.compat;
 
 import com.raidpack.compat.tacz.TaczAttachmentPool;
+import com.raidpack.hideout.HideoutProgression;
+import com.raidpack.hideout.HideoutService;
 import com.raidpack.hideout.HideoutSnapshotPacket;
 import com.raidpack.inventory.BackpackExtraSync;
 import com.raidpack.inventory.BackpackInsertion;
@@ -74,7 +76,49 @@ public final class TaczWorkshop {
             if (price > 0) result.add(new HideoutSnapshotPacket.Offer(id.toString(), type.name(), price, part));
             if (result.size() == 512) break;
         }
+        result.sort(java.util.Comparator
+                .comparingInt((HideoutSnapshotPacket.Offer o) -> requiredWorkshopLevel(o.stack()))
+                .thenComparingInt(HideoutSnapshotPacket.Offer::price)
+                .thenComparing(HideoutSnapshotPacket.Offer::id));
         return List.copyOf(result);
+    }
+
+    /**
+     * Workshop level required to fit a TaCZ attachment:
+     * level 1 = collimators and entry-level grips/stocks/brakes/basic laser;
+     * level 2 = mid-range optics, extended mags I-II, mid grips/stocks/lasers, entry suppressors;
+     * level 3 = high-zoom optics, extended mags III, top suppressors and elite furniture.
+     */
+    public static int requiredWorkshopLevel(ResourceLocation id, AttachmentType type, int magazineLevel) {
+        if (id == null || type == null || type == AttachmentType.NONE) return 1;
+        if (type == AttachmentType.EXTENDED_MAG) {
+            return magazineLevel >= 3 ? 3 : 2;
+        }
+        int p = price(id, type, magazineLevel);
+        String path = id.getPath();
+        return switch (type) {
+            case SCOPE -> {
+                if (path.startsWith("sight_")) yield 1;
+                if (p <= 40_000 && !path.equals("scope_1873_6x")) yield 2;
+                yield 3;
+            }
+            case GRIP -> p <= 12_000 ? 1 : p <= 16_000 ? 2 : 3;
+            case MUZZLE -> (path.startsWith("bayonet_") || p <= 16_000) ? 1 : p <= 28_000 ? 2 : 3;
+            case STOCK -> p <= 14_000 ? 1 : p <= 20_000 ? 2 : 3;
+            case LASER -> p <= 10_000 ? 1 : p <= 18_000 ? 2 : 3;
+            default -> 1;
+        };
+    }
+
+    public static int requiredWorkshopLevel(ItemStack part) {
+        if (part == null || part.isEmpty()) return 1;
+        IAttachment api = IAttachment.getIAttachmentOrNull(part);
+        if (api == null) return 1;
+        ResourceLocation id = api.getAttachmentId(part);
+        AttachmentType type = api.getType(part);
+        int magLevel = id == null ? 0
+                : TimelessAPI.getCommonAttachmentIndex(id).map(i -> i.getData().getExtendedMagLevel()).orElse(0);
+        return requiredWorkshopLevel(id, type, magLevel);
     }
     /** One portable ID has one price, regardless of the selected weapon. */
     public static int price(ResourceLocation id, AttachmentType type, int magazineLevel) {
@@ -186,6 +230,10 @@ public final class TaczWorkshop {
         if (gun == null || gun.hasAttachmentLock(current)) return "g2.weapon.unavailable";
         var offer = catalog(current).stream().filter(o -> o.id().equals(id)).findFirst().orElse(null);
         if (offer == null) return "g2.weapon.attachment_unavailable";
+        int requiredLevel = requiredWorkshopLevel(offer.stack());
+        if (HideoutService.level(player, "workshop") < requiredLevel) {
+            return "g2.weapon.requires_workshop_level\u0001" + HideoutProgression.roman(requiredLevel);
+        }
         IAttachment api = IAttachment.getIAttachmentOrNull(offer.stack());
         AttachmentType type = api.getType(offer.stack());
         if (id.equals(String.valueOf(gun.getAttachmentId(current, type)))) return "g2.weapon.already_installed";

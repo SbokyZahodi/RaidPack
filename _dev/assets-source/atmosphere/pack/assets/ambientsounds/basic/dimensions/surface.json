@@ -1,0 +1,11 @@
+{
+  "name": "surface",
+  "surface-selector": {
+    "regions": ["surface"],
+    "sky-light": { "min": 4, "fade": 4 },
+    "sky": { "min": 0.05, "fade": 0.25 }
+  },
+  "biome-selector": {
+    "always": true
+  }
+}

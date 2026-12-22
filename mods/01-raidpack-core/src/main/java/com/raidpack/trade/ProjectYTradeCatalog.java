@@ -205,44 +205,44 @@ public final class ProjectYTradeCatalog {
         // Ammo, furniture and consumables are always available at Novice.
         // --- Pistols ---
         // Novice pistols leave room for a jacket and supplies within 30k.
-        // The 30.10.2026 rank plan moves the Taurus to Master; its price stays.
         // Advanced gear costs several successful raids at ~20-25k net per raid.
         // Raw pellet DPS does not determine shotgun prices: at the same rank
         // they remain cheaper than rifles, which cover a broader combat role.
-        add(Offer.gun("pistol_taurus943", "tacz:taurus943", 8_000, Rank.MASTER, Sub.PISTOL));
+        // Weapon prices rise monotonically with rank inside every weapon class.
+        add(Offer.gun("pistol_taurus943", "tacz:taurus943", 8_000, Rank.NOVICE, Sub.PISTOL));
         add(Offer.gun("pistol_glock", "tacz:glock_17", 10_000, Rank.NOVICE, Sub.PISTOL));
         add(Offer.gun("pistol_m9a4", "tacz:m9a4", 11_000, Rank.NOVICE, Sub.PISTOL));
-        add(Offer.gun("pistol_rhino357", "tacz:rhino357", 24_000, Rank.VETERAN, Sub.PISTOL));
-        add(Offer.gun("pistol_b93r", "tacz:b93r", 28_000, Rank.EXPERIENCED, Sub.PISTOL));
         add(Offer.gun("pistol_m1911", "tacz:m1911", 14_000, Rank.NOVICE, Sub.PISTOL));
+        add(Offer.gun("pistol_rhino357", "tacz:rhino357", 24_000, Rank.EXPERIENCED, Sub.PISTOL));
         add(Offer.gun("pistol_p320", "tacz:p320", 25_000, Rank.EXPERIENCED, Sub.PISTOL));
-        add(Offer.gun("pistol_deagle", "tacz:deagle", 40_000, Rank.VETERAN, Sub.PISTOL));
+        add(Offer.gun("pistol_b93r", "tacz:b93r", 28_000, Rank.EXPERIENCED, Sub.PISTOL));
         add(Offer.gun("pistol_cz75", "tacz:cz75", 30_000, Rank.EXPERIENCED, Sub.PISTOL));
+        add(Offer.gun("pistol_deagle", "tacz:deagle", 40_000, Rank.VETERAN, Sub.PISTOL));
         add(Offer.gun("pistol_deagle_golden", "tacz:deagle_golden", 45_000, Rank.MASTER, Sub.PISTOL));
-        add(Offer.gun("pistol_timeless50", "tacz:timeless50", 55_000, Rank.LEGEND, Sub.PISTOL));
+        add(Offer.gun("pistol_timeless50", "tacz:timeless50", 55_000, Rank.MASTER, Sub.PISTOL));
         add(Offer.gun("pistol_taurus500", "tacz:taurus500", 70_000, Rank.LEGEND, Sub.PISTOL));
         // --- SMGs ---
         add(Offer.gun("smg_uzi", "tacz:uzi", 45_000, Rank.NOVICE, Sub.SMG));
         add(Offer.gun("smg_mp5", "tacz:hk_mp5a5", 60_000, Rank.NOVICE, Sub.SMG));
         add(Offer.gun("smg_ump45", "tacz:ump45", 65_000, Rank.EXPERIENCED, Sub.SMG));
-        add(Offer.gun("smg_vector", "tacz:vector45", 95_000, Rank.MASTER, Sub.SMG));
-        add(Offer.gun("smg_p90", "tacz:p90", 130_000, Rank.VETERAN, Sub.SMG));
+        add(Offer.gun("smg_p90", "tacz:p90", 105_000, Rank.VETERAN, Sub.SMG));
+        add(Offer.gun("smg_vector", "tacz:vector45", 120_000, Rank.MASTER, Sub.SMG));
         // --- Rifles ---
-        add(Offer.gun("rifle_m16a4", "tacz:m16a4", 80_000, Rank.NOVICE, Sub.RIFLE));
         add(Offer.gun("rifle_sks", "tacz:sks_tactical", 70_000, Rank.NOVICE, Sub.RIFLE));
-        add(Offer.gun("rifle_m16a1", "tacz:m16a1", 125_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_m4a1", "tacz:m4a1", 135_000, Rank.EXPERIENCED, Sub.RIFLE));
-        add(Offer.gun("rifle_qbz191", "tacz:qbz_191", 175_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_g36k", "tacz:g36k", 180_000, Rank.MASTER, Sub.RIFLE));
+        add(Offer.gun("rifle_m16a4", "tacz:m16a4", 80_000, Rank.NOVICE, Sub.RIFLE));
+        add(Offer.gun("rifle_m4a1", "tacz:m4a1", 105_000, Rank.EXPERIENCED, Sub.RIFLE));
+        add(Offer.gun("rifle_scarl", "tacz:scar_l", 115_000, Rank.EXPERIENCED, Sub.RIFLE));
         add(Offer.gun("rifle_ak47", "tacz:ak47", 120_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_fnfal", "tacz:fn_fal", 145_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_scarl", "tacz:scar_l", 140_000, Rank.EXPERIENCED, Sub.RIFLE));
-        add(Offer.gun("rifle_qbz95", "tacz:qbz_95", 130_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_aug", "tacz:aug", 170_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_hkg3", "tacz:hk_g3", 140_000, Rank.VETERAN, Sub.RIFLE));
-        add(Offer.gun("rifle_mk14", "tacz:mk14", 190_000, Rank.MASTER, Sub.RIFLE));
+        add(Offer.gun("rifle_m16a1", "tacz:m16a1", 125_000, Rank.VETERAN, Sub.RIFLE));
         add(Offer.gun("rifle_type81", "tacz:type_81", 125_000, Rank.VETERAN, Sub.RIFLE));
+        add(Offer.gun("rifle_qbz95", "tacz:qbz_95", 130_000, Rank.VETERAN, Sub.RIFLE));
+        add(Offer.gun("rifle_hkg3", "tacz:hk_g3", 140_000, Rank.VETERAN, Sub.RIFLE));
+        add(Offer.gun("rifle_fnfal", "tacz:fn_fal", 145_000, Rank.VETERAN, Sub.RIFLE));
+        add(Offer.gun("rifle_aug", "tacz:aug", 150_000, Rank.VETERAN, Sub.RIFLE));
+        add(Offer.gun("rifle_qbz191", "tacz:qbz_191", 155_000, Rank.VETERAN, Sub.RIFLE));
         add(Offer.gun("rifle_spr15", "tacz:spr15hb", 160_000, Rank.MASTER, Sub.RIFLE));
+        add(Offer.gun("rifle_g36k", "tacz:g36k", 180_000, Rank.MASTER, Sub.RIFLE));
+        add(Offer.gun("rifle_mk14", "tacz:mk14", 190_000, Rank.MASTER, Sub.RIFLE));
         add(Offer.gun("rifle_scarh", "tacz:scar_h", 260_000, Rank.LEGEND, Sub.RIFLE));
         // --- Shotguns ---
         add(Offer.gun("shotgun_db_short", "tacz:db_short", 30_000, Rank.NOVICE, Sub.SHOTGUN));
@@ -261,7 +261,7 @@ public final class ProjectYTradeCatalog {
         add(Offer.gun("mg_rpk", "tacz:rpk", 200_000, Rank.MASTER, Sub.MG));
         // TaCZ ammunition sold in 60-round packs; prices scale with caliber penetration tier:
         // light (5% AP): 2 400-3 900 (12g shells 7 200), medium (10%): 6 000-7 800,
-        // medium-heavy (20%): 10 800, heavy / sniper (30%): 16 800-72 000.
+        // medium-heavy (20%): 10 800, heavy / sniper (30%): 12 000-72 000.
         add(Offer.ammo("ammo_22wmr", "tacz:22wmr", 60, 2_400, Rank.NOVICE));
         add(Offer.ammo("ammo_9mm", "tacz:9mm", 60, 3_000, Rank.NOVICE));
         add(Offer.ammo("ammo_45acp", "tacz:45acp", 60, 3_900, Rank.NOVICE));
@@ -271,7 +271,7 @@ public final class ProjectYTradeCatalog {
         add(Offer.ammo("ammo_58x42", "tacz:58x42", 60, 6_600, Rank.NOVICE));
         add(Offer.ammo("ammo_357mag", "tacz:357mag", 60, 7_800, Rank.NOVICE));
         add(Offer.ammo("ammo_762x39", "tacz:762x39", 60, 10_800, Rank.NOVICE));
-        add(Offer.ammo("ammo_308", "tacz:308", 60, 16_800, Rank.NOVICE));
+        add(Offer.ammo("ammo_308", "tacz:308", 60, 12_000, Rank.NOVICE));
         add(Offer.ammo("ammo_50ae", "tacz:50ae", 60, 18_000, Rank.NOVICE));
         add(Offer.ammo("ammo_792x57", "tacz:792x57", 60, 19_200, Rank.NOVICE));
         add(Offer.ammo("ammo_3006", "tacz:30_06", 60, 19_800, Rank.NOVICE));
@@ -289,14 +289,16 @@ public final class ProjectYTradeCatalog {
 
         // Basic field devices are available at every character rank.
         add(new Offer("detector_otklik", Category.DEVICES, Sub.DETECTORS,
-                "raidpack:detector_otklik", 1, 15_000, Rank.NOVICE));
+                "raidpack:detector_otklik", 1, 20_000, Rank.NOVICE));
         add(new Offer("detector_radar", Category.DEVICES, Sub.DETECTORS,
-                "raidpack:detector_radar", 1, 45_000, Rank.NOVICE));
+                "raidpack:detector_radar", 1, 60_000, Rank.NOVICE));
+        add(new Offer("headlamp", Category.DEVICES, Sub.NVG,
+                "raidpack:headlamp", 1, 5_000, Rank.NOVICE));
         add(new Offer("nvg_makeshift", Category.DEVICES, Sub.NVG,
-                "raidpack:makeshift_nvg", 1, 18_000, Rank.NOVICE));
+                "raidpack:makeshift_nvg", 1, 30_000, Rank.NOVICE));
         add(artefactContainer(ArtefactContainerContent.MAKESHIFT_ID, 100_000, Rank.NOVICE));
         add(artefactContainer(ArtefactContainerContent.STALKER_ID, 350_000, Rank.EXPERIENCED));
-        add(artefactContainer(ArtefactContainerContent.MASTERWORK_ID, 500_000, Rank.VETERAN));
+        add(artefactContainer(ArtefactContainerContent.MASTERWORK_ID, 500_000, Rank.MASTER));
 
         // Consumables: medicine and basic food, sold one item per purchase.
         add(new Offer("medkit", Category.CONSUMABLES, Sub.MEDICINE, "raidpack:medkit", 1, 3_000, Rank.NOVICE));
@@ -322,15 +324,11 @@ public final class ProjectYTradeCatalog {
                 "raidpack:construction_sledgehammer", 1, 3_500, Rank.NOVICE));
         add(Offer.furniture("sfz_chuandian_1", 1_500, Sub.FURNITURE_REST));
         add(Offer.furniture("sfz_tiejiachuang", 4_000, Sub.FURNITURE_REST));
-        add(Offer.furniture("sfz_mubanchuang", 3_000, Sub.FURNITURE_REST));
         add(Offer.furniture("sfz_zhuozi_3", 2_000, Sub.FURNITURE_REST));
         add(Offer.furniture("sfz_zhuozi", 2_500, Sub.FURNITURE_REST));
         add(Offer.furniture("sfz_hongsedengzi", 1_000, Sub.FURNITURE_REST));
         add(Offer.furniture("sfz_dengzi", 750, Sub.FURNITURE_REST));
-        add(Offer.furniture("sfz_changshafa", 5_000, Sub.FURNITURE_REST));
 
-        add(Offer.furniture("sfz_muyigui", 4_000, Sub.FURNITURE_STORAGE));
-        add(Offer.furniture("sfz_huangsetiepigui", 3_000, Sub.FURNITURE_STORAGE));
         add(Offer.furniture("sfz_huowujia", 3_500, Sub.FURNITURE_STORAGE));
         add(Offer.furniture("sfz_huojia", 2_500, Sub.FURNITURE_STORAGE));
         add(Offer.furniture("sfz_tiejiazi", 5_000, Sub.FURNITURE_STORAGE));
@@ -356,6 +354,7 @@ public final class ProjectYTradeCatalog {
         add(Offer.storage("sfz_duidiewuqimuxiang", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_daxingwuqixiang", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_qiangguizi", Sub.FURNITURE_STORAGE));
+        add(Offer.storage("tie_gui_2", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_wuqibaoxianxiang", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_csdanyaoxiang", Sub.FURNITURE_STORAGE));
 
@@ -379,13 +378,10 @@ public final class ProjectYTradeCatalog {
         // Additional shelter containers. These blocks are registered ZCraft
         // cupboards, food cabinets and the cryo chamber that open the Project Y
         // storage screen (DecorCrateStorage) once the player places them in the base.
-        add(Offer.storage("sfz_shipingui", Sub.FURNITURE_STORAGE));
-        add(Offer.storage("sfz_daxingshipingui", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_kongshipingui", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_lengdongcang", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_ju_zi", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_kong_ju_zi", Sub.FURNITURE_STORAGE));
-        add(Offer.storage("sfz_mu_yi_ju_guan", Sub.FURNITURE_STORAGE));
         add(Offer.storage("sfz_caidanxiang", Sub.FURNITURE_STORAGE));
     }
 

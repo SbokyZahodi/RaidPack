@@ -151,10 +151,16 @@ public final class RatingProgressionTest {
         RatingData.copy(character, respawn);
         require(RatingData.raidStart(respawn) == 980 && RatingData.get(respawn) == 1025,
                 "Death clone preserves earned rating and starting rating without a death penalty");
+        require(RatingData.forfeitRaidGain(respawn) == 980 && RatingData.get(respawn) == 980,
+                "Failed raid wipes all rating gained above the starting baseline");
+        require(RatingData.change(respawn, -15) == 965 && RatingData.forfeitRaidGain(respawn) == 965,
+                "Forfeiting does not restore rating lost below the starting baseline");
         RatingData.endRaid(respawn);
+        require(RatingData.change(respawn, 50) == 1015 && RatingData.forfeitRaidGain(respawn) == 1015,
+                "Forfeiting without an active raid is a no-op");
         require(!RatingData.hasRaid(respawn), "Ended raid cannot grant field rewards");
         RatingData.beginRaid(respawn);
-        require(RatingData.raidStart(respawn) == 1025, "Next raid uses a fresh starting rating");
+        require(RatingData.raidStart(respawn) == 1015, "Next raid uses a fresh starting rating");
         RatingData.change(respawn, 10000);
         RatingData.change(respawn, RaidRatingRewards.AIRDROP);
         require(RatingData.get(respawn) == RatingProgression.MAX_RATING, "Rating changes respect rating cap");

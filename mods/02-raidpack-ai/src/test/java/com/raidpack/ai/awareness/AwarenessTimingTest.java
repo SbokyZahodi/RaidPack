@@ -62,6 +62,24 @@ public final class AwarenessTimingTest {
         check(AwarenessTiming.IMPACT_RADIUS < 96 && AwarenessTiming.IMPACT_RADIUS > 8,
                 "impact radius is local, not a second gunshot");
 
+        double[] personalA = AwarenessTiming.personalTarget(100, 200, 17L, AwarenessTiming.PERSONAL_SPREAD);
+        double[] personalB = AwarenessTiming.personalTarget(100, 200, 197L, AwarenessTiming.PERSONAL_SPREAD);
+        double[] personalARepeat = AwarenessTiming.personalTarget(100, 200, 17L, AwarenessTiming.PERSONAL_SPREAD);
+        check(personalA[0] == personalARepeat[0] && personalA[1] == personalARepeat[1],
+                "personal spread target is deterministic per NPC (no 1-second random ping-pong)");
+        double distA = Math.hypot(personalA[0] - 100, personalA[1] - 200);
+        check(distA > 1.0 && distA <= AwarenessTiming.PERSONAL_SPREAD + 1e-6,
+                "personal spread stays near the noise within arrival radius");
+        check(Math.hypot(personalA[0] - personalB[0], personalA[1] - personalB[1]) > 2.0,
+                "distinct squadmates spread out instead of colliding on one exact coordinate");
+
+        check(!AwarenessTiming.shouldAbandonInvestigation(40, 1),
+                "healthy investigation does not give up early");
+        check(AwarenessTiming.shouldAbandonInvestigation(20, AwarenessTiming.INVESTIGATION_MAX_FAILURES),
+                "repeatedly blocked paths abandon unreachable investigations promptly");
+        check(AwarenessTiming.shouldAbandonInvestigation(AwarenessTiming.INVESTIGATION_STALL_TICKS, 0),
+                "sustained lack of closing progress abandons stuck boundary investigations");
+
         System.out.println("Awareness timing: " + checks + " checks passed (no Minecraft started).");
     }
 }

@@ -5,6 +5,7 @@ import com.raidpack.client.NpcRenderContext;
 import com.raidpack.client.SmoothWorldIcon;
 import com.raidpack.client.RaidHudClient;
 import com.raidpack.client.ProjectYArmorClient;
+import com.raidpack.client.UiAnim;
 import com.raidpack.client.model.LegacyArmorModel;
 import com.raidpack.content.LegacyArmorItem;
 import com.raidpack.content.watch.WatchDisplay;
@@ -57,6 +58,17 @@ public final class WristwatchRenderer {
     private static final ResourceLocation HUNGER_ICON = new ResourceLocation(ExampleMod.MODID, "textures/gui/vitals/hunger.png");
     private static final ResourceLocation TOXICITY_ICON = new ResourceLocation(ExampleMod.MODID, "textures/gui/vitals/toxicity.png");
     private static final int BAR_TRACK = 0x22302E;
+    private static final int FACE_BG = 0x101A19;
+    private static final int DAMAGE_TRAIL_COLOR = 0xD9795E;
+    private static final UiAnim.FrameClock WATCH_CLOCK = new UiAnim.FrameClock();
+    private static net.minecraft.client.multiplayer.ClientLevel lastWatchLevel;
+    private static int lastWatchPlayerId = Integer.MIN_VALUE;
+    private static boolean vitalsInitialized;
+    private static float smoothHealth = 1.0F;
+    private static float trailHealth = 1.0F;
+    private static float damageHoldSec;
+    private static float smoothHunger = 1.0F;
+    private static float watchAnimSec;
 
     private WristwatchRenderer() { }
 
@@ -88,6 +100,17 @@ public final class WristwatchRenderer {
 
     public static void render(PoseStack pose, MultiBufferSource buffers, int light, boolean slim, boolean local) {
         renderSized(pose, buffers, light, local, (slim ? 1.5F : 2F) / 16F + .025F, .153F);
+    }
+
+    /** Renders the physical wristwatch directly in the articulated 22-bone left forearm space. */
+    public static void renderOnArticulatedForearm(PoseStack pose, MultiBufferSource buffers, int light,
+                                                  boolean slim, boolean local,
+                                                  @javax.annotation.Nullable ArmorWristMount mount) {
+        if (mount == null) {
+            render(pose, buffers, light, slim, local);
+        } else {
+            renderSized(pose, buffers, light, local, mount.halfWidth(), mount.halfDepth());
+        }
     }
 
     private static void renderSized(PoseStack pose, MultiBufferSource buffers, int light, boolean local,
@@ -123,8 +146,12 @@ public final class WristwatchRenderer {
             for (int i = 0; i < 4; i++) digit(pose, out, .116F - i * .059F - (i >= 2 ? .014F : 0),
                     -depth - .048F, digits[i], color, displayLight);
             if (local && raid.active()) {
-                face(pose, out, -.003F, -.018F, -depth - .048F, .006F, .006F, color, displayLight);
-                face(pose, out, -.003F, .012F, -depth - .048F, .006F, .006F, color, displayLight);
+                // Calm 1 Hz OLED dimming pulse on the raid clock colon.
+                double phase = (System.currentTimeMillis() % 1000L) / 1000.0D;
+                float colonBrightness = 0.42F + 0.58F * (0.5F + 0.5F * (float) Math.cos(phase * Math.PI * 2.0D));
+                int colonColor = blendRgb(FACE_BG, color, colonBrightness);
+                face(pose, out, -.003F, -.018F, -depth - .048F, .006F, .006F, colonColor, displayLight);
+                face(pose, out, -.003F, .012F, -depth - .048F, .006F, .006F, colonColor, displayLight);
             }
             // Health, hunger and toxicity are part of the watch face now; no HUD bars or toxicity ring.
             if (local) {
@@ -146,37 +173,81 @@ public final class WristwatchRenderer {
         if (minecraft.player == null) return;
         WatchVitals vitals = WatchVitals.of(minecraft.player.getHealth(), minecraft.player.getMaxHealth(),
                 minecraft.player.getAbsorptionAmount(), minecraft.player.getFoodData().getFoodLevel(), toxicity);
+        stepLocalVitals(minecraft, vitals);
         float z = -depth - .048F;
-        strip(pose, out, z, HEALTH_BOTTOM, vitals.health(), vitals.healthColor(), light);
+        float lowHpPulse = vitals.health() <= 0.25F
+                ? (0.74F + 0.26F * (0.5F + 0.5F * (float) Math.sin(watchAnimSec * 10.0F)))
+                : 1.0F;
+        int healthColor = lowHpPulse < 0.999F ? blendRgb(BAR_TRACK, vitals.healthColor(), lowHpPulse) : vitals.healthColor();
+        stripWithTrail(pose, out, z, HEALTH_BOTTOM, smoothHealth, trailHealth, healthColor, light);
         if (vitals.absorption() > 0) {
             face(pose, out, BAR_LEFT, ABSORPTION_BOTTOM, z, BAR_WIDTH * vitals.absorption(),
                     ABSORPTION_HEIGHT, WatchVitals.ABSORPTION_COLOR, light);
         }
-        strip(pose, out, z, HUNGER_BOTTOM, vitals.hunger(), vitals.hungerColor(), light);
+        strip(pose, out, z, HUNGER_BOTTOM, smoothHunger, vitals.hungerColor(), light);
         SmoothWorldIcon.draw(pose, buffers, HEALTH_ICON, ICON_CENTER_X, HEALTH_BOTTOM + BAR_HEIGHT / 2F,
-                z - .002F, ICON_SIZE, ICON_SIZE, vitals.healthColor());
+                z - .002F, ICON_SIZE, ICON_SIZE, healthColor);
         SmoothWorldIcon.draw(pose, buffers, HUNGER_ICON, ICON_CENTER_X, HUNGER_BOTTOM + BAR_HEIGHT / 2F,
                 z - .002F, ICON_SIZE, ICON_SIZE, vitals.hungerColor());
-        drawBloodPh(pose, buffers, minecraft.font, z, vitals);
+        drawBloodPh(pose, buffers, minecraft.font, z, vitals, toxicity);
+    }
+
+    private static void stepLocalVitals(Minecraft mc, WatchVitals vitals) {
+        if (mc.level != lastWatchLevel || mc.player.getId() != lastWatchPlayerId || !vitalsInitialized) {
+            lastWatchLevel = mc.level;
+            lastWatchPlayerId = mc.player.getId();
+            vitalsInitialized = true;
+            WATCH_CLOCK.reset();
+            smoothHealth = vitals.health();
+            trailHealth = vitals.health();
+            damageHoldSec = 0.0F;
+            smoothHunger = vitals.hunger();
+            return;
+        }
+        float rawDt = WATCH_CLOCK.step();
+        if (mc.isPaused() || rawDt <= 0.0F) {
+            return;
+        }
+        watchAnimSec = (watchAnimSec + rawDt) % 600.0F;
+        if (vitals.health() < smoothHealth - 0.005F) {
+            trailHealth = Math.max(trailHealth, smoothHealth);
+            damageHoldSec = 0.35F;
+        }
+        smoothHealth = UiAnim.approach(smoothHealth, vitals.health(), rawDt, 14.0F, 0.001F);
+        if (trailHealth > smoothHealth) {
+            if (damageHoldSec > 0.0F) {
+                damageHoldSec = Math.max(0.0F, damageHoldSec - rawDt);
+            } else {
+                trailHealth = UiAnim.approach(trailHealth, smoothHealth, rawDt, 4.5F, 0.001F);
+            }
+        } else {
+            trailHealth = smoothHealth;
+        }
+        smoothHunger = UiAnim.approach(smoothHunger, vitals.hunger(), rawDt, 10.0F, 0.001F);
     }
 
     /** Left-aligned flask glyph + "pH 7.40" readout in the first lower cell below the hunger strip. */
     private static void drawBloodPh(PoseStack pose, MultiBufferSource buffers, Font font,
-                                    float z, WatchVitals vitals) {
+                                    float z, WatchVitals vitals, int toxicity) {
         String label = "pH ";
         String value = vitals.bloodPhText();
         int labelPx = font.width(label);
         int valuePx = font.width(value);
         float scale = Math.min(PH_TEXT_SCALE, PH_MAX_TEXT_WIDTH / Math.max(1, labelPx + valuePx));
         float textTop = PH_ROW_CENTER_Y + 3.5F * scale;
+        float toxPulse = toxicity >= 650
+                ? (0.74F + 0.26F * (0.5F + 0.5F * (float) Math.sin(watchAnimSec * 8.5F)))
+                : 1.0F;
+        int toxIconColor = toxPulse < 0.999F ? blendRgb(FACE_BG, vitals.toxicityColor(), toxPulse) : vitals.toxicityColor();
+        int phValueRgb = toxPulse < 0.999F ? blendRgb(FACE_BG, vitals.phValueColor(), toxPulse) : vitals.phValueColor();
         SmoothWorldIcon.draw(pose, buffers, TOXICITY_ICON,
                 PH_LEFT - PH_ICON_SIZE * 0.5F, PH_ROW_CENTER_Y, z - .002F,
-                PH_ICON_SIZE, PH_ICON_SIZE, vitals.toxicityColor());
+                PH_ICON_SIZE, PH_ICON_SIZE, toxIconColor);
         float labelX = PH_LEFT - PH_ICON_SIZE - PH_ICON_GAP;
         drawWatchText(pose, buffers, font, label, labelX, textTop, z - .0022F,
                 scale, 0xFF000000 | vitals.phLabelColor());
         drawWatchText(pose, buffers, font, value, labelX - labelPx * scale, textTop,
-                z - .0022F, scale, 0xFF000000 | vitals.phValueColor());
+                z - .0022F, scale, 0xFF000000 | phValueRgb);
     }
 
     private static void drawWatchText(PoseStack pose, MultiBufferSource buffers, Font font, String text,
@@ -194,10 +265,19 @@ public final class WristwatchRenderer {
     /** Dark calibrated track with an emissive fill, the same language as the seven-segment digits. */
     private static void strip(PoseStack pose, VertexConsumer out, float z, float bottomY, float fill,
                               int color, int light) {
+        stripWithTrail(pose, out, z, bottomY, fill, fill, color, light);
+    }
+
+    /** Same single-plane strip with an optional delayed damage ghost segment between {@code fill} and {@code trail}. */
+    private static void stripWithTrail(PoseStack pose, VertexConsumer out, float z, float bottomY,
+                                       float fill, float trail, int color, int light) {
         // Tile the track around the fill on one plane. No stacked surfaces can compete in depth.
         float innerWidth = BAR_WIDTH - BAR_INSET * 2;
         float innerHeight = BAR_HEIGHT - BAR_INSET * 2;
-        float filledWidth = innerWidth * fill;
+        float f = UiAnim.clamp01(fill);
+        float tr = Math.max(f, UiAnim.clamp01(trail));
+        float filledWidth = innerWidth * f;
+        float trailWidth = innerWidth * (tr - f);
         face(pose, out, BAR_LEFT, bottomY, z, BAR_WIDTH, BAR_INSET, BAR_TRACK, light);
         face(pose, out, BAR_LEFT, bottomY + BAR_HEIGHT - BAR_INSET, z,
                 BAR_WIDTH, BAR_INSET, BAR_TRACK, light);
@@ -206,8 +286,22 @@ public final class WristwatchRenderer {
                 BAR_INSET, innerHeight, BAR_TRACK, light);
         face(pose, out, BAR_LEFT + BAR_INSET, bottomY + BAR_INSET, z,
                 filledWidth, innerHeight, color, light);
-        face(pose, out, BAR_LEFT + BAR_INSET + filledWidth, bottomY + BAR_INSET, z,
-                innerWidth - filledWidth, innerHeight, BAR_TRACK, light);
+        if (trailWidth > 0.0005F) {
+            face(pose, out, BAR_LEFT + BAR_INSET + filledWidth, bottomY + BAR_INSET, z,
+                    trailWidth, innerHeight, blendRgb(BAR_TRACK, DAMAGE_TRAIL_COLOR, 0.72F), light);
+        }
+        face(pose, out, BAR_LEFT + BAR_INSET + filledWidth + trailWidth, bottomY + BAR_INSET, z,
+                innerWidth - filledWidth - trailWidth, innerHeight, BAR_TRACK, light);
+    }
+
+    private static int blendRgb(int from, int to, float t) {
+        float k = UiAnim.clamp01(t);
+        int r0 = (from >> 16) & 0xFF, g0 = (from >> 8) & 0xFF, b0 = from & 0xFF;
+        int r1 = (to >> 16) & 0xFF, g1 = (to >> 8) & 0xFF, b1 = to & 0xFF;
+        int r = Math.round(r0 + (r1 - r0) * k);
+        int g = Math.round(g0 + (g1 - g0) * k);
+        int b = Math.round(b0 + (b1 - b0) * k);
+        return (r << 16) | (g << 8) | b;
     }
 
     private static void digit(PoseStack pose, VertexConsumer out, float x, float z, int mask, int color, int light) {

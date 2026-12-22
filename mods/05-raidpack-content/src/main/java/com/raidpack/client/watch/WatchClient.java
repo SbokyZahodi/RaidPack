@@ -97,6 +97,8 @@ public final class WatchClient {
         if (changed || mc.screen != null || player.isUsingItem() || player.isSleeping()
                 || player.isSwimming() || player.isFallFlying() || mc.options.keyAttack.isDown()
                 || mc.options.keyUse.isDown() || WatchGunCompat.busy(player)
+                || com.raidpack.movement.ladder.LadderClimbClient.isLocalClimbing()
+                || (player.onClimbable() && !player.onGround())
                 || com.raidpack.client.AnomalyReactionClient.isActive(player)
                 || RaidTransitionClient.blackAlpha() > 0)
             blockedUntilRelease = down;

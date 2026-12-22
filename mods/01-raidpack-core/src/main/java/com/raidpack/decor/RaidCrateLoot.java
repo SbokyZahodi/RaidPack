@@ -125,9 +125,21 @@ public final class RaidCrateLoot {
      * fifteen matching crates spawn per raid, so one flat percent each yields
      * about one key card every six to eight raids.
      */
-    private static final double VAULT_KEY_SAFE_CHANCE = 0.01D;
-    private static final double VAULT_KEY_ARCHIVE_CHANCE = 0.01D;
-    private static final double VAULT_KEY_WEAPON_CHANCE = 0.01D;
+    private static final double VAULT_KEY_SAFE_CHANCE = 0.025D;
+    private static final double VAULT_KEY_ARCHIVE_CHANCE = 0.025D;
+    private static final double VAULT_KEY_WEAPON_CHANCE = 0.018D;
+    private static final double VAULT_KEY_TOOL_CHANCE = 0.014D;
+    private static final double VAULT_KEY_PERSONAL_CHANCE = 0.010D;
+    private static final double SVALKA_KEY_SAFE_CHANCE = 0.032D;
+    private static final double SVALKA_KEY_ARCHIVE_CHANCE = 0.032D;
+    private static final double SVALKA_KEY_WEAPON_CHANCE = 0.022D;
+    private static final double SVALKA_KEY_TOOL_CHANCE = 0.020D;
+    private static final double SVALKA_KEY_PERSONAL_CHANCE = 0.012D;
+    private static final double SVALKA_TROPHY_SAFE_CHANCE = 0.055D;
+    private static final double SVALKA_TROPHY_ARCHIVE_CHANCE = 0.050D;
+    private static final double SVALKA_TROPHY_TOOL_CHANCE = 0.035D;
+    private static final double TIER2_PASS_SAFE_CHANCE = 0.035D;
+    private static final double TIER2_PASS_ARCHIVE_CHANCE = 0.030D;
 
     /** Supply crates: one food guaranteed, the second stack is much less common. */
     private static final double SUPPLY_SECOND_FOOD_CHANCE = 0.25D;
@@ -270,7 +282,7 @@ public final class RaidCrateLoot {
                             ItemStackHandler handler = storage.getOrCreate(pos, CrateCapacity.forBlock(state.getBlock()));
                             clearHandler(handler);
                             storage.clearSearchHistory(pos);
-                            fill(handler, level.random, state.getBlock(), location);
+                            fill(handler, level.random, state.getBlock(), location, pos);
                             if (boundaryId.equals(com.raidpack.world.RaidLocations.SVALKA.boundaryId())) {
                                 markContractLoot(handler);
                             }
@@ -308,7 +320,7 @@ public final class RaidCrateLoot {
             return false;
         }
         ItemStackHandler handler = storage.getOrCreate(pos, CrateCapacity.forBlock(block));
-        fill(handler, level.random, block, questLocationForBoundary(activeBoundaryId(level)));
+        fill(handler, level.random, block, questLocationForBoundary(activeBoundaryId(level)), pos);
         if (com.raidpack.pda.ContractLoot.insideSvalka(level, pos)) markContractLoot(handler);
         RaidIntelEvent.annotateContents(level, handler);
         return true;
@@ -385,11 +397,31 @@ public final class RaidCrateLoot {
      */
     public static void fill(ItemStackHandler handler, RandomSource random, Block block,
                             QuestLocation location) {
+        fill(handler, random, block, location, null);
+    }
+
+    /** Location- and position-aware roll: resolves distinct locked-room vault safe profiles and Svalka T2 bonuses. */
+    public static void fill(ItemStackHandler handler, RandomSource random, Block block,
+                            QuestLocation location, BlockPos pos) {
         if (isVaultSafe(block)) {
-            DiscoveryStashLoot.addVaultSafeLoot(handler, random, location);
+            DiscoveryStashLoot.VaultProfile profile = profileForVaultSafe(pos);
+            DiscoveryStashLoot.addVaultSafeLoot(handler, random, location, profile);
             return;
         }
-        fill(handler, random, categoryFor(block));
+        fill(handler, random, categoryFor(block), location);
+    }
+
+    private static DiscoveryStashLoot.VaultProfile profileForVaultSafe(BlockPos pos) {
+        var lock = com.raidpack.content.structures.SecurityVaultDoorBlock.lockForSafe(pos);
+        if (lock == null) return DiscoveryStashLoot.VaultProfile.GRANIT;
+        return switch (lock) {
+            case B12_STORAGE -> DiscoveryStashLoot.VaultProfile.B12_STORAGE;
+            case NII_ARCHIVE -> DiscoveryStashLoot.VaultProfile.NII_ARCHIVE;
+            case NII_LAB -> DiscoveryStashLoot.VaultProfile.NII_LAB;
+            case SVALKA_DEPOT -> DiscoveryStashLoot.VaultProfile.SVALKA_DEPOT;
+            case SVALKA_ATP -> DiscoveryStashLoot.VaultProfile.SVALKA_ATP;
+            case SVALKA_SUBSTATION -> DiscoveryStashLoot.VaultProfile.SVALKA_SUBSTATION;
+        };
     }
 
     /** The brass safe of the Granit vault: a rich location-scaled haul. */
@@ -400,26 +432,58 @@ public final class RaidCrateLoot {
 
     /** Category-aware roll, directly by category (tests and bulk fill). */
     public static void fill(ItemStackHandler handler, RandomSource random, CrateCategory category) {
+        fill(handler, random, category, QuestLocation.AGROPROM);
+    }
+
+    /** Category- and location-aware roll: keeps all Agroprom drops on Svalka and adds Tier-2 Svalka extras. */
+    public static void fill(ItemStackHandler handler, RandomSource random, CrateCategory category,
+                            QuestLocation location) {
         if (category == null) {
             category = CrateCategory.GENERIC;
         }
+        boolean svalka = location == QuestLocation.SVALKA;
         // One roll per filled crate of any category; goes before ordinary loot so
         // the stash-grade rewards are never crowded out (see DiscoveryStashLoot.addJackpot).
         if (CrateJackpotRules.hits(random.nextDouble())) {
             DiscoveryStashLoot.addJackpot(handler, random);
         }
+        double kitChance = MODIFICATION_KIT_CHANCE;
+        double smallKitChance = svalka ? SMALL_MODIFICATION_KIT_CHANCE * 1.75D : SMALL_MODIFICATION_KIT_CHANCE;
         // Reserve a slot before ordinary loot so a successful rare roll is never lost.
         if ((category == CrateCategory.TOOL || category == CrateCategory.WEAPON
                 || category == CrateCategory.SAFE || category == CrateCategory.ARCHIVE)
-                && random.nextDouble() < MODIFICATION_KIT_CHANCE) {
+                && random.nextDouble() < kitChance) {
             placeScatter(handler, new ItemStack(
                     com.raidpack.content.ModificationKitContent.KIT.get()), random);
         }
         if ((category == CrateCategory.TOOL || category == CrateCategory.WEAPON
                 || category == CrateCategory.SAFE || category == CrateCategory.ARCHIVE)
-                && random.nextDouble() < SMALL_MODIFICATION_KIT_CHANCE) {
+                && random.nextDouble() < smallKitChance) {
             placeScatter(handler, new ItemStack(
                     com.raidpack.content.ModificationKitContent.SMALL_KIT.get()), random);
+        }
+        // Svalka Tier-2 extras layered on top of Agroprom drops (Agroprom keys & rares remain intact).
+        if (svalka) {
+            double svalkaKeyChance = switch (category) {
+                case SAFE -> SVALKA_KEY_SAFE_CHANCE;
+                case ARCHIVE -> SVALKA_KEY_ARCHIVE_CHANCE;
+                case WEAPON -> SVALKA_KEY_WEAPON_CHANCE;
+                case TOOL -> SVALKA_KEY_TOOL_CHANCE;
+                case PERSONAL -> SVALKA_KEY_PERSONAL_CHANCE;
+                default -> 0.0D;
+            };
+            if (svalkaKeyChance > 0.0D && random.nextDouble() < svalkaKeyChance) {
+                placeScatter(handler, rollSvalkaRoomKey(random, category), random);
+            }
+            double trophyChance = switch (category) {
+                case SAFE -> SVALKA_TROPHY_SAFE_CHANCE;
+                case ARCHIVE -> SVALKA_TROPHY_ARCHIVE_CHANCE;
+                case TOOL -> SVALKA_TROPHY_TOOL_CHANCE;
+                default -> 0.0D;
+            };
+            if (trophyChance > 0.0D && random.nextDouble() < trophyChance) {
+                placeScatter(handler, TradeLootContent.randomSvalkaRareLoot(random), random);
+            }
         }
         switch (category) {
             case MEDICAL -> fillMedical(handler, random);
@@ -480,7 +544,7 @@ public final class RaidCrateLoot {
             placeScatter(handler, TradeLootContent.randomWeaponJunkLoot(random), random);
         }
         if (random.nextDouble() < VAULT_KEY_WEAPON_CHANCE) {
-            placeScatter(handler, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()), random);
+            placeScatter(handler, rollRoomKey(random, CrateCategory.WEAPON), random);
         }
         if (isEmpty(handler)) {
             placeScatter(handler, rollAmmo(random, AMMO_MIN, AMMO_MAX), random);
@@ -509,6 +573,9 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < TOOL_THIRD_CHANCE) {
             placeScatter(handler, TradeLootContent.randomTechLoot(random), random);
         }
+        if (random.nextDouble() < VAULT_KEY_TOOL_CHANCE) {
+            placeScatter(handler, rollRoomKey(random, CrateCategory.TOOL), random);
+        }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomTechLoot(random), random);
         }
@@ -525,7 +592,10 @@ public final class RaidCrateLoot {
             placeScatter(handler, ArtefactContent.randomRareLoot(random), random);
         }
         if (random.nextDouble() < VAULT_KEY_SAFE_CHANCE) {
-            placeScatter(handler, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()), random);
+            placeScatter(handler, rollRoomKey(random, CrateCategory.SAFE), random);
+        }
+        if (random.nextDouble() < TIER2_PASS_SAFE_CHANCE) {
+            placeScatter(handler, new ItemStack(ExampleMod.TIER2_PASS.get()), random);
         }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomValuableLoot(random), random);
@@ -543,7 +613,13 @@ public final class RaidCrateLoot {
             placeScatter(handler, ArtefactContent.randomRareLoot(random), random);
         }
         if (random.nextDouble() < VAULT_KEY_ARCHIVE_CHANCE) {
-            placeScatter(handler, new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get()), random);
+            placeScatter(handler, rollRoomKey(random, CrateCategory.ARCHIVE), random);
+        }
+        if (random.nextDouble() < TIER2_PASS_ARCHIVE_CHANCE) {
+            placeScatter(handler, new ItemStack(ExampleMod.TIER2_PASS.get()), random);
+        }
+        if (random.nextDouble() < 0.06D) {
+            placeScatter(handler, com.raidpack.content.RadioCassetteContent.randomCassette(random), random);
         }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomArchiveLoot(random), random);
@@ -579,9 +655,55 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < PERSONAL_PDA_CHANCE) {
             placeScatter(handler, new ItemStack(ExampleMod.LOOT_PDA.get()), random);
         }
+        if (random.nextDouble() < 0.03D) {
+            placeScatter(handler, com.raidpack.content.RadioCassetteContent.randomCassette(random), random);
+        }
+        if (random.nextDouble() < VAULT_KEY_PERSONAL_CHANCE) {
+            placeScatter(handler, rollRoomKey(random, CrateCategory.PERSONAL), random);
+        }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomCommonLoot(random), random);
         }
+    }
+
+    /** Weighted one-shot room key drop matching the container's thematic flavor. */
+    private static ItemStack rollRoomKey(RandomSource random, CrateCategory category) {
+        int roll = random.nextInt(100);
+        return switch (category) {
+            case ARCHIVE -> roll < 35 ? new ItemStack(ExampleMod.NII_ARCHIVE_KEY.get())
+                    : roll < 60 ? new ItemStack(ExampleMod.NII_LAB_KEY.get())
+                    : roll < 80 ? new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get())
+                    : new ItemStack(ExampleMod.BUNKER_B12_KEY.get());
+            case WEAPON -> roll < 40 ? new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get())
+                    : roll < 80 ? new ItemStack(ExampleMod.BUNKER_B12_KEY.get())
+                    : new ItemStack(ExampleMod.NII_LAB_KEY.get());
+            case TOOL -> roll < 45 ? new ItemStack(ExampleMod.BUNKER_B12_KEY.get())
+                    : roll < 80 ? new ItemStack(ExampleMod.NII_LAB_KEY.get())
+                    : new ItemStack(ExampleMod.NII_ARCHIVE_KEY.get());
+            default -> roll < 30 ? new ItemStack(ExampleMod.BUNKER_B12_KEY.get())
+                    : roll < 60 ? new ItemStack(ExampleMod.NII_ARCHIVE_KEY.get())
+                    : roll < 80 ? new ItemStack(ExampleMod.NII_LAB_KEY.get())
+                    : new ItemStack(ExampleMod.GRANIT_VAULT_KEY.get());
+        };
+    }
+
+    /** Weighted Tier-2 Svalka room key drop matching the container's thematic flavor. */
+    private static ItemStack rollSvalkaRoomKey(RandomSource random, CrateCategory category) {
+        int roll = random.nextInt(100);
+        return switch (category) {
+            case ARCHIVE -> roll < 50 ? new ItemStack(ExampleMod.SVALKA_ATP_KEY.get())
+                    : roll < 80 ? new ItemStack(ExampleMod.SVALKA_DEPOT_KEY.get())
+                    : new ItemStack(ExampleMod.SVALKA_SUBSTATION_KEY.get());
+            case TOOL -> roll < 50 ? new ItemStack(ExampleMod.SVALKA_SUBSTATION_KEY.get())
+                    : roll < 85 ? new ItemStack(ExampleMod.SVALKA_DEPOT_KEY.get())
+                    : new ItemStack(ExampleMod.SVALKA_ATP_KEY.get());
+            case WEAPON -> roll < 45 ? new ItemStack(ExampleMod.SVALKA_DEPOT_KEY.get())
+                    : roll < 80 ? new ItemStack(ExampleMod.SVALKA_ATP_KEY.get())
+                    : new ItemStack(ExampleMod.SVALKA_SUBSTATION_KEY.get());
+            default -> roll < 35 ? new ItemStack(ExampleMod.SVALKA_DEPOT_KEY.get())
+                    : roll < 70 ? new ItemStack(ExampleMod.SVALKA_ATP_KEY.get())
+                    : new ItemStack(ExampleMod.SVALKA_SUBSTATION_KEY.get());
+        };
     }
 
     private static void fillGeneric(ItemStackHandler handler, RandomSource random) {
@@ -597,6 +719,9 @@ public final class RaidCrateLoot {
         }
         if (random.nextDouble() < PDA_CHANCE) {
             placeScatter(handler, new ItemStack(ExampleMod.LOOT_PDA.get()), random);
+        }
+        if (random.nextDouble() < 0.015D) {
+            placeScatter(handler, com.raidpack.content.RadioCassetteContent.randomCassette(random), random);
         }
         if (isEmpty(handler)) {
             placeScatter(handler, rollMeds(random), random);
@@ -757,7 +882,12 @@ public final class RaidCrateLoot {
             "zcraft_decorations:sfz_mu_yi_ju_guan",
             "zcraft_decorations:sfz_wenjiangui",
             "zcraft_decorations:sfz_caidanxiang",
-            "raidpack:granit_gold_safe");
+            "zcraft_decorations:tie_gui_2",
+            "raidpack:granit_gold_safe",
+            "raidpack:hideout_junk_box",
+            "raidpack:hideout_ammo_box",
+            "raidpack:hideout_med_cabinet",
+            "raidpack:hideout_vault_safe");
 
     public static boolean isLootCrate(Block block) {
         ResourceLocation name = ForgeRegistries.BLOCKS.getKey(block);

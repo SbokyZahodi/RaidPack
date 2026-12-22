@@ -6,14 +6,20 @@
   "releaseRadius": 288,
   "spawnMinDistance": 128,
   "poiHoldSeconds": 120,
-  "maxActive": 96,
+  "maxActive": 128,
   "pois": [
     "svalka_poi_hangar",
     "svalka_poi_camp",
     "svalka_poi_scrap",
     "svalka_poi_tanks",
     "svalka_poi_vehicles",
-    "svalka_poi_junction"
+    "svalka_poi_junction",
+    "svalka_poi_north_station",
+    "svalka_poi_village",
+    "svalka_poi_motor_yard",
+    "svalka_poi_electrical",
+    "svalka_poi_west_post",
+    "svalka_poi_east_road"
   ],
   "loadoutPools": {
     "svalka_field": [
@@ -47,8 +53,8 @@
   },
   "reinforcements": {
     "maxPerRaid": 4,
-    "maxBodies": 22,
-    "cooldownSeconds": 180,
+    "maxBodies": 32,
+    "cooldownSeconds": 150,
     "retrySeconds": 30,
     "minSeconds": 180,
     "triggerLivingShare": 0.4,
@@ -64,27 +70,30 @@
         "template": "mutant_snork",
         "behavior": "project_y:roam",
         "blocksPerTick": 0.14,
-        "sizeMin": 4,
-        "sizeMax": 5,
+        "sizeMin": 5,
+        "sizeMax": 7,
         "pois": [
-          "svalka_poi_hangar"
+          "svalka_poi_hangar",
+          "svalka_poi_electrical"
         ],
         "spawnRadius": 64,
         "holdSeconds": 90,
-        "weight": 2
+        "weight": 3
       },
       {
         "id": "reserve_krovosos",
         "template": "mutant_krovosos",
         "behavior": "project_y:roam",
         "blocksPerTick": 0.13,
-        "size": 2,
         "pois": [
-          "svalka_poi_scrap"
+          "svalka_poi_scrap",
+          "svalka_poi_west_post"
         ],
         "spawnRadius": 56,
         "holdSeconds": 120,
-        "weight": 2
+        "weight": 3,
+        "sizeMin": 2,
+        "sizeMax": 3
       },
       {
         "id": "reserve_mercs",
@@ -95,7 +104,8 @@
         "sizeMin": 2,
         "sizeMax": 3,
         "pois": [
-          "svalka_poi_tanks"
+          "svalka_poi_tanks",
+          "svalka_poi_north_station"
         ],
         "spawnRadius": 48,
         "holdSeconds": 90,
@@ -111,7 +121,8 @@
         "sizeMin": 7,
         "sizeMax": 8,
         "pois": [
-          "svalka_poi_vehicles"
+          "svalka_poi_vehicles",
+          "svalka_poi_village"
         ],
         "spawnRadius": 56,
         "holdSeconds": 150,
@@ -130,7 +141,12 @@
       "sizeMin": 2,
       "sizeMax": 3,
       "holdSeconds": 90,
-      "loadoutPool": "svalka_mercs"
+      "loadoutPool": "svalka_mercs",
+      "pois": [
+        "svalka_poi_camp",
+        "svalka_poi_west_post"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_mercs_east",
@@ -142,7 +158,12 @@
       "sizeMin": 2,
       "sizeMax": 3,
       "holdSeconds": 90,
-      "loadoutPool": "svalka_mercs"
+      "loadoutPool": "svalka_mercs",
+      "pois": [
+        "svalka_poi_vehicles",
+        "svalka_poi_motor_yard"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_scrappers",
@@ -156,7 +177,12 @@
       "loadoutPool": "svalka_field",
       "excludeModifiers": [
         "territory_clash"
-      ]
+      ],
+      "pois": [
+        "svalka_poi_hangar",
+        "svalka_poi_tanks"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_hangar",
@@ -170,7 +196,12 @@
       "loadoutPool": "svalka_field",
       "excludeModifiers": [
         "territory_clash"
-      ]
+      ],
+      "pois": [
+        "svalka_poi_hangar",
+        "svalka_poi_village"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_road",
@@ -184,7 +215,13 @@
       "loadoutPool": "svalka_field",
       "excludeModifiers": [
         "territory_clash"
-      ]
+      ],
+      "pois": [
+        "svalka_poi_junction",
+        "svalka_poi_electrical",
+        "svalka_poi_motor_yard"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_scouts",
@@ -198,7 +235,13 @@
       "loadoutPool": "svalka_field",
       "excludeModifiers": [
         "territory_clash"
-      ]
+      ],
+      "pois": [
+        "svalka_poi_north_station",
+        "svalka_poi_east_road",
+        "svalka_poi_village"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_zombies_scrap",
@@ -209,7 +252,12 @@
       "sizeMin": 7,
       "sizeMax": 10,
       "holdSeconds": 150,
-      "loadoutPool": "svalka_field"
+      "loadoutPool": "svalka_field",
+      "pois": [
+        "svalka_poi_scrap",
+        "svalka_poi_west_post"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_zombies_vehicles",
@@ -220,7 +268,12 @@
       "sizeMin": 7,
       "sizeMax": 10,
       "holdSeconds": 150,
-      "loadoutPool": "svalka_field"
+      "loadoutPool": "svalka_field",
+      "pois": [
+        "svalka_poi_vehicles",
+        "svalka_poi_east_road"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_zombies_junction",
@@ -232,53 +285,82 @@
       "sizeMin": 7,
       "sizeMax": 10,
       "holdSeconds": 150,
-      "loadoutPool": "svalka_field"
+      "loadoutPool": "svalka_field",
+      "pois": [
+        "svalka_poi_electrical",
+        "svalka_poi_junction"
+      ],
+      "spawnRadius": 56
     },
     {
       "id": "svalka_dogs_west",
       "template": "mutant_dog",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.14,
-      "sizeMin": 4,
-      "sizeMax": 6,
-      "holdSeconds": 90
+      "sizeMin": 6,
+      "sizeMax": 8,
+      "holdSeconds": 90,
+      "pois": [
+        "svalka_poi_west_post",
+        "svalka_poi_camp"
+      ],
+      "spawnRadius": 64
     },
     {
       "id": "svalka_dogs_east",
       "template": "mutant_dog",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.14,
-      "sizeMin": 4,
-      "sizeMax": 6,
-      "holdSeconds": 90
+      "sizeMin": 6,
+      "sizeMax": 8,
+      "holdSeconds": 90,
+      "pois": [
+        "svalka_poi_east_road",
+        "svalka_poi_north_station"
+      ],
+      "spawnRadius": 64
     },
     {
       "id": "svalka_pseudodogs",
       "template": "mutant_pseudodog",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.14,
-      "sizeMin": 4,
-      "sizeMax": 6,
-      "holdSeconds": 90
+      "sizeMin": 6,
+      "sizeMax": 8,
+      "holdSeconds": 90,
+      "pois": [
+        "svalka_poi_tanks",
+        "svalka_poi_village"
+      ],
+      "spawnRadius": 64
     },
     {
       "id": "svalka_snorks",
       "template": "mutant_snork",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.14,
-      "sizeMin": 4,
-      "sizeMax": 6,
-      "holdSeconds": 90
+      "sizeMin": 5,
+      "sizeMax": 7,
+      "holdSeconds": 90,
+      "pois": [
+        "svalka_poi_hangar",
+        "svalka_poi_scrap"
+      ],
+      "spawnRadius": 64
     },
     {
       "id": "svalka_boars",
       "template": "mutant_boar",
-      "spawnChance": 75,
       "behavior": "project_y:roam",
       "blocksPerTick": 0.12,
-      "sizeMin": 4,
-      "sizeMax": 6,
-      "holdSeconds": 90
+      "sizeMin": 6,
+      "sizeMax": 8,
+      "holdSeconds": 90,
+      "pois": [
+        "svalka_poi_junction",
+        "svalka_poi_motor_yard"
+      ],
+      "spawnRadius": 64
     },
     {
       "id": "svalka_krovosos_west",
@@ -287,35 +369,87 @@
       "blocksPerTick": 0.13,
       "sizeMin": 2,
       "sizeMax": 3,
-      "holdSeconds": 120
+      "holdSeconds": 120,
+      "pois": [
+        "svalka_poi_camp",
+        "svalka_poi_hangar"
+      ],
+      "spawnRadius": 60
     },
     {
       "id": "svalka_krovosos_east",
       "template": "mutant_krovosos",
-      "spawnChance": 60,
+      "spawnChance": 90,
       "behavior": "project_y:roam",
       "blocksPerTick": 0.13,
       "sizeMin": 2,
       "sizeMax": 3,
-      "holdSeconds": 120
+      "holdSeconds": 120,
+      "pois": [
+        "svalka_poi_vehicles",
+        "svalka_poi_electrical"
+      ],
+      "spawnRadius": 60
     },
     {
       "id": "svalka_chimera",
       "template": "mutant_chimera",
-      "spawnChance": 60,
+      "spawnChance": 90,
       "behavior": "project_y:roam",
       "blocksPerTick": 0.12,
       "size": 1,
-      "holdSeconds": 150
+      "holdSeconds": 150,
+      "pois": [
+        "svalka_poi_east_road",
+        "svalka_poi_motor_yard",
+        "svalka_poi_north_station"
+      ],
+      "spawnRadius": 64
     },
     {
       "id": "svalka_pseudogigant",
       "template": "mutant_pseudogigant",
-      "spawnChance": 55,
+      "spawnChance": 85,
       "behavior": "project_y:roam",
       "blocksPerTick": 0.1,
       "size": 1,
-      "holdSeconds": 180
+      "holdSeconds": 180,
+      "pois": [
+        "svalka_poi_scrap",
+        "svalka_poi_west_post",
+        "svalka_poi_tanks"
+      ],
+      "spawnRadius": 64
+    },
+    {
+      "id": "svalka_snorks_north",
+      "template": "mutant_snork",
+      "spawnChance": 85,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.14,
+      "sizeMin": 5,
+      "sizeMax": 7,
+      "holdSeconds": 90,
+      "pois": [
+        "svalka_poi_north_station",
+        "svalka_poi_tanks"
+      ],
+      "spawnRadius": 64
+    },
+    {
+      "id": "svalka_boars_east",
+      "template": "mutant_boar",
+      "spawnChance": 85,
+      "behavior": "project_y:roam",
+      "blocksPerTick": 0.12,
+      "sizeMin": 5,
+      "sizeMax": 7,
+      "holdSeconds": 90,
+      "pois": [
+        "svalka_poi_vehicles",
+        "svalka_poi_east_road"
+      ],
+      "spawnRadius": 64
     },
     {
       "id": "svalka_snorks_roar",
@@ -323,9 +457,14 @@
       "template": "mutant_snork",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.14,
-      "sizeMin": 4,
-      "sizeMax": 5,
-      "holdSeconds": 90
+      "sizeMin": 5,
+      "sizeMax": 7,
+      "holdSeconds": 90,
+      "pois": [
+        "svalka_poi_hangar",
+        "svalka_poi_village"
+      ],
+      "spawnRadius": 64
     },
     {
       "id": "svalka_krovosos_roar",
@@ -333,8 +472,14 @@
       "template": "mutant_krovosos",
       "behavior": "project_y:roam",
       "blocksPerTick": 0.13,
-      "size": 2,
-      "holdSeconds": 120
+      "holdSeconds": 120,
+      "pois": [
+        "svalka_poi_vehicles",
+        "svalka_poi_scrap"
+      ],
+      "spawnRadius": 60,
+      "sizeMin": 2,
+      "sizeMax": 3
     },
     {
       "id": "svalka_military_south",
@@ -345,7 +490,13 @@
       "behavior": "project_y:roam",
       "blocksPerTick": 0.08,
       "loadoutPool": "svalka_field",
-      "holdSeconds": 120
+      "holdSeconds": 120,
+      "pois": [
+        "svalka_poi_junction",
+        "svalka_poi_motor_yard",
+        "svalka_poi_north_station"
+      ],
+      "spawnRadius": 56
     }
   ]
 }

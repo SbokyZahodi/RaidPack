@@ -12,15 +12,15 @@ import java.util.List;
  * and discharges. Runs client-side on top of scene color/depth so each anomaly
  * casts true colored, flickering, normal-shaded light regardless of shaderpack.
  */
-final class AnomalyLightEmitter {
+public final class AnomalyLightEmitter {
     static final int MAX_LIGHTS = 16;
     static final int PACK_COUNT = MAX_LIGHTS / 2;
 
-    record Light(float viewX, float viewY, float viewZ, float radius,
+    public record Light(float viewX, float viewY, float viewZ, float radius,
                  float r, float g, float b, float scatter,
                  double sortScore) { }
 
-    record Spec(double heightOffset, float radius, float r, float g, float b,
+    public record Spec(double heightOffset, float radius, float r, float g, float b,
                 float intensity, float scatter) { }
 
     private AnomalyLightEmitter() { }
@@ -102,7 +102,7 @@ final class AnomalyLightEmitter {
     }
 
     /** Transforms a camera-relative world point into view space and builds a Light entry. */
-    static Light build(Matrix4f worldView, double relX, double relY, double relZ,
+    public static Light build(Matrix4f worldView, double relX, double relY, double relZ,
                        Spec spec, boolean priority) {
         Vector3f viewPos = worldView.transformPosition((float) relX, (float) relY, (float) relZ, new Vector3f());
         double distSqr = relX * relX + relY * relY + relZ * relZ;

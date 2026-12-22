@@ -61,6 +61,11 @@ public final class AmbientMusicClient {
         tension = Mth.clamp(tension + amount, 0.0F, 1.0F);
     }
 
+    /** Current combat-tension level (0..1) so subterranean layers can duck cleanly in gunfights. */
+    public static float currentTension() {
+        return tension;
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -86,6 +91,16 @@ public final class AmbientMusicClient {
             }
             // Give the aftermath rain a quiet breather before resuming background music.
             nextTrackMillis = System.currentTimeMillis() + 35_000L;
+            return;
+        }
+        // Underground laboratories and bunkers own their own X-18 dark-ambient soundscape;
+        // surface Zone music yields cleanly while down below.
+        if (UndergroundAmbienceClient.isSuppressingSurfaceAmbience()) {
+            if (currentInstance != null) {
+                minecraft.getSoundManager().stop(currentInstance);
+                currentInstance = null;
+            }
+            nextTrackMillis = Math.max(nextTrackMillis, System.currentTimeMillis() + 30_000L);
             return;
         }
         if (currentInstance != null) {

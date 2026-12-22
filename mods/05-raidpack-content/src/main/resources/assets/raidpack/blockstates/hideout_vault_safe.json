@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "raidpack:block/hideout_vault_safe"
+    },
+    "facing=east": {
+      "model": "raidpack:block/hideout_vault_safe",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "raidpack:block/hideout_vault_safe",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "raidpack:block/hideout_vault_safe",
+      "y": 270
+    }
+  }
+}

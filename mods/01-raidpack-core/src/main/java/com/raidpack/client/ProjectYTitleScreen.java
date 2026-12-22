@@ -43,6 +43,9 @@ public final class ProjectYTitleScreen extends Screen {
     }
 
     private final Map<TextLayout, LabelInk> labelInkCache = new WeakHashMap<>();
+    private final UiAnim.FrameClock frameClock = new UiAnim.FrameClock();
+    private final float[] buttonHover = new float[BUTTONS.length];
+    private float openElapsed;
     private float layoutScale = 1.0F;
     private float originX;
     private float originY;
@@ -64,6 +67,9 @@ public final class ProjectYTitleScreen extends Screen {
         labelInkCache.clear();
         focusedButton = 0;
         keyboardFocus = false;
+        frameClock.reset();
+        openElapsed = 0.0F;
+        java.util.Arrays.fill(buttonHover, 0.0F);
         // The main menu opens long before the character list, so the skin request
         // starts here and is usually resolved by the time the grid is drawn.
         ProjectYMenuFigure.preload(minecraft);
@@ -73,58 +79,86 @@ public final class ProjectYTitleScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         this.graphics = graphics;
         updateLayout();
-        ProjectYMenuArt.titleBackground(graphics, width, height);
+        float dt = frameClock.step();
+        openElapsed = Math.min(1.0F, openElapsed + Math.max(dt, openElapsed == 0.0F ? 1.0F / 120.0F : 0.0F));
+        ProjectYMenuArt.titleBackground(graphics, width, height, mouseX, mouseY);
 
         int hoveredIndex = buttonAt(toDesignX(mouseX), toDesignY(mouseY));
+        int activeIndex = hoveredIndex >= 0 ? hoveredIndex : (keyboardFocus ? focusedButton : -1);
+        UiAnim.stepHoverArray(buttonHover, activeIndex, dt, 18.0F);
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0.0F);
         graphics.pose().scale(layoutScale, layoutScale, 1.0F);
         try {
             for (int index = 0; index < BUTTONS.length; index++) {
-                drawButtonPlate(index, hoveredIndex);
+                drawButtonPlate(index);
             }
             drawHeader(graphics);
             for (int index = 0; index < BUTTONS.length; index++) {
-                drawButtonLabel(graphics, index, hoveredIndex);
+                drawButtonLabel(graphics, index);
             }
         } finally {
             graphics.pose().popPose();
         }
     }
 
-    private void drawHeader(GuiGraphics graphics) {
-        // Preserve the approved artwork's aspect ratio with mipmapped filtering for crisp edges.
-        SmoothGuiTextures.draw(graphics, WORDMARK, 1.0F, () ->
-                graphics.blit(WORDMARK, 52, 74, 360, 120,
-                        0, 0, 2172, 724, 2172, 724));
+    private float headerReveal() {
+        return UiAnim.easeOutCubic(openElapsed / 0.165F);
     }
 
-    private void drawButtonPlate(int index, int hoveredIndex) {
-        ButtonSpec button = BUTTONS[index];
-        boolean hovered = index == hoveredIndex;
-        boolean focused = keyboardFocus && index == focusedButton;
-        if (button.action() == ButtonAction.SINGLEPLAYER) {
-            ProjectYMenuArt.primaryButton(graphics, button.left(), button.top(),
-                    button.right(), button.bottom(), hovered, focused, true);
-        } else {
-            ProjectYMenuArt.menuActionButton(graphics, button.left(), button.top(),
-                    button.right(), button.bottom(), hovered, focused, true);
+    private float buttonReveal(int index) {
+        return UiAnim.easeOutCubic((openElapsed - 0.025F - index * 0.022F) / 0.145F);
+    }
+
+    private void drawHeader(GuiGraphics graphics) {
+        float reveal = headerReveal();
+        if (reveal <= 0.01F) return;
+        float slideX = -(1.0F - reveal) * 5.0F;
+        graphics.pose().pushPose();
+        graphics.pose().translate(slideX, 0.0F, 0.0F);
+        try {
+            // Preserve the approved artwork's aspect ratio with mipmapped filtering for crisp edges.
+            SmoothGuiTextures.draw(graphics, WORDMARK, reveal, () ->
+                    graphics.blit(WORDMARK, 52, 74, 360, 120,
+                            0, 0, 2172, 724, 2172, 724));
+        } finally {
+            graphics.pose().popPose();
         }
     }
 
-    private void drawButtonLabel(GuiGraphics graphics, int index, int hoveredIndex) {
+    private void drawButtonPlate(int index) {
+        float reveal = buttonReveal(index);
+        if (reveal <= 0.01F) return;
         ButtonSpec button = BUTTONS[index];
-        boolean hovered = index == hoveredIndex || (keyboardFocus && index == focusedButton);
+        float hover = buttonHover[index];
+        boolean focused = keyboardFocus && index == focusedButton;
+        int slideX = Math.round(-(1.0F - reveal) * 6.0F);
+        if (button.action() == ButtonAction.SINGLEPLAYER) {
+            ProjectYMenuArt.primaryButton(graphics, button.left() + slideX, button.top(),
+                    button.right() + slideX, button.bottom(), hover, focused, true, reveal);
+        } else {
+            ProjectYMenuArt.menuActionButton(graphics, button.left() + slideX, button.top(),
+                    button.right() + slideX, button.bottom(), hover, focused, true, reveal);
+        }
+    }
+
+    private void drawButtonLabel(GuiGraphics graphics, int index) {
+        float reveal = buttonReveal(index);
+        if (reveal < 0.05F) return;
+        ButtonSpec button = BUTTONS[index];
+        float hover = buttonHover[index];
         boolean primary = button.action() == ButtonAction.SINGLEPLAYER;
         boolean quit = button.action() == ButtonAction.QUIT;
         float size = quit ? 15.0F : 18.0F;
-        int color = primary ? ProjectYMenuArt.ON_AMBER
-                : hovered ? ProjectYMenuArt.AMBER : (quit ? QUIT_TEXT_REST : ProjectYMenuArt.TEXT);
+        int restColor = primary ? ProjectYMenuArt.ON_AMBER : (quit ? QUIT_TEXT_REST : ProjectYMenuArt.TEXT);
+        int targetColor = primary ? ProjectYMenuArt.ON_AMBER : ProjectYMenuArt.AMBER;
+        int color = UiAnim.scaleAlpha(UiAnim.lerpArgb(restColor, targetColor, hover), reveal);
         float centerY = button.top() + button.height() / 2.0F;
-        drawCenteredBaselineText(graphics, tr(button.label()), button.left() + 28.0F, centerY, color, size, primary);
+        float slideX = -(1.0F - reveal) * 6.0F;
+        drawCenteredBaselineText(graphics, tr(button.label()), button.left() + 28.0F + slideX, centerY, color, size, primary);
         // Align every right-hand glyph on the same vertical axis across all menu buttons.
         float iconSize = quit ? 20.0F : primary ? 24.0F : 22.0F;
-        float iconLeft = button.right() - ICON_CENTER_INSET - iconSize / 2.0F;
+        float iconLeft = button.right() - ICON_CENTER_INSET - iconSize / 2.0F + slideX;
         PauseMenuGlyphs.Icon icon = switch (button.action()) {
             case SINGLEPLAYER -> PauseMenuGlyphs.Icon.ZONE;
             case MULTIPLAYER -> PauseMenuGlyphs.Icon.NETWORK;

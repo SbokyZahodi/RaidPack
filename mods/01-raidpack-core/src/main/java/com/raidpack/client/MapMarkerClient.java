@@ -2,6 +2,7 @@ package com.raidpack.client;
 
 import com.raidpack.ExampleMod;
 import com.raidpack.network.SyncMapMarkersPacket;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -22,6 +23,35 @@ public final class MapMarkerClient {
     }
 
     private MapMarkerClient() {
+    }
+
+    /** Resolves known translation keys embedded in server-sent marker labels on the client side. */
+    public static String displayLabel(SyncMapMarkersPacket.Marker marker) {
+        if (marker == null) {
+            return "";
+        }
+        String label = marker.label();
+        if (label == null || label.isBlank()) {
+            return "";
+        }
+        int sep = label.indexOf(" — ");
+        if (sep >= 0) {
+            String tail = label.substring(sep + 3).trim();
+            if (tail.startsWith("g4.hotzone.")) {
+                String prefix = switch (marker.kind()) {
+                    case "hotzone" -> Component.translatableWithFallback("g4.event.marker_hotzone",
+                            label.substring(0, sep)).getString();
+                    case "hotzone_stash" -> Component.translatableWithFallback("g4.event.marker_hotzone_stash",
+                            label.substring(0, sep)).getString();
+                    default -> label.substring(0, sep);
+                };
+                return prefix + " — " + Component.translatable(tail).getString();
+            }
+        }
+        if (label.startsWith("g4.hotzone.")) {
+            return Component.translatable(label).getString();
+        }
+        return label;
     }
 
     /** Replaces one producer's feed; an empty list removes just that producer. */

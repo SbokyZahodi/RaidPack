@@ -156,5 +156,21 @@
       "STOCK": "tacz:oem_stock_heavy",
       "EXTENDED_MAG": "tacz:extended_mag_3"
     }
+  },
+  {
+    "id": "vyshibala",
+    "rank": "LEGEND",
+    "bossOnly": true,
+    "gun": "tacz:sks_tactical",
+    "name": "Вышибала",
+    "description": "Именной СКС Рипера со Свалки с переделанным УСМ под автоматический огонь. Оптика переменной кратности, тяжёлый пламегаситель, тактическая рукоятка, жёсткий приклад и увеличенный магазин собраны под жёсткую работу по любой цели.",
+    "fireModes": ["AUTO", "SEMI"],
+    "attachments": {
+      "SCOPE": "tacz:scope_vudu",
+      "MUZZLE": "tacz:muzzle_brake_trex",
+      "GRIP": "tacz:grip_vertical_ranger",
+      "STOCK": "tacz:stock_militech_b5",
+      "EXTENDED_MAG": "tacz:extended_mag_3"
+    }
   }
 ]

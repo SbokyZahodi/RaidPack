@@ -126,7 +126,7 @@ public final class ProjectYWeaponLoadout implements Container {
         if (isWeaponSlot(loadoutSlot)) {
             return isTaCZWeapon(stack);
         }
-        return !isTaCZWeapon(stack) && !isArmor(stack) && !ProjectYNvgStorage.isNvg(stack);
+        return !isTaCZWeapon(stack) && !isArmor(stack) && !ProjectYNvgStorage.isHeadDevice(stack);
     }
 
     /** Armor pieces: everything wearable in a humanoid armor slot. */

@@ -14,6 +14,7 @@
     {"name": "InverseProjMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
     {"name": "OutSize", "type": "float", "count": 2, "values": [1, 1]},
     {"name": "Daylight", "type": "float", "count": 1, "values": [0]},
+    {"name": "AirOnly", "type": "float", "count": 1, "values": [0]},
     {"name": "LightCount", "type": "float", "count": 1, "values": [0]},
     {"name": "LightPack0", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
     {"name": "LightPack1", "type": "matrix4x4", "count": 16, "values": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},

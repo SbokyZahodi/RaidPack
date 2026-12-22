@@ -2,7 +2,9 @@ package com.raidpack.client;
 
 import com.raidpack.anomalies.AnomalyInstance;
 import com.raidpack.anomalies.AnomalyType;
+import com.raidpack.infection.InfectionType;
 import com.raidpack.network.AnomalyFieldSyncPacket;
+import com.raidpack.network.DynamicExposureSyncPacket;
 import com.raidpack.region.ZoneRegion;
 import net.minecraft.core.BlockPos;
 
@@ -34,5 +36,34 @@ public final class AnomalyFieldSyncClient {
             instances.add(new AnomalyInstance(region, type));
         }
         AnomalyClientStore.setSpawnedInstances(instances);
+    }
+
+    public static void onDynamicExposureSync(List<DynamicExposureSyncPacket.Entry> entries) {
+        List<AnomalyClientStore.DynamicExposure> exposures = new ArrayList<>(entries.size());
+        for (DynamicExposureSyncPacket.Entry entry : entries) {
+            InfectionType channel = parseInfection(entry.infectionId());
+            if (channel == null || entry.dimensionId().isBlank()) {
+                continue;
+            }
+            AnomalyType anomalyType = entry.anomalyId().isBlank()
+                    ? null : AnomalyType.fromId(entry.anomalyId());
+            exposures.add(new AnomalyClientStore.DynamicExposure(
+                    entry.dimensionId(), entry.centerX(), entry.centerZ(),
+                    entry.radius(), entry.minY(), entry.maxY(),
+                    channel, anomalyType, entry.tierOrdinal()));
+        }
+        AnomalyClientStore.setDynamicExposures(exposures);
+    }
+
+    private static InfectionType parseInfection(String id) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        for (InfectionType type : InfectionType.values()) {
+            if (type.id().equalsIgnoreCase(id.trim())) {
+                return type;
+            }
+        }
+        return null;
     }
 }

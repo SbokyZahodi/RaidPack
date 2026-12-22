@@ -185,70 +185,78 @@ final class NotificationHud {
 
         float pivotX = left + width * 0.5F;
         float pivotY = top + layout.height() * 0.5F;
+        float slideX = -(1.0F - appear) * 6.0F;
+        float slideY = -(1.0F - fadeOutAlpha) * 4.5F;
 
         graphics.pose().pushPose();
+        graphics.pose().translate(slideX, slideY, 0.0F);
         try {
-            graphics.pose().translate(pivotX, pivotY, 0.0F);
-            graphics.pose().mulPose(Axis.ZP.rotationDegrees(VISOR_TILT_DEGREES));
-            graphics.pose().translate(-pivotX, -pivotY, 0.0F);
+            graphics.pose().pushPose();
+            try {
+                graphics.pose().translate(pivotX, pivotY, 0.0F);
+                graphics.pose().mulPose(Axis.ZP.rotationDegrees(VISOR_TILT_DEGREES));
+                graphics.pose().translate(-pivotX, -pivotY, 0.0F);
 
-            // 1. Soft feathered dark haze (no rectangular border)
-            float padX = 24.0F;
-            float padY = 20.0F;
-            int hx = Math.round(left - padX);
-            int hy = Math.round(top - padY);
-            int hw = Math.round(width + 2.0F * padX);
-            int hh = Math.round(layout.height() + 2.0F * padY);
-            float hazeR = warning ? 0.085F : 0.024F;
-            float hazeG = warning ? 0.025F : 0.031F;
-            float hazeB = warning ? 0.025F : 0.035F;
-            SmoothGuiTextures.drawTinted(graphics, TEX_HAZE, hazeR, hazeG, hazeB, 0.72F * alpha,
-                    () -> graphics.blit(TEX_HAZE, hx, hy, hw, hh, 0.0F, 0.0F, 512, 256, 512, 256));
+                // 1. Soft feathered dark haze (no rectangular border)
+                float padX = 24.0F;
+                float padY = 20.0F;
+                int hx = Math.round(left - padX);
+                int hy = Math.round(top - padY);
+                int hw = Math.round(width + 2.0F * padX);
+                int hh = Math.round(layout.height() + 2.0F * padY);
+                float hazeR = warning ? 0.085F : 0.024F;
+                float hazeG = warning ? 0.025F : 0.031F;
+                float hazeB = warning ? 0.025F : 0.035F;
+                SmoothGuiTextures.drawTinted(graphics, TEX_HAZE, hazeR, hazeG, hazeB, 0.72F * alpha,
+                        () -> graphics.blit(TEX_HAZE, hx, hy, hw, hh, 0.0F, 0.0F, 512, 256, 512, 256));
 
-            float ar = ((accent >>> 16) & 0xFF) / 255.0F;
-            float ag = ((accent >>> 8) & 0xFF) / 255.0F;
-            float ab = (accent & 0xFF) / 255.0F;
+                float ar = ((accent >>> 16) & 0xFF) / 255.0F;
+                float ag = ((accent >>> 8) & 0xFF) / 255.0F;
+                float ab = (accent & 0xFF) / 255.0F;
 
-            // 2. Glowing corner brackets
-            int csize = 18;
-            float off = 3.0F;
-            int xL = Math.round(left - off);
-            int xR = Math.round(right + off - csize);
-            int yT = Math.round(top - off);
-            int yB = Math.round(bottom + off - csize);
-            SmoothGuiTextures.drawTinted(graphics, TEX_CORNERS, ar, ag, ab, alpha * 0.90F, () -> {
-                graphics.blit(TEX_CORNERS, xL, yT, csize, csize, 0.0F, 0.0F, 128, 128, 256, 256);
-                graphics.blit(TEX_CORNERS, xR, yT, csize, csize, 128.0F, 0.0F, 128, 128, 256, 256);
-                graphics.blit(TEX_CORNERS, xL, yB, csize, csize, 0.0F, 128.0F, 128, 128, 256, 256);
-                graphics.blit(TEX_CORNERS, xR, yB, csize, csize, 128.0F, 128.0F, 128, 128, 256, 256);
-            });
+                // 2. Glowing corner brackets
+                int csize = 18;
+                float off = 3.0F;
+                int xL = Math.round(left - off);
+                int xR = Math.round(right + off - csize);
+                int yT = Math.round(top - off);
+                int yB = Math.round(bottom + off - csize);
+                SmoothGuiTextures.drawTinted(graphics, TEX_CORNERS, ar, ag, ab, alpha * 0.90F, () -> {
+                    graphics.blit(TEX_CORNERS, xL, yT, csize, csize, 0.0F, 0.0F, 128, 128, 256, 256);
+                    graphics.blit(TEX_CORNERS, xR, yT, csize, csize, 128.0F, 0.0F, 128, 128, 256, 256);
+                    graphics.blit(TEX_CORNERS, xL, yB, csize, csize, 0.0F, 128.0F, 128, 128, 256, 256);
+                    graphics.blit(TEX_CORNERS, xR, yB, csize, csize, 128.0F, 128.0F, 128, 128, 256, 256);
+                });
 
-            // 3. Curved 16-tick phosphor decay arc cleanly nested between left bracket and content
-            int arcH = Math.max(44, layout.height() - 10);
-            int arcW = Math.round(arcH * (112.0F / 256.0F));
-            int arcTop = Math.round((top + bottom) * 0.5F - arcH * 0.5F);
-            int arcX = Math.round(left + 1.0F);
-            SmoothGuiTextures.drawTinted(graphics, TEX_ARC_TRACK, 0.96F, 0.94F, 0.90F, alpha * 0.28F,
-                    () -> graphics.blit(TEX_ARC_TRACK, arcX, arcTop, arcW, arcH,
-                            0.0F, 0.0F, 112, 256, 112, 256));
+                // 3. Curved 16-tick phosphor decay arc cleanly nested between left bracket and content
+                int arcH = Math.max(44, layout.height() - 10);
+                int arcW = Math.round(arcH * (112.0F / 256.0F));
+                int arcTop = Math.round((top + bottom) * 0.5F - arcH * 0.5F);
+                int arcX = Math.round(left + 1.0F);
+                SmoothGuiTextures.drawTinted(graphics, TEX_ARC_TRACK, 0.96F, 0.94F, 0.90F, alpha * 0.28F,
+                        () -> graphics.blit(TEX_ARC_TRACK, arcX, arcTop, arcW, arcH,
+                                0.0F, 0.0F, 112, 256, 112, 256));
 
-            if (timerFraction > 0.02F) {
-                float frac = clamp(timerFraction);
-                int cropY = Math.round(arcH * (1.0F - frac));
-                int litH = arcH - cropY;
-                if (litH > 0) {
-                    int vStart = Math.round(256.0F * cropY / (float) arcH);
-                    int vHeight = Math.max(1, 256 - vStart);
-                    SmoothGuiTextures.drawTinted(graphics, TEX_ARC_LIT, ar, ag, ab, alpha * 0.96F,
-                            () -> graphics.blit(TEX_ARC_LIT, arcX, arcTop + cropY, arcW, litH,
-                                    0.0F, (float) vStart, 112, vHeight, 112, 256));
+                if (timerFraction > 0.02F) {
+                    float frac = clamp(timerFraction);
+                    int cropY = Math.round(arcH * (1.0F - frac));
+                    int litH = arcH - cropY;
+                    if (litH > 0) {
+                        int vStart = Math.round(256.0F * cropY / (float) arcH);
+                        int vHeight = Math.max(1, 256 - vStart);
+                        SmoothGuiTextures.drawTinted(graphics, TEX_ARC_LIT, ar, ag, ab, alpha * 0.96F,
+                                () -> graphics.blit(TEX_ARC_LIT, arcX, arcTop + cropY, arcW, litH,
+                                        0.0F, (float) vStart, 112, vHeight, 112, 256));
+                    }
                 }
-            }
 
+            } finally {
+                graphics.pose().popPose();
+            }
+            drawCardContent(graphics, ui, font, notification, layout, left, top, right, alpha, metaLabel, true, true);
         } finally {
             graphics.pose().popPose();
         }
-        drawCardContent(graphics, ui, font, notification, layout, left, top, right, alpha, metaLabel, true, true);
     }
 
     private static void drawCardContent(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,

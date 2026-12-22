@@ -117,6 +117,10 @@ public class ExampleMod
     public static final RegistryObject<Item> LOOT_PDA = ITEMS.register(
             "loot_pda", () -> new Item(new Item.Properties().stacksTo(1)));
 
+    /** Recovered mercenary PDA with the customer's correspondence. */
+    public static final RegistryObject<Item> VECTOR_PDA = ITEMS.register(
+            "vector_pda", () -> new com.raidpack.item.VectorPdaItem(new Item.Properties().stacksTo(1)));
+
     /** Sealed army case looted only from a cleared hot zone vault on the Svalka. */
     public static final RegistryObject<Item> METAL_CASE = ITEMS.register(
             "metal_case", () -> new Item(new Item.Properties().stacksTo(1)));
@@ -124,6 +128,41 @@ public class ExampleMod
     /** One-shot wax key that unseals the Granit special-storage door. */
     public static final RegistryObject<Item> GRANIT_VAULT_KEY = ITEMS.register(
             "granit_vault_key", () -> new Item(new Item.Properties().stacksTo(1)));
+
+    /** One-shot North Trail Map required for each deployment to Tier 2 (Middle Belt / Svalka). */
+    public static final RegistryObject<Item> TIER2_PASS = ITEMS.register(
+            "tier2_pass", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE)));
+
+    /** One-shot key for the locked storage room inside Forest Bunker B-12. */
+    public static final RegistryObject<Item> BUNKER_B12_KEY = ITEMS.register(
+            "bunker_b12_key", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE)));
+
+    /** One-shot key for the locked archive / server room in the NII underground lab. */
+    public static final RegistryObject<Item> NII_ARCHIVE_KEY = ITEMS.register(
+            "nii_archive_key", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE)));
+
+    /** One-shot keycard for the locked special laboratory block under NII Agroprom. */
+    public static final RegistryObject<Item> NII_LAB_KEY = ITEMS.register(
+            "nii_lab_key", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE)));
+
+    /** One-shot key for the Depot Manager Office on Svalka (Tier 2). */
+    public static final RegistryObject<Item> SVALKA_DEPOT_KEY = ITEMS.register(
+            "svalka_depot_key", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE)));
+
+    /** One-shot magnetic card for the North ATP Special Archive on Svalka (Tier 2). */
+    public static final RegistryObject<Item> SVALKA_ATP_KEY = ITEMS.register(
+            "svalka_atp_key", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE)));
+
+    /** One-shot high-voltage key for the Underground Cable Vault under Substation RES (Tier 2). */
+    public static final RegistryObject<Item> SVALKA_SUBSTATION_KEY = ITEMS.register(
+            "svalka_substation_key", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE)));
 
     /** Cash loot carried out of the raid and converted after a successful extraction. */
     public static final RegistryObject<Item> CASH_ROUBLES = ITEMS.register(
@@ -195,6 +234,8 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_COIN = uiSound("ui_coin");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_NVG_ON = uiSound("ui_nvg_on");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_NVG_OFF = uiSound("ui_nvg_off");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_HEADLAMP_ON = uiSound("ui_headlamp_on");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UI_HEADLAMP_OFF = uiSound("ui_headlamp_off");
 
     /** Phase audio from Audio Expansion; source paths and processing live in audio/blowout. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLOWOUT_CROWS = uiSound("blowout_crows");
@@ -295,6 +336,30 @@ public class ExampleMod
             musicTrack("ambient_zone_paranoia"),
             musicTrack("ambient_zone_dirty_rain"));
 
+    /**
+     * Subterranean and laboratory ambience layers ({@link com.raidpack.client.UndergroundAmbienceClient}),
+     * modeled on S.T.A.L.K.E.R. X-18: continuous concrete room tone, three crossfading dark drones,
+     * and six families of rare spatial 3D diegetic one-shots.
+     */
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UNDERGROUND_ROOM_LOOP =
+            uiSound("underground_room_loop");
+    public static final List<RegistryObject<net.minecraft.sounds.SoundEvent>> UNDERGROUND_DRONES = List.of(
+            uiSound("underground_drone_1"),
+            uiSound("underground_drone_2"),
+            uiSound("underground_drone_3"));
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UNDERGROUND_FX_METAL =
+            uiSound("underground_fx_metal");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UNDERGROUND_FX_THUD =
+            uiSound("underground_fx_thud");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UNDERGROUND_FX_DRIP =
+            uiSound("underground_fx_drip");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UNDERGROUND_FX_DRAFT =
+            uiSound("underground_fx_draft");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UNDERGROUND_FX_ELECTRIC =
+            uiSound("underground_fx_electric");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> UNDERGROUND_FX_EERIE =
+            uiSound("underground_fx_eerie");
+
     /** Shelter record player playlist, streaming long tracks in shuffled cycles. */
     public static final List<RegistryObject<net.minecraft.sounds.SoundEvent>> RADIO_MUSIC = List.of(
             musicTrack("radio_music_1"),
@@ -382,15 +447,30 @@ public class ExampleMod
                 output.accept(MedicalContent.PSI_BLOCKER_TABLETS.get());
                 output.accept(EnergyDrinkContent.ENERGY_DRINK.get());
                 output.accept(LOOT_PDA.get());
+                output.accept(VECTOR_PDA.get());
                 output.accept(METAL_CASE.get());
+                output.accept(TIER2_PASS.get());
+                output.accept(GRANIT_VAULT_KEY.get());
+                output.accept(BUNKER_B12_KEY.get());
+                output.accept(NII_ARCHIVE_KEY.get());
+                output.accept(NII_LAB_KEY.get());
+                output.accept(SVALKA_DEPOT_KEY.get());
+                output.accept(SVALKA_ATP_KEY.get());
+                output.accept(SVALKA_SUBSTATION_KEY.get());
                 output.accept(CASH_ROUBLES.get());
                 output.accept(com.raidpack.content.ArtefactDetectorContent.OTKLIK.get());
                 output.accept(com.raidpack.content.ArtefactDetectorContent.RADAR.get());
+                output.accept(com.raidpack.content.NvgContent.HEADLAMP.get());
                 output.accept(com.raidpack.content.NvgContent.MAKESHIFT_NVG.get());
                 output.accept(com.raidpack.content.ConstructionTools.SLEDGEHAMMER.get());
                 output.accept(com.raidpack.content.ModificationKitContent.KIT.get());
                 output.accept(com.raidpack.content.ModificationKitContent.SMALL_KIT.get());
                 TradeLootContent.entries().forEach(entry -> output.accept(entry.item().get()));
+                com.raidpack.content.RadioCassetteContent.entries().forEach(entry -> output.accept(entry.item().get()));
+                output.accept(com.raidpack.content.HideoutStorageContent.JUNK_BOX_ITEM.get());
+                output.accept(com.raidpack.content.HideoutStorageContent.AMMO_BOX_ITEM.get());
+                output.accept(com.raidpack.content.HideoutStorageContent.MED_CABINET_ITEM.get());
+                output.accept(com.raidpack.content.HideoutStorageContent.VAULT_SAFE_ITEM.get());
                 output.accept(com.raidpack.content.artefact.ArtefactContainerContent.MAKESHIFT.get());
                 output.accept(com.raidpack.content.artefact.ArtefactContainerContent.STALKER.get());
                 output.accept(com.raidpack.content.artefact.ArtefactContainerContent.MASTERWORK.get());
@@ -410,6 +490,8 @@ public class ExampleMod
         // item and creative-tab registers are attached to the mod bus.
         LegacyArmorContent.register();
         TradeLootContent.register();
+        com.raidpack.content.RadioCassetteContent.register();
+        com.raidpack.content.HideoutStorageContent.register();
         com.raidpack.ai.events.AnomalousEventContent.register();
         com.raidpack.content.ModificationKitContent.register();
         ArtefactContent.register();
@@ -422,6 +504,7 @@ public class ExampleMod
         com.raidpack.content.structures.GranitBulkheadBlock.register(modEventBus);
         com.raidpack.content.structures.GranitVaultDoorBlock.register(modEventBus);
         com.raidpack.content.structures.GranitGoldSafeBlock.register(modEventBus);
+        com.raidpack.content.structures.SecurityVaultDoorBlock.register(modEventBus);
         com.raidpack.content.structures.BunkerCableBlock.register(modEventBus);
         // Register field medicine items on the same shared item register.
         MedicalContent.register();

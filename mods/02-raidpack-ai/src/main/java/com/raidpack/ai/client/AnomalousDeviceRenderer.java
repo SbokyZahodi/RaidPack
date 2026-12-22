@@ -76,9 +76,9 @@ public final class AnomalousDeviceRenderer extends EntityRenderer<AnomalousDevic
                 EventEquipmentMesh.panelTile(poses,buffers,-.445F,1.075F,-.469F,.51F,.24F,
                         0xffd2d8cd,LightTexture.FULL_BRIGHT,6);
                 // The screen lives on the physical panel: a live progress track and restrained status lamps.
-                int status=entity.progress()>=100?0xff8caa85:entity.running()?0xffb9a165:0xff5a7568;
+                int status=entity.destroyed()?0xff8a2c24:entity.progress()>=100?0xff8caa85:entity.running()?0xffb9a165:0xff5a7568;
                 EventEquipmentMesh.panel(poses,buffers,-.425F,1.095F,-.471F,.47F,.016F,0xff1e302c,LightTexture.FULL_BRIGHT);
-                if(entity.progress()>0) EventEquipmentMesh.panel(poses,buffers,.043F-.466F*entity.progress()/100,1.097F,-.472F,
+                if(!entity.destroyed() && entity.progress()>0) EventEquipmentMesh.panel(poses,buffers,.043F-.466F*entity.progress()/100,1.097F,-.472F,
                         .466F*entity.progress()/100,.012F,status,LightTexture.FULL_BRIGHT);
                 EventEquipmentMesh.panel(poses,buffers,.411F,1.429F,-.171F,.038F,.032F,status,LightTexture.FULL_BRIGHT);
                 if(entity.running()) {

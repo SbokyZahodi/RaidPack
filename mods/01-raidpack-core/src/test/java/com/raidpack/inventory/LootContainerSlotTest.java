@@ -24,8 +24,8 @@ public final class LootContainerSlotTest {
         LootGridLayout large = LootGridLayout.pack(LootGridLayout.COLUMNS,
                 java.util.Collections.nCopies(LootGridLayout.MAX_CAPACITY, null));
         LootGridLayout.Cell last = large.slots().get(LootGridLayout.MAX_CAPACITY - 1);
-        require(large.capacityRows() == 12 && last.visible() && last.x() == 5 && last.y() == 11,
-                "72-cell container places its last cell in the twelfth row");
+        require(large.capacityRows() == 24 && last.visible() && last.x() == 5 && last.y() == 23,
+                "144-cell container places its last cell in the twenty-fourth row");
 
         SimpleContainer crate = new SimpleContainer(30);
         ItemStack rifle = sized(3, 2);

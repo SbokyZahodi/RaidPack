@@ -219,13 +219,26 @@ public final class ProjectYPdaScreen extends Screen {
     private String lastCenteredTaskId = "";
     private int lastCenteredPointIndex;
     private int contactOffersScroll;
+    private float contactOffersScrollVisual;
     private int notesSection;
     private int notesFaction;
     private int notesScroll;
+    private float notesScrollVisual;
     private int notificationScroll;
+    private float notificationScrollVisual;
     private AchievementCatalog.Category achievementCategory;
     private AchievementStatusFilter achievementFilter = AchievementStatusFilter.ALL;
     private int achievementScroll;
+    private float achievementScrollVisual;
+    private float historyScrollVisual;
+    private boolean historyScrollInitialized;
+    private final UiAnim.FrameClock uiClock = new UiAnim.FrameClock();
+    private final float[] navTabHover = new float[VISIBLE_TABS.size()];
+    private float uiElapsedSec;
+    private float navIndicatorX = -1.0F;
+    private float tabTransitionElapsed = 1.0F;
+    private float tabSlideDir;
+    private static final float TAB_TRANSITION_SEC = 0.105F;
     private boolean playedOpenSound;
     private int boardSyncTicks;
     /** True while the stow animation carries the interface off-screen. */
@@ -243,6 +256,9 @@ public final class ProjectYPdaScreen extends Screen {
     @Override
     protected void init() {
         updateLayout();
+        uiClock.reset();
+        java.util.Arrays.fill(navTabHover, 0.0F);
+        historyScrollInitialized = false;
         cursor.suspend();
         syncCursorCapture();
         PdaDeviceScene.setPowerAudio(ProjectYUiSounds::pdaPowerOn, ProjectYUiSounds::pdaPowerOff,
@@ -299,6 +315,32 @@ public final class ProjectYPdaScreen extends Screen {
     }
 
     private void drawInterface(GuiGraphics graphics, double designMouseX, double designMouseY, float screenPower) {
+        float uiDt = uiClock.step();
+        uiElapsedSec = (uiElapsedSec + uiDt) % 600.0F;
+        if (tabTransitionElapsed < TAB_TRANSITION_SEC) {
+            tabTransitionElapsed = Math.min(TAB_TRANSITION_SEC, tabTransitionElapsed + uiDt);
+        }
+        contactOffersScrollVisual = UiAnim.approach(contactOffersScrollVisual, contactOffersScroll, uiDt, 22.0F, 0.25F);
+        notesScrollVisual = UiAnim.approach(notesScrollVisual, notesScroll, uiDt, 22.0F, 0.25F);
+        notificationScrollVisual = UiAnim.approach(notificationScrollVisual, notificationScroll, uiDt, 22.0F, 0.25F);
+        achievementScrollVisual = UiAnim.approach(achievementScrollVisual, achievementScroll, uiDt, 22.0F, 0.25F);
+        if (!historyScrollInitialized) {
+            historyScrollVisual = RaidHistoryClient.listScroll();
+            historyScrollInitialized = true;
+        } else {
+            historyScrollVisual = UiAnim.approach(historyScrollVisual, RaidHistoryClient.listScroll(), uiDt, 22.0F, 0.25F);
+        }
+        int activeTabIdx = Math.max(0, VISIBLE_TABS.indexOf(activeTab));
+        float targetIndicatorX = navLeft(activeTabIdx);
+        if (navIndicatorX < 0.0F) {
+            navIndicatorX = targetIndicatorX;
+        } else {
+            navIndicatorX = UiAnim.approach(navIndicatorX, targetIndicatorX, uiDt, 18.0F, 0.2F);
+        }
+        Tab hoveredNavTab = mapMode ? null : tabAt(designMouseX, designMouseY);
+        int hoveredNavIdx = hoveredNavTab == null ? -1 : VISIBLE_TABS.indexOf(hoveredNavTab);
+        UiAnim.stepHoverArray(navTabHover, hoveredNavIdx, uiDt, 18.0F);
+
         graphics.pose().pushPose();
         try {
             // Translucent panels share the same design-to-window transform as hit testing.
@@ -317,14 +359,29 @@ public final class ProjectYPdaScreen extends Screen {
                         drawPdaBody(graphics, modern);
                         drawHeader(graphics, modern);
                         drawNavigation(graphics, modern, designMouseX, designMouseY);
-                        switch (activeTab) {
-                            case CONTACTS -> drawContacts(graphics, modern, designMouseX, designMouseY);
-                            case TASKS -> drawTasks(graphics, modern, designMouseX, designMouseY);
-                            case RAID -> drawRaid(graphics, modern, designMouseX, designMouseY);
-                            case HISTORY -> drawHistory(graphics, modern, designMouseX, designMouseY);
-                            case ACHIEVEMENTS -> drawAchievements(graphics, modern, designMouseX, designMouseY);
-                            case NOTIFICATIONS -> drawNotifications(graphics, modern);
-                            case NOTES -> drawNotes(graphics, modern, designMouseX, designMouseY);
+                        float tabEase = UiAnim.easeOutCubic(tabTransitionElapsed / TAB_TRANSITION_SEC);
+                        float tabSlideX = tabSlideDir * (1.0F - tabEase) * 4.5F;
+                        graphics.pose().pushPose();
+                        if (Math.abs(tabSlideX) > 0.05F) {
+                            graphics.pose().translate(tabSlideX, 0.0F, 0.0F);
+                        }
+                        try {
+                            switch (activeTab) {
+                                case CONTACTS -> drawContacts(graphics, modern, designMouseX, designMouseY);
+                                case TASKS -> drawTasks(graphics, modern, designMouseX, designMouseY);
+                                case RAID -> drawRaid(graphics, modern, designMouseX, designMouseY);
+                                case HISTORY -> drawHistory(graphics, modern, designMouseX, designMouseY);
+                                case ACHIEVEMENTS -> drawAchievements(graphics, modern, designMouseX, designMouseY);
+                                case NOTIFICATIONS -> drawNotifications(graphics, modern);
+                                case NOTES -> drawNotes(graphics, modern, designMouseX, designMouseY);
+                            }
+                        } finally {
+                            graphics.pose().popPose();
+                        }
+                        if (tabEase < 0.995F) {
+                            graphics.flush();
+                            graphics.fill(CONTENT_LEFT - 4, CONTENT_TOP - 4, CONTENT_RIGHT + 4, CONTENT_BOTTOM + 4,
+                                    UiAnim.scaleAlpha(COLOR_SURFACE, (1.0F - tabEase) * 0.55F));
                         }
                         drawFooter(graphics, modern);
                         drawScreenVignette(graphics);
@@ -401,7 +458,7 @@ public final class ProjectYPdaScreen extends Screen {
         if (activeTab == Tab.HISTORY) {
             List<RaidHistoryEntry> entries = RaidHistoryClient.entries();
             for (int row = 0; row < entries.size(); row++) {
-                int top = HISTORY_BODY_TOP + row * historyListStride() - RaidHistoryClient.listScroll();
+                int top = HISTORY_BODY_TOP + row * historyListStride() - Math.round(historyScrollVisual);
                 int bottom = top + HISTORY_ROW_HEIGHT;
                 if (bottom > HISTORY_BODY_TOP && top < HISTORY_BODY_BOTTOM
                         && inside(x, y, CONTENT_LEFT, Math.max(top, HISTORY_BODY_TOP),
@@ -430,7 +487,7 @@ public final class ProjectYPdaScreen extends Screen {
             int contact = contactAt(x, y);
             if (contact >= 0 && contact != selectedContact) {
                 selectedContact = contact;
-                contactOffersScroll = 0;
+                contactOffersScroll = 0; contactOffersScrollVisual = 0.0F;
                 ProjectYUiSounds.click();
             }
         } else if (activeTab == Tab.NOTES) {
@@ -439,7 +496,7 @@ public final class ProjectYPdaScreen extends Screen {
                 if (section != notesSection) {
                     notesSection = section;
                     notesFaction = 0;
-                    notesScroll = 0;
+                    notesScroll = 0; notesScrollVisual = 0.0F;
                     ProjectYUiSounds.click();
                 }
                 return true;
@@ -447,7 +504,7 @@ public final class ProjectYPdaScreen extends Screen {
             int faction = notesFactionAt(x, y);
             if (faction >= 0 && faction != notesFaction) {
                 notesFaction = faction;
-                notesScroll = 0;
+                notesScroll = 0; notesScrollVisual = 0.0F;
                 ProjectYUiSounds.click();
             }
         } else if (activeTab == Tab.TASKS) {
@@ -571,7 +628,7 @@ public final class ProjectYPdaScreen extends Screen {
             if (activeTab == Tab.CONTACTS) {
                 selectedContact = Math.floorMod(selectedContact + direction,
                         ProjectYPdaPrototypeData.CONTACTS.size());
-                contactOffersScroll = 0;
+                contactOffersScroll = 0; contactOffersScrollVisual = 0.0F;
                 return true;
             }
             if (activeTab == Tab.TASKS) {
@@ -603,7 +660,7 @@ public final class ProjectYPdaScreen extends Screen {
             if (activeTab == Tab.NOTES) {
                 notesFaction = Math.floorMod(notesFaction + direction,
                         Math.max(1, notesFactionCount()));
-                notesScroll = 0;
+                notesScroll = 0; notesScrollVisual = 0.0F;
                 return true;
             }
         }
@@ -678,6 +735,10 @@ public final class ProjectYPdaScreen extends Screen {
         taskScrollNanos = 0;
         if (mapView != null) mapView.stopDrag();
         if (activeTab != tab) {
+            int oldIdx = VISIBLE_TABS.indexOf(activeTab);
+            int newIdx = VISIBLE_TABS.indexOf(tab);
+            tabSlideDir = (oldIdx >= 0 && newIdx >= 0) ? (newIdx > oldIdx ? 1.0F : -1.0F) : 0.0F;
+            tabTransitionElapsed = 0.0F;
             ProjectYUiSounds.pdaTab();
         }
         activeTab = tab;
@@ -953,30 +1014,33 @@ public final class ProjectYPdaScreen extends Screen {
 
     /** Top navigation shares its exact geometry with pointer hit testing. */
     private void drawNavigation(GuiGraphics graphics, ExtendedGuiGraphics modern, double mouseX, double mouseY) {
+        float unreadPulse = 0.65F + 0.35F * (0.5F + 0.5F * (float) Math.sin(uiElapsedSec * 1.8F));
         for (int index = 0; index < VISIBLE_TABS.size(); index++) {
             Tab tab = VISIBLE_TABS.get(index);
             int left = navLeft(index), right = left + 98;
             boolean selected = activeTab == tab;
-            boolean hovered = inside(mouseX, mouseY, left, 46, right, 78);
-            if (selected || hovered) {
-                modern.setColor(selected ? 0xFF18221D : COLOR_ROW_HOVER);
-                modern.fillRoundRect(left + 2, 48, right - 2, 76, 4);
-                if (selected) {
-                    strokePanel(modern, left + 2, 48, right - 2, 76, 4, 0xFF2C3831);
-                }
-            }
-            drawControlText(graphics, Component.translatable(tab.labelKey), left, 46, right, 78,
-                    selected || hovered ? COLOR_TEXT : COLOR_MUTED, 11);
+            float hover = index < navTabHover.length ? navTabHover[index] : 0.0F;
             if (selected) {
-                modern.setColor(COLOR_ACCENT);
-                modern.fillRoundRect(left + 12, 77.0F, right - 12, 79.2F, 1);
+                modern.setColor(0xFF18221D);
+                modern.fillRoundRect(left + 2, 48, right - 2, 76, 4);
+                strokePanel(modern, left + 2, 48, right - 2, 76, 4, 0xFF2C3831);
+            } else if (hover > 0.01F) {
+                modern.setColor(UiAnim.scaleAlpha(COLOR_ROW_HOVER, hover));
+                modern.fillRoundRect(left + 2, 48, right - 2, 76, 4);
             }
+            int labelColor = selected ? COLOR_TEXT : UiAnim.lerpArgb(COLOR_MUTED, COLOR_TEXT, hover);
+            drawControlText(graphics, Component.translatable(tab.labelKey), left, 46, right, 78,
+                    labelColor, 11);
             if ((tab == Tab.HISTORY && RaidHistoryClient.unseenCount() > 0)
                     || (tab == Tab.ACHIEVEMENTS && AchievementClient.unseenCount() > 0)
                     || (tab == Tab.NOTIFICATIONS && TaskNotificationClient.unreadCount() > 0)) {
-                modern.setColor(COLOR_ACCENT);
+                modern.setColor(UiAnim.scaleAlpha(COLOR_ACCENT, unreadPulse));
                 modern.fillCircle(right - 10, 55, 2.2F);
             }
+        }
+        if (navIndicatorX >= 0.0F) {
+            modern.setColor(COLOR_ACCENT);
+            modern.fillRoundRect(navIndicatorX + 12.0F, 77.0F, navIndicatorX + 98.0F - 12.0F, 79.2F, 1);
         }
     }
 
@@ -1420,13 +1484,14 @@ public final class ProjectYPdaScreen extends Screen {
         } else {
             int offersBottom = contactOffersBottom();
             contactOffersScroll = clampContactOffersScroll(contactOffersScroll);
+            int visualContactScroll = Math.round(UiAnim.clamp(contactOffersScrollVisual, 0.0F, contactOffersMaxScroll(contactOffers.size())));
             enableDesignScissor(graphics, left + 10, CONTACT_OFFERS_TOP,
                     right - 10, offersBottom);
             try {
                 for (int index = 0; index < contactOffers.size(); index++) {
                     var offer = contactOffers.get(index);
                     int offerY = CONTACT_OFFERS_TOP + index * (OFFER_ROW_HEIGHT + ROW_GAP)
-                            - contactOffersScroll;
+                            - visualContactScroll;
                     if (offerY + OFFER_ROW_HEIGHT <= CONTACT_OFFERS_TOP
                             || offerY >= offersBottom) {
                         continue;
@@ -1461,7 +1526,7 @@ public final class ProjectYPdaScreen extends Screen {
                 graphics.disableScissor();
             }
             drawScrollbar(modern, right - 6, CONTACT_OFFERS_TOP, offersBottom,
-                    contactOffersScroll, contactOffersMaxScroll(contactOffers.size()));
+                    visualContactScroll, contactOffersMaxScroll(contactOffers.size()));
         }
         boolean visitsEnabled = com.raidpack.hub.HubTravelRules.VISITS_ENABLED;
         if (!visitsEnabled && HubClient.current.isEmpty()) return;
@@ -2086,7 +2151,9 @@ public final class ProjectYPdaScreen extends Screen {
         }
         RaidTier tier = RaidTier.values()[selectedTier];
         boolean locked = isRaidTierLocked(tier);
-        boolean available = !tier.locations().isEmpty() && !locked;
+        int tier2Passes = localTier2PassCount();
+        boolean needsPass = !locked && tier.number() == 2 && !isLocalCreative() && tier2Passes <= 0;
+        boolean available = !tier.locations().isEmpty() && !locked && !needsPass;
 
         // Grounded selection readout paired with the deploy button along the bottom strip.
         int summaryRight = RAID_DEPLOY_LEFT - 12;
@@ -2094,14 +2161,23 @@ public final class ProjectYPdaScreen extends Screen {
         modern.fillRoundRect(CONTENT_LEFT, ACTION_TOP, summaryRight, ACTION_BOTTOM, 5);
         strokePanel(modern, CONTENT_LEFT, ACTION_TOP, summaryRight, ACTION_BOTTOM, 5, COLOR_CARD_BORDER);
         if (locked) {
-            Component lockedSummary = Component.translatable("pda.raidpack.raid.tier.locked_summary",
-                    tier.number(), Component.translatable(tier.nameKey()));
+            Component lockedSummary = tier.number() == 2
+                    ? Component.translatable("pda.raidpack.raid.tier.t2_hideout_locked_summary")
+                    : Component.translatable("pda.raidpack.raid.tier.locked_summary",
+                            tier.number(), Component.translatable(tier.nameKey()));
             drawTextTruncated(graphics, lockedSummary.getString(), CONTENT_LEFT + 16, summaryRight - 14,
                     ACTION_TOP + 16, COLOR_MUTED, 11);
+        } else if (needsPass) {
+            Component missingPass = Component.translatable("pda.raidpack.raid.tier.t2_pass_missing_summary");
+            drawTextTruncated(graphics, missingPass.getString(), CONTENT_LEFT + 16, summaryRight - 14,
+                    ACTION_TOP + 16, COLOR_DANGER, 11);
         } else {
             String prefix = Component.translatable("pda.raidpack.raid.tier.selected").getString() + ": ";
-            Component target = Component.translatable("pda.raidpack.raid.tier.selected_summary",
-                    tier.number(), Component.translatable(tier.nameKey()));
+            Component target = tier.number() == 2 && !isLocalCreative()
+                    ? Component.translatable("pda.raidpack.raid.tier.t2_ready_summary",
+                            Component.translatable(tier.nameKey()), tier2Passes)
+                    : Component.translatable("pda.raidpack.raid.tier.selected_summary",
+                            tier.number(), Component.translatable(tier.nameKey()));
             drawText(graphics, prefix, CONTENT_LEFT + 16, ACTION_TOP + 16, COLOR_MUTED, 11);
             drawTextTruncated(graphics, target.getString(), CONTENT_LEFT + 16 + textWidth(prefix, 11),
                     summaryRight - 14, ACTION_TOP + 16, COLOR_ACCENT, 11);
@@ -2196,9 +2272,16 @@ public final class ProjectYPdaScreen extends Screen {
         drawThreatMeter(modern, threatMeterLeft, top + 217, tier.number(), locked);
 
         if (!locked) {
-            Component activeLabel = Component.translatable("pda.raidpack.raid.tier.active_contracts", activeContracts);
-            drawTextTruncated(graphics, activeLabel.getString(), left + 22, right - 60,
-                    top + 239, COLOR_MUTED, 10);
+            if (tier.number() == 2) {
+                int passes = localTier2PassCount();
+                Component passLabel = Component.translatable("pda.raidpack.raid.tier.t2_pass_badge", passes);
+                drawTextTruncated(graphics, passLabel.getString(), left + 22, right - 60,
+                        top + 239, passes > 0 || isLocalCreative() ? COLOR_ACCENT : COLOR_DANGER, 10);
+            } else {
+                Component activeLabel = Component.translatable("pda.raidpack.raid.tier.active_contracts", activeContracts);
+                drawTextTruncated(graphics, activeLabel.getString(), left + 22, right - 60,
+                        top + 239, COLOR_MUTED, 10);
+            }
         }
 
         // A single check badge conveys selection without repeating the card's action in text.
@@ -2219,7 +2302,9 @@ public final class ProjectYPdaScreen extends Screen {
             graphics.pose().translate(0.0F, 0.0F, 300.0F);
             try {
                 strokePanel(modern, left, top, right, bottom, 6, selected ? COLOR_ACCENT_SOFT : COLOR_CARD_BORDER);
-                Component lockLabel = Component.translatable("pda.raidpack.raid.tier.locked");
+                Component lockLabel = tier.number() == 2
+                        ? Component.translatable("pda.raidpack.raid.tier.t2_locked_badge")
+                        : Component.translatable("pda.raidpack.raid.tier.locked");
                 int lockWidth = Math.min(right - left - 28, textWidth(lockLabel.getString(), 8) + 30);
                 int lockLeft = right - 16 - lockWidth;
                 modern.setColor(0xFF161F22);
@@ -2302,11 +2387,26 @@ public final class ProjectYPdaScreen extends Screen {
     }
 
     /**
-     * Temporary UI-only lock: higher tiers are shown as "not yet available" until a real
-     * progression gate exists. Server logic and the enum are untouched.
+     * T1 is always open; T2 requires permanent route scouting in the hideout
+     * (and one North Trail Map per deployment); tiers above T2 remain locked.
      */
     private static boolean isRaidTierLocked(RaidTier tier) {
-        return tier.number() >= 2;
+        if (tier.number() >= 3) return true;
+        if (tier.number() == 2) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.player != null && mc.player.isCreative()) return false;
+            return !com.raidpack.hideout.client.HideoutNeededClient.isTier2Unlocked();
+        }
+        return false;
+    }
+
+    private int localTier2PassCount() {
+        return minecraft == null || minecraft.player == null ? 0
+                : com.raidpack.hideout.HideoutService.countTier2Passes(minecraft.player);
+    }
+
+    private boolean isLocalCreative() {
+        return minecraft != null && minecraft.player != null && minecraft.player.isCreative();
     }
 
     private void deployToRaid() {
@@ -2316,6 +2416,9 @@ public final class ProjectYPdaScreen extends Screen {
         selectedTier = Math.max(0, Math.min(selectedTier, RaidTier.values().length - 1));
         RaidTier tier = RaidTier.values()[selectedTier];
         if (tier.locations().isEmpty() || isRaidTierLocked(tier)) {
+            return;
+        }
+        if (tier.number() == 2 && !isLocalCreative() && localTier2PassCount() <= 0) {
             return;
         }
         // Flourish before the blackout: same inspect animation as the H key
@@ -2345,6 +2448,7 @@ public final class ProjectYPdaScreen extends Screen {
         }
         int maxScroll = achievementMaxScroll(list.size());
         if (achievementScroll > maxScroll) achievementScroll = maxScroll;
+        int visualAchScroll = Math.round(UiAnim.clamp(achievementScrollVisual, 0.0F, maxScroll));
         int colWidth = (ACH_LIST_RIGHT - CONTENT_LEFT - ACH_GAP_X) / ACH_COLS;
         int stride = ACH_CARD_H + ACH_GAP_Y;
 
@@ -2354,7 +2458,7 @@ public final class ProjectYPdaScreen extends Screen {
             for (int index = 0; index < list.size(); index++) {
                 int col = index % ACH_COLS;
                 int row = index / ACH_COLS;
-                int cardTop = ACH_BODY_TOP + row * stride - achievementScroll;
+                int cardTop = ACH_BODY_TOP + row * stride - visualAchScroll;
                 int cardBottom = cardTop + ACH_CARD_H;
                 if (cardBottom <= ACH_BODY_TOP || cardTop >= ACH_BODY_BOTTOM) continue;
                 int cardLeft = CONTENT_LEFT + col * (colWidth + ACH_GAP_X);
@@ -2365,7 +2469,7 @@ public final class ProjectYPdaScreen extends Screen {
         } finally {
             graphics.disableScissor();
         }
-        drawScrollbar(modern, ACH_SCROLLBAR_X, ACH_BODY_TOP, ACH_BODY_BOTTOM, achievementScroll, maxScroll);
+        drawScrollbar(modern, ACH_SCROLLBAR_X, ACH_BODY_TOP, ACH_BODY_BOTTOM, visualAchScroll, maxScroll);
     }
 
     private void drawAchievementFilters(GuiGraphics graphics, ExtendedGuiGraphics modern,
@@ -2412,7 +2516,7 @@ public final class ProjectYPdaScreen extends Screen {
             if (inside(x, y, left, TASK_FILTER_TOP, allRight, TASK_FILTER_BOTTOM)) {
                 if (achievementCategory != null) {
                     achievementCategory = null;
-                    achievementScroll = 0;
+                    achievementScroll = 0; achievementScrollVisual = 0.0F;
                     ProjectYUiSounds.click();
                 }
                 return true;
@@ -2424,7 +2528,7 @@ public final class ProjectYPdaScreen extends Screen {
                 if (inside(x, y, left, TASK_FILTER_TOP, right, TASK_FILTER_BOTTOM)) {
                     if (achievementCategory != category) {
                         achievementCategory = category;
-                        achievementScroll = 0;
+                        achievementScroll = 0; achievementScrollVisual = 0.0F;
                         ProjectYUiSounds.click();
                     }
                     return true;
@@ -2443,7 +2547,7 @@ public final class ProjectYPdaScreen extends Screen {
                 if (inside(x, y, sLeft, TASK_FILTER_TOP, statusRight, TASK_FILTER_BOTTOM)) {
                     if (achievementFilter != status) {
                         achievementFilter = status;
-                        achievementScroll = 0;
+                        achievementScroll = 0; achievementScrollVisual = 0.0F;
                         ProjectYUiSounds.click();
                     }
                     return true;
@@ -2627,6 +2731,7 @@ public final class ProjectYPdaScreen extends Screen {
         int maxScroll = historyListMaxScroll(entries.size());
         int scroll = Math.max(0, Math.min(RaidHistoryClient.listScroll(), maxScroll));
         RaidHistoryClient.setListScroll(scroll);
+        int visualHistoryScroll = Math.round(UiAnim.clamp(historyScrollVisual, 0.0F, maxScroll));
         int width = HISTORY_LIST_RIGHT - CONTENT_LEFT;
         int date = CONTENT_LEFT + width * 24 / 100;
         int duration = CONTENT_LEFT + width * 36 / 100;
@@ -2637,7 +2742,7 @@ public final class ProjectYPdaScreen extends Screen {
                 HISTORY_LIST_RIGHT, HISTORY_BODY_BOTTOM);
         try {
             for (int row = 0; row < entries.size(); row++) {
-                int top = HISTORY_BODY_TOP + row * historyListStride() - scroll;
+                int top = HISTORY_BODY_TOP + row * historyListStride() - visualHistoryScroll;
                 int bottom = top + HISTORY_ROW_HEIGHT;
                 if (bottom <= HISTORY_BODY_TOP || top >= HISTORY_BODY_BOTTOM) continue;
                 RaidHistoryEntry entry = entries.get(row);
@@ -2683,7 +2788,7 @@ public final class ProjectYPdaScreen extends Screen {
         } finally {
             graphics.disableScissor();
         }
-        drawScrollbar(modern, HISTORY_SCROLLBAR_X, HISTORY_BODY_TOP, HISTORY_BODY_BOTTOM, scroll, maxScroll);
+        drawScrollbar(modern, HISTORY_SCROLLBAR_X, HISTORY_BODY_TOP, HISTORY_BODY_BOTTOM, visualHistoryScroll, maxScroll);
     }
 
     private void drawHistoryFact(GuiGraphics graphics, ExtendedGuiGraphics modern, int left, int right,
@@ -2811,7 +2916,8 @@ public final class ProjectYPdaScreen extends Screen {
         int top = NOTIFICATION_TOP;
         int maxScroll = notificationMaxScroll();
         notificationScroll = Math.min(notificationScroll, maxScroll);
-        int y = top - notificationScroll;
+        int visualNotifScroll = Math.round(UiAnim.clamp(notificationScrollVisual, 0.0F, maxScroll));
+        int y = top - visualNotifScroll;
         enableDesignScissor(graphics, CONTENT_LEFT, top, CONTENT_RIGHT - 8, CONTENT_BOTTOM);
         try {
             for (var entry : entries) {
@@ -2828,7 +2934,7 @@ public final class ProjectYPdaScreen extends Screen {
         } finally {
             graphics.disableScissor();
         }
-        drawScrollbar(modern, CONTENT_RIGHT - 3, top, CONTENT_BOTTOM, notificationScroll, maxScroll);
+        drawScrollbar(modern, CONTENT_RIGHT - 3, top, CONTENT_BOTTOM, visualNotifScroll, maxScroll);
     }
 
     // ---- notes ----
@@ -2899,11 +3005,12 @@ public final class ProjectYPdaScreen extends Screen {
                 : lines.get(lines.size() - 1).y() + NOTES_LINE_HEIGHT;
         int maxScroll = Math.max(0, contentHeight - (NOTES_BODY_BOTTOM - NOTES_BODY_TOP));
         notesScroll = Math.max(0, Math.min(notesScroll, maxScroll));
+        int visualNotesScroll = Math.round(UiAnim.clamp(notesScrollVisual, 0.0F, maxScroll));
         enableDesignScissor(graphics, NOTES_BODY_LEFT - 6, NOTES_BODY_TOP,
                 NOTES_BODY_RIGHT + 6, NOTES_BODY_BOTTOM);
         try {
             for (NoteLine line : lines) {
-                int lineY = NOTES_BODY_TOP + line.y() - notesScroll;
+                int lineY = NOTES_BODY_TOP + line.y() - visualNotesScroll;
                 if (lineY + line.size() <= NOTES_BODY_TOP || lineY >= NOTES_BODY_BOTTOM) {
                     continue;
                 }
@@ -2913,7 +3020,7 @@ public final class ProjectYPdaScreen extends Screen {
             graphics.disableScissor();
         }
         drawScrollbar(modern, NOTES_SCROLLBAR_X, NOTES_BODY_TOP, NOTES_BODY_BOTTOM,
-                notesScroll, maxScroll);
+                visualNotesScroll, maxScroll);
     }
 
     /** Parses one dossier into absolute offsets so the rendered text and its scroll share one source. */

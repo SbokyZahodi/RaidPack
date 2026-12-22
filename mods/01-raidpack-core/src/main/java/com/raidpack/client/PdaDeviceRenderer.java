@@ -1,6 +1,7 @@
 package com.raidpack.client;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
@@ -8,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
@@ -75,18 +77,22 @@ final class PdaDeviceRenderer implements AutoCloseable {
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
             RenderSystem.enableCull();
             RenderSystem.setShaderColor(1, 1, 1, 1);
+            Lighting.setupLevel(new Matrix4f());
 
             PoseStack pose = new PoseStack();
             pose.mulPoseMatrix(frame.model);
-            // mulPoseMatrix changes positions only. Rotations must also reach
-            // the normal matrix for directional lighting on bevels and arms.
-            frame.model.get3x3(pose.last().normal());
-            int light = LevelRenderer.getLightColor(player.level(), player.blockPosition());
-            int displayGlow = Math.round(8 * screenPower * screenPower * (3 - 2 * screenPower));
-            light = LightTexture.pack(Math.max(displayGlow, LightTexture.block(light)), LightTexture.sky(light));
-            PdaDeviceModel.render(pose, SCENE, light);
-            renderArm(pose, player, true, light);
-            renderArm(pose, player, false, light);
+            // mulPoseMatrix changes positions only. Remove the uniform scene
+            // scale so buffered case/skin normals stay unit-length like baked armor.
+            frame.model.get3x3(pose.last().normal()).scale(1.0F / frame.scale);
+            int worldLight = LevelRenderer.getLightColor(player.level(), player.blockPosition());
+            float glowCurve = screenPower * screenPower * (3 - 2 * screenPower);
+            int caseGlow = Math.round(4 * glowCurve);
+            int armGlow = Math.round(2 * glowCurve);
+            int caseLight = LightTexture.pack(Math.max(caseGlow, LightTexture.block(worldLight)), LightTexture.sky(worldLight));
+            int armLight = LightTexture.pack(Math.max(armGlow, LightTexture.block(worldLight)), LightTexture.sky(worldLight));
+            PdaDeviceModel.render(pose, SCENE, caseLight);
+            renderArm(pose, player, true, armLight);
+            renderArm(pose, player, false, armLight);
             SCENE.endBatch();
             drawGlass(pose);
         }
@@ -132,24 +138,28 @@ final class PdaDeviceRenderer implements AutoCloseable {
         if (player.isInvisible()) return;
         Minecraft mc = Minecraft.getInstance();
         boolean slim = "slim".equals(player.getModelName());
-        if (slim && slimSkin == null) slimSkin = mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM);
-        if (!slim && skin == null) skin = mc.getEntityModels().bakeLayer(ModelLayers.PLAYER);
-        ModelPart root = slim ? slimSkin : skin;
-        ModelPart arm = root.getChild(right ? "right_arm" : "left_arm");
-        ModelPart sleeve = root.getChild(right ? "right_sleeve" : "left_sleeve");
+        HumanoidArm armSide = right ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
         // Skin model pixels: wrist at the distal end of the arm cube. Both
         // forearms inherit the SAME shell transform, so contact cannot drift.
         pose.pushPose();
         try {
             PdaDeviceGrip.apply(pose, right, slim);
-            arm.setPos(0, 0, 0);
-            arm.setRotation(0, 0, 0);
+            if (LegacyArmorFirstPersonRenderer.renderPdaArm(pose, SCENE, light, player, armSide)) {
+                return;
+            }
+            // PdaDeviceGrip composes the bare arm-local space. Cancel the
+            // limb pivot baked into the skin ModelPart without mutating the
+            // cached part, and keep the grip's sleeve visibility rules.
+            pose.translate((right ? 5.0F : -5.0F) / 16.0F, -2.0F / 16.0F, 0);
+            if (slim && slimSkin == null) slimSkin = mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM);
+            if (!slim && skin == null) skin = mc.getEntityModels().bakeLayer(ModelLayers.PLAYER);
+            ModelPart root = slim ? slimSkin : skin;
+            ModelPart arm = root.getChild(right ? "right_arm" : "left_arm");
             arm.render(pose, SCENE.getBuffer(RenderType.entityCutout(player.getSkinTextureLocation())),
                     light, OverlayTexture.NO_OVERLAY);
             if (player.isModelPartShown(right ? net.minecraft.world.entity.player.PlayerModelPart.RIGHT_SLEEVE
                     : net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE)) {
-                sleeve.setPos(0, 0, 0);
-                sleeve.setRotation(0, 0, 0);
+                ModelPart sleeve = root.getChild(right ? "right_sleeve" : "left_sleeve");
                 sleeve.render(pose, SCENE.getBuffer(RenderType.entityCutout(player.getSkinTextureLocation())),
                         light, OverlayTexture.NO_OVERLAY);
             }

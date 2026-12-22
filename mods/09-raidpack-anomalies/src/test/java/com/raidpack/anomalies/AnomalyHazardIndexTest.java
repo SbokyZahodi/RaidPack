@@ -51,7 +51,29 @@ public final class AnomalyHazardIndexTest {
         int[] already = index.nearestSafePoint(60, 60, 2, 24, 2, false, null);
         require(already != null && already[0] == 60 && already[1] == 60, "already safe column is returned unchanged");
 
-        System.out.println("AnomalyHazardIndex tests passed: polygon/box margins, zone vs field separation, segment checks and escape search.");
+        // Underground BOX zone & field must stay invisible to 3D surface queries while blocking underground Y
+        ZoneRegion labBox = new ZoneRegion("agroprom_nii_lab_lower_rad", "anomaly_zone_electra", DIM,
+                new BlockPos(-100, 48, -100), new BlockPos(-60, 62, -60));
+        ZoneRegion labField = new ZoneRegion("anomaly_kissel_nii_lab_01", "anomaly_kissel", DIM,
+                new BlockPos(-81, 48, -81), new BlockPos(-79, 49, -79));
+        AnomalyHazardIndex deepIndex = new AnomalyHazardIndex(DIM, List.of(polyZone, labBox), List.of(labField));
+
+        require(!deepIndex.containsZone(-80, 71, -80, 0), "surface above underground BOX zone must be clear");
+        require(!deepIndex.containsAny(-80, 71, -80, 0), "surface above underground BOX hazards must be clear");
+        require(!deepIndex.containsField(-80, 71, -80, 0), "surface above underground static field must be clear");
+        require(deepIndex.containsZone(-80, 50, -80, 0), "inside underground BOX zone must be detected");
+        require(deepIndex.containsField(-80, 50, -80, 0), "inside underground static field must be detected");
+        require(!deepIndex.segmentCrossesZone(-110, 71, -80, -50, 71, -80, 0, 2.0),
+                "surface route above underground lab must not be blocked");
+        require(deepIndex.segmentCrossesZone(-110, 50, -80, -50, 50, -80, 0, 2.0),
+                "underground route through lab BOX must be flagged");
+        int[] surfaceSafe = deepIndex.nearestSafePoint(-80, 71, -80, 3, 24, 2, true, null);
+        require(surfaceSafe != null && surfaceSafe[0] == -80 && surfaceSafe[1] == -80,
+                "surface point above underground lab is already safe");
+        // Surface polygon stays horizontal regardless of Y
+        require(deepIndex.containsZone(10, 90, 10, 0), "surface polygon still matches at higher ground Y");
+
+        System.out.println("AnomalyHazardIndex tests passed: polygon/box margins, 3D underground isolation, zone vs field separation, segment checks and escape search.");
     }
 
     private static void require(boolean condition, String message) {

@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Y — Студия движка анимации персонажа и NPC</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">PROJECT Y</span>
+        <h1>Движок анимации персонажа и NPC</h1>
+        <span class="sub-tag">Minecraft Rig · 21 кость · 2-Bone IK · Броня Project Y</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="mode-tabs" id="modeTabs">
+          <button data-mode="java" class="active">Java-мод (60 Hz)</button>
+          <button data-mode="ladder">Лестница</button>
+          <button data-mode="treadmill">Беговая дорожка</button>
+          <button data-mode="sandbox">Полигон (WASD)</button>
+          <button data-mode="demo">Демо-цикл</button>
+          <button data-mode="squad">Отряд NPC (×3)</button>
+        </div>
+        <button id="btnClipEditor" class="btn-outline">JSON-клип</button>
+        <button id="btnReset" class="btn-outline">Сброс</button>
+      </div>
+    </header>
+
+    <!-- Main Content: Left Control Rail + 3D Viewport + Optional Right JSON Drawer -->
+    <main class="workspace">
+      <aside class="panel left-panel">
+        <section class="card" id="javaClipsCard">
+          <h2>Реальный Java-движок (MC)</h2>
+          <div class="btn-grid two-col" id="javaClipBtns"></div>
+          <div class="hint" id="javaClipsStatus">Загрузка 60 Hz клипов из Java CharacterAnimEngine...</div>
+        </section>
+
+        <section class="card hidden" id="ladderCard">
+          <h2>Лазанье по лестнице (22 кости)</h2>
+          <div class="btn-grid three-col" id="ladderSubModeBtns">
+            <button data-lmode="auto" class="active">Авто-демо</button>
+            <button data-lmode="up">Подъём ↑</button>
+            <button data-lmode="hold">Удержание</button>
+            <button data-lmode="down">Спуск ↓</button>
+            <button data-lmode="down_step">Шаг вниз</button>
+            <button data-lmode="manual">WASD ручной</button>
+          </div>
+
+          <button id="btnLadderBodycam" class="btn-accent full-btn">1-е лицо на лестнице (тест конуса ±78°)</button>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="ladderSpeedSlider">Темп подъёма</label>
+              <span id="ladderSpeedVal" class="mono">1.05 м/с</span>
+            </div>
+            <input id="ladderSpeedSlider" type="range" min="0.45" max="2.10" step="0.05" value="1.05">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="ladderYawSlider">Поворот шеи (конус ±78°)</label>
+              <span id="ladderYawVal" class="mono">0°</span>
+            </div>
+            <input id="ladderYawSlider" type="range" min="-78" max="78" step="1" value="0">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="ladderPitchSlider">Наклон взгляда (-76°..+74°)</label>
+              <span id="ladderPitchVal" class="mono">6°</span>
+            </div>
+            <input id="ladderPitchSlider" type="range" min="-76" max="74" step="1" value="6">
+          </div>
+
+          <div class="cone-status" id="ladderConeStatus">Конус шеи: свободно (0° / ±78°)</div>
+
+          <label class="check-row">
+            <input id="chkLadderRifle" type="checkbox" checked>
+            <span>Автомат на ремне за спиной</span>
+          </label>
+          <div class="hint">
+            В 1-м лице тяните мышь по экрану, чтобы ощутить мягкий упор шеи (58°→78°). В режиме WASD: W — подъём, S — ускоренный спуск (скольжение по стойкам), Shift — удержание/торможение, Ctrl+S — тихий шаг вниз.
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Модель и броня Project Y</h2>
+          <div class="btn-grid four-col" id="quickArmorBtns">
+            <button data-armor="none" class="active">Скин</button>
+            <button data-armor="bulat">Булат</button>
+            <button data-armor="zarya">Заря</button>
+            <button data-armor="seva">СЕВА</button>
+          </div>
+          <select id="armorSelect" class="full-select" title="Выбрать броню из каталога Project Y">
+            <option value="none">Без брони (Minecraft-скин)</option>
+          </select>
+          <div class="tick-row" id="armorRigRow">
+            <span>Скиннинг брони:</span>
+            <div class="seg-btns" id="armorSkinModeBtns">
+              <button data-skinmode="skinned" class="active">21 кость</button>
+              <button data-skinmode="rigid6">6 жёстких</button>
+            </div>
+          </div>
+          <div class="skin-row">
+            <select id="skinSelect" class="full-select" title="Minecraft-скин 64×64">
+              <option value="mc_test" selected>Скин: MC Тест (контраст рук)</option>
+              <option value="stalker">Скин: Сталкер (MC 64×64)</option>
+              <option value="steve">Скин: Классический Стив</option>
+              <option value="heavy">Скин: Тяжёлый боец</option>
+              <option value="wounded">Скин: Раненый одиночка</option>
+              <option value="cautious">Скин: Разведчик</option>
+            </select>
+            <label class="btn-outline upload-btn" title="Загрузить свой 64×64 Minecraft скин (.png)">
+              .PNG
+              <input id="skinFileInput" type="file" accept="image/png" hidden>
+            </label>
+          </div>
+          <div class="checks-grid">
+            <label class="check-row"><input id="chkSlimArms" type="checkbox"><span>Slim-руки (3px)</span></label>
+            <label class="check-row"><input id="chkBackpack" type="checkbox" checked><span>Рюкзак (MC)</span></label>
+          </div>
+          <div class="hint" id="armorStatus">Модель: кубический Minecraft-персонаж (64×64)</div>
+        </section>
+
+        <section class="card js-only-card ground-only-card">
+          <h2>Движение и аллюр</h2>
+          <div class="btn-grid three-col" id="gaitPresets">
+            <button data-gait="idle">Стойка</button>
+            <button data-gait="crouch_idle">Присед</button>
+            <button data-gait="crouch">Шаг в приседе</button>
+            <button data-gait="walk" class="active">Ходьба</button>
+            <button data-gait="jog">Лёгкий бег</button>
+            <button data-gait="sprint">Спринт</button>
+            <button data-gait="back">Назад</button>
+            <button data-gait="strafe_l">Стрейф ←</button>
+            <button data-gait="strafe_r">Стрейф →</button>
+          </div>
+          <button id="btnJump" class="btn-outline full-btn">Прыжок / Приземление (Space)</button>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="speedSlider">Скорость</label>
+              <span id="speedValue" class="mono">1.55 м/с</span>
+            </div>
+            <input id="speedSlider" type="range" min="0" max="6.2" step="0.05" value="1.55">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="lookYawSlider">Поворот взгляда</label>
+              <span id="lookYawValue" class="mono">0°</span>
+            </div>
+            <input id="lookYawSlider" type="range" min="-180" max="180" step="1" value="0">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="lookPitchSlider">Наклон взгляда</label>
+              <span id="lookPitchValue" class="mono">0°</span>
+            </div>
+            <input id="lookPitchSlider" type="range" min="-45" max="45" step="1" value="0">
+          </div>
+
+          <label class="check-row">
+            <input id="chkStrafe" type="checkbox">
+            <span>Режим стрейфа (корпус по взгляду)</span>
+          </label>
+        </section>
+
+        <section class="card js-only-card">
+          <h2>Профиль персонажа / NPC</h2>
+          <div class="btn-grid two-col" id="profileButtons">
+            <button data-profile="stalker" class="active">Сталкер</button>
+            <button data-profile="heavy">Тяжёлый / Экзо</button>
+            <button data-profile="wounded">Раненый</button>
+            <button data-profile="cautious">Тактический</button>
+          </div>
+          <p class="hint" id="profileDesc"></p>
+        </section>
+
+        <section class="card js-only-card ground-only-card">
+          <h2>Гибридные слои (JSON-клипы)</h2>
+          <div class="layer-stack">
+            <div class="action-label">Слой 1: Оружие (в спринте → Такт. спринт)</div>
+            <div class="btn-grid three-col" id="weaponStanceBtns">
+              <button data-stance="none" class="active">Без оружия</button>
+              <button data-stance="low_ready">Наизготовку</button>
+              <button data-stance="ads">Прицел (ADS)</button>
+            </div>
+            <button id="btnFireRecoil" class="btn-accent full-btn">Выстрел / Отдача (F)</button>
+            <div class="action-label">Слой 2: Действия NPC (поверх движения / лут)</div>
+            <div class="btn-grid three-col" id="actionClipBtns">
+              <button data-clip="check_watch">Часы</button>
+              <button data-clip="radio_call">Рация</button>
+              <button data-clip="wave_signal">Жест</button>
+            </div>
+            <button id="btnLootNpc" class="btn-outline full-btn">Обыск НПС / Лут тела (G)</button>
+          </div>
+        </section>
+
+        <section class="card js-only-card">
+          <h2>Тюнинг биомеханики</h2>
+          <div class="slider-row">
+            <div class="slider-head"><label for="paramMass">Масса / инерция</label><span id="paramMassVal" class="mono">1.00×</span></div>
+            <input id="paramMass" type="range" min="0.6" max="2.0" step="0.05" value="1.0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label for="paramStride">Длина шага</label><span id="paramStrideVal" class="mono">1.00×</span></div>
+            <input id="paramStride" type="range" min="0.72" max="1.25" step="0.02" value="1.0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label for="paramLean">Наклон корпуса</label><span id="paramLeanVal" class="mono">1.00×</span></div>
+            <input id="paramLean" type="range" min="0.4" max="1.6" step="0.05" value="1.0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label for="paramArms">Амплитуда рук</label><span id="paramArmsVal" class="mono">1.00×</span></div>
+            <input id="paramArms" type="range" min="0.3" max="1.5" step="0.05" value="1.0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label for="paramAsym">Асимметрия (хромота)</label><span id="paramAsymVal" class="mono">0%</span></div>
+            <input id="paramAsym" type="range" min="0" max="1.0" step="0.05" value="0">
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Визуализация и тик</h2>
+          <div class="checks-grid">
+            <label class="check-row"><input id="ovSkeleton" type="checkbox"><span>Скелет (кости)</span></label>
+            <label class="check-row"><input id="ovXray" type="checkbox"><span>Рентген модели</span></label>
+            <label class="check-row"><input id="ovIK" type="checkbox" checked><span>IK-замки стоп</span></label>
+            <label class="check-row"><input id="ovTrails" type="checkbox" checked><span>3D-дуги стоп</span></label>
+            <label class="check-row"><input id="ovCom" type="checkbox"><span>Центр тяжести</span></label>
+            <label class="check-row"><input id="ovGhosts" type="checkbox"><span>След (Onion)</span></label>
+          </div>
+          <div class="tick-row">
+            <span>Частота симуляции:</span>
+            <div class="seg-btns" id="tickRateBtns">
+              <button data-hz="60" class="active">60 Hz</button>
+              <button data-hz="20">20 Hz (MC)</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- 3D Viewport -->
+      <section class="viewport-wrap">
+        <canvas id="glCanvas"></canvas>
+
+        <!-- HUD overlay top-left -->
+        <div class="hud-overlay top-left" id="hudStatus">
+          <div class="hud-badge" id="hudModeLabel">БЕГОВАЯ ДОРОЖКА</div>
+          <div class="hud-metrics">
+            <span>V: <b id="mSpeed">1.55</b> м/с</span>
+            <span>Шаг: <b id="mStride">1.38</b> м</span>
+            <span>Каденс: <b id="mCadence">135</b>/мин</span>
+            <span>Стойка: <b id="mStance">Обычная</b></span>
+            <span>Опора: <b id="mSupport">Двойная</b></span>
+            <span>Скольж.: <b id="mSlide">0.0</b> мм</span>
+          </div>
+        </div>
+
+        <!-- Camera presets top-right -->
+        <div class="hud-overlay top-right cam-stack">
+          <div class="cam-pills" id="camPresets">
+            <button data-cam="firstPerson">1-е лицо (Bodycam)</button>
+            <button data-cam="threeQuarter" class="active">3/4</button>
+            <button data-cam="side">Сбоку</button>
+            <button data-cam="front">Спереди</button>
+            <button data-cam="back">Сзади</button>
+            <button data-cam="chase">За спиной</button>
+          </div>
+          <div class="bodycam-bar hidden" id="bodycamBar">
+            <div class="bodycam-row">
+              <span>Взгляд:</span>
+              <div class="seg-btns" id="fpPitchPresets">
+                <button data-pitch="0">0°</button>
+                <button data-pitch="45">45°</button>
+                <button data-pitch="72" class="active">72°</button>
+                <button data-pitch="88">88°</button>
+              </div>
+              <span class="mono" id="fpPitchVal">72°</span>
+            </div>
+            <div class="bodycam-row">
+              <input id="fpPitchSlider" type="range" min="-25" max="88" step="1" value="72">
+            </div>
+            <div class="bodycam-row hidden" id="fpYawRow">
+              <span>Шея Yaw:</span>
+              <span class="mono" id="fpYawVal">0° / ±78°</span>
+            </div>
+            <div class="bodycam-row">
+              <span>FOV:</span>
+              <div class="seg-btns" id="fpFovBtns">
+                <button data-fov="70" class="active">70°</button>
+                <button data-fov="80">80°</button>
+                <button data-fov="90">90°</button>
+              </div>
+              <span class="mono" id="fpBackInfo">Откат: 38 см</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sandbox controls hint -->
+        <div class="hud-overlay bottom-left hint-bar" id="controlsHint">
+          ЛКМ/ПКМ — вращать камеру · Колесо — зум · Пробел — пауза
+        </div>
+
+        <!-- Events ticker -->
+        <div class="hud-overlay bottom-right event-log" id="eventLog"></div>
+      </section>
+
+      <!-- Collapsible JSON Clip Editor Drawer -->
+      <aside class="panel right-panel hidden" id="clipEditorDrawer">
+        <div class="drawer-head">
+          <h2>Редактор JSON-клипа</h2>
+          <button id="btnCloseEditor" class="btn-icon" title="Закрыть">✕</button>
+        </div>
+        <div class="editor-controls">
+          <select id="clipSelect">
+            <option value="low_ready">low_ready — Наизготовку</option>
+            <option value="tac_sprint">tac_sprint — Тактический спринт</option>
+            <option value="ads">ads — Прицеливание (ADS)</option>
+            <option value="check_watch">check_watch — Проверить часы</option>
+            <option value="radio_call">radio_call — Связь по рации</option>
+            <option value="wave_signal">wave_signal — Жест «За мной»</option>
+            <option value="loot_corpse">loot_corpse — Обыск НПС (лут трупа)</option>
+          </select>
+          <button id="btnApplyClip" class="btn-accent">Применить и проиграть</button>
+        </div>
+        <textarea id="clipJsonArea" spellcheck="false"></textarea>
+        <div id="clipEditorStatus" class="editor-status">Готово. Углы заданы в градусах [pitch, yaw, roll] с эрмитовой интерполяцией.</div>
+      </aside>
+    </main>
+
+    <!-- Bottom Time & Telemetry Lab Strip -->
+    <footer class="bottom-bar">
+      <div class="transport">
+        <button id="btnPlayPause" class="btn-accent">Пауза</button>
+        <button id="btnStepTick" class="btn-outline" title="Продвинуть на 1 фиксированный тик">+1 тик</button>
+        <div class="seg-btns" id="timeScaleBtns">
+          <button data-scale="0.1">0.1×</button>
+          <button data-scale="0.25">0.25×</button>
+          <button data-scale="0.5">0.5×</button>
+          <button data-scale="1" class="active">1.0×</button>
+        </div>
+      </div>
+
+      <div class="gait-lab">
+        <canvas id="telemetryCanvas" width="760" height="72"></canvas>
+      </div>
+
+      <div class="legend">
+        <span><i class="dot green"></i>Опора Л/П</span>
+        <span><i class="dot amber"></i>Колено Л/П</span>
+        <span><i class="dot cyan"></i>Таз Y</span>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

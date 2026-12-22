@@ -55,5 +55,73 @@
         "radius": 24
       }
     ]
+  },
+  {
+    "id": "riper",
+    "name": "Рипер",
+    "location": "svalka",
+    "spawnChance": 0.30,
+    "faction": "BANDIT",
+    "template": "project_y_master",
+    "rank": "MASTER",
+    "boss": {
+      "armor": "raidpack:legacy_armor_sc2019_25067",
+      "weapon": "tacz:sks_tactical",
+      "health": 180.0
+    },
+    "guards": {
+      "name": "Шестёрка Рипера",
+      "count": 4,
+      "rank": "VETERAN",
+      "armor": "raidpack:legacy_armor_sc2019_25071",
+      "weapon": "tacz:rpk",
+      "attachments": {
+        "EXTENDED_MAG": "tacz:extended_mag_3"
+      },
+      "combatStyle": "SUPPRESSIVE",
+      "health": 60.0
+    },
+    "loot": {
+      "value": 72000,
+      "uniqueWeapon": "vyshibala",
+      "items": [
+        {
+          "id": "substation_resonator",
+          "count": 1
+        },
+        {
+          "id": "convoy_cipher",
+          "count": 1
+        }
+      ],
+      "ammoId": "tacz:762x39",
+      "ammoCount": 60,
+      "medkits": 2
+    },
+    "announcement": "Главарь бандитов, походу, снова отправил свой элитный отряд мародёрить. Сталкеры, лучше не светитесь, пока эти мрази не свалят.",
+    "markerLabel": "Рипер",
+    "zones": [
+      {
+        "id": "depot",
+        "label": "Железнодорожное депо",
+        "x": -4185,
+        "z": 2255,
+        "radius": 22
+      },
+      {
+        "id": "north_camp",
+        "label": "Северная контора и автопарк",
+        "x": -4405,
+        "z": 1970,
+        "radius": 20
+      },
+      {
+        "id": "east_docks",
+        "label": "Восточные контейнерные доки",
+        "x": -3777,
+        "z": 2431,
+        "radius": 22
+      }
+    ]
   }
 ]

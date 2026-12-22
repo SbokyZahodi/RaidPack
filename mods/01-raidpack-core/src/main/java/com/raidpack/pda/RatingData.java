@@ -87,6 +87,20 @@ public final class RatingData {
                 ? RatingProgression.migrate(data.getInt(OLD_RAID_START_KEY)) : get(data);
     }
 
+    /** Discard any rating gained above the raid baseline when a raid fails. */
+    public static int forfeitRaidGain(CompoundTag data) {
+        if (!hasRaid(data)) {
+            return get(data);
+        }
+        int startHalf = raidStart(data) * 2;
+        int current = halfPoints(data);
+        if (current > startHalf) {
+            data.putInt(KEY, startHalf);
+            return startHalf / 2;
+        }
+        return current / 2;
+    }
+
     public static void endRaid(CompoundTag data) {
         data.remove(RAID_START_KEY);
         data.remove(OLD_RAID_START_KEY);

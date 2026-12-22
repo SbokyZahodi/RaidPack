@@ -124,6 +124,8 @@ final class ProjectYWorldDeleteDialog extends ProjectYMenuDialog {
     private static final class JourneyMapOption extends Checkbox {
         private final ProjectYWorldDeleteDialog dialog;
         private final CheckBox original;
+        private float hoverProgress;
+        private float checkProgress;
 
         private static Checkbox create(ProjectYWorldDeleteDialog dialog, int y) {
             for (GuiEventListener child : dialog.confirmation.children()) {
@@ -139,6 +141,7 @@ final class ProjectYWorldDeleteDialog extends ProjectYMenuDialog {
                     Component.translatable("menu.raidpack.delete_journeymap"), original.getToggled());
             this.dialog = dialog;
             this.original = original;
+            this.checkProgress = original.getToggled() ? 1.0F : 0.0F;
         }
 
         @Override
@@ -151,18 +154,23 @@ final class ProjectYWorldDeleteDialog extends ProjectYMenuDialog {
 
         @Override
         public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            float dt = dialog.dialogFrameDt();
+            hoverProgress = UiAnim.approach(hoverProgress, isHoveredOrFocused() ? 1.0F : 0.0F, dt, 18.0F);
+            checkProgress = UiAnim.approach(checkProgress, selected() ? 1.0F : 0.0F, dt, 22.0F);
             ExtendedGuiGraphics modern = new ExtendedGuiGraphics(graphics);
             int x = getX();
             int y = getY() + 3;
-            int border = isHoveredOrFocused() || selected() ? ProjectYMenuArt.AMBER : 0x996A7376;
-            modern.setColor(0xE5182023);
+            float highlight = Math.max(hoverProgress, checkProgress);
+            int border = UiAnim.lerpArgb(0x996A7376, ProjectYMenuArt.AMBER, highlight);
+            modern.setColor(UiAnim.lerpArgb(0xE5182023, 0xE8242B2D, hoverProgress));
             modern.fillRoundRect(x, y, x + 14, y + 14, 3);
             modern.setColor(border);
-            modern.setStrokeWidth(0.65F);
+            modern.setStrokeWidth(UiAnim.lerp(0.65F, 0.85F, highlight));
             modern.strokeRoundRect(x + 0.5F, y + 0.5F, x + 13.5F, y + 13.5F, 3);
-            if (selected()) {
-                FieldHudArt.line(modern, x + 3.5F, y + 7, x + 6, y + 9.5F, 1.2F, border);
-                FieldHudArt.line(modern, x + 6, y + 9.5F, x + 10.5F, y + 4.5F, 1.2F, border);
+            if (checkProgress > 0.02F) {
+                int tickColor = UiAnim.scaleAlpha(border, checkProgress);
+                FieldHudArt.line(modern, x + 3.5F, y + 7, x + 6, y + 9.5F, 1.2F, tickColor);
+                FieldHudArt.line(modern, x + 6, y + 9.5F, x + 10.5F, y + 4.5F, 1.2F, tickColor);
             }
             dialog.drawLabel(graphics, getMessage(), x + 22, y + 2.5F, ProjectYMenuArt.TEXT, 9);
         }

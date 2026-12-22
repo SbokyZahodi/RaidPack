@@ -10,7 +10,16 @@ import java.util.Random;
  * exercised directly in standalone unit tests.
  */
 public final class BlowoutEffectsMath {
+    /** Number of segments forming the main lightning trunk (followed by branch segments). */
+    public static final int MAIN_TRUNK_SEGMENTS = 14;
+
     private BlowoutEffectsMath() {
+    }
+
+    /** Functional lookup of the outdoor roof/terrain surface Y for a world column ({@link Integer#MIN_VALUE} if unloaded). */
+    @FunctionalInterface
+    public interface SurfaceHeightLookup {
+        int surfaceY(int blockX, int blockZ);
     }
 
     /** One illuminated 3D ribbon segment of a lightning trunk or fork branch. */
@@ -52,7 +61,7 @@ public final class BlowoutEffectsMath {
             float baseWidth,
             Random random
     ) {
-        int steps = 14;
+        int steps = MAIN_TRUNK_SEGMENTS;
         float[] px = new float[steps + 1];
         float[] py = new float[steps + 1];
         float[] pz = new float[steps + 1];
@@ -84,6 +93,7 @@ public final class BlowoutEffectsMath {
             segments.add(new Segment(px[i], py[i], pz[i], px[i + 1], py[i + 1], pz[i + 1], w, 1.0F));
         }
 
+        float floorY = Math.min(topY, botY);
         int branches = 2 + random.nextInt(3);
         for (int b = 0; b < branches; b++) {
             int anchor = 2 + random.nextInt(steps - 4);
@@ -98,18 +108,90 @@ public final class BlowoutEffectsMath {
             float stepOut = stepDown * (0.45F + random.nextFloat() * 0.45F);
 
             for (int s = 0; s < branchSteps; s++) {
+                if (by <= floorY + 0.5F) {
+                    break;
+                }
                 float taper = 1.0F - s / (float) branchSteps;
                 float nx = bx + dirX * stepOut + (random.nextFloat() * 2.0F - 1.0F) * 2.2F;
                 float ny = by - stepDown * (0.75F + random.nextFloat() * 0.45F);
                 float nz = bz + dirZ * stepOut + (random.nextFloat() * 2.0F - 1.0F) * 2.2F;
+                boolean hitFloor = false;
+                if (ny < floorY) {
+                    float denom = by - ny;
+                    float frac = denom > 1.0E-4F ? (by - floorY) / denom : 0.0F;
+                    nx = bx + (nx - bx) * frac;
+                    nz = bz + (nz - bz) * frac;
+                    ny = floorY;
+                    hitFloor = true;
+                }
                 segments.add(new Segment(bx, by, bz, nx, ny, nz,
                         baseWidth * (0.28F + 0.30F * taper), 0.58F + 0.32F * taper));
                 bx = nx;
                 by = ny;
                 bz = nz;
+                if (hitFloor) {
+                    break;
+                }
             }
         }
         return segments;
+    }
+
+    /** True when the 3D point lies at or above the outdoor roof/terrain surface in a loaded column. */
+    public static boolean isPointOutdoor(
+            float x, float y, float z,
+            SurfaceHeightLookup lookup,
+            float surfaceTolerance
+    ) {
+        if (lookup == null || !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
+            return false;
+        }
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        int surfaceY = lookup.surfaceY(bx, bz);
+        if (surfaceY == Integer.MIN_VALUE) {
+            return false;
+        }
+        return y >= surfaceY - surfaceTolerance;
+    }
+
+    /** True when the entire segment (endpoints and interior thirds) stays outdoors above roofs and terrain. */
+    public static boolean isSegmentOutdoor(
+            Segment seg,
+            SurfaceHeightLookup lookup,
+            float surfaceTolerance
+    ) {
+        if (seg == null) {
+            return false;
+        }
+        for (int i = 0; i <= 3; i++) {
+            float t = i / 3.0F;
+            float px = seg.x0() + (seg.x1() - seg.x0()) * t;
+            float py = seg.y0() + (seg.y1() - seg.y0()) * t;
+            float pz = seg.z0() + (seg.z1() - seg.z0()) * t;
+            if (!isPointOutdoor(px, py, pz, lookup, surfaceTolerance)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Filters lightning segments so neither trunk nor branches can enter indoor or subterranean spaces. */
+    public static List<Segment> filterOutdoorSegments(
+            List<Segment> segments,
+            SurfaceHeightLookup lookup,
+            float surfaceTolerance
+    ) {
+        if (segments == null || segments.isEmpty() || lookup == null) {
+            return List.of();
+        }
+        List<Segment> kept = new ArrayList<>(segments.size());
+        for (Segment seg : segments) {
+            if (isSegmentOutdoor(seg, lookup, surfaceTolerance)) {
+                kept.add(seg);
+            }
+        }
+        return kept;
     }
 
     /** Speed-of-sound delay in ticks (~340 m/s -> ~17-18 blocks/tick) between flash and thunderclap. */

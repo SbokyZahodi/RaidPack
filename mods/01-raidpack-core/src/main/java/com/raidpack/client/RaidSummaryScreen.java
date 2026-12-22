@@ -50,9 +50,10 @@ public final class RaidSummaryScreen extends Screen {
     private static final int BODY_PADDING_BOTTOM = 20;
     private static final int BODY_HEIGHT = BODY_PADDING_TOP + BODY_CONTENT_HEIGHT + BODY_PADDING_BOTTOM;
     private static final float REASON_SCALE = 1.3F;
-    private static final int CELL_FILL = 0x9E101518;
-    private static final int CORNER_TICK = 0x5CC3B796;
-    private static final int TRACK_FILL = 0xFF2C3336;
+    private static final int CELL_FILL = 0x7608090B;
+    private static final int CORNER_TICK = 0x74FFAF32;
+    private static final int TRACK_FILL = 0x5E1E2025;
+    private static final int BUTTON_INK = 0xFF14120E;
     private static final int ACCENT = FieldInventoryTheme.ACCENT;
     private static final int DANGER = GlassTheme.DANGER;
     private static final int AMBER_GRAIN_WIDTH = 468;
@@ -103,7 +104,7 @@ public final class RaidSummaryScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        GlassTheme.drawBackdrop(graphics, width, height);
+        FieldInventoryTheme.drawBackdrop(graphics, width, height);
         graphics.pose().pushPose();
         graphics.pose().translate(originX, originY, 0);
         graphics.pose().scale(scale, scale, 1);
@@ -145,8 +146,8 @@ public final class RaidSummaryScreen extends Screen {
             SmoothGuiTextures.drawTinted(graphics, art.texture(), 0.78F, 0.80F, 0.82F, 0.54F, () ->
                     graphics.blit(art.texture(), artLeft, artTop, artWidth, artHeight,
                             0, srcY, srcWidth, srcHeight, art.width(), art.height()));
-            drawHorizontalFade(graphics, artLeft, artTop, artRight, headerBottom, 0xFF1A2125, 0x381A2125);
-            graphics.fillGradient(artLeft, artTop, artRight, headerBottom, 0x181A2125, 0xEA1A2125);
+            drawHorizontalFade(graphics, artLeft, artTop, artRight, headerBottom, 0xFF0F1012, 0x380F1012);
+            graphics.fillGradient(artLeft, artTop, artRight, headerBottom, 0x180F1012, 0xEA0F1012);
             graphics.flush();
         } finally {
             graphics.disableScissor();
@@ -163,7 +164,7 @@ public final class RaidSummaryScreen extends Screen {
         int chipLeft = CONTENT_RIGHT - chipWidth;
         int chipTop = panelTop + 17;
         int chipBottom = panelTop + 36;
-        GlassTheme.fillRoundRect(ui, chipLeft, chipTop, CONTENT_RIGHT, chipBottom, 0xB8101518, 3.0F);
+        GlassTheme.fillRoundRect(ui, chipLeft, chipTop, CONTENT_RIGHT, chipBottom, 0xC40B0C0E, 3.0F);
         ui.setColor(FieldInventoryTheme.CELL_BORDER);
         ui.setStrokeWidth(0.65F);
         ui.strokeRoundRect(chipLeft + 0.5F, chipTop + 0.5F, CONTENT_RIGHT - 0.5F, chipBottom - 0.5F, 3.0F);
@@ -193,7 +194,7 @@ public final class RaidSummaryScreen extends Screen {
 
         int infoLeft = RANK_LEFT + 86;
         int infoMaxWidth = RANK_RIGHT - 14 - infoLeft;
-        text(graphics, label("rank_and_rating"), infoLeft, bodyTop + 29, 0xFF9AA3A2,
+        text(graphics, label("rank_and_rating"), infoLeft, bodyTop + 29, FieldInventoryTheme.MUTED,
                 fittingScale(label("rank_and_rating"), 1.0F, infoMaxWidth));
 
         var rankTitle = Component.translatable(rank.titleKey()).withStyle(style -> style.withBold(true));
@@ -259,7 +260,7 @@ public final class RaidSummaryScreen extends Screen {
 
     private void drawContinue(GuiGraphics graphics, ExtendedGuiGraphics ui, boolean hovered) {
         GlassTheme.fillRoundRect(ui, RIGHT_COL_LEFT, buttonTop, RIGHT_COL_RIGHT, buttonBottom,
-                hovered ? FieldInventoryTheme.TEXT : ACCENT, 4.0F);
+                hovered ? FieldInventoryTheme.ACCENT_BRIGHT : ACCENT, 4.0F);
         int grainLeft = RIGHT_COL_LEFT + 4;
         int grainTop = buttonTop + 4;
         int grainWidth = RIGHT_COL_RIGHT - RIGHT_COL_LEFT - 8;
@@ -273,14 +274,14 @@ public final class RaidSummaryScreen extends Screen {
         int centerY = (buttonTop + buttonBottom) / 2;
         int keyLeft = RIGHT_COL_RIGHT - 46;
         int keyRight = RIGHT_COL_RIGHT - 8;
-        ui.setColor(FieldInventoryTheme.PANEL);
+        ui.setColor(BUTTON_INK);
         ui.setStrokeWidth(0.65F);
         ui.strokeRoundRect(keyLeft, buttonTop + 8, keyRight, buttonBottom - 8, 2.0F);
         centeredText(graphics, Component.literal("Enter"), (keyLeft + keyRight) / 2.0F, centerY,
-                FieldInventoryTheme.PANEL, 1.05F);
+                BUTTON_INK, 1.05F);
         var close = label("close").withStyle(style -> style.withBold(true));
         centeredText(graphics, close, (RIGHT_COL_LEFT + keyLeft) / 2.0F, centerY,
-                FieldInventoryTheme.PANEL, fittingScale(close, 1.45F, keyLeft - RIGHT_COL_LEFT - 14));
+                BUTTON_INK, fittingScale(close, 1.45F, keyLeft - RIGHT_COL_LEFT - 14));
     }
 
     private static void drawCellCard(GuiGraphics graphics, ExtendedGuiGraphics ui,

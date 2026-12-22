@@ -11,6 +11,7 @@ import com.raidpack.anomalies.EventAnomalyFields;
 import com.raidpack.region.ZoneRegion;
 import com.raidpack.ai.NpcLootTable;
 import com.raidpack.ai.NpcSupplies;
+import com.raidpack.ai.RaidSquadDirector;
 import com.raidpack.ai.RankedNpcEquipment;
 import com.raidpack.ai.SquadRank;
 import com.raidpack.ai.awareness.CombatAwareness;
@@ -21,6 +22,7 @@ import com.raidpack.ai.corpse.CorpseEntity;
 import com.raidpack.ai.corpse.CorpseSpawnEvents;
 import com.raidpack.ai.trade.TraderEntity;
 import com.raidpack.content.discovery.DiscoveryStashLoot;
+import com.raidpack.content.discovery.RaidIntelData;
 import com.raidpack.decor.CrateCapacity;
 import com.raidpack.decor.DecorCrateStorage;
 import com.raidpack.decor.RaidCrateLoot;
@@ -51,6 +53,7 @@ import com.mojang.logging.LogUtils;
 import mod.cdv.tnpc.entity.AutoGunOperator;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -129,7 +132,7 @@ public final class RaidEventDirector {
         final Set<UUID> wave = new HashSet<>();
         ItemStack sealedReward = ItemStack.EMPTY;
         long nextWaveAttempt;
-        boolean claimed;
+        boolean claimed, riftAbandonWarned;
         UUID trader, crate;
         HotZones.Site hotZone;
         String traderId = "";
@@ -140,8 +143,8 @@ public final class RaidEventDirector {
         UUID runnerCaseId;
         int runnerReward;
         boolean runnerFound, runnerPaid;
-        /** The vault-case tip PDA drops once, when the last hot zone guard falls. */
-        boolean navodkaDropped;
+        /** Garrison sweep & internal stash discovery state for a hot zone. */
+        final HotZones.Progress hotZoneProgress = new HotZones.Progress();
         Encounter(RaidEventRules.Kind kind, Vec3 anchor, long now) {
             this.kind = kind; this.anchor = anchor;
             started = now;
@@ -167,12 +170,13 @@ public final class RaidEventDirector {
         finish();
         for (var channel : RaidEventRules.Channel.values()) {
             if (channel == RaidEventRules.Channel.CONVOY || channel == RaidEventRules.Channel.SCIENTISTS
-                    || channel == RaidEventRules.Channel.AMBUSH) continue;
+                    || channel == RaidEventRules.Channel.AMBUSH || channel == RaidEventRules.Channel.HIT) continue;
             CHANNELS.put(channel, new RaidEventDirector(player, simulation, adapter, channel));
         }
         ConvoyEventDirector.begin(player, simulation.session(), adapter);
         ScientistScanDirector.begin(player, simulation.session(), adapter);
         BanditAmbushDirector.begin(player, simulation.session(), adapter);
+        HitSquadDirector.begin(player, simulation.session(), adapter);
         FieldTrade.install(RaidEventDirector::buy);
     }
     /** Populate while the entry transition still covers the field. No later static rerolls. */
@@ -180,6 +184,7 @@ public final class RaidEventDirector {
         ConvoyEventDirector.onRaidStarted(player);
         ScientistScanDirector.onRaidStarted(player);
         BanditAmbushDirector.onRaidStarted(player);
+        HitSquadDirector.onRaidStarted(player);
         for (var director : CHANNELS.values()) {
             if (!director.owner.equals(player.getUUID())) continue;
             director.schedule = new RaidEventRules.Schedule(director.channel, director.now(),
@@ -197,6 +202,7 @@ public final class RaidEventDirector {
         ConvoyEventDirector.finish();
         ScientistScanDirector.finish();
         BanditAmbushDirector.finish();
+        HitSquadDirector.finish();
         for (var director : CHANNELS.values()) director.cleanup();
         CHANNELS.clear();
         FieldTrade.clear();
@@ -227,6 +233,7 @@ public final class RaidEventDirector {
         ConvoyEventDirector.tick(player);
         ScientistScanDirector.tick(player);
         BanditAmbushDirector.tick(player);
+        HitSquadDirector.tick(player);
         for (var director : List.copyOf(CHANNELS.values()))
             if (director.owner.equals(player.getUUID())) director.update(player);
     }
@@ -256,7 +263,7 @@ public final class RaidEventDirector {
         }
         if (now() >= event.expires) {
             EventAnomalyFields.remove(level, fieldOwner(event));
-            if (event.crate != null && level.getEntity(event.crate) instanceof AnomalousDeviceEntity device && device.progress() < 100) {
+            if (event.crate != null && level.getEntity(event.crate) instanceof AnomalousDeviceEntity device && device.progress() < 100 && !device.destroyed()) {
                 device.progress(100);
             }
             clearMarker();
@@ -276,6 +283,7 @@ public final class RaidEventDirector {
         if (event.kind == RaidEventRules.Kind.AIRDROP) { tickDrop(event); return; }
         if (event.kind == RaidEventRules.Kind.RIFT) { tickRift(player, event); return; }
         if (event.kind == RaidEventRules.Kind.UNSTABLE) return;
+        if (event.kind == RaidEventRules.Kind.HOTZONE) { tickHotZone(player, event); return; }
         if (CombatAwareness.holding()) return;
         if (event.kind == RaidEventRules.Kind.ROAMER) tickRoamer(event);
         if (event.kind == RaidEventRules.Kind.RUNNER) tickRunner(player, event);
@@ -346,6 +354,7 @@ public final class RaidEventDirector {
                         case CONVOY -> throw new IllegalStateException("Convoy handled by its own director");
                         case SCIENTISTS -> throw new IllegalStateException("Scientists handled by their own director");
                         case AMBUSH -> throw new IllegalStateException("Ambush handled by its own director");
+                        case HIT -> throw new IllegalStateException("Hit squad handled by its own director");
                         case HOTZONE -> throw new IllegalStateException("Hot zones require an authored site");
                     };
                     if (!success) { cleanup(); continue; }
@@ -435,6 +444,9 @@ public final class RaidEventDirector {
             if (!placement.canAppear(point, false)) continue;
             AutoGunOperator guard = fighter(event, point, faction, SquadRank.VETERAN, faction.memberTitle());
             if (guard == null) continue;
+            // Hot-zone guards must not confuse the player with unrelated random stash leads;
+            // the last guard carries the dedicated lead to this site's own internal stash.
+            stripOrdinaryPda(guard);
             guard.getPersistentData().putString("project_y_squad_id", session + "_hotzone");
             event.enemies.add(guard.getUUID());
             if (event.holds.size() == count) return true;
@@ -623,6 +635,7 @@ public final class RaidEventDirector {
             if (dist2 < minDist2 || dist2 > fallbackMaxDist2
                     || ax * ax + az * az < 48.0D * 48.0D
                     || isHotZoneStash(level, pos)
+                    || com.raidpack.content.structures.VaultRoomBounds.contains(pos)
                     || storage.isPlayerPlaced(pos) || storage.hasHistory(pos)
                     || !RaidCrateLoot.isRaidLootPos(level, pos)) continue;
             boolean protectedArea = ZoneRegionStore.get(level).all().stream().anyMatch(region ->
@@ -649,7 +662,7 @@ public final class RaidEventDirector {
                 level.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
             }
             var block = level.getBlockState(pos).getBlock();
-            if (!RaidCrateLoot.isLootCrate(block)) continue;
+            if (!RaidCrateLoot.isLootCrate(block) || RaidCrateLoot.isVaultSafe(block)) continue;
             RaidCrateLoot.fillIfNeeded(level, pos);
             var contents = storage.getOrCreate(pos, CrateCapacity.forBlock(block));
             if (fallbackCrate == null) fallbackCrate = pos;
@@ -907,9 +920,26 @@ public final class RaidEventDirector {
     /** The anomaly and source-attached machinery follow the same authoritative run. */
     private void tickRift(ServerPlayer player, Encounter event) {
         if (!(level.getEntity(event.crate) instanceof AnomalousDeviceEntity device)) return;
+        if (event.rift.destroyed()) return;
         if (!CombatAwareness.holding()) for (var hold : event.holds.entrySet()) {
             if (living(hold.getKey()) instanceof AutoGunOperator guard && guard.getTarget() == null)
                 adapter.move(guard.getUUID(), position(hold.getValue()));
+        }
+        double defendRadius = AnomalousEventRules.RIFT_DEFEND_RADIUS;
+        boolean playerNear = player.distanceToSqr(event.anchor) <= defendRadius * defendRadius;
+        if (CombatAwareness.holding()) {
+            event.rift.abandonTick(now(), true);
+            event.riftAbandonWarned = false;
+        } else if (event.rift.abandonTick(now(), playerNear)) {
+            destroyRift(player, event, device);
+            return;
+        } else if (event.rift.abandoned()) {
+            if (!event.riftAbandonWarned) {
+                event.riftAbandonWarned = true;
+                player.displayClientMessage(Component.literal("Вы покинули зону защиты — мутанты уничтожат установку."), true);
+            }
+        } else {
+            event.riftAbandonWarned = false;
         }
         boolean finished = event.rift.complete(now());
         device.progress(event.rift.progress(now()));
@@ -918,12 +948,29 @@ public final class RaidEventDirector {
             event.expires = Math.max(event.expires, now() + 5 * RaidEventRules.MINUTE);
             level.playSound(null, device.blockPosition(), RaidEventSounds.RIFT_FINISH.get(), SoundSource.AMBIENT, .5F, 1);
         }
-        if (CombatAwareness.holding() || player.distanceToSqr(event.anchor) > 48 * 48) return;
+        if (CombatAwareness.holding() || !playerNear) return;
         boolean cleared = event.dead.containsAll(event.wave);
         if (event.rift.waveDue(now(), cleared) && now() >= event.nextWaveAttempt) {
             event.nextWaveAttempt = now() + 100;
             if (spawnWave(player, event)) event.rift.waveSpawned();
         }
+    }
+    private void destroyRift(ServerPlayer player, Encounter event, AnomalousDeviceEntity device) {
+        event.sealedReward = ItemStack.EMPTY;
+        event.riftAbandonWarned = false;
+        event.expiredNotified = true;
+        event.expires = now();
+        device.markDestroyed();
+        EventAnomalyFields.remove(level, fieldOwner(event));
+        clearMarker();
+        level.playSound(null, device.blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+                SoundSource.AMBIENT, 0.7F, 0.9F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
+                device.getX(), device.getY() + 1.0D, device.getZ(), 18, 0.55D, 0.55D, 0.55D, 0.03D);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                device.getX(), device.getY() + 1.0D, device.getZ(), 14, 0.45D, 0.45D, 0.45D, 0.12D);
+        LogUtils.getLogger().info("[Rare event] RIFT destroyed (abandoned) at {} session={}", event.anchor, session);
+        player.displayClientMessage(Component.literal("Мутанты уничтожили установку. Награда потеряна."), true);
     }
     /**
      * Hidden mutant spawn around the installation. A candidate only needs
@@ -933,8 +980,10 @@ public final class RaidEventDirector {
      */
     private boolean spawnWave(ServerPlayer player, Encounter event) {
         List<MutantEntity> staged = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
-            String kindId = event.rift.waves() == 0 ? "dog" : i == 3 ? "boar" : "pseudodog";
+        int locationLevel = QuestLocation.fromId(AgropromRaid.location(player).id()).level();
+        List<String> waveMutants = RaidEventBalance.riftWaveMutants(locationLevel, event.rift.waves());
+        for (int i = 0; i < waveMutants.size(); i++) {
+            String kindId = waveMutants.get(i);
             var type = MutantContent.find("mutant_" + kindId).type().get();
             MutantEntity mutant = null;
             // First pass keeps the navigable ground preference, the fallback accepts occluded spots without a path.
@@ -999,6 +1048,10 @@ public final class RaidEventDirector {
             event.crate = null;
             director.clearMarker();
         } else if (event.kind == RaidEventRules.Kind.RIFT) {
+            if (event.rift.destroyed()) {
+                player.displayClientMessage(Component.literal("Установка уничтожена мутантами."), true);
+                return;
+            }
             if (event.rift.claim()) {
                 event.claimed = true;
                 ItemStack reward = event.sealedReward;
@@ -1039,7 +1092,7 @@ public final class RaidEventDirector {
         }
 
         RaidEventBalance.Squad stalkers = RaidEventBalance.missingStalkers();
-        List<ItemStack> artifacts = RaidEventLoot.assistanceArtifacts(level);
+        List<ItemStack> artifacts = RaidEventLoot.assistanceArtifacts(level, locationLevel);
         int evidenceBody = level.random.nextInt(3);
         ItemStack evidence = new ItemStack(ExampleMod.LOOT_PDA.get());
         evidence.getOrCreateTag().putUUID(ASSISTANCE_EVIDENCE, event.assistance.evidenceId());
@@ -1147,6 +1200,7 @@ public final class RaidEventDirector {
             case HOTZONE -> "Охраняемая зона";
             case SCIENTISTS -> "Отряд учёных";
             case AMBUSH -> "Засада бандитов";
+            case HIT -> "Облава";
         };
     }
     private void tickDrop(Encounter event) {
@@ -1159,7 +1213,8 @@ public final class RaidEventDirector {
             event.landed = true;
             if (!crate.isEmpty() && !event.claimed) publishMarker(event, crate.position(), "", "");
             simulation.attract(position(crate.position()), 320, 6 * RaidEventRules.MINUTE, 3);
-            CombatAwareness.investigateNoise(level, crate.position(), 320);
+            // Only immediate impact witnesses investigate as raw noise; distant squads converge via simulation.attract.
+            CombatAwareness.investigateNoise(level, crate.position(), 64);
         }
         if (event.landed && crate.isEmpty()) {
             event.claimed = true;
@@ -1294,24 +1349,243 @@ public final class RaidEventDirector {
         RaidEventDirector current = forEntity(event.getEntity());
         if (current != null) {
             current.encounter.dead.add(event.getEntity().getUUID());
-            current.dropHotZoneNavodka(event.getEntity());
+            if (current.encounter.kind == RaidEventRules.Kind.HOTZONE
+                    && current.encounter.enemiesDead()) {
+                current.completeHotZoneSweep(current.ownerPlayer(), current.encounter, event.getEntity());
+            }
         }
     }
 
-    /** The last fallen hot zone guard drops a PDA pointing at the site's stash. */
-    private void dropHotZoneNavodka(Entity victim) {
-        Encounter active = encounter;
-        if (active == null || active.kind != RaidEventRules.Kind.HOTZONE
-                || active.hotZone == null || active.navodkaDropped || !active.enemiesDead()) {
+    private void tickHotZone(ServerPlayer player, Encounter event) {
+        if (event.hotZone == null) return;
+        if (!event.hotZoneProgress.cleared()) {
+            for (UUID id : event.enemies) {
+                if (event.dead.contains(id)) continue;
+                Entity entity = level.getEntity(id);
+                if (entity != null && !entity.isAlive()) {
+                    event.dead.add(id);
+                }
+            }
+            if (event.enemiesDead()) {
+                completeHotZoneSweep(player, event, null);
+            } else if (!CombatAwareness.holding()) {
+                double maxLeashSqr = Math.pow(event.hotZone.radius() + 20, 2);
+                for (var hold : event.holds.entrySet()) {
+                    if (living(hold.getKey()) instanceof AutoGunOperator npc) {
+                        boolean strayedFar = npc.position().distanceToSqr(event.anchor) > maxLeashSqr
+                                && !(npc.getTarget() instanceof net.minecraft.world.entity.player.Player);
+                        if (strayedFar) {
+                            npc.setTarget(null);
+                        }
+                        if (npc.getTarget() == null) {
+                            adapter.move(npc.getUUID(), position(hold.getValue()));
+                        }
+                    }
+                }
+            }
+        }
+        refreshHotZoneStashState(player, event);
+    }
+
+    /** Clears the red perimeter when the last guard falls and places a PDA pointing at this site's stash. */
+    private void completeHotZoneSweep(ServerPlayer player, Encounter event, Entity lastVictim) {
+        if (event == null || event.kind != RaidEventRules.Kind.HOTZONE
+                || event.hotZone == null || !event.hotZoneProgress.markCleared()) {
             return;
         }
-        active.navodkaDropped = true;
+        refreshHotZoneStashState(player, event);
+        if (event.hotZoneProgress.marker() == HotZones.MarkerMode.NONE) {
+            clearMarker();
+        }
+        ItemStack navodka = createHotZonePda(player, event);
+        if (navodka.isEmpty()) return;
+        // Put the lead inside the last guard's corpse inventory (before CorpseSpawnEvents runs at LOWEST);
+        // fall back to a world drop only if the entity does not spawn a lootable corpse or is full.
+        if (!placeHotZonePdaInCorpseSupplies(lastVictim, navodka)) {
+            Vec3 position = lastVictim != null ? lastVictim.position() : event.anchor;
+            level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(
+                    level, position.x, position.y + 0.4D, position.z, navodka));
+        }
+    }
+
+    private ItemStack createHotZonePda(ServerPlayer player, Encounter event) {
+        String raidSession = player != null ? com.raidpack.extraction.RaidDiscovery.activeSession(player) : "";
         ItemStack navodka = new ItemStack(ExampleMod.LOOT_PDA.get());
-        navodka.getOrCreateTag().putLong("project_y_hotzone_stash", active.hotZone.stash().asLong());
-        Vec3 position = victim.position();
-        // A guard's PDA, not a quest item: it sells to the fence like any loot PDA.
-        level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(
-                level, position.x, position.y + 0.4D, position.z, navodka));
+        if (!raidSession.isBlank()) {
+            RaidIntelData.bindHotZone(navodka, raidSession, event.hotZone.title());
+            if (event.hotZoneProgress.stashFound()) {
+                RaidIntelData.markFound(navodka);
+            }
+        }
+        return navodka;
+    }
+
+    private static void stripOrdinaryPda(Mob mob) {
+        CompoundTag state = mob.getPersistentData().getCompound(NpcSupplies.KEY);
+        if (state.isEmpty()) return;
+        SimpleContainer loot = NpcSupplies.readLoot(state);
+        boolean changed = false;
+        for (int i = 0; i < loot.getContainerSize(); i++) {
+            if (loot.getItem(i).is(ExampleMod.LOOT_PDA.get())) {
+                loot.setItem(i, ItemStack.EMPTY);
+                changed = true;
+            }
+        }
+        if (changed) {
+            NpcSupplies.writeLoot(state, loot);
+            mob.getPersistentData().put(NpcSupplies.KEY, state);
+        }
+    }
+
+    private static boolean placeHotZonePdaInCorpseSupplies(Entity victim, ItemStack navodka) {
+        if (!(victim instanceof Mob mob) || !RaidSquadDirector.usesCorpseLoot(mob)) return false;
+        CompoundTag state = mob.getPersistentData().getCompound(NpcSupplies.KEY);
+        if (state.isEmpty()) return false;
+        SimpleContainer loot = NpcSupplies.readLoot(state);
+        for (int i = 0; i < loot.getContainerSize(); i++) {
+            if (loot.getItem(i).is(ExampleMod.LOOT_PDA.get())) {
+                loot.setItem(i, ItemStack.EMPTY);
+            }
+        }
+        for (int i = 0; i < loot.getContainerSize(); i++) {
+            if (loot.getItem(i).isEmpty()) {
+                loot.setItem(i, navodka);
+                NpcSupplies.writeLoot(state, loot);
+                mob.getPersistentData().put(NpcSupplies.KEY, state);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void refreshHotZoneStashState(ServerPlayer player, Encounter event) {
+        if (event == null || event.hotZone == null || event.hotZoneProgress.stashFound()) return;
+        BlockPos stash = event.hotZone.stash();
+        DecorCrateStorage storage = DecorCrateStorage.get(level);
+        boolean destroyed = level.hasChunk(stash.getX() >> 4, stash.getZ() >> 4)
+                && !RaidCrateLoot.isLootCrate(level.getBlockState(stash).getBlock());
+        if (!storage.hasHistory(stash) && !destroyed && !storage.isEmptyAt(stash)) return;
+        boolean wasRevealed = event.hotZoneProgress.stashRevealed();
+        if (!event.hotZoneProgress.markStashFound()) return;
+        if (event.hotZoneProgress.marker() == HotZones.MarkerMode.NONE) {
+            clearMarker();
+        }
+        if (player != null) {
+            markOwnedHotZonePdasFound(player);
+            if (wasRevealed && !destroyed) {
+                com.raidpack.achievement.ProjectYAchievements.onTipStashOpened(player);
+            } else if (wasRevealed && destroyed) {
+                ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.STASH,
+                        Component.translatable("raid.raidpack.stash_gone"));
+            }
+        }
+    }
+
+    private void publishHotZoneStashMarker(Encounter event) {
+        ServerPlayer player = ownerPlayer();
+        if (player == null || event.hotZone == null) return;
+        event.markerLive = true;
+        BlockPos stash = event.hotZone.stash();
+        String label = "Тайник — " + event.hotZone.title();
+        SyncMapMarkersPacket.Marker marker = new SyncMapMarkersPacket.Marker(
+                "rare_event_hotzone_stash_" + event.started, "hotzone_stash", label,
+                stash.getX(), stash.getY(), stash.getZ(), 0, "", "");
+        ModNetworking.sendToPlayer(player, new SyncMapMarkersPacket(markerSource(),
+                level.dimension().location().toString(), List.of(marker)));
+    }
+
+    /** Handles reading the dedicated hot-zone stash PDA (from hand or inventory context menu). */
+    public static void readHotZoneIntel(ServerPlayer player, ItemStack stack) {
+        if (player == null || !RaidIntelData.isHotZone(stack)) return;
+        RaidEventDirector director = CHANNELS.get(RaidEventRules.Channel.HOTZONE);
+        String activeSession = com.raidpack.extraction.RaidDiscovery.activeSession(player);
+        if (director == null || director.encounter == null
+                || director.encounter.kind != RaidEventRules.Kind.HOTZONE
+                || director.encounter.hotZone == null
+                || !director.owner.equals(player.getUUID())
+                || director.level != player.serverLevel()
+                || !AgropromRaid.isActive(player)
+                || activeSession.isBlank()
+                || !activeSession.equals(RaidIntelData.session(stack))) {
+            ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.MAP,
+                    Component.translatable("raid.raidpack.intel_expired"));
+            return;
+        }
+        Encounter event = director.encounter;
+        director.refreshHotZoneStashState(player, event);
+        if (event.hotZoneProgress.stashFound()) {
+            RaidIntelData.markRead(stack);
+            RaidIntelData.markFound(stack);
+            ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.STASH,
+                    Component.translatable("raid.raidpack.stash_already_looted"));
+            return;
+        }
+        boolean newlyRevealed = event.hotZoneProgress.revealStash();
+        RaidIntelData.markRead(stack);
+        if (event.hotZoneProgress.marker() == HotZones.MarkerMode.STASH) {
+            director.publishHotZoneStashMarker(event);
+        }
+        if (newlyRevealed) {
+            ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.STASH,
+                    Component.translatable("raid.raidpack.hotzone_intel_received"));
+        }
+    }
+
+    /** Refreshes hot-zone stash completion immediately when the player opens a loot container. */
+    public static void onLootContainerOpened(ServerPlayer player) {
+        if (player == null) return;
+        RaidEventDirector director = CHANNELS.get(RaidEventRules.Channel.HOTZONE);
+        if (director == null || director.encounter == null
+                || director.encounter.kind != RaidEventRules.Kind.HOTZONE
+                || !director.owner.equals(player.getUUID())
+                || director.level != player.serverLevel()) return;
+        director.refreshHotZoneStashState(player, director.encounter);
+    }
+
+    /** Keeps hot-zone PDAs inside opened corpses/containers synced with the stash's found state. */
+    public static void syncHotZonePdaState(ServerPlayer player, ItemStack stack) {
+        if (player == null || !RaidIntelData.isHotZone(stack) || RaidIntelData.isFound(stack)) return;
+        RaidEventDirector director = CHANNELS.get(RaidEventRules.Channel.HOTZONE);
+        String activeSession = com.raidpack.extraction.RaidDiscovery.activeSession(player);
+        if (director == null || director.encounter == null
+                || director.encounter.kind != RaidEventRules.Kind.HOTZONE
+                || !director.owner.equals(player.getUUID())
+                || director.level != player.serverLevel()
+                || activeSession.isBlank()
+                || !activeSession.equals(RaidIntelData.session(stack))) return;
+        if (director.encounter.hotZoneProgress.stashFound()) {
+            RaidIntelData.markFound(stack);
+        }
+    }
+
+    private static void markOwnedHotZonePdasFound(ServerPlayer player) {
+        String activeSession = com.raidpack.extraction.RaidDiscovery.activeSession(player);
+        if (activeSession.isBlank()) return;
+        boolean changed = false;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (RaidIntelData.isHotZone(stack) && activeSession.equals(RaidIntelData.session(stack))
+                    && !RaidIntelData.isFound(stack)) {
+                RaidIntelData.markFound(stack);
+                changed = true;
+            }
+        }
+        var backpack = ProjectYBackpackInventory.of(player);
+        boolean backpackChanged = false;
+        for (int slot = 0; slot < backpack.getContainerSize(); slot++) {
+            ItemStack stack = backpack.getItem(slot);
+            if (RaidIntelData.isHotZone(stack) && activeSession.equals(RaidIntelData.session(stack))
+                    && !RaidIntelData.isFound(stack)) {
+                RaidIntelData.markFound(stack);
+                backpackChanged = true;
+                changed = true;
+            }
+        }
+        if (backpackChanged) backpack.setChanged();
+        if (changed) {
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+        }
     }
     @SubscribeEvent
     public static void pickedUp(PlayerEvent.ItemPickupEvent event) {
@@ -1352,7 +1626,8 @@ public final class RaidEventDirector {
                             String convoyStatus = ConvoyEventDirector.statusLine();
                             String sciStatus = ScientistScanDirector.statusLine();
                             String ambushStatus = BanditAmbushDirector.statusLine();
-                            if (CHANNELS.isEmpty() && convoyStatus == null && sciStatus == null && ambushStatus == null) context.getSource().sendSuccess(
+                            String hitStatus = HitSquadDirector.statusLine();
+                            if (CHANNELS.isEmpty() && convoyStatus == null && sciStatus == null && ambushStatus == null && hitStatus == null) context.getSource().sendSuccess(
                                     () -> Component.literal("События: рейд не активен."), false);
                             else {
                                 for (var director : CHANNELS.values()) context.getSource().sendSuccess(
@@ -1363,12 +1638,14 @@ public final class RaidEventDirector {
                                         () -> Component.literal(sciStatus), false);
                                 if (ambushStatus != null) context.getSource().sendSuccess(
                                         () -> Component.literal(ambushStatus), false);
+                                if (hitStatus != null) context.getSource().sendSuccess(
+                                        () -> Component.literal(hitStatus), false);
                             }
                             return 1;
                         }))
                         .then(Commands.literal("spawn").then(Commands.argument("kind", StringArgumentType.word())
                                 .suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
-                                        List.of("airdrop", "roamer", "lucky", "assist", "rift", "unstable", "hotzone", "convoy", "runner", "scientists", "ambush"), builder))
+                                        List.of("airdrop", "roamer", "lucky", "assist", "rift", "unstable", "hotzone", "convoy", "runner", "scientists", "ambush", "hit"), builder))
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     try {
@@ -1394,6 +1671,12 @@ public final class RaidEventDirector {
                                             }
                                             context.getSource().sendFailure(Component.literal("Событие не создано: "
                                                     + BanditAmbushDirector.lastError()));
+                                            return 0;
+                                        }
+                                        if (kind == RaidEventRules.Kind.HIT) {
+                                            if (HitSquadDirector.spawnNow(player)) return 1;
+                                            context.getSource().sendFailure(Component.literal("Событие не создано: "
+                                                    + HitSquadDirector.lastError()));
                                             return 0;
                                         }
                                         RaidEventDirector current = CHANNELS.get(kind.channel);
@@ -1429,9 +1712,17 @@ public final class RaidEventDirector {
                                         }))))));
     }
     private String status() {
-        return channel + ": " + lastResult + " active=" + (encounter == null ? "none" : encounter.kind)
+        String base = channel + ": " + lastResult + " active=" + (encounter == null ? "none" : encounter.kind)
                 + " used=" + schedule.used() + " next="
                 + Math.max(0, (Math.max(schedule.nextCheck(), RaidEventSavedData.get(level).nextAllowed(channel)) - now()) / 20) + "s";
+        if (encounter != null && encounter.kind == RaidEventRules.Kind.HOTZONE) {
+            int total = encounter.enemies.size();
+            int alive = Math.max(0, total - encounter.dead.size());
+            String stashState = encounter.hotZoneProgress.stashFound() ? "found"
+                    : encounter.hotZoneProgress.stashRevealed() ? "marked" : "hidden";
+            return base + " guards=" + alive + "/" + total + " stash=" + stashState;
+        }
+        return base;
     }
     private static String shortId() { return UUID.randomUUID().toString().replace("-", "").substring(0, 16); }
     private static Position position(Vec3 vector) { return new Position(vector.x, vector.y, vector.z); }

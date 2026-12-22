@@ -168,8 +168,13 @@ public final class DetectionRules {
 
         /** Advances awareness for one visible candidate over {@code deltaTicks} ticks. */
         public double observe(Object candidate, Sample sample, int deltaTicks, long now) {
-            if (candidate == null || deltaTicks <= 0) return 0.0;
-            double rate = fillRatePerSecond(sample);
+            return observe(candidate, sample, deltaTicks, now, 1.0);
+        }
+
+        /** Advances awareness scaled by an extra target concealment factor (e.g. optical camouflage). */
+        public double observe(Object candidate, Sample sample, int deltaTicks, long now, double concealmentScale) {
+            if (candidate == null || deltaTicks <= 0 || concealmentScale <= 0.0) return 0.0;
+            double rate = fillRatePerSecond(sample) * clamp(concealmentScale, 0.0, 1.0);
             Entry entry = entries.computeIfAbsent(candidate, ignored -> new Entry());
             if (rate > 0.0) {
                 entry.level = clamp(entry.level + rate * (deltaTicks / 20.0), 0.0, 1.0);

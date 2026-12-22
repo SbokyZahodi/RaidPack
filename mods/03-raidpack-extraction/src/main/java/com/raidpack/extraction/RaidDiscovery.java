@@ -47,6 +47,11 @@ public final class RaidDiscovery {
 
     private RaidDiscovery() { }
 
+    public static String activeSession(ServerPlayer player) {
+        if (player == null || !AgropromRaid.isActive(player)) return "";
+        return state(player).getString("Session");
+    }
+
     public static void begin(ServerPlayer player, BlockPos entry) {
         finish(player);
         CompoundTag state = new CompoundTag();
@@ -84,6 +89,7 @@ public final class RaidDiscovery {
                 if (dx * dx + dz * dz < (long) MIN_DISTANCE * MIN_DISTANCE
                         || RaidStashState.reserved(state, pos.asLong())
                         || com.raidpack.ai.events.RaidEventDirector.isHotZoneStash(level, pos)
+                        || com.raidpack.content.structures.VaultRoomBounds.contains(pos)
                         || storage.isPlayerPlaced(pos)
                         || storage.hasHistory(pos) || !RaidCrateLoot.isRaidLootPos(level, pos)) continue;
                 boolean protectedArea = ZoneRegionStore.get(level).all().stream().anyMatch(region ->
@@ -103,7 +109,8 @@ public final class RaidDiscovery {
                     chunkLoads++;
                     level.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
                 }
-                if (!RaidCrateLoot.isLootCrate(level.getBlockState(pos).getBlock())) continue;
+                var block = level.getBlockState(pos).getBlock();
+                if (!RaidCrateLoot.isLootCrate(block) || RaidCrateLoot.isVaultSafe(block)) continue;
                 RaidCrateLoot.fillIfNeeded(level, pos);
                 var contents = storage.getIfExists(pos);
                 if (contents == null || !DiscoveryStashLoot.add(contents, level.random,
@@ -231,11 +238,16 @@ public final class RaidDiscovery {
                 || !(event.getContainer() instanceof ProjectYInventoryMenu menu)
                 || !menu.hasLootContainer()) return;
         tick(player);
+        com.raidpack.ai.events.RaidEventDirector.onLootContainerOpened(player);
         // Exploration can register unknown crates; retry only the existing, unbound PDAs.
         for (int index = 0; index < menu.slots.size(); index++) {
             var slot = menu.getSlot(index);
             if (slot.getItem().is(ExampleMod.LOOT_PDA.get())) {
-                bind(player, slot.getItem());
+                if (RaidIntelData.isHotZone(slot.getItem())) {
+                    com.raidpack.ai.events.RaidEventDirector.syncHotZonePdaState(player, slot.getItem());
+                } else {
+                    bind(player, slot.getItem());
+                }
                 slot.setChanged();
             }
         }
@@ -257,6 +269,10 @@ public final class RaidDiscovery {
 
     private static void read(ServerPlayer player, ItemStack stack) {
         if (!RaidIntelData.hasIntel(stack)) return;
+        if (RaidIntelData.isHotZone(stack)) {
+            com.raidpack.ai.events.RaidEventDirector.readHotZoneIntel(player, stack);
+            return;
+        }
         CompoundTag state = state(player);
         CompoundTag cache = RaidStashState.find(state, RaidIntelData.cacheId(stack));
         RaidIntelRules.Status status = RaidIntelRules.status(RaidIntelData.session(stack),

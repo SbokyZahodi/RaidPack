@@ -1,8 +1,8 @@
 package com.raidpack.client;
 
 /** Fixed presentation costs; gameplay and field population do not depend on these limits. */
-final class AnomalyRenderBudget {
-    static final double RANGE = 96.0;
+public final class AnomalyRenderBudget {
+    public static final double RANGE = 96.0;
     static final int MAX_VOLUMES = 8;
     static final int MAX_TERRAIN_UPDATES_PER_FRAME = 4;
 
@@ -15,7 +15,7 @@ final class AnomalyRenderBudget {
         return dx * dx + dz * dz < RANGE * RANGE;
     }
 
-    static float volumeFade(double distance) {
+    public static float volumeFade(double distance) {
         return (float) Math.max(0.0, Math.min(1.0, (48.0 - distance) / 16.0));
     }
 
@@ -37,11 +37,11 @@ final class AnomalyRenderBudget {
         return 4;
     }
 
-    static int volumeSlices(double distance) {
+    public static int volumeSlices(double distance) {
         return distance > 24.0 ? 10 : 14;
     }
 
-    static int volumeStacks(double distance) {
+    public static int volumeStacks(double distance) {
         return distance > 24.0 ? 6 : 9;
     }
 

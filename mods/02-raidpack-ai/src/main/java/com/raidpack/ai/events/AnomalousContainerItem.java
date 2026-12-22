@@ -33,9 +33,18 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class AnomalousContainerItem extends Item implements InventoryOpenableItem {
     private final boolean unstable;
-    public AnomalousContainerItem(boolean unstable) { super(new Properties().stacksTo(1)); this.unstable = unstable; }
+    private final boolean rarePack;
+    public AnomalousContainerItem(boolean unstable) { this(unstable, false); }
+    public AnomalousContainerItem(boolean unstable, boolean rarePack) {
+        super(new Properties().stacksTo(1));
+        this.unstable = unstable;
+        this.rarePack = rarePack;
+    }
     public static ItemStack sealedUnstable(ServerLevel level, RaidTier raidTier) {
         return sealed(AnomalousEventContent.UNSTABLE_CASE.get(), RaidEventLoot.unstableArtefacts(level, raidTier));
+    }
+    public static ItemStack sealedRarePack(ServerLevel level) {
+        return sealed(AnomalousEventContent.RARE_PACK.get(), RaidEventLoot.rareTier2Artefacts(level));
     }
     public static ItemStack sealedRift(ServerLevel level, int locationLevel,
                                        com.raidpack.anomalies.AnomalyType type) {
@@ -98,7 +107,7 @@ public final class AnomalousContainerItem extends Item implements InventoryOpena
         opened.openLoot(owner);
         if (unstable) {
             com.raidpack.achievement.ProjectYAchievements.onUnstableCaseOpened(owner);
-        } else {
+        } else if (!rarePack) {
             ConvoyEventDirector.onCaseOpened(owner, source);
         }
         return Result.OPENED;

@@ -284,6 +284,20 @@ public final class BlowoutLogicTest {
                         < BlowoutAudioProfile.nextWarningBoomTicks(0.05F, 0.5F),
                 "warning booms accelerate as the strike approaches");
 
+        BlowoutAudioProfile.Beds strikeDeep = BlowoutAudioProfile.applyUnderground(strikeShelter, 1.0F);
+        check(strikeDeep.wind() == 0.0F && strikeDeep.storm() == 0.0F,
+                "deep underground labs silence surface blowout wind and storm");
+        check(strikeDeep.rumble() >= 0.22F && strikeDeep.rumble() < strikeShelter.rumble()
+                        && strikeDeep.shelter() >= 0.55F && strikeDeep.shelter() < strikeShelter.shelter(),
+                "deep underground labs preserve structural rumble and muffled shelter bed");
+        check(BlowoutAudioProfile.applyUnderground(strikeOpen, 0.0F).equals(strikeOpen),
+                "surface blowout beds remain untouched at zero underground weight");
+        check(BlowoutAudioProfile.sirenScale(1.0F) == 0.0F
+                        && BlowoutAudioProfile.surfaceWeatherScale(1.0F) == 0.0F
+                        && BlowoutAudioProfile.deepImpactScale(1.0F) > 0.4F
+                        && BlowoutAudioProfile.deepBoomScale(1.0F) > 0.3F,
+                "underground mutes siren/wind surges while keeping muffled seismic impacts");
+
         System.out.println("Blowout protocol: " + checks + " checks passed (no Minecraft started).");
     }
 }

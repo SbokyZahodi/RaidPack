@@ -8,14 +8,16 @@ public final class MutantLocomotion {
 
     public static Gait gait(String kind) {
         return switch (kind) {
-            case "pseudogigant" -> new Gait(11F, .26F, .13F, .20F);
-            case "chimera" -> new Gait(13F, .28F, .15F, .22F);
-            case "boar" -> new Gait(15F, .30F, .17F, .24F);
-            case "flesh" -> new Gait(17F, .32F, .19F, .26F);
-            case "snork", "krovosos" -> new Gait(21F, .36F, .22F, .30F);
-            case "dog", "pseudodog" -> new Gait(26F, .38F, .24F, .34F);
-            case "cat", "tushkan" -> new Gait(34F, .45F, .30F, .40F);
-            default -> new Gait(18F, .30F, .18F, .26F);
+            case "pseudogigant" -> new Gait(12F, .28F, .14F, .21F);
+            case "boar" -> new Gait(17F, .34F, .20F, .28F);
+            case "flesh" -> new Gait(19F, .36F, .22F, .30F);
+            case "chimera" -> new Gait(24F, .42F, .26F, .35F);
+            case "snork" -> new Gait(27F, .46F, .29F, .38F);
+            case "dog", "pseudodog" -> new Gait(29F, .46F, .30F, .40F);
+            case "krovosos" -> new Gait(35F, .54F, .36F, .45F);
+            case "cat", "tushkan" -> new Gait(36F, .54F, .35F, .45F);
+            case "human" -> new Gait(36F, .55F, .30F, .40F);
+            default -> new Gait(20F, .34F, .20F, .28F);
         };
     }
 
@@ -44,10 +46,16 @@ public final class MutantLocomotion {
             out[1] = wishZ;
             return;
         }
-        double response = Math.hypot(wishX, wishZ) + 1.0E-3 >= Math.hypot(vx, vz) ? accelerate : brake;
-        // A reversal must shed the old momentum before launching the other way.
-        // Otherwise a slow-turning body slides past a path node and circles it.
-        if (vx * wishX + vz * wishZ < 0) response = Math.max(response, .45);
+        double curSpeed = Math.hypot(vx, vz);
+        double wishSpeed = Math.hypot(wishX, wishZ);
+        double response = wishSpeed + 1.0E-3 >= curSpeed ? accelerate : brake;
+        double dot = vx * wishX + vz * wishZ;
+        // A reversal must shed the old momentum before launching the other way,
+        // and sharp lateral cuts plant harder instead of skating past a strafing prey.
+        if (dot < 0) response = Math.max(response, .48);
+        else if (curSpeed > 1.0E-4 && wishSpeed > 1.0E-4 && dot < curSpeed * wishSpeed * .25) {
+            response = Math.max(response, brake);
+        }
         double step = gap * response;
         if (step > gap) step = gap;
         out[0] = vx + dx / gap * step;
@@ -70,6 +78,47 @@ public final class MutantLocomotion {
         double cos = Math.cos(Math.toRadians(wrapDegrees(targetYaw - yaw)));
         if (cos <= 0) return 0F;
         return (float) Math.pow(cos, .75);
+    }
+
+    /**
+     * Active combat pursuit throttle: keeps driving through sharp 70-110 deg cuts
+     * against a strafing prey instead of dropping to zero speed on every sidestep,
+     * while still pivoting cleanly on true reversals (>= 125 deg).
+     */
+    public static float combatApproachSpeed(float yaw, float targetYaw, double distance, boolean finalNode) {
+        if (finalNode) return approachSpeed(yaw, targetYaw, distance);
+        double angle = Math.abs(wrapDegrees(targetYaw - yaw));
+        if (angle >= 125.0) return 0F;
+        if (angle > 90.0) {
+            return (float) (0.30 * (125.0 - angle) / 35.0);
+        }
+        double cos = Math.cos(Math.toRadians(angle));
+        return Math.max(0.30F, (float) Math.pow(cos, .55));
+    }
+
+    /**
+     * Smooth cruising for human NPCs (which use vanilla ground friction without planar
+     * inertia carry-over): never drops to a dead standstill on normal A* corners while
+     * still pausing briefly to pivot on true reversals (> 120 deg).
+     */
+    public static float humanApproachSpeed(float yaw, float targetYaw, double distance, boolean finalNode) {
+        if (finalNode) return approachSpeed(yaw, targetYaw, distance);
+        double angle = Math.abs(wrapDegrees(targetYaw - yaw));
+        if (angle >= 120.0) return 0F;
+        if (angle > 90.0) {
+            return (float) (0.35 * (120.0 - angle) / 30.0);
+        }
+        double cos = Math.cos(Math.toRadians(angle));
+        return Math.max(0.35F, (float) Math.sqrt(cos));
+    }
+
+    /**
+     * Distance throttle for omnidirectional combat movement (strafing/backpedaling while facing
+     * a threat). Intermediate path nodes stay at full speed; only the final waypoint eases down.
+     */
+    public static float combatThrottle(double distance, boolean finalNode) {
+        if (!finalNode) return 1.0F;
+        return (float) Math.min(1.0D, Math.max(0.0D, distance) / 0.8D);
     }
 
     /** Same arrival radius as vanilla, measured from the point the path actually steers toward. */

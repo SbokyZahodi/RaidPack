@@ -50,6 +50,8 @@ public final class OculusWindUniforms {
             Method uniform1f = holderType.getMethod("uniform1f", freqType, String.class, DoubleSupplier.class);
             uniform1f.invoke(uniformHolder, perFrame, "projectyBlowout", (DoubleSupplier) OculusWindUniforms::blowout);
             uniform1f.invoke(uniformHolder, perFrame, "projectyWindTime", (DoubleSupplier) OculusWindUniforms::windTime);
+            OculusHeadlampUniforms.register(uniformHolder);
+            OculusAnomalyLightUniforms.register(uniformHolder);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
             if (!loggedError) {
                 loggedError = true;

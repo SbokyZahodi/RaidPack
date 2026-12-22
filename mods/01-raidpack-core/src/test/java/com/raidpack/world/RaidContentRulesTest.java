@@ -66,10 +66,13 @@ public final class RaidContentRulesTest {
         if (RaidModifier.NONE.isActive() || !RaidModifier.NONE.summary().isEmpty()) {
             throw new AssertionError("NONE modifier must stay inactive without banner summary");
         }
-        if (RaidModifier.ANOMALY_FEVER.unstableEventChanceBps() <= 3000
-                || !RaidModifier.ANOMALY_FEVER.boostsStandingArtefacts()
-                || RaidModifier.ANOMALY_FEVER.anomalyCooldownStepScale() <= 1.0D) {
-            throw new AssertionError("Anomaly fever must boost anomaly tempo, unstable chance and artefacts");
+        if (RaidModifier.ANOMALY_SURGE.unstableEventChanceBps() <= 3000
+                || !RaidModifier.ANOMALY_SURGE.boostsStandingArtefacts()
+                || RaidModifier.ANOMALY_SURGE.anomalyCooldownStepScale() <= 1.0D) {
+            throw new AssertionError("Anomaly surge must boost anomaly tempo, unstable chance and artefacts");
+        }
+        if (RaidModifier.fromId("anomaly_fever") != RaidModifier.ANOMALY_SURGE) {
+            throw new AssertionError("Legacy anomaly_fever id must migrate to ANOMALY_SURGE");
         }
         if (RaidModifier.TERRITORY_CLASH.airdropEventChanceBps() <= 3000
                 || RaidModifier.TERRITORY_CLASH.bossChanceScale() <= 1.0D
