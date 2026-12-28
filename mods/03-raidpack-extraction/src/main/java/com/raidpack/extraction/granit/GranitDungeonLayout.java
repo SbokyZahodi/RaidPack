@@ -84,7 +84,7 @@ public final class GranitDungeonLayout {
 
     /** One-way shortcut door on Level I Lift Landing (locked from Level I, opens from Level III return shaft). */
     public static final BlockPos SHORTCUT_DOOR_POS = new BlockPos(-5853, 44, 1838);
-    /** Level III Adjoining Archive Chief Researcher's Gold Safe holding the guaranteed Incident Report (250 000 RUB). */
+    /** Level III Adjoining Archive Chief Researcher's Gold Safe holding the guaranteed Emergency Data Carrier (250 000 RUB). */
     public static final BlockPos ARCHIVE_REPORT_SAFE_POS = new BlockPos(-5828, -2, 1839);
 
     public record Anchor(double x, double y, double z, float yaw) { }

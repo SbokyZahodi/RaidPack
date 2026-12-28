@@ -26,7 +26,7 @@ import java.util.List;
 public final class ProjectYFenceCatalog {
     /** Payout for one loot PDA in roubles. */
     public static final int LOOT_PDA_PRICE = 10_000;
-    /** Payout for the classified incident report recovered from Level III of the Granit dungeon. */
+    /** Payout for the automated emergency data carrier recovered from Level III of the Granit dungeon. */
     public static final int GRANIT_INCIDENT_REPORT_PRICE = 250_000;
     /** Maximum fence buy-back share of a suit's trader price at 100% condition. */
     public static final double ARMOR_BUYBACK_SHARE = 0.50D;
@@ -62,7 +62,7 @@ public final class ProjectYFenceCatalog {
         return !stack.isEmpty() && unitPrice(stack) > 0;
     }
 
-    /** True for items eligible for the fence's one-click "stage all" button (never armor, weapons or quest dossiers). */
+    /** True for items eligible for the fence's one-click "stage all" button (never armor, weapons or unique quest carriers). */
     public static boolean isBulkSellable(ItemStack stack) {
         if (!isSellable(stack)) {
             return false;

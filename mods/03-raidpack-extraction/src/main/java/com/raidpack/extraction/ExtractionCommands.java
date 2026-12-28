@@ -306,7 +306,7 @@ public final class ExtractionCommands {
         var rem = ProjectYPickupRelay.addBackpackFirst(player.getInventory(),
                 new net.minecraft.world.item.ItemStack(ExampleMod.GRANIT_INCIDENT_REPORT.get()));
         if (!rem.isEmpty()) player.drop(rem, false);
-        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Granit Incident Report given."), false);
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Granit Emergency Data Carrier given."), false);
         return 1;
     }
 }

@@ -556,7 +556,7 @@ public final class GranitDungeonLoot {
     }
 
     private static void fillLevel3ReportSafe(ItemStackHandler handler, RandomSource random) {
-        // Guaranteed centerpiece reward: 250 000 RUB incident dossier + 2 bright rare artefacts +
+        // Guaranteed centerpiece reward: 250 000 RUB automated emergency data carrier + 2 bright rare artefacts +
         // large mod kit + sealed NII research container (28k) + Object Y dossier (20k).
         placeScatter(handler, new ItemStack(ExampleMod.GRANIT_INCIDENT_REPORT.get()), random);
         placeScatter(handler, rollRareArtefact(random), random);

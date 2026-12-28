@@ -80,7 +80,7 @@ import java.util.UUID;
  *   <li>Strictly subterranean mutants (tushkans, snorks, bloodsuckers, plus rare Level III chimera/pseudogigant; no dogs);</li>
  *   <li>Randomized active subsets of shootable {@link PsyEmitterBlock} relays per level;</li>
  *   <li>Dense static anomalies via {@link EventAnomalyFields} (zero roaming predators);</li>
- *   <li>Tiered 3-level dungeon loot + guaranteed Incident Report on Level III.</li>
+ *   <li>Tiered 3-level dungeon loot + guaranteed Emergency Data Carrier on Level III.</li>
  * </ul></p>
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)

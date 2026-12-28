@@ -136,7 +136,7 @@ public class ExampleMod
             "granit_dungeon_pass", () -> new Item(new Item.Properties().stacksTo(1)
                     .rarity(net.minecraft.world.item.Rarity.EPIC)));
 
-    /** Classified incident dossier recovered from Level III of the Granit dungeon (250 000 RUB / future quests). */
+    /** Automated emergency data carrier recovered from Level III of the Granit dungeon (250 000 RUB / future quests). */
     public static final RegistryObject<Item> GRANIT_INCIDENT_REPORT = ITEMS.register(
             "granit_incident_report", () -> new Item(new Item.Properties().stacksTo(1)
                     .rarity(net.minecraft.world.item.Rarity.EPIC)));
