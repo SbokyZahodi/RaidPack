@@ -1,9 +1,16 @@
 package com.raidpack.compat.tacz;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.resource.pojo.data.attachment.AttachmentData;
 import net.minecraft.resources.ResourceLocation;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -77,8 +84,55 @@ public final class TaczAttachmentPoolTest {
         Set<ResourceLocation> unique = new HashSet<>(TaczAttachmentPool.ids());
         check(unique.size() == TaczAttachmentPool.ids().size(), "pool has no duplicates");
 
+        verifyLaserPeq15SlotIconOverride();
+
         System.out.println("TaczAttachmentPool OK: " + TaczAttachmentPool.ids().size()
                 + " attachments available, fallback " + fallback.size());
+    }
+
+    /**
+     * TaCZ 1.1.8 leaves hidden {@code laser_peq15} pointing at {@code grip_td}'s slot icon;
+     * verify our client resource override supplies a dedicated PEQ-15 slot texture.
+     */
+    private static void verifyLaserPeq15SlotIconOverride() {
+        String displayPath = "/assets/tacz/display/attachments/laser_peq15_display.json";
+        JsonObject display;
+        try (InputStream stream = TaczAttachmentPool.class.getResourceAsStream(displayPath)) {
+            check(stream != null, "missing override display file: " + displayPath);
+            display = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+        } catch (Exception e) {
+            throw new AssertionError("failed to read " + displayPath, e);
+        }
+        String slot = display.has("slot") ? display.get("slot").getAsString() : "";
+        check("tacz:attachment/slot/laser_peq15_slot".equals(slot),
+                "laser_peq15 display slot must use laser_peq15_slot instead of grip placeholder, got: " + slot);
+        check("tacz:attachment/laser_peq15_geo".equals(display.get("model").getAsString()),
+                "laser_peq15 display model mismatch");
+        check("tacz:attachment/uv/laser_peq15".equals(display.get("texture").getAsString()),
+                "laser_peq15 display texture mismatch");
+        check(display.has("laser") && display.getAsJsonObject("laser").has("default_color"),
+                "laser_peq15 display must preserve laser config");
+
+        String iconPath = "/assets/tacz/textures/attachment/slot/laser_peq15_slot.png";
+        try (InputStream stream = TaczAttachmentPool.class.getResourceAsStream(iconPath)) {
+            check(stream != null, "missing PEQ-15 slot icon: " + iconPath);
+            BufferedImage img = ImageIO.read(stream);
+            check(img != null && img.getWidth() == 256 && img.getHeight() == 256,
+                    "PEQ-15 slot icon must be a valid 256x256 PNG");
+            boolean hasOpaque = false;
+            boolean hasTransparent = false;
+            for (int y = 0; y < img.getHeight() && !(hasOpaque && hasTransparent); y++) {
+                for (int x = 0; x < img.getWidth(); x++) {
+                    int alpha = (img.getRGB(x, y) >>> 24) & 0xFF;
+                    if (alpha == 0) hasTransparent = true;
+                    if (alpha > 200) hasOpaque = true;
+                }
+            }
+            check(hasOpaque && hasTransparent, "PEQ-15 slot icon must be a transparent RGBA sprite");
+        } catch (Exception e) {
+            throw new AssertionError("failed to read " + iconPath, e);
+        }
     }
 
     private static void check(boolean condition, String message) {

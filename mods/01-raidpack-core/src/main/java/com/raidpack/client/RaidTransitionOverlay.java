@@ -33,7 +33,6 @@ public final class RaidTransitionOverlay {
     private static final ResourceLocation TITLE_FONT = new ResourceLocation(ExampleMod.MODID, "raid_title");
     private static final int SUBTITLE_COLOR = 0xDFBE89;
     private static final int MODIFIER_TITLE_COLOR = 0xE89B4D;
-    private static final int MODIFIER_SUMMARY_COLOR = 0xC7C2B6;
 
     private RaidTransitionOverlay() {
     }
@@ -115,22 +114,11 @@ public final class RaidTransitionOverlay {
 
         RaidModifier modifier = RaidTransitionClient.modifier();
         if (modifier != null && modifier.isActive()) {
-            float blockY = titleY + (hasSubtitle ? 76.0F : 54.0F) * uiScale;
-            int dividerAlpha = Math.max(4, Math.round(alpha * 96.0F));
-            int dividerHalf = Math.max(24, Math.round(72.0F * uiScale));
-            int dividerX = Math.round(centerX);
-            int dividerY = Math.round(blockY);
-            graphics.fill(dividerX - dividerHalf, dividerY, dividerX + dividerHalf, dividerY + 1,
-                    (dividerAlpha << 24) | SUBTITLE_COLOR);
-
+            float modY = titleY + (hasSubtitle ? 84.0F : 58.0F) * uiScale;
             Component modHeading = Component.translatable("raid.raidpack.modifier.heading",
                     Component.translatable(modifier.titleKey()));
-            drawCenteredText(graphics, font, modHeading, centerX, blockY + 9.0F * uiScale,
+            drawCenteredText(graphics, font, modHeading, centerX, modY,
                     1.35F * uiScale, maxWidth, alphaBits | MODIFIER_TITLE_COLOR);
-
-            Component modSummary = Component.translatable(modifier.summaryKey());
-            drawCenteredText(graphics, font, modSummary, centerX, blockY + 25.0F * uiScale,
-                    1.05F * uiScale, maxWidth, alphaBits | MODIFIER_SUMMARY_COLOR);
         }
     }
 

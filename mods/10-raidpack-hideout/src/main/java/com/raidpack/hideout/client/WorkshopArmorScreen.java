@@ -93,8 +93,8 @@ public final class WorkshopArmorScreen extends Screen {
     @Override public void render(GuiGraphics g, int x, int y, float delta) {
         c.begin(g, width, height, x, y);
         try {
-            c.armorFrame(state.roubles(), () -> request("weapon", ""), () -> request("storage", ""));
-            c.closeControl(this::onClose);
+            c.armorFrame(state.roubles(), HideoutUiParts.stationLevel(state, "workshop"),
+                    () -> request("weapon", ""), () -> request("storage", ""), this::onClose);
 
             var suits = state.armors();
             var suit = suits.stream().filter(entry -> entry.slot() == suitSlot).findFirst()
@@ -158,7 +158,8 @@ public final class WorkshopArmorScreen extends Screen {
                 drawSpecializations(suit.stack(), profile, progress, hoveredSpec, kits, openEase);
             }
 
-            drawFooterInfo(credit, kits, smallKits);
+            boolean specUnlocked = profile != null && branches > 0 && ArmorProgression.isFullyUpgraded(profile, progress);
+            drawFooterInfo(credit, kits, smallKits, specUnlocked);
         } finally {
             c.end();
         }
@@ -270,7 +271,8 @@ public final class WorkshopArmorScreen extends Screen {
                 } else {
                     c.button(REPAIR, money(fullCost), false, () -> {});
                     if (c.over(REPAIR)) {
-                        c.tooltip(WorkshopCanvas.tr("g2.armor.repair_no_funds_title"), WorkshopCanvas.tr("g2.armor.repair_requires", money(fullCost)), ERROR, null);
+                        c.tooltip(WorkshopCanvas.tr("g2.armor.repair_no_funds_title"),
+                                WorkshopCanvas.tr("g2.armor.not_enough", money(fullCost - state.roubles())), ERROR, null);
                     }
                 }
             }
@@ -371,18 +373,18 @@ public final class WorkshopArmorScreen extends Screen {
                 if (installed) {
                     status = WorkshopCanvas.tr("g2.armor.installed");
                     statusColor = ACCENT;
-                    hint = WorkshopCanvas.tr("g2.armor.spec_badge");
+                    hint = "";
                 } else if (!unlocked) {
                     status = WorkshopCanvas.tr("g2.armor.spec_requires_full");
                     statusColor = MUTED;
-                    hint = WorkshopCanvas.tr("g2.armor.spec_badge");
+                    hint = "";
                 } else if (kits <= 0) {
-                    status = WorkshopCanvas.tr("g2.armor.spec_missing_kit");
+                    status = "";
                     statusColor = ERROR;
-                    hint = WorkshopCanvas.tr("g2.armor.spec_badge");
+                    hint = "";
                 } else {
                     status = progress.specialization() == Specialization.NONE
-                            ? WorkshopCanvas.tr("g2.armor.consumes_kit")
+                            ? ""
                             : WorkshopCanvas.tr("g2.armor.spec_replaces_current");
                     statusColor = ACCENT;
                     hint = WorkshopCanvas.tr("g2.armor.install_hint");
@@ -547,10 +549,8 @@ public final class WorkshopArmorScreen extends Screen {
             if (installed) {
                 status = WorkshopCanvas.tr("g2.armor.installed");
                 statusColor = ACCENT;
-                hint = WorkshopCanvas.tr("g2.armor.tier", roman(entry.tier()));
             } else if (!available && branchViaSmallKit) {
                 priceLine = WorkshopCanvas.tr("g2.armor.small_kit_cost");
-                status = WorkshopCanvas.tr("g2.armor.small_kit_branch");
                 statusColor = ACCENT;
                 hint = WorkshopCanvas.tr("g2.armor.small_kit_install_hint");
             } else if (available) {
@@ -563,17 +563,12 @@ public final class WorkshopArmorScreen extends Screen {
                     statusColor = payable <= state.roubles() ? TEXT : ERROR;
                 }
                 if (payable > state.roubles()) {
+                    status = WorkshopCanvas.tr("g2.armor.not_enough", money(payable - state.roubles()));
+                    statusColor = ERROR;
                     if (branchViaSmallKit) {
-                        status = WorkshopCanvas.tr("g2.armor.small_kit_rmb_alt");
-                        statusColor = ACCENT;
                         hint = WorkshopCanvas.tr("g2.armor.small_kit_rmb_hint");
-                    } else {
-                        status = WorkshopCanvas.tr("g2.armor.not_enough", money(payable - state.roubles()));
-                        statusColor = ERROR;
-                        hint = WorkshopCanvas.tr("g2.armor.tier", roman(entry.tier()));
                     }
                 } else if (branchViaSmallKit) {
-                    if (status.isEmpty()) status = WorkshopCanvas.tr("g2.armor.small_kit_rmb_alt");
                     hint = WorkshopCanvas.tr("g2.armor.install_or_small_kit_hint");
                 } else {
                     hint = WorkshopCanvas.tr("g2.armor.install_hint");
@@ -582,7 +577,6 @@ public final class WorkshopArmorScreen extends Screen {
                 priceLine = listed == 0 ? "" : money(listed);
                 status = requirement(profile, progress, entry, smallKits);
                 statusColor = MUTED;
-                hint = WorkshopCanvas.tr("g2.armor.tier", roman(entry.tier()));
             }
 
             boolean rightSide = p.x() >= RADIAL_CENTER_X;
@@ -677,7 +671,6 @@ public final class WorkshopArmorScreen extends Screen {
             Rect row = new Rect(STATS_LEFT - 10, y - 5, STATS_WIDTH, 34);
             if (hi > 0.01F) {
                 c.box(row, withAlpha(0x2EFFAF32, hi), 0, 4);
-                c.g.fill(row.x(), row.y() + 4, row.x() + 2, row.bottom() - 4, withAlpha(ACCENT, hi));
             }
 
             float r = 0.80F + (0.96F - 0.80F) * hi;
@@ -701,15 +694,16 @@ public final class WorkshopArmorScreen extends Screen {
         }
     }
 
-    private void drawFooterInfo(int credit, int kits, int smallKits) {
+    private void drawFooterInfo(int credit, int kits, int smallKits, boolean specUnlocked) {
         if (!feedback.isBlank()) {
             c.center(feedback, RADIAL_CENTER_X, 660, 1.02F, ERROR);
             return;
         }
-        if (kits <= 0 && smallKits <= 0 && credit <= 0) return;
+        boolean showKits = kits > 0 && !specUnlocked;
+        if (!showKits && smallKits <= 0 && credit <= 0) return;
         String summary = "";
         if (smallKits > 0) summary += WorkshopCanvas.tr("g2.armor.small_kits_footer", smallKits);
-        if (kits > 0) summary += (summary.isEmpty() ? "" : "  ·  ") + WorkshopCanvas.tr("g2.armor.kits_footer", kits);
+        if (showKits) summary += (summary.isEmpty() ? "" : "  ·  ") + WorkshopCanvas.tr("g2.armor.kits_footer", kits);
         if (credit > 0) summary += (summary.isEmpty() ? "" : "  ·  ") + WorkshopCanvas.tr("g2.armor.credit_footer", money(credit));
         c.right(summary, 1244, 660, 1.0F, MUTED);
     }

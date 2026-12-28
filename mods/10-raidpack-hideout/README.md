@@ -17,7 +17,7 @@
 - `HideoutOrders` / `ShipmentContents` — сериализация неизъятого остатка стаков для контейнера заказного груза.
 - `HideoutWorkshop` — дерево реального костюма, ремонт, оплата и аванс материалов; [правила прототипа](../../_dev/docs/architecture/workshop-upgrades.md).
 - `compat/TaczWorkshop` / `client/compat/WorkshopGunScreen` / `client/WorkshopStorageScreen` — вкладки мастерской («Костюм», «Оружие», «Хранилища»).
-- `HideoutRadio` / `RadioSchedule` / `client/HideoutRadioClient` / `client/HideoutRadioScreen` — автономный радиоприёмник убежища (10 треков, кассеты ур. II+, управление эфиром) и маршруты Т2 (разведка прохода и обмен карт троп «Север»); ПКМ открывает экран станции, ПКМ с кассетой загружает кассету, Shift+ПКМ быстро переключает питание.
+- `HideoutRadio` / `RadioSchedule` / `client/HideoutRadioClient` / `client/HideoutRadioScreen` — автономный радиоприёмник убежища (плейлист из 10 треков с выбором открытых и показом закрытых серым цветом, кассеты ур. II+, управление эфиром), прогноз выбросов (ур. III) и разведка маршрута Т2; ПКМ открывает экран станции, ПКМ с кассетой загружает кассету, Shift+ПКМ быстро переключает питание.
 - `client/HideoutLaptopScreen` — терминал бартерных заказов из-за периметра (уровни I–III).
 - `client/HideoutMedbayScreen` — реабилитация (уровни I–III) и крафт препаратов (Адреналин, Морфин, уровень II+); Shift+ПКМ по медблоку проводит быструю реабилитацию без экрана.
 - `compat/ZcraftHideoutCompat` — реальные клетки коллизий и видимые габариты мебели.

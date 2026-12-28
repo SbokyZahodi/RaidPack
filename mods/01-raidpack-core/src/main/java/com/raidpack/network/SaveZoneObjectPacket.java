@@ -117,7 +117,7 @@ public record SaveZoneObjectPacket(String objectKind, String id, String type, St
             }
         }
 
-        ProjectYNotifications.notify(player, Component.translatable("g5.zone.object_saved", kind, id));
+        player.sendSystemMessage(Component.translatable("g5.zone.object_saved", kind, id));
         ZoneRegionSync.broadcast(player.getServer());
     }
 

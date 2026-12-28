@@ -214,7 +214,7 @@ public final class HideoutDelivery {
         if (owner == null) return;
         event.setCanceled(true); event.setCancellationResult(InteractionResult.SUCCESS);
         if (!owner.equals(player.getUUID()) || !AgropromRaid.isActive(player)) {
-            ProjectYNotifications.notify(player, Component.translatable("g6.delivery.other_stalker")); return;
+            player.displayClientMessage(Component.translatable("g6.delivery.other_stalker"), true); return;
         }
         CompoundTag delivery = active(player);
         if (!pending(player)) return;

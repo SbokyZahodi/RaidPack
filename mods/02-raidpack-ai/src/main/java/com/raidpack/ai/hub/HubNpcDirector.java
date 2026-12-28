@@ -201,11 +201,34 @@ public final class HubNpcDirector {
         send(player, npc, message, false);
     }
 
+    private static int repairCostFor(ServerPlayer player) {
+        var item = player.getMainHandItem();
+        if (!item.isDamageableItem() || !item.isDamaged()
+                || !(item.getItem() instanceof net.minecraft.world.item.ArmorItem)) {
+            return 0;
+        }
+        int baseCost = com.raidpack.armor.ArmorDurability.repairCost(item);
+        return Math.max(100, Math.round(baseCost * 1.2F / 100.0F) * 100);
+    }
+
     private static void send(ServerPlayer player, TraderEntity npc, String message, boolean opening) {
         var s = station(npc);
         var hub = s == null ? null : hubOf(s);
         if (hub == null) return;
+        int roubles = ProjectYCurrency.getRoubles(player);
+        int serviceCost;
+        boolean canAct;
+        if ("medic".equals(s.role())) {
+            serviceCost = 2000;
+            canAct = player.getHealth() < player.getMaxHealth() && roubles >= serviceCost;
+        } else if ("technician".equals(s.role())) {
+            serviceCost = repairCostFor(player);
+            canAct = serviceCost > 0 && roubles >= serviceCost;
+        } else {
+            serviceCost = 0;
+            canAct = false;
+        }
         ModNetworking.sendToPlayer(player, new HubNpcStatePacket(npc.getId(), hub.faction(), s.id(),
-                ProjectYCurrency.getRoubles(player), message, opening));
+                roubles, message, opening, serviceCost, canAct));
     }
 }

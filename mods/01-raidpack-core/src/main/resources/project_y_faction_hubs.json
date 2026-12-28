@@ -269,7 +269,7 @@
       },
       {
         "id": "sci_researcher_biology",
-        "name": "Биолог Ольга Лебедева",
+        "name": "Ольга Лебедева",
         "role": "researcher",
         "suit": "sc2019_25055",
         "position": {
@@ -281,7 +281,7 @@
       },
       {
         "id": "sci_laborant_chem",
-        "name": "Лаборант-химик Пётр Жуков",
+        "name": "Пётр Жуков",
         "role": "laborant",
         "suit": "sc2019_25061",
         "position": {
@@ -293,7 +293,7 @@
       },
       {
         "id": "sci_laborant_spectrometry",
-        "name": "Лаборант-спектрометрист Мария Ким",
+        "name": "Мария Ким",
         "role": "laborant",
         "suit": "sc2019_25361",
         "position": {
@@ -305,7 +305,7 @@
       },
       {
         "id": "sci_medic",
-        "name": "Врач Елена Орлова",
+        "name": "Елена Орлова",
         "role": "medic",
         "suit": "sc2019_25063",
         "position": {
@@ -317,7 +317,7 @@
       },
       {
         "id": "sci_technician",
-        "name": "Инженер-механик Семён Громов",
+        "name": "Семён Громов",
         "role": "technician",
         "suit": "sc2019_25360",
         "position": {
@@ -329,7 +329,7 @@
       },
       {
         "id": "sci_quartermaster",
-        "name": "Кладовщик-снабженец Борис Тарасов",
+        "name": "Борис Тарасов",
         "role": "quartermaster",
         "suit": "sc2019_25054",
         "position": {
@@ -341,7 +341,7 @@
       },
       {
         "id": "sci_guard_gate",
-        "name": "Старший поста Алексей Рубин",
+        "name": "Алексей Рубин",
         "role": "guard",
         "suit": "sc2019_25154",
         "position": {
@@ -353,7 +353,7 @@
       },
       {
         "id": "sci_guard_bunker",
-        "name": "Стрелок Павел Зотов",
+        "name": "Павел Зотов",
         "role": "guard",
         "suit": "sc2019_25154",
         "position": {
@@ -365,7 +365,7 @@
       },
       {
         "id": "sci_resident_bunk",
-        "name": "Научный сотрудник Нина Полякова",
+        "name": "Нина Полякова",
         "role": "resident",
         "suit": "sc2019_25062",
         "position": {
@@ -377,7 +377,7 @@
       },
       {
         "id": "sci_resident_house",
-        "name": "Техник-лаборант Алина Северова",
+        "name": "Алина Северова",
         "role": "resident",
         "suit": "sc2019_25061",
         "position": {
@@ -389,7 +389,7 @@
       },
       {
         "id": "sci_resident_tent",
-        "name": "Стажёр-исследователь Кирилл Егоров",
+        "name": "Кирилл Егоров",
         "role": "resident",
         "suit": "sc2019_25360",
         "position": {

@@ -23,8 +23,18 @@ public final class VectorPdaScreen extends Screen {
     private static final int PANEL_B = 506;
     private static final int MSG_X = PANEL_L + 24;
     private static final int MSG_W = PANEL_R - PANEL_L - 48;
-    private static final int MSG_TOP = PANEL_T + 64;
-    private static final int MSG_BOTTOM = PANEL_B - 34;
+    private static final int MSG_TOP = PANEL_T + 42;
+    private static final int MSG_BOTTOM = PANEL_B - 18;
+
+    private static final int PDA_BG = 0xF50B100E;
+    private static final int PDA_BORDER = 0xFF29322D;
+    private static final int PDA_TEXT = 0xFFF0EEE6;
+    private static final int PDA_MUTED = 0xFFA9A99E;
+    private static final int PDA_ACCENT = 0xFFD6BD8C;
+    private static final int BUBBLE_OUT_FILL = 0xFF111815;
+    private static final int BUBBLE_OUT_BORDER = 0xFF29322D;
+    private static final int BUBBLE_IN_FILL = 0xFF181712;
+    private static final int BUBBLE_IN_BORDER = 0xFF6B5D42;
 
     private static final int PAD_X = 9;
     private static final int PAD_Y = 6;
@@ -113,15 +123,14 @@ public final class VectorPdaScreen extends Screen {
         g.pose().translate(ox, oy, 0.0F);
         g.pose().scale(scale, scale, 1.0F);
         ExtendedGuiGraphics ui = new ExtendedGuiGraphics(g);
-        GlassTheme.drawMinimalPanel(ui, PANEL_L, PANEL_T, PANEL_R, PANEL_B);
+        GlassTheme.fillRoundRect(ui, PANEL_L, PANEL_T, PANEL_R, PANEL_B, PDA_BG, 6.0F);
+        ui.setColor(PDA_BORDER);
+        ui.setStrokeWidth(0.9F);
+        ui.strokeRoundRect(PANEL_L + 0.5F, PANEL_T + 0.5F, PANEL_R - 0.5F, PANEL_B - 0.5F, 6.0F);
+        ui.setStrokeWidth(1.0F);
 
         Component header = Component.translatable("screen.raidpack.vector_pda.header");
-        g.drawString(font, header, PANEL_L + 24, PANEL_T + 14, GlassTheme.ACCENT, false);
-        Component location = Component.translatable("pda.raidpack.raid." + locationId + ".name");
-        g.drawString(font, location, PANEL_R - 24 - font.width(location), PANEL_T + 14, GlassTheme.MUTED, false);
-        Component title = Component.translatable("screen.raidpack.vector_pda.title");
-        g.drawString(font, title, PANEL_L + 24, PANEL_T + 32, GlassTheme.TEXT, false);
-        drawDivider(g, PANEL_T + 52);
+        g.drawString(font, header, PANEL_L + 24, PANEL_T + 16, PDA_ACCENT, false);
 
         float fit = Math.min(1.0F, (MSG_BOTTOM - MSG_TOP) / Math.max(1.0F, contentHeight));
         float layoutX = MSG_X + MSG_W * (1.0F - fit) * 0.5F;
@@ -129,31 +138,23 @@ public final class VectorPdaScreen extends Screen {
         g.pose().translate(layoutX, MSG_TOP, 0.0F);
         g.pose().scale(fit, fit, 1.0F);
         for (Bubble bubble : bubbles) {
-            int senderColor = bubble.outgoing() ? 0xFF8EC8C1 : 0xFFFFAF32;
+            int senderColor = bubble.outgoing() ? PDA_MUTED : PDA_ACCENT;
             g.drawString(font, bubble.sender(), bubble.labelX(), bubble.labelY(), senderColor, false);
-            int fill = bubble.outgoing() ? 0xE61C2627 : 0xE62A2118;
-            int border = bubble.outgoing() ? 0x995A8582 : 0x88FFAF32;
+            int fill = bubble.outgoing() ? BUBBLE_OUT_FILL : BUBBLE_IN_FILL;
+            int border = bubble.outgoing() ? BUBBLE_OUT_BORDER : BUBBLE_IN_BORDER;
             GlassTheme.fillRoundRect(ui, bubble.x(), bubble.y(), bubble.x() + bubble.width(),
                     bubble.y() + bubble.height(), border, RADIUS);
             GlassTheme.fillRoundRect(ui, bubble.x() + 1, bubble.y() + 1,
                     bubble.x() + bubble.width() - 1, bubble.y() + bubble.height() - 1, fill, RADIUS - 1.0F);
             int textY = bubble.y() + PAD_Y;
             for (FormattedText line : bubble.lines()) {
-                g.drawString(font, line.getString(), bubble.x() + PAD_X, textY, GlassTheme.TEXT, false);
+                g.drawString(font, line.getString(), bubble.x() + PAD_X, textY, PDA_TEXT, false);
                 textY += font.lineHeight + LINE_GAP;
             }
         }
         g.pose().popPose();
-
-        drawDivider(g, PANEL_B - 27);
-        Component hint = Component.translatable("screen.raidpack.vector_pda.close_hint");
-        g.drawString(font, hint, (VIRTUAL_WIDTH - font.width(hint)) / 2, PANEL_B - 17, GlassTheme.DIM, false);
         g.flush();
         g.pose().popPose();
-    }
-
-    private static void drawDivider(GuiGraphics g, int y) {
-        g.fill(MSG_X, y, MSG_X + MSG_W, y + 1, GlassTheme.LINE);
     }
 
     @Override

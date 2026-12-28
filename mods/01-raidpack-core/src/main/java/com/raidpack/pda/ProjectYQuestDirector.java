@@ -392,7 +392,7 @@ public final class ProjectYQuestDirector {
             cleanupEntities(player, taskState(player, taskId));
         }
         for (String taskId : taskIds) removeTaskState(player, taskId);
-        ProjectYNotifications.notify(player, Component.translatable("pda.raidpack.task.removed"));
+        player.sendSystemMessage(Component.translatable("pda.raidpack.task.removed"));
         ProjectYRating.sync(player);
         return TaskResult.success();
     }
@@ -410,7 +410,7 @@ public final class ProjectYQuestDirector {
         CompoundTag data = player.getPersistentData();
         ProjectYPdaTasks.reset(player);
         data.putBoolean(TASKS_DISABLED_KEY, true);
-        ProjectYNotifications.notify(player, Component.translatable("pda.raidpack.task.reset_and_disabled"));
+        player.sendSystemMessage(Component.translatable("pda.raidpack.task.reset_and_disabled"));
         // Send one empty task snapshot so an already open PDA immediately clears
         // its active/progress/completed state; subsequent quest syncs are empty.
         ProjectYRating.sync(player);
@@ -420,7 +420,7 @@ public final class ProjectYQuestDirector {
     /** Re-enables the prototype task flow after a test reset. */
     public static TaskResult enable(ServerPlayer player) {
         player.getPersistentData().remove(TASKS_DISABLED_KEY);
-        ProjectYNotifications.notify(player, Component.translatable("pda.raidpack.task.reenabled"));
+        player.sendSystemMessage(Component.translatable("pda.raidpack.task.reenabled"));
         ProjectYRating.sync(player);
         return TaskResult.success();
     }
@@ -866,15 +866,15 @@ public final class ProjectYQuestDirector {
         ActiveMeta meta = metaOf(player, taskId);
         if (meta == null || meta.type() != ProjectYPdaCatalog.Type.INFORMANT_EXTRACTION
                 || !hasActiveTask(player, taskId)) {
-            ProjectYNotifications.notify(player, Component.translatable("pda.raidpack.task.not_your_contact"));
+            player.displayClientMessage(Component.translatable("pda.raidpack.task.not_your_contact"), true);
             return;
         }
         if (!AgropromRaid.isActive(player)) {
-            ProjectYNotifications.notify(player, Component.translatable("pda.raidpack.task.informant_raid_only"));
+            player.displayClientMessage(Component.translatable("pda.raidpack.task.informant_raid_only"), true);
             return;
         }
         if (hasQuestPda(player, taskId)) {
-            ProjectYNotifications.notify(player, Component.translatable("pda.raidpack.task.pda_already_yours"));
+            player.displayClientMessage(Component.translatable("pda.raidpack.task.pda_already_yours"), true);
             return;
         }
 
@@ -887,8 +887,7 @@ public final class ProjectYQuestDirector {
                     com.raidpack.network.ShowNotificationPacket.Kind.BACKPACK,
                     Component.translatable("pda.raidpack.notification.pda_dropped_no_space"));
         } else {
-            ProjectYNotifications.itemReceived(player, pda,
-                    Component.translatable("pda.raidpack.notification.extract_item"));
+            ProjectYNotifications.itemReceived(player, pda, Component.empty());
         }
         // The informant stays in the world until the raid ends: raid-end
         // cleanup (onRaidCompleted/onRaidFailed) owns its lifetime, so the

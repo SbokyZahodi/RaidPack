@@ -20,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.Collections;
 import com.raidpack.hideout.HideoutFootprint;
 import com.raidpack.hideout.HideoutContent;
+import com.raidpack.hideout.HideoutLayout;
 import com.raidpack.ExampleMod;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -42,27 +43,31 @@ public final class ZcraftHideoutCompat {
     }
 
     public static Block workshopBlock(BlockBehaviour.Properties properties) {
+        return modelBlock(HideoutContent.WORKSHOP_BLOCK, properties);
+    }
+
+    public static Block modelBlock(String modelId, BlockBehaviour.Properties properties) {
         try {
             Class<?> type = Class.forName("com.zcraft.decorations.block.ModelBasedFacingBlock");
             return (Block) type.getConstructor(String.class, BlockBehaviour.Properties.class, boolean.class, boolean.class)
-                    .newInstance(HideoutContent.WORKSHOP_BLOCK, properties, false, true);
+                    .newInstance(modelId, properties, false, true);
         } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot create the wall-side workshop block", error);
+            throw new IllegalStateException("Cannot create shelter furniture block " + modelId, error);
         }
     }
 
     public static ResourceLocation equipmentId(String block) {
-        return new ResourceLocation(block.equals(HideoutContent.WORKSHOP_BLOCK) ? ExampleMod.MODID : "zcraft_decorations", block);
+        return new ResourceLocation(HideoutLayout.isCustomZcraftBlock(block) ? ExampleMod.MODID : "zcraft_decorations", block);
     }
 
     private static boolean usesZcraftGeometry(ResourceLocation id) {
         return id != null && (id.getNamespace().equals("zcraft_decorations")
-                || id.equals(equipmentId(HideoutContent.WORKSHOP_BLOCK)));
+                || (id.getNamespace().equals(ExampleMod.MODID) && HideoutLayout.isCustomZcraftBlock(id.getPath())));
     }
 
     public static BlockState state(String block, Direction facing) {
         ResourceLocation id = equipmentId(block);
-        if (block.equals(HideoutContent.WORKSHOP_BLOCK) && !available())
+        if (HideoutLayout.isCustomZcraftBlock(block) && !available())
             throw new IllegalStateException("g2.hideout.equipment_missing\u0001" + block);
         if (!ForgeRegistries.BLOCKS.containsKey(id)) throw new IllegalStateException("g2.hideout.equipment_missing\u0001" + block);
         BlockState state = ForgeRegistries.BLOCKS.getValue(id).defaultBlockState();
@@ -110,8 +115,8 @@ public final class ZcraftHideoutCompat {
                     if (!shape.isEmpty()) result.add(pos.immutable());
                 }
             }
-            if (id.getPath().equals(HideoutContent.WORKSHOP_BLOCK) && result.size() == 1)
-                throw new IllegalStateException("ZCraft did not load the wall-side workbench geometry");
+            if (HideoutLayout.isCustomZcraftBlock(id.getPath()) && result.size() == 1)
+                throw new IllegalStateException("ZCraft did not load the custom shelter geometry: " + id.getPath());
             return result;
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Cannot verify ZCraft furniture footprint", failure);

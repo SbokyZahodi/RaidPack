@@ -37,6 +37,8 @@ public final class HideoutService {
     private static final int EQUIPMENT_VERSION = 2;
     private static final int BOARD_VERSION = 3;
     private static final int WORKSHOP_VERSION = 5;
+    private static final int LAPTOP_VERSION = 3;
+    private static final int MEDBAY_VERSION = 3;
     private static final Set<String> REMOVED_UPGRADES = Set.of("kitchen", "laboratory");
     private static final BlockPos LEGACY_KITCHEN = new BlockPos(-5363, 71, 2720);
     private static final BlockPos LEGACY_LAPTOP = new BlockPos(-5363, 71, 2727);
@@ -113,7 +115,7 @@ public final class HideoutService {
         CompoundTag versions = world.getCompound("EquipmentVersions");
         world.put("EquipmentVersions", versions);
         for (String kind : List.of("board", "workshop", "radio", "laptop", "medbay")) {
-            if (!kind.equals("board") && !state(player).getBoolean(kind)) continue;
+            if (!kind.equals("board") && HideoutProgression.level(state(player), kind) <= 0) continue;
             int version = equipmentVersion(kind);
             if (versions.getInt(kind) >= version) continue;
             try {
@@ -127,13 +129,22 @@ public final class HideoutService {
                     data.setDirty();
                     continue;
                 }
-                if (kind.equals("workshop")) {
-                    // The current workbench already fits the wall. It can share the upgrade
-                    // transaction with the old decor when the new shelf still needs assembly.
-                    var bench = plan.get(0);
-                    if (level.getBlockState(bench.pos).equals(bench.state) && kind.equals(managedKind(level, bench.pos))) {
+                if (kind.equals("workshop") || kind.equals("laptop")) {
+                    // The existing floor anchor (workbench or laptop desk) already fits. Keep it in
+                    // the atomic replacement transaction when updating the companion unit or shelf.
+                    var primary = plan.get(0);
+                    if (level.getBlockState(primary.pos).equals(primary.state) && kind.equals(managedKind(level, primary.pos))) {
                         var replacement = new ArrayList<>(previous);
-                        replacement.add(bench);
+                        replacement.add(primary);
+                        previous = replacement;
+                    }
+                } else if (kind.equals("medbay")) {
+                    // The existing open medkit stays at its position and shares the atomic replacement
+                    // transaction when swapping the legacy console for the aligned table and IV stand.
+                    var kit = plan.get(1);
+                    if (level.getBlockState(kit.pos).equals(kit.state) && kind.equals(managedKind(level, kit.pos))) {
+                        var replacement = new ArrayList<>(previous);
+                        replacement.add(kit);
                         previous = replacement;
                     }
                 }
@@ -159,6 +170,8 @@ public final class HideoutService {
         return switch (kind) {
             case "board" -> BOARD_VERSION;
             case "workshop" -> WORKSHOP_VERSION;
+            case "laptop" -> LAPTOP_VERSION;
+            case "medbay" -> MEDBAY_VERSION;
             default -> EQUIPMENT_VERSION;
         };
     }
@@ -190,7 +203,7 @@ public final class HideoutService {
             if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
         }
         for (String legacy : List.of("kitchen", "laptop")) {
-            List<Placement> old = legacyInstallation(level, legacy);
+            List<Placement> old = retiredBlockInstallation(level, legacy);
             if (!old.isEmpty()) {
                 removeEquipment(level, old);
                 changed = true;
@@ -217,10 +230,16 @@ public final class HideoutService {
                 ExampleMod.LOGGER.warn("Cannot reset copied shelter equipment {}", kind, error);
             }
         }
-        for (String retired : List.of("kitchen", "laptop")) {
-            List<Placement> old = legacyInstallation(level, retired);
-            if (!old.isEmpty()) removeEquipment(level, old);
-        }
+        List<Placement> oldKitchen = retiredBlockInstallation(level, "kitchen");
+        if (!oldKitchen.isEmpty()) removeEquipment(level, oldKitchen);
+    }
+
+    private static List<Placement> retiredBlockInstallation(ServerLevel level, String kind) {
+        if (!kind.equals("kitchen") && !kind.equals("laptop")) return List.of();
+        BlockPos anchor = kind.equals("kitchen") ? LEGACY_KITCHEN : LEGACY_LAPTOP;
+        Block block = kind.equals("kitchen") ? HideoutContent.KITCHEN.get() : HideoutContent.LAPTOP.get();
+        if (!level.getBlockState(anchor).is(block)) return List.of();
+        return List.of(new Placement(anchor, level.getBlockState(anchor)));
     }
 
     /** Legacy registrations remain loadable until replacement or cleanup has succeeded. */
@@ -238,7 +257,37 @@ public final class HideoutService {
             return previous.stream().filter(p -> level.getBlockState(p.pos).equals(p.state)
                     && (!ownerPresent || kind.equals(managedKind(level, p.pos)))).toList();
         }
-        if (!List.of("board", "kitchen", "laptop").contains(kind)) return List.of();
+        if (kind.equals("laptop")) {
+            List<Placement> result = new ArrayList<>(retiredBlockInstallation(level, kind));
+            if (ZcraftHideoutCompat.available()) {
+                boolean ownerPresent = HideoutData.get(level).world().contains("Owner");
+                BlockState previousPc = decor(HideoutLayout.PREVIOUS_LAPTOP_BLOCK, Direction.NORTH);
+                if (level.getBlockState(HideoutLayout.LAPTOP_UNIT).equals(previousPc)
+                        && (!ownerPresent || kind.equals(managedKind(level, HideoutLayout.LAPTOP_UNIT)))) {
+                    result.add(new Placement(HideoutLayout.LAPTOP_UNIT, previousPc));
+                    BlockState desk = decor(HideoutLayout.LAPTOP_DESK_BLOCK, Direction.NORTH);
+                    if (!ownerPresent && level.getBlockState(HideoutLayout.LAPTOP_DESK).equals(desk)) {
+                        result.add(new Placement(HideoutLayout.LAPTOP_DESK, desk));
+                    }
+                }
+            }
+            return result;
+        }
+        if (kind.equals("medbay")) {
+            if (!ZcraftHideoutCompat.available()) return List.of();
+            boolean ownerPresent = HideoutData.get(level).world().contains("Owner");
+            List<Placement> result = new ArrayList<>();
+            BlockState previousDesk = decor(HideoutLayout.PREVIOUS_MEDBAY_BLOCK, Direction.EAST);
+            if (level.getBlockState(HideoutLayout.MEDBAY).equals(previousDesk)
+                    && (!ownerPresent || kind.equals(managedKind(level, HideoutLayout.MEDBAY)))) {
+                result.add(new Placement(HideoutLayout.MEDBAY, previousDesk));
+                BlockState kit = decor(HideoutLayout.MEDBAY_KIT_BLOCK, Direction.EAST);
+                if (!ownerPresent && level.getBlockState(HideoutLayout.MEDBAY_KIT).equals(kit)) {
+                    result.add(new Placement(HideoutLayout.MEDBAY_KIT, kit));
+                }
+            }
+            return result;
+        }
         if (kind.equals("board")) {
             List<Placement> result = new ArrayList<>();
             if (level.getBlockState(HideoutLayout.LEGACY_BOARD).is(HideoutContent.BOARD.get()))
@@ -250,10 +299,7 @@ public final class HideoutService {
             } catch (IllegalStateException ignored) { }
             return result;
         }
-        BlockPos anchor = kind.equals("kitchen") ? LEGACY_KITCHEN : LEGACY_LAPTOP;
-        Block block = kind.equals("kitchen") ? HideoutContent.KITCHEN.get() : HideoutContent.LAPTOP.get();
-        if (!level.getBlockState(anchor).is(block)) return List.of();
-        return List.of(new Placement(anchor, level.getBlockState(anchor)));
+        return retiredBlockInstallation(level, kind);
     }
 
     public static String managedKind(ServerLevel level, BlockPos pos) {
@@ -340,7 +386,7 @@ public final class HideoutService {
         // Furniture beside or above the actual model does not obstruct a purchase.
         for (BlockPos pos : required) {
             if (!level.getBlockState(pos).isAir() && !removable.contains(pos))
-                return "g2.hideout.obstructed\u0001" + obstructionLabelKey(level, pos) + "\u0001" + pos.getX() + "\u0001" + pos.getY() + "\u0001" + pos.getZ();
+                return "g2.hideout.obstructed\u0001" + obstructionLabelKey(level, pos);
         }
         Set<BlockPos> occupied = new LinkedHashSet<>();
         for (Placement p : plan) {
@@ -598,42 +644,6 @@ public final class HideoutService {
         ProjectYBackpackInventory.of(player).setChanged();
         player.inventoryMenu.broadcastChanges();
         syncNeeded(player);
-        return "";
-    }
-
-    /** Exchanges rare Agroprom finds for one one-shot North Trail Map after T2 route is unlocked. */
-    public static String exchangeTier2Pass(ServerPlayer player, String recipeId) {
-        if (!isTier2Unlocked(player)) return "g2.routes.unlock_first";
-        HideoutProgression.PassExchangeRecipe recipe = HideoutProgression.passExchange(recipeId);
-        if (recipe == null) return "g2.hideout.upgrade_unavailable";
-        if (ProjectYCurrency.getRoubles(player) < recipe.roubles()) return "g2.hideout.not_enough_roubles";
-        var backpack = ProjectYBackpackInventory.of(player);
-        int activeSlot = ProjectYWeaponLoadout.loadFor(player).getActiveInventorySlot();
-        for (HideoutProgression.Requirement req : recipe.items()) {
-            if (countInBackpack(backpack, activeSlot, req.itemId()) < req.count()) {
-                return "g2.hideout.missing_resources";
-            }
-        }
-        Map<Integer, ItemStack> backup = new LinkedHashMap<>();
-        for (int i = 0; i < backpack.getContainerSize(); i++) {
-            backup.put(i, backpack.getItem(i).copy());
-        }
-        for (HideoutProgression.Requirement req : recipe.items()) {
-            int taken = takeFromBackpack(backpack, activeSlot, req.itemId(), req.count());
-            if (taken < req.count()) {
-                restoreBackpack(backpack, backup);
-                return "g2.hideout.missing_resources";
-            }
-        }
-        BackpackInsertion insertion = BackpackInsertion.prepare(player, List.of(new ItemStack(ExampleMod.TIER2_PASS.get())));
-        if (insertion == null) {
-            restoreBackpack(backpack, backup);
-            return "g2.hideout.backpack_full";
-        }
-        insertion.commit(player);
-        if (recipe.roubles() > 0) ProjectYCurrency.addRoubles(player, -recipe.roubles());
-        backpack.setChanged();
-        player.inventoryMenu.broadcastChanges();
         return "";
     }
 

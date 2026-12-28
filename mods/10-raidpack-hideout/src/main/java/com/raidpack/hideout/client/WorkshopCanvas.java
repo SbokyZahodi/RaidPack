@@ -208,7 +208,6 @@ public final class WorkshopCanvas {
                 } finally {
                     g.disableScissor();
                 }
-                line(x + 1, y + bodyH, x + w - 1, y + bodyH, withAlpha(0x44505358, alpha));
             }
             outline(new WorkshopLayout.Rect(x, y, w, h), withAlpha(0xB4966B2B, alpha), 0.75F, 6);
 
@@ -305,21 +304,21 @@ public final class WorkshopCanvas {
         }
     }
 
-    public void armorFrame(int balance, Runnable guns, Runnable storage) {
+    public void armorFrame(int balance, int workshopLevel, Runnable guns, Runnable storage, Runnable close) {
         FieldInventoryTheme.panel(g, ui, 20, 20, 1260, 700);
         line(46, 79, 1234, 79, SEPARATOR);
-        heading(0, balance, () -> {}, guns, storage);
+        heading(0, balance, workshopLevel, () -> {}, guns, storage, close);
     }
 
-    public void weaponFrame(int balance, Runnable armor, Runnable storage) {
+    public void weaponFrame(int balance, int workshopLevel, Runnable armor, Runnable storage, Runnable close) {
         surfacePanel(WorkshopLayout.HEADER);
-        heading(1, balance, armor, () -> {}, storage);
+        heading(1, balance, workshopLevel, armor, () -> {}, storage, close);
     }
 
-    public void storageFrame(int balance, Runnable armor, Runnable guns) {
+    public void storageFrame(int balance, int workshopLevel, Runnable armor, Runnable guns, Runnable close) {
         FieldInventoryTheme.panel(g, ui, 20, 20, 1260, 700);
         line(46, 79, 1234, 79, SEPARATOR);
-        heading(2, balance, armor, guns, () -> {});
+        heading(2, balance, workshopLevel, armor, guns, () -> {}, close);
     }
 
     /** Matte field surface with drop shadow and worn edge texture for floating panels. */
@@ -335,15 +334,23 @@ public final class WorkshopCanvas {
         box(r, SUBPANEL, SUBPANEL_EDGE, 5);
     }
 
-    private void heading(int activeTab, int balance, Runnable armor, Runnable guns, Runnable storage) {
+    private void heading(int activeTab, int balance, int workshopLevel,
+                         Runnable armor, Runnable guns, Runnable storage, Runnable close) {
         PdaGlyphs.draw(ui, PdaGlyphs.Icon.TOOL, 46, 41, 17, ACCENT);
-        text(tr("g2.workshop.title_upper"), 71, 42, 1.44F, TEXT);
+        String title = tr("g2.workshop.title_upper");
+        text(title, 71, 42, 1.44F, TEXT);
+        if (workshopLevel > 0) {
+            HideoutUiParts.drawLevelPill(this, 71 + (int) Math.ceil(measure(title, 1.44F)) + 16,
+                    38, workshopLevel, false, false, 0.0F);
+        }
         tab(WorkshopLayout.ARMOR_TAB, PdaGlyphs.Icon.ARMOR, tr("g2.workshop.tab_armor"), activeTab == 0, armor);
         tab(WorkshopLayout.GUN_TAB, PdaGlyphs.Icon.WEAPON, tr("g2.workshop.tab_gun"), activeTab == 1, guns);
         tab(WorkshopLayout.STORAGE_TAB, PdaGlyphs.Icon.CRATE, tr("g2.workshop.tab_storage"), activeTab == 2, storage);
+        HideoutUiParts.drawCloseButton(this, 1234, 36, close);
         String moneyText = money(balance);
-        right(tr("g2.workshop.balance_upper"), 1234, 31, 0.78F, MUTED);
-        right(moneyText, 1234, 45, 1.34F, TEXT);
+        float moneyW = measure(moneyText, 1.32F);
+        PdaGlyphs.draw(ui, PdaGlyphs.Icon.COIN, 1196 - moneyW - 21, 42, 14, ACCENT);
+        right(moneyText, 1196, 42, 1.32F, TEXT);
     }
 
     private void tab(WorkshopLayout.Rect area, PdaGlyphs.Icon icon, String value, boolean selected, Runnable action) {
@@ -370,40 +377,29 @@ public final class WorkshopCanvas {
     }
 
     public void footer(boolean weapon, String name, Integer assembly, Integer price, boolean enabled,
-                       Runnable install, Runnable close, String error) {
-        footer(weapon, name, assembly, price, enabled, true, install, close, error);
-    }
-
-    public void footer(boolean weapon, String name, Integer assembly, Integer price, boolean enabled,
-                       boolean installClickSound, Runnable install, Runnable close, String error) {
+                       boolean installClickSound, String actionLabel, Runnable install, String error) {
         if (weapon) surfacePanel(WorkshopLayout.FOOTER);
-        closeControl(close);
-        var closeArea = WorkshopLayout.CLOSE;
 
         int right = WorkshopLayout.INSTALL.x() - 22;
-        int separator = WorkshopLayout.INSTALL.x() - 12;
         if (price != null) {
             String value = money(price);
             right(value, right, 659, 1.32F, ACCENT);
             right -= (int) Math.ceil(measure(value, 1.32F)) + 26;
-            line(separator, 651, separator, 681, SEPARATOR);
-            separator = right + 12;
         }
         if (assembly != null) {
             String total = money(assembly);
-            line(separator, 651, separator, 681, SEPARATOR);
             right(total, right, 659, 1.32F, TEXT);
             right -= (int) Math.ceil(measure(total, 1.32F)) + 14;
             String assemblyLabel = tr("g2.workshop.assembly");
             right(assemblyLabel, right, 661, 1.06F, MUTED);
             right -= (int) Math.ceil(measure(assemblyLabel, 1.06F)) + 26;
         }
-        int detailsX = closeArea.right() + 24;
+        int detailsX = 46;
         String message = error.isBlank() ? name : error;
         if (!message.isBlank()) {
             textFit(message, detailsX, 661, 1.06F, right - detailsX, error.isBlank() ? MUTED : ERROR);
         }
-        primaryButton(WorkshopLayout.INSTALL, tr("g2.common.install"), enabled, installClickSound, install);
+        primaryButton(WorkshopLayout.INSTALL, actionLabel, enabled, installClickSound, install);
     }
 
     public void closeControl(Runnable close) {

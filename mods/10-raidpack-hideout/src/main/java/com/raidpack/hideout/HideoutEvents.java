@@ -41,7 +41,7 @@ public final class HideoutEvents {
             if (problem != null) {
                 event.setCanceled(true);
                 event.setCancellationResult(InteractionResult.FAIL);
-                ProjectYNotifications.notify(player, messageComponent(problem));
+                player.displayClientMessage(messageComponent(problem), true);
                 return;
             }
         }
@@ -99,7 +99,7 @@ public final class HideoutEvents {
         }
         if (reason != null) {
             event.setCanceled(true);
-            if (event.getEntity() instanceof ServerPlayer player) ProjectYNotifications.notify(player, messageComponent(reason));
+            if (event.getEntity() instanceof ServerPlayer player) player.displayClientMessage(messageComponent(reason), true);
         }
     }
 

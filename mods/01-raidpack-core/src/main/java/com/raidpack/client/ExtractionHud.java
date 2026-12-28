@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
 final class ExtractionHud {
     private static String tr(String key, Object... args) { return I18n.get(key, args); }
     private static final int WIDTH = 246;
-    private static final int HEIGHT = 52;
+    private static final int HEIGHT = 48;
     // Matches AgropromRaid.EXTRACTION_CHANNEL_TICKS; no local extraction completion.
     private static final int CHANNEL_SECONDS = 8;
 
@@ -89,15 +89,18 @@ final class ExtractionHud {
         String countdown = tr("g1.extraction.countdown", Math.max(0, lastDisplayedSeconds));
         float countdownScale = 1.35F;
         float countdownLeft = right - 12 - font.width(countdown) * countdownScale;
-        text(graphics, font, countdown, countdownLeft, top + 19, UiAnim.scaleAlpha(GlassTheme.ACCENT, alpha), countdownScale);
+        text(graphics, font, countdown, countdownLeft,
+                top + (HEIGHT - font.lineHeight * countdownScale) * 0.5F,
+                UiAnim.scaleAlpha(GlassTheme.ACCENT, alpha), countdownScale);
 
-        int textLeft = left + 59;
+        int textLeft = left + 58;
         int availableWidth = Math.max(0, (int) (countdownLeft - textLeft - 10));
-        String title = NotificationPresentation.fit(font, tr("g1.extraction.title"), (int) (availableWidth / 0.9F));
-        text(graphics, font, title, textLeft, top + 13, UiAnim.scaleAlpha(GlassTheme.TEXT, alpha), 0.9F);
+        float exitScale = 0.95F;
         String exit = NotificationPresentation.fit(font, exitLabel(lastExitId),
-                (int) (availableWidth / 0.85F));
-        text(graphics, font, exit, textLeft, top + 30, UiAnim.scaleAlpha(GlassTheme.MUTED, alpha), 0.85F);
+                (int) (availableWidth / exitScale));
+        text(graphics, font, exit, textLeft,
+                top + (HEIGHT - font.lineHeight * exitScale) * 0.5F,
+                UiAnim.scaleAlpha(GlassTheme.TEXT, alpha), exitScale);
     }
 
     private static void reset() {

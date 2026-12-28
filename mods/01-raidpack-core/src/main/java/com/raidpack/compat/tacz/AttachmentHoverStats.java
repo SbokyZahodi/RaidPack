@@ -41,16 +41,7 @@ public final class AttachmentHoverStats {
     }
 
     public static String headerMeta(ItemStack stack) {
-        IAttachment attachment = IAttachment.getIAttachmentOrNull(stack);
-        if (attachment == null) {
-            return "";
-        }
-        return TimelessAPI.getClientAttachmentIndex(attachment.getAttachmentId(stack))
-                .map(index -> index.getData())
-                .filter(data -> data != null && Float.isFinite(data.getWeight()) && data.getWeight() > 0)
-                .map(data -> Component.translatable("ui.raidpack.hover.weight").getString()
-                        + " " + number(data.getWeight()))
-                .orElse("");
+        return "";
     }
 
     public static void addRows(ItemStack stack, List<GlassHoverCard.Row> rows) {
@@ -112,9 +103,7 @@ public final class AttachmentHoverStats {
             if (!signed) {
                 GlassHoverCard.Tone tone = key.contains("silence")
                         ? GlassHoverCard.Tone.POSITIVE : GlassHoverCard.Tone.NEUTRAL;
-                rows.add(GlassHoverCard.Row.of(
-                        Component.translatable("ui.raidpack.hover.attachment_effect").getString(),
-                        text, colorForTone(tone), tone));
+                rows.add(GlassHoverCard.Row.block("", text, colorForTone(tone), tone));
                 continue;
             }
             String label = key.contains("aim_inaccuracy")
@@ -126,7 +115,9 @@ public final class AttachmentHoverStats {
             // The silence flag has no magnitude of its own; the sound-distance row shows the numbers.
             if (key.endsWith(".silence")) {
                 if (!hasSoundDistanceRow) {
-                    rows.add(GlassHoverCard.Row.of(label, "+", colorForTone(GlassHoverCard.Tone.POSITIVE),
+                    rows.add(GlassHoverCard.Row.of(label,
+                            Component.translatable("ui.raidpack.hover.yes").getString(),
+                            colorForTone(GlassHoverCard.Tone.POSITIVE),
                             GlassHoverCard.Tone.POSITIVE));
                 }
                 continue;

@@ -75,14 +75,11 @@ public final class WorkshopStorageScreen extends Screen {
         hover = ItemStack.EMPTY;
         c.begin(g, width, height, mouseX, mouseY);
         try {
-            c.storageFrame(state.roubles(), () -> request("armor", ""), () -> request("weapon", ""));
-            c.closeControl(this::onClose);
-
             int workshopLevel = stationLevel(state, "workshop");
-            drawStatusBar(workshopLevel);
+            c.storageFrame(state.roubles(), workshopLevel, () -> request("armor", ""), () -> request("weapon", ""), this::onClose);
 
-            int gridTop = 144;
-            int gridH = 480;
+            int gridTop = 104;
+            int gridH = 528;
             int gapX = 18;
             int gapY = 16;
             int cardW = (CONTENT_W - gapX) / 2;
@@ -98,8 +95,7 @@ public final class WorkshopStorageScreen extends Screen {
             }
 
             if (!feedback.isBlank()) {
-                int msgX = WorkshopLayout.CLOSE.right() + 24;
-                c.textFit(feedback, msgX, 661, 1.02F, CONTENT_RIGHT - msgX - 24,
+                c.textFit(feedback, CONTENT_X, 661, 1.02F, CONTENT_W,
                         feedbackPositive ? DONE_GREEN : ERROR);
             }
 
@@ -114,22 +110,6 @@ public final class WorkshopStorageScreen extends Screen {
         }
     }
 
-    private void drawStatusBar(int workshopLevel) {
-        boolean unlocked = workshopLevel >= 2;
-        int y = 104;
-        PdaGlyphs.draw(c.ui, unlocked ? PdaGlyphs.Icon.CRATE : PdaGlyphs.Icon.LOCK,
-                CONTENT_X, y + 1, 13, unlocked ? ACCENT : ERROR);
-        String text = unlocked
-                ? WorkshopCanvas.tr("g2.workshop.storage_status_lvl", HideoutProgression.roman(workshopLevel))
-                : WorkshopCanvas.tr("g2.workshop.storage_locked_banner");
-        boldTextFit(c, text, CONTENT_X + 20, y, 0.98F, CONTENT_W - 140, unlocked ? TEXT : ERROR);
-
-        String badge = WorkshopCanvas.tr("g2.hideout.level_badge",
-                HideoutProgression.roman(workshopLevel), HideoutProgression.roman(HideoutProgression.MAX_LEVEL));
-        boolean maxed = workshopLevel >= HideoutProgression.MAX_LEVEL;
-        c.right(badge, CONTENT_RIGHT, y + 1, 0.88F, maxed ? DONE_GREEN : ACCENT);
-    }
-
     private void drawStorageCard(GuiGraphics g, Rect card, HideoutProgression.StorageRecipe recipe, int workshopLevel) {
         boolean unlocked = workshopLevel >= recipe.requiredWorkshopLevel();
         boolean affordable = state.roubles() >= recipe.roubles();
@@ -142,12 +122,11 @@ public final class WorkshopStorageScreen extends Screen {
         }
         boolean canCraft = unlocked && affordable && allMats && !waiting;
         boolean confirming = confirmation.equals("storage:" + recipe.id());
-        float hov = c.hover(card, canCraft);
 
-        int fill = confirming ? CARD_FILL_CONFIRM : UiAnim.lerpArgb(CARD_FILL, CARD_FILL_HOVER, hov);
-        int border = confirming ? ACCENT : UiAnim.lerpArgb(QUIET_BORDER, 0x90FFAF32, hov);
+        int fill = confirming ? CARD_FILL_CONFIRM : CARD_FILL;
+        int border = confirming ? ACCENT : QUIET_BORDER;
         c.box(card, fill, 0, 5);
-        c.outline(card, border, confirming ? 1.1F : UiAnim.lerp(0.7F, 0.85F, hov), 5);
+        c.outline(card, border, confirming ? 1.1F : 0.7F, 5);
 
         // Unobstructed floating 3D storage preview left + capacity readout underneath.
         Rect previewBox = new Rect(card.x() + 14, card.y() + 14, 124, 142);

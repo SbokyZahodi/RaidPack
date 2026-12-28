@@ -22,12 +22,6 @@ public final class HideoutProgression {
     public static final String GRANIT_DUNGEON_PASS_ITEM_ID = "raidpack:granit_dungeon_pass";
     public static final String RARE_ARTEFACT_PACK_ITEM_ID = "raidpack:rare_artefact_pack";
 
-    public record PassExchangeRecipe(String id, int roubles, List<Requirement> items) {
-        public PassExchangeRecipe {
-            items = items == null ? List.of() : List.copyOf(items);
-        }
-    }
-
     /** Barter order placed through the hideout laptop terminal (gated by laptop level 1..3). */
     public record BarterRecipe(
             String id,
@@ -209,19 +203,6 @@ public final class HideoutProgression {
                     new Requirement("raidpack:facility_pass", 2),
                     new Requirement("raidpack:encrypted_flash_drive", 1)));
 
-    /** Stable hideout barter routes converting rare Agroprom finds into a one-shot North Trail Map (T2). */
-    public static final List<PassExchangeRecipe> PASS_EXCHANGES = List.of(
-            new PassExchangeRecipe("research", 0, List.of(
-                    new Requirement("raidpack:sealed_research_container", 1),
-                    new Requirement("raidpack:flight_recorder_module", 1))),
-            new PassExchangeRecipe("archive", 0, List.of(
-                    new Requirement("raidpack:object_y_folder", 1),
-                    new Requirement("raidpack:secret_file", 1),
-                    new Requirement("raidpack:encrypted_flash_drive", 1))),
-            new PassExchangeRecipe("tech", 0, List.of(
-                    new Requirement("raidpack:prototype_night_optics", 1),
-                    new Requirement("raidpack:dead_laptop", 1))));
-
     private HideoutProgression() { }
 
     public static Stage stage(String station, int level) {
@@ -259,14 +240,6 @@ public final class HideoutProgression {
         return null;
     }
 
-    public static PassExchangeRecipe passExchange(String id) {
-        if (id == null) return null;
-        for (PassExchangeRecipe recipe : PASS_EXCHANGES) {
-            if (recipe.id().equals(id)) return recipe;
-        }
-        return null;
-    }
-
     public static BarterRecipe barter(String id) {
         if (id == null) return null;
         for (BarterRecipe recipe : LAPTOP_BARTERS) {
@@ -284,16 +257,6 @@ public final class HideoutProgression {
     public static boolean isBarterIngredient(String itemId) {
         if (itemId == null || itemId.isBlank()) return false;
         for (BarterRecipe recipe : LAPTOP_BARTERS) {
-            for (Requirement req : recipe.items()) {
-                if (req.itemId().equals(itemId)) return true;
-            }
-        }
-        return false;
-    }
-
-    public static boolean isPassExchangeIngredient(String itemId) {
-        if (itemId == null || itemId.isBlank()) return false;
-        for (PassExchangeRecipe recipe : PASS_EXCHANGES) {
             for (Requirement req : recipe.items()) {
                 if (req.itemId().equals(itemId)) return true;
             }

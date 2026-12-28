@@ -138,7 +138,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
     private enum BackpackFilter {
         ALL("menu.raidpack.fence.all", InventoryUiIcons.Icon.ALL),
-        AMMO("menu.raidpack.fence.ammo", InventoryUiIcons.Icon.AMMO),
+        AMMO("g1.inventory.filter_ammo", InventoryUiIcons.Icon.AMMO),
         MEDICAL("menu.raidpack.fence.medical", InventoryUiIcons.Icon.MEDICAL),
         OTHER("menu.raidpack.fence.other", InventoryUiIcons.Icon.CRATE);
 
@@ -264,7 +264,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
             ItemStack hovered = menu.getCarried().isEmpty() ? stackAt(designMouseX, designMouseY) : ItemStack.EMPTY;
             if (!hovered.isEmpty()) {
-                GlassHoverCard.drawField(graphics, modern, font, GlassHoverCard.ofItem(hovered),
+                GlassHoverCard.drawField(graphics, modern, font, GlassHoverCard.ofItem(hovered).withoutSaleRow(),
                         designMouseX, designMouseY, SHELL_LEFT, PANEL_TOP, SHELL_RIGHT, PANEL_BOTTOM,
                         COLOR_ACCENT, COLOR_ACCENT_SOFT);
             } else {
@@ -635,34 +635,12 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
     private void drawBalanceBar(GuiGraphics graphics, ExtendedGuiGraphics modern, int payout) {
         float sellPulse = UiAnim.pulse(sellPulseElapsed, SELL_PULSE_SEC);
-        int barFill = UiAnim.lerpArgb(0x7A090A0C, 0x9229200F, sellPulse);
-        int barBorder = UiAnim.lerpArgb(FieldInventoryTheme.TRAY_BORDER, COLOR_ACCENT, sellPulse);
-        roundRect(modern, SELL_TRAY_LEFT, BALANCE_TOP, SELL_TRAY_RIGHT, BALANCE_BOTTOM, barFill, 4.0F);
-        modern.setColor(barBorder);
-        modern.setStrokeWidth(UiAnim.lerp(0.65F, 0.95F, sellPulse));
-        modern.strokeRoundRect(SELL_TRAY_LEFT + 0.5F, BALANCE_TOP + 0.5F,
-                SELL_TRAY_RIGHT - 0.5F, BALANCE_BOTTOM - 0.5F, 4.0F);
-
-        String label = tr("fence.raidpack.balance");
-        drawScaledText(graphics, label, SELL_TRAY_LEFT + 9, BALANCE_TOP + 9, 0.85F, COLOR_MUTED);
-
-        int shownPayout = payout > 0 ? Math.max(1, Math.round(displayedPayout)) : 0;
         String walletText = formatRoubles(Math.round(displayedRoubles)) + " \u20bd";
-        String deltaText = shownPayout > 0 ? ("+" + formatRoubles(shownPayout) + " \u20bd") : "";
-        int labelEnd = SELL_TRAY_LEFT + 9 + Math.round(font.width(label) * 0.85F) + 10;
-        int availWidth = Math.max(40, (SELL_TRAY_RIGHT - 9) - labelEnd);
-        int rawTotal = font.width(walletText) + (deltaText.isEmpty() ? 0 : 7 + font.width(deltaText));
-        float scale = Math.min(0.95F, availWidth / (float) Math.max(1, rawTotal));
-
-        int rightCursor = SELL_TRAY_RIGHT - 9;
+        float scale = 1.0F;
+        int availWidth = Math.max(40, SELL_TRAY_RIGHT - SELL_TRAY_LEFT - 4);
+        scale = Math.min(scale, availWidth / (float) Math.max(1, font.width(walletText)));
         int valueY = BALANCE_TOP + Math.round((BALANCE_BOTTOM - BALANCE_TOP - font.lineHeight * scale) * 0.5F) + 1;
-        if (!deltaText.isEmpty()) {
-            int deltaWidth = Math.round(font.width(deltaText) * scale);
-            drawScaledText(graphics, deltaText, rightCursor - deltaWidth, valueY, scale, COLOR_ACCENT_BRIGHT);
-            rightCursor -= deltaWidth + Math.round(7 * scale);
-        }
-        int walletWidth = Math.round(font.width(walletText) * scale);
-        drawScaledText(graphics, walletText, rightCursor - walletWidth, valueY, scale,
+        drawScaledText(graphics, walletText, SELL_TRAY_LEFT + 2, valueY, scale,
                 UiAnim.lerpArgb(COLOR_TEXT, COLOR_ACCENT_BRIGHT, sellPulse));
     }
 
@@ -1051,8 +1029,7 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
 
     private int[] sortButtonRect() {
         int top = TOOLBAR_TOP;
-        int keyWidth = font.width(SORT_KEY) + 6;
-        int width = 6 + keyWidth + 6 + 14 + 5 + font.width(tr(SORT_LABEL)) + 10;
+        int width = 10 + font.width(SORT_KEY) + 6 + font.width(tr(SORT_LABEL)) + 10;
         int right = BACK_TRAY_RIGHT;
         return new int[]{right - width, top, right, top + TOOLBAR_HEIGHT};
     }
@@ -1064,17 +1041,12 @@ public final class ProjectYFenceScreen extends AbstractContainerScreen<ProjectYF
         float hover = disabled ? 0.0F : sortHover;
         FieldInventoryTheme.control(modern, rect[0], rect[1], rect[2], rect[3],
                 false, hover, !disabled);
-        int keyLeft = rect[0] + 6;
-        int keyWidth = font.width(SORT_KEY) + 6;
         int textY = rect[1] + 9;
-        FieldInventoryTheme.control(modern, keyLeft, rect[1] + 5,
-                keyLeft + keyWidth, rect[3] - 5, false, false, !disabled);
-        drawText(graphics, SORT_KEY, keyLeft + 3, textY,
-                disabled ? COLOR_DIM : COLOR_ACCENT);
-        int iconLeft = keyLeft + keyWidth + 6;
+        int keyX = rect[0] + 10;
+        drawText(graphics, SORT_KEY, keyX, textY,
+                disabled ? COLOR_DIM : UiAnim.lerpArgb(COLOR_MUTED, COLOR_ACCENT, hover));
         int labelColor = disabled ? COLOR_DIM : UiAnim.lerpArgb(COLOR_MUTED, COLOR_TEXT, hover);
-        InventoryUiIcons.draw(graphics, InventoryUiIcons.Icon.SORT, iconLeft, rect[1] + 6, 14, labelColor);
-        drawText(graphics, tr(SORT_LABEL), iconLeft + 19, textY, labelColor);
+        drawText(graphics, tr(SORT_LABEL), keyX + font.width(SORT_KEY) + 6, textY, labelColor);
     }
 
     private void requestSort() {

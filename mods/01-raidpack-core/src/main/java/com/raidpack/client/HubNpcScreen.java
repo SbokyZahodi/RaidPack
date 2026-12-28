@@ -65,15 +65,27 @@ public final class HubNpcScreen extends Screen {
                 264, 186, FieldInventoryTheme.ACCENT, false);
         g.drawWordWrap(font, Component.translatable("hub.raidpack.service." + station.role()),
                 264, 212, 420, FieldInventoryTheme.MUTED);
-        g.drawString(font, Component.translatable("hub.raidpack.balance", state.roubles()),
+        g.drawString(font, Component.translatable("hub.raidpack.balance",
+                NotificationPresentation.groupedNumber(state.roubles())),
                 264, 276, FieldInventoryTheme.MUTED, false);
         if (!state.message().isEmpty()) {
-            g.drawString(font, Component.translatable(state.message()), 264, 298, GlassTheme.DANGER, false);
+            g.drawWordWrap(font, Component.translatable(state.message()), 264, 298, 432, GlassTheme.DANGER);
         }
-        String key = station.role().equals("medic") ? "hub.raidpack.heal" : "hub.raidpack.repair";
-        button(g, ui, 264, 330, 696, 364, key, x, y);
+        Component label = actionLabel(station.role());
+        button(g, ui, 264, 330, 696, 364, label, state.canAct(), x, y);
         g.flush();
         g.pose().popPose();
+    }
+
+    private Component actionLabel(String role) {
+        if ("medic".equals(role)) {
+            return Component.translatable("hub.raidpack.heal");
+        }
+        if (state.serviceCost() > 0) {
+            return Component.translatable("hub.raidpack.repair_cost",
+                    NotificationPresentation.groupedNumber(state.serviceCost()));
+        }
+        return Component.translatable("hub.raidpack.repair_no_armor");
     }
 
     private static boolean isService(String role) {
@@ -81,15 +93,16 @@ public final class HubNpcScreen extends Screen {
     }
 
     private void button(GuiGraphics g, ExtendedGuiGraphics ui, int left, int top, int right, int bottom,
-                        String key, double mx, double my) {
-        boolean hovered = mx >= left && mx < right && my >= top && my < bottom;
-        FieldInventoryTheme.control(ui, left, top, right, bottom, false, hovered, true);
-        g.drawCenteredString(font, Component.translatable(key), (left + right) / 2, top + 12,
-                hovered ? FieldInventoryTheme.ACCENT_BRIGHT : FieldInventoryTheme.ACCENT);
+                        Component label, boolean enabled, double mx, double my) {
+        boolean hovered = enabled && mx >= left && mx < right && my >= top && my < bottom;
+        FieldInventoryTheme.control(ui, left, top, right, bottom, false, hovered, enabled);
+        int textColor = !enabled ? FieldInventoryTheme.DIM
+                : hovered ? FieldInventoryTheme.ACCENT_BRIGHT : FieldInventoryTheme.ACCENT;
+        g.drawString(font, label, (left + right - font.width(label)) / 2, top + 12, textColor, false);
     }
 
     @Override public boolean mouseClicked(double mx, double my, int button) {
-        if (button != 0 || System.currentTimeMillis() < pendingUntil) return true;
+        if (button != 0 || System.currentTimeMillis() < pendingUntil || !state.canAct()) return true;
         double x = (mx - ox) / scale, y = (my - oy) / scale;
         if (x < 264 || x >= 696 || y < 330 || y >= 364) return true;
         var s = FactionHubs.station(state.station());

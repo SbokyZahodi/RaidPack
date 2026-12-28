@@ -22,11 +22,23 @@ import net.minecraftforge.registries.RegistryObject;
 /** Shelter-specific equipment and retained registrations for older saves. */
 public final class HideoutContent {
     public static final String WORKSHOP_BLOCK = "hideout_workshop";
+    public static final String MEDBAY_BLOCK = "hideout_medbay";
+    public static final String IV_STAND_BLOCK = "hideout_iv_stand";
     public static final RegistryObject<Block> WORKSHOP = ExampleMod.BLOCKS.register(WORKSHOP_BLOCK, () ->
             ZcraftHideoutCompat.available()
-                    ? ZcraftHideoutCompat.workshopBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                    ? ZcraftHideoutCompat.modelBlock(WORKSHOP_BLOCK, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
                             .strength(-1, 3_600_000).noOcclusion().noLootTable())
                     : new ObjectBlock("workshop"));
+    public static final RegistryObject<Block> MEDBAY = ExampleMod.BLOCKS.register(MEDBAY_BLOCK, () ->
+            ZcraftHideoutCompat.available()
+                    ? ZcraftHideoutCompat.modelBlock(MEDBAY_BLOCK, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                            .strength(-1, 3_600_000).noOcclusion().noLootTable())
+                    : new ObjectBlock("medbay"));
+    public static final RegistryObject<Block> IV_STAND = ExampleMod.BLOCKS.register(IV_STAND_BLOCK, () ->
+            ZcraftHideoutCompat.available()
+                    ? ZcraftHideoutCompat.modelBlock(IV_STAND_BLOCK, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                            .strength(-1, 3_600_000).noOcclusion().noLootTable())
+                    : new ObjectBlock("medbay"));
     public static final RegistryObject<Block> BOARD = object("hideout_board", "board");
     public static final RegistryObject<Block> KITCHEN = object("hideout_kitchen", "kitchen");
     public static final RegistryObject<Block> LAPTOP = object("hideout_laptop", "laptop");

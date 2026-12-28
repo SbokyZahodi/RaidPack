@@ -296,9 +296,9 @@ public final class RaidEventDirector {
                 event.expiredNotified = true;
                 if (event.trader != null && living(event.trader) != null) radio(player,
                         event.kind == RaidEventRules.Kind.LUCKY || event.kind == RaidEventRules.Kind.RUNNER ? UNKNOWN_STALKER : "Караванщик",
-                        event.kind == RaidEventRules.Kind.RUNNER
-                                ? Component.translatable("g4.event.expired_runner").getString()
-                                : "Сворачиваюсь. Дальше без меня.");
+                        Component.translatable(event.kind == RaidEventRules.Kind.RUNNER
+                                ? "g4.event.expired_runner"
+                                : "g4.event.expired_other").getString());
             }
             // Never make a contact or the container disappear in front of the player.
             if (event.entities.stream().map(level::getEntity).filter(e -> e != null && e.isAlive())
@@ -965,7 +965,7 @@ public final class RaidEventDirector {
         } else if (event.rift.abandoned()) {
             if (!event.riftAbandonWarned) {
                 event.riftAbandonWarned = true;
-                player.displayClientMessage(Component.literal("Вы покинули зону защиты — мутанты уничтожат установку."), true);
+                player.displayClientMessage(Component.translatable("g4.event.rift_abandoned_warn"), true);
             }
         } else {
             event.riftAbandonWarned = false;
@@ -995,7 +995,7 @@ public final class RaidEventDirector {
         level.playSound(null, device.blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
                 SoundSource.AMBIENT, 0.7F, 0.9F);
         LogUtils.getLogger().info("[Rare event] RIFT destroyed (abandoned) at {} session={}", event.anchor, session);
-        player.displayClientMessage(Component.literal("Мутанты уничтожили установку. Награда потеряна."), true);
+        player.displayClientMessage(Component.translatable("g4.event.rift_destroyed_abandoned"), true);
     }
     /**
      * Hidden mutant spawn around the installation. A candidate only needs
@@ -1074,7 +1074,7 @@ public final class RaidEventDirector {
             director.clearMarker();
         } else if (event.kind == RaidEventRules.Kind.RIFT) {
             if (event.rift.destroyed()) {
-                player.displayClientMessage(Component.literal("Установка уничтожена мутантами."), true);
+                player.displayClientMessage(Component.translatable("g4.event.rift_destroyed"), true);
                 return;
             }
             if (event.rift.claim()) {
@@ -1086,8 +1086,8 @@ public final class RaidEventDirector {
                 com.raidpack.achievement.ProjectYAchievements.onRiftClaimed(player);
                 director.clearMarker();
             } else if (event.rift.ready()) return;
-            else if (CombatAwareness.holding()) player.displayClientMessage(Component.literal("Стабилизация недоступна во время выброса."), true);
-            else if (!event.enemiesDead()) player.displayClientMessage(Component.literal("Сначала устраните охрану установки."), true);
+            else if (CombatAwareness.holding()) player.displayClientMessage(Component.translatable("g4.event.rift_unavailable"), true);
+            else if (!event.enemiesDead()) player.displayClientMessage(Component.translatable("g4.event.rift_guards_first"), true);
             else if (event.rift.start(director.now(), true)) {
                 event.expires = Math.max(event.expires, director.now() + 10 * RaidEventRules.MINUTE);
                 device.startPresentation();
@@ -1309,7 +1309,7 @@ public final class RaidEventDirector {
         if (contact instanceof Mob mob && (mob.getTarget() != null
                 || mob.getLastHurtByMob() != null && mob.tickCount - mob.getLastHurtByMobTimestamp() < 200)) {
             if (event.kind != RaidEventRules.Kind.RUNNER) {
-                ProjectYNotifications.notify(player, "Сначала разберёмся с противником, потом поторгуем.");
+                player.displayClientMessage(Component.translatable("g4.event.trade_busy_fight"), true);
             }
             return false;
         }
@@ -1327,7 +1327,6 @@ public final class RaidEventDirector {
         Stock stock = event.stock.get(request.offerId());
         if (stock == null || stock.left <= 0) { director.syncTrade(player); return; }
         if (ProjectYCurrency.getRoubles(player) < stock.offer.price()) {
-            ProjectYNotifications.notify(player, "Не хватает рублей: нужно " + stock.offer.price() + " ₽.");
             director.syncTrade(player); return;
         }
         // All checks and the decrement run on the server thread before handing over anything.
@@ -1337,7 +1336,9 @@ public final class RaidEventDirector {
         com.raidpack.achievement.ProjectYAchievements.onFieldTradeCompleted(player);
         event.tradingUntil = director.now() + 600;
         director.syncTrade(player);
-        if (event.kind == RaidEventRules.Kind.LUCKY) radio(player, UNKNOWN_STALKER, "По рукам. И не светись по дороге.");
+        if (event.kind == RaidEventRules.Kind.LUCKY) {
+            radio(player, UNKNOWN_STALKER, Component.translatable("g4.event.lucky_deal").getString());
+        }
     }
     private static boolean give(ServerPlayer player, ItemStack stack) {
         ItemStack remainder = ProjectYPickupRelay.addBackpackFirst(player.getInventory(), stack.copy());
@@ -1532,8 +1533,7 @@ public final class RaidEventDirector {
                 || !AgropromRaid.isActive(player)
                 || activeSession.isBlank()
                 || !activeSession.equals(RaidIntelData.session(stack))) {
-            ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.MAP,
-                    Component.translatable("raid.raidpack.intel_expired"));
+            player.displayClientMessage(Component.translatable("raid.raidpack.intel_expired"), true);
             return;
         }
         Encounter event = director.encounter;
@@ -1541,8 +1541,7 @@ public final class RaidEventDirector {
         if (event.hotZoneProgress.stashFound()) {
             RaidIntelData.markRead(stack);
             RaidIntelData.markFound(stack);
-            ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.STASH,
-                    Component.translatable("raid.raidpack.stash_already_looted"));
+            player.displayClientMessage(Component.translatable("raid.raidpack.stash_already_looted"), true);
             return;
         }
         boolean newlyRevealed = event.hotZoneProgress.revealStash();

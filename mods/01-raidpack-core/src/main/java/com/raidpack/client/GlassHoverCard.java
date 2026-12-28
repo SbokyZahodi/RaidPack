@@ -7,9 +7,7 @@ import com.raidpack.compat.tacz.GunHoverStats;
 import com.raidpack.compat.tacz.TaczWeaponBalance;
 import com.raidpack.content.TradeLootContent;
 import com.raidpack.content.discovery.RaidIntelData;
-import com.raidpack.inventory.HeadlampProfile;
 import com.raidpack.inventory.InventoryOpenableItem;
-import com.raidpack.inventory.NvgProfile;
 import com.raidpack.inventory.ProjectYNvgStorage;
 import com.raidpack.content.food.EnergyDrinkContent;
 import com.raidpack.discovery.RaidIntelRules;
@@ -115,21 +113,29 @@ public final class GlassHoverCard {
      * text, or {@link #ROW_ICON_UPGRADE} to lead the label with the STALKER
      * upgrade chevron.
      */
-    public record Row(String label, String value, int valueColor, int icon, Tone tone) {
+    public record Row(String label, String value, int valueColor, int icon, Tone tone, boolean block) {
+        public Row(String label, String value, int valueColor, int icon, Tone tone) {
+            this(label, value, valueColor, icon, tone, false);
+        }
+
         public Row(String label, String value, int valueColor) {
-            this(label, value, valueColor, ROW_ICON_NONE, inferTone(valueColor));
+            this(label, value, valueColor, ROW_ICON_NONE, inferTone(valueColor), false);
         }
 
         public Row(String label, String value, int valueColor, int icon) {
-            this(label, value, valueColor, icon, inferTone(valueColor));
+            this(label, value, valueColor, icon, inferTone(valueColor), false);
         }
 
         public static Row of(String label, String value, int valueColor, Tone tone) {
-            return new Row(label, value, valueColor, ROW_ICON_NONE, tone);
+            return new Row(label, value, valueColor, ROW_ICON_NONE, tone, false);
+        }
+
+        public static Row block(String label, String value, int valueColor, Tone tone) {
+            return new Row(label, value, valueColor, ROW_ICON_NONE, tone, true);
         }
 
         public static Row upgrade(String label, String value, int valueColor) {
-            return new Row(label, value, valueColor, ROW_ICON_UPGRADE, Tone.ACCENT);
+            return new Row(label, value, valueColor, ROW_ICON_UPGRADE, Tone.ACCENT, false);
         }
     }
 
@@ -204,6 +210,14 @@ public final class GlassHoverCard {
             return new Content(icon, title, category, description, rows, footer, footerColor,
                     Component.translatable(key).getString(), Component.translatable(label).getString(),
                     protections, subtitle, subtitleTone, grade, saleRow, badgeIcon);
+        }
+
+        public Content withoutSaleRow() {
+            if (saleRow == null) {
+                return this;
+            }
+            return new Content(icon, title, category, description, rows, footer, footerColor,
+                    actionKey, actionLabel, protections, subtitle, subtitleTone, grade, null, badgeIcon);
         }
     }
 
@@ -335,7 +349,19 @@ public final class GlassHoverCard {
                 tone = Tone.ACCENT;
             }
         }
-        if (parts.isEmpty() && stack.getItem() instanceof TradeLootContent.LootItem loot && !loot.categories().isEmpty()) {
+        if (stack.getItem() instanceof com.raidpack.content.artefact.ArtefactItem artefact
+                && artefact.category() != null) {
+            parts.add(Component.translatable(
+                    "artefact.raidpack.category." + artefact.category().name().toLowerCase(Locale.ROOT))
+                    .getString().toUpperCase(Locale.ROOT));
+        }
+        if (category.equals("weapon")) {
+            String caliber = GunHoverStats.caliberOf(stack);
+            if (!caliber.isBlank()) {
+                parts.add(caliber.toUpperCase(Locale.ROOT));
+            }
+        }
+        if (stack.getItem() instanceof TradeLootContent.LootItem loot && !loot.categories().isEmpty()) {
             List<String> names = new ArrayList<>();
             for (TradeLootContent.LootCategory lootCategory : TradeLootContent.LootCategory.values()) {
                 if (loot.categories().contains(lootCategory)) {
@@ -349,10 +375,6 @@ public final class GlassHoverCard {
             }
         }
         if (includeSpecs) {
-            String attachmentMeta = AttachmentHoverStats.headerMeta(stack);
-            if (!attachmentMeta.isBlank()) {
-                parts.add(attachmentMeta.toUpperCase(Locale.ROOT));
-            }
             var unique = com.raidpack.compat.tacz.UniqueWeapons.of(stack);
             if (unique != null) {
                 parts.add(tr("g1.hover.unique"));
@@ -383,15 +405,6 @@ public final class GlassHoverCard {
         }
         ArtefactPresentation.addRows(stack, rows);
         ArmorProfile armor = ArmorProfile.get(ArmorStats.suitIdOf(stack));
-        if (stack.getItem() instanceof InventoryOpenableItem) {
-            String key = stack.getDescriptionId();
-            if (I18n.exists(key + ".opening")) rows.add(Row.of(
-                    Component.translatable("ui.raidpack.hover.opening").getString(),
-                    Component.translatable(key + ".opening").getString(), AMBER, Tone.ACCENT));
-            if (I18n.exists(key + ".condition")) rows.add(new Row(
-                    Component.translatable("ui.raidpack.hover.condition").getString(),
-                    Component.translatable(key + ".condition").getString(), COLOR_MUTED));
-        }
         if (includeLootType && stack.getItem() instanceof TradeLootContent.LootItem loot && !loot.categories().isEmpty()) {
             List<String> names = new ArrayList<>();
             for (TradeLootContent.LootCategory category : TradeLootContent.LootCategory.values()) {
@@ -416,26 +429,13 @@ public final class GlassHoverCard {
                     value,
                     AMBER));
         }
-        var itemKey = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (itemKey != null && com.raidpack.hideout.client.HideoutNeededClient.isTier2Unlocked()
-                && com.raidpack.hideout.HideoutProgression.isPassExchangeIngredient(itemKey.toString())) {
-            rows.add(Row.upgrade(
-                    tr("g2.hover.pass_exchange"),
-                    tr("g2.hover.pass_exchange_value"),
-                    AMBER));
-        }
         if (stack.getItem() instanceof com.raidpack.content.RadioCassetteContent.CassetteItem cassette) {
             rows.add(Row.of(tr("g2.hover.cassette_track"), tr(cassette.trackKey()), AMBER, Tone.ACCENT));
-            rows.add(new Row(tr("g2.hover.cassette_use"), tr("g2.hover.cassette_use_value"), COLOR_MUTED));
         }
         if (com.raidpack.content.HideoutStorageContent.isStorageItem(stack.getItem())
                 && stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem) {
             int cap = com.raidpack.decor.CrateCapacity.forBlock(blockItem.getBlock());
-            var filter = com.raidpack.decor.CrateFilter.forBlock(blockItem.getBlock());
             rows.add(Row.of(tr("g2.hover.storage_capacity"), tr("g2.hover.storage_cells", cap), AMBER, Tone.ACCENT));
-            if (filter != com.raidpack.decor.CrateFilter.NONE && !filter.hintKey().isBlank()) {
-                rows.add(new Row(tr("g2.hover.storage_filter"), tr(filter.hintKey()), COLOR_TEXT));
-            }
         }
         var unique = com.raidpack.compat.tacz.UniqueWeapons.of(stack);
         if (unique != null) {
@@ -471,12 +471,6 @@ public final class GlassHoverCard {
                         POSITIVE_COLOR, Tone.POSITIVE));
             }
         }
-        if (stack.getItem() instanceof com.raidpack.content.ModificationKitContent.KitItem
-                || stack.getItem() instanceof com.raidpack.content.ModificationKitContent.SmallKitItem) {
-            // The kit explains itself through the description; only where it is
-            // opened stays a row, so the card does not read as a spec sheet.
-            rows.add(Row.of(tr("g1.hover.usage"), tr("g1.hover.usage_value"), AMBER, Tone.ACCENT));
-        }
         if (armor != null && includeSale) {
             // Keep class and rank rows only for raw addItemStats callers; card headers render them as chips.
             rows.add(row("ui.raidpack.hover.class",
@@ -486,29 +480,9 @@ public final class GlassHoverCard {
         }
         if (ArmorConditionDisplay.applies(stack)) {
             int percent = ArmorConditionDisplay.percent(stack);
-            Tone tone = percent <= 35 ? Tone.NEGATIVE : percent <= 70 ? Tone.ACCENT : Tone.POSITIVE;
+            Tone tone = percent < 40 ? Tone.NEGATIVE : percent < 80 ? Tone.ACCENT : Tone.NEUTRAL;
             rows.add(Row.of(Component.translatable("ui.raidpack.hover.durability").getString(),
                     percent + "%", ArmorConditionDisplay.color(percent), tone));
-        }
-        NvgProfile nvgProfile = ProjectYNvgStorage.profileOf(stack);
-        if (nvgProfile != null) {
-            rows.add(row("ui.raidpack.hover.nvg_generation",
-                    Component.translatable(nvgProfile.generationKey()).getString(), AMBER));
-            rows.add(row("ui.raidpack.hover.nvg_spectrum",
-                    Component.translatable(nvgProfile.spectrumKey()).getString(), AMBER));
-            rows.add(row("ui.raidpack.hover.slot",
-                    Component.translatable("ui.raidpack.hover.slot.nvg").getString(), COLOR_TEXT));
-            rows.add(row("ui.raidpack.hover.key", ProjectYNvgClient.toggleKeyLabel(), COLOR_MUTED));
-        }
-        HeadlampProfile headlampProfile = ProjectYNvgStorage.headlampProfileOf(stack);
-        if (headlampProfile != null) {
-            rows.add(row("ui.raidpack.hover.headlamp_type",
-                    Component.translatable(headlampProfile.typeKey()).getString(), AMBER));
-            rows.add(row("ui.raidpack.hover.headlamp_range",
-                    Component.translatable(headlampProfile.beamKey()).getString(), AMBER));
-            rows.add(row("ui.raidpack.hover.slot",
-                    Component.translatable("ui.raidpack.hover.slot.nvg").getString(), COLOR_TEXT));
-            rows.add(row("ui.raidpack.hover.key", ProjectYNvgClient.toggleKeyLabel(), COLOR_MUTED));
         }
         String caliber = AmmoLabels.of(stack);
         if (!caliber.isBlank()) {
@@ -519,11 +493,7 @@ public final class GlassHoverCard {
         AttachmentHoverStats.addRows(stack, rows);
         if (RaidIntelData.hasIntel(stack)) {
             RaidIntelRules.Status status = RaidIntelClient.status(stack);
-            boolean hotZone = RaidIntelData.isHotZone(stack);
-            rows.add(row("ui.raidpack.intel.data",
-                    Component.translatable(hotZone ? "ui.raidpack.intel.hotzone_stash" : "ui.raidpack.intel.stash")
-                            .getString(), COLOR_TEXT));
-            if (hotZone) {
+            if (RaidIntelData.isHotZone(stack)) {
                 String siteKey = RaidIntelData.hotZoneSite(stack);
                 if (!siteKey.isBlank()) {
                     rows.add(row("ui.raidpack.intel.site",
@@ -533,8 +503,6 @@ public final class GlassHoverCard {
             rows.add(row("ui.raidpack.intel.status",
                     Component.translatable("ui.raidpack.intel.status."
                             + status.name().toLowerCase(Locale.ROOT)).getString(), COLOR_MUTED));
-            rows.add(row("ui.raidpack.intel.action",
-                    Component.translatable("ui.raidpack.intel.read_hint").getString(), COLOR_MUTED));
         }
         addConsumableEffects(stack, rows);
         if (includeSale) {
@@ -584,7 +552,8 @@ public final class GlassHoverCard {
             addCustomMedkitEffects(stack, rows);
             rows.add(row("ui.raidpack.hover.use_duration",
                     seconds(trimNumber(stack.getUseDuration() / 20.0F)).getString(), COLOR_MUTED));
-        } else if (stack.getItem() instanceof MedicalItem medical) {
+        } else if (stack.getItem() instanceof MedicalItem medical
+                && !(stack.getItem() instanceof com.raidpack.content.MutagenContent.MutagenItem)) {
             addMedicalEffects(medical, rows);
             rows.add(row("ui.raidpack.hover.use_duration",
                     seconds(trimNumber(medical.getUseDuration(stack) / 20.0F)).getString(), COLOR_MUTED));
@@ -783,9 +752,9 @@ public final class GlassHoverCard {
         if (I18n.exists(itemKey)) {
             return Component.translatable(itemKey).getString();
         }
-        // Fallbacks may explain an effect or intel; ammo, armor and medical
-        // boilerplate only repeated the category or the caliber row.
-        if (!category.equals("food") && !category.equals("intel")) {
+        // Only intel keeps a category fallback; ordinary food and boilerplate
+        // descriptions only repeated the category name.
+        if (!category.equals("intel")) {
             return "";
         }
         String categoryKey = "ui.raidpack.hover.description." + category;
@@ -968,6 +937,15 @@ public final class GlassHoverCard {
         List<WrappedRow> rows = new ArrayList<>();
         int rowGap = 10;
         for (Row row : content.rows()) {
+            if (row.block()) {
+                List<String> labels = row.label().isBlank()
+                        ? List.of() : wrapText(font, row.label(), innerWidth, TEXT_SIZE);
+                List<String> values = wrapText(font, row.value(), innerWidth, TEXT_SIZE);
+                int lines = Math.max(1, labels.size() + values.size());
+                int rowHeight = (lines - 1) * LINE_HEIGHT + TEXT_SIZE;
+                rows.add(new WrappedRow(row, labels, values, lines, rowHeight));
+                continue;
+            }
             int iconExtra = row.icon() == ROW_ICON_NONE ? 0 : ROW_ICON_SIZE + ROW_ICON_GAP;
             int naturalLabel = textWidth(font, row.label(), TEXT_SIZE) + iconExtra;
             int naturalValue = textWidth(font, row.value(), TEXT_SIZE);
@@ -1213,6 +1191,25 @@ public final class GlassHoverCard {
                 for (int i = 0; i < rows.size(); i++) {
                     WrappedRow wr = rows.get(i);
                     Row row = wr.row();
+                    int valueColor = fadeColor(resolvedValueColor(row, accent, fieldMaterial), alpha);
+                    if (row.block()) {
+                        int blockY = y;
+                        if (!wr.labels().isEmpty()) {
+                            drawLines(graphics, font, wr.labels(), textLeft, blockY,
+                                    valueColor, TEXT_SIZE, LINE_HEIGHT);
+                            blockY += wr.labels().size() * LINE_HEIGHT;
+                            drawLines(graphics, font, wr.values(), textLeft, blockY,
+                                    fadeColor(COLOR_TEXT, alpha), TEXT_SIZE, LINE_HEIGHT);
+                        } else {
+                            drawLines(graphics, font, wr.values(), textLeft, blockY,
+                                    valueColor, TEXT_SIZE, LINE_HEIGHT);
+                        }
+                        y += wr.height();
+                        if (i < rows.size() - 1) {
+                            y += ROW_GAP;
+                        }
+                        continue;
+                    }
                     int labelLeft = textLeft;
                     if (row.icon() != ROW_ICON_NONE) {
                         drawRowIcon(graphics, row.icon(), textLeft, y,
@@ -1222,7 +1219,6 @@ public final class GlassHoverCard {
                     drawLines(graphics, font, wr.labels(), labelLeft, y,
                             fadeColor(COLOR_MUTED, alpha), TEXT_SIZE, LINE_HEIGHT);
                     int valueY = y;
-                    int valueColor = fadeColor(resolvedValueColor(row, accent, fieldMaterial), alpha);
                     for (String line : wr.values()) {
                         drawText(graphics, font, line, textRight - textWidth(font, line, TEXT_SIZE),
                                 valueY, valueColor, TEXT_SIZE);

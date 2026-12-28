@@ -45,7 +45,7 @@ public record DeleteZoneObjectPacket(String objectKind, String id) {
             default -> false;
         };
         if (removed) {
-            ProjectYNotifications.notify(player, Component.translatable("g5.zone.object_deleted", kind, id));
+            player.sendSystemMessage(Component.translatable("g5.zone.object_deleted", kind, id));
             ZoneRegionSync.broadcast(player.getServer());
         }
     }

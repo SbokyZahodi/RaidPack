@@ -126,7 +126,7 @@ public final class StalkerHud {
             }
             if (airEase > 0.04F) {
                 int vitalsTop = FieldHudLayout.vitalsTop(scaledHeight, true);
-                drawAirReadout(graphics, font, displayedAirRatio, vitalsTop, airEase);
+                drawAirReadout(graphics, modern, displayedAirRatio, vitalsTop, airEase);
             }
         } finally {
             graphics.pose().popPose();
@@ -139,13 +139,14 @@ public final class StalkerHud {
      * the rest of the bottom HUD, so this row must stay somewhere while the player is
      * losing air; it keeps the vitals baseline.
      */
-    private static void drawAirReadout(GuiGraphics graphics, Font font, float airRatio, int top, float alpha) {
+    private static void drawAirReadout(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                       float airRatio, int top, float alpha) {
         int left = FieldHudLayout.MARGIN;
         int right = left + FieldHudLayout.VITALS_WIDTH;
-        drawBar(graphics, font, Math.round(airRatio * 100.0f), airRatio, AIR, 16, 18, left + 2, top + 66, right, alpha);
+        drawBar(graphics, modern, airRatio, AIR, 16, 18, left + 2, top + 66, right, alpha);
     }
 
-    private static void drawBar(GuiGraphics graphics, Font font, int value, float ratio, int color,
+    private static void drawBar(GuiGraphics graphics, ExtendedGuiGraphics modern, float ratio, int color,
                                 int iconU, int iconV, int left, int top, int panelRight, float alpha) {
         // Use the explicit texture-size overload: it keeps the source UVs stable
         // across Forge/Minecraft GUI scale settings and makes the icons visible.
@@ -156,20 +157,15 @@ public final class StalkerHud {
             graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
-        String valueText = value + "%";
-        int valueX = panelRight - font.width(valueText) - 2;
-        int barLeft = left + 20;
-        int barRight = valueX - 7;
-        graphics.fill(barLeft, top + 3, barRight, top + 8, UiAnim.scaleAlpha(BAR_BACKGROUND, alpha));
+        int barLeft = left + 16;
+        int barRight = panelRight - 2;
+        GlassTheme.fillRoundRect(modern, barLeft, top + 2, barRight, top + 7,
+                UiAnim.scaleAlpha(BAR_BACKGROUND, alpha), 2.0F);
         int filledRight = barLeft + Math.round((barRight - barLeft) * clamp(ratio));
         if (filledRight > barLeft) {
-            graphics.fill(barLeft, top + 3, filledRight, top + 8, UiAnim.scaleAlpha(color, alpha));
+            GlassTheme.fillRoundRect(modern, barLeft, top + 2, Math.max(barLeft + 3, filledRight), top + 7,
+                    UiAnim.scaleAlpha(color, alpha), 2.0F);
         }
-        drawText(graphics, font, valueText, valueX, top, UiAnim.scaleAlpha(TEXT, alpha));
-    }
-
-    private static void drawText(GuiGraphics graphics, Font font, String text, int x, int y, int color) {
-        graphics.drawString(font, Component.literal(text), x, y, color, true);
     }
 
     private static float clamp(float value) {

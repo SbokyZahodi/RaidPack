@@ -565,15 +565,18 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
                 if (!tooltipStack.isEmpty()) {
                     GlassHoverCard.Content hoverCard = GlassHoverCard.ofItem(tooltipStack);
                     boolean containerShown = tooltipStack.getItem() instanceof ArtefactContainerItem;
-                    if (containerShown && containerArea) {
-                        String hint;
+                    if (containerArea) {
                         if (!menu.canEditArtefactEquipment()) {
-                            hint = Component.translatable("artefact.raidpack.slot.view_hint").getString();
+                            if (containerShown) {
+                                hoverCard = hoverCard.withFooter(
+                                        Component.translatable("artefact.raidpack.slot.view_hint").getString(),
+                                        COLOR_MUTED);
+                            }
                         } else {
-                            hint = Component.translatable("artefact.raidpack.slot.extract_hint").getString()
-                                    + " " + Component.translatable("artefact.raidpack.slot.insert_hint").getString();
+                            hoverCard = hoverCard.withFooter(
+                                    Component.translatable("artefact.raidpack.slot.extract_hint").getString(),
+                                    COLOR_MUTED);
                         }
-                        hoverCard = hoverCard.withFooter(hint, COLOR_MUTED);
                     }
                     int preferredTop = hovered != null ? gridTop() : EQUIPMENT_TOP;
                     GlassHoverCard.drawFieldAnchored(graphics, modern, font, hoverCard,
@@ -2053,8 +2056,7 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
 
     private int[] sortButtonRect() {
         int top = TOOLBAR_TOP;
-        int keyWidth = font.width(SORT_KEY) + 6;
-        int width = 6 + keyWidth + 6 + 14 + 5 + font.width(tr(SORT_LABEL_KEY)) + 10;
+        int width = 10 + font.width(SORT_KEY) + 6 + font.width(tr(SORT_LABEL_KEY)) + 10;
         int right = trayRight();
         return new int[]{right - width, top, right, top + TOOLBAR_HEIGHT};
     }
@@ -2066,18 +2068,12 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         boolean hovered = !disabled && isInsideRect(mouseX, mouseY, rect);
         FieldInventoryTheme.control(modern, rect[0], rect[1], rect[2], rect[3],
                 false, hovered, !disabled);
-        int keyLeft = rect[0] + 6;
-        int keyWidth = font.width(SORT_KEY) + 6;
         int textY = rect[1] + 9;
-        FieldInventoryTheme.control(modern, keyLeft, rect[1] + 5,
-                keyLeft + keyWidth, rect[3] - 5,
-                false, false, !disabled);
-        drawText(graphics, SORT_KEY, keyLeft + 3, textY,
+        int keyX = rect[0] + 10;
+        drawText(graphics, SORT_KEY, keyX, textY,
                 disabled ? COLOR_DIM : hovered ? COLOR_ACCENT : COLOR_MUTED);
-        int iconLeft = keyLeft + keyWidth + 6;
         int labelColor = disabled ? COLOR_DIM : hovered ? COLOR_TEXT : COLOR_MUTED;
-        InventoryUiIcons.draw(graphics, InventoryUiIcons.Icon.SORT, iconLeft, rect[1] + 6, 14, labelColor);
-        drawText(graphics, tr(SORT_LABEL_KEY), iconLeft + 19, textY, labelColor);
+        drawText(graphics, tr(SORT_LABEL_KEY), keyX + font.width(SORT_KEY) + 6, textY, labelColor);
     }
 
     private void requestSort() {
@@ -3343,10 +3339,10 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         if (alpha < 0.02F) {
             return;
         }
-        int maxWidth = (trayRight() - trayLeft()) - STATUS_PAD_X * 2 - 4;
+        int maxWidth = (trayRight() - trayLeft()) - STATUS_PAD_X * 2;
         String shown = fitText(text, maxWidth);
         int textWidth = font.width(shown);
-        int plateWidth = textWidth + STATUS_PAD_X * 2 + 4;
+        int plateWidth = textWidth + STATUS_PAD_X * 2;
         int centerX = (trayLeft() + trayRight()) / 2;
         int shakeX = Math.round(UiAnim.dampedShake(statusShakeElapsed, STATUS_SHAKE_SEC, 2.5F, 3.0F));
         int slideY = Math.round((1.0F - fadeIn) * 4.0F);
@@ -3356,11 +3352,8 @@ public final class ProjectYInventoryScreen extends AbstractContainerScreen<Proje
         int bottom = top + STATUS_HEIGHT;
 
         FieldInventoryTheme.contextPopup(graphics, modern, left, top, right, bottom, alpha);
-        int barAlpha = Math.round(230 * alpha);
-        GlassTheme.fillRoundRect(modern, left + 1, top + 5, left + 3, bottom - 5,
-                withAlpha(COLOR_ACCENT, barAlpha), 1.0F);
         int textAlpha = Math.round(255 * alpha);
-        drawText(graphics, shown, left + STATUS_PAD_X + 4, top + (STATUS_HEIGHT - font.lineHeight) / 2 + 1,
+        drawText(graphics, shown, left + STATUS_PAD_X, top + (STATUS_HEIGHT - font.lineHeight) / 2 + 1,
                 withAlpha(COLOR_TEXT, textAlpha));
     }
 

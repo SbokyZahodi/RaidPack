@@ -175,12 +175,13 @@ public final class WorkshopGunScreen extends Screen {
         c.beginWeapon(g, width, height, mouseX, mouseY);
         hover = ItemStack.EMPTY;
         try {
-            c.weaponFrame(state.roubles(), () -> request("armor", ""), () -> request("storage", ""));
+            int workshopLevel = Math.max(1, state.details().getInt("WorkshopLevel"));
+            c.weaponFrame(state.roubles(), workshopLevel, () -> request("armor", ""), () -> request("storage", ""), this::onClose);
             if (displayInventory == null) init();
             var api = IGun.getIGunOrNull(gunStack);
             if (api == null) {
                 c.center(WorkshopCanvas.tr("g2.weapon.no_weapon"), 640, 342, 1.3F, WorkshopCanvas.MUTED);
-                c.footer(true, "", null, null, false, () -> {}, this::onClose, feedback); return;
+                c.footer(true, "", null, null, false, true, WorkshopCanvas.tr("g2.common.install"), () -> {}, feedback); return;
             }
 
             boolean tray = shown != AttachmentType.NONE || laserEditing;
@@ -227,9 +228,6 @@ public final class WorkshopGunScreen extends Screen {
             boolean active = type == shown;
             boolean hovered = c.over(area);
             c.box(area, selectedBody(active, hovered), active ? WorkshopCanvas.ACCENT : hovered ? 0x804C5058 : 0, 4);
-            if (i > 0) {
-                c.line(area.x() - 3, area.y() + 4, area.x() - 3, area.y() + area.height() - 4, WorkshopCanvas.SEPARATOR);
-            }
             ItemStack part = api.getAttachment(preview, type);
             if (part.isEmpty()) part = api.getBuiltinAttachment(preview, type);
             int centerX = area.x() + area.width() / 2;
@@ -371,8 +369,9 @@ public final class WorkshopGunScreen extends Screen {
         int workshopLevel = Math.max(1, state.details().getInt("WorkshopLevel"));
         int reqLevel = offer == null ? 1 : TaczWorkshop.requiredWorkshopLevel(offer.stack());
         boolean locked = offer != null && !current && workshopLevel < reqLevel;
-        Integer payment = null;
-        if (offer != null && !current && !locked) payment = due(offer);
+        boolean canInstall = offer != null && !current && !locked;
+        int cost = canInstall ? due(offer) : 0;
+        Integer payment = canInstall && cost > 0 ? cost : null;
         String description = offer == null ? "" : net.minecraft.util.StringUtil.stripColor(offer.stack().getHoverName().getString());
         if (laserEditing) description = WorkshopCanvas.tr("g2.weapon.laser_color");
         String statusText = feedback;
@@ -380,11 +379,12 @@ public final class WorkshopGunScreen extends Screen {
             statusText = WorkshopCanvas.tr("g2.weapon.requires_workshop_level",
                     com.raidpack.hideout.HideoutProgression.roman(reqLevel));
         }
-        boolean ready = laserEditing || (!locked && payment != null && payment <= state.roubles());
-        c.footer(true, description, TaczWorkshop.value(preview), payment, !waiting && ready, laserEditing, () -> {
+        boolean ready = laserEditing || (canInstall && cost <= state.roubles());
+        String actionLabel = WorkshopCanvas.tr(laserEditing ? "g2.common.apply" : "g2.common.install");
+        c.footer(true, description, TaczWorkshop.value(preview), payment, !waiting && ready, laserEditing, actionLabel, () -> {
             if (laserEditing) request("laser", colorType.name() + ":" + Integer.toUnsignedString(laserColor(api)));
             else if (!locked) requestInstall(offer);
-        }, this::onClose, statusText);
+        }, statusText);
     }
 
     private static int selectedBody(boolean selected, boolean hovered) {

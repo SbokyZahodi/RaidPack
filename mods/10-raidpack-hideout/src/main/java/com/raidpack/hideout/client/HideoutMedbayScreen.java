@@ -64,10 +64,6 @@ public final class HideoutMedbayScreen extends Screen {
                 if (pendingAction.equals("craft_medicine")) {
                     feedback = WorkshopCanvas.tr("g2.medbay.craft_done");
                     feedbackPositive = true;
-                } else if (pendingAction.equals("medbay_rehab")) {
-                    int lvl = Math.max(1, stationLevel(packet, "medbay"));
-                    feedback = WorkshopCanvas.tr("g2.medbay.rehab_done_" + lvl);
-                    feedbackPositive = true;
                 } else {
                     feedback = "";
                     feedbackPositive = false;
@@ -110,7 +106,7 @@ public final class HideoutMedbayScreen extends Screen {
             drawCraftSection(g, new Rect(CONTENT_X, workTop, CONTENT_W, workBottom - workTop), medbayLevel);
 
             drawFooter(c, CONTENT_X, CONTENT_RIGHT, PANEL_BOTTOM, feedback, feedbackPositive,
-                    0, 0, "", this::onClose);
+                    0, 0, "");
 
             if (!hover.isEmpty()) {
                 GlassHoverCard.drawField(g, c.ui, font, GlassHoverCard.ofItem(hover),
@@ -127,16 +123,12 @@ public final class HideoutMedbayScreen extends Screen {
         PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.MEDICAL, CONTENT_X, PANEL_Y + 22, 18, ACCENT);
         float titleW = boldText(c, WorkshopCanvas.tr("g2.medbay.screen_title_upper"), CONTENT_X + 27, PANEL_Y + 23, 1.24F, TEXT);
         drawLevelPill(c, CONTENT_X + 27 + (int) Math.ceil(titleW) + 16, PANEL_Y + 20, medbayLevel, false, false, 0.0F);
-        String capKey = medbayLevel >= 2 ? "g2.medbay.craft_status_lvl" : "g2.medbay.craft_requires_level";
-        int capColor = medbayLevel >= 2 ? MUTED : ERROR;
-        c.right(WorkshopCanvas.tr(capKey, HideoutProgression.roman(medbayLevel)), CONTENT_RIGHT, PANEL_Y + 25, 0.90F, capColor);
+        drawCloseButton(c, CONTENT_RIGHT, PANEL_Y + 18, this::onClose);
     }
 
     private void drawRehabBar(GuiGraphics g, Rect bar, int medbayLevel) {
         boolean needs = state.details().getBoolean("MedbayNeedsTreatment");
-        // Borderless soft tonal strip with a thin left status bar.
-        c.box(bar, needs ? 0x4E241A0E : 0x3E111B14, 0, 4);
-        c.box(new Rect(bar.x(), bar.y() + 8, 2, bar.height() - 16), needs ? ACCENT : DONE_GREEN, 0, 1);
+        c.box(bar, ROW_FILL, 0, 4);
 
         int iconColor = needs ? ACCENT : DONE_GREEN;
         int iconY = bar.y() + (bar.height() - 15) / 2;
@@ -145,7 +137,7 @@ public final class HideoutMedbayScreen extends Screen {
 
         int tx = bar.x() + 38;
         int btnW = 214;
-        int textW = bar.width() - 38 - btnW - 22;
+        int textW = needs ? bar.width() - 38 - btnW - 22 : bar.width() - 52;
         String statusTitle = WorkshopCanvas.tr(needs ? "g2.medbay.rehab_needed_title" : "g2.medbay.rehab_nominal_title");
         boldTextFit(c, statusTitle, tx, bar.y() + 8, 0.98F, textW, needs ? ACCENT_BRIGHT : DONE_GREEN);
 
@@ -156,10 +148,12 @@ public final class HideoutMedbayScreen extends Screen {
             drawProphylaxisLine(tx, bar.y() + 46, textW);
         }
 
-        Rect rehabBtn = new Rect(bar.right() - btnW - 10, bar.y() + (bar.height() - 32) / 2, btnW, 32);
-        grainPrimaryButton(c, g, rehabBtn,
-                WorkshopCanvas.tr(needs ? "g2.medbay.rehab_full_btn" : "g2.medbay.healthy_short"),
-                needs && !waiting, () -> request("medbay_rehab", ""));
+        if (needs) {
+            Rect rehabBtn = new Rect(bar.right() - btnW - 10, bar.y() + (bar.height() - 32) / 2, btnW, 32);
+            grainPrimaryButton(c, g, rehabBtn,
+                    WorkshopCanvas.tr("g2.medbay.rehab_full_btn"),
+                    !waiting, () -> request("medbay_rehab", ""));
+        }
     }
 
     private void drawProphylaxisLine(int x, int y, int maxWidth) {
@@ -194,12 +188,10 @@ public final class HideoutMedbayScreen extends Screen {
     private void drawCraftSection(GuiGraphics g, Rect area, int medbayLevel) {
         boldTextFit(c, WorkshopCanvas.tr("g2.medbay.craft_section_header"),
                 area.x(), area.y(), 1.00F, area.width(), TEXT);
-        c.textFit(WorkshopCanvas.tr("g2.medbay.craft_section_sub"),
-                area.x(), area.y() + 20, 0.82F, area.width(), MUTED);
 
         List<HideoutProgression.MedicalRecipe> recipes = HideoutProgression.MEDBAY_CRAFTS;
-        int cardsTop = area.y() + 46;
-        int cardH = Math.min(340, area.bottom() - cardsTop);
+        int cardsTop = area.y() + 26;
+        int cardH = Math.min(350, area.bottom() - cardsTop);
         int gapX = 18;
         int cols = Math.max(1, recipes.size());
         int cardW = (area.width() - gapX * (cols - 1)) / cols;
@@ -220,12 +212,9 @@ public final class HideoutMedbayScreen extends Screen {
             }
         }
         boolean canCraft = unlocked && allMats && !waiting;
-        float hov = c.hover(card, canCraft);
 
-        int fill = UiAnim.lerpArgb(CARD_FILL, CARD_FILL_HOVER, hov);
-        int border = UiAnim.lerpArgb(QUIET_BORDER, 0x90FFAF32, hov);
-        c.box(card, fill, 0, 5);
-        c.outline(card, border, UiAnim.lerp(0.7F, 0.85F, hov), 5);
+        c.box(card, CARD_FILL, 0, 5);
+        c.outline(card, QUIET_BORDER, 0.7F, 5);
 
         // Unobstructed floating injector preview on top-left.
         Rect preview = new Rect(card.x() + 16, card.y() + 16, 88, 88);

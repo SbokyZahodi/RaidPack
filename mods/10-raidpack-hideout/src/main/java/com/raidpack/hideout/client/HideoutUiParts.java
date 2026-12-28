@@ -153,26 +153,29 @@ final class HideoutUiParts {
         return iconArea + (int) Math.ceil(c.measure(label, fontSize));
     }
 
+    static void drawCloseButton(WorkshopCanvas c, int rightX, int topY, Runnable onClose) {
+        int size = 26;
+        Rect area = new Rect(rightX - size, topY, size, size);
+        float hov = c.hover(area, true);
+        if (hov > 0.01F) {
+            c.box(area, UiAnim.scaleAlpha(FieldInventoryTheme.CELL_HOVER, hov), 0, 4.0F);
+        }
+        int color = UiAnim.lerpArgb(MUTED, ACCENT, hov);
+        float pad = 7.0F;
+        c.strokeLine(area.x() + pad, area.y() + pad, area.right() - pad, area.bottom() - pad, 0.85F, color);
+        c.strokeLine(area.right() - pad, area.y() + pad, area.x() + pad, area.bottom() - pad, 0.85F, color);
+        c.hit(area, onClose);
+    }
+
     static void drawBalance(WorkshopCanvas c, int contentRight, int panelY, int roubles) {
-        c.right(WorkshopCanvas.tr("g2.workshop.balance_upper"), contentRight, panelY + 14, 0.74F, MUTED);
         String moneyText = money(roubles);
-        float moneyW = boldRight(c, moneyText, contentRight, panelY + 29, 1.26F, TEXT);
-        PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.COIN, contentRight - moneyW - 21, panelY + 30, 14, ACCENT);
+        float moneyW = boldRight(c, moneyText, contentRight, panelY + 23, 1.24F, TEXT);
+        PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.COIN, contentRight - moneyW - 21, panelY + 24, 14, ACCENT);
     }
 
     static void drawFooter(WorkshopCanvas c, int contentX, int contentRight, int panelBottom,
                            String feedback, boolean feedbackPositive,
-                           int doneSteps, int totalSteps, String rightLabel, Runnable onClose) {
-        Rect closeArea = new Rect(contentX, panelBottom - 46, 134, 34);
-        float closeHov = c.hover(closeArea, true);
-        c.box(new Rect(closeArea.x(), closeArea.y() + 4, 40, 26),
-                UiAnim.lerpArgb(0x6A1B1C20, 0x723A2B14, closeHov),
-                UiAnim.lerpArgb(ACCENT_SOFT, ACCENT, closeHov), 4);
-        c.center("ESC", closeArea.x() + 20, closeArea.y() + 12, 0.90F, ACCENT);
-        c.text(WorkshopCanvas.tr("g2.common.close"), closeArea.x() + 50, closeArea.y() + 11, 1.04F,
-                UiAnim.lerpArgb(MUTED, TEXT, closeHov));
-        c.hit(closeArea, onClose);
-
+                           int doneSteps, int totalSteps, String rightLabel) {
         int rightLimit = contentRight;
         if (totalSteps > 0) {
             String countText = rightLabel != null && !rightLabel.isBlank()
@@ -199,8 +202,7 @@ final class HideoutUiParts {
         }
 
         if (feedback != null && !feedback.isBlank()) {
-            int msgX = closeArea.right() + 18;
-            c.textFit(feedback, msgX, panelBottom - 35, 0.94F, rightLimit - msgX - 16,
+            c.textFit(feedback, contentX, panelBottom - 35, 0.94F, rightLimit - contentX - 16,
                     feedbackPositive ? DONE_GREEN : ERROR);
         }
     }

@@ -57,7 +57,21 @@ public final class GunHoverStats {
                 .orElse("");
     }
 
-    public static void addRows(ItemStack stack, List<GlassHoverCard.Row> rows) {        IGun gun = IGun.getIGunOrNull(stack);
+    /** Compact caliber label for the weapon card subtitle. */
+    public static String caliberOf(ItemStack stack) {
+        IGun gun = IGun.getIGunOrNull(stack);
+        if (gun == null || gun.getGunId(stack) == null) {
+            return "";
+        }
+        return TimelessAPI.getCommonGunIndex(gun.getGunId(stack))
+                .map(CommonGunIndex::getGunData)
+                .map(GunData::getAmmoId)
+                .map(AmmoLabels::of)
+                .orElse("");
+    }
+
+    public static void addRows(ItemStack stack, List<GlassHoverCard.Row> rows) {
+        IGun gun = IGun.getIGunOrNull(stack);
         if (gun == null || gun.getGunId(stack) == null) {
             return;
         }
@@ -67,11 +81,6 @@ public final class GunHoverStats {
                 return;
             }
             ResourceLocation ammoId = data.getAmmoId();
-            String caliber = ammoId == null ? "" : AmmoLabels.of(ammoId);
-            if (!caliber.isBlank()) {
-                rows.add(GlassHoverCard.row("ui.raidpack.hover.caliber",
-                        caliber, GlassTheme.MUTED));
-            }
             addDamage(index.getType(), ammoId, index.getBulletData(), rows);
             addHandling(index.getType(), data, gun, stack, rows);
         });
@@ -125,17 +134,6 @@ public final class GunHoverStats {
                     Component.translatable("ui.raidpack.hover.seconds", reload).getString(),
                     GlassTheme.TEXT));
         }
-        float stand = data.getInaccuracy(InaccuracyType.STAND);
-        if (stand > 0) {
-            rows.add(GlassHoverCard.row("ui.raidpack.hover.spread",
-                    number(stand) + "°", GlassTheme.TEXT));
-        }
-        float aim = data.getInaccuracy(InaccuracyType.AIM);
-        if (aim > 0) {
-            rows.add(GlassHoverCard.row("ui.raidpack.hover.spread_aim",
-                    number(aim) + "°", GlassTheme.TEXT));
-        }
-        addRecoil(data.getRecoil(), rows);
     }
 
     private static void addRecoil(GunRecoil recoil, List<GlassHoverCard.Row> rows) {
@@ -213,7 +211,8 @@ public final class GunHoverStats {
         if (cooldown == null) {
             return "";
         }
-        return reloadText(cooldown.getTacticalTime(), cooldown.getEmptyTime());
+        float time = cooldown.getEmptyTime() > 0 ? cooldown.getEmptyTime() : cooldown.getTacticalTime();
+        return time > 0 ? number(time) : "";
     }
 
     /** Tactical and empty reloads differ on most guns; equal times collapse to one value. */

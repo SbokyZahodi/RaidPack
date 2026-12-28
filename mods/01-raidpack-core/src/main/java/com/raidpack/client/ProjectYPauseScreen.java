@@ -147,7 +147,10 @@ public final class ProjectYPauseScreen extends Screen {
         boolean quit = button.action() == ButtonAction.QUIT_TO_TITLE;
         float hover = enabled ? buttonHover[index] : 0.0F;
         String hint = hint(button);
-        String bi = tr(button.label());
+        String labelKey = button.action() == ButtonAction.QUIT_TO_TITLE && !minecraft.isLocalServer()
+                ? "menu.raidpack.pause.disconnect"
+                : button.label();
+        String bi = tr(labelKey);
         int size = quit ? 14 : 18;
         int availableWidth = button.width() - (quit ? 76 : 78);
         while (size > 10 && Math.round(font.width(bi) * (size / 9.0F)) > availableWidth) {
@@ -184,9 +187,6 @@ public final class ProjectYPauseScreen extends Screen {
     private String hint(ButtonSpec button) {
         if (button.action() == ButtonAction.LAN) {
             return tr("menu.raidpack.pause.lan_unavailable");
-        }
-        if (button.action() == ButtonAction.QUIT_TO_TITLE && !minecraft.isLocalServer()) {
-            return tr("menu.raidpack.pause.disconnect");
         }
         return "";
     }

@@ -45,15 +45,6 @@ final class ProjectYWidgetSkin {
     private ProjectYWidgetSkin() {
     }
 
-    /** Whether a themed screen can replace this widget's pixels completely. */
-    static boolean canReplace(AbstractWidget widget) {
-        if (widget instanceof AbstractSliderButton slider) {
-            return !Double.isNaN(sliderValue(slider));
-        }
-        return widget instanceof Checkbox
-                || widget instanceof AbstractButton button && !isIconButton(button);
-    }
-
     /** Paints the Project Y widget layer for an already rendered screen. */
     static void render(GuiGraphics graphics, Screen screen, int mouseX, int mouseY) {
         for (GuiEventListener child : screen.children()) {
@@ -120,13 +111,14 @@ final class ProjectYWidgetSkin {
         int boxLeft = checkbox.getX() + 3;
         int boxRight = boxLeft + 14;
         int boxBottom = boxTop + 14;
+        int boxEdge = enabled ? (hovered || checkbox.selected() ? ProjectYMenuArt.AMBER : 0x8E4E5258) : 0x5C35383E;
         graphics.fill(boxLeft, boxTop, boxRight, boxBottom, enabled ? 0xA80B0C0E : 0x60070809);
-        graphics.fill(boxLeft, boxTop, boxRight, boxTop + 1,
-                enabled ? ProjectYMenuArt.AMBER : ProjectYMenuArt.DISABLED_TEXT);
-        graphics.fill(boxLeft, boxBottom - 1, boxRight, boxBottom,
-                enabled ? 0x8E4E5258 : 0x5C35383E);
+        graphics.fill(boxLeft, boxTop, boxRight, boxTop + 1, boxEdge);
+        graphics.fill(boxLeft, boxBottom - 1, boxRight, boxBottom, boxEdge);
+        graphics.fill(boxLeft, boxTop + 1, boxLeft + 1, boxBottom - 1, boxEdge);
+        graphics.fill(boxRight - 1, boxTop + 1, boxRight, boxBottom - 1, boxEdge);
         if (checkbox.selected()) {
-            graphics.fill(boxLeft + 3, boxTop + 4, boxRight - 3, boxBottom - 4,
+            graphics.fill(boxLeft + 3, boxTop + 3, boxRight - 3, boxBottom - 3,
                     enabled ? ProjectYMenuArt.AMBER : 0x7766696E);
         }
         int textX = checkbox.getX() + CHECKBOX_BOX + TEXT_PADDING;
@@ -159,7 +151,6 @@ final class ProjectYWidgetSkin {
             graphics.fill(x + 2, trackTop, handleX + SLIDER_HANDLE_WIDTH / 2, trackBottom, 0x94FFAF32);
             graphics.fill(handleX, y + 3, handleX + SLIDER_HANDLE_WIDTH, y + height - 3,
                     hovered ? 0xFFFFC566 : ProjectYMenuArt.AMBER);
-            graphics.fill(handleX, y + 3, handleX + SLIDER_HANDLE_WIDTH, y + 4, 0x60FFF3DA);
         }
         drawCentered(graphics, slider.getMessage(), slider, textColor(slider));
     }
@@ -174,7 +165,6 @@ final class ProjectYWidgetSkin {
     private static void plateRect(GuiGraphics graphics, AbstractWidget widget,
                                   int left, int top, int right, int bottom,
                                   boolean hovered, boolean enabled, boolean focused) {
-        ProjectYUiProbe.plate(widget, left, top, right, bottom);
         // The stock art and its own label are still underneath this layer, so an
         // opaque backing keeps the vanilla glyphs from ghosting through the glass.
         graphics.fill(left, top, right, bottom, enabled ? 0xFF0A0B0D : 0xFF070809);
@@ -204,8 +194,9 @@ final class ProjectYWidgetSkin {
         if (font.width(text) <= maxWidth) {
             return text;
         }
-        String plain = font.plainSubstrByWidth(text.getString(), Math.max(4, maxWidth - 6));
-        return Component.literal(plain + "...");
+        int ellipsisWidth = font.width("…");
+        String plain = font.plainSubstrByWidth(text.getString(), Math.max(4, maxWidth - ellipsisWidth));
+        return Component.literal(plain + "…");
     }
 
     private static int textY(AbstractWidget widget) {

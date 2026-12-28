@@ -1,7 +1,7 @@
 package com.raidpack.extraction;
 
-import com.raidpack.network.ProjectYNotifications;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -28,7 +28,12 @@ public record StartRaidTierPacket(int tier) {
             context.enqueueWork(() -> {
                 AgropromRaid.StartResult result = AgropromRaid.startTier(player, packet.tier());
                 if (!result.ok()) {
-                    ProjectYNotifications.notify(player, result.message());
+                    if (result.message().getContents() instanceof TranslatableContents tc
+                            && tc.getKey().startsWith("raid.raidpack.missing_")) {
+                        player.sendSystemMessage(result.message());
+                    } else {
+                        player.displayClientMessage(result.message(), true);
+                    }
                 }
             });
         }

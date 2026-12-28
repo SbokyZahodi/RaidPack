@@ -95,7 +95,7 @@ public final class HideoutLaptopScreen extends Screen {
             drawBarterGrid(g, laptopLevel);
 
             drawFooter(c, CONTENT_X, CONTENT_RIGHT, PANEL_BOTTOM, feedback, feedbackPositive,
-                    0, 0, "", this::onClose);
+                    0, 0, "");
 
             if (!hover.isEmpty()) {
                 GlassHoverCard.drawField(g, c.ui, font, GlassHoverCard.ofItem(hover),
@@ -112,12 +112,13 @@ public final class HideoutLaptopScreen extends Screen {
         PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.SIGNAL, CONTENT_X, PANEL_Y + 22, 18, ACCENT);
         float titleW = boldText(c, WorkshopCanvas.tr("g2.laptop.screen_title_upper"), CONTENT_X + 27, PANEL_Y + 23, 1.24F, TEXT);
         drawLevelPill(c, CONTENT_X + 27 + (int) Math.ceil(titleW) + 14, PANEL_Y + 20, laptopLevel, false, false, 0.0F);
+        drawCloseButton(c, CONTENT_RIGHT, PANEL_Y + 18, this::onClose);
 
         // Channel tier selector pills aligned cleanly on the right of the header.
-        int pillW = 156;
+        int pillW = 152;
         int pillGap = 8;
         int tierCount = HideoutProgression.MAX_BARTER_LEVEL;
-        int startX = CONTENT_RIGHT - (pillW * tierCount + pillGap * (tierCount - 1));
+        int startX = CONTENT_RIGHT - 38 - (pillW * tierCount + pillGap * (tierCount - 1));
         int pillY = PANEL_Y + 16;
         int pillH = 32;
         for (int tier = 1; tier <= tierCount; tier++) {
@@ -126,8 +127,9 @@ public final class HideoutLaptopScreen extends Screen {
             boolean sel = barterTier == tier;
             boolean unlocked = laptopLevel >= tier;
             float hov = c.hover(pill, !sel);
-            int fill = sel ? 0x6E3C2A12 : UiAnim.lerpArgb(TRAY_FILL, 0x6824201A, hov);
-            int idleBorder = unlocked ? 0x68966B2B : 0x4A3A3D44;
+            int fill = sel ? FieldInventoryTheme.SELECTED
+                    : UiAnim.lerpArgb(FieldInventoryTheme.CHIP, FieldInventoryTheme.CHIP_HOVER, hov);
+            int idleBorder = unlocked ? FieldInventoryTheme.CELL_BORDER : QUIET_BORDER;
             int border = sel ? ACCENT : UiAnim.lerpArgb(idleBorder, ACCENT_SOFT, hov);
             c.box(pill, fill, border, 4);
 
@@ -163,7 +165,10 @@ public final class HideoutLaptopScreen extends Screen {
             var recipe = recipes.get(i);
             int col = i % cols;
             int row = i / cols;
-            Rect card = new Rect(CONTENT_X + col * (cardW + gapX), topY + row * (cardH + gapY), cardW, cardH);
+            int cardX = recipes.size() == 1
+                    ? CONTENT_X + (CONTENT_W - cardW) / 2
+                    : CONTENT_X + col * (cardW + gapX);
+            Rect card = new Rect(cardX, topY + row * (cardH + gapY), cardW, cardH);
             drawBarterCard(g, card, recipe, laptopLevel);
         }
     }
@@ -180,12 +185,11 @@ public final class HideoutLaptopScreen extends Screen {
         }
         boolean canOrder = unlocked && affordable && allMats && !waiting;
         boolean confirming = confirmation.equals("barter:" + recipe.id());
-        float hov = c.hover(card, canOrder);
 
-        int fill = confirming ? CARD_FILL_CONFIRM : UiAnim.lerpArgb(CARD_FILL, CARD_FILL_HOVER, hov);
-        int border = confirming ? ACCENT : UiAnim.lerpArgb(QUIET_BORDER, 0x90FFAF32, hov);
+        int fill = confirming ? CARD_FILL_CONFIRM : CARD_FILL;
+        int border = confirming ? ACCENT : QUIET_BORDER;
         c.box(card, fill, 0, 5);
-        c.outline(card, border, confirming ? 1.1F : UiAnim.lerp(0.7F, 0.85F, hov), 5);
+        c.outline(card, border, confirming ? 1.1F : 0.7F, 5);
 
         boolean twoRowMats = recipe.items().size() > 3;
 

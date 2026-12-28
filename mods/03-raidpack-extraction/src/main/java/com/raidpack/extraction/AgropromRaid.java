@@ -536,7 +536,7 @@ public final class AgropromRaid {
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.CONSUME);
         if (!isActive(player)) {
-            ProjectYNotifications.notify(player, Component.translatable("raid.raidpack.cache_requires_raid"));
+            player.displayClientMessage(Component.translatable("raid.raidpack.cache_requires_raid"), true);
             return;
         }
         openLootCache(player, chest);
@@ -820,7 +820,7 @@ public final class AgropromRaid {
         Long lastNotice = SAFE_ZONE_NOTICE_TICKS.get(player.getUUID());
         if (lastNotice == null || now - lastNotice >= SAFE_ZONE_NOTICE_INTERVAL_TICKS) {
             SAFE_ZONE_NOTICE_TICKS.put(player.getUUID(), now);
-            ProjectYNotifications.notify(player, Component.translatable("raid.raidpack.safe_zone_closed_during_raid"));
+            player.displayClientMessage(Component.translatable("raid.raidpack.safe_zone_closed_during_raid"), true);
         }
     }
 
@@ -1177,7 +1177,7 @@ public final class AgropromRaid {
 
     private static void cancelChannel(ServerPlayer player, Component message) {
         cancelChannel(player);
-        ProjectYNotifications.notify(player, message);
+        player.displayClientMessage(message, true);
     }
 
     private static void completeExtraction(ServerPlayer player) {

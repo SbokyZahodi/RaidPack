@@ -19,8 +19,8 @@ final class PdaEventMap {
     private static final int AMBER = 0xFFE2C283, RUST = 0xFFE9967D, VIOLET = 0xFFCBBDE1;
     private static final int PANEL = 0xF2111815, PANEL_HOVER = 0xF518221D;
     private static final int TEXT = 0xFFF0EEE6, MUTED = 0xFFB8AD92;
-    private static final float POINT_RADIUS = 10, CARD_HEIGHT = 30, INSET = 7;
-    private static final float TITLE_SIZE = 8.5f, SUBTITLE_SIZE = 7.5f, RADIO_BODY_SIZE = 8f;
+    private static final float POINT_RADIUS = 10, CARD_HEIGHT = 22, INSET = 6;
+    private static final float TITLE_SIZE = 8.5f, RADIO_BODY_SIZE = 8f;
     private static final int RADIO_WIDTH = 228;
     private static final Bounds CARD_AREA = new Bounds(PdaMapView.LEFT + 12, PdaMapView.TOP + 42,
             PdaMapView.RIGHT - 12, PdaMapView.BOTTOM - 44);
@@ -86,7 +86,7 @@ final class PdaEventMap {
         boolean hasRadio() { return !marker.radioText().isBlank(); }
     }
 
-    private record Card(Report report, Bounds bounds, String subtitle) {}
+    private record Card(Report report, Bounds bounds) {}
 
     private final List<Report> reports = new ArrayList<>();
     private final List<Card> cards = new ArrayList<>();
@@ -208,16 +208,13 @@ final class PdaEventMap {
         Card openCard = null;
         for (Report report : reports) {
             String title = MapMarkerClient.displayLabel(report.marker);
-            String subtitle = Component.translatableWithFallback("pda.raidpack.map.event." + report.marker.kind(),
-                    I18n.get(report.style.fallback)).getString();
             float titleW = scaledWidth(font, title, TITLE_SIZE);
-            float subW = scaledWidth(font, subtitle, SUBTITLE_SIZE);
-            float width = Math.min(238, Math.max(108, Math.max(titleW, subW)
-                    + 34 + (report.hasRadio() ? 16 : 4)));
+            float width = Math.min(220, Math.max(92, titleW
+                    + 32 + (report.hasRadio() ? 14 : 4)));
             Bounds bounds = placeCard(report, width);
             if (bounds == null) continue;
             blocked.add(bounds);
-            Card card = new Card(report, bounds, subtitle);
+            Card card = new Card(report, bounds);
             cards.add(card);
             if (report.marker.id().equals(openReport)) openCard = card;
         }
@@ -301,15 +298,14 @@ final class PdaEventMap {
         boolean interactiveHover = report.hasRadio() && hovered;
         drawPanel(ui, bounds, interactiveHover ? PANEL_HOVER : PANEL,
                 withAlpha(report.style.color, interactiveHover || expanded ? 236 : 152));
-        int iconSize = report.style == Style.CONVOY ? 15 : 14;
+        int iconSize = report.style == Style.CONVOY ? 13 : 12;
         drawStyleIcon(graphics, ui, report.style, bounds.left + INSET,
                 bounds.top + (CARD_HEIGHT - iconSize) * 0.5f, iconSize);
-        float x = bounds.left + 26, y = bounds.top + 6;
-        float textWidth = bounds.right - x - (report.hasRadio() ? 19 : 7);
+        float x = bounds.left + 23;
+        float y = bounds.top + (CARD_HEIGHT - TITLE_SIZE) * 0.5f;
+        float textWidth = bounds.right - x - (report.hasRadio() ? 18 : 7);
         drawScaled(graphics, font, fitScaled(font, MapMarkerClient.displayLabel(report.marker), textWidth, TITLE_SIZE),
                 x, y, TEXT, TITLE_SIZE);
-        drawScaled(graphics, font, fitScaled(font, card.subtitle, textWidth, SUBTITLE_SIZE),
-                x, y + 10.5f, MUTED, SUBTITLE_SIZE);
         if (report.hasRadio()) {
             float arrowX = bounds.right - 10, arrowY = bounds.top + CARD_HEIGHT / 2;
             float direction = expanded ? -1 : 1;
@@ -323,7 +319,7 @@ final class PdaEventMap {
         Marker marker = card.report.marker;
         int wrapWidth = Math.round((RADIO_WIDTH - 20) * (9f / RADIO_BODY_SIZE));
         List<FormattedCharSequence> lines = font.split(Component.literal(marker.radioText()), wrapWidth);
-        int height = 30 + Math.round(lines.size() * 10.5f);
+        int height = 27 + Math.round(lines.size() * 10.5f);
         Bounds anchor = card.bounds;
         Bounds bounds = firstFree(RADIO_WIDTH, height, anchor.left, anchor.top - height - 7,
                 anchor.left, anchor.bottom + 7, anchor.right + 8, anchor.top,
@@ -341,9 +337,7 @@ final class PdaEventMap {
         drawPanel(ui, bounds, 0xF50E1512, withAlpha(card.report.style.color, 210));
         drawScaled(graphics, font, fitScaled(font, marker.speaker(), RADIO_WIDTH - 20, TITLE_SIZE),
                 x, y, card.report.style.color, TITLE_SIZE);
-        ui.setColor(0xFF29322D);
-        ui.fillRoundRect(bounds.left + 8, bounds.top + 20, bounds.right - 8, bounds.top + 20.5f, .25f);
-        y = bounds.top + 24.5f;
+        y = bounds.top + 21.5f;
         for (FormattedCharSequence line : lines) {
             drawScaledSeq(graphics, font, line, x, y, TEXT, RADIO_BODY_SIZE);
             y += 10.5f;

@@ -315,6 +315,24 @@ public final class HideoutStateTest {
                 "Power toggle must not reset or pause the broadcast clock");
         require(HideoutRadio.currentSample(station, later).slotId() > HideoutRadio.currentSample(station, now).slotId(),
                 "Turning receiver back on rejoins live broadcast further down the schedule");
+
+        // Direct track selection jumps to offset 0 of any unlocked track and rejects locked tracks.
+        CompoundTag starterRadio = new CompoundTag();
+        starterRadio.putBoolean("radio", true);
+        starterRadio.putBoolean(HideoutRadio.PLAYING, false);
+        starterRadio.putInt(HideoutRadio.UNLOCKED_MASK, RadioSchedule.DEFAULT_UNLOCKED_MASK);
+        starterRadio.putLong(HideoutRadio.SEED, seed);
+        starterRadio.putLong(HideoutRadio.CLOCK_OFFSET, -1_000L);
+        require(HideoutRadio.selectTrack(starterRadio, now, 6) == null,
+                "Locked cassette track must be rejected by selectTrack");
+        require(!starterRadio.getBoolean(HideoutRadio.PLAYING),
+                "Rejected track selection must not power on the receiver");
+        var picked = HideoutRadio.selectTrack(starterRadio, now, 2);
+        require(picked != null && picked.track() == 2
+                        && picked.phase() == RadioSchedule.Phase.TRACK
+                        && picked.phaseOffsetTicks() == 0L
+                        && starterRadio.getBoolean(HideoutRadio.PLAYING),
+                "Selecting an unlocked track powers on the radio and starts at offset 0");
     }
 
     /** The remembered on/off switch survives a relog, including legacy stations. */
@@ -408,7 +426,7 @@ public final class HideoutStateTest {
                 var parts = new ArrayList<AABB>();
                 var modelParts = new HashMap<HideoutLayout.Equipment, List<AABB>>();
                 for (var p : HideoutLayout.equipment(kind)) {
-                    if (!p.block().equals(HideoutContent.WORKSHOP_BLOCK))
+                    if (!HideoutLayout.isCustomZcraftBlock(p.block()))
                         require(registered.contains(p.block()), "Planned ZCraft equipment must be registered: " + p.block());
                     JsonObject model = StaticBlockModelGeometry.describe(ZcraftHideoutCompat.equipmentId(p.block()).toString(),
                             Map.of("facing", p.facing().getName()), key -> equipmentAsset(zip, key), 2048);
@@ -432,6 +450,13 @@ public final class HideoutStateTest {
                     if (p.block().equals(HideoutContent.WORKSHOP_BLOCK))
                         require(bounds.minZ >= 2719 && bounds.minZ < 2719.07 && Math.abs(bounds.minY - 71) < .000001,
                                 "The workbench must meet the floor and sit close to the wall with no clipping");
+                    if (p.block().equals(HideoutContent.MEDBAY_BLOCK))
+                        require(Math.abs(bounds.minX - (-5363)) < .0001 && Math.abs(bounds.maxX - (-5362)) < .0001
+                                        && Math.abs(bounds.minY - 71) < .0001,
+                                "The medbay table must sit flush against the west wall and floor with no clipping");
+                    if (p.block().equals(HideoutContent.IV_STAND_BLOCK))
+                        require(bounds.minY >= 71 && bounds.minY < 71.01 && bounds.minZ >= 2719 && bounds.maxZ <= 2720,
+                                "The IV drip stand must rest cleanly on the floor beside the medbay table");
                     if (kind.equals("board")) {
                         require(p.block().equals("gao_shi_pai_1") && p.pos().getY() == 71,
                                 "Upgrade menu uses the complete freestanding planning board, not a wall poster");
@@ -443,8 +468,11 @@ public final class HideoutStateTest {
                 }
                 for (var entry : modelParts.entrySet()) if (entry.getKey().mount() == HideoutLayout.Mount.TABLE)
                     require(modelParts.entrySet().stream().anyMatch(other -> other.getKey() != entry.getKey()
-                            && HideoutSupports.onSurface(entry.getValue(), other.getValue())), "Radio must rest on a real tabletop, not an air cell");
+                            && HideoutSupports.onSurface(entry.getValue(), other.getValue())),
+                            "Tabletop device must rest on a real tabletop, not an air cell: " + entry.getKey().block());
             }
+            require(HideoutLayout.equipment("laptop").stream().anyMatch(p -> p.block().equals("bi_ji_ben")),
+                    "Laptop station must place the ZCraft laptop model bi_ji_ben");
         }
         System.out.println("Installed ZCraft shelter equipment models: bounds, separation and wall/floor/table contact passed");
     }
@@ -567,6 +595,8 @@ public final class HideoutStateTest {
             require(HideoutReservations.conflict(areas, List.of(new BlockPos(-5345, 71, 2718))) == null, "Workshop does not reserve the wall behind it");
             require(HideoutReservations.conflict(areas, List.of(new BlockPos(-5345, 71, 2722))) == null, "Standing space in front of the bench remains open");
             require(HideoutReservations.conflict(areas, List.of(new BlockPos(-5358, 71, 2731))) != null, "Radio protected before purchase");
+            require(HideoutReservations.conflict(areas, List.of(new BlockPos(-5361, 71, 2731))) != null, "Laptop desk protected before purchase");
+            require(HideoutReservations.conflict(areas, List.of(new BlockPos(-5361, 72, 2731))) != null, "Laptop unit protected before purchase");
             var overhang = HideoutFootprint.cells(List.of(new AABB(-5346.1, 71, 2719, -5345.9, 72, 2720)));
             require(HideoutReservations.conflict(areas, overhang) != null, "Outside anchor cannot hide an overhang into equipment");
             System.out.println("Compact reservations: " + firstFloor.size() + " first-floor cells; aisles, retired sites, empty gaps and upper space remain free.");
@@ -784,7 +814,7 @@ public final class HideoutStateTest {
                     "Specialized storage must define a filter: " + recipe.blockId());
         }
 
-        // Tier 2 route scouting & North Trail Map exchange rules.
+        // Tier 2 route scouting rules (North Trail Map barter lives solely in Laptop Level II).
         CompoundTag t2State = new CompoundTag();
         require(!HideoutProgression.isTier2Unlocked(t2State), "T2 route starts locked");
         HideoutProgression.setLevel(t2State, "radio", 1);
@@ -798,13 +828,6 @@ public final class HideoutStateTest {
                 "All T2 route documents complete the stage");
         HideoutProgression.setTier2Unlocked(t2State, true);
         require(HideoutProgression.isTier2Unlocked(t2State), "T2 unlock flag persists");
-        require(HideoutProgression.passExchange("research") != null
-                && HideoutProgression.passExchange("archive") != null
-                && HideoutProgression.passExchange("tech") != null,
-                "All three T2 pass exchange recipes exist");
-        require(HideoutProgression.isPassExchangeIngredient("raidpack:sealed_research_container")
-                && HideoutProgression.isPassExchangeIngredient("raidpack:flight_recorder_module"),
-                "Research container & flight recorder flag as T2 pass exchange ingredients");
         FriendlyByteBuf t2Buf = new FriendlyByteBuf(Unpooled.buffer());
         HideoutNeededSyncPacket.encode(new HideoutNeededSyncPacket(List.of(), true), t2Buf);
         require(HideoutNeededSyncPacket.decode(t2Buf).tier2Unlocked(),

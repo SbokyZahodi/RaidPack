@@ -53,7 +53,6 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
     private static final int COLOR_ACCENT = ProjectYMenuArt.AMBER;
     private static final int COLOR_CARD_NAME_IDLE = 0xFFDCDAD4;
     private static final int COLOR_CARD_HOVER_EDGE = 0xD4B8BBC0;
-    private static final int COLOR_CORNER_BRACKET = 0x88FFAF32;
 
     private static final ButtonSpec[] BUTTONS = {
             new ButtonSpec("menu.raidpack.title.enter_zone", 346, 422, 268, 40, Style.PRIMARY, ButtonAction.JOIN),
@@ -389,20 +388,6 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         int scrimBottom = UiAnim.scaleAlpha(UiAnim.lerpArgb(0xCC060708, 0xD4060708, sel), a);
         graphics.fillGradient(left + 2, bottom - scrimHeight, right - 2, bottom - 2,
                 0x00000000, scrimBottom);
-
-        if (sel > 0.05F) {
-            int bracketColor = UiAnim.scaleAlpha(COLOR_CORNER_BRACKET, sel * a);
-            int bx1 = left + 5, by1 = top + 5;
-            int bx2 = right - 5, by2 = bottom - 5;
-            graphics.fill(bx1, by1, bx1 + 7, by1 + 1, bracketColor);
-            graphics.fill(bx1, by1 + 1, bx1 + 1, by1 + 7, bracketColor);
-            graphics.fill(bx2 - 7, by1, bx2, by1 + 1, bracketColor);
-            graphics.fill(bx2 - 1, by1 + 1, bx2, by1 + 7, bracketColor);
-            graphics.fill(bx1, by2 - 1, bx1 + 7, by2, bracketColor);
-            graphics.fill(bx1, by2 - 7, bx1 + 1, by2 - 1, bracketColor);
-            graphics.fill(bx2 - 7, by2 - 1, bx2, by2, bracketColor);
-            graphics.fill(bx2 - 1, by2 - 7, bx2, by2 - 1, bracketColor);
-        }
         graphics.flush();
         modern.setColor(edge);
         modern.setStrokeWidth(stroke);
@@ -426,8 +411,7 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
             drawCenteredFittedText(name, card, nameY, UiAnim.scaleAlpha(baseNameColor, card.alpha()), nameSize, bold);
 
             var rank = characterArmor.rank(name);
-            String rankLabel = tr("menu.raidpack.worlds.rank",
-                    rank == null ? "—" : Component.translatable(rank.titleKey()).getString());
+            String rankLabel = rank == null ? "—" : Component.translatable(rank.titleKey()).getString();
             float rankInset = UiAnim.lerp(UiAnim.lerp(18.0F, 20.0F, near), 25.0F, sel);
             float rankY = card.bottom() - rankInset;
             float rankSize = UiAnim.lerp(UiAnim.lerp(7.5F, 8.5F, near), 9.5F, sel);
@@ -691,7 +675,11 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
 
     private void drawEmptyPlate() {
         if (worldEntries().isEmpty()) {
-            drawPanel(300, 212, 660, 304, 0xE20E0F11, 0x904E5258, 5.0F, 0.75F, 0x52000000);
+            boolean loading = worldList != null && worldList.children().stream()
+                    .anyMatch(entry -> !(entry instanceof WorldSelectionList.WorldListEntry));
+            int top = loading ? 212 : 228;
+            int bottom = loading ? 304 : 284;
+            drawPanel(300, top, 660, bottom, 0xE20E0F11, 0x904E5258, 5.0F, 0.75F, 0x52000000);
         }
     }
 
@@ -700,13 +688,10 @@ public final class ProjectYWorldSelectionScreen extends SelectWorldScreen {
         boolean loading = worldList != null && worldList.children().stream()
                 .anyMatch(entry -> !(entry instanceof WorldSelectionList.WorldListEntry));
         drawCenteredText(loading ? tr("menu.raidpack.worlds.loading") : tr("menu.raidpack.worlds.none"),
-                CENTER_X, 236, COLOR_TEXT, 13);
+                CENTER_X, loading ? 236 : 250, COLOR_TEXT, 13);
         if (loading) {
             // The stalker rotor, shared with world loading and early boot.
             ProjectYVanillaLoading.drawRotor(graphics, CENTER_X, 274, 0.62F);
-        } else {
-            drawCenteredText(tr("menu.raidpack.worlds.empty_hint"),
-                    CENTER_X, 268, COLOR_MUTED, 10);
         }
     }
 

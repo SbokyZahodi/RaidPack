@@ -98,8 +98,7 @@ public record SaveZonePacket(String id, String type, String dimensionId, Set<Lon
                 packet.id(), packet.type(), dimensionId, min, max, packet.chunks());
         ZoneRegionStore store = ZoneRegionStore.get(player.serverLevel());
         store.put(region);
-        ProjectYNotifications.notify(player,
-                Component.translatable("g5.zone.saved", region.id(), region.chunkCount()));
+        player.sendSystemMessage(Component.translatable("g5.zone.saved", region.id(), region.chunkCount()));
         ZoneRegionSync.broadcast(player.getServer());
     }
 }

@@ -30,11 +30,6 @@ final class ArtefactPresentation {
 
     static void addRows(ItemStack stack, List<GlassHoverCard.Row> rows) {
         if (stack.getItem() instanceof ArtefactItem artefact) {
-            var category = artefact.category();
-            if (category != null) {
-                rows.add(row("category", Component.translatable(
-                        "artefact.raidpack.category." + category.name().toLowerCase(Locale.ROOT)).getString()));
-            }
             var profile = artefact.profile();
             var effects = profile.at(ArtefactItem.brightness(stack));
             // Every stat in catalogue order (core first), styled by usefulness alone.
@@ -68,7 +63,7 @@ final class ArtefactPresentation {
     }
 
     private static void addUnique(UniqueEffect unique, List<GlassHoverCard.Row> rows) {
-        rows.add(GlassHoverCard.Row.of(
+        rows.add(GlassHoverCard.Row.block(
                 Component.translatable(unique.titleKey()).getString(),
                 Component.translatable(unique.descriptionKey()).getString(),
                 GlassHoverCard.AMBER, GlassHoverCard.Tone.ACCENT));

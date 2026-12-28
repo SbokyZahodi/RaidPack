@@ -280,12 +280,12 @@ public final class RaidDiscovery {
                 RaidIntelData.isRead(stack), cache.getBoolean("Found"));
         if (status == RaidIntelRules.Status.EXPIRED || cache.isEmpty()
                 || !state.getString("Dimension").equals(player.serverLevel().dimension().location().toString())) {
-            ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.MAP, Component.translatable("raid.raidpack.intel_expired"));
+            player.displayClientMessage(Component.translatable("raid.raidpack.intel_expired"), true);
             return;
         }
         tick(player);
         if (cache.getBoolean("Found")) {
-            ProjectYNotifications.event(player, com.raidpack.network.ShowNotificationPacket.Kind.STASH, Component.translatable("raid.raidpack.stash_already_looted"));
+            player.displayClientMessage(Component.translatable("raid.raidpack.stash_already_looted"), true);
             return;
         }
         if (cache.getBoolean("Trap") && cache.getBoolean("Triggered")) {

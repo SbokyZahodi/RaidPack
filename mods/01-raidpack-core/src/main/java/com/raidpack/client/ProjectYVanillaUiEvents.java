@@ -67,9 +67,7 @@ public final class ProjectYVanillaUiEvents {
             return;
         }
         event.getGuiGraphics().flush();
-        ProjectYUiProbe.beginFrame();
         ProjectYWidgetSkin.render(event.getGuiGraphics(), screen,
                 event.getMouseX(), event.getMouseY());
-        ProjectYUiProbe.dump(screen);
     }
 }

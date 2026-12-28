@@ -149,23 +149,19 @@ final class CharacterStatsPanel {
         int rowLeft = panelLeft + ROW_INSET_X;
         int rowRight = panelRight - ROW_INSET_X;
 
-        // Header: shield emblem, title, and equipped suit label on the right.
+        // Header: shield emblem and equipped suit name (tab already reads "СТАТЫ").
         ProtectionVisuals.drawIcon(graphics, ProtectionVisuals.SHIELD, innerLeft, panelTop + 11, 14, 1.0F);
-        String title = tr("g1.inventory.stats_title");
-        int titleX = innerLeft + 20;
-        drawText(graphics, font, title, titleX, panelTop + 14, COLOR_TEXT);
-
-        String suitLabel = armorStack == null || armorStack.isEmpty()
+        boolean noSuit = armorStack == null || armorStack.isEmpty();
+        String suitLabel = noSuit
                 ? tr("g1.inventory.stats_no_suit")
                 : GlassHoverCard.titleOf(armorStack);
-        int maxSuitWidth = Math.max(24, innerRight - (titleX + font.width(title) + 8));
-        drawScaledRightEllipsized(graphics, font, suitLabel, innerRight, panelTop + 15,
-                maxSuitWidth, 0.85F, armorStack == null || armorStack.isEmpty() ? COLOR_DIM : COLOR_MUTED);
-
-        graphics.fill(innerLeft, panelTop + 30, innerRight, panelTop + 31, FieldInventoryTheme.DIVIDER);
+        int suitX = innerLeft + 20;
+        int maxSuitWidth = Math.max(24, innerRight - suitX);
+        String fittedSuit = ellipsize(font, suitLabel, maxSuitWidth);
+        drawText(graphics, font, fittedSuit, suitX, panelTop + 14, noSuit ? COLOR_DIM : COLOR_TEXT);
 
         // Section 1: Physical protection (Bullet, Rupture)
-        int y = panelTop + 36;
+        int y = panelTop + 34;
         drawScaledText(graphics, font, tr("g1.inventory.physical_protection"), innerLeft, y, 0.80F, COLOR_MUTED);
         y += 10;
         for (ProtectionVisuals type : ProtectionVisuals.values()) {
@@ -179,12 +175,8 @@ final class CharacterStatsPanel {
             y += PROTECTION_ROW_HEIGHT + PROTECTION_ROW_GAP;
         }
 
-        // Divider before Artefact Influence
-        int dividerY = y + 4;
-        graphics.fill(innerLeft, dividerY, innerRight, dividerY + 1, FieldInventoryTheme.DIVIDER);
-
         // Section 3: Artefact influences & epic unique traits
-        int artefactHeaderY = dividerY + 6;
+        int artefactHeaderY = y + 8;
         drawScaledText(graphics, font, tr("g1.inventory.artefact_influence"),
                 innerLeft, artefactHeaderY, 0.80F, COLOR_MUTED);
 
@@ -426,24 +418,23 @@ final class CharacterStatsPanel {
                 : tr("g1.inventory.anomaly_effects");
         String descKey = protectionDescKey(type);
         List<GlassHoverCard.Row> rows = new ArrayList<>();
-        rows.add(GlassHoverCard.Row.of(
-                tr("g1.inventory.stats_row_suit"),
-                Math.round(suitFraction * 100.0F) + "%",
-                COLOR_TEXT, GlassHoverCard.Tone.NEUTRAL));
-
         if (!isContaminationChannel(type)) {
             if (artefactQuarters != 0) {
+                rows.add(GlassHoverCard.Row.of(
+                        tr("g1.inventory.stats_row_suit"),
+                        Math.round(suitFraction * 100.0F) + "%",
+                        COLOR_TEXT, GlassHoverCard.Tone.NEUTRAL));
                 Stat stat = protectionArtefactStat(type);
                 rows.add(GlassHoverCard.Row.of(
                         tr("g1.inventory.stats_row_artefacts"),
                         ArtefactPresentation.signed(artefactQuarters),
                         ArtefactPresentation.color(stat, artefactQuarters),
                         ArtefactPresentation.tone(stat, artefactQuarters)));
+                rows.add(GlassHoverCard.Row.of(
+                        tr("g1.inventory.stats_row_total"),
+                        Math.round(totalRatio * 100.0F) + "%",
+                        COLOR_ACCENT, GlassHoverCard.Tone.ACCENT));
             }
-            rows.add(GlassHoverCard.Row.of(
-                    tr("g1.inventory.stats_row_total"),
-                    Math.round(totalRatio * 100.0F) + "%",
-                    COLOR_ACCENT, GlassHoverCard.Tone.ACCENT));
         } else {
             int level = ArmorStats.protectionLevel(totalRatio);
             String levelValue = level == 0
@@ -472,14 +463,12 @@ final class CharacterStatsPanel {
                                                              String formattedValue,
                                                              ResourceLocation icon, int signColor) {
         GlassHoverCard.Tone tone = ArtefactPresentation.tone(spec.stat(), quarters);
-        List<GlassHoverCard.Row> rows = List.of(GlassHoverCard.Row.of(
-                tr("g1.inventory.stats_row_effect"), formattedValue, signColor, tone));
         GlassHoverCard.BadgeIcon badge = icon == null ? null
                 : new GlassHoverCard.BadgeIcon(icon, ICON_SOURCE_SIZE, signColor);
         return GlassHoverCard.ofStat(badge,
                 Component.translatable(spec.stat().titleKey()).getString(),
                 tr("g1.inventory.artefact_influence"),
-                tone, tr(spec.descKey()), rows);
+                tone, tr(spec.descKey()), List.of());
     }
 
     private static GlassHoverCard.Content buildUniqueCard(UniqueEffect unique) {

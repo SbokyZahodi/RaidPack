@@ -241,8 +241,47 @@ public final class HideoutRadio {
         return "";
     }
 
-    /** Counts how many unowned collectible cassettes are currently carried in the player's backpack. */
-    public static int countLoadableCassettes(ServerPlayer player) {
+    /**
+     * Advances {@code RadioClockOffset} so the broadcast lands cleanly at the
+     * start of {@code targetTrack} when unlocked, returning that track's sample
+     * or {@code null} if the track is invalid or still locked.
+     */
+    static RadioSchedule.BroadcastSample selectTrack(CompoundTag state, long now, int targetTrack) {
+        if (targetTrack < 0 || targetTrack >= RadioSchedule.TRACK_COUNT) return null;
+        int mask = unlockedMask(state);
+        if ((mask & (1 << targetTrack)) == 0) return null;
+        long seed = state.getLong(SEED);
+        long offset = state.getLong(CLOCK_OFFSET);
+        long broadcastTick = Math.max(0L, now + offset);
+        long delta = RadioSchedule.advanceToTrackTicks(seed, broadcastTick, mask, targetTrack);
+        long newOffset = offset + delta;
+        state.putLong(CLOCK_OFFSET, newOffset);
+        state.putBoolean(PLAYING, true);
+        return RadioSchedule.sample(seed, Math.max(0L, now + newOffset), mask);
+    }
+
+    /** UI action: tunes the receiver directly to an unlocked track from the playlist. */
+    public static String selectTrack(ServerPlayer player, String argument) {
+        var state = HideoutService.state(player);
+        if (HideoutProgression.level(state, "radio") <= 0) return "g2.hideout.upgrade_unavailable";
+        int track;
+        try {
+            track = Integer.parseInt(argument == null ? "" : argument.trim());
+        } catch (NumberFormatException ignored) {
+            return "g2.hideout.upgrade_unavailable";
+        }
+        if (track < 0 || track >= RadioSchedule.TRACK_COUNT) return "g2.hideout.upgrade_unavailable";
+        if ((unlockedMask(state) & (1 << track)) == 0) return "g2.radio.track_locked";
+        long now = overworldTime(player);
+        ensureInitialized(state, player.getUUID(), now);
+        selectTrack(state, now, track);
+        markDirty(player);
+        sync(player, HideoutRadioPacket.ACTION_SKIP);
+        return "";
+    }
+
+    /** Bitmask of unowned collectible cassettes currently carried in the player's backpack. */
+    public static int bagLoadableCassettesMask(ServerPlayer player) {
         var state = HideoutService.state(player);
         int mask = unlockedMask(state);
         var backpack = ProjectYBackpackInventory.of(player);
@@ -257,13 +296,31 @@ public final class HideoutRadio {
                 uniqueNewMask |= (1 << track);
             }
         }
-        return Integer.bitCount(uniqueNewMask);
+        return uniqueNewMask;
+    }
+
+    /** Counts how many unowned collectible cassettes are currently carried in the player's backpack. */
+    public static int countLoadableCassettes(ServerPlayer player) {
+        return Integer.bitCount(bagLoadableCassettesMask(player));
     }
 
     /** UI action: loads one unowned music cassette from the backpack into the radio deck. */
     public static String loadCassetteFromBackpack(ServerPlayer player) {
+        return loadCassetteFromBackpack(player, "");
+    }
+
+    /** UI action: loads an unowned music cassette (optionally targeting a specific track index). */
+    public static String loadCassetteFromBackpack(ServerPlayer player, String argument) {
         var state = HideoutService.state(player);
         if (HideoutProgression.level(state, "radio") <= 0) return "g2.hideout.upgrade_unavailable";
+        int preferredTrack = -1;
+        if (argument != null && !argument.isBlank()) {
+            try {
+                preferredTrack = Integer.parseInt(argument.trim());
+            } catch (NumberFormatException ignored) {
+                preferredTrack = -1;
+            }
+        }
         long now = overworldTime(player);
         ensureInitialized(state, player.getUUID(), now);
         int currentMask = unlockedMask(state);
@@ -276,6 +333,7 @@ public final class HideoutRadio {
             int track = RadioCassetteContent.trackIndex(stack);
             if (track < 0 || track >= RadioSchedule.TRACK_COUNT) continue;
             if ((currentMask & (1 << track)) != 0) continue;
+            if (preferredTrack >= 0 && track != preferredTrack) continue;
             if (!player.getAbilities().instabuild) {
                 backpack.removeItem(i, 1);
             }
@@ -296,16 +354,22 @@ public final class HideoutRadio {
         return "g2.radio.no_new_cassettes";
     }
 
-    /** Returns the localization key of the currently broadcasting track, or empty if off/interlude. */
-    public static String currentTrackKey(ServerPlayer player) {
+    /** Returns the index of the currently broadcasting track (0..9), or -1 if off/interlude. */
+    public static int currentTrackIndex(ServerPlayer player) {
         var state = HideoutService.state(player);
-        if (HideoutProgression.level(state, "radio") <= 0 || !state.getBoolean(PLAYING)) return "";
+        if (HideoutProgression.level(state, "radio") <= 0 || !state.getBoolean(PLAYING)) return -1;
         long now = overworldTime(player);
         ensureInitialized(state, player.getUUID(), now);
         RadioSchedule.BroadcastSample sample = currentSample(state, now);
-        if (sample.phase() != RadioSchedule.Phase.TRACK) return "";
+        if (sample.phase() != RadioSchedule.Phase.TRACK) return -1;
         int idx = sample.track();
-        return idx >= 0 && idx < TRACK_TITLES.size() ? TRACK_TITLES.get(idx) : "";
+        return idx >= 0 && idx < TRACK_TITLES.size() ? idx : -1;
+    }
+
+    /** Returns the localization key of the currently broadcasting track, or empty if off/interlude. */
+    public static String currentTrackKey(ServerPlayer player) {
+        int idx = currentTrackIndex(player);
+        return idx >= 0 ? TRACK_TITLES.get(idx) : "";
     }
 
     /** True while the receiver is powered on and currently in the static interlude between tracks. */

@@ -782,7 +782,7 @@ public final class ScientistScanDirector {
 
         if (hasScanner) {
             String body = event.accepted
-                    ? tr("g4.event.scientist.lost.turnin_body")
+                    ? tr("g4.event.scientist.lost.ready_body")
                     : tr("g4.event.scientist.lost.found_early_body");
             sendDialogue(player, contact, event.leaderName, role, body, status, statusDanger, List.of(
                     new FieldDialogue.Option("turnin_lost", tr("g4.event.scientist.lost.opt_turnin"), true),
@@ -844,7 +844,7 @@ public final class ScientistScanDirector {
 
         if (ready) {
             String body = event.accepted
-                    ? tr("g4.event.scientist.repair.turnin_body")
+                    ? tr("g4.event.scientist.repair.ready_body")
                     : tr("g4.event.scientist.repair.intro_body");
             List<FieldDialogue.Option> opts = new ArrayList<>();
             opts.add(new FieldDialogue.Option("turnin_repair", tr("g4.event.scientist.repair.opt_turnin"), true));
@@ -880,7 +880,7 @@ public final class ScientistScanDirector {
 
         if (event.accepted && hasDoneScanner) {
             sendDialogue(player, contact, event.leaderName, role,
-                    tr("g4.event.scientist.scan.turnin_body"), status, statusDanger, List.of(
+                    tr("g4.event.scientist.scan.ready_body"), status, statusDanger, List.of(
                             new FieldDialogue.Option("turnin_scan", tr("g4.event.scientist.scan.opt_turnin"), true),
                             new FieldDialogue.Option("close", tr("g4.event.scientist.opt_later"), true)
                     ));
@@ -925,7 +925,10 @@ public final class ScientistScanDirector {
     }
 
     private static void handleDialogueChoice(ServerPlayer player, FieldDialogue.Choice choice) {
-        if (active == null || active.encounter == null || !active.owner.equals(player.getUUID())) return;
+        if (active == null || active.encounter == null || !active.owner.equals(player.getUUID())) {
+            ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(choice.entityId()));
+            return;
+        }
         Entity contact = active.level.getEntity(choice.entityId());
         if (!active.validDialogueTarget(player, contact)) {
             ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(choice.entityId()));
@@ -1017,7 +1020,10 @@ public final class ScientistScanDirector {
     }
 
     private void completeLostScanner(ServerPlayer player, Entity contact, Encounter event) {
-        if (event.branch != ScientistScanRules.Branch.LOST_SCANNER || event.claimed) return;
+        if (event.branch != ScientistScanRules.Branch.LOST_SCANNER || event.claimed) {
+            ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(contact.getId()));
+            return;
+        }
         if (!consumeItems(player, stack -> isMatchingScanner(stack, event, AnomalyScannerItem.MODE_LOST, false), 1)) {
             openLeaderDialogue(player, contact, "root", tr("g4.event.scientist.lost.missing_scanner"), true);
             return;
@@ -1027,12 +1033,16 @@ public final class ScientistScanDirector {
         removeWorldScanner(event);
         give(player, new ItemStack(ModificationKitContent.KIT.get()));
         give(player, new ItemStack(NvgContent.MAKESHIFT_NVG.get()));
-        ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(contact.getId()));
-        player.displayClientMessage(Component.translatable("g4.event.scientist.lost.reward_received"), true);
+        sendDialogue(player, contact, event.leaderName, tr("g4.event.scientist.role"),
+                tr("g4.event.scientist.lost.turnin_body"), "", false,
+                List.of(new FieldDialogue.Option("close", tr("g4.event.scientist.opt_farewell"), true)));
     }
 
     private void completeRepair(ServerPlayer player, Entity contact, Encounter event) {
-        if (event.branch != ScientistScanRules.Branch.BROKEN_EQUIPMENT || event.claimed) return;
+        if (event.branch != ScientistScanRules.Branch.BROKEN_EQUIPMENT || event.claimed) {
+            ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(contact.getId()));
+            return;
+        }
         int wires = countItems(player, stack -> isItem(stack, ID_COPPER_WIRE));
         int screwdrivers = countItems(player, stack -> isItem(stack, ID_SCREWDRIVER));
         if (wires < ScientistScanRules.REQUIRED_COPPER_WIRE
@@ -1058,14 +1068,16 @@ public final class ScientistScanDirector {
                 ? ArtefactDetectorContent.RADAR.get()
                 : ArtefactDetectorContent.OTKLIK.get());
         give(player, detector);
-        ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(contact.getId()));
-        player.displayClientMessage(Component.translatable(radar
-                ? "g4.event.scientist.repair.reward_radar"
-                : "g4.event.scientist.repair.reward_otklik"), true);
+        sendDialogue(player, contact, event.leaderName, tr("g4.event.scientist.role"),
+                tr("g4.event.scientist.repair.turnin_body"), "", false,
+                List.of(new FieldDialogue.Option("close", tr("g4.event.scientist.opt_farewell"), true)));
     }
 
     private void completeFieldScan(ServerPlayer player, Entity contact, Encounter event) {
-        if (event.branch != ScientistScanRules.Branch.FIELD_SCAN || event.claimed) return;
+        if (event.branch != ScientistScanRules.Branch.FIELD_SCAN || event.claimed) {
+            ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(contact.getId()));
+            return;
+        }
         if (!consumeItems(player, stack -> isMatchingScanner(stack, event, AnomalyScannerItem.MODE_FIELD_SCAN, true), 1)) {
             openLeaderDialogue(player, contact, "root", tr("g4.event.scientist.scan.missing_data"), true);
             return;
@@ -1076,8 +1088,9 @@ public final class ScientistScanDirector {
         if (!artefact.isEmpty()) {
             give(player, artefact);
         }
-        ModNetworking.sendToPlayer(player, OpenFieldDialoguePacket.close(contact.getId()));
-        player.displayClientMessage(Component.translatable("g4.event.scientist.scan.reward_received"), true);
+        sendDialogue(player, contact, event.leaderName, tr("g4.event.scientist.role"),
+                tr("g4.event.scientist.scan.turnin_body"), "", false,
+                List.of(new FieldDialogue.Option("close", tr("g4.event.scientist.opt_farewell"), true)));
     }
 
     private ItemStack rollHighBrightnessReward() {

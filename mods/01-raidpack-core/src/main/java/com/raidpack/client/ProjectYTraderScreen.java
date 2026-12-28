@@ -690,29 +690,18 @@ public final class ProjectYTraderScreen extends Screen {
         // Weapons already print their magazine size in the stat rows; a second
         // capacity row would repeat it.
         if (fieldOffers == null && offer.capacity() > 0 && IGun.getIGunOrNull(stack) == null) {
-            leading.add(GlassHoverCard.row("ui.raidpack.hover.capacity",
-                    String.valueOf(offer.capacity()), COLOR_TEXT));
+            leading.add(GlassHoverCard.row("g2.hover.storage_capacity",
+                    Component.translatable("g2.hover.storage_cells", offer.capacity()).getString(), COLOR_TEXT));
         }
-        if (offer.minRank() != com.raidpack.pda.RatingProgression.Rank.NOVICE
-                && offer.category() != ProjectYTradeCatalog.Category.ARMOR) {
-            leading.add(GlassHoverCard.row("ui.raidpack.hover.required_rank",
-                    Component.translatable(offer.minRank().titleKey()).getString(),
-                    offer.isUnlocked(rating) ? COLOR_ACCENT : COLOR_LOCK));
-        }
-        String footer;
-        int footerColor;
+        GlassHoverCard.Content card = GlassHoverCard.ofTraderItem(stack).withLeadingRows(leading);
         if (!offer.isUnlocked(rating)) {
-            footer = Component.translatable("trader.raidpack.requires_rank",
-                    Component.translatable(offer.minRank().titleKey())).getString();
-            footerColor = COLOR_LOCK;
-        } else if (roubles < offer.price()) {
-            footer = Component.translatable("trader.raidpack.cannot_afford").getString();
-            footerColor = COLOR_LOCK;
-        } else {
-            footer = Component.translatable("trader.raidpack.buy").getString();
-            footerColor = COLOR_ACCENT;
+            return card.withFooter(Component.translatable("trader.raidpack.requires_rank",
+                    Component.translatable(offer.minRank().titleKey())).getString(), COLOR_LOCK);
         }
-        return GlassHoverCard.ofTraderItem(stack).withLeadingRows(leading).withFooter(footer, footerColor);
+        if (roubles < offer.price()) {
+            return card.withFooter(Component.translatable("trader.raidpack.cannot_afford").getString(), COLOR_LOCK);
+        }
+        return card;
     }
 
     private static String tabKey(ProjectYTradeCatalog.Category category) {

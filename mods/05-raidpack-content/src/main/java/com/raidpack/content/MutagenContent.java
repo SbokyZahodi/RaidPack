@@ -36,7 +36,9 @@ public final class MutagenContent {
         }
         @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             if (!level.isClientSide && !inRaidOrDungeon(player)) {
-                if (player instanceof ServerPlayer server) ProjectYNotifications.notify(server, Component.translatable("g6.mutagen.only_in_raid"));
+                if (player instanceof ServerPlayer server) {
+                    server.displayClientMessage(Component.translatable("g6.mutagen.only_in_raid"), true);
+                }
                 return InteractionResultHolder.fail(player.getItemInHand(hand));
             }
             return super.use(level, player, hand);

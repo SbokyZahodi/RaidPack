@@ -2,12 +2,14 @@ package com.raidpack.hideout.client;
 
 import com.raidpack.client.FieldInventoryTheme;
 import com.raidpack.client.GlassHoverCard;
-import com.raidpack.client.GlassItemIcons;
 import com.raidpack.client.PdaGlyphs;
+import com.raidpack.client.UiAnim;
 import com.raidpack.hideout.HideoutActionPacket;
 import com.raidpack.hideout.HideoutProgression;
+import com.raidpack.hideout.HideoutRadio;
 import com.raidpack.hideout.HideoutSnapshotPacket;
 import com.raidpack.hideout.RadioForecast;
+import com.raidpack.hideout.RadioSchedule;
 import com.raidpack.hideout.client.WorkshopLayout.Rect;
 import com.raidpack.network.ModNetworking;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,11 +24,9 @@ import static com.raidpack.hideout.client.HideoutUiParts.*;
 import static com.raidpack.hideout.client.WorkshopCanvas.*;
 
 /**
- * Dedicated Radio Station screen combining live broadcast & cassette controls
- * (Levels I..III) with Tier 2 route scouting and North Trail Map barter.
- *
- * <p>Uses a flat obsidian layout directly on the main shell without nested
- * column wrappers, preview frames or redundant header/footer borders.</p>
+ * Dedicated Radio Station screen pairing live broadcast & full tracklist
+ * controls (unlocked tracks clickable, locked tracks dimmed in gray) on the
+ * left with flat, wrapper-free sector reconnaissance on the right.
  */
 public final class HideoutRadioScreen extends Screen {
     private static final int PANEL_X = 120;
@@ -40,10 +40,14 @@ public final class HideoutRadioScreen extends Screen {
     private static final int CONTENT_RIGHT = PANEL_RIGHT - INNER_PAD;
     private static final int CONTENT_W = CONTENT_RIGHT - CONTENT_X;
 
+    private static final int LOCKED_ROW_FILL = 0x2608090B;
+    private static final int LOCKED_ICON_COLOR = 0xFF565B63;
+    private static final int LOCKED_TEXT_COLOR = 0xFF6B7078;
+    private static final int LOCKED_TIME_COLOR = 0xFF4F545B;
+
     private final WorkshopCanvas c = new WorkshopCanvas();
     private HideoutSnapshotPacket state;
-    private String confirmation = "", pendingAction = "", feedback = "";
-    private boolean feedbackPositive;
+    private String confirmation = "", feedback = "";
     private boolean waiting, transition;
     private ItemStack hover = ItemStack.EMPTY;
     private long lastFrameNanos = System.nanoTime();
@@ -61,31 +65,14 @@ public final class HideoutRadioScreen extends Screen {
     public void accept(HideoutSnapshotPacket packet) {
         if (state != null && state.revision() != packet.revision()) {
             waiting = false;
-            if (packet.message().isBlank()) {
-                if (pendingAction.equals("exchange_t2_pass")) {
-                    feedback = WorkshopCanvas.tr("g2.routes.exchange_done");
-                    feedbackPositive = true;
-                } else if (pendingAction.equals("unlock_t2")) {
-                    feedback = WorkshopCanvas.tr("g2.routes.unlocked_banner");
-                    feedbackPositive = true;
-                } else if (pendingAction.equals("radio_load_cassette")) {
-                    feedback = WorkshopCanvas.tr("g2.radio.cassette_loaded_ui");
-                    feedbackPositive = true;
-                } else {
-                    feedback = "";
-                    feedbackPositive = false;
-                }
-            }
             confirmation = "";
-            pendingAction = "";
+            feedback = "";
         }
         state = packet;
         if (!packet.message().isBlank()) {
             feedback = WorkshopCanvas.trMessage(packet.message());
-            feedbackPositive = false;
             waiting = false;
             confirmation = "";
-            pendingAction = "";
         }
     }
 
@@ -105,7 +92,8 @@ public final class HideoutRadioScreen extends Screen {
             g.flush();
 
             int radioLevel = stationLevel(state, "radio");
-            drawHeader(radioLevel);
+            boolean t2Unlocked = state.details().getBoolean(HideoutProgression.TIER2_UNLOCKED_KEY);
+            drawHeader(radioLevel, t2Unlocked);
 
             Rect receiverBar = new Rect(CONTENT_X, PANEL_Y + 66, CONTENT_W, 40);
             drawReceiverBar(g, receiverBar);
@@ -113,21 +101,19 @@ public final class HideoutRadioScreen extends Screen {
             Rect forecastBar = new Rect(CONTENT_X, receiverBar.bottom() + 8, CONTENT_W, 34);
             drawForecastBar(forecastBar, radioLevel);
 
-            int bodyTop = forecastBar.bottom() + 18;
-            int bodyBottom = PANEL_BOTTOM - 58;
+            int bodyTop = forecastBar.bottom() + 20;
+            int bodyBottom = PANEL_BOTTOM - 52;
             int bodyH = bodyBottom - bodyTop;
-            int leftW = 434;
-            int gap = 32;
-            int rightW = CONTENT_W - leftW - gap;
-            Rect routeArea = new Rect(CONTENT_X, bodyTop, leftW, bodyH);
-            Rect exchangeArea = new Rect(CONTENT_X + leftW + gap, bodyTop, rightW, bodyH);
+            int colGap = 36;
+            int colW = (CONTENT_W - colGap) / 2;
+            Rect tracksArea = new Rect(CONTENT_X, bodyTop, colW, bodyH);
+            Rect reconArea = new Rect(CONTENT_X + colW + colGap, bodyTop, CONTENT_W - colW - colGap, bodyH);
 
-            boolean unlocked = state.details().getBoolean(HideoutProgression.TIER2_UNLOCKED_KEY);
-            drawTier2RouteSection(g, routeArea, radioLevel, unlocked);
-            drawPassExchangesSection(g, exchangeArea, unlocked);
+            drawTracksSection(tracksArea);
+            drawReconSection(g, reconArea, radioLevel, t2Unlocked);
 
-            drawFooter(c, CONTENT_X, CONTENT_RIGHT, PANEL_BOTTOM, feedback, feedbackPositive,
-                    0, 0, "", this::onClose);
+            drawFooter(c, CONTENT_X, CONTENT_RIGHT, PANEL_BOTTOM, feedback, false,
+                    0, 0, "");
 
             if (!hover.isEmpty()) {
                 GlassHoverCard.drawField(g, c.ui, font, GlassHoverCard.ofItem(hover),
@@ -147,31 +133,34 @@ public final class HideoutRadioScreen extends Screen {
         elapsedSec += dt;
     }
 
-    private void drawHeader(int radioLevel) {
-        boolean playing = state.details().getBoolean("RadioPlaying");
-        PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.RADIO, CONTENT_X, PANEL_Y + 22, 18, ACCENT);
+    /** Vertically centers glyph cap-height inside {@code rect} for WorkshopCanvas scale. */
+    private static float centerTextY(Rect rect, float size) {
+        return rect.y() + rect.height() * 0.5F - 5.125F * size;
+    }
+
+    private void drawHeader(int radioLevel, boolean t2Unlocked) {
+        PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.RADIO, CONTENT_X, PANEL_Y + 20, 18, ACCENT);
         float titleW = boldText(c, WorkshopCanvas.tr("g2.radio.screen_title_upper"), CONTENT_X + 27, PANEL_Y + 23, 1.24F, TEXT);
-        drawLevelPill(c, CONTENT_X + 27 + (int) Math.ceil(titleW) + 16, PANEL_Y + 20, radioLevel, true, playing, elapsedSec);
-        drawBalance(c, CONTENT_RIGHT, PANEL_Y, state.roubles());
+        drawLevelPill(c, CONTENT_X + 27 + (int) Math.ceil(titleW) + 16, PANEL_Y + 20, radioLevel, false, false, 0.0F);
+        drawCloseButton(c, CONTENT_RIGHT, PANEL_Y + 18, this::onClose);
+        if (!t2Unlocked) {
+            drawBalance(c, CONTENT_RIGHT - 38, PANEL_Y, state.roubles());
+        }
     }
 
     private void drawReceiverBar(GuiGraphics g, Rect bar) {
         boolean playing = state.details().getBoolean("RadioPlaying");
         boolean interlude = state.details().getBoolean("RadioInterlude");
         String trackKey = state.details().getString("RadioTrackKey");
-        int unlockedTracks = state.details().getInt("RadioUnlockedCount");
-        int totalTracks = Math.max(1, state.details().getInt("RadioTotalTracks"));
         int loadable = state.details().getInt("RadioLoadableCassettes");
 
-        // Borderless tonal strip with a thin active indicator bar on the left edge.
         c.box(bar, ROW_FILL, 0, 4);
-        c.box(new Rect(bar.x(), bar.y() + 8, 2, bar.height() - 16), playing ? ACCENT : DIM, 0, 1);
 
         int x = bar.x() + 14;
         if (playing) {
-            drawEqualizer(c, x, bar.y() + 15, elapsedSec);
+            drawEqualizer(c, x, bar.y() + 14.5F, elapsedSec);
         } else {
-            PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.SIGNAL, x, bar.y() + 14, 12, DIM);
+            PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.SIGNAL, x, bar.y() + 13.5F, 12, DIM);
         }
 
         int cursorRight = bar.right() - 8;
@@ -195,13 +184,8 @@ public final class HideoutRadioScreen extends Screen {
             int loadW = Math.max(120, (int) Math.ceil(c.measure(loadLabel, 0.86F)) + 24);
             Rect loadBtn = new Rect(cursorRight - loadW, btnY, loadW, btnH);
             grainPrimaryButton(c, g, loadBtn, loadLabel, !waiting, () -> request("radio_load_cassette", ""));
-            cursorRight = loadBtn.x() - 10;
+            cursorRight = loadBtn.x() - 12;
         }
-
-        String tracksText = WorkshopCanvas.tr("g2.radio.tracks_count", unlockedTracks, totalTracks);
-        c.right(tracksText, cursorRight, bar.y() + 14, 0.84F,
-                unlockedTracks >= totalTracks ? DONE_GREEN : MUTED);
-        cursorRight -= (int) Math.ceil(c.measure(tracksText, 0.84F)) + 16;
 
         String airStatus;
         int airColor;
@@ -219,7 +203,8 @@ public final class HideoutRadioScreen extends Screen {
             airColor = ACCENT_BRIGHT;
         }
         int statusX = x + 18;
-        boldTextFit(c, airStatus, statusX, bar.y() + 13, 0.94F, Math.max(80, cursorRight - statusX), airColor);
+        boldTextFit(c, airStatus, statusX, centerTextY(bar, 0.94F), 0.94F,
+                Math.max(80, cursorRight - statusX), airColor);
     }
 
     private void drawForecastBar(Rect bar, int radioLevel) {
@@ -259,70 +244,188 @@ public final class HideoutRadioScreen extends Screen {
         }
 
         c.box(bar, ROW_FILL, 0, 4);
-        c.box(new Rect(bar.x(), bar.y() + 7, 2, bar.height() - 14), stripeColor, 0, 1);
 
         int x = bar.x() + 14;
-        PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.SIGNAL, x, bar.y() + 11, 12, stripeColor);
-        float labelW = boldText(c, labelText, x + 18, bar.y() + 10, 0.86F, MUTED);
+        // SIGNAL bars span y=2..14 in the 16px glyph box (1.5..10.5 at size 12):
+        // y + 10.5 aligns top/baseline dead-center with the label and detail text.
+        PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.SIGNAL, x, bar.y() + 10.5F, 12, stripeColor);
+        float labelW = boldText(c, labelText, x + 18, centerTextY(bar, 0.86F), 0.86F, MUTED);
         int textX = x + 18 + (int) Math.ceil(labelW) + 14;
         int maxW = Math.max(80, bar.right() - 14 - textX);
-        boldTextFit(c, detailText, textX, bar.y() + 10, 0.88F, maxW, labelColor);
+        boldTextFit(c, detailText, textX, centerTextY(bar, 0.88F), 0.88F, maxW, labelColor);
     }
 
-    private void drawTier2RouteSection(GuiGraphics g, Rect area, int radioLevel, boolean unlocked) {
-        boolean radioReady = radioLevel >= HideoutProgression.TIER2_REQUIRED_RADIO_LEVEL;
-        boolean confirming = confirmation.equals("route:tier2");
+    private void drawTracksSection(Rect area) {
+        int rawMask = state.details().contains("RadioUnlockedMask")
+                ? state.details().getInt("RadioUnlockedMask")
+                : RadioSchedule.DEFAULT_UNLOCKED_MASK;
+        int unlockedMask = RadioSchedule.sanitizeMask(rawMask | RadioSchedule.DEFAULT_UNLOCKED_MASK);
+        int bagCassettesMask = state.details().getInt("RadioBagCassettesMask");
+        boolean playing = state.details().getBoolean("RadioPlaying");
+        int currentTrack = state.details().contains("RadioCurrentTrack")
+                ? state.details().getInt("RadioCurrentTrack")
+                : -1;
+        int totalTracks = RadioSchedule.TRACK_COUNT;
+        int unlockedCount = Integer.bitCount(unlockedMask);
 
-        // Unobstructed floating North Trail Map preview left + title, price & description right.
-        Rect iconHit = new Rect(area.x(), area.y(), 68, 68);
-        ItemStack passStack = resolveStack(HideoutProgression.TIER2_PASS_ITEM_ID);
-        if (!passStack.isEmpty()) {
-            GlassItemIcons.renderModel(g, c.font, passStack, iconHit.centerX(), iconHit.centerY(), 64, 64, 0.94F);
-            if (c.over(iconHit)) hover = passStack;
+        String countLabel = unlockedCount + " / " + totalTracks;
+        float countW = c.measure(countLabel, 0.88F);
+        c.right(countLabel, area.right(), area.y() + 1.0F, 0.88F,
+                unlockedCount >= totalTracks ? DONE_GREEN : MUTED);
+        boldTextFit(c, WorkshopCanvas.tr("g2.radio.playlist_header"), area.x(), area.y(), 1.00F,
+                area.width() - (int) Math.ceil(countW) - 12, TEXT);
+
+        // Unlocked tracks listed first, locked tracks below in muted gray.
+        int[] order = new int[totalTracks];
+        int cursor = 0;
+        for (int i = 0; i < totalTracks; i++) {
+            if ((unlockedMask & (1 << i)) != 0) order[cursor++] = i;
+        }
+        for (int i = 0; i < totalTracks; i++) {
+            if ((unlockedMask & (1 << i)) == 0) order[cursor++] = i;
         }
 
-        int tx = area.x() + 78;
-        int tr = area.right();
-        var stageDef = HideoutProgression.TIER2_ROUTE_STAGE;
-        if (!unlocked) {
-            boolean affordable = state.roubles() >= stageDef.roubles();
-            String priceText = money(stageDef.roubles());
-            float priceW = boldRight(c, priceText, tr, area.y() + 2, 1.12F, affordable ? ACCENT : ERROR);
-            boldTextFit(c, WorkshopCanvas.tr("g2.routes.tier2_title"), tx, area.y() + 1, 1.20F,
-                    (int) Math.floor(tr - tx - priceW - 10), TEXT);
-        } else {
-            String okLabel = WorkshopCanvas.tr("g2.routes.status_unlocked");
-            float okW = c.measure(okLabel, 0.86F);
-            PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.CHECK, tr - okW - 15, area.y() + 4, 11, DONE_GREEN);
-            c.right(okLabel, tr, area.y() + 4, 0.86F, DONE_GREEN);
-            boldTextFit(c, WorkshopCanvas.tr("g2.routes.tier2_title"), tx, area.y() + 1, 1.20F,
-                    (int) Math.floor(tr - tx - okW - 24), TEXT);
+        int listTop = area.y() + 26;
+        int rowGap = 4;
+        int rowH = (area.bottom() - listTop - rowGap * (totalTracks - 1)) / totalTracks;
+
+        for (int pos = 0; pos < totalTracks; pos++) {
+            int trackIdx = order[pos];
+            boolean trackUnlocked = (unlockedMask & (1 << trackIdx)) != 0;
+            boolean isCurrent = playing && currentTrack == trackIdx;
+            boolean hasCassette = !trackUnlocked && (bagCassettesMask & (1 << trackIdx)) != 0;
+            Rect row = new Rect(area.x(), listTop + pos * (rowH + rowGap), area.width(), rowH);
+            drawTrackRow(row, pos + 1, trackIdx, trackUnlocked, isCurrent, hasCassette);
         }
+    }
 
-        String descKey = unlocked ? "g2.routes.tier2_unlocked_desc" : "g2.routes.tier2_locked_desc";
-        int linesShown = drawWrapped(c, WorkshopCanvas.tr(descKey), tx, area.y() + 24, 0.84F, tr - tx, 14, 3, MUTED);
+    private void drawTrackRow(Rect row, int displayNumber, int trackIdx,
+                              boolean trackUnlocked, boolean isCurrent, boolean hasCassette) {
+        String title = WorkshopCanvas.tr(HideoutRadio.TRACK_TITLES.get(trackIdx));
+        String duration = formatDuration(RadioSchedule.TRACK_DURATION_TICKS[trackIdx]);
+        float eqY = row.y() + (row.height() - 10.0F) * 0.5F;
+        float lockY = row.y() + (row.height() - 11.0F) * 0.5F;
 
-        int bodyY = Math.max(iconHit.bottom() + 16, area.y() + 24 + linesShown * 14 + 16);
-        if (unlocked) {
-            int passCount = state.details().getInt("Tier2PassCount");
-            PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.CHECK, area.x(), bodyY, 13, DONE_GREEN);
-            c.textFit(WorkshopCanvas.tr("g2.routes.unlocked_banner"), area.x() + 20, bodyY, 0.96F, area.width() - 20, DONE_GREEN);
-            c.textFit(WorkshopCanvas.tr("g2.routes.passes_in_bag", passCount), area.x(), bodyY + 30, 0.96F,
-                    area.width(), passCount > 0 ? ACCENT_BRIGHT : ERROR);
-            drawWrapped(c, WorkshopCanvas.tr("g2.routes.pass_hint"), area.x(), bodyY + 58, 0.84F, area.width(), 15, 4, MUTED);
+        if (isCurrent) {
+            c.box(row, FieldInventoryTheme.SELECTED, ACCENT, 4);
+            drawEqualizer(c, row.x() + 12, eqY, elapsedSec);
+            float durW = c.measure(duration, 0.80F);
+            c.right(duration, row.right() - 12, centerTextY(row, 0.80F), 0.80F, ACCENT);
+            boldTextFit(c, title, row.x() + 34, centerTextY(row, 0.86F), 0.86F,
+                    row.width() - 34 - 22 - (int) Math.ceil(durW), ACCENT_BRIGHT);
             return;
         }
 
-        // Quiet inline prerequisite line (no extra wrapper box).
+        if (trackUnlocked) {
+            float hov = c.hover(row, !waiting);
+            int fill = UiAnim.lerpArgb(ROW_FILL, 0x6A1E1A12, hov);
+            int border = hov > 0.01F ? UiAnim.scaleAlpha(ACCENT_SOFT, hov) : 0;
+            c.box(row, fill, border, 4);
+
+            if (hov > 0.25F) {
+                PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.SIGNAL, row.x() + 12, lockY, 11, ACCENT);
+            } else {
+                String num = displayNumber < 10 ? "0" + displayNumber : Integer.toString(displayNumber);
+                c.text(num, row.x() + 12, centerTextY(row, 0.78F), 0.78F, MUTED);
+            }
+
+            float durW = c.measure(duration, 0.80F);
+            c.right(duration, row.right() - 12, centerTextY(row, 0.80F), 0.80F, hov > 0.25F ? TEXT : MUTED);
+            c.textFit(title, row.x() + 34, centerTextY(row, 0.86F), 0.86F,
+                    row.width() - 34 - 22 - (int) Math.ceil(durW), hov > 0.25F ? ACCENT_BRIGHT : TEXT);
+            if (!waiting) {
+                int target = trackIdx;
+                c.hit(row, () -> request("radio_play_track", Integer.toString(target)));
+            }
+            return;
+        }
+
+        if (hasCassette) {
+            float hov = c.hover(row, !waiting);
+            int fill = UiAnim.lerpArgb(0x422B2012, 0x66402F17, hov);
+            int border = UiAnim.lerpArgb(ACCENT_SOFT, ACCENT, hov);
+            c.box(row, fill, border, 4);
+            PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.LOCK, row.x() + 12, lockY, 10, ACCENT);
+
+            String loadTag = WorkshopCanvas.tr("g2.radio.track_load_short");
+            float tagW = c.measure(loadTag, 0.80F);
+            c.right(loadTag, row.right() - 12, centerTextY(row, 0.80F), 0.80F, ACCENT_BRIGHT);
+            c.textFit(title, row.x() + 34, centerTextY(row, 0.84F), 0.84F,
+                    row.width() - 34 - 22 - (int) Math.ceil(tagW), TEXT);
+            if (!waiting) {
+                int target = trackIdx;
+                c.hit(row, () -> request("radio_load_cassette", Integer.toString(target)));
+            }
+            return;
+        }
+
+        c.box(row, LOCKED_ROW_FILL, 0, 4);
+        PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.LOCK, row.x() + 12, lockY, 10, LOCKED_ICON_COLOR);
+        float durW = c.measure(duration, 0.78F);
+        c.right(duration, row.right() - 12, centerTextY(row, 0.78F), 0.78F, LOCKED_TIME_COLOR);
+        c.textFit(title, row.x() + 34, centerTextY(row, 0.84F), 0.84F,
+                row.width() - 34 - 22 - (int) Math.ceil(durW), LOCKED_TEXT_COLOR);
+    }
+
+    private void drawReconSection(GuiGraphics g, Rect area, int radioLevel, boolean t2Unlocked) {
+        boldTextFit(c, WorkshopCanvas.tr("g2.routes.section_header"), area.x(), area.y(), 1.00F, area.width(), TEXT);
+
+        int top = area.y() + 26;
+        if (t2Unlocked) {
+            Rect row = new Rect(area.x(), top, area.width(), 64);
+            c.box(row, ROW_FILL, 0, 4);
+
+            int padX = 14;
+            int tx = row.x() + padX;
+            int tr = row.right() - padX;
+            int titleY = row.y() + 13;
+
+            String okLabel = WorkshopCanvas.tr("g2.routes.status_unlocked");
+            float okW = c.measure(okLabel, 0.84F);
+            PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.CHECK, tr - okW - 15, titleY + 0.5F, 10, DONE_GREEN);
+            c.right(okLabel, tr, titleY + 1.0F, 0.84F, DONE_GREEN);
+
+            float tierW = boldText(c, "T2", tx, titleY + 1.0F, 0.90F, DONE_GREEN);
+            int nameX = tx + (int) Math.ceil(tierW) + 10;
+            boldTextFit(c, WorkshopCanvas.tr("pda.raidpack.raid.tier.middle.name"), nameX, titleY, 1.02F,
+                    (int) Math.floor(tr - nameX - okW - 24), TEXT);
+
+            c.textFit(WorkshopCanvas.tr("g2.routes.tier2_unlocked_desc"),
+                    tx, row.y() + 38, 0.82F, tr - tx, MUTED);
+            return;
+        }
+
+        // Flat, wrapper-free reconnaissance block directly on the main shell.
+        boolean radioReady = radioLevel >= HideoutProgression.TIER2_REQUIRED_RADIO_LEVEL;
+        boolean confirming = confirmation.equals("route:tier2");
+        var stageDef = HideoutProgression.TIER2_ROUTE_STAGE;
+
+        int x = area.x();
+        int r = area.right();
+        boolean affordable = state.roubles() >= stageDef.roubles();
+        String priceText = money(stageDef.roubles());
+        float priceW = boldRight(c, priceText, r, top + 1, 1.06F, affordable ? ACCENT : ERROR);
+
+        float tierW = boldText(c, "T2", x, top + 2, 0.92F, radioReady ? ACCENT : MUTED);
+        int nameX = x + (int) Math.ceil(tierW) + 10;
+        boldTextFit(c, WorkshopCanvas.tr("pda.raidpack.raid.tier.middle.name"), nameX, top, 1.10F,
+                (int) Math.floor(r - nameX - priceW - 12), TEXT);
+
+        int linesShown = drawWrapped(c, WorkshopCanvas.tr("g2.routes.tier2_locked_desc"),
+                x, top + 25, 0.82F, area.width(), 14, 3, MUTED);
+
+        int reqY = top + 25 + linesShown * 14 + 14;
         PdaGlyphs.draw(c.ui, radioReady ? PdaGlyphs.Icon.CHECK : PdaGlyphs.Icon.SIGNAL,
-                area.x(), bodyY, 12, radioReady ? DONE_GREEN : ERROR);
+                x, reqY - 1.0F, 11, radioReady ? DONE_GREEN : ERROR);
         c.textFit(WorkshopCanvas.tr("g2.routes.requires_radio_level",
                         HideoutProgression.roman(HideoutProgression.TIER2_REQUIRED_RADIO_LEVEL)),
-                area.x() + 18, bodyY, 0.88F, area.width() - 18, radioReady ? DONE_GREEN : ERROR);
+                x + 17, reqY, 0.86F, area.width() - 17, radioReady ? DONE_GREEN : ERROR);
 
-        int gridY = bodyY + 26;
-        int cellW = (area.width() - 10) / 2;
-        int cellH = 48;
+        int gridY = reqY + 26;
+        int gapX = 8;
+        int gapY = 8;
+        int cellW = (area.width() - gapX) / 2;
+        int cellH = 52;
         int depositableTotal = 0;
         boolean allItemsDone = true;
 
@@ -330,7 +433,7 @@ public final class HideoutRadioScreen extends Screen {
             var req = stageDef.items().get(i);
             int col = i % 2;
             int row = i / 2;
-            Rect cell = new Rect(area.x() + col * (cellW + 10), gridY + row * (cellH + 8), cellW, cellH);
+            Rect cell = new Rect(x + col * (cellW + gapX), gridY + row * (cellH + gapY), cellW, cellH);
             int have = contributed(state, HideoutProgression.TIER2_ROUTE_STATION, 1, req.itemId());
             int inBag = backpackCount(state, req.itemId());
             int needMore = Math.max(0, req.count() - have);
@@ -343,106 +446,45 @@ public final class HideoutRadioScreen extends Screen {
             if (!hoveredStack.isEmpty()) hover = hoveredStack;
         }
 
-        int btnY = area.bottom() - 38;
+        int btnY = gridY + cellH * 2 + gapY + 18;
         int btnH = 38;
-        boolean affordable = state.roubles() >= stageDef.roubles();
         boolean canUnlock = radioReady && allItemsDone && affordable && !waiting;
         if (confirming) {
-            int cancelW = 124;
-            c.button(new Rect(area.x(), btnY, cancelW, btnH), WorkshopCanvas.tr("g2.common.cancel"), !waiting, () -> confirmation = "");
-            grainPrimaryButton(c, g, new Rect(area.x() + cancelW + 10, btnY, area.width() - cancelW - 10, btnH),
+            int cancelW = 128;
+            c.button(new Rect(x, btnY, cancelW, btnH), WorkshopCanvas.tr("g2.common.cancel"), !waiting, () -> confirmation = "");
+            grainPrimaryButton(c, g, new Rect(x + cancelW + 10, btnY, area.width() - cancelW - 10, btnH),
                     WorkshopCanvas.tr("g2.routes.confirm_unlock", money(stageDef.roubles())),
                     canUnlock, () -> request("unlock_t2", ""));
         } else if (!allItemsDone) {
             int depW = (area.width() - 10) / 2;
             boolean canDep = depositableTotal > 0 && !waiting;
-            grainPrimaryButton(c, g, new Rect(area.x(), btnY, depW, btnH),
+            grainPrimaryButton(c, g, new Rect(x, btnY, depW, btnH),
                     canDep ? WorkshopCanvas.tr("g2.hideout.deposit_all", depositableTotal)
                             : WorkshopCanvas.tr("g2.hideout.deposit_none"),
                     canDep, () -> request("contribute_t2", ""));
-            c.button(new Rect(area.x() + depW + 10, btnY, area.width() - depW - 10, btnH),
+            c.button(new Rect(x + depW + 10, btnY, area.width() - depW - 10, btnH),
                     WorkshopCanvas.tr("g2.routes.unlock_btn"), false, () -> { });
         } else {
             String label = !radioReady
-                    ? WorkshopCanvas.tr("g2.routes.requires_radio_short", HideoutProgression.roman(HideoutProgression.TIER2_REQUIRED_RADIO_LEVEL))
+                    ? WorkshopCanvas.tr("g2.routes.unlock_btn")
                     : !affordable
                     ? WorkshopCanvas.tr("g2.hideout.not_enough", money(stageDef.roubles() - state.roubles()))
                     : WorkshopCanvas.tr("g2.routes.unlock_btn");
-            grainPrimaryButton(c, g, new Rect(area.x(), btnY, area.width(), btnH), label, canUnlock,
+            grainPrimaryButton(c, g, new Rect(x, btnY, area.width(), btnH), label, canUnlock,
                     () -> confirmation = "route:tier2");
         }
     }
 
-    private void drawPassExchangesSection(GuiGraphics g, Rect area, boolean unlocked) {
-        boldTextFit(c, WorkshopCanvas.tr("g2.routes.exchange_header"), area.x(), area.y() + 1, 1.12F, area.width(), TEXT);
-        c.textFit(WorkshopCanvas.tr("g2.routes.exchange_sub"), area.x(), area.y() + 23, 0.84F, area.width(), MUTED);
-
-        int listTop = area.y() + 48;
-        int gap = 12;
-        List<HideoutProgression.PassExchangeRecipe> recipes = HideoutProgression.PASS_EXCHANGES;
-        int cardH = (area.bottom() - listTop - gap * (recipes.size() - 1)) / Math.max(1, recipes.size());
-
-        for (int i = 0; i < recipes.size(); i++) {
-            var recipe = recipes.get(i);
-            Rect rc = new Rect(area.x(), listTop + i * (cardH + gap), area.width(), cardH);
-            drawPassExchangeCard(g, rc, recipe, unlocked);
-        }
-    }
-
-    private void drawPassExchangeCard(GuiGraphics g, Rect card, HideoutProgression.PassExchangeRecipe recipe, boolean unlocked) {
-        boolean allMats = true;
-        for (var req : recipe.items()) {
-            if (backpackCount(state, req.itemId()) < req.count()) {
-                allMats = false;
-                break;
-            }
-        }
-        boolean canExchange = unlocked && allMats && !waiting;
-        boolean confirming = confirmation.equals("pass:" + recipe.id());
-        boolean hovered = c.over(card);
-
-        int fill = confirming ? CARD_FILL_CONFIRM : (hovered && canExchange ? CARD_FILL_HOVER : CARD_FILL);
-        int border = confirming ? ACCENT : (canExchange ? ACCENT_SOFT : QUIET_BORDER);
-        c.box(card, fill, border, 5);
-
-        int pad = 12;
-        int btnW = confirming ? 156 : 114;
-        int btnH = 26;
-        boldTextFit(c, WorkshopCanvas.tr("g2.routes.exchange_" + recipe.id()),
-                card.x() + pad, card.y() + 11, 0.96F, card.width() - pad * 2 - btnW - 10, TEXT);
-
-        Rect btn = new Rect(card.right() - pad - btnW, card.y() + 7, btnW, btnH);
-        if (confirming) {
-            int cw = 58;
-            c.button(new Rect(btn.x(), btn.y(), cw, btnH), WorkshopCanvas.tr("g2.common.cancel_short"), !waiting, () -> confirmation = "");
-            grainPrimaryButton(c, g, new Rect(btn.x() + cw + 4, btn.y(), btnW - cw - 4, btnH),
-                    WorkshopCanvas.tr("g2.common.confirm"), canExchange, () -> request("exchange_t2_pass", recipe.id()));
-        } else {
-            String btnLabel = !unlocked
-                    ? WorkshopCanvas.tr("g2.routes.locked_short")
-                    : WorkshopCanvas.tr("g2.routes.exchange_btn");
-            grainPrimaryButton(c, g, btn, btnLabel, canExchange, () -> confirmation = "pass:" + recipe.id());
-        }
-
-        // Flat inline ingredients inside the packet card (zero nested boxes).
-        int matY = card.y() + 44;
-        int matH = card.bottom() - matY - 10;
-        int count = Math.max(1, recipe.items().size());
-        int matGap = 8;
-        int matW = (card.width() - pad * 2 - matGap * (count - 1)) / count;
-        for (int i = 0; i < recipe.items().size(); i++) {
-            var req = recipe.items().get(i);
-            Rect cell = new Rect(card.x() + pad + i * (matW + matGap), matY, matW, matH);
-            int have = backpackCount(state, req.itemId());
-            ItemStack h = drawIngredientCell(c, g, cell, req.itemId(), have, req.count());
-            if (!h.isEmpty()) hover = h;
-        }
+    private static String formatDuration(long ticks) {
+        long totalSec = Math.max(0L, ticks / 20L);
+        long min = totalSec / 60L;
+        long sec = totalSec % 60L;
+        return min + ":" + (sec < 10L ? "0" + sec : Long.toString(sec));
     }
 
     private void request(String action, String argument) {
         if (waiting) return;
         waiting = true;
-        pendingAction = action;
         feedback = "";
         ModNetworking.sendToServer(new HideoutActionPacket(state.session(), state.revision(), action, argument, List.of()));
     }

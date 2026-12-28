@@ -67,7 +67,7 @@ public final class AnomalyWandEvents {
         AnomalyType type = stack.getItem() instanceof AnomalyWandItem
                 ? AnomalyWandItem.getType(stack) : AnomalyType.ELECTRA;
         AnomalySingles.placeSingle(level, ground, type);
-        ProjectYNotifications.notify(player, Component.translatable("g6.anomaly.placed",
+        player.sendSystemMessage(Component.translatable("g6.anomaly.placed",
                 type.titleComponent(), ground.getX(), ground.getY(), ground.getZ()));
     }
 
@@ -75,10 +75,10 @@ public final class AnomalyWandEvents {
         Vec3 anchor = Vec3.atCenterOf(clicked);
         AnomalyInstance nearest = AnomalySingles.removeNearest(level, anchor, REMOVE_RADIUS_BLOCKS);
         if (nearest == null) {
-            ProjectYNotifications.notify(player, Component.translatable("g6.anomaly.none_nearby"));
+            player.sendSystemMessage(Component.translatable("g6.anomaly.none_nearby"));
             return;
         }
-        ProjectYNotifications.notify(player, Component.translatable("g6.anomaly.wand_removed",
+        player.sendSystemMessage(Component.translatable("g6.anomaly.wand_removed",
                 nearest.type().titleComponent(), nearest.region().id()));
     }
 

@@ -316,12 +316,14 @@ public final class QuickRadialScreen extends Screen {
         modern.setColor(UiAnim.scaleAlpha(COLOR_HUB_BORDER, openAlpha));
         modern.setStrokeWidth(0.9F);
         modern.strokeCircle(CENTER_X, CENTER_Y, HUB_RADIUS);
-        modern.setColor(UiAnim.scaleAlpha(COLOR_HUB_INNER_RING, openAlpha));
-        modern.setStrokeWidth(0.65F);
-        modern.strokeCircle(CENTER_X, CENTER_Y, HUB_INNER_RING);
+        float ptrAlpha = pointerAlpha * openAlpha;
+        if (ptrAlpha > 0.02F && !entries.isEmpty()) {
+            modern.setColor(UiAnim.scaleAlpha(COLOR_HUB_INNER_RING, ptrAlpha));
+            modern.setStrokeWidth(0.65F);
+            modern.strokeCircle(CENTER_X, CENTER_Y, HUB_INNER_RING);
+        }
         graphics.flush();
 
-        float ptrAlpha = pointerAlpha * openAlpha;
         if (ptrAlpha > 0.02F && !entries.isEmpty()) {
             Matrix4f matrix = graphics.pose().last().pose();
             double arcSpan = 0.42;
@@ -335,10 +337,8 @@ public final class QuickRadialScreen extends Screen {
         }
 
         if (entries.isEmpty()) {
-            drawCenteredText(graphics, tr("g1.quick.empty"), CENTER_X, CENTER_Y - 10,
+            drawCenteredText(graphics, tr("g1.quick.empty"), CENTER_X, CENTER_Y - font.lineHeight * 0.5F,
                     UiAnim.scaleAlpha(FieldInventoryTheme.MUTED, openAlpha));
-            drawCenteredScaledText(graphics, tr("g1.quick.slots_upper"), CENTER_X, CENTER_Y + 3,
-                    0.75F, UiAnim.scaleAlpha(FieldInventoryTheme.DIM, openAlpha));
             return;
         }
 
@@ -348,9 +348,8 @@ public final class QuickRadialScreen extends Screen {
             int maxLineWidth = Math.round(HUB_INNER_RING * 1.65F);
             List<FormattedCharSequence> lines = font.split(Component.literal(name), maxLineWidth);
             int visibleLines = Math.min(2, lines.size());
-            boolean hasCount = selected.getCount() > 1;
-            int totalHeight = visibleLines * font.lineHeight + (hasCount ? 11 : 0);
-            float textY = CENTER_Y - 4.0F - totalHeight * 0.5F;
+            int totalHeight = visibleLines * font.lineHeight;
+            float textY = CENTER_Y - totalHeight * 0.5F;
             int textColor = UiAnim.scaleAlpha(FieldInventoryTheme.TEXT, openAlpha);
             for (int line = 0; line < visibleLines; line++) {
                 FormattedCharSequence seq = lines.get(line);
@@ -358,19 +357,12 @@ public final class QuickRadialScreen extends Screen {
                 graphics.drawString(font, seq, Math.round(CENTER_X - lineWidth * 0.5F),
                         Math.round(textY + line * font.lineHeight), textColor, false);
             }
-            if (hasCount) {
-                drawCenteredScaledText(graphics, "×" + selected.getCount(), CENTER_X,
-                        textY + visibleLines * font.lineHeight + 3, 0.92F, UiAnim.scaleAlpha(COLOR_BORDER_HOVER, openAlpha));
-            }
-            drawCenteredScaledText(graphics, "[" + QuickRadialClient.keyLabel() + "]",
-                    CENTER_X, CENTER_Y + HUB_INNER_RING - 15.0F, 0.75F, UiAnim.scaleAlpha(FieldInventoryTheme.DIM, openAlpha));
             return;
         }
 
-        drawCenteredScaledText(graphics, tr("g1.quick.slots_upper"), CENTER_X, CENTER_Y - 10,
+        drawCenteredScaledText(graphics, tr("g1.quick.slots_upper"), CENTER_X,
+                CENTER_Y - font.lineHeight * 0.76F * 0.5F,
                 0.76F, UiAnim.scaleAlpha(FieldInventoryTheme.MUTED, openAlpha));
-        drawCenteredScaledText(graphics, "[" + QuickRadialClient.keyLabel() + "]",
-                CENTER_X, CENTER_Y + 5, 0.85F, UiAnim.scaleAlpha(COLOR_BORDER_ACTIVE, openAlpha));
     }
 
     private void drawDirectionalPointerAA(Matrix4f matrix, double angle, float aa, float alphaScale) {

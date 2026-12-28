@@ -91,13 +91,6 @@ public final class ZoneSelectionEvents {
         Component first = Component.translatable(index == 1 ? "g5.zone.position1" : "g5.zone.position2", position.getX(), position.getY(), position.getZ());
         boolean complete = ZoneSelectionManager.get(player.getUUID())
                 .map(ZoneSelectionManager.Selection::isComplete).orElse(false);
-        if (player instanceof ServerPlayer serverPlayer) {
-            ProjectYNotifications.notify(serverPlayer, first);
-            if (complete) {
-                ProjectYNotifications.notify(serverPlayer, Component.translatable("g5.zone.selection_ready"));
-            }
-            return;
-        }
         player.sendSystemMessage(Component.translatable("g5.zone.selection_position", first));
         if (complete) {
             player.sendSystemMessage(Component.translatable("g5.zone.selection_ready"));

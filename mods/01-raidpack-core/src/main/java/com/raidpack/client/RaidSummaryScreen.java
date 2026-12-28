@@ -212,10 +212,8 @@ public final class RaidSummaryScreen extends Screen {
         int barWidth = barRight - barLeft;
         var progress = label("rating_progress", groupedNumber(summary.ratingBefore()),
                 groupedNumber(summary.ratingAfter()), groupedNumber(RatingProgression.MAX_RATING));
-        float progressScale = fittingScale(progress, 1.12F, barWidth * 0.65F);
+        float progressScale = fittingScale(progress, 1.12F, barWidth);
         float progressLeft = barRight - font.width(progress) * progressScale;
-        text(graphics, label("progress"), barLeft, bodyBottom - 31, FieldInventoryTheme.DIM,
-                fittingScale(label("progress"), 0.98F, Math.max(1.0F, progressLeft - barLeft - 8)));
         text(graphics, progress, progressLeft, bodyBottom - 31, FieldInventoryTheme.MUTED, progressScale);
 
         int trackTop = bodyBottom - 19;

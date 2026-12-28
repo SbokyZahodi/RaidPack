@@ -206,7 +206,7 @@ final class ProjectYMenuArt {
         graphics.fillGradient(0, height * 3 / 5, width, height, 0x00050607, bottomShade);
     }
 
-    /** A flat graphite panel: state tint, one-pixel frame and a lit top edge. */
+    /** A flat graphite panel: state tint and one-pixel frame. */
     private static void panel(GuiGraphics graphics, int left, int top, int right, int bottom,
                               int fill, int edge) {
         graphics.fill(left, top, right, bottom, fill);
@@ -214,7 +214,6 @@ final class ProjectYMenuArt {
         graphics.fill(left, bottom - 1, right, bottom, edge);
         graphics.fill(left, top + 1, left + 1, bottom - 1, edge);
         graphics.fill(right - 1, top + 1, right, bottom - 1, edge);
-        graphics.fill(left + 1, top + 1, right - 1, top + 2, 0x1AFFFFFF);
     }
 
     /** A quiet, untextured plate for a menu action that cannot run right now. */

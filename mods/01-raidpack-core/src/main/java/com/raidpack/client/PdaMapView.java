@@ -156,7 +156,11 @@ final class PdaMapView implements AutoCloseable {
             drawTacticalGrid(ui);
         } else {
             String key = failed ? "pda.raidpack.map.failed" : "pda.raidpack.journal.map_unavailable";
-            text(graphics, Component.translatable(key), LEFT + 16, TOP + 52, GlassTheme.MUTED, 8.5f);
+            Component msg = Component.translatable(key);
+            Font font = Minecraft.getInstance().font;
+            float msgW = font.width(msg) * (9.5f / 9f);
+            text(graphics, msg, (LEFT + RIGHT - msgW) * 0.5f, (TOP + BOTTOM) * 0.5f - 5f,
+                    failed ? GlassTheme.DANGER : GlassTheme.MUTED, 9.5f);
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
@@ -233,12 +237,11 @@ final class PdaMapView implements AutoCloseable {
         float x = screenX(playerX), y = screenY(playerZ);
         if (x >= LEFT && x < RIGHT && y >= TOP && y < BOTTOM) {
             events.reservePoint(x, y, 16);
-            boolean hovered = interactiveHover && Math.hypot(mouseX - x, mouseY - y) <= 15;
             ui.setColor(0x26D6BD8C);
             ui.fillCircle(x, y, 17);
             ui.setColor(0xF20D1411);
             ui.fillCircle(x, y, 13);
-            ui.setColor(hovered ? AMBER_BRIGHT : AMBER);
+            ui.setColor(AMBER);
             ui.setStrokeWidth(1.15f);
             ui.strokeCircle(x, y, 13);
             ui.setStrokeWidth(1f);
@@ -249,10 +252,6 @@ final class PdaMapView implements AutoCloseable {
                 ui.pose().mulPose(Axis.ZP.rotationDegrees(mc.player.getYRot() + 180));
                 PdaGlyphs.draw(ui, PdaGlyphs.Icon.NAVIGATION, -10, -10, 20, 0xFFF0EEE6);
             } finally { ui.pose().popPose(); }
-            if (hovered) {
-                hoveredMarker = new HoveredMarker(x, y, 14,
-                        Component.translatable("pda.raidpack.map.player"), -1, AMBER);
-            }
         }
         events.drawCards(graphics, ui, mouseX, mouseY, interactiveHover);
         if (interactiveHover && hoveredMarker != null && !events.blocksHover(mouseX, mouseY)) {

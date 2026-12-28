@@ -485,18 +485,6 @@ public final class ProjectYPdaScreen extends Screen {
         }
 
         if (activeTab == Tab.HISTORY) {
-            List<RaidHistoryEntry> entries = RaidHistoryClient.entries();
-            for (int row = 0; row < entries.size(); row++) {
-                int top = HISTORY_BODY_TOP + row * historyListStride() - Math.round(historyScrollVisual);
-                int bottom = top + HISTORY_ROW_HEIGHT;
-                if (bottom > HISTORY_BODY_TOP && top < HISTORY_BODY_BOTTOM
-                        && inside(x, y, CONTENT_LEFT, Math.max(top, HISTORY_BODY_TOP),
-                        HISTORY_LIST_RIGHT, Math.min(bottom, HISTORY_BODY_BOTTOM))) {
-                    ProjectYUiSounds.click();
-                    RaidHistoryClient.select(row);
-                    return true;
-                }
-            }
             return true;
         }
 
@@ -675,8 +663,10 @@ public final class ProjectYPdaScreen extends Screen {
             if (activeTab == Tab.HISTORY) {
                 List<RaidHistoryEntry> entries = RaidHistoryClient.entries();
                 if (!entries.isEmpty()) {
-                    RaidHistoryClient.select(RaidHistoryClient.selected() + direction);
-                    revealSelectedHistory(entries.size());
+                    int maxScroll = historyListMaxScroll(entries.size());
+                    int next = Math.max(0, Math.min(maxScroll,
+                            RaidHistoryClient.listScroll() + direction * historyListStride()));
+                    RaidHistoryClient.setListScroll(next);
                 }
                 return true;
             }
@@ -1091,74 +1081,8 @@ public final class ProjectYPdaScreen extends Screen {
         drawText(graphics, formatMoney(PdaClient.rating()) + " / " + formatMoney(RatingProgression.MAX_RATING),
                 RANK_TEXT_LEFT, FOOTER_ROW_TOP + 13, COLOR_MUTED, 8);
         drawRatingMeter(modern, RATING_LEFT, RATING_LEFT + 220, FOOTER_ROW_TOP + 9, PdaClient.rating());
-        modern.setColor(COLOR_SECTION);
-        modern.fillRoundRect(CONTENT_RIGHT - 150, FOOTER_ROW_TOP,
-                CONTENT_RIGHT - 149.35F, FOOTER_ROW_TOP + 23, .3F);
-        drawTextRight(graphics, Component.translatable("pda.raidpack.journal.balance"),
-                CONTENT_RIGHT, FOOTER_ROW_TOP - 1, COLOR_MUTED, 8);
         drawTextRight(graphics, Component.translatable("pda.raidpack.task.money", formatMoney(PdaClient.roubles())),
-                CONTENT_RIGHT, FOOTER_ROW_TOP + 12, COLOR_TEXT, 11);
-    }
-
-    private record ControlHint(String key, String label) {}
-
-    private static ControlHint controlHint(String key, String action) {
-        return new ControlHint(hintKey(key),
-                Component.translatable("pda.raidpack.control." + action).getString());
-    }
-
-    private int keyCapWidth(ControlHint hint) {
-        return textWidth(hint.key(), HINT_SIZE) + HINT_KEY_PAD * 2;
-    }
-
-    private int keyHintWidth(ControlHint hint) {
-        return keyCapWidth(hint) + HINT_LABEL_GAP + textWidth(hint.label(), HINT_SIZE);
-    }
-
-    private int hintRowWidth(List<ControlHint> hints) {
-        return hints.stream().mapToInt(this::keyHintWidth).sum() + (hints.size() - 1) * HINT_GROUP_GAP;
-    }
-
-    /** Measure and draw keycap hint groups on one baseline inside the caller's bounds. */
-    private void drawHintRow(GuiGraphics graphics, ExtendedGuiGraphics modern, List<ControlHint> hints,
-                             int left, int top, int right, int bottom) {
-        float scale = Math.min(1.0F, (right - left) / (float) Math.max(1, hintRowWidth(hints)));
-        float rowHeight = bottom - top;
-        float capHeight = 15.0F;
-        graphics.pose().pushPose();
-        graphics.pose().translate(left, top + (rowHeight - capHeight * scale) * .5F, 0);
-        graphics.pose().scale(scale, scale, 1);
-        float x = 0;
-        for (int index = 0; index < hints.size(); index++) {
-            ControlHint hint = hints.get(index);
-            if (index == hints.size() - 1) x = (right - left) / scale - keyHintWidth(hint);
-            int capW = keyCapWidth(hint);
-            modern.setColor(0xFF151E1A);
-            modern.fillRoundRect(x, 0, x + capW, capHeight, 3);
-            strokePanel(modern, x, 0, x + capW, capHeight, 3, 0x998E7B57);
-            float textY = (capHeight - HINT_SIZE) * .5F;
-            drawText(graphics, hint.key(), x + HINT_KEY_PAD, textY, COLOR_ACCENT, HINT_SIZE);
-            drawText(graphics, hint.label(), x + capW + HINT_LABEL_GAP, textY, COLOR_MUTED, HINT_SIZE);
-            x += keyHintWidth(hint) + HINT_GROUP_GAP;
-        }
-        graphics.pose().popPose();
-    }
-
-    private static String hintKey(String key) {
-        return switch (key) {
-            case "wheel" -> Component.translatable("pda.raidpack.control.wheel").getString();
-            case "LMB" -> Component.translatable("pda.raidpack.control.lmb").getString();
-            default -> key;
-        };
-    }
-
-    private List<ControlHint> mapHints(boolean noSignal) {
-        if (noSignal) {
-            return List.of(controlHint(PdaClient.closeKeyHint(true), "close"));
-        }
-        return List.of(controlHint("LMB", "pan"),
-                controlHint("wheel", "zoom"),
-                controlHint(PdaClient.closeKeyHint(true), "close"));
+                CONTENT_RIGHT, FOOTER_ROW_TOP + 6, COLOR_TEXT, 11);
     }
 
     private int mapScaleBoxRight() {
@@ -1167,21 +1091,13 @@ public final class ProjectYPdaScreen extends Screen {
         return MAP_NORTH_LEFT + innerWidth + 20;
     }
 
-    private int mapHintsBoxLeft(List<ControlHint> hints) {
-        int hintsRight = MAP_CONTROLS_RIGHT - 10;
-        int hintsLeft = Math.max(MAP_NORTH_LEFT + 10, hintsRight - hintRowWidth(hints));
-        return hintsLeft - 10;
-    }
-
     private boolean isOverMapChrome(double x, double y,
                                     List<com.raidpack.network.SyncPdaRatingPacket.TaskSnapshot> assignments) {
         if (inside(x, y, MAP_LOCATE_LEFT, MAP_CONTROLS_TOP, MAP_CONTROLS_RIGHT, MAP_CONTROLS_BOTTOM)) return true;
-        if (inside(x, y, MAP_NORTH_LEFT, MAP_CONTROLS_TOP, mapCoordsRight, MAP_CONTROLS_BOTTOM)) return true;
+        if (isLocalCreative() && inside(x, y, MAP_NORTH_LEFT, MAP_CONTROLS_TOP, mapCoordsRight, MAP_CONTROLS_BOTTOM)) return true;
         var assignBounds = assignmentBounds(assignments.size());
         if (assignBounds != null && assignBounds.contains(x, y)) return true;
-        if (inside(x, y, MAP_NORTH_LEFT, MAP_BOTTOM_TOP, mapScaleBoxRight(), MAP_BOTTOM_BOTTOM)) return true;
-        int hintsBoxLeft = mapHintsBoxLeft(mapHints(false));
-        return inside(x, y, hintsBoxLeft, MAP_BOTTOM_TOP, MAP_CONTROLS_RIGHT, MAP_BOTTOM_BOTTOM);
+        return inside(x, y, MAP_NORTH_LEFT, MAP_BOTTOM_TOP, mapScaleBoxRight(), MAP_BOTTOM_BOTTOM);
     }
 
     private String hoveredAssignmentTaskId(double mouseX, double mouseY,
@@ -1219,7 +1135,9 @@ public final class ProjectYPdaScreen extends Screen {
             try {
                 drawScreenVignette(graphics);
                 if (!noSignal) {
-                    drawMapCompassAndCoords(graphics, modern, mouseX, mouseY, overMap);
+                    if (isLocalCreative()) {
+                        drawMapDevCoords(graphics, modern, mouseX, mouseY, overMap);
+                    }
                     drawMapLocateButton(graphics, modern, mouseX, mouseY);
                     drawMapZoomButton(modern, MAP_MINUS_LEFT, MAP_MINUS_RIGHT, false, mapView.canZoomOut(), mouseX, mouseY);
                     drawMapZoomButton(modern, MAP_PLUS_LEFT, MAP_CONTROLS_RIGHT, true, mapView.canZoomIn(), mouseX, mouseY);
@@ -1227,41 +1145,15 @@ public final class ProjectYPdaScreen extends Screen {
                     drawMapScaleBar(graphics, modern);
                 }
 
-                List<ControlHint> hints = mapHints(noSignal);
-                int hintsRight = MAP_CONTROLS_RIGHT - 10;
-                int hintsLeft = Math.max(MAP_NORTH_LEFT + 10, hintsRight - hintRowWidth(hints));
-                int hintsBoxLeft = hintsLeft - 10;
-                modern.setColor(MAP_PANEL_BG);
-                modern.fillRoundRect(hintsBoxLeft, MAP_BOTTOM_TOP, MAP_CONTROLS_RIGHT, MAP_BOTTOM_BOTTOM, 4);
-                strokePanel(modern, hintsBoxLeft, MAP_BOTTOM_TOP, MAP_CONTROLS_RIGHT, MAP_BOTTOM_BOTTOM, 4, COLOR_SURFACE_BORDER);
-                drawHintRow(graphics, modern, hints, hintsLeft, MAP_BOTTOM_TOP, hintsRight, MAP_BOTTOM_BOTTOM);
-
                 strokePanel(modern, PdaMapView.LEFT, PdaMapView.TOP, PdaMapView.RIGHT, PdaMapView.BOTTOM, 4, COLOR_SURFACE_BORDER);
             } finally { graphics.pose().popPose(); }
         } finally { graphics.disableScissor(); }
     }
 
-    private void drawMapCompassAndCoords(GuiGraphics graphics, ExtendedGuiGraphics modern,
-                                         double mouseX, double mouseY, boolean overMap) {
-        modern.setColor(MAP_PANEL_BG);
-        modern.fillRoundRect(MAP_NORTH_LEFT, MAP_CONTROLS_TOP, MAP_NORTH_RIGHT, MAP_CONTROLS_BOTTOM, 4);
-        strokePanel(modern, MAP_NORTH_LEFT, MAP_CONTROLS_TOP, MAP_NORTH_RIGHT, MAP_CONTROLS_BOTTOM, 4, COLOR_SURFACE_BORDER);
-        float midX = (MAP_NORTH_LEFT + MAP_NORTH_RIGHT) * 0.5F;
-        modern.setColor(COLOR_ACCENT);
-        PdaGlyphs.line(modern, midX - 2.6F, MAP_CONTROLS_TOP + 7.2F, midX, MAP_CONTROLS_TOP + 4.4F, .55F);
-        PdaGlyphs.line(modern, midX, MAP_CONTROLS_TOP + 4.4F, midX + 2.6F, MAP_CONTROLS_TOP + 7.2F, .55F);
-        drawTextCentered(graphics, Component.translatable("pda.raidpack.map.north"),
-                MAP_NORTH_LEFT, MAP_NORTH_RIGHT, MAP_CONTROLS_TOP + 11.5F, COLOR_TEXT, 8);
-
+    private void drawMapDevCoords(GuiGraphics graphics, ExtendedGuiGraphics modern,
+                                  double mouseX, double mouseY, boolean overMap) {
         if (mapView.failed()) {
-            String err = Component.translatable("pda.raidpack.map.failed").getString();
-            int right = Math.min(MAP_LOCATE_LEFT - 10, MAP_COORDS_LEFT + textWidth(err, 8) + 20);
-            mapCoordsRight = right;
-            modern.setColor(MAP_PANEL_BG);
-            modern.fillRoundRect(MAP_COORDS_LEFT, MAP_CONTROLS_TOP, right, MAP_CONTROLS_BOTTOM, 4);
-            strokePanel(modern, MAP_COORDS_LEFT, MAP_CONTROLS_TOP, right, MAP_CONTROLS_BOTTOM, 4, COLOR_DANGER);
-            drawTextTruncated(graphics, err, MAP_COORDS_LEFT + 10, right - 10,
-                    MAP_CONTROLS_TOP + 8, COLOR_DANGER, 8);
+            mapCoordsRight = MAP_NORTH_LEFT;
             return;
         }
         int wx = (int) Math.floor(mapView.pointerWorldX(mouseX, overMap));
@@ -1273,13 +1165,13 @@ public final class ProjectYPdaScreen extends Screen {
         int xValW = textWidth(xVal, 8);
         int zValW = textWidth(zVal, 8);
         int contentW = xLabelW + 4 + xValW + 12 + zLabelW + 4 + zValW;
-        int right = Math.min(MAP_LOCATE_LEFT - 10, MAP_COORDS_LEFT + Math.max(108, contentW + 20));
+        int right = Math.min(MAP_LOCATE_LEFT - 10, MAP_NORTH_LEFT + Math.max(108, contentW + 20));
         mapCoordsRight = right;
         modern.setColor(MAP_PANEL_BG);
-        modern.fillRoundRect(MAP_COORDS_LEFT, MAP_CONTROLS_TOP, right, MAP_CONTROLS_BOTTOM, 4);
-        strokePanel(modern, MAP_COORDS_LEFT, MAP_CONTROLS_TOP, right, MAP_CONTROLS_BOTTOM, 4, COLOR_SURFACE_BORDER);
+        modern.fillRoundRect(MAP_NORTH_LEFT, MAP_CONTROLS_TOP, right, MAP_CONTROLS_BOTTOM, 4);
+        strokePanel(modern, MAP_NORTH_LEFT, MAP_CONTROLS_TOP, right, MAP_CONTROLS_BOTTOM, 4, COLOR_SURFACE_BORDER);
         float textY = MAP_CONTROLS_TOP + (MAP_CONTROLS_BOTTOM - MAP_CONTROLS_TOP - 8) * 0.5F;
-        float cx = MAP_COORDS_LEFT + 10;
+        float cx = MAP_NORTH_LEFT + 10;
         drawText(graphics, "X", cx, textY, COLOR_MUTED, 8);
         cx += xLabelW + 4;
         drawText(graphics, xVal, cx, textY, COLOR_TEXT, 8);
@@ -1445,7 +1337,7 @@ public final class ProjectYPdaScreen extends Screen {
             }
 
             String progress = task.progress() + "/" + task.required();
-            int counterRight = hasPoints ? right - 24 : right - 10;
+            int counterRight = right - 10;
             int counterW = textWidth(progress, 8);
             float rowTextY = y + (stride - 2 - 8) * 0.5F;
             var type = ProjectYPdaCatalog.typeOf(task.type());
@@ -1454,10 +1346,6 @@ public final class ProjectYPdaScreen extends Screen {
                     Math.round(rowTextY), done ? COLOR_MUTED : COLOR_TEXT, 8);
             drawTextRight(graphics, Component.literal(progress), counterRight, rowTextY,
                     done ? COLOR_ACCENT : COLOR_MUTED, 8);
-            if (hasPoints) {
-                PdaGlyphs.draw(modern, PdaGlyphs.Icon.TARGET, right - 18,
-                        y + (stride - 2 - 9) * 0.5F, 9, hovered ? COLOR_ACCENT : 0xFF5D6C64);
-            }
         }
 
         int footerTop = bottom - MAP_ASSIGN_FOOTER_H;
@@ -1846,11 +1734,16 @@ public final class ProjectYPdaScreen extends Screen {
         PdaGlyphs.draw(modern, PdaGlyphs.Icon.CLOCK, chipLeft + 7, TASK_FILTER_TOP + 6, 10, COLOR_MUTED);
         drawTextRight(graphics, countdown, CONTENT_RIGHT - 8, TASK_FILTER_TOP + 7, COLOR_MUTED, 7);
         Component status = PdaClient.taskMessage();
-        if (!status.getString().isBlank()) {
-            int y = TASK_FILTER_BOTTOM + 4;
-            for (String line : wrappedLines(status, 240, 7, 2)) {
-                drawText(graphics, line, CONTENT_RIGHT - 240, y, COLOR_DANGER, 7);
-                y += 10;
+        int statusLeft = 510;
+        int statusRight = chipLeft - 10;
+        if (statusRight > statusLeft + 40) {
+            if (!status.getString().isBlank()) {
+                drawTextTruncated(graphics, status.getString(), statusLeft, statusRight,
+                        TASK_FILTER_TOP + 7, COLOR_DANGER, 7);
+            } else if (!PdaClient.refreshAllowed()) {
+                drawTextTruncated(graphics,
+                        Component.translatable("pda.raidpack.tasks.refresh.base_only").getString(),
+                        statusLeft, statusRight, TASK_FILTER_TOP + 7, COLOR_DIM, 7);
             }
         }
     }
@@ -1874,11 +1767,8 @@ public final class ProjectYPdaScreen extends Screen {
         strokePanel(modern, left, top, right, PdaContractBoard.CARD_BOTTOM, 6,
                 selected ? COLOR_ACCENT : readyToSubmit ? COLOR_ACCENT_SOFT
                         : hovered ? COLOR_ACCENT_SOFT : COLOR_CARD_BORDER);
-        // Subtle faction identity notch at the header edge.
-        modern.setColor(factionColor);
-        modern.fillRoundRect(left + 1.5F, top + 10, left + 3.5F, top + 28, 1);
 
-        Component status = Component.literal("T" + task.tier() + " · ").append(taskStatus(task));
+        Component status = taskStatus(task);
         int chipWidth = Math.max(44, textWidth(status.getString(), 7) + 12);
         int chipLeft = end - chipWidth;
         drawContractStatusChip(modern, graphics, chipLeft, top + 10, end, top + 26, status,
@@ -1900,59 +1790,41 @@ public final class ProjectYPdaScreen extends Screen {
             descLines++;
         }
 
-        drawSectionEdge(modern, x, end, top + 100);
         int required = task.active() ? task.snap().required() : 0;
         if (task.active()) {
+            drawSectionEdge(modern, x, end, top + 100);
             Component progress = required > 0
                     ? Component.literal(task.snap().progress() + " / " + required) : null;
             int objectiveRight = progress == null ? end : end - textWidth(progress.getString(), 8) - 8;
             drawTextTruncated(graphics, taskObjective(task).getString(), x, objectiveRight,
-                    top + 106, COLOR_TEXT, 8);
+                    top + 108, COLOR_TEXT, 8);
             if (required > 0) {
                 float ratio = Math.max(0, Math.min(1, task.snap().progress() / (float) required));
-                drawSegmentedProgress(modern, x, end, top + 120, ratio, complete || readyToSubmit);
-                drawTextRight(graphics, progress, end, top + 106,
+                drawSegmentedProgress(modern, x, end, top + 124, ratio, complete || readyToSubmit);
+                drawTextRight(graphics, progress, end, top + 108,
                         complete || task.snap().progress() > 0 ? COLOR_ACCENT : COLOR_MUTED, 8);
             }
-            if (!task.items().isEmpty()) {
-                drawTextTruncated(graphics, rewardItemNames(task).getString(), x, end,
-                        top + 131, COLOR_ACCENT_SOFT, 7);
-            }
-        }
-
-        int metaY = task.active() && required > 0 ? top + 129 : top + 119;
-        if (!task.active()) {
-            String hint = !PdaClient.refreshAllowed() ? "pda.raidpack.tasks.refresh.base_only"
-                    : PdaClient.roubles() < refreshPrice(task.id()) ? "pda.raidpack.tasks.refresh.insufficient"
-                    : !PdaClient.canRefreshOffer(task.id()) ? "pda.raidpack.contract.no_replacement" : "";
-            if (!hint.isEmpty()) {
-                drawTextTruncated(graphics, Component.translatable(hint).getString(),
-                        x, end, metaY, COLOR_DIM, 7);
-            } else {
-                Component deadline = task.urgency() != null && !task.urgency().isBlank()
-                        ? urgencyBadge(task) : null;
-                if (deadline != null) {
-                    drawTextTruncated(graphics, deadline.getString(), x, end, metaY,
-                            "URGENT".equals(task.urgency()) ? COLOR_DANGER : COLOR_DIM, 7);
-                }
+        } else {
+            Component deadline = task.urgency() != null && !task.urgency().isBlank()
+                    ? urgencyBadge(task) : null;
+            if (deadline != null) {
+                drawTextTruncated(graphics, deadline.getString(), x, end, top + 126,
+                        "URGENT".equals(task.urgency()) ? COLOR_DANGER : COLOR_DIM, 7);
             }
         }
         drawSectionEdge(modern, x, end, top + 146);
 
-        drawText(graphics, Component.translatable("pda.raidpack.journal.reward"), x, top + 153,
-                COLOR_MUTED, 7);
         int ratingGain = RatingProgression.workDelta(PdaClient.rating(), task.ratingReward(), task.tier());
         Component rating = Component.translatable("pda.raidpack.journal.rating", ratingGain);
-        drawTextRight(graphics, rating, end, top + 153, ratingGain > 0 ? COLOR_MUTED : COLOR_DIM, 7);
         Component money = Component.translatable("pda.raidpack.task.money",
                 formatMoney(predictedMoney(task)));
 
         if (!task.active()) {
-            drawText(graphics, money, x, top + 163, COLOR_TEXT, 15);
+            drawText(graphics, money, x, top + 154, COLOR_TEXT, 15);
+            drawTextRight(graphics, rating, end, top + 158, ratingGain > 0 ? COLOR_MUTED : COLOR_DIM, 7);
             if (!task.items().isEmpty()) {
-                int itemsLeft = x + textWidth(money.getString(), 15) + 8;
-                drawTextTruncated(graphics, rewardItemNames(task).getString(), itemsLeft, end,
-                        top + 169, COLOR_ACCENT, 7);
+                drawTextTruncated(graphics, rewardItemNames(task).getString(), x, end,
+                        top + 171, COLOR_ACCENT, 7);
             }
             int actionTop = PdaContractBoard.ACTION_TOP;
             int actionBottom = PdaContractBoard.CARD_BOTTOM - 10;
@@ -1973,6 +1845,12 @@ public final class ProjectYPdaScreen extends Screen {
                     rerollLeft + 23, actionTop, end - 5, actionBottom,
                     allowed ? COLOR_TEXT : COLOR_DIM, 8);
         } else {
+            int ratingWidth = textWidth(rating.getString(), 7);
+            if (!task.items().isEmpty()) {
+                drawTextTruncated(graphics, rewardItemNames(task).getString(), x, end - ratingWidth - 8,
+                        top + 155, COLOR_ACCENT_SOFT, 7);
+            }
+            drawTextRight(graphics, rating, end, top + 155, ratingGain > 0 ? COLOR_MUTED : COLOR_DIM, 7);
             int compactLeft = PdaContractBoard.compactActionLeft(slot);
             int compactTop = PdaContractBoard.COMPACT_ACTION_TOP;
             int compactBottom = PdaContractBoard.COMPACT_ACTION_BOTTOM;
@@ -2205,32 +2083,24 @@ public final class ProjectYPdaScreen extends Screen {
         boolean needsPass = !locked && tier.number() == 2 && !isLocalCreative() && tier2Passes <= 0;
         boolean available = !tier.locations().isEmpty() && !locked && !needsPass;
 
-        // Grounded selection readout paired with the deploy button along the bottom strip.
-        int summaryRight = RAID_DEPLOY_LEFT - 12;
-        modern.setColor(COLOR_SURFACE_ALT);
-        modern.fillRoundRect(CONTENT_LEFT, ACTION_TOP, summaryRight, ACTION_BOTTOM, 5);
-        strokePanel(modern, CONTENT_LEFT, ACTION_TOP, summaryRight, ACTION_BOTTOM, 5, COLOR_CARD_BORDER);
-        if (locked) {
-            Component lockedSummary = tier.number() == 2
-                    ? Component.translatable("pda.raidpack.raid.tier.t2_hideout_locked_summary")
-                    : Component.translatable("pda.raidpack.raid.tier.locked_summary",
-                            tier.number(), Component.translatable(tier.nameKey()));
-            drawTextTruncated(graphics, lockedSummary.getString(), CONTENT_LEFT + 16, summaryRight - 14,
-                    ACTION_TOP + 16, COLOR_MUTED, 11);
-        } else if (needsPass) {
-            Component missingPass = Component.translatable("pda.raidpack.raid.tier.t2_pass_missing_summary");
-            drawTextTruncated(graphics, missingPass.getString(), CONTENT_LEFT + 16, summaryRight - 14,
-                    ACTION_TOP + 16, COLOR_DANGER, 11);
-        } else {
-            String prefix = Component.translatable("pda.raidpack.raid.tier.selected").getString() + ": ";
-            Component target = tier.number() == 2 && !isLocalCreative()
-                    ? Component.translatable("pda.raidpack.raid.tier.t2_ready_summary",
-                            Component.translatable(tier.nameKey()), tier2Passes)
-                    : Component.translatable("pda.raidpack.raid.tier.selected_summary",
-                            tier.number(), Component.translatable(tier.nameKey()));
-            drawText(graphics, prefix, CONTENT_LEFT + 16, ACTION_TOP + 16, COLOR_MUTED, 11);
-            drawTextTruncated(graphics, target.getString(), CONTENT_LEFT + 16 + textWidth(prefix, 11),
-                    summaryRight - 14, ACTION_TOP + 16, COLOR_ACCENT, 11);
+        // Show the status bar beside deploy only when deployment is blocked.
+        if (locked || needsPass) {
+            int summaryRight = RAID_DEPLOY_LEFT - 12;
+            modern.setColor(COLOR_SURFACE_ALT);
+            modern.fillRoundRect(CONTENT_LEFT, ACTION_TOP, summaryRight, ACTION_BOTTOM, 5);
+            strokePanel(modern, CONTENT_LEFT, ACTION_TOP, summaryRight, ACTION_BOTTOM, 5, COLOR_CARD_BORDER);
+            if (locked) {
+                Component lockedSummary = tier.number() == 2
+                        ? Component.translatable("pda.raidpack.raid.tier.t2_hideout_locked_summary")
+                        : Component.translatable("pda.raidpack.raid.tier.locked_summary",
+                                tier.number(), Component.translatable(tier.nameKey()));
+                drawTextTruncated(graphics, lockedSummary.getString(), CONTENT_LEFT + 16, summaryRight - 14,
+                        ACTION_TOP + 16, COLOR_MUTED, 11);
+            } else {
+                Component missingPass = Component.translatable("pda.raidpack.raid.tier.t2_pass_missing_summary");
+                drawTextTruncated(graphics, missingPass.getString(), CONTENT_LEFT + 16, summaryRight - 14,
+                        ACTION_TOP + 16, COLOR_DANGER, 11);
+            }
         }
 
         boolean hovered = inside(mouseX, mouseY, RAID_DEPLOY_LEFT, ACTION_TOP, CONTENT_RIGHT, ACTION_BOTTOM);
@@ -2245,16 +2115,10 @@ public final class ProjectYPdaScreen extends Screen {
         int border = !enabled ? COLOR_LINE : COLOR_ACCENT;
         modern.setColor(fill);
         modern.fillRoundRect(left, top, right, bottom, 5);
-        if (enabled) {
-            modern.setColor(hovered ? 0x44FFFFFF : 0x26FFFFFF);
-            modern.fillRoundRect(left + 4, top + 1, right - 4, top + 2.2F, 1);
-        }
         strokePanel(modern, left, top, right, bottom, 5, border);
         Component label = Component.translatable("pda.raidpack.raid.deploy");
         int textColor = enabled ? 0xFF0B0F0E : COLOR_DIM;
-        drawTextCentered(graphics, label, left + 8, right - 24, top + (bottom - top - 13) * .5F, textColor, 13);
-        PdaGlyphs.draw(modern, PdaGlyphs.Icon.CHEVRON_RIGHT, right - 26,
-                top + (bottom - top - 12) / 2.0F, 12, textColor);
+        drawTextCentered(graphics, label, left, right, top + (bottom - top - 13) * .5F, textColor, 13);
     }
 
     /** The card selects a tier; the exact destination is rolled by the server. */
@@ -2279,23 +2143,10 @@ public final class ProjectYPdaScreen extends Screen {
                 cardFill & 0x00FFFFFF, cardFill);
         graphics.fillGradient(left + 1, top + 1, right - 1, top + 28,
                 0x3E090E0C, 0x00090E0C);
-        if (selected && !locked) {
-            graphics.fillGradient(left + 1, top + 1, right - 1, top + 48,
-                    0x1CD6BD8C, 0x00D6BD8C);
-        }
         graphics.flush();
-
-        // Subtle field survey crosshairs on the terrain preview.
-        int crosshairColor = selected && !locked ? 0x48D6BD8C : 0x2494A39B;
-        drawMapCrosshair(modern, left + width * 0.28F, top + RAID_TIER_MAP_HEIGHT * 0.62F, crosshairColor);
-        drawMapCrosshair(modern, left + width * 0.72F, top + RAID_TIER_MAP_HEIGHT * 0.72F, crosshairColor);
-        drawMapCrosshair(modern, left + width * 0.54F, top + RAID_TIER_MAP_HEIGHT * 0.34F, crosshairColor);
 
         strokePanel(modern, left, top, right, bottom, 6,
                 selected && !locked ? COLOR_ACCENT : hovered ? COLOR_ACCENT_SOFT : COLOR_CARD_BORDER);
-        if (selected && !locked) {
-            drawCornerBrackets(modern, left - 2.5F, top - 2.5F, right + 2.5F, bottom + 2.5F, 13, 0xB8D6BD8C);
-        }
 
         String tierTag = "T" + tier.number();
         int tagWidth = Math.max(36, textWidth(tierTag, 13) + 18);
@@ -2309,17 +2160,12 @@ public final class ProjectYPdaScreen extends Screen {
         drawTextTruncated(graphics, Component.translatable(tier.nameKey()).getString(),
                 left + 22, right - 22, top + 182, COLOR_TEXT, 20);
 
-        int threatDotColor = tier.number() >= 3 ? COLOR_DANGER : tier.number() == 2 ? COLOR_ACCENT : COLOR_MUTED;
-        modern.setColor(threatDotColor);
-        modern.fillCircle(left + 25, top + 219, 2.3F);
         String threatLabel = Component.translatable("pda.raidpack.raid.fact.threat").getString() + ": ";
         Component threatValue = Component.translatable(tier.threatKey());
-        drawText(graphics, threatLabel, left + 33, top + 214, COLOR_MUTED, 11);
-        int threatValueX = left + 33 + textWidth(threatLabel, 11);
+        drawText(graphics, threatLabel, left + 22, top + 214, COLOR_MUTED, 11);
+        int threatValueX = left + 22 + textWidth(threatLabel, 11);
         drawText(graphics, threatValue, threatValueX, top + 214,
                 selected && !locked ? COLOR_ACCENT : COLOR_TEXT, 11);
-        int threatMeterLeft = threatValueX + textWidth(threatValue.getString(), 11) + 10;
-        drawThreatMeter(modern, threatMeterLeft, top + 217, tier.number(), locked);
 
         if (!locked) {
             if (tier.number() == 2) {
@@ -2327,7 +2173,7 @@ public final class ProjectYPdaScreen extends Screen {
                 Component passLabel = Component.translatable("pda.raidpack.raid.tier.t2_pass_badge", passes);
                 drawTextTruncated(graphics, passLabel.getString(), left + 22, right - 60,
                         top + 239, passes > 0 || isLocalCreative() ? COLOR_ACCENT : COLOR_DANGER, 10);
-            } else {
+            } else if (activeContracts > 0) {
                 Component activeLabel = Component.translatable("pda.raidpack.raid.tier.active_contracts", activeContracts);
                 drawTextTruncated(graphics, activeLabel.getString(), left + 22, right - 60,
                         top + 239, COLOR_MUTED, 10);
@@ -2371,42 +2217,6 @@ public final class ProjectYPdaScreen extends Screen {
             drawText(graphics, Component.translatable("pda.raidpack.raid.tier.empty"),
                     left + 22, top + 256, COLOR_DIM, 8);
         }
-    }
-
-    /** Compact three-step threat indicator beside the threat label on tier cards. */
-    private void drawThreatMeter(ExtendedGuiGraphics modern, int left, int top, int tierNumber, boolean locked) {
-        int filled = Math.max(1, Math.min(3, tierNumber));
-        int activeColor = locked ? 0xFF7B878B : (tierNumber >= 3 ? COLOR_DANGER : COLOR_ACCENT);
-        for (int i = 0; i < 3; i++) {
-            float segLeft = left + i * 13;
-            modern.setColor(i < filled ? activeColor : 0xFF28332E);
-            modern.fillRoundRect(segLeft, top, segLeft + 10, top + 3.5F, 1.2F);
-        }
-    }
-
-    /** Delicate outer corner brackets highlight the selected deployment card. */
-    private void drawCornerBrackets(ExtendedGuiGraphics modern, float left, float top,
-                                    float right, float bottom, float length, int color) {
-        modern.setColor(color);
-        float t = 1.0F;
-        // Top-left
-        modern.fillRoundRect(left, top, left + length, top + t, 0.5F);
-        modern.fillRoundRect(left, top, left + t, top + length, 0.5F);
-        // Top-right
-        modern.fillRoundRect(right - length, top, right, top + t, 0.5F);
-        modern.fillRoundRect(right - t, top, right, top + length, 0.5F);
-        // Bottom-left
-        modern.fillRoundRect(left, bottom - t, left + length, bottom, 0.5F);
-        modern.fillRoundRect(left, bottom - length, left + t, bottom, 0.5F);
-        // Bottom-right
-        modern.fillRoundRect(right - length, bottom - t, right, bottom, 0.5F);
-        modern.fillRoundRect(right - t, bottom - length, right, bottom, 0.5F);
-    }
-
-    private void drawMapCrosshair(ExtendedGuiGraphics modern, float cx, float cy, int color) {
-        modern.setColor(color);
-        modern.fillRoundRect(cx - 3.5F, cy - 0.4F, cx + 3.5F, cy + 0.4F, 0.3F);
-        modern.fillRoundRect(cx - 0.4F, cy - 3.5F, cx + 0.4F, cy + 3.5F, 0.3F);
     }
 
     private int raidTierWidth() {
@@ -2550,6 +2360,7 @@ public final class ProjectYPdaScreen extends Screen {
         AchievementStatusFilter[] statuses = AchievementStatusFilter.values();
         for (int i = statuses.length - 1; i >= 0; i--) {
             AchievementStatusFilter status = statuses[i];
+            if (status == AchievementStatusFilter.ALL) continue;
             Component label = Component.translatable(status.labelKey);
             int width = achievementFilterWidth(label);
             int sLeft = statusRight - width;
@@ -2591,15 +2402,14 @@ public final class ProjectYPdaScreen extends Screen {
             AchievementStatusFilter[] statuses = AchievementStatusFilter.values();
             for (int i = statuses.length - 1; i >= 0; i--) {
                 AchievementStatusFilter status = statuses[i];
+                if (status == AchievementStatusFilter.ALL) continue;
                 Component label = Component.translatable(status.labelKey);
                 int width = achievementFilterWidth(label);
                 int sLeft = statusRight - width;
                 if (inside(x, y, sLeft, TASK_FILTER_TOP, statusRight, TASK_FILTER_BOTTOM)) {
-                    if (achievementFilter != status) {
-                        achievementFilter = status;
-                        achievementScroll = 0; achievementScrollVisual = 0.0F;
-                        ProjectYUiSounds.click();
-                    }
+                    achievementFilter = (achievementFilter == status) ? AchievementStatusFilter.ALL : status;
+                    achievementScroll = 0; achievementScrollVisual = 0.0F;
+                    ProjectYUiSounds.click();
                     return true;
                 }
                 statusRight = sLeft - 6;
@@ -2621,11 +2431,6 @@ public final class ProjectYPdaScreen extends Screen {
         modern.setColor(unlocked ? COLOR_SURFACE_ALT : 0xFF0E1412);
         modern.fillRoundRect(left, top, right, bottom, 5);
         strokePanel(modern, left, top, right, bottom, 5, unlocked ? 0x80D6BD8C : COLOR_CARD_BORDER);
-
-        if (unlocked) {
-            modern.setColor(COLOR_ACCENT);
-            modern.fillRoundRect(left + 1.0F, top + 9, left + 2.8F, bottom - 9, 1.0F);
-        }
 
         // Icon slot on the left
         int boxLeft = left + 12;
@@ -2677,14 +2482,13 @@ public final class ProjectYPdaScreen extends Screen {
             descY += 11;
         }
 
-        // Bottom progress bar for cumulative / streak achievements
-        if (def.showsProgressBar()) {
-            boolean maxed = entry.unlockedTier() >= def.maxTier();
+        // Bottom progress bar for cumulative / streak achievements still in progress
+        if (def.showsProgressBar() && entry.unlockedTier() < def.maxTier()) {
             int target = def.nextTarget(entry.unlockedTier());
-            int shown = maxed ? target : Math.min(entry.progress(), target);
+            int shown = Math.min(entry.progress(), target);
             int barTop = bottom - 11;
             int barRight = textRight;
-            if (unlocked && !maxed) {
+            if (unlocked) {
                 String nextCounter = formatMoney(shown) + " / " + formatMoney(target);
                 drawTextRight(graphics, Component.literal(nextCounter), textRight, barTop - 3, COLOR_MUTED, 7);
                 barRight = textRight - textWidth(nextCounter, 7) - 8;
@@ -2797,10 +2601,7 @@ public final class ProjectYPdaScreen extends Screen {
                 if (bottom <= HISTORY_BODY_TOP || top >= HISTORY_BODY_BOTTOM) continue;
                 RaidHistoryEntry entry = entries.get(row);
                 RaidSummary summary = entry.summary();
-                boolean hovered = inside(mouseX, mouseY, CONTENT_LEFT, Math.max(top, HISTORY_BODY_TOP),
-                        HISTORY_LIST_RIGHT, Math.min(bottom, HISTORY_BODY_BOTTOM));
-                drawFlatRow(modern, graphics, CONTENT_LEFT, top, HISTORY_LIST_RIGHT, bottom,
-                        row == RaidHistoryClient.selected(), hovered);
+                drawFlatRow(modern, graphics, CONTENT_LEFT, top, HISTORY_LIST_RIGHT, bottom, false, false);
                 int accent = historyOutcomeColor(summary);
                 modern.setColor(accent);
                 modern.fillRoundRect(CONTENT_LEFT, top + 4, CONTENT_LEFT + 3, bottom - 4, 1);
@@ -2809,28 +2610,27 @@ public final class ProjectYPdaScreen extends Screen {
                         date - 10, top + 13, COLOR_TEXT, 12);
                 drawTextTruncated(graphics, historyOutcomeLabel(summary).getString(), CONTENT_LEFT + 46,
                         date - 10, top + 34, accent, 8);
-                drawHistoryFact(graphics, modern, date, duration, top, PdaGlyphs.Icon.CALENDAR,
+                drawHistoryFact(graphics, date, duration, top,
                         "date", formatStampShort(entry.settledAtMillis()), COLOR_TEXT);
-                drawHistoryFact(graphics, modern, duration, rating, top, PdaGlyphs.Icon.CLOCK,
+                drawHistoryFact(graphics, duration, rating, top,
                         "time", formatDuration(entry.durationTicks()), COLOR_TEXT);
                 int delta = summary.totalRating();
-                drawHistoryFact(graphics, modern, rating, result, top, PdaGlyphs.Icon.RANK,
+                drawHistoryFact(graphics, rating, result, top,
                         "total.rating", NotificationPresentation.signedNumber(delta),
                         delta < 0 ? COLOR_DANGER : delta > 0 ? COLOR_ACCENT : COLOR_TEXT);
                 if (summary.outcome() == RaidSummary.Outcome.EXTRACTED) {
-                    drawHistoryFact(graphics, modern, result, tasks, top, PdaGlyphs.Icon.COIN,
+                    drawHistoryFact(graphics, result, tasks, top,
                             "total.money", formatSum(entry.totalMoney()) + " ₽", COLOR_TEXT);
-                    drawHistoryFact(graphics, modern, tasks, HISTORY_LIST_RIGHT, top, PdaGlyphs.Icon.NOTES,
+                    drawHistoryFact(graphics, tasks, HISTORY_LIST_RIGHT, top,
                             "total.tasks", Integer.toString(summary.tasks().size()), COLOR_TEXT);
                 } else {
-                    PdaGlyphs.draw(modern, PdaGlyphs.Icon.MEDICAL, result + 10, top + 20, 18, accent);
                     drawText(graphics, Component.translatable("pda.raidpack.history."
                                     + (summary.outcome() == RaidSummary.Outcome.FAILED ? "death_cause" : "end_reason")),
-                            result + 38, top + 12, COLOR_MUTED, 7);
+                            result + 12, top + 12, COLOR_MUTED, 7);
                     Component reason = historyReason(summary);
                     int y = top + 28;
-                    for (String line : wrappedLines(reason, HISTORY_LIST_RIGHT - result - 48, 9, 2)) {
-                        drawText(graphics, line, result + 38, y, COLOR_TEXT, 9);
+                    for (String line : wrappedLines(reason, HISTORY_LIST_RIGHT - result - 20, 9, 2)) {
+                        drawText(graphics, line, result + 12, y, COLOR_TEXT, 9);
                         y += 11;
                     }
                 }
@@ -2841,12 +2641,11 @@ public final class ProjectYPdaScreen extends Screen {
         drawScrollbar(modern, HISTORY_SCROLLBAR_X, HISTORY_BODY_TOP, HISTORY_BODY_BOTTOM, visualHistoryScroll, maxScroll);
     }
 
-    private void drawHistoryFact(GuiGraphics graphics, ExtendedGuiGraphics modern, int left, int right,
-                                 int top, PdaGlyphs.Icon icon, String label, String value, int color) {
-        PdaGlyphs.draw(modern, icon, left + 10, top + 20, 18, COLOR_MUTED);
+    private void drawHistoryFact(GuiGraphics graphics, int left, int right,
+                                 int top, String label, String value, int color) {
         drawTextTruncated(graphics, Component.translatable("pda.raidpack.history." + label).getString(),
-                left + 38, right - 6, top + 12, COLOR_MUTED, 7);
-        drawTextTruncated(graphics, value, left + 38, right - 6, top + 29, color, 11);
+                left + 12, right - 8, top + 12, COLOR_MUTED, 7);
+        drawTextTruncated(graphics, value, left + 12, right - 8, top + 29, color, 11);
     }
 
     private static Component historyReason(RaidSummary summary) {
@@ -2943,13 +2742,18 @@ public final class ProjectYPdaScreen extends Screen {
 
     // ---- notification archive ----
 
-    private static final int NOTIFICATION_WIDTH = 460;
+    private static final int NOTIFICATION_WIDTH = 520;
+    private static final int NOTIFICATION_GAP = 8;
     private static final int NOTIFICATION_TOP = CONTENT_TOP;
 
     private int notificationMaxScroll() {
         int height = 0;
-        for (var entry : TaskNotificationClient.history()) {
-            height += 20 + NotificationHud.cardHeight(font, entry.notification(), NOTIFICATION_WIDTH) + 14;
+        var entries = TaskNotificationClient.history();
+        for (int i = 0; i < entries.size(); i++) {
+            var entry = entries.get(i);
+            String time = formatStamp(entry.createdAtMillis());
+            height += NotificationHud.cardHeight(font, entry.notification(), NOTIFICATION_WIDTH, time);
+            if (i < entries.size() - 1) height += NOTIFICATION_GAP;
         }
         return Math.max(0, height - (CONTENT_BOTTOM - NOTIFICATION_TOP));
     }
@@ -2971,15 +2775,13 @@ public final class ProjectYPdaScreen extends Screen {
         enableDesignScissor(graphics, CONTENT_LEFT, top, CONTENT_RIGHT - 8, CONTENT_BOTTOM);
         try {
             for (var entry : entries) {
-                int height = NotificationHud.cardHeight(font, entry.notification(), NOTIFICATION_WIDTH);
-                if (y + height + 20 > top && y < CONTENT_BOTTOM) {
-                    String time = Instant.ofEpochMilli(entry.createdAtMillis()).atZone(ZoneId.systemDefault())
-                            .format(DateTimeFormatter.ofPattern("dd.MM.yyyy  HH:mm"));
-                    drawText(graphics, time, left + 2, y + 2, COLOR_MUTED, 8);
-                    NotificationHud.drawHistoryCard(graphics, modern, font, entry.notification(), left, y + 20,
-                            NOTIFICATION_WIDTH);
+                String time = formatStamp(entry.createdAtMillis());
+                int height = NotificationHud.cardHeight(font, entry.notification(), NOTIFICATION_WIDTH, time);
+                if (y + height > top && y < CONTENT_BOTTOM) {
+                    NotificationHud.drawHistoryCard(graphics, modern, font, entry.notification(), left, y,
+                            NOTIFICATION_WIDTH, time);
                 }
-                y += height + 34;
+                y += height + NOTIFICATION_GAP;
             }
         } finally {
             graphics.disableScissor();

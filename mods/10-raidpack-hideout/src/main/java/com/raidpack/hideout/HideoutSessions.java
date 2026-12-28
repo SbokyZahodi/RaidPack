@@ -44,7 +44,9 @@ public final class HideoutSessions {
         if (!kind.equals("board") && !kind.equals("workshop") && !kind.equals("laptop")
                 && !kind.equals("medbay") && !kind.equals("radio")) return;
         if (!HideoutService.access(player, kind, pos)) {
-            if (kind.equals("board") && !HideoutService.owns(player)) ProjectYNotifications.notify(player, Component.translatable("g2.hideout.other_stalker_shelter"));
+            if (kind.equals("board") && !HideoutService.owns(player)) {
+                player.displayClientMessage(Component.translatable("g2.hideout.other_stalker_shelter"), true);
+            }
             return;
         }
         if (!kind.equals("board") && !HideoutService.state(player).getBoolean(kind)) return;
@@ -125,13 +127,13 @@ public final class HideoutSessions {
             case "attachment" -> error = session.kind.equals("workshop") && session.workshopMode == WorkshopMode.WEAPON
                     ? com.raidpack.hideout.compat.TaczWorkshop.install(player, packet.argument(), session.gun, session.gunSlot)
                     : "g2.session.approach_workshop";
-            // Radio station: receiver controls, Tier 2 route scouting & North Trail Map barter.
+            // Radio station: receiver controls, track selection & Tier 2 route scouting.
             case "contribute_t2" -> error = session.kind.equals("radio") ? HideoutService.contributeTier2Route(player, packet.argument()) : "g2.session.approach_radio";
             case "unlock_t2" -> error = session.kind.equals("radio") ? HideoutService.unlockTier2Route(player) : "g2.session.approach_radio";
-            case "exchange_t2_pass" -> error = session.kind.equals("radio") ? HideoutService.exchangeTier2Pass(player, packet.argument()) : "g2.session.approach_radio";
             case "radio_toggle" -> error = session.kind.equals("radio") ? HideoutRadio.togglePower(player) : "g2.session.approach_radio";
             case "radio_next" -> error = session.kind.equals("radio") ? HideoutRadio.skipTrack(player) : "g2.session.approach_radio";
-            case "radio_load_cassette" -> error = session.kind.equals("radio") ? HideoutRadio.loadCassetteFromBackpack(player) : "g2.session.approach_radio";
+            case "radio_play_track" -> error = session.kind.equals("radio") ? HideoutRadio.selectTrack(player, packet.argument()) : "g2.session.approach_radio";
+            case "radio_load_cassette" -> error = session.kind.equals("radio") ? HideoutRadio.loadCassetteFromBackpack(player, packet.argument()) : "g2.session.approach_radio";
             // Laptop terminal: barter orders beyond the perimeter.
             case "barter_laptop" -> error = session.kind.equals("laptop") ? HideoutService.executeLaptopBarter(player, packet.argument()) : "g2.session.approach_laptop";
             // Medbay station: instant rehabilitation and medicine crafting.
@@ -189,9 +191,14 @@ public final class HideoutSessions {
                 }
             }
         } else if (s.kind.equals("radio")) {
-            details.putString("RadioTrackKey", HideoutRadio.currentTrackKey(player));
+            int currentTrack = HideoutRadio.currentTrackIndex(player);
+            int bagCassettesMask = HideoutRadio.bagLoadableCassettesMask(player);
+            details.putInt("RadioCurrentTrack", currentTrack);
+            details.putString("RadioTrackKey", currentTrack >= 0 ? HideoutRadio.TRACK_TITLES.get(currentTrack) : "");
+            details.putInt("RadioUnlockedMask", HideoutRadio.unlockedMask(state));
+            details.putInt("RadioBagCassettesMask", bagCassettesMask);
             details.putBoolean("RadioInterlude", HideoutRadio.isInInterlude(player));
-            details.putInt("RadioLoadableCassettes", HideoutRadio.countLoadableCassettes(player));
+            details.putInt("RadioLoadableCassettes", Integer.bitCount(bagCassettesMask));
             int radioLvl = HideoutProgression.level(state, "radio");
             RadioForecast.Forecast forecast = RadioForecast.sample(player, radioLvl);
             details.putBoolean(RadioForecast.KEY_UNLOCKED, forecast.unlocked());
@@ -201,19 +208,15 @@ public final class HideoutSessions {
             details.putBoolean(RadioForecast.KEY_SURGE_NEXT, forecast.surgeNextRaid());
             boolean t2Unlocked = HideoutProgression.isTier2Unlocked(state);
             details.putBoolean(HideoutProgression.TIER2_UNLOCKED_KEY, t2Unlocked);
-            details.putInt("Tier2PassCount", HideoutService.countTier2Passes(player));
-            var t2StageTag = new CompoundTag();
-            for (HideoutProgression.Requirement req : HideoutProgression.TIER2_ROUTE_STAGE.items()) {
-                neededIds.add(req.itemId());
-                t2StageTag.putInt(req.itemId(), HideoutProgression.contributed(
-                        state, HideoutProgression.TIER2_ROUTE_STATION, 1, req.itemId()));
-            }
-            progressTag.put(HideoutProgression.TIER2_ROUTE_STATION + "_1", t2StageTag);
-            details.put("UpgradeProgress", progressTag);
-            for (HideoutProgression.PassExchangeRecipe recipe : HideoutProgression.PASS_EXCHANGES) {
-                for (HideoutProgression.Requirement req : recipe.items()) {
+            if (!t2Unlocked) {
+                var t2StageTag = new CompoundTag();
+                for (HideoutProgression.Requirement req : HideoutProgression.TIER2_ROUTE_STAGE.items()) {
                     neededIds.add(req.itemId());
+                    t2StageTag.putInt(req.itemId(), HideoutProgression.contributed(
+                            state, HideoutProgression.TIER2_ROUTE_STATION, 1, req.itemId()));
                 }
+                progressTag.put(HideoutProgression.TIER2_ROUTE_STATION + "_1", t2StageTag);
+                details.put("UpgradeProgress", progressTag);
             }
         } else if (s.kind.equals("workshop")) {
             s.armors = HideoutWorkshop.armors(player);

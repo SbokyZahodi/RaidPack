@@ -96,9 +96,8 @@ public final class TraderDirector {
         }
         if (!TraderTrade.isMerchantTrader(traderId)) {
             // Leftover quest-givers do not trade: their work moved to the PDA.
-            // Notification carries a translatable component; the client renders it.
-            com.raidpack.network.ProjectYNotifications.notify(player,
-                    Component.translatable("g4.trader.not_trading", TraderTrade.displayName(traderId)));
+            player.displayClientMessage(
+                    Component.translatable("g4.trader.not_trading", TraderTrade.displayName(traderId)), true);
             return;
         }
         // The suit is the trader's rendered body now, not equipment.

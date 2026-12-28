@@ -22,16 +22,16 @@ final class NotificationHud {
     static final int WIDTH = 236;
     private static final int MESSAGE_WIDTH = 248;
     private static final int MIN_WIDTH = 132;
-    private static final int PAGE_ROWS = 12;
+    private static final int PAGE_ROWS = 5;
     private static final int HUD_LEFT = FieldHudLayout.MARGIN + 8;
     private static final float VISOR_TILT_DEGREES = -3.8F;
 
     private static final int PAD_LEFT = 30;
+    private static final int HISTORY_PAD_LEFT = 12;
     private static final int RIGHT_PAD = 14;
     private static final int INLINE_ICON = 19;
     private static final int ICON_GAP = 7;
     private static final int ITEM_SLOT = 26;
-    private static final int ITEM_TEXT_LEFT = PAD_LEFT + ITEM_SLOT + 8;
     private static final int TOP_PAD = 12;
     private static final int BOTTOM_PAD = 12;
     private static final int MIN_HEIGHT = 54;
@@ -97,12 +97,19 @@ final class NotificationHud {
         int batchTotal = TaskNotificationClient.batchTotal();
         int batchPos = TaskNotificationClient.batchPosition();
         String queueLabel = batchTotal > 1 ? batchPos + "/" + batchTotal : "";
+        boolean showSkipHint = batchTotal > 1;
 
-        int width = contentWidth(font, notification, maxWidth, queueLabel);
-        Card full = cachedLayout(font, notification, width, queueLabel);
         int rows = Math.max(1, Math.min(PAGE_ROWS,
                 (bottom - FieldHudLayout.MARGIN - TOP_PAD - BOTTOM_PAD - CONTEXT_GAP) / ROW_HEIGHT));
+        int width = contentWidth(font, notification, maxWidth, queueLabel, PAD_LEFT, showSkipHint);
+        Card full = cachedLayout(font, notification, width, queueLabel, PAD_LEFT, showSkipHint);
         int pages = Math.max(1, (full.titles().size() + full.contexts().size() + rows - 1) / rows);
+        if (!showSkipHint && pages > 1) {
+            showSkipHint = true;
+            width = contentWidth(font, notification, maxWidth, queueLabel, PAD_LEFT, true);
+            full = cachedLayout(font, notification, width, queueLabel, PAD_LEFT, true);
+            pages = Math.max(1, (full.titles().size() + full.contexts().size() + rows - 1) / rows);
+        }
         int pageTicks = pageTicks(notification, pages);
         int elapsed = TaskNotificationClient.visibleTicks(notification);
         int page = Math.min(pages - 1, elapsed / pageTicks);
@@ -112,10 +119,13 @@ final class NotificationHud {
         float remaining = Math.min(duration - elapsed, pageTicks - elapsed % pageTicks) - partialTick;
         float appearTicks = (elapsed % pageTicks) + partialTick;
         float pageFraction = clamp((pageTicks - (elapsed % pageTicks) - partialTick) / Math.max(1.0F, pageTicks));
-        String metaLabel = combineMeta(queueLabel, pages > 1 ? (page + 1) + "/" + pages : "");
+        String pageLabel = pages > 1
+                ? Component.translatable("pda.raidpack.notification.page", page + 1, pages).getString()
+                : "";
+        String metaLabel = combineMeta(queueLabel, pageLabel);
 
         drawHudVisor(graphics, ui, font, notification, layout, remaining, appearTicks, pageFraction,
-                metaLabel, HUD_LEFT, width, bottom);
+                metaLabel, showSkipHint, HUD_LEFT, width, bottom);
     }
 
     private static String combineMeta(String queueLabel, String pageLabel) {
@@ -140,17 +150,27 @@ final class NotificationHud {
     }
 
     static int cardHeight(Font font, TaskNotificationClient.Notification notification, int width) {
-        return cachedLayout(font, notification, width, "").height();
+        return cardHeight(font, notification, width, "");
+    }
+
+    static int cardHeight(Font font, TaskNotificationClient.Notification notification, int width, String timeLabel) {
+        return cachedLayout(font, notification, width, timeLabel == null ? "" : timeLabel, HISTORY_PAD_LEFT, false).height();
     }
 
     /** PDA archive card: clean flat dark card using the same icons and hierarchy. */
     static void drawHistoryCard(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
                                 TaskNotificationClient.Notification notification, int left, int top, int width) {
-        Card layout = cachedLayout(font, notification, width, "");
+        drawHistoryCard(graphics, ui, font, notification, left, top, width, "");
+    }
+
+    static void drawHistoryCard(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
+                                TaskNotificationClient.Notification notification, int left, int top, int width,
+                                String timeLabel) {
+        String meta = timeLabel == null ? "" : timeLabel;
+        Card layout = cachedLayout(font, notification, width, meta, HISTORY_PAD_LEFT, false);
         int right = left + width;
         int bottom = top + layout.height();
         boolean warning = isWarning(notification);
-        int accent = accentColor(notification);
 
         GlassTheme.fillRoundRect(ui, left, top, right, bottom, PDA_CARD_BG, 4.5F);
         ui.setColor(warning ? PDA_CARD_WARNING_BORDER : PDA_CARD_BORDER);
@@ -158,16 +178,14 @@ final class NotificationHud {
         ui.strokeRoundRect(left + 0.5F, top + 0.5F, right - 0.5F, bottom - 0.5F, 4.5F);
         ui.setStrokeWidth(1.0F);
 
-        ui.setColor(GlassTheme.withAlpha(accent, 0.85F));
-        ui.fillRoundRect(left + 6, top + 7, left + 8.5F, bottom - 7, 1.2F);
-
-        drawCardContent(graphics, ui, font, notification, layout, left, top, right, 1.0F, "", false, false);
+        drawCardContent(graphics, ui, font, notification, layout, left, top, right, 1.0F, meta,
+                HISTORY_PAD_LEFT, false, false);
     }
 
     private static void drawHudVisor(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
                                      TaskNotificationClient.Notification notification, Card layout,
                                      float remainingTicks, float appearTicks, float timerFraction,
-                                     String metaLabel, int left, int width, int bottom) {
+                                     String metaLabel, boolean showSkipHint, int left, int width, int bottom) {
         float fadeOutAlpha = remainingTicks <= TaskNotificationClient.FADE_TICKS
                 ? clamp(remainingTicks / TaskNotificationClient.FADE_TICKS) : 1.0F;
         float appear = appearTicks <= TaskNotificationClient.FADE_TICKS
@@ -253,7 +271,8 @@ final class NotificationHud {
             } finally {
                 graphics.pose().popPose();
             }
-            drawCardContent(graphics, ui, font, notification, layout, left, top, right, alpha, metaLabel, true, true);
+            drawCardContent(graphics, ui, font, notification, layout, left, top, right, alpha, metaLabel,
+                    PAD_LEFT, showSkipHint, true);
         } finally {
             graphics.pose().popPose();
         }
@@ -262,21 +281,22 @@ final class NotificationHud {
     private static void drawCardContent(GuiGraphics graphics, ExtendedGuiGraphics ui, Font font,
                                         TaskNotificationClient.Notification notification, Card layout,
                                         int left, int top, int right, float alpha, String metaLabel,
-                                        boolean showSkipHint, boolean waveBitmap) {
+                                        int padLeft, boolean showSkipHint, boolean waveBitmap) {
         int accent = accentColor(notification);
         boolean hasInlineHeader = !layout.itemCard() && !layout.titles().isEmpty();
-        int titleX = left + (layout.itemCard() ? ITEM_TEXT_LEFT
-                : hasInlineHeader ? PAD_LEFT + INLINE_ICON + ICON_GAP : PAD_LEFT);
-        int contextX = left + (layout.itemCard() ? ITEM_TEXT_LEFT : PAD_LEFT);
+        int itemTextLeft = padLeft + ITEM_SLOT + 8;
+        int titleX = left + (layout.itemCard() ? itemTextLeft
+                : hasInlineHeader ? padLeft + INLINE_ICON + ICON_GAP : padLeft);
+        int contextX = left + (layout.itemCard() ? itemTextLeft : padLeft);
 
         if (layout.itemCard()) {
             if (isAchievementCard(notification)) {
-                drawAchievementSlot(graphics, notification, layout, left, top, alpha);
+                drawAchievementSlot(graphics, notification, layout, left, top, padLeft, alpha);
             } else {
-                drawItemSlot(graphics, font, notification, layout, left, top, alpha);
+                drawItemSlot(graphics, font, notification, layout, left, top, padLeft, alpha);
             }
         } else if (hasInlineHeader) {
-            int iconX = left + PAD_LEFT;
+            int iconX = left + padLeft;
             int iconY = Math.round(top + layout.textTop() - 4.5F);
             // Flat PDA cards draw vector icons; bloom bitmaps are HUD-only
             // (inside the device capture their transparent corners show the world).
@@ -310,7 +330,7 @@ final class NotificationHud {
 
         drawRightSlot(graphics, ui, font, notification, layout, right, top, alpha, metaLabel, showSkipHint);
 
-        int contextColor = (layout.radioBody() || achievement) ? TEXT_BRIGHT : TEXT_MUTED;
+        int contextColor = layout.radioBody() ? TEXT_BRIGHT : TEXT_MUTED;
         for (int row = 0; row < layout.contexts().size(); row++) {
             text(graphics, font, layout.contexts().get(row), contextX,
                     top + layout.contextTop() + row * ROW_HEIGHT, color(contextColor, alpha));
@@ -318,15 +338,16 @@ final class NotificationHud {
     }
 
     private static Card cachedLayout(Font font, TaskNotificationClient.Notification notification,
-                                     int width, String metaLabel) {
+                                     int width, String metaLabel, int padLeft, boolean showSkipHint) {
         int metaReserve = metaWidth(font, metaLabel);
         CachedCard cached = LAYOUTS.get(notification);
-        if (cached == null || cached.width() != width || cached.metaReserve() != metaReserve) {
-            Card layout = layout(font, notification, width, metaReserve);
+        if (cached == null || cached.width() != width || cached.metaReserve() != metaReserve
+                || cached.padLeft() != padLeft || cached.showSkipHint() != showSkipHint) {
+            Card layout = layout(font, notification, width, metaReserve, padLeft, showSkipHint);
             if (LAYOUTS.size() > 512) {
                 LAYOUTS.clear();
             }
-            cached = new CachedCard(width, metaReserve, layout);
+            cached = new CachedCard(width, metaReserve, padLeft, showSkipHint, layout);
             LAYOUTS.put(notification, cached);
         }
         return cached.card();
@@ -343,18 +364,20 @@ final class NotificationHud {
     }
 
     private static int contentWidth(Font font, TaskNotificationClient.Notification notification,
-                                    int maximum, String metaLabel) {
+                                    int maximum, String metaLabel, int padLeft, boolean showSkipHint) {
         boolean itemCard = notification.receivedItem() != null || isAchievementCard(notification);
         String value = valueText(notification);
         int amount = value.isEmpty() ? 0 : font.width(value) + 10
                 + (valueHasGlyph(notification) ? VALUE_GLYPH + 3 : 0);
         int meta = metaWidth(font, metaLabel);
-        int titleLeft = itemCard ? ITEM_TEXT_LEFT : PAD_LEFT + INLINE_ICON + ICON_GAP;
-        int contextLeft = itemCard ? ITEM_TEXT_LEFT : PAD_LEFT;
+        int itemTextLeft = padLeft + ITEM_SLOT + 8;
+        int titleLeft = itemCard ? itemTextLeft : padLeft + INLINE_ICON + ICON_GAP;
+        int contextLeft = itemCard ? itemTextLeft : padLeft;
+        int skipReserve = showSkipHint ? 22 : 0;
         int titleNeeded = titleLeft + paragraphWidth(font, titleText(notification))
-                + amount + meta + RIGHT_PAD;
+                + amount + meta + RIGHT_PAD + (NotificationPresentation.plainText(contextText(notification)).isBlank() ? skipReserve : 0);
         int contextNeeded = contextLeft + paragraphWidth(font, contextText(notification))
-                + RIGHT_PAD + 22;
+                + RIGHT_PAD + skipReserve;
         return Math.min(maximum, Math.max(MIN_WIDTH, Math.max(titleNeeded, contextNeeded)));
     }
 
@@ -367,7 +390,7 @@ final class NotificationHud {
     }
 
     private static Card layout(Font font, TaskNotificationClient.Notification notification,
-                               int width, int metaReserve) {
+                               int width, int metaReserve, int padLeft, boolean showSkipHint) {
         boolean itemCard = notification.receivedItem() != null || isAchievementCard(notification);
         boolean radioBody = notification.kind() == TaskNotificationClient.Kind.RADIO;
         String value = valueText(notification);
@@ -375,14 +398,18 @@ final class NotificationHud {
         int valueWidth = value.isEmpty() ? 0
                 : font.width(value) + (valueIcon ? VALUE_GLYPH + 3 : 0) + 10;
 
-        int titleLeft = itemCard ? ITEM_TEXT_LEFT : PAD_LEFT + INLINE_ICON + ICON_GAP;
-        int contextLeft = itemCard ? ITEM_TEXT_LEFT : PAD_LEFT;
-        int titleRoom = Math.max(44, width - titleLeft - RIGHT_PAD - valueWidth - metaReserve);
+        int itemTextLeft = padLeft + ITEM_SLOT + 8;
+        int titleLeft = itemCard ? itemTextLeft : padLeft + INLINE_ICON + ICON_GAP;
+        int contextLeft = itemCard ? itemTextLeft : padLeft;
+        int skipReserve = showSkipHint ? 20 : 0;
+        Component context = contextText(notification);
+        boolean hasContext = !NotificationPresentation.plainText(context).isBlank();
+        int titleSkipReserve = (!hasContext && showSkipHint) ? skipReserve : 0;
+        int titleRoom = Math.max(44, width - titleLeft - RIGHT_PAD - Math.max(valueWidth + metaReserve, titleSkipReserve));
         List<String> titles = NotificationPresentation.paragraphs(font, titleText(notification), titleRoom);
 
-        int contextRoom = Math.max(48, width - contextLeft - RIGHT_PAD - 18);
-        List<String> contexts = NotificationPresentation.paragraphs(font, contextText(notification),
-                contextRoom);
+        int contextRoom = Math.max(48, width - contextLeft - RIGHT_PAD - skipReserve);
+        List<String> contexts = NotificationPresentation.paragraphs(font, context, contextRoom);
         return card(titles, contexts, value, valueIcon, itemCard, radioBody);
     }
 
@@ -414,9 +441,6 @@ final class NotificationHud {
             return NotificationPresentation.plainText(notification.title());
         }
         var received = notification.receivedItem();
-        if (notification.kind() == TaskNotificationClient.Kind.PURCHASE) {
-            return NotificationPresentation.plainText(notification.rewardLabel());
-        }
         if (received != null && notification.kind() == TaskNotificationClient.Kind.ITEM) {
             return "+" + received.stack().getCount();
         }
@@ -453,37 +477,40 @@ final class NotificationHud {
         if (rewards == null) {
             return notification.rewardLabel();
         }
-        StringBuilder text = new StringBuilder(sentenceCase(notification.completedLabel()));
+        StringBuilder text = new StringBuilder();
         if (rewards.money() != 0) {
-            text.append(CONTEXT_SEPARATOR).append(NotificationPresentation.plainText(
+            text.append(NotificationPresentation.plainText(
                     Component.translatable(MONEY_TOKEN_KEY,
                             NotificationPresentation.signedNumber(rewards.money()))));
         }
         String items = NotificationPresentation.plainText(rewards.items());
         if (!items.isBlank()) {
-            text.append(CONTEXT_SEPARATOR).append(items);
+            if (!text.isEmpty()) {
+                text.append(CONTEXT_SEPARATOR);
+            }
+            text.append(items);
         }
-        return Component.literal(text.toString());
+        return text.isEmpty() ? Component.empty() : Component.literal(text.toString());
     }
 
     private static void drawAchievementSlot(GuiGraphics graphics,
                                             TaskNotificationClient.Notification notification, Card layout,
-                                            int left, int top, float alpha) {
+                                            int left, int top, int padLeft, float alpha) {
         int slotTop = top + (layout.height() - ITEM_SLOT) / 2;
-        int slotLeft = left + PAD_LEFT;
+        int slotLeft = left + padLeft;
         AchievementIcons.drawTinted(graphics, notification.achievementId(),
                 slotLeft + 1, slotTop + 1, ITEM_SLOT - 2, ACCENT_SAND, alpha);
     }
 
     private static void drawItemSlot(GuiGraphics graphics, Font font,
                                      TaskNotificationClient.Notification notification, Card layout,
-                                     int left, int top, float alpha) {
+                                     int left, int top, int padLeft, float alpha) {
         var received = notification.receivedItem();
         if (received == null) {
             return;
         }
         int slotTop = top + Math.min((layout.height() - ITEM_SLOT) / 2, layout.textTop() + 1);
-        int slotLeft = left + PAD_LEFT;
+        int slotLeft = left + padLeft;
         var icon = received.stack().copy();
         icon.setCount(1);
         graphics.setColor(1, 1, 1, alpha);
@@ -594,6 +621,6 @@ final class NotificationHud {
                         String value, boolean valueIcon, boolean itemCard, boolean radioBody, int height) {
     }
 
-    private record CachedCard(int width, int metaReserve, Card card) {
+    private record CachedCard(int width, int metaReserve, int padLeft, boolean showSkipHint, Card card) {
     }
 }

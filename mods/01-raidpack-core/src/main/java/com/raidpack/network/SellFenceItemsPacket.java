@@ -31,7 +31,6 @@ public record SellFenceItemsPacket() {
                 if (payout <= 0) {
                     return;
                 }
-                ModNetworking.sendToPlayer(player, new ShowSaleCompletedPacket(payout));
                 TraderTrade.notifyFenceDeal(player, menu.fencePosition());
             });
         }

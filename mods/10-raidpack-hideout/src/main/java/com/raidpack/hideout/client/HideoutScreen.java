@@ -98,7 +98,7 @@ public final class HideoutScreen extends Screen {
             int doneSteps = 0;
             for (String id : HideoutRules.UPGRADES) doneSteps += stationLevel(state, id);
             drawFooter(c, CONTENT_X, CONTENT_RIGHT, PANEL_BOTTOM, feedback, false,
-                    doneSteps, totalSteps, "", this::onClose);
+                    doneSteps, totalSteps, "");
 
             if (!hover.isEmpty()) {
                 GlassHoverCard.drawField(g, c.ui, font, GlassHoverCard.ofItem(hover),
@@ -121,7 +121,8 @@ public final class HideoutScreen extends Screen {
     private void drawHeader() {
         PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.FURNITURE, CONTENT_X, PANEL_Y + 22, 19, ACCENT);
         boldText(c, WorkshopCanvas.tr("g2.hideout.development_title_upper"), CONTENT_X + 28, PANEL_Y + 23, 1.28F, TEXT);
-        drawBalance(c, CONTENT_RIGHT, PANEL_Y, state.roubles());
+        drawCloseButton(c, CONTENT_RIGHT, PANEL_Y + 18, this::onClose);
+        drawBalance(c, CONTENT_RIGHT - 38, PANEL_Y, state.roubles());
     }
 
     private void drawStationsGrid(GuiGraphics g) {
@@ -147,12 +148,10 @@ public final class HideoutScreen extends Screen {
         String installError = owned ? "" : WorkshopCanvas.trMessage(state.details().getString(id + "Error"));
 
         boolean confirming = confirmation.equals("station:" + id);
-        boolean hovered = c.over(card);
 
-        int bodyFill = confirming ? CARD_FILL_CONFIRM : (hovered ? CARD_FILL_HOVER : CARD_FILL);
+        int bodyFill = confirming ? CARD_FILL_CONFIRM : CARD_FILL;
         int border = confirming ? ACCENT
                 : maxed ? DONE_BORDER
-                : hovered ? 0x90FFAF32
                 : QUIET_BORDER;
         c.box(card, bodyFill, 0, 5);
         c.outline(card, border, confirming ? 1.1F : 0.7F, 5);
@@ -164,29 +163,13 @@ public final class HideoutScreen extends Screen {
 
         int statusY = stage.bottom() + 8;
         if (owned) {
-            boolean radio = id.equals("radio");
-            boolean playing = radio && state.details().getBoolean("RadioPlaying");
             String lvlText = WorkshopCanvas.tr("g2.hideout.level_badge",
                     HideoutProgression.roman(level), HideoutProgression.roman(HideoutProgression.MAX_LEVEL));
             float textW = c.measure(lvlText, 0.84F);
             int iconW = 15;
             float startX = stage.centerX() - (iconW + textW) / 2.0F;
-            if (radio && playing) {
-                drawEqualizer(c, startX, statusY, elapsedSec);
-            } else if (radio) {
-                PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.SIGNAL, startX, statusY, 10, DIM);
-            } else {
-                PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.CHECK, startX, statusY, 10, maxed ? DONE_GREEN : ACCENT);
-            }
-            c.text(lvlText, startX + iconW, statusY + 0.5F, 0.84F,
-                    maxed ? DONE_GREEN : ((!radio || playing) ? ACCENT : MUTED));
-
-            if (radio) {
-                int unlocked = state.details().getInt("RadioUnlockedCount");
-                int total = Math.max(1, state.details().getInt("RadioTotalTracks"));
-                c.center(WorkshopCanvas.tr("g2.radio.tracks_count", unlocked, total),
-                        stage.centerX(), statusY + 18, 0.78F, unlocked >= total ? DONE_GREEN : MUTED);
-            }
+            PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.CHECK, startX, statusY, 10, maxed ? DONE_GREEN : ACCENT);
+            c.text(lvlText, startX + iconW, statusY + 0.5F, 0.84F, maxed ? DONE_GREEN : ACCENT);
         } else {
             c.center(WorkshopCanvas.tr("g2.hideout.not_installed_short"),
                     stage.centerX(), statusY + 1, 0.78F, DIM);
@@ -219,42 +202,24 @@ public final class HideoutScreen extends Screen {
             drawLevelZeroBody(g, card, id, next, installError, confirming, rx, rw, bodyY);
         } else if (next != null) {
             drawUpgradeBody(g, card, id, next, confirming, rx, rw, bodyY);
-        } else {
-            drawMaxedBody(card, id, rx, rw, bodyY);
         }
     }
 
     private void drawLevelZeroBody(GuiGraphics g, Rect card, String id, HideoutProgression.Stage next,
                                    String error, boolean confirming, int rx, int rw, int bodyY) {
-        drawTraits(id, false, rx, bodyY);
-
         int price = next != null ? next.roubles() : HideoutRules.price(id);
         boolean affordable = state.roubles() >= price;
         boolean canBuy = error.isBlank() && affordable && !waiting;
 
-        int statusY = bodyY + 34;
-        PdaGlyphs.Icon icon;
-        String statusText;
-        int statusColor;
-        if (confirming) {
-            icon = PdaGlyphs.Icon.COIN;
-            statusText = WorkshopCanvas.tr("g2.hideout.confirm_spend", money(price));
-            statusColor = ACCENT_BRIGHT;
-        } else if (!error.isBlank()) {
-            icon = PdaGlyphs.Icon.INFO;
-            statusText = error;
-            statusColor = ERROR;
-        } else if (!affordable) {
-            icon = PdaGlyphs.Icon.COIN;
-            statusText = WorkshopCanvas.tr("g2.hideout.not_enough", money(price - state.roubles()));
-            statusColor = ERROR;
-        } else {
-            icon = PdaGlyphs.Icon.CHECK;
-            statusText = WorkshopCanvas.tr("g2.hideout.free_space");
-            statusColor = MUTED;
+        if (!confirming && (!error.isBlank() || !affordable)) {
+            int statusY = bodyY + 14;
+            PdaGlyphs.Icon icon = !error.isBlank() ? PdaGlyphs.Icon.INFO : PdaGlyphs.Icon.COIN;
+            String statusText = !error.isBlank()
+                    ? error
+                    : WorkshopCanvas.tr("g2.hideout.not_enough", money(price - state.roubles()));
+            PdaGlyphs.draw(c.ui, icon, rx, statusY, 12, ERROR);
+            drawWrapped(c, statusText, rx + 18, statusY, 0.80F, rw - 18, 13, 2, ERROR);
         }
-        PdaGlyphs.draw(c.ui, icon, rx, statusY, 12, statusColor);
-        drawWrapped(c, statusText, rx + 18, statusY, 0.80F, rw - 18, 13, 2, statusColor);
 
         int btnX = card.x() + 12;
         int btnW = card.width() - 24;
@@ -265,7 +230,8 @@ public final class HideoutScreen extends Screen {
             int gap = 8;
             c.button(new Rect(btnX, btnY, cancelW, btnH), WorkshopCanvas.tr("g2.common.cancel"), !waiting, () -> confirmation = "");
             grainPrimaryButton(c, g, new Rect(btnX + cancelW + gap, btnY, btnW - cancelW - gap, btnH),
-                    waiting ? WorkshopCanvas.tr("g2.hideout.installing") : WorkshopCanvas.tr("g2.common.confirm"),
+                    waiting ? WorkshopCanvas.tr("g2.hideout.installing")
+                            : WorkshopCanvas.tr("g2.hideout.confirm_install", money(price)),
                     canBuy, () -> request("buy", id));
         } else {
             grainPrimaryButton(c, g, new Rect(btnX, btnY, btnW, btnH),
@@ -319,16 +285,18 @@ public final class HideoutScreen extends Screen {
                     WorkshopCanvas.tr("g2.hideout.confirm_upgrade", roman, money(next.roubles())),
                     canUpgrade, () -> request("upgrade", id));
         } else if (!allItemsDone) {
-            int depositW = (btnW - 8) / 2;
-            int upgW = btnW - depositW - 8;
-            boolean canDeposit = depositableTotal > 0 && !waiting;
-            grainPrimaryButton(c, g, new Rect(btnX, btnY, depositW, btnH),
-                    canDeposit
-                            ? WorkshopCanvas.tr("g2.hideout.deposit_all", depositableTotal)
-                            : WorkshopCanvas.tr("g2.hideout.deposit_none"),
-                    canDeposit, () -> request("contribute", id));
-            c.button(new Rect(btnX + depositW + 8, btnY, upgW, btnH),
-                    WorkshopCanvas.tr("g2.hideout.upgrade_to", roman), false, () -> { });
+            if (depositableTotal > 0) {
+                int depositW = (btnW - 8) / 2;
+                int upgW = btnW - depositW - 8;
+                grainPrimaryButton(c, g, new Rect(btnX, btnY, depositW, btnH),
+                        WorkshopCanvas.tr("g2.hideout.deposit_all", depositableTotal),
+                        !waiting, () -> request("contribute", id));
+                c.button(new Rect(btnX + depositW + 8, btnY, upgW, btnH),
+                        WorkshopCanvas.tr("g2.hideout.upgrade_to", roman), false, () -> { });
+            } else {
+                c.button(new Rect(btnX, btnY, btnW, btnH),
+                        WorkshopCanvas.tr("g2.hideout.deposit_none"), false, () -> { });
+            }
         } else {
             String label = affordable
                     ? WorkshopCanvas.tr("g2.hideout.upgrade_to", roman)
@@ -336,23 +304,6 @@ public final class HideoutScreen extends Screen {
             grainPrimaryButton(c, g, new Rect(btnX, btnY, btnW, btnH), label, canUpgrade,
                     () -> confirmation = "station:" + id);
         }
-    }
-
-    private void drawMaxedBody(Rect card, String id, int rx, int rw, int bodyY) {
-        PdaGlyphs.draw(c.ui, PdaGlyphs.Icon.CHECK, rx, bodyY + 8, 12, DONE_GREEN);
-        c.textFit(WorkshopCanvas.tr("g2.hideout.max_level_reached"), rx + 18, bodyY + 8, 0.88F, rw - 18, DONE_GREEN);
-        drawTraits(id, true, rx, bodyY + 34);
-
-        int btnX = card.x() + 14;
-        int btnW = card.width() - 28;
-        int btnY = card.bottom() - 36;
-        String hintKey = switch (id) {
-            case "radio" -> "g2.radio.action_open";
-            case "laptop" -> "g2.laptop.action_open";
-            case "medbay" -> "g2.medbay.action_open";
-            default -> "g2.workshop.action_open";
-        };
-        c.center(WorkshopCanvas.tr(hintKey), btnX + btnW / 2.0F, btnY + 6, 0.86F, MUTED);
     }
 
     private void drawPreview(GuiGraphics g, Rect stage, String id) {
@@ -374,38 +325,11 @@ public final class HideoutScreen extends Screen {
         PdaGlyphs.draw(c.ui, fallback, stage.centerX() - 22, stage.centerY() - 22, 44, ACCENT_SOFT);
     }
 
-    private void drawTraits(String id, boolean owned, int startX, int y) {
-        if (id.equals("radio")) {
-            int next = traitChip(startX, y, PdaGlyphs.Icon.WAVEFORM, WorkshopCanvas.tr("g2.hideout.trait_music"), owned);
-            traitChip(next + 6, y, PdaGlyphs.Icon.NAVIGATION, WorkshopCanvas.tr("g2.hideout.trait_routes"), owned);
-            return;
-        }
-        if (id.equals("laptop")) {
-            int next = traitChip(startX, y, PdaGlyphs.Icon.CRATE, WorkshopCanvas.tr("g2.hideout.trait_barter"), owned);
-            traitChip(next + 6, y, PdaGlyphs.Icon.SIGNAL, WorkshopCanvas.tr("g2.hideout.trait_orders"), owned);
-            return;
-        }
-        if (id.equals("medbay")) {
-            int next = traitChip(startX, y, PdaGlyphs.Icon.MEDICAL, WorkshopCanvas.tr("g2.hideout.trait_rehab"), owned);
-            traitChip(next + 6, y, PdaGlyphs.Icon.RADIATION, WorkshopCanvas.tr("g2.hideout.trait_decon"), owned);
-            return;
-        }
-        int next = traitChip(startX, y, PdaGlyphs.Icon.TOOL, WorkshopCanvas.tr("g2.hideout.trait_repair"), owned);
-        traitChip(next + 6, y, PdaGlyphs.Icon.ARMOR, WorkshopCanvas.tr("g2.hideout.trait_mods"), owned);
-    }
-
-    private int traitChip(int x, int y, PdaGlyphs.Icon icon, String label, boolean owned) {
-        float size = 0.86F;
-        PdaGlyphs.draw(c.ui, icon, x, y + 4, 12, owned ? ACCENT : ACCENT_SOFT);
-        c.text(label, x + 16, y + 5, size, MUTED);
-        return x + 16 + (int) Math.ceil(c.measure(label, size)) + 10;
-    }
-
     private static String equipmentId(String id) {
         return switch (id) {
             case "radio" -> "sfz_laoshishouyinji";
-            case "laptop" -> "sfz_diannao";
-            case "medbay" -> "yao_xiang_2";
+            case "laptop" -> "bi_ji_ben";
+            case "medbay" -> "yi_liao_gui_1";
             default -> "gong_zuo_tai_3";
         };
     }
