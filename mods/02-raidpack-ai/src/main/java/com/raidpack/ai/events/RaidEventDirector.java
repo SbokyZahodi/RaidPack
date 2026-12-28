@@ -40,6 +40,7 @@ import com.raidpack.network.SyncMapMarkersPacket;
 import com.raidpack.pda.ProjectYQuestDirector;
 import com.raidpack.pda.QuestLocation;
 import com.raidpack.pda.RaidRatingRewards;
+import com.raidpack.world.RaidTier;
 import com.raidpack.simulation.api.Faction;
 import com.raidpack.simulation.api.FactionMembership;
 import com.raidpack.simulation.api.SimulationTypes.Position;
@@ -815,10 +816,14 @@ public final class RaidEventDirector {
 
     private String fieldOwner(Encounter event) { return session + "_" + event.kind; }
     private AnomalousDeviceEntity device(Encounter event, int mode) {
+        return device(event, mode, RaidTier.SOUTH);
+    }
+    private AnomalousDeviceEntity device(Encounter event, int mode, RaidTier raidTier) {
         var device = AnomalousEventContent.DEVICE.get().create(level);
         if (device == null) return null;
         device.moveTo(event.anchor.x, event.anchor.y, event.anchor.z, level.random.nextFloat() * 360, 0);
         device.configure(mode);
+        device.setRaidTier(raidTier);
         if (!level.noCollision(device) || !add(device, event)) return null;
         event.crate = device.getUUID();
         return device;
@@ -923,7 +928,7 @@ public final class RaidEventDirector {
         if (placed.size() < AnomalousEventRules.ANOMALY_MIN_PLACED) return false;
         var raidTier = AnomalousEventRules.unstableRaidTier(AgropromRaid.location(player));
         event.sealedReward = AnomalousContainerItem.sealedUnstable(level, raidTier);
-        if (device(event, AnomalousDeviceEntity.UNSTABLE) == null) return false;
+        if (device(event, AnomalousDeviceEntity.UNSTABLE, raidTier) == null) return false;
         EventAnomalyFields.put(level, fieldOwner(event), hazards);
         return true;
     }

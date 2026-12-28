@@ -108,6 +108,24 @@ public record InfectionChannel(int level, int doseRemainder, int clearanceRemain
                 updated == 0 ? 0 : remainder);
     }
 
+    /**
+     * Unexposed ticks remaining in one {@code elapsedTicks} passive scan window
+     * after accounting for unique ticks already covered by continuous external
+     * sources (whether they ran before or after {@code AnomalyManager} on the
+     * current tick).
+     */
+    public static int unexposedTicksAfterExternal(int elapsedTicks, int externalTicksInWindow,
+                                                  long lastExternalTick, long now) {
+        if (elapsedTicks <= 0) {
+            return 0;
+        }
+        int covered = Math.max(0, Math.min(elapsedTicks, externalTicksInWindow));
+        if (covered <= 0 || lastExternalTick < now - elapsedTicks || lastExternalTick > now) {
+            return elapsedTicks;
+        }
+        return Math.max(0, elapsedTicks - covered);
+    }
+
     private InfectionChannel applyCommonDelta(long netCommon) {
         if (netCommon == 0L) {
             return this;

@@ -235,10 +235,10 @@ void projecty_headlamp_hand_lighting(
 	vec3 tint = projectyHeadlampColor * vec3(0.96, 0.97, 0.99);
 
 	// Real headlamp irradiance level on arms/weapons/medkits (~0.5 m from forehead), keeping shaded faces deep
-	out_irr = tint * ((0.18 + 2.35 * pow(diff_term, 1.32) * mix(0.24, 1.0, back_guard)) * ao_weight * power * hand_scale);
+	out_irr = tint * ((0.16 + 1.75 * pow(diff_term, 1.25) * mix(0.28, 1.0, back_guard)) * ao_weight * power * hand_scale);
 
 	// Clean satin sheen on armor plates, weapon bevels and medkit casing (albedo-tinted, never plastic white)
-	float rough = 0.44;
+	float rough = clamp(material.roughness, 0.38, 0.62);
 	float a = rough * rough;
 	float a2 = a * a;
 	float denom = (NoH * NoH) * (a2 - 1.0) + 1.0;
@@ -248,8 +248,8 @@ void projecty_headlamp_hand_lighting(
 	float G = (NoV / (NoV * (1.0 - k) + k)) * (NoL / (NoL * (1.0 - k) + k));
 	vec3 f0 = mix(vec3(0.032), material.albedo * 0.85 + vec3(0.025), 0.60);
 	vec3 F = f0 + (vec3(1.0) - f0) * pow(clamp(1.0 - VoH, 0.0, 1.0), 5.0);
-	vec3 brdf = min((D * G * F) / max(4.0 * NoV * NoL, 1.0e-4), vec3(1.6));
-	out_spec = tint * brdf * (NoL * ao_weight * 0.65 * power);
+	vec3 brdf = min((D * G * F) / max(4.0 * NoV * NoL, 1.0e-4), vec3(1.4));
+	out_spec = tint * brdf * (NoL * ao_weight * 0.55 * power);
 }
 
 vec3 projecty_headlamp_irradiance(vec3 scene_pos, vec3 normal, vec3 flat_normal, float ao) {
@@ -721,6 +721,12 @@ def build_shaderpack(source: Path) -> tuple[dict[str, bytes], dict]:
         "const float albedo = 0.08; // Project Y Underground Test: deeper crevice occlusion",
         "GTAO multibounce albedo",
     )
+    d3 = replace_once(
+        d3,
+        "\tdepth += 0.38 * float(depth < hand_depth); // Hand lighting fix from Capt Tatsu",
+        "\tif (depth < hand_depth) {\n\t\tao.xyz = vec3(1.0, 1.0, 1.0 - (depth + 0.38));\n\t\treturn;\n\t}\n\tdepth += 0.38 * float(depth < hand_depth); // Hand lighting fix from Capt Tatsu",
+        "deferred3 skip world GTAO on first-person hand",
+    )
     write("shaders/program/deferred3.glsl", d3)
 
     # 3. solid.glsl: safe orthogonalized TBN + labPBR cavity AO + 2-tap Mikkelsen auto-bump (<=16m)
@@ -777,14 +783,18 @@ normal = tbn * normal;
 \tbool has_normal_map = (length(normal_map.xy - vec2(0.5)) > 0.012) || (normal_map.z < 0.98);
 \tif (has_normal_map) {
 \t\tdecode_normal_map(normal_map, normal, material_ao);
-\t\t#if !defined PROGRAM_GBUFFERS_ENTITIES
+\t\t#if !defined PROGRAM_GBUFFERS_ENTITIES && !defined PROGRAM_GBUFFERS_HAND
 \t\tnormal.xy *= 1.15;
 \t\tnormal.z = sqrt(clamp01(1.0 - dot(normal.xy, normal.xy)));
 \t\t#endif
 \t\tmat3 safe_tbn = projecty_safe_tbn(tbn, scene_pos, uv, geom_normal);
 \t\tnormal = normalize(safe_tbn * normal);
+\t\t#if defined PROGRAM_GBUFFERS_HAND
+\t\tadjusted_light_levels *= mix(0.85, 1.0, material_ao);
+\t\t#else
 \t\tadjusted_light_levels *= mix(0.55, 1.0, material_ao);
 \t\tbase_color.rgb *= mix(0.70, 1.0, material_ao);
+\t\t#endif
 \t} else {
 \t\tnormal = geom_normal;
 \t\tbool allow_bump = (material_mask != 1u) && (material_mask < 2u || material_mask > 5u) && (material_mask != 18u) && (material_mask != 32u) && (material_mask != 80u);
@@ -889,6 +899,12 @@ normal = tbn * normal;
         new_hl_block,
         "diffuse_lighting headlamp call",
     )
+    diff = replace_once(
+        diff,
+        "mix(1.0, metal_diffuse_amount, float(material.is_metal))",
+        "mix(1.0, mix(metal_diffuse_amount, 0.78, smoothstep(0.06, 0.45, material.roughness)), float(material.is_metal))",
+        "diffuse_lighting rough metal ambient fallback",
+    )
     write("shaders/include/light/diffuse_lighting.glsl", diff)
 
     # 7. deferred4.glsl: compute headlamp origin + 16-step screen-space contact shadow and pass to get_diffuse_lighting
@@ -961,9 +977,23 @@ normal = tbn * normal;
         "\t\t\tprojecty_eye_tapetum = smoothstep(0.60, 0.80, material.f0.x);\n"
         "\t\t\tmaterial.f0 = mix(material.f0, vec3(0.055), projecty_eye_tapetum);\n"
         "\t\t}\n\n"
-        "\t\t// Project Y Underground Test: headlamp contact shadows + crisp first-person Hand-AO\n"
+        "\t\t// Project Y: Rebalance first-person weapon & hand PBR + clean AO.\n"
+        "\t\t// TaCZ _s.png tags ~99% of guns (even grey receivers & polymer) as raw Iron (G=230),\n"
+        "\t\t// which crushes diffuse to 10% without an environment cubemap/rough SSR.\n"
+        "\t\t// Keep true gunmetal grey diffuse + satin steel specular without world-GTAO bleed.\n"
         "\t\tif (projecty_is_hand) {\n"
-        "\t\t\tao *= projecty_hand_ao(uv, projecty_raw_depth, flat_normal, texel);\n"
+        "\t\t\tao = 1.0;\n"
+        "\t\t\tif (material.is_metal) {\n"
+        "\t\t\t\tmaterial.is_metal = false;\n"
+        "\t\t\t\tmaterial.is_hardcoded_metal = false;\n"
+        "\t\t\t\tmaterial.roughness = clamp(mix(material.roughness, 0.48, 0.45), 0.36, 0.70);\n"
+        "\t\t\t\tmaterial.f0 = mix(vec3(0.045), clamp(material.albedo * 1.40 + vec3(0.040), vec3(0.045), vec3(0.22)), 0.65);\n"
+        "\t\t\t\tmaterial.ssr_multiplier = 0.0;\n"
+        "\t\t\t} else {\n"
+        "\t\t\t\tmaterial.roughness = max(material.roughness, 0.48);\n"
+        "\t\t\t\tmaterial.f0 = min(material.f0, vec3(0.045));\n"
+        "\t\t\t\tmaterial.ssr_multiplier = 0.0;\n"
+        "\t\t\t}\n"
         "\t\t}\n"
         "\t\tvec3 projecty_hl_pos = projecty_headlamp_origin(gbufferModelViewInverse);\n"
         "\t\tfloat projecty_hl_shadow = projecty_headlamp_contact_shadow(\n"
@@ -1010,6 +1040,12 @@ normal = tbn * normal;
     c1 = read("shaders/program/composite1.glsl")
     c1 = replace_once(
         c1,
+        "\tdepth0 += 0.38 * float(depth0 < hand_depth); // Hand lighting fix from Capt Tatsu",
+        "\tbool projecty_is_hand_c1 = depth0 < hand_depth;\n\tdepth0 += 0.38 * float(projecty_is_hand_c1); // Hand lighting fix from Capt Tatsu",
+        "composite1 hand flag",
+    )
+    c1 = replace_once(
+        c1,
         "\t\tdecode_specular_map(specular_map, material);",
         "\t\tdecode_specular_map(specular_map, material);\n"
         "\t\tif (material_mask == 240u && !material.is_metal && material.f0.x > 0.60) {\n"
@@ -1025,8 +1061,8 @@ normal = tbn * normal;
         "#else\n"
         "\tconst bool projecty_run_refl = true;\n"
         "#endif\n"
-        "\tif (projecty_run_refl && material.ssr_multiplier > eps && (depth0 < 1.0 || front_is_dh_terrain)) {",
-        "composite1 skip sky-only reflections underground",
+        "\tif (projecty_run_refl && !projecty_is_hand_c1 && material.ssr_multiplier > eps && (depth0 < 1.0 || front_is_dh_terrain)) {",
+        "composite1 skip sky-only reflections underground and on hand",
     )
     write("shaders/program/composite1.glsl", c1)
 

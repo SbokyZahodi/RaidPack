@@ -24,7 +24,7 @@ const refs = {
   objectType: document.querySelector("#object-type"),
   anomalyZoneGroup: document.querySelector("#anomaly-zone-group"),
   anomalyChoices: document.querySelector("#anomaly-choices"),
-  anomalyDense: document.querySelector("#anomaly-dense"),
+  anomalyDensity: document.querySelector("#anomaly-density"),
   anomalyTier: document.querySelector("#anomaly-tier"),
   objectLabel: document.querySelector("#object-label"),
   objectRadius: document.querySelector("#object-radius"),
@@ -1214,7 +1214,7 @@ function updateAnomalyControls(object) {
   for (const input of refs.anomalyChoices.querySelectorAll("input")) {
     input.checked = profile.types.includes(input.value);
   }
-  refs.anomalyDense.checked = profile.dense;
+  refs.anomalyDensity.value = profile.dense ? "dense" : (profile.arch ? "arch" : "normal");
   refs.anomalyTier.value = profile.tier ? String(profile.tier) : "";
 }
 
@@ -1227,7 +1227,7 @@ function changeAnomalyProfile(event) {
     setStatus("В аномальном поле должна остаться хотя бы одна аномалия");
     return;
   }
-  const type = anomalyZoneType(types, refs.anomalyDense.checked, refs.anomalyTier.value ? Number(refs.anomalyTier.value) : null);
+  const type = anomalyZoneType(types, refs.anomalyDensity.value, refs.anomalyTier.value ? Number(refs.anomalyTier.value) : null);
   refs.objectType.value = type;
   updateSelectedFromField("type", type);
 }
@@ -1556,7 +1556,7 @@ function bindEvents() {
     wrapper.append(input, document.createTextNode(label));
     refs.anomalyChoices.append(wrapper);
   }
-  refs.anomalyDense.addEventListener("change", changeAnomalyProfile);
+  refs.anomalyDensity.addEventListener("change", changeAnomalyProfile);
   refs.anomalyTier.addEventListener("change", changeAnomalyProfile);
   refs.objectLabel.addEventListener("input", (event) => updateSelectedFromField("label", event.target.value));
   refs.objectRadius.addEventListener("input", (event) => updateSelectedFromField("radius", event.target.value));

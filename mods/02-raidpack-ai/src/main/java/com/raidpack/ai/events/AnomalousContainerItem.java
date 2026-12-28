@@ -32,6 +32,7 @@ import java.util.List;
 /** Sealed, pre-rolled loot; consumption transfers its exact contents to a persistent six-slot case. */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID)
 public final class AnomalousContainerItem extends Item implements InventoryOpenableItem {
+    public static final String RAID_TIER_TAG = "RaidTier";
     private final boolean unstable;
     private final boolean rarePack;
     public AnomalousContainerItem(boolean unstable) { this(unstable, false); }
@@ -41,7 +42,19 @@ public final class AnomalousContainerItem extends Item implements InventoryOpena
         this.rarePack = rarePack;
     }
     public static ItemStack sealedUnstable(ServerLevel level, RaidTier raidTier) {
-        return sealed(AnomalousEventContent.UNSTABLE_CASE.get(), RaidEventLoot.unstableArtefacts(level, raidTier));
+        RaidTier resolved = raidTier == null ? RaidTier.SOUTH : raidTier;
+        ItemStack stack = sealed(AnomalousEventContent.UNSTABLE_CASE.get(),
+                RaidEventLoot.unstableArtefacts(level, resolved));
+        stack.getOrCreateTag().putInt(RAID_TIER_TAG, resolved.number());
+        return stack;
+    }
+    /** Reads the stored raid tier of an unstable case; legacy cases without the tag default to T1. */
+    public static RaidTier raidTier(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !stack.hasTag()) return RaidTier.SOUTH;
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains(RAID_TIER_TAG)) return RaidTier.SOUTH;
+        RaidTier resolved = RaidTier.byNumber(tag.getInt(RAID_TIER_TAG));
+        return resolved == null ? RaidTier.SOUTH : resolved;
     }
     public static ItemStack sealedRarePack(ServerLevel level) {
         return sealed(AnomalousEventContent.RARE_PACK.get(), RaidEventLoot.rareTier2Artefacts(level));
@@ -126,15 +139,41 @@ public final class AnomalousContainerItem extends Item implements InventoryOpena
         ContainerHelper.saveAllItems(refreshed, stored);
         return refreshed;
     }
-    private static boolean contains(Container inventory) {
-        for (int i = 0; i < inventory.getContainerSize(); i++) if (inventory.getItem(i).is(AnomalousEventContent.UNSTABLE_CASE.get())) return true;
-        return false;
+    private static RaidTier strongestCarriedTier(Container inventory, RaidTier current) {
+        RaidTier strongest = current;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(AnomalousEventContent.UNSTABLE_CASE.get())) {
+                strongest = AnomalousEventRules.strongerTier(strongest, raidTier(stack));
+            }
+        }
+        return strongest;
+    }
+    private static RaidTier strongestCarriedTier(ServerPlayer player) {
+        RaidTier strongest = strongestCarriedTier(ProjectYBackpackInventory.of(player), null);
+        strongest = strongestCarriedTier(ProjectYWeaponLoadout.loadFor(player), strongest);
+        ItemStack mainHand = player.getMainHandItem();
+        if (mainHand.is(AnomalousEventContent.UNSTABLE_CASE.get())) {
+            strongest = AnomalousEventRules.strongerTier(strongest, raidTier(mainHand));
+        }
+        ItemStack offhand = player.getOffhandItem();
+        if (offhand.is(AnomalousEventContent.UNSTABLE_CASE.get())) {
+            strongest = AnomalousEventRules.strongerTier(strongest, raidTier(offhand));
+        }
+        if (player.containerMenu != null) {
+            ItemStack cursor = player.containerMenu.getCarried();
+            if (cursor.is(AnomalousEventContent.UNSTABLE_CASE.get())) {
+                strongest = AnomalousEventRules.strongerTier(strongest, raidTier(cursor));
+            }
+        }
+        return strongest;
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || !player.isAlive() || player.isCreative() || player.isSpectator()) return;
-        if (contains(ProjectYBackpackInventory.of(player)) || contains(ProjectYWeaponLoadout.loadFor(player))
-                || player.getOffhandItem().is(AnomalousEventContent.UNSTABLE_CASE.get()))
-            PlayerInfections.addPerSecond(player, InfectionType.RADIATION, AnomalousEventRules.CARRIED_DOSE, InfectionTier.TIER_4);
+        RaidTier carriedTier = strongestCarriedTier(player);
+        if (carriedTier != null)
+            PlayerInfections.addPerSecond(player, InfectionType.RADIATION,
+                    AnomalousEventRules.carriedDose(carriedTier), AnomalousEventRules.carriedTier(carriedTier));
     }
 }

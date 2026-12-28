@@ -3,6 +3,7 @@ package com.raidpack.ai.events;
 import com.raidpack.anomalies.AnomalyType;
 import com.raidpack.anomalies.AnomalyInstance;
 import com.raidpack.content.ArtefactCatalog;
+import com.raidpack.infection.InfectionTier;
 import com.raidpack.region.ZoneRegion;
 import com.raidpack.world.RaidLocations;
 import com.raidpack.world.RaidTier;
@@ -32,10 +33,13 @@ public final class AnomalousEventRules {
     public static final double RIFT_DEFEND_RADIUS = 48.0D;
     /** Grace window before mutants destroy an unattended running installation. */
     public static final long RIFT_ABANDON_TICKS = 10 * 20L;
-    public static final int CARRIED_DOSE = 10; // per second before suit filtration
-    public static final int FIELD_DOSE = 5;    // per second close to the unstable container
-    public static final int FIELD_RADIUS = 15; // strong dose, blocks
-    public static final int BACKGROUND_DOSE = 1; // tick pulses, about one unit per four seconds
+    public static final int CARRIED_DOSE = 10;    // T1 per second before suit filtration
+    public static final int CARRIED_DOSE_T2 = 20; // T2 per second before suit filtration
+    public static final int FIELD_DOSE = 5;       // T1 per second close to the unstable container
+    public static final int FIELD_DOSE_T2 = 10;   // T2 per second close to the unstable container
+    public static final int FIELD_RADIUS = 15;    // strong dose, blocks
+    public static final int BACKGROUND_DOSE = 1;    // T1 tick pulses, one unit per four seconds
+    public static final int BACKGROUND_DOSE_T2 = 2; // T2 tick pulses, two units per four seconds
     public static final int BACKGROUND_INTERVAL = 80;
     public static final int BACKGROUND_RADIUS = 48;
     /** Dense temporary field around the unstable case: much thicker than the old four-anomaly ring. */
@@ -103,6 +107,43 @@ public final class AnomalousEventRules {
 
     static RaidTier unstableRaidTier(RaidLocations.Location location) {
         return RaidTier.forLocation(location.id());
+    }
+
+    /** Raw carried radiation (units/sec before suit filtration) for the container's raid tier. */
+    public static int carriedDose(RaidTier raidTier) {
+        return raidTier == RaidTier.MIDDLE ? CARRIED_DOSE_T2 : CARRIED_DOSE;
+    }
+
+    /** Carried unstable radiation always stays tier 4 so suits scale it linearly without neutralizing it. */
+    public static InfectionTier carriedTier(RaidTier raidTier) {
+        return InfectionTier.TIER_4;
+    }
+
+    /** Close-range radiation (units/sec before suit filtration) within {@link #FIELD_RADIUS}. */
+    public static int fieldDose(RaidTier raidTier) {
+        return raidTier == RaidTier.MIDDLE ? FIELD_DOSE_T2 : FIELD_DOSE;
+    }
+
+    /** Protection tier of the close-range field: T1 requires level 2 (60%), T2 requires level 3 (90%). */
+    public static InfectionTier fieldTier(RaidTier raidTier) {
+        return raidTier == RaidTier.MIDDLE ? InfectionTier.TIER_3 : InfectionTier.TIER_2;
+    }
+
+    /** Weak background radiation (units per {@link #BACKGROUND_INTERVAL} ticks) up to {@link #BACKGROUND_RADIUS}. */
+    public static int backgroundDose(RaidTier raidTier) {
+        return raidTier == RaidTier.MIDDLE ? BACKGROUND_DOSE_T2 : BACKGROUND_DOSE;
+    }
+
+    /** Protection tier of the wide background trace: T1 requires level 1 (30%), T2 requires level 2 (60%). */
+    public static InfectionTier backgroundTier(RaidTier raidTier) {
+        return raidTier == RaidTier.MIDDLE ? InfectionTier.TIER_2 : InfectionTier.TIER_1;
+    }
+
+    /** Resolves the higher of two container tiers when multiple cases are carried together. */
+    public static RaidTier strongerTier(RaidTier a, RaidTier b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return a.number() >= b.number() ? a : b;
     }
 
     static ArtefactCatalog.Tier unstableRewardTier(RaidTier raidTier, int roll) {

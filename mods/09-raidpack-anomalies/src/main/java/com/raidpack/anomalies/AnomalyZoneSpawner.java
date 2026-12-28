@@ -71,8 +71,14 @@ public final class AnomalyZoneSpawner {
     private static final int AREA_PER_FIELD = 180;
     /** Opt-in arch-anomaly population; ordinary zones retain their original budget. */
     private static final String DENSE_SUFFIX = "_dense";
+    /** Moderate arch-anomaly population: full arch status with roughly half the dense density. */
+    private static final String ARCH_SUFFIX = "_arch";
     /** Trailing {@code _t<1-4>} suffix that encodes the zone contamination tier. */
     private static final Pattern TIER_SUFFIX = Pattern.compile("_t([1-4])$");
+    private static final int ARCH_MIN_FIELDS = 12;
+    private static final int ARCH_MAX_FIELDS = 48;
+    private static final int ARCH_AREA_PER_FIELD = 200;
+    private static final int ARCH_MIN_SEPARATION = 6;
     private static final int DENSE_MIN_FIELDS = 24;
     private static final int DENSE_MAX_FIELDS = 96;
     private static final int DENSE_AREA_PER_FIELD = 110;
@@ -95,34 +101,56 @@ public final class AnomalyZoneSpawner {
     private AnomalyZoneSpawner() {
     }
 
-    /** Parsed anomaly zone profile: selected types, dense flag, contamination tier. */
-    private record ZoneProfile(List<AnomalyType> types, boolean dense, InfectionTier tier) {
+    private enum DensityProfile {
+        ORDINARY,
+        ARCH,
+        DENSE
+    }
+
+    /** Parsed anomaly zone profile: selected types, density profile, contamination tier. */
+    private record ZoneProfile(List<AnomalyType> types, DensityProfile density, InfectionTier tier) {
+        boolean dense() {
+            return density == DensityProfile.DENSE;
+        }
+
+        boolean arch() {
+            return density == DensityProfile.ARCH;
+        }
     }
 
     /**
      * Parses {@code anomaly_zone_<id>[_<id>...]}, optionally with trailing
-     * {@code _dense} and {@code _t<1-4>} suffixes in any order. A typo
-     * rejects the whole profile rather than silently dropping a hazard; a
-     * missing tier suffix means the default tier 1.
+     * {@code _arch} or {@code _dense} and {@code _t<1-4>} suffixes in any order.
+     * Conflicting density suffixes or a typo reject the whole profile rather than
+     * silently dropping a hazard; a missing tier suffix means the default tier 1.
      */
     private static ZoneProfile parseProfile(String regionType) {
         List<AnomalyType> empty = List.of();
         if (regionType == null) {
-            return new ZoneProfile(empty, false, InfectionTier.DEFAULT);
+            return new ZoneProfile(empty, DensityProfile.ORDINARY, InfectionTier.DEFAULT);
         }
         String normalized = regionType.trim().toLowerCase(Locale.ROOT);
         if (!normalized.startsWith("anomaly_zone_")) {
-            return new ZoneProfile(empty, false, InfectionTier.DEFAULT);
+            return new ZoneProfile(empty, DensityProfile.ORDINARY, InfectionTier.DEFAULT);
         }
         String token = normalized.substring("anomaly_zone_".length());
-        boolean dense = false;
+        DensityProfile density = DensityProfile.ORDINARY;
+        boolean sawDense = false;
+        boolean sawArch = false;
         InfectionTier tier = InfectionTier.DEFAULT;
         boolean stripped = true;
         while (stripped) {
             stripped = false;
             if (token.endsWith(DENSE_SUFFIX)) {
                 token = token.substring(0, token.length() - DENSE_SUFFIX.length());
-                dense = true;
+                sawDense = true;
+                density = DensityProfile.DENSE;
+                stripped = true;
+            }
+            if (token.endsWith(ARCH_SUFFIX)) {
+                token = token.substring(0, token.length() - ARCH_SUFFIX.length());
+                sawArch = true;
+                density = DensityProfile.ARCH;
                 stripped = true;
             }
             Matcher tierMatcher = TIER_SUFFIX.matcher(token);
@@ -132,16 +160,19 @@ public final class AnomalyZoneSpawner {
                 stripped = true;
             }
         }
+        if (sawDense && sawArch) {
+            return new ZoneProfile(empty, DensityProfile.ORDINARY, InfectionTier.DEFAULT);
+        }
         Set<AnomalyType> types = new LinkedHashSet<>();
         for (String id : token.split("_", -1)) {
             AnomalyType type = AnomalyType.fromId(id);
             // Reject the entire profile on a typo rather than silently dropping a hazard.
             if (type == null) {
-                return new ZoneProfile(empty, false, InfectionTier.DEFAULT);
+                return new ZoneProfile(empty, DensityProfile.ORDINARY, InfectionTier.DEFAULT);
             }
             types.add(type);
         }
-        return new ZoneProfile(List.copyOf(types), dense, tier);
+        return new ZoneProfile(List.copyOf(types), density, tier);
     }
 
     /** All types in {@code anomaly_zone_<id>[_<id>...]}, optionally with suffixes. */
@@ -167,17 +198,42 @@ public final class AnomalyZoneSpawner {
     }
 
     /**
-     * True for major dangerous anomaly zones (dense arch-anomalies or tier 2+ fields)
-     * eligible to harbor standing artefacts outside blowouts.
+     * True for major dangerous anomaly zones (dense or moderate {@code _arch}
+     * arch-anomalies, or tier 2+ fields) eligible to harbor standing artefacts
+     * outside blowouts.
      */
     public static boolean isArchAnomalyZone(String regionType) {
         ZoneProfile profile = parseProfile(regionType);
-        return !profile.types().isEmpty() && (profile.dense() || profile.tier().requiredLevel() >= 2);
+        return !profile.types().isEmpty()
+                && (profile.dense() || profile.arch() || profile.tier().requiredLevel() >= 2);
     }
 
-    private static boolean dense(ZoneRegion zone) {
+    private static int separationFor(ZoneRegion zone) {
         ZoneProfile profile = parseProfile(zone.type());
-        return profile.dense() && !profile.types().isEmpty();
+        if (profile.types().isEmpty()) {
+            return MIN_SEPARATION;
+        }
+        return switch (profile.density()) {
+            case DENSE -> DENSE_MIN_SEPARATION;
+            case ARCH -> ARCH_MIN_SEPARATION;
+            case ORDINARY -> MIN_SEPARATION;
+        };
+    }
+
+    private static double contourArea(ZoneRegion zone) {
+        if (zone.shape() == ZoneRegion.Shape.POLYGON) {
+            double twiceArea = 0.0D;
+            List<BlockPos> points = zone.polygon();
+            for (int i = 0; i < points.size(); i++) {
+                BlockPos a = points.get(i), b = points.get((i + 1) % points.size());
+                twiceArea += (double) a.getX() * b.getZ() - (double) b.getX() * a.getZ();
+            }
+            return Math.abs(twiceArea) / 2.0D;
+        }
+        if (zone.shape() == ZoneRegion.Shape.CHUNKS) {
+            return zone.chunkCount() * 256.0D;
+        }
+        return (double) zone.sizeX() * zone.sizeZ();
     }
 
     private static final class ActiveField {
@@ -991,7 +1047,7 @@ public final class AnomalyZoneSpawner {
 
     private static boolean tooCloseToPlanFields(List<RaidAnomalyLayoutStore.FieldPlan> fields,
                                                 ZoneRegion boundary, int x, int z) {
-        int separation = dense(boundary) ? DENSE_MIN_SEPARATION : MIN_SEPARATION;
+        int separation = separationFor(boundary);
         double minDistSqr = (double) separation * separation;
         for (RaidAnomalyLayoutStore.FieldPlan field : fields) {
             ZoneRegion region = field.region();
@@ -1253,23 +1309,16 @@ public final class AnomalyZoneSpawner {
 
     /** Population budget per selected type; the raid boundary has a single budget. */
     public static int targetCount(ZoneRegion zone) {
-        if (dense(zone)) {
-            // Use the authored contour area, so thin/concave polygons do not inherit
-            // the population of the unused corners of their bounding rectangle.
-            double area = (double) zone.sizeX() * zone.sizeZ();
-            if (zone.shape() == ZoneRegion.Shape.POLYGON) {
-                double twiceArea = 0;
-                List<BlockPos> points = zone.polygon();
-                for (int i = 0; i < points.size(); i++) {
-                    BlockPos a = points.get(i), b = points.get((i + 1) % points.size());
-                    twiceArea += (double) a.getX() * b.getZ() - (double) b.getX() * a.getZ();
-                }
-                area = Math.abs(twiceArea) / 2.0;
-            } else if (zone.shape() == ZoneRegion.Shape.CHUNKS) {
-                area = zone.chunkCount() * 256.0;
-            }
+        ZoneProfile profile = parseProfile(zone.type());
+        if (!profile.types().isEmpty() && profile.dense()) {
+            double area = contourArea(zone);
             return Math.max(DENSE_MIN_FIELDS,
                     Math.min(DENSE_MAX_FIELDS, (int) (area / DENSE_AREA_PER_FIELD)));
+        }
+        if (!profile.types().isEmpty() && profile.arch()) {
+            double area = contourArea(zone);
+            return Math.max(ARCH_MIN_FIELDS,
+                    Math.min(ARCH_MAX_FIELDS, (int) (area / ARCH_AREA_PER_FIELD)));
         }
         int area = zone.sizeX() * zone.sizeZ();
         int target = area / AREA_PER_FIELD;
@@ -1583,7 +1632,7 @@ public final class AnomalyZoneSpawner {
 
     /** Gap between the candidate point and an existing field footprint. */
     private static boolean tooCloseToFields(ZoneRuntime runtime, int x, int z) {
-        int separation = dense(runtime.zone) ? DENSE_MIN_SEPARATION : MIN_SEPARATION;
+        int separation = separationFor(runtime.zone);
         for (ActiveField field : runtime.fields) {
             double dx = Math.max(field.region.min().getX() - x, Math.max(0, x - field.region.max().getX()));
             double dz = Math.max(field.region.min().getZ() - z, Math.max(0, z - field.region.max().getZ()));

@@ -44,11 +44,52 @@ public final class AnomalyZoneDensityTest {
         count(ZoneRegion.polygon("reversed", strip.type(), strip.dimensionId(),
                 List.of(strip.polygon().get(3), strip.polygon().get(2),
                         strip.polygon().get(1), strip.polygon().get(0))), 24);
+        checkArchProfile();
         checkMixedZones();
         checkTierTokens();
         checkLongTypeRoundTrips();
         checkTreeFreeKisselPlacement();
-        System.out.println("Anomaly zones: legacy/dense budgets, mixed populations, refills, tree-free kissel placement and persistence/packet round-trips passed.");
+        System.out.println("Anomaly zones: legacy/arch/dense budgets, mixed populations, refills, tree-free kissel placement and persistence/packet round-trips passed.");
+    }
+
+    private static void checkArchProfile() {
+        if (AnomalyZoneSpawner.zoneAnomalyType("anomaly_zone_electra_arch") != AnomalyType.ELECTRA
+                || AnomalyZoneSpawner.zoneAnomalyType(" ANOMALY_ZONE_ELECTRA_ARCH ") != AnomalyType.ELECTRA
+                || AnomalyZoneSpawner.zoneAnomalyType("anomaly_zone_unknown_arch") != null
+                || AnomalyZoneSpawner.zoneAnomalyType("anomaly_electra_arch") != null) {
+            throw new AssertionError("Arch zone types must resolve only supported anomalies");
+        }
+        List<AnomalyType> thermalTypes = List.of(AnomalyType.STEAM, AnomalyType.LIGHTER);
+        if (!AnomalyZoneSpawner.zoneAnomalyTypes("anomaly_zone_steam_lighter_arch").equals(thermalTypes)
+                || !AnomalyZoneSpawner.zoneAnomalyTypes("anomaly_zone_steam_lighter_arch_t2").equals(thermalTypes)
+                || !AnomalyZoneSpawner.zoneAnomalyTypes("anomaly_zone_steam_lighter_t2_arch").equals(thermalTypes)) {
+            throw new AssertionError("Mixed arch profiles must preserve types and tier order");
+        }
+        for (String invalid : List.of("anomaly_zone_arch", "anomaly_zone_steam_dense_arch",
+                "anomaly_zone_steam_arch_dense", "anomaly_zone_steam_dense_t2_arch")) {
+            if (!AnomalyZoneSpawner.zoneAnomalyTypes(invalid).isEmpty()) {
+                throw new AssertionError("Conflicting or empty arch profile must be rejected: " + invalid);
+            }
+        }
+        if (!AnomalyZoneSpawner.isArchAnomalyZone("anomaly_zone_steam_lighter_arch")
+                || AnomalyZoneSpawner.isDenseZone("anomaly_zone_steam_lighter_arch")
+                || AnomalyZoneSpawner.isArchAnomalyZone("anomaly_zone_steam_lighter")
+                || AnomalyZoneSpawner.zoneTier("anomaly_zone_steam_lighter_arch") != InfectionTier.DEFAULT
+                || AnomalyZoneSpawner.zoneTier("anomaly_zone_steam_lighter_arch_t2") != InfectionTier.TIER_2
+                || AnomalyZoneSpawner.zoneTier("anomaly_zone_steam_lighter_t2_arch") != InfectionTier.TIER_2) {
+            throw new AssertionError("Arch anomaly status, dense flag and tier checks failed");
+        }
+        count(box("anomaly_zone_electra_arch", 20, 20), 12);
+        count(box("anomaly_zone_electra_arch", 80, 80), 32);
+        count(box("anomaly_zone_electra_arch", 130, 106), 48);
+        // Polygon area (~3,200 sq blocks) yields 16 per type -> 32 total for a two-type _arch zone.
+        ZoneRegion thermalPoly = ZoneRegion.polygon("thermal", "anomaly_zone_steam_lighter_arch",
+                "minecraft:overworld", List.of(new BlockPos(0, 64, 0), new BlockPos(80, 64, 0),
+                        new BlockPos(80, 64, 40), new BlockPos(0, 64, 40)));
+        count(thermalPoly, 16);
+        if (AnomalyZoneSpawner.totalTargetCount(thermalPoly) != 32) {
+            throw new AssertionError("Expected 32 total fields for 3200 sq-block two-type _arch polygon");
+        }
     }
 
     private static void checkTreeFreeKisselPlacement() {

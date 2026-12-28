@@ -226,7 +226,13 @@
             <section id="anomaly-zone-group" class="position-card" hidden aria-labelledby="anomaly-zone-heading">
               <div id="anomaly-zone-heading" class="position-heading">СОСТАВ АНОМАЛЬНОГО ПОЛЯ</div>
               <div id="anomaly-choices" class="anomaly-choices"></div>
-              <label class="anomaly-dense"><input id="anomaly-dense" type="checkbox">Плотное поле — архианомалия</label>
+              <label class="anomaly-tier">Плотность поля
+                <select id="anomaly-density">
+                  <option value="normal">Обычное поле</option>
+                  <option value="arch">Архианомалия (умеренная)</option>
+                  <option value="dense">Архианомалия (плотная)</option>
+                </select>
+              </label>
               <label class="anomaly-tier">Тир заражения
                 <select id="anomaly-tier">
                   <option value="">1 — обычный</option>

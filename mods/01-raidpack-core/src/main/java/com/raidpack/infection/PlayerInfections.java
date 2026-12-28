@@ -223,10 +223,13 @@ public final class PlayerInfections {
             }
             InfectionChannel previous = channel(data, current, type);
             long lastExternal = lastExternalTick(data, type);
-            if (exposure <= 0 && lastExternal >= now - elapsedTicks && lastExternal <= now) {
-                // External per-tick source already applied exposure + active equipment
-                // clearance on its ticks; only recover any trailing unexposed ticks.
-                int unexposedTicks = (int) Math.min(elapsedTicks, Math.max(0L, now - lastExternal));
+            if (exposure <= 0 && alreadyCleared > 0 && lastExternal >= now - elapsedTicks && lastExternal <= now) {
+                // External per-tick sources already applied exposure + active equipment
+                // clearance on their ticks (including PlayerTick/ServerTick sources that
+                // run after AnomalyManager on the current tick); only recover genuinely
+                // unexposed ticks so fractional buildup below 1 unit/scan is never wiped.
+                int unexposedTicks = InfectionChannel.unexposedTicksAfterExternal(
+                        elapsedTicks, alreadyCleared, lastExternal, now);
                 if (unexposedTicks <= 0) {
                     continue;
                 }

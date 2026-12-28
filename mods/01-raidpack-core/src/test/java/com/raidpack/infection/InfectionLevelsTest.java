@@ -37,6 +37,7 @@ public final class InfectionLevelsTest {
         checkPhysicalConsequences();
         checkExposureAndRecovery();
         checkFractionalDoses();
+        checkPostLevelTickExternalSources();
         System.out.println("Infection levels passed: dose carry, exposure, immediate recovery, fast cooling, damage, physical debuffs and treatment.");
     }
 
@@ -270,6 +271,55 @@ public final class InfectionLevelsTest {
                 "full recovery must also clear fractional dose");
         check(small.expose(Long.MAX_VALUE, 1.0F).level() == 1000,
                 "oversized exposure must cap without overflow");
+    }
+
+    /**
+     * Regression for PlayerTickEvent.END / ServerTickEvent.END continuous sources
+     * (unstable container, raid boundary, blowout): on every 4-tick AnomalyManager
+     * scan at LevelTickEvent.END, {@code lastExternalTick == now - 1} while all 4
+     * ticks of the window were already exposed. Previously {@code now - lastExternal}
+     * reported 1 unexposed tick per scan, wiping {@code doseRemainder} at level 0
+     * and completely blocking buildup below 5 units/sec (e.g. T1 unstable case in
+     * any 60%+ tier-2 radiation suit).
+     */
+    private static void checkPostLevelTickExternalSources() {
+        check(InfectionChannel.unexposedTicksAfterExternal(4, 4, 7, 8) == 0,
+                "PlayerTick/ServerTick source covering all 4 ticks (lastExternal == now - 1) must have 0 unexposed ticks");
+        check(InfectionChannel.unexposedTicksAfterExternal(4, 4, 8, 8) == 0,
+                "LevelTick source covering all 4 ticks (lastExternal == now) must have 0 unexposed ticks");
+        check(InfectionChannel.unexposedTicksAfterExternal(4, 1, 4, 8) == 3,
+                "dropping a post-level source after tick 4 must immediately recover 3 unexposed ticks at tick 8");
+        check(InfectionChannel.unexposedTicksAfterExternal(4, 2, 6, 8) == 2,
+                "leaving a level-tick source after tick 6 must immediately recover 2 unexposed ticks at tick 8");
+        check(InfectionChannel.unexposedTicksAfterExternal(4, 0, 7, 8) == 4,
+                "zero external ticks in the window must recover the full scan interval");
+        check(InfectionChannel.unexposedTicksAfterExternal(4, 4, 3, 8) == 4,
+                "stale external tick outside the scan window must not suppress recovery");
+
+        // Simulate 60 seconds (1200 ticks) of carrying a T1 unstable container (10/s, TIER_4)
+        // in 60% (4.0/s) and 75% (2.5/s) radiation suits with LevelTick passive scans every 4 ticks
+        // executing BEFORE PlayerTick on the same tick.
+        InfectionChannel suit60 = new InfectionChannel(0, 0);
+        InfectionChannel suit75 = new InfectionChannel(0, 0);
+        int extCount = 0;
+        long lastExt = Long.MIN_VALUE;
+        for (long tick = 0; tick < 1200; tick++) {
+            if (tick > 0 && tick % 4 == 0) {
+                int unexposed = InfectionChannel.unexposedTicksAfterExternal(4, extCount, lastExt, tick);
+                extCount = 0;
+                if (unexposed > 0) {
+                    suit60 = suit60.advanceWithClearance(InfectionType.RADIATION, 0, 0.40F, 0, unexposed, unexposed, tick);
+                    suit75 = suit75.advanceWithClearance(InfectionType.RADIATION, 0, 0.25F, 0, unexposed, unexposed, tick);
+                }
+            }
+            // PlayerTickEvent.END runs after LevelTickEvent.END on the same server tick.
+            suit60 = suit60.exposeWithClearance(10, 0.40F / 20.0F, 0, 1);
+            suit75 = suit75.exposeWithClearance(10, 0.25F / 20.0F, 0, 1);
+            extCount++;
+            lastExt = tick;
+        }
+        check(suit60.level() == 240, "T1 unstable case in 60% suit must reach 240 rad in 60s, got " + suit60.level());
+        check(suit75.level() == 150, "T1 unstable case in 75% suit must reach 150 rad in 60s, got " + suit75.level());
     }
 
     private static void check(boolean condition, String message) {

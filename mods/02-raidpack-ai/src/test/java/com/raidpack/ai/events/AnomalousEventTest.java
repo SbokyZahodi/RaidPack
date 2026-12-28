@@ -2,8 +2,10 @@ package com.raidpack.ai.events;
 
 import com.raidpack.anomalies.AnomalyType;
 import com.raidpack.anomalies.AnomalyContact;
+import com.raidpack.armor.ArmorStats;
 import com.raidpack.content.ArtefactCatalog;
 import com.raidpack.infection.InfectionChannel;
+import com.raidpack.infection.InfectionTier;
 import com.raidpack.infection.InfectionType;
 import com.raidpack.world.RaidLocations;
 import com.raidpack.world.RaidTier;
@@ -125,24 +127,65 @@ public final class AnomalousEventTest {
                         && AnomalousEventRules.rarePackBrightness(75) == 4
                         && AnomalousEventRules.rarePackBrightness(99) == 4,
                 "barter rare pack rolls high brightness 3..4 (75/25)");
-        InfectionChannel trace = new InfectionChannel(0, 0);
-        for (int tick = 0; tick < AnomalousEventRules.BACKGROUND_INTERVAL; tick++)
-            trace = trace.expose(1, 1F / AnomalousEventRules.BACKGROUND_INTERVAL);
-        check(trace.level() == 1, "weak background keeps a fractional dose and reaches one unit per four seconds");
-        InfectionChannel field = new InfectionChannel(0, 0);
+        check(AnomalousEventRules.carriedDose(RaidTier.SOUTH) == 10
+                        && AnomalousEventRules.carriedDose(RaidTier.MIDDLE) == 20
+                        && AnomalousEventRules.carriedDose(null) == 10
+                        && AnomalousEventRules.carriedTier(RaidTier.SOUTH) == InfectionTier.TIER_4
+                        && AnomalousEventRules.carriedTier(RaidTier.MIDDLE) == InfectionTier.TIER_4,
+                "carried unstable radiation doubles on T2 and stays tier 4");
+        check(AnomalousEventRules.fieldDose(RaidTier.SOUTH) == 5
+                        && AnomalousEventRules.fieldDose(RaidTier.MIDDLE) == 10
+                        && AnomalousEventRules.fieldDose(null) == 5
+                        && AnomalousEventRules.fieldTier(RaidTier.SOUTH) == InfectionTier.TIER_2
+                        && AnomalousEventRules.fieldTier(RaidTier.MIDDLE) == InfectionTier.TIER_3,
+                "close unstable field doubles dose and raises protection tier from 2 to 3 on T2");
+        check(AnomalousEventRules.backgroundDose(RaidTier.SOUTH) == 1
+                        && AnomalousEventRules.backgroundDose(RaidTier.MIDDLE) == 2
+                        && AnomalousEventRules.backgroundDose(null) == 1
+                        && AnomalousEventRules.backgroundTier(RaidTier.SOUTH) == InfectionTier.TIER_1
+                        && AnomalousEventRules.backgroundTier(RaidTier.MIDDLE) == InfectionTier.TIER_2,
+                "wide unstable background doubles dose and raises protection tier from 1 to 2 on T2");
+        check(AnomalousEventRules.strongerTier(null, RaidTier.SOUTH) == RaidTier.SOUTH
+                        && AnomalousEventRules.strongerTier(RaidTier.SOUTH, null) == RaidTier.SOUTH
+                        && AnomalousEventRules.strongerTier(RaidTier.SOUTH, RaidTier.MIDDLE) == RaidTier.MIDDLE
+                        && AnomalousEventRules.strongerTier(RaidTier.MIDDLE, RaidTier.SOUTH) == RaidTier.MIDDLE,
+                "carrying multiple cases always applies the strongest tier");
+        ArmorStats sevaLevel = new ArmorStats(550, 0.18F, 0.22F, 0.60F, 0.50F, 0.60F, 0.45F);
+        ArmorStats tongaLevel = new ArmorStats(600, 0.22F, 0.24F, 0.90F, 0.80F, 0.90F, 0.65F);
+        check(sevaLevel.neutralizes(InfectionType.RADIATION, AnomalousEventRules.fieldTier(RaidTier.SOUTH))
+                        && !sevaLevel.neutralizes(InfectionType.RADIATION, AnomalousEventRules.fieldTier(RaidTier.MIDDLE))
+                        && tongaLevel.neutralizes(InfectionType.RADIATION, AnomalousEventRules.fieldTier(RaidTier.MIDDLE))
+                        && !tongaLevel.neutralizes(InfectionType.RADIATION, AnomalousEventRules.carriedTier(RaidTier.MIDDLE)),
+                "60% radiation suit neutralizes T1 close field only; 90% neutralizes T2 close field; neither blocks carried tier 4");
+        InfectionChannel trace = new InfectionChannel(0, 0), traceT2 = trace;
+        for (int tick = 0; tick < AnomalousEventRules.BACKGROUND_INTERVAL; tick++) {
+            trace = trace.expose(AnomalousEventRules.backgroundDose(RaidTier.SOUTH),
+                    1F / AnomalousEventRules.BACKGROUND_INTERVAL);
+            traceT2 = traceT2.expose(AnomalousEventRules.backgroundDose(RaidTier.MIDDLE),
+                    1F / AnomalousEventRules.BACKGROUND_INTERVAL);
+        }
+        check(trace.level() == 1 && traceT2.level() == 2,
+                "weak background keeps fractional doses: 1/4s on T1 and 2/4s on T2");
+        InfectionChannel field = new InfectionChannel(0, 0), fieldT2 = field;
         for (int tick = 0; tick < 20; tick++) {
-            field = field.expose(AnomalousEventRules.FIELD_DOSE, 1F / 20);
+            field = field.expose(AnomalousEventRules.fieldDose(RaidTier.SOUTH), 1F / 20);
+            fieldT2 = fieldT2.expose(AnomalousEventRules.fieldDose(RaidTier.MIDDLE), 1F / 20);
         }
-        check(field.level() == 5, "close radiation is five units per second");
-        InfectionChannel dose = new InfectionChannel(0, 0), filtered = dose;
+        check(field.level() == 5 && fieldT2.level() == 10,
+                "close radiation is 5/s on T1 and 10/s on T2");
+        InfectionChannel dose = new InfectionChannel(0, 0), filtered = dose, doseT2 = dose, filteredT2 = dose;
         for (int tick = 0; tick < 20 * 60; tick++) {
-            dose = dose.expose(AnomalousEventRules.CARRIED_DOSE, 1F / 20);
-            filtered = filtered.expose(AnomalousEventRules.CARRIED_DOSE, .5F / 20);
+            dose = dose.expose(AnomalousEventRules.carriedDose(RaidTier.SOUTH), 1F / 20);
+            filtered = filtered.expose(AnomalousEventRules.carriedDose(RaidTier.SOUTH), .5F / 20);
+            doseT2 = doseT2.expose(AnomalousEventRules.carriedDose(RaidTier.MIDDLE), 1F / 20);
+            filteredT2 = filteredT2.expose(AnomalousEventRules.carriedDose(RaidTier.MIDDLE), .25F / 20);
         }
-        check(dose.level() == 600 && filtered.level() == 300, "carried dose and suit filtration retain fractional doses");
+        check(dose.level() == 600 && filtered.level() == 300
+                        && doseT2.level() == 1000 && filteredT2.level() == 300,
+                "carried dose scales cleanly on T2 while suit filtration preserves fractional doses");
         check(dose.advance(InfectionType.RADIATION, 0, 1, 20, 20).level() < dose.level(), "dropping the source allows recovery");
         System.out.println("Anomalous events: guard gate, timed 100-second stabilization, two scheduled waves, "
-                + "placement retries, tiered rewards, dense mixed field and fractional radiation passed; no game started.");
+                + "placement retries, tiered rewards, tiered radiation, dense mixed field and fractional math passed; no game started.");
     }
 
     private static int[] unstableRewardCounts(RaidTier raidTier) {

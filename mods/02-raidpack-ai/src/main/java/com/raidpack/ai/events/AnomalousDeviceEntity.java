@@ -3,6 +3,7 @@ package com.raidpack.ai.events;
 import com.raidpack.extraction.AgropromRaid;
 import com.raidpack.infection.*;
 import com.raidpack.inventory.*;
+import com.raidpack.world.RaidTier;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -34,6 +35,7 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
     private long nextBackgroundScan;
     private UUID owner;
     private boolean raidBound;
+    private RaidTier raidTier = RaidTier.SOUTH;
     public AnomalousDeviceEntity(EntityType<? extends AnomalousDeviceEntity> type, Level level) {
         super(type, level); setInvulnerable(true); setNoGravity(true);
     }
@@ -50,6 +52,8 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
         entityData.set(MODE, mode);
         refreshDimensions();
     }
+    public RaidTier raidTier() { return raidTier; }
+    public void setRaidTier(RaidTier tier) { this.raidTier = tier == null ? RaidTier.SOUTH : tier; }
     public void progress(int value) { entityData.set(PROGRESS, value); }
     public void startPresentation() { entityData.set(RUN_AT, level().getGameTime()); }
     public boolean destroyed() { return entityData.get(DESTROYED); }
@@ -107,12 +111,15 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
         double strongSquared = (double) AnomalousEventRules.FIELD_RADIUS * AnomalousEventRules.FIELD_RADIUS;
         double backgroundSquared = (double) AnomalousEventRules.BACKGROUND_RADIUS * AnomalousEventRules.BACKGROUND_RADIUS;
         long gameTime = level().getGameTime();
+        int closeDose = AnomalousEventRules.fieldDose(raidTier);
+        InfectionTier closeTier = AnomalousEventRules.fieldTier(raidTier);
+        int traceDose = AnomalousEventRules.backgroundDose(raidTier);
+        InfectionTier traceTier = AnomalousEventRules.backgroundTier(raidTier);
         for (Player nearby : level().getEntitiesOfClass(Player.class,
                 getBoundingBox().inflate(AnomalousEventRules.FIELD_RADIUS))) {
             if (nearby instanceof ServerPlayer player && player.isAlive() && !player.isCreative() && !player.isSpectator()
                     && player.distanceToSqr(this) <= strongSquared)
-                PlayerInfections.addPerSecond(player, InfectionType.RADIATION,
-                        AnomalousEventRules.FIELD_DOSE, InfectionTier.TIER_2);
+                PlayerInfections.addPerSecond(player, InfectionType.RADIATION, closeDose, closeTier);
         }
         if (gameTime >= nextBackgroundScan) {
             nextBackgroundScan = gameTime + AnomalousEventRules.BACKGROUND_INTERVAL;
@@ -136,8 +143,7 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
             double distanceSquared = player.distanceToSqr(this);
             if (distanceSquared <= strongSquared || distanceSquared > backgroundSquared) continue;
             PlayerInfections.addContinuous(player, InfectionType.RADIATION,
-                    AnomalousEventRules.BACKGROUND_DOSE, AnomalousEventRules.BACKGROUND_INTERVAL,
-                    InfectionTier.TIER_1);
+                    traceDose, AnomalousEventRules.BACKGROUND_INTERVAL, traceTier);
         }
     }
     @Override public InteractionResult interact(Player player, InteractionHand hand) {
@@ -180,12 +186,16 @@ public final class AnomalousDeviceEntity extends Entity implements Container {
         entityData.set(RUN_AT, tag.getLong("RunAt"));
         entityData.set(DESTROYED, tag.getBoolean("Destroyed"));
         if (tag.hasUUID("Owner")) owner = tag.getUUID("Owner");
-        raidBound = tag.getBoolean("RaidBound"); ContainerHelper.loadAllItems(tag, items);
+        raidBound = tag.getBoolean("RaidBound");
+        RaidTier loadedTier = tag.contains("RaidTier") ? RaidTier.byNumber(tag.getInt("RaidTier")) : null;
+        raidTier = loadedTier == null ? RaidTier.SOUTH : loadedTier;
+        ContainerHelper.loadAllItems(tag, items);
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Mode", mode()); tag.putInt("Progress", progress()); tag.putBoolean("RaidBound", raidBound);
         tag.putLong("RunAt", entityData.get(RUN_AT));
         tag.putBoolean("Destroyed", destroyed());
+        tag.putInt("RaidTier", raidTier.number());
         if (owner != null) tag.putUUID("Owner", owner);
         ContainerHelper.saveAllItems(tag, items);
     }
