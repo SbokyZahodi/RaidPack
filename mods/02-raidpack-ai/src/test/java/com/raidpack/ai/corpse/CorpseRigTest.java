@@ -14,6 +14,9 @@ public final class CorpseRigTest {
         checkNpcFalls();
         checkFleshHeadLock();
         checkMutantCollapseDrives();
+        checkSnorkCollapseAndPounce();
+        checkNoMutantSpin();
+        checkPoseSmoothing();
         simulate("npc", CorpseSkeleton.NPC, 1, FLOOR);
         for (String kind : List.of("boar", "cat", "chimera", "dog", "flesh", "krovosos",
                 "pseudodog", "pseudogigant", "snork", "tushkan")) {
@@ -262,6 +265,137 @@ public final class CorpseRigTest {
             require(!java.util.Arrays.equals(pa.encode(), pb.encode()), kind + " seeds produced identical poses");
         }
         System.out.println("Mutant collapse drives: all 10 species rigid spine, bloodsucker/snork variety & knockback passed.");
+    }
+
+    /** Snork standing/pouncing regression: no spawn pop from floor overlap and no ceiling launch mid-leap. */
+    private static void checkSnorkCollapseAndPounce() {
+        CorpseSkeleton sk = CorpseSkeleton.mutant("snork");
+        DeathImpact shotgun = new DeathImpact(new Vector3f(0, 0, -1), 0.6F, 0.1F, 1.35F, false, false, false);
+        for (int seed : new int[] {7, 17, 42, 101}) {
+            CorpseRig rig = new CorpseRig(sk, 1.0F, 0F, new Vector3f(),
+                    new MutantCollapseDrive("snork", sk, seed, 0F, new Vector3f(), shotgun));
+            float peakTop = 0;
+            for (int t = 0; t < 300 && !rig.asleep(); t++) {
+                rig.tick(FLOOR);
+                peakTop = Math.max(peakTop, top(rig));
+            }
+            require(rig.asleep(), "Standing snork never settled for seed " + seed);
+            require(peakTop < 1.15F, "Standing snork popped upward on death: peakTop=" + peakTop);
+            require(top(rig) < 0.90F, "Standing snork settled sitting upright: top=" + top(rig));
+        }
+
+        // Mid-lunge snork killed by an oncoming shotgun blast must keep bounded inertia, not hit the ceiling.
+        Vector3f pounceVel = CorpseBalance.scaleMutantVelocity(0.0D, 0.56D, 0.90D).mul(20F);
+        require(pounceVel.y <= 1.55F && pounceVel.z <= 4.05F, "Scaled pounce velocity too high: " + pounceVel);
+        CorpseRig pounce = new CorpseRig(sk, 1.0F, 0F, pounceVel,
+                new MutantCollapseDrive("snork", sk, 17, 0F, pounceVel, shotgun));
+        float peakPounceTop = 0;
+        for (int t = 0; t < 300 && !pounce.asleep(); t++) {
+            pounce.tick(FLOOR);
+            peakPounceTop = Math.max(peakPounceTop, top(pounce));
+        }
+        require(pounce.asleep(), "Pouncing snork never settled");
+        require(peakPounceTop < 1.35F, "Pouncing snork launched into the ceiling: peakTop=" + peakPounceTop);
+        require(Math.hypot(pounce.bodies[0].position.x, pounce.bodies[0].position.z) < 2.8F,
+                "Pouncing snork flew across the room: z=" + pounce.bodies[0].position.z);
+        System.out.println("Snork collapse & mid-lunge regression: floor depenetration, seated posture and ceiling-launch checks passed.");
+    }
+
+    /** Regression for self-exciting limit() / collidePair() limb & root spinning on mutants. */
+    private static void checkNoMutantSpin() {
+        for (String kind : List.of("tushkan", "boar", "pseudogigant", "dog", "snork", "chimera")) {
+            CorpseSkeleton sk = CorpseSkeleton.mutant(kind);
+            var rng = new java.util.Random(kind.hashCode() + 999);
+            int root = 0;
+            while (root < sk.bones.length && !sk.bones[root].active()) root++;
+            for (int trial = 0; trial < 20; trial++) {
+                int seed = rng.nextInt();
+                float yaw = rng.nextFloat() * (float) (Math.PI * 2);
+                float hAng = rng.nextFloat() * (float) (Math.PI * 2);
+                Vector3f hit = new Vector3f((float) Math.sin(hAng), 0, (float) Math.cos(hAng));
+                Vector3f vel = new Vector3f((rng.nextFloat() - 0.5F) * 4F, rng.nextFloat() * 1.5F,
+                        (rng.nextFloat() - 0.5F) * 4F);
+                DeathImpact imp = new DeathImpact(hit, rng.nextFloat(), rng.nextFloat() * 2 - 1,
+                        rng.nextFloat() * 1.6F, rng.nextBoolean(), rng.nextFloat() < 0.15F, rng.nextFloat() < 0.15F);
+                CorpseRig rig = new CorpseRig(sk, 1.0F, yaw, vel,
+                        new MutantCollapseDrive(kind, sk, seed, yaw, vel, imp));
+                Quaternionf[] prev = new Quaternionf[rig.bodies.length];
+                float[] deg = new float[rig.bodies.length];
+                for (int b = 0; b < rig.bodies.length; b++) {
+                    if (rig.bodies[b] != null) prev[b] = new Quaternionf(rig.bodies[b].rotation);
+                }
+                for (int t = 0; t < 500 && !rig.asleep(); t++) {
+                    rig.tick(FLOOR);
+                    if (t >= 35) {
+                        for (int b = 0; b < rig.bodies.length; b++) {
+                            if (rig.bodies[b] == null) continue;
+                            deg[b] += (float) Math.toDegrees(2F * Math.acos(
+                                    Math.min(1F, Math.abs(prev[b].dot(rig.bodies[b].rotation)))));
+                        }
+                    }
+                    for (int b = 0; b < rig.bodies.length; b++) {
+                        if (rig.bodies[b] != null) prev[b].set(rig.bodies[b].rotation);
+                    }
+                }
+                require(rig.asleep(), "Mutant spin regression: " + kind + " trial=" + trial + " never settled");
+                require(deg[root] < 270F, "Mutant spin regression: " + kind + " trial=" + trial
+                        + " spun root by " + deg[root] + " deg after tick 35");
+                float maxLimb = 0F;
+                for (int b = 0; b < deg.length; b++) if (b != root) maxLimb = Math.max(maxLimb, deg[b]);
+                require(maxLimb < 540F, "Mutant spin regression: " + kind + " trial=" + trial
+                        + " spun limb by " + maxLimb + " deg after tick 35");
+            }
+        }
+        System.out.println("Mutant spin regression: 120 varied mutant deaths settled without root or limb spinning.");
+    }
+
+    /** Wall-clock smoother must keep 144 FPS motion continuous across jittery 20 Hz updates. */
+    private static void checkPoseSmoothing() {
+        CorpsePoseSmoother smoother = new CorpsePoseSmoother();
+        CorpsePose initial = new CorpsePose(1);
+        initial.positions[0].set(0, 0, 0);
+        smoother.reset(initial, 0L);
+
+        // Simulate 20 server updates (1.0 s) arriving with +/-7 ms jitter and a 37 ms phase offset.
+        long[] jitterMs = {0, 4, -5, 6, -3, 7, -6, 2, -4, 5, -7, 3, -2, 6, -5, 4, -3, 2, -1, 0};
+        long[] arrivals = new long[20];
+        for (int i = 0; i < 20; i++) {
+            arrivals[i] = (37L + (i + 1) * 50L + jitterMs[i]) * 1_000_000L;
+        }
+        int nextPacket = 0;
+        long frameStep = 6_944_444L; // 144 FPS
+        float prevX = 0F;
+        int stallFrames = 0;
+        float maxStep = 0F;
+        CorpsePose incoming = new CorpsePose(1);
+        for (long t = 0L; t <= 1_200_000_000L; t += frameStep) {
+            while (nextPacket < arrivals.length && arrivals[nextPacket] <= t) {
+                incoming.positions[0].set(nextPacket + 1, 0, 0);
+                smoother.push(incoming, arrivals[nextPacket]);
+                nextPacket++;
+            }
+            CorpsePose sampled = smoother.sample(t);
+            require(sampled != null, "Smoother returned null after reset");
+            float x = sampled.positions[0].x;
+            float step = x - prevX;
+            require(step >= -1e-5F, "Smoother moved backwards: step=" + step);
+            if (t > arrivals[0] + 60_000_000L && t < arrivals[arrivals.length - 1] - 20_000_000L) {
+                if (step < 0.01F) stallFrames++;
+                maxStep = Math.max(maxStep, step);
+            }
+            prevX = x;
+        }
+        // Ideal 144 FPS step for 1.0 unit per 50 ms is 0.1389. No frame should teleport (> 0.28) or stall.
+        require(maxStep < 0.28F, "Smoother teleported on packet arrival: maxStep=" + maxStep);
+        require(stallFrames <= 2, "Smoother stalled between packets (low-FPS stutter): stalls=" + stallFrames);
+        // Once packets stop, the pose must converge bit-exact to the last server frame so GPU caching engages.
+        CorpsePose settledA = smoother.sample(1_500_000_000L);
+        require(Math.abs(settledA.positions[0].x - 20F) < 1e-6F, "Smoother did not reach final pose: " + settledA.positions[0].x);
+        float settledX = settledA.positions[0].x;
+        CorpsePose settledB = smoother.sample(1_600_000_000L);
+        require(settledB.positions[0].x == settledX, "Settled pose kept drifting");
+        System.out.printf("Pose smoother (144 FPS + jitter): maxStep=%.3f stalls=%d final=%.1f passed.%n",
+                maxStep, stallFrames, settledX);
     }
     private static Quaternionf relative(CorpseSkeleton skeleton, int parent, int child) {
         return new Quaternionf(skeleton.restRotation[parent]).conjugate().mul(skeleton.restRotation[child]);

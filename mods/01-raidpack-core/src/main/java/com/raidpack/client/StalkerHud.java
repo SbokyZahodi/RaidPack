@@ -7,6 +7,8 @@ import icyllis.modernui.mc.ExtendedGuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -73,13 +75,20 @@ public final class StalkerHud {
         event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "project_y_stalker_hud", StalkerHud::render);
     }
 
+    static boolean isHudAllowedForScreen(Screen screen) {
+        return screen == null
+                || screen instanceof QuickRadialScreen
+                || screen instanceof ProjectYPdaScreen;
+    }
+
     private static void render(ForgeGui forgeGui, GuiGraphics graphics, float partialTick, int width, int height) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
-        if (player == null || minecraft.options.hideGui
-                || (minecraft.screen != null && !(minecraft.screen instanceof QuickRadialScreen))) {
+        if (player == null || minecraft.options.hideGui || !isHudAllowedForScreen(minecraft.screen)) {
             return;
         }
+        boolean pdaScreen = minecraft.screen instanceof ProjectYPdaScreen;
+        boolean pdaOwnsHands = player instanceof LocalPlayer local && PdaDeviceScene.ownsHands(local);
 
         Font font = minecraft.font;
         float hudScale = FieldHudLayout.scale(width, height);
@@ -105,12 +114,16 @@ public final class StalkerHud {
             RaidHudClient.Snapshot raid = RaidHudClient.snapshot();
             int contaminationBottom = scaledHeight - FieldHudLayout.MARGIN - Math.round(18.0F * airEase);
             float pixelScale = hudScale * (float) minecraft.getWindow().getGuiScale();
-            NpcFactionClient.draw(graphics, modern, scaledWidth, scaledHeight, partialTick);
+            if (!pdaScreen && !pdaOwnsHands) {
+                NpcFactionClient.draw(graphics, modern, scaledWidth, scaledHeight, partialTick);
+            }
             ExtractionHud.draw(graphics, modern, font, raid, scaledWidth);
             int stackAnchorTop = ContaminationRings.drawRow(graphics, minecraft.level, raid,
                     FieldHudLayout.MARGIN, contaminationBottom, pixelScale, minecraft.isPaused(),
                     INFECTION_COLORS, INFECTION_ICONS, CRITICAL_THRESHOLDS);
-            NotificationHud.draw(graphics, modern, font, scaledWidth, stackAnchorTop, partialTick);
+            if (!pdaScreen) {
+                NotificationHud.draw(graphics, modern, font, scaledWidth, stackAnchorTop, partialTick);
+            }
             if (airEase > 0.04F) {
                 int vitalsTop = FieldHudLayout.vitalsTop(scaledHeight, true);
                 drawAirReadout(graphics, font, displayedAirRatio, vitalsTop, airEase);
@@ -187,7 +200,9 @@ public final class StalkerHud {
             }
             if (VanillaGuiOverlay.CROSSHAIR.id().equals(event.getOverlay().id())) {
                 Minecraft minecraft = Minecraft.getInstance();
-                if (minecraft.player != null && TaczFieldHudCompat.ownsCrosshair(minecraft.player)) {
+                boolean pdaActive = minecraft.screen instanceof ProjectYPdaScreen
+                        || (minecraft.player != null && PdaDeviceScene.ownsHands(minecraft.player));
+                if (!pdaActive && minecraft.player != null && TaczFieldHudCompat.ownsCrosshair(minecraft.player)) {
                     return;
                 }
                 event.setCanceled(true);

@@ -165,11 +165,12 @@ public final class DecorCrateEvents
 
         // Ящики из выгруженных на старте рейда чанков догенерируются здесь:
         // только нетронутые пустые ящики внутри raid_boundary вне safe_zone.
-        if (!playerPlaced)
+        if (!playerPlaced && !com.raidpack.extraction.granit.GranitDungeonLayout.isInsideDungeon(pos))
             RaidCrateLoot.fillIfNeeded(serverLevel, pos);
 
         ItemStackHandler contents = storage.getOrCreate(pos, CrateCapacity.forBlock(state.getBlock()));
-        if ((playerPlaced || !RaidCrateLoot.isRaidLootPos(serverLevel, pos))
+        if ((playerPlaced || (!RaidCrateLoot.isRaidLootPos(serverLevel, pos)
+                && !com.raidpack.extraction.granit.GranitDungeonLayout.isInsideDungeon(pos)))
                 && sanitizeStoredCrateTags(contents)) {
             storage.setDirty();
         }

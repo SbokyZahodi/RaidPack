@@ -35,7 +35,14 @@ import java.util.UUID;
 public final class UndergroundMutantDirector {
     private static final Logger LOGGER = LogUtils.getLogger();
 
+    /** Session-ownership tag for NII Agroprom underground lab mutants managed by this director. */
     public static final String TAG = "project_y_underground_mutant";
+    /**
+     * Reusable underground-containment capability tag for mutants owned by other subterranean
+     * directors (e.g. Granit underground instance). Grants 3D floor-box containment, floor-isolated
+     * noise hearing and underground anomaly-zone pathing without tying lifecycle to NII's session.
+     */
+    public static final String BOUNDED_TAG = "project_y_underground_bounded";
     private static final String SESSION_KEY = "py_ug_session";
     private static final String MIN_X_KEY = "py_ug_min_x";
     private static final String MAX_X_KEY = "py_ug_max_x";
@@ -83,7 +90,31 @@ public final class UndergroundMutantDirector {
     }
 
     public static boolean isUnderground(MutantEntity mutant) {
-        return mutant != null && mutant.getTags().contains(TAG);
+        return mutant != null && (mutant.getTags().contains(TAG) || mutant.getTags().contains(BOUNDED_TAG));
+    }
+
+    /**
+     * Binds an externally managed subterranean mutant (e.g. Granit dungeon) to an explicit 3D
+     * territory box without claiming NII session ownership via {@link #TAG}.
+     */
+    public static void bindTerritory(MutantEntity mob, UndergroundMutantRules.Bounds bounds, BlockPos home) {
+        if (mob == null || bounds == null || home == null) {
+            return;
+        }
+        mob.addTag(BOUNDED_TAG);
+        writeTerritory(mob.getPersistentData(), bounds, home);
+    }
+
+    private static void writeTerritory(CompoundTag data, UndergroundMutantRules.Bounds bounds, BlockPos home) {
+        data.putInt(MIN_X_KEY, bounds.minX());
+        data.putInt(MAX_X_KEY, bounds.maxX());
+        data.putInt(MIN_Y_KEY, bounds.minY());
+        data.putInt(MAX_Y_KEY, bounds.maxY());
+        data.putInt(MIN_Z_KEY, bounds.minZ());
+        data.putInt(MAX_Z_KEY, bounds.maxZ());
+        data.putInt(HOME_X_KEY, home.getX());
+        data.putInt(HOME_Y_KEY, home.getY());
+        data.putInt(HOME_Z_KEY, home.getZ());
     }
 
     public static UndergroundMutantRules.Bounds boundsOf(MutantEntity mutant) {
@@ -180,16 +211,7 @@ public final class UndergroundMutantDirector {
 
         CompoundTag data = mob.getPersistentData();
         data.putUUID(SESSION_KEY, session);
-        UndergroundMutantRules.Bounds b = spec.bounds();
-        data.putInt(MIN_X_KEY, b.minX());
-        data.putInt(MAX_X_KEY, b.maxX());
-        data.putInt(MIN_Y_KEY, b.minY());
-        data.putInt(MAX_Y_KEY, b.maxY());
-        data.putInt(MIN_Z_KEY, b.minZ());
-        data.putInt(MAX_Z_KEY, b.maxZ());
-        data.putInt(HOME_X_KEY, pos.getX());
-        data.putInt(HOME_Y_KEY, pos.getY());
-        data.putInt(HOME_Z_KEY, pos.getZ());
+        writeTerritory(data, spec.bounds(), pos);
 
         mob.setCustomName(Component.translatable(mob.getType().getDescriptionId()));
         mob.setCustomNameVisible(false);

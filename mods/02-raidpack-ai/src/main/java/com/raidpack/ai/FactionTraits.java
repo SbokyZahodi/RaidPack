@@ -19,6 +19,10 @@ public final class FactionTraits {
     public static final double ZOMBIFIED_FOLLOW_RANGE = 24.0D;
     /** Their threat scan runs once per 0.8 s instead of every 0.2 s. */
     public static final int ZOMBIFIED_SCAN_INTERVAL = 16;
+    /** Close-quarters gunshot / buddy-death awareness radius for zombified NPCs (same room / wing). */
+    public static final double ZOMBIFIED_CLOSE_HEAR_RADIUS = 22.0D;
+    /** Vertical slab limit for zombified close hearing so gunfights never bleed across bunker floors. */
+    public static final double ZOMBIFIED_CLOSE_HEAR_VERTICAL = 4.5D;
 
     private FactionTraits() { }
 
@@ -51,9 +55,21 @@ public final class FactionTraits {
         return shambles(faction) ? ZOMBIFIED_SCAN_INTERVAL : 4;
     }
 
-    /** Gunfire, impacts and screams: the infected react only to the threat they can see. */
+    /** Distant gunfire, impacts and screams: the infected ignore long-range reports across the map. */
     public static boolean hearsDistantNoise(Faction faction) {
         return !shambles(faction);
+    }
+
+    /**
+     * Close-quarters awareness: zombified NPCs still react to nearby gunfire and dying comrades
+     * in the same room/corridor (strictly on their own floor), instead of standing oblivious.
+     */
+    public static boolean hearsCloseNoise(Faction faction, double distanceSqr, double verticalDistance) {
+        if (hearsDistantNoise(faction)) {
+            return true;
+        }
+        return Math.abs(verticalDistance) <= ZOMBIFIED_CLOSE_HEAR_VERTICAL
+                && distanceSqr <= ZOMBIFIED_CLOSE_HEAR_RADIUS * ZOMBIFIED_CLOSE_HEAR_RADIUS;
     }
 
     /** Infected raiders walk into the open instead of using cover or flanking. */

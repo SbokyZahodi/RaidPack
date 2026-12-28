@@ -61,9 +61,10 @@ public final class ProjectYOfferBoard {
     private static final String VERSION_KEY = "version";
     /**
      * Bumped when contract families, their payout model or board capacity change;
-     * old boards reroll at once. Version 10 separates T1 (10) and T2 (5) capacities.
+     * old boards reroll at once. Version 11 switches T2 mutant trophies to apex
+     * parts, adds bloodsuckers to T2 culls and raises T2 work pay to +75%.
      */
-    private static final int BOARD_VERSION = 10;
+    private static final int BOARD_VERSION = 11;
     private static final long SEED_XOR = 0x9E3779B97F4A7C15L;
 
     private ProjectYOfferBoard() {

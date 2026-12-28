@@ -9,24 +9,18 @@ import com.raidpack.infection.InfectionType;
 import com.raidpack.infection.PlayerInfections;
 import com.raidpack.network.ModNetworking;
 import com.raidpack.network.SyncBlowoutPacket;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
@@ -258,12 +252,8 @@ public final class BlowoutDirector {
             enterFading(overworld, data, now);
             return;
         }
-        if (now % BlowoutBalance.LIGHTNING_INTERVAL_TICKS == 0L) {
-            fakeLightning(overworld);
-        }
         if (now % BlowoutBalance.STATUS_INTERVAL_TICKS == 0L) {
             refreshShelterCache(overworld);
-            pressureParticles(overworld);
             for (ServerPlayer player : overworld.players()) {
                 com.raidpack.achievement.ProjectYAchievements.onBlowoutStrike(player);
             }
@@ -272,9 +262,6 @@ public final class BlowoutDirector {
     }
 
     private static void tickFading(ServerLevel overworld, BlowoutSavedData data, long now) {
-        if (now % 40L == 0L) {
-            settlingDust(overworld);
-        }
         if (data.phaseEndGameTime() - now <= 0L) {
             data.enter(BlowoutPhase.IDLE, 0L, 0L, 0L);
             scheduleCalm(overworld, data, now, BlowoutBalance.rollCalmTicks(new Random(),
@@ -330,18 +317,6 @@ public final class BlowoutDirector {
 
     // -- per-player pressure ------------------------------------------------
 
-    /** Slow ash settling through the whole fading phase, player-local. */
-    private static void settlingDust(ServerLevel overworld) {
-        for (ServerPlayer player : overworld.players()) {
-            if (!player.isAlive()) {
-                continue;
-            }
-            overworld.sendParticles(ParticleTypes.ASH,
-                    player.getX(), player.getY() + 3.0D, player.getZ(),
-                    4, 3.0D, 2.0D, 3.0D, 0.01D);
-        }
-    }
-
     private static void refreshShelterCache(ServerLevel overworld) {
         for (ServerPlayer player : overworld.players()) {
             SHELTER_CACHE.put(player.getUUID(),
@@ -370,26 +345,6 @@ public final class BlowoutDirector {
         }
     }
 
-    private static void pressureParticles(ServerLevel overworld) {
-        for (ServerPlayer player : overworld.players()) {
-            if (!player.isAlive()) {
-                continue;
-            }
-            boolean sheltered = Boolean.TRUE.equals(SHELTER_CACHE.get(player.getUUID()));
-            double x = player.getX();
-            double y = player.getY() + 1.0D;
-            double z = player.getZ();
-            if (sheltered) {
-                overworld.sendParticles(ParticleTypes.ASH, x, y, z, 2, 2.0D, 1.0D, 2.0D, 0.01D);
-            } else {
-                overworld.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y + 1.0D, z,
-                        6, 1.0D, 2.0D, 1.0D, 0.05D);
-                overworld.sendParticles(ParticleTypes.SMOKE, x, y + 2.0D, z,
-                        4, 1.5D, 1.0D, 1.5D, 0.02D);
-            }
-        }
-    }
-
     // -- weather & sky -------------------------------------------------------
 
     /**
@@ -406,53 +361,6 @@ public final class BlowoutDirector {
                 0, false, false);
         overworld.setRainLevel(0.0F);
         overworld.setThunderLevel(0.0F);
-    }
-
-    private static void fakeLightning(ServerLevel overworld) {
-        List<ServerPlayer> players = overworld.players();
-        if (players.isEmpty()) {
-            return;
-        }
-        List<ServerPlayer> outdoorPlayers = new ArrayList<>(players.size());
-        for (ServerPlayer player : players) {
-            if (!player.isAlive()) {
-                continue;
-            }
-            BlockPos feet = player.blockPosition();
-            if (!BlowoutShelter.isSheltered(overworld, feet) && overworld.canSeeSky(feet.above())) {
-                outdoorPlayers.add(player);
-            }
-        }
-        if (outdoorPlayers.isEmpty()) {
-            return;
-        }
-        ServerPlayer target = outdoorPlayers.get(overworld.random.nextInt(outdoorPlayers.size()));
-        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
-        for (int attempt = 0; attempt < 6; attempt++) {
-            double x = target.getX() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
-            double z = target.getZ() + (overworld.random.nextDouble() - 0.5D) * 24.0D;
-            int bx = Mth.floor(x);
-            int bz = Mth.floor(z);
-            probe.set(bx, overworld.getMinBuildHeight(), bz);
-            if (!overworld.isLoaded(probe)) {
-                continue;
-            }
-            int surfaceY = Math.max(
-                    overworld.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz),
-                    overworld.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz));
-            if (surfaceY <= overworld.getMinBuildHeight()) {
-                continue;
-            }
-            double y = Math.max(target.getY() + 6.0D, surfaceY + 4.0D);
-            probe.set(bx, Mth.floor(y), bz);
-            if (!overworld.canSeeSky(probe)) {
-                continue;
-            }
-            // Audio is mixed once per client from the synced phase, independent of player count.
-            overworld.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z,
-                    12, 0.5D, 3.0D, 0.5D, 0.1D);
-            return;
-        }
     }
 
     // -- sync -----------------------------------------------------------------

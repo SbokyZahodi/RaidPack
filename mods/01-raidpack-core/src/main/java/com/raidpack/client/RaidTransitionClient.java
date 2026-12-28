@@ -14,6 +14,9 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Client-side state machine for the raid entry cinematics.
  *
@@ -31,8 +34,10 @@ public final class RaidTransitionClient {
     /** Fade to full black takeoff; the server teleports only after the client acks it via {@code RaidFadeCompletePacket}. */
     public static final int FADE_OUT_TICKS = 40;
     private static final int FADE_IN_TICKS = 40;
+    private static final int SILENT_FADE_IN_TICKS = 24;
     private static final int ARRIVAL_CUE_TICK = 8;
     private static final ResourceLocation ARRIVAL_CUE = new ResourceLocation(ExampleMod.MODID, "raid_arrival");
+    private static final float TRANSITION_CUE_VOLUME = 0.88F;
     private static final int TITLE_HOLD_TICKS = 110;
     private static final int TITLE_FADE_TICKS = 25;
     private static final int CANCEL_TICKS = 20;
@@ -53,20 +58,39 @@ public final class RaidTransitionClient {
     private static volatile String titleKey = "";
     private static volatile String subtitleKey = "";
     private static volatile RaidModifier raidModifier = RaidModifier.NONE;
+    private static volatile boolean playArrivalCue = true;
     private static SoundInstance arrivalCue;
+    private static final List<SoundInstance> ACTIVE_TRANSITION_CUES = new ArrayList<>();
 
     private RaidTransitionClient() {
     }
 
     /** Server started the deploy sequence: fade to black and hold. */
     public static void onFadeOut() {
+        onFadeOut("");
+    }
+
+    /** Server started the deploy/bulkhead sequence with an optional non-positional stereo sound cue. */
+    public static void onFadeOut(String soundId) {
         stopArrivalCue();
+        stopTransitionCues();
         titleKey = "";
         subtitleKey = "";
         raidModifier = RaidModifier.NONE;
+        playArrivalCue = true;
         transitionFrom = 0.0F;
         stage = Stage.FADING_OUT;
         stageTick = 0;
+        if (soundId != null && !soundId.isBlank()) {
+            playTransitionCue(soundId);
+        }
+    }
+
+    /** Plays a mid-transition non-positional stereo cue (e.g. bulkhead sealing during blackout). */
+    public static void onTransitionCue(String soundId) {
+        if (soundId != null && !soundId.isBlank()) {
+            playTransitionCue(soundId);
+        }
     }
 
     /**
@@ -75,9 +99,15 @@ public final class RaidTransitionClient {
      * fading in from whatever darkness is currently shown.
      */
     public static void onArrived(String title, String subtitle, String modifierId) {
+        onArrived(title, subtitle, modifierId, true);
+    }
+
+    /** Variant allowing dungeon transitions to suppress the surface music arrival stinger. */
+    public static void onArrived(String title, String subtitle, String modifierId, boolean withArrivalCue) {
         titleKey = title == null ? "" : title;
         subtitleKey = subtitle == null ? "" : subtitle;
         raidModifier = RaidModifier.fromId(modifierId);
+        playArrivalCue = withArrivalCue;
         transitionFrom = blackAlpha();
         stage = Stage.FADING_IN;
         stageTick = 0;
@@ -85,13 +115,15 @@ public final class RaidTransitionClient {
 
     /** Pending fade aborted (raid start rejected/aborted): back to world, no title. */
     public static void onCancel() {
+        stopArrivalCue();
+        stopTransitionCues();
         if (stage == Stage.IDLE) {
             return;
         }
-        stopArrivalCue();
         titleKey = "";
         subtitleKey = "";
         raidModifier = RaidModifier.NONE;
+        playArrivalCue = true;
         transitionFrom = blackAlpha();
         stage = Stage.CANCELLING;
         stageTick = 0;
@@ -102,7 +134,7 @@ public final class RaidTransitionClient {
         return switch (stage) {
             case FADING_OUT -> ease(progress(stageTick, FADE_OUT_TICKS));
             case BLACK -> 1.0F;
-            case FADING_IN -> transitionFrom * (1.0F - ease(progress(stageTick, FADE_IN_TICKS)));
+            case FADING_IN -> transitionFrom * (1.0F - ease(progress(stageTick, fadeInTicks())));
             case CANCELLING -> transitionFrom * (1.0F - progress(stageTick, CANCEL_TICKS));
             default -> 0.0F;
         };
@@ -111,7 +143,7 @@ public final class RaidTransitionClient {
     /** 0..1 visibility of the map title card. */
     public static float titleAlpha() {
         return switch (stage) {
-            case FADING_IN -> ease(progress(stageTick, FADE_IN_TICKS));
+            case FADING_IN -> ease(progress(stageTick, fadeInTicks()));
             case TITLE_HOLD -> 1.0F;
             case TITLE_FADE -> 1.0F - progress(stageTick, TITLE_FADE_TICKS);
             default -> 0.0F;
@@ -158,12 +190,16 @@ public final class RaidTransitionClient {
                 }
             }
             case FADING_IN -> {
-                if (stageTick == ARRIVAL_CUE_TICK) {
+                if (stageTick == ARRIVAL_CUE_TICK && playArrivalCue) {
                     playArrivalCue();
                 }
-                if (stageTick >= FADE_IN_TICKS) {
-                    stage = Stage.TITLE_HOLD;
-                    stageTick = 0;
+                if (stageTick >= fadeInTicks()) {
+                    if (hasTitle()) {
+                        stage = Stage.TITLE_HOLD;
+                        stageTick = 0;
+                    } else {
+                        clearVisualState();
+                    }
                 }
             }
             case TITLE_HOLD -> {
@@ -174,12 +210,12 @@ public final class RaidTransitionClient {
             }
             case TITLE_FADE -> {
                 if (stageTick >= TITLE_FADE_TICKS) {
-                    reset();
+                    clearVisualState();
                 }
             }
             case CANCELLING -> {
                 if (stageTick >= CANCEL_TICKS) {
-                    reset();
+                    clearVisualState();
                 }
             }
             default -> {
@@ -215,7 +251,38 @@ public final class RaidTransitionClient {
         }
     }
 
-    private static void reset() {
+    private static void playTransitionCue(String soundId) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.isPaused()) {
+            return;
+        }
+        ResourceLocation location = soundId.indexOf(':') >= 0
+                ? ResourceLocation.tryParse(soundId)
+                : new ResourceLocation(ExampleMod.MODID, soundId);
+        if (location == null) {
+            return;
+        }
+        var manager = minecraft.getSoundManager();
+        ACTIVE_TRANSITION_CUES.removeIf(sound -> !manager.isActive(sound));
+        SoundInstance cue = new SimpleSoundInstance(location, SoundSource.BLOCKS, TRANSITION_CUE_VOLUME, 1.0F,
+                SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE,
+                0.0D, 0.0D, 0.0D, true);
+        ACTIVE_TRANSITION_CUES.add(cue);
+        manager.play(cue);
+    }
+
+    private static void stopTransitionCues() {
+        if (ACTIVE_TRANSITION_CUES.isEmpty()) {
+            return;
+        }
+        var manager = Minecraft.getInstance().getSoundManager();
+        for (SoundInstance sound : ACTIVE_TRANSITION_CUES) {
+            manager.stop(sound);
+        }
+        ACTIVE_TRANSITION_CUES.clear();
+    }
+
+    private static void clearVisualState() {
         stopArrivalCue();
         stage = Stage.IDLE;
         stageTick = 0;
@@ -223,6 +290,16 @@ public final class RaidTransitionClient {
         titleKey = "";
         subtitleKey = "";
         raidModifier = RaidModifier.NONE;
+        playArrivalCue = true;
+    }
+
+    private static void reset() {
+        stopTransitionCues();
+        clearVisualState();
+    }
+
+    private static int fadeInTicks() {
+        return hasTitle() ? FADE_IN_TICKS : SILENT_FADE_IN_TICKS;
     }
 
     private static float progress(int tick, int duration) {

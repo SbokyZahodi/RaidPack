@@ -29,67 +29,92 @@ void main() {
     float radial = length(centered);
     float scale1080 = max(0.5, OutSize.y / 1080.0);
 
-    // Slight optical softness ("мыльность"), gently stronger toward lens edges.
-    float radius = Params.x * scale1080 * mix(0.82, 1.48, smoothstep(0.12, 0.78, radial));
+    // Keep center textures crisp like the headlamp view while old-lens softness grows toward edges.
+    float edgeFactor = smoothstep(0.18, 0.86, radial);
+    float radius = Params.x * scale1080 * mix(0.32, 1.32, edgeFactor);
     vec2 px = radius / OutSize;
 
     vec3 centerSample = sampleClamped(uv);
-    vec3 blur = centerSample * 0.28;
-    blur += sampleClamped(uv + vec2( px.x,  0.0)) * 0.10;
-    blur += sampleClamped(uv + vec2(-px.x,  0.0)) * 0.10;
-    blur += sampleClamped(uv + vec2( 0.0,  px.y)) * 0.10;
-    blur += sampleClamped(uv + vec2( 0.0, -px.y)) * 0.10;
-    blur += sampleClamped(uv + vec2( px.x,  px.y) * 0.85) * 0.08;
-    blur += sampleClamped(uv + vec2(-px.x,  px.y) * 0.85) * 0.08;
-    blur += sampleClamped(uv + vec2( px.x, -px.y) * 0.85) * 0.08;
-    blur += sampleClamped(uv + vec2(-px.x, -px.y) * 0.85) * 0.08;
+    vec3 blur = centerSample * 0.36;
+    blur += sampleClamped(uv + vec2( px.x,  0.0)) * 0.09;
+    blur += sampleClamped(uv + vec2(-px.x,  0.0)) * 0.09;
+    blur += sampleClamped(uv + vec2( 0.0,  px.y)) * 0.09;
+    blur += sampleClamped(uv + vec2( 0.0, -px.y)) * 0.09;
+    blur += sampleClamped(uv + vec2( px.x,  px.y) * 0.85) * 0.07;
+    blur += sampleClamped(uv + vec2(-px.x,  px.y) * 0.85) * 0.07;
+    blur += sampleClamped(uv + vec2( px.x, -px.y) * 0.85) * 0.07;
+    blur += sampleClamped(uv + vec2(-px.x, -px.y) * 0.85) * 0.07;
 
     // Subtle edge chromatic aberration from cheap single-element glass.
     vec2 dir = radial > 0.0001 ? normalize(centered) : vec2(0.0);
-    float chroma = Aberration * scale1080 * smoothstep(0.18, 0.88, radial) * 0.65;
+    float chroma = Aberration * scale1080 * smoothstep(0.24, 0.90, radial) * 0.55;
     vec2 chromaUv = dir * chroma / OutSize;
-    blur.r = mix(blur.r, sampleClamped(uv + chromaUv).r, 0.45);
-    blur.b = mix(blur.b, sampleClamped(uv - chromaUv).b, 0.45);
+    blur.r = mix(blur.r, sampleClamped(uv + chromaUv).r, 0.42);
+    blur.b = mix(blur.b, sampleClamped(uv - chromaUv).b, 0.42);
 
-    // Soft bright-source bloom so daylight / lamps mildly flare the old tube.
-    vec2 bloomStep = px * 2.8;
-    vec3 wide = (sampleClamped(uv + vec2(bloomStep.x, bloomStep.y))
-            + sampleClamped(uv + vec2(-bloomStep.x, bloomStep.y))
-            + sampleClamped(uv + vec2(bloomStep.x, -bloomStep.y))
-            + sampleClamped(uv + vec2(-bloomStep.x, -bloomStep.y))) * 0.25;
-    float wideLuma = dot(wide, vec3(0.299, 0.587, 0.114));
-    float flare = smoothstep(0.58, 1.0, wideLuma) * 0.24;
+    // Two-ring optical phosphor halation so real lamps / fires / anomalies bloom warmly in the dark.
+    vec2 bloomInner = vec2(5.0 * scale1080) / OutSize;
+    vec2 bloomOuter = vec2(14.0 * scale1080) / OutSize;
+    vec3 ring1 = (
+            sampleClamped(uv + vec2( bloomInner.x,  bloomInner.y)) +
+            sampleClamped(uv + vec2(-bloomInner.x,  bloomInner.y)) +
+            sampleClamped(uv + vec2( bloomInner.x, -bloomInner.y)) +
+            sampleClamped(uv + vec2(-bloomInner.x, -bloomInner.y))) * 0.25;
+    vec3 ring2 = (
+            sampleClamped(uv + vec2( bloomOuter.x,  0.0)) +
+            sampleClamped(uv + vec2(-bloomOuter.x,  0.0)) +
+            sampleClamped(uv + vec2( 0.0,  bloomOuter.y)) +
+            sampleClamped(uv + vec2( 0.0, -bloomOuter.y))) * 0.25;
+    float luma1 = dot(ring1, vec3(0.299, 0.587, 0.114));
+    float luma2 = dot(ring2, vec3(0.299, 0.587, 0.114));
+    float flare = smoothstep(0.48, 0.96, luma1) * 0.26
+                + smoothstep(0.55, 0.98, luma2) * 0.16;
 
+    // Preserve deep shadow contrast on pillars while gently lifting dim peripheral details
+    // and distant nighttime silhouettes.
     float luma = dot(blur, vec3(0.299, 0.587, 0.114));
-    float signal = pow(clamp(luma * Params.y + flare, 0.0, 1.35), 0.86);
-    float compressed = clamp(0.025 + signal * 0.96, 0.0, 1.15);
+    float gainLuma = luma * Params.y;
+    float darkToe = smoothstep(0.0, 0.025, gainLuma);
+    float lifted = pow(clamp(gainLuma, 0.0, 1.40), 0.90) * mix(0.82, 1.0, darkToe);
+    float rawSignal = lifted + flare;
+    float compressed = clamp((rawSignal * 1.06) / (1.0 + 0.18 * rawSignal), 0.0, 1.0);
 
-    // Warm artisanal orange phosphor curve: deep burnt rust shadows -> rich orange -> hot peach highlights.
-    vec3 shadowTone = vec3(0.16, 0.055, 0.014);
-    vec3 midTone = Tint;
-    vec3 hotTone = vec3(1.0, 0.80, 0.46);
-    vec3 phosphor = compressed < 0.60
-            ? mix(shadowTone, midTone, compressed / 0.60)
-            : mix(midTone, hotTone, clamp((compressed - 0.60) / 0.55, 0.0, 1.0));
-    phosphor *= mix(0.24, 1.08, clamp(compressed, 0.0, 1.0));
+    // Sculpted burnt-amber 1st-gen phosphor curve:
+    // near-black shadows -> dark umber periphery -> warm bronze-amber midtones -> soft peach highlights.
+    vec3 deepShadow = vec3(0.010, 0.004, 0.0015);
+    vec3 umberTone  = vec3(0.24, 0.11, 0.042);
+    vec3 midTone    = Tint;
+    vec3 hotTone    = vec3(1.00, 0.86, 0.64);
+    vec3 phosphor;
+    if (compressed < 0.22) {
+        phosphor = mix(deepShadow, umberTone, compressed / 0.22);
+    } else if (compressed < 0.68) {
+        phosphor = mix(umberTone, midTone, (compressed - 0.22) / 0.46);
+    } else {
+        phosphor = mix(midTone, hotTone, (compressed - 0.68) / 0.32);
+    }
 
-    // Keep a whisper of original hue (7%) so bright lasers/anomalies remain distinguishable.
-    vec3 tinted = mix(phosphor, blur * midTone * 1.35, 0.07);
+    // Preserve subtle original surface hue (15%) in mid/high tones so rust, hazard markings,
+    // blood and colored anomalies read naturally inside the warm amber tube.
+    float hueKeep = 0.15 * smoothstep(0.04, 0.28, compressed);
+    vec3 tinted = mix(phosphor, blur * mix(vec3(1.0), midTone * 1.45, 0.55), hueKeep);
 
-    // Fine 1st-gen tube grain (stronger in shadows) + faint analog scanlines.
+    // Fine 1st-gen tube grain (richest in dim peripheral shadows, quiet in pitch-black crevices)
+    // plus faint analog scanlines.
     float grainSeed = floor(EffectTime * 24.0);
     float grain = hash12(floor(gl_FragCoord.xy / max(1.0, scale1080)) + vec2(grainSeed * 17.0, grainSeed * 43.0)) - 0.5;
-    tinted += grain * Params.z * mix(1.30, 0.60, clamp(signal, 0.0, 1.0)) * vec3(1.0, 0.72, 0.42);
-    float scan = 1.0 - 0.024 * sin(gl_FragCoord.y * 1.55 / max(1.0, scale1080));
+    float grainMask = mix(1.35, 0.40, compressed) * smoothstep(0.008, 0.055, compressed);
+    tinted += grain * Params.z * grainMask * vec3(1.00, 0.76, 0.48);
+    float scan = 1.0 - 0.020 * sin(gl_FragCoord.y * 1.55 / max(1.0, scale1080));
     tinted *= scan;
 
-    // Gentle goggle vignette around the edges without blocking center sights.
-    float vignette = 1.0 - Params.w * smoothstep(0.54, 1.06, radial);
-    tinted *= clamp(vignette, 0.16, 1.0);
+    // Smooth optical corner vignette that frames the dark periphery without blocking sights.
+    float vignette = 1.0 - Params.w * smoothstep(0.46, 1.08, radial);
+    tinted *= clamp(vignette, 0.14, 1.0);
 
     // Brief turn-on phosphor surge.
     float w = clamp(Warmup, 0.0, 1.0);
-    float surge = 1.0 + 0.25 * (1.0 - w) * smoothstep(0.0, 0.35, w);
+    float surge = 1.0 + 0.22 * (1.0 - w) * smoothstep(0.0, 0.35, w);
     vec3 finalColor = mix(centerSample, tinted * surge, smoothstep(0.0, 0.22, w));
 
     fragColor = vec4(clamp(finalColor, 0.0, 1.0), 1.0);

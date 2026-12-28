@@ -69,6 +69,8 @@ public class ExampleMod
     private static final Set<String> REMOVED_FOODS = Set.of(
             "example_item", "synthetic", "canned_corn", "chocolate", "protein_bar",
             "trail_breakfast", "hearty_stew", "mushroom_buckwheat", "berry_tea");
+    private static final Set<String> REMOVED_ITEMS = Set.of(
+            "cash_roubles");
     private static final Set<String> REMOVED_FOOD_SOUNDS = Set.of(
             "food_synthetic", "food_chocolate", "food_porridge", "food_tea",
             "synthetic_twist_one", "synthetic_twist_two", "synthetic_cap_lift", "synthetic_sip_one", "synthetic_sip_two",
@@ -129,6 +131,16 @@ public class ExampleMod
     public static final RegistryObject<Item> GRANIT_VAULT_KEY = ITEMS.register(
             "granit_vault_key", () -> new Item(new Item.Properties().stacksTo(1)));
 
+    /** One-shot blood-stained white magnetic pass required to enter the Granit dungeon instance. */
+    public static final RegistryObject<Item> GRANIT_DUNGEON_PASS = ITEMS.register(
+            "granit_dungeon_pass", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.EPIC)));
+
+    /** Classified incident dossier recovered from Level III of the Granit dungeon (250 000 RUB / future quests). */
+    public static final RegistryObject<Item> GRANIT_INCIDENT_REPORT = ITEMS.register(
+            "granit_incident_report", () -> new Item(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.EPIC)));
+
     /** One-shot North Trail Map required for each deployment to Tier 2 (Middle Belt / Svalka). */
     public static final RegistryObject<Item> TIER2_PASS = ITEMS.register(
             "tier2_pass", () -> new Item(new Item.Properties().stacksTo(1)
@@ -163,11 +175,6 @@ public class ExampleMod
     public static final RegistryObject<Item> SVALKA_SUBSTATION_KEY = ITEMS.register(
             "svalka_substation_key", () -> new Item(new Item.Properties().stacksTo(1)
                     .rarity(net.minecraft.world.item.Rarity.RARE)));
-
-    /** Cash loot carried out of the raid and converted after a successful extraction. */
-    public static final RegistryObject<Item> CASH_ROUBLES = ITEMS.register(
-            "cash_roubles", () -> new com.raidpack.item.CashRoublesItem(
-                    new Item.Properties().stacksTo(64)));
 
     /** Detector click of the field dosimeter, played locally while irradiated. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> GEIGER_CLICK =
@@ -242,9 +249,6 @@ public class ExampleMod
 
     /** Rare sound-of-the-world layer: distant mutant roars (Audio Expansion). */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> ZONE_DISTANT_ROAR = uiSound("zone_distant_roar");
-
-    /** Tension bed mixed under the ambient tracks while real danger is nearby. */
-    public static final RegistryObject<net.minecraft.sounds.SoundEvent> ZONE_COMBAT_TENSION = uiSound("zone_combat_tension");
 
     /** Failing-vitals heartbeat at critical health, played on the belt channel. */
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> ZONE_HEARTBEAT = uiSound("zone_heartbeat");
@@ -360,6 +364,10 @@ public class ExampleMod
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> UNDERGROUND_FX_EERIE =
             uiSound("underground_fx_eerie");
 
+    /** 13 real-recorded (CC0) surface footstep sets routed by {@link com.raidpack.client.FootstepSurfaceClient}. */
+    public static final java.util.Map<com.raidpack.client.FootstepSurface, RegistryObject<net.minecraft.sounds.SoundEvent>> FOOTSTEP_SOUNDS =
+            registerFootstepSounds();
+
     /** Shelter record player playlist, streaming long tracks in shuffled cycles. */
     public static final List<RegistryObject<net.minecraft.sounds.SoundEvent>> RADIO_MUSIC = List.of(
             musicTrack("radio_music_1"),
@@ -451,13 +459,15 @@ public class ExampleMod
                 output.accept(METAL_CASE.get());
                 output.accept(TIER2_PASS.get());
                 output.accept(GRANIT_VAULT_KEY.get());
+                output.accept(GRANIT_DUNGEON_PASS.get());
+                output.accept(GRANIT_INCIDENT_REPORT.get());
+                output.accept(com.raidpack.content.structures.PsyEmitterBlock.ITEM.get());
                 output.accept(BUNKER_B12_KEY.get());
                 output.accept(NII_ARCHIVE_KEY.get());
                 output.accept(NII_LAB_KEY.get());
                 output.accept(SVALKA_DEPOT_KEY.get());
                 output.accept(SVALKA_ATP_KEY.get());
                 output.accept(SVALKA_SUBSTATION_KEY.get());
-                output.accept(CASH_ROUBLES.get());
                 output.accept(com.raidpack.content.ArtefactDetectorContent.OTKLIK.get());
                 output.accept(com.raidpack.content.ArtefactDetectorContent.RADAR.get());
                 output.accept(com.raidpack.content.NvgContent.HEADLAMP.get());
@@ -506,6 +516,9 @@ public class ExampleMod
         com.raidpack.content.structures.GranitGoldSafeBlock.register(modEventBus);
         com.raidpack.content.structures.SecurityVaultDoorBlock.register(modEventBus);
         com.raidpack.content.structures.BunkerCableBlock.register(modEventBus);
+        com.raidpack.content.structures.PsyEmitterBlock.register(modEventBus);
+        com.raidpack.extraction.granit.GranitDungeonInstance.bootstrap();
+        com.raidpack.extraction.granit.GranitDungeonDirector.bootstrap();
         // Register field medicine items on the same shared item register.
         MedicalContent.register();
         com.raidpack.content.MutagenContent.register();
@@ -645,7 +658,7 @@ public class ExampleMod
         // Old worlds may have these entries in their Forge registry snapshots.
         for (var mapping : event.getMappings(ForgeRegistries.Keys.ITEMS, MODID)) {
             String path = mapping.getKey().getPath();
-            if (REMOVED_FOODS.contains(path)) {
+            if (REMOVED_FOODS.contains(path) || REMOVED_ITEMS.contains(path)) {
                 mapping.ignore();
             } else if (path.equals("artefact_sc2019_25160")) {
                 // Keep already spawned or collected quest artefacts valid.
@@ -663,7 +676,7 @@ public class ExampleMod
         }
         for (var mapping : event.getMappings(ForgeRegistries.Keys.ITEMS, LEGACY_MODID)) {
             String path = mapping.getKey().getPath();
-            if (REMOVED_FOODS.contains(path)) {
+            if (REMOVED_FOODS.contains(path) || REMOVED_ITEMS.contains(path)) {
                 mapping.ignore();
             } else if (path.equals("artefact_sc2019_25160")) {
                 remapToCurrent(mapping, ForgeRegistries.ITEMS.getValue(
@@ -706,6 +719,15 @@ public class ExampleMod
     private static RegistryObject<net.minecraft.sounds.SoundEvent> uiSound(String name) {
         return SOUND_EVENTS.register(name, () -> net.minecraft.sounds.SoundEvent
                 .createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(MODID, name)));
+    }
+
+    private static java.util.Map<com.raidpack.client.FootstepSurface, RegistryObject<net.minecraft.sounds.SoundEvent>> registerFootstepSounds() {
+        java.util.EnumMap<com.raidpack.client.FootstepSurface, RegistryObject<net.minecraft.sounds.SoundEvent>> map =
+                new java.util.EnumMap<>(com.raidpack.client.FootstepSurface.class);
+        for (com.raidpack.client.FootstepSurface surface : com.raidpack.client.FootstepSurface.values()) {
+            map.put(surface, uiSound(surface.eventPath()));
+        }
+        return java.util.Collections.unmodifiableMap(map);
     }
 
     private static RegistryObject<net.minecraft.sounds.SoundEvent> musicTrack(String name) {

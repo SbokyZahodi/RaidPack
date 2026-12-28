@@ -6,7 +6,6 @@ import com.raidpack.content.RadioCassetteContent;
 import com.raidpack.content.TradeLootContent;
 import com.raidpack.content.artefact.ArtefactContainerItem;
 import com.raidpack.content.artefact.ArtefactItem;
-import com.raidpack.item.CashRoublesItem;
 import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.IAttachment;
 import net.minecraft.resources.ResourceLocation;
@@ -80,6 +79,8 @@ public enum CrateFilter {
                     || item == ModificationKitContent.SMALL_KIT.get()
                     || item == ExampleMod.LOOT_PDA.get()
                     || item == ExampleMod.GRANIT_VAULT_KEY.get()
+                    || item == ExampleMod.GRANIT_DUNGEON_PASS.get()
+                    || item == ExampleMod.GRANIT_INCIDENT_REPORT.get()
                     || item == ExampleMod.TIER2_PASS.get()
                     || path.startsWith("mutant_part_");
             case AMMO -> IAmmo.getIAmmoOrNull(stack) != null
@@ -89,9 +90,10 @@ public enum CrateFilter {
             case MEDICAL -> item.getClass().getName().startsWith("com.raidpack.medical.");
             case SAFE -> item instanceof ArtefactItem
                     || item instanceof ArtefactContainerItem
-                    || item instanceof CashRoublesItem
                     || item == ExampleMod.LOOT_PDA.get()
                     || item == ExampleMod.GRANIT_VAULT_KEY.get()
+                    || item == ExampleMod.GRANIT_DUNGEON_PASS.get()
+                    || item == ExampleMod.GRANIT_INCIDENT_REPORT.get()
                     || item == ExampleMod.TIER2_PASS.get()
                     || item == ModificationKitContent.KIT.get()
                     || item == ModificationKitContent.SMALL_KIT.get()

@@ -42,6 +42,28 @@ public final class CorpseBloodPatternTest {
         int dark = CorpseBloodPattern.stain(0xFF202020, 230);
         require((bright & 255) > (dark & 255), "Source shading remains visible inside the stain");
         require((bright & 255) > (bright >>> 8 & 255) * 2, "Blood stays dark red in NativeImage ABGR order");
+
+        // labPBR 1.3 specular staining and corpse eye tapetum dimming checks
+        require("textures/krovosos/krovosos_n.png".equals(
+                CorpseBloodPattern.appendPbrSuffix("textures/krovosos/krovosos.png", "_n")),
+                "Normal suffix inserted before .png");
+        require("textures/krovosos/krovosos_s.png".equals(
+                CorpseBloodPattern.appendPbrSuffix("textures/krovosos/krovosos.png", "_s")),
+                "Specular suffix inserted before .png");
+        int unstainedSkin = 0xFF000A62; // A=255, B=0, G=10 (F0=0.04), R=98
+        require(CorpseBloodPattern.stainSpecular(unstainedSkin, 0) == unstainedSkin,
+                "Unstained non-eye specular pixel is preserved");
+        int bloodySkin = CorpseBloodPattern.stainSpecular(unstainedSkin, 230);
+        require((bloodySkin >>> 24) == 255, "LabPBR emission alpha stays 255 (no emission)");
+        require((bloodySkin & 255) > 200, "Fresh blood stain increases smoothness for wet gloss");
+        require(((bloodySkin >>> 8) & 255) == 14 || ((bloodySkin >>> 8) & 255) == 15,
+                "Fresh blood raises dielectric F0 toward wet blood");
+        int liveEye = 0xFF00D9F7; // A=255, B=0, G=217 (tapetum marker), R=247
+        int deadEye = CorpseBloodPattern.stainSpecular(liveEye, 0);
+        require(((deadEye >>> 8) & 255) == 15, "Dead mutant eye clears live tapetum marker to cornea F0");
+        require((deadEye & 255) <= 232 && (deadEye & 255) >= 200, "Dead eye stays moist without live shine");
+        int bloodyMetal = CorpseBloodPattern.stainSpecular(0xFF00E6B4, 240); // G=230 Iron metal under heavy blood
+        require(((bloodyMetal >>> 8) & 255) < 100, "Heavy blood dampens metallic F0 toward dielectric blood");
         System.out.println("CorpseBloodPatternTest passed");
     }
 

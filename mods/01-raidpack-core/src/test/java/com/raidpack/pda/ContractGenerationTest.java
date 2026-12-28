@@ -30,8 +30,8 @@ public final class ContractGenerationTest {
         var document = new Objective("raidpack:technical_blueprints", 2);
         int baseMoney = ContractRules.money(Type.CONTRACT_ITEMS, document);
         int svalkaMoney = ContractRules.money(Type.CONTRACT_ITEMS, document, 2);
-        require(baseMoney == 29_500 && svalkaMoney == 36_000,
-                "Only the work fee and premium increase before rounding");
+        require(baseMoney == 29_500 && svalkaMoney == 48_500,
+                "Only the work fee and premium increase (+75%) before rounding");
         Set<String> npcTargets = new HashSet<>(), partTargets = new HashSet<>(),
                 mutantTargets = new HashSet<>(), eliteTargets = new HashSet<>(), caseTargets = new HashSet<>();
         Set<Type> rolledTypes = new HashSet<>();
@@ -53,12 +53,20 @@ public final class ContractGenerationTest {
                             "the zombified sweep is a big crowd, not a usual squad");
                 }
             }
-            if (type == Type.CONTRACT_MUTANT_PARTS) partTargets.add(objective.targetId());
+            if (type == Type.CONTRACT_MUTANT_PARTS) {
+                partTargets.add(objective.targetId());
+                require(objective.required() == 1, "apex trophy hand-ins ask for a single rare part");
+            }
             if (type == Type.CONTRACT_MUTANT_KILL) {
                 mutantTargets.add(objective.targetId());
-                require(ContractRules.minCount(type, targetOf(type, objective)) >= 3
-                        && ContractRules.maxCount(type, targetOf(type, objective)) <= 6,
-                        "mutant sweeps stay a few beasts, not a war");
+                if (objective.targetId().equals("krovosos")) {
+                    require(objective.required() >= 2 && objective.required() <= 3,
+                            "bloodsucker culls ask for a single pack of two or three");
+                } else {
+                    require(ContractRules.minCount(type, targetOf(type, objective)) >= 3
+                            && ContractRules.maxCount(type, targetOf(type, objective)) <= 6,
+                            "mutant sweeps stay a few beasts, not a war");
+                }
             }
             if (type == Type.CONTRACT_ELITE_HUNT) {
                 eliteTargets.add(objective.targetId());
@@ -91,10 +99,10 @@ public final class ContractGenerationTest {
         }
         require(npcTargets.equals(Set.of("bandit", "mercenary", "zombified")),
                 "Svalka people are its scrap bandits, mercenary patrols and zombified looters");
-        require(partTargets.equals(Set.of("raidpack:mutant_part_snork", "raidpack:mutant_part_krovosos")),
-                "Svalka trophies are snork feet and bloodsucker tentacles");
-        require(mutantTargets.equals(Set.of("snork", "pseudodog", "boar")),
-                "mutant sweeps hunt Svalka-only packs");
+        require(partTargets.equals(Set.of("raidpack:mutant_part_chimera", "raidpack:mutant_part_pseudogigant")),
+                "Svalka trophies are apex-only parts: chimera claw and pseudogiant hide");
+        require(mutantTargets.equals(Set.of("snork", "krovosos", "pseudodog", "boar")),
+                "mutant sweeps hunt Svalka packs and bloodsuckers");
         require(eliteTargets.equals(Set.of("chimera", "pseudogigant")),
                 "apex hunts name one of the two Svalka predators");
         require(caseTargets.equals(Set.of("raidpack:metal_case")),
@@ -102,6 +110,15 @@ public final class ContractGenerationTest {
         require(rolledTypes.containsAll(Set.of(Type.CONTRACT_NPC, Type.CONTRACT_MUTANT_PARTS,
                         Type.CONTRACT_MUTANT_KILL, Type.CONTRACT_ELITE_HUNT, Type.CONTRACT_HOTZONE_CASE)),
                 "every Svalka family really rolls");
+        // Retired Svalka snork/bloodsucker part orders stay readable for existing saves.
+        CompoundTag legacySnork = new CompoundTag();
+        new Objective("raidpack:mutant_part_snork", 4).write(legacySnork);
+        require(ContractRules.read(Type.CONTRACT_MUTANT_PARTS, legacySnork).required() == 4,
+                "existing accepted snork-part contracts still load");
+        CompoundTag legacyBloodsucker = new CompoundTag();
+        new Objective("raidpack:mutant_part_krovosos", 2).write(legacyBloodsucker);
+        require(ContractRules.read(Type.CONTRACT_MUTANT_PARTS, legacyBloodsucker).required() == 2,
+                "existing accepted bloodsucker-part contracts still load");
     }
 
     private static void boardTierCaps() {
@@ -152,8 +169,8 @@ public final class ContractGenerationTest {
         // are already active, remaining T2 slots must spill over to Stalker/MercNET
         // rather than shrinking T2 below 5 or bleeding into T1.
         Set<String> smallPoolExhausted = Set.of(
-                ContractRules.key(Type.CONTRACT_MUTANT_PARTS, new Objective("raidpack:mutant_part_snork", 3)),
-                ContractRules.key(Type.CONTRACT_MUTANT_PARTS, new Objective("raidpack:mutant_part_krovosos", 1)),
+                ContractRules.key(Type.CONTRACT_MUTANT_PARTS, new Objective("raidpack:mutant_part_chimera", 1)),
+                ContractRules.key(Type.CONTRACT_MUTANT_PARTS, new Objective("raidpack:mutant_part_pseudogigant", 1)),
                 ContractRules.key(Type.CONTRACT_HOTZONE_CASE, new Objective("raidpack:metal_case", 1)));
         for (int seed = 0; seed < 50; seed++) {
             var board = ProjectYOfferBoard.rollBoard(new Random(seed * 41L + 5),

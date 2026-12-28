@@ -3,8 +3,10 @@ package com.raidpack.ai.mutant.client;
 import com.raidpack.ExampleMod;
 import com.raidpack.ai.compat.render.MutantBufferCompat;
 import com.raidpack.ai.mutant.BloodsuckerRules;
+import com.raidpack.ai.mutant.ChimeraRules;
 import com.raidpack.ai.mutant.MutantContent;
 import com.raidpack.ai.mutant.MutantEntity;
+import com.raidpack.ai.mutant.PackMutantRules;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -54,6 +56,9 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         if (entity.hasCorpse()) return;
         var kind = MutantContent.kind(entity.getType());
         boolean bloodsucker = "krovosos".equals(kind.id());
+        boolean chimera = "chimera".equals(kind.id());
+        boolean snork = "snork".equals(kind.id());
+        boolean leapAnimated = chimera || snork;
         if (!bloodsucker && entity.isInvisible()) return;
         double distSqr = distSqr(entity);
         boolean shadowPass = com.raidpack.compat.oculus.ShadowPassState.active();
@@ -72,10 +77,11 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         MutantModel model = MutantModel.obtain(kind.id());
         entity.advanceLocomotion(model.walkClipSpeed, model.walkDuration, model.runClipSpeed, model.runDuration);
         float speed = entity.motionSpeed(partial);
-        boolean moving = entity.strideMoving() ? speed > .004F : speed > .014F;
+        float strideSpeed = entity.effectiveMotionSpeed(partial);
+        boolean moving = entity.strideMoving() ? strideSpeed > .003F : strideSpeed > .008F;
         boolean running = entity.strideRunning()
-                ? moving && (entity.isRunning() || speed > .12F)
-                : moving && (entity.isRunning() || speed > .17F);
+                ? moving && (entity.isRunning() && speed > .008F || speed > .12F)
+                : moving && (entity.isRunning() && speed > .014F || speed > .17F);
         entity.setStride(moving, running);
         String gait = !moving ? "idle" : running && model.clips.containsKey("run") ? "run" : "walk";
         float gaitTime = locomotionTime(entity, model, gait, partial);
@@ -151,11 +157,28 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         // 1.95 units tall), so the body is drawn 1:1. The hitbox only drives
         // collisions and must not stretch the mesh.
         pose.translate(0, -model.groundMinY, 0);
+        if (leapAnimated && entity.deathTime == 0) {
+            float chPitch = entity.chimeraPitch(partial);
+            float chRoll = entity.chimeraRoll(partial);
+            if (Math.abs(chPitch) + Math.abs(chRoll) > 0.05F) {
+                float pivotY = snork ? 0.45F : 0.65F;
+                pose.translate(0.0F, pivotY, 0.0F);
+                if (Math.abs(chPitch) > 0.05F) pose.mulPose(Axis.XP.rotationDegrees(chPitch));
+                if (Math.abs(chRoll) > 0.05F) pose.mulPose(Axis.ZP.rotationDegrees(chRoll));
+                pose.translate(0.0F, -pivotY, 0.0F);
+            }
+        }
         if (entity.deathTime > 0 && !model.clips.containsKey("death"))
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(90, (entity.deathTime + partial) * 4.5F)));
         int overlay = OverlayTexture.NO_OVERLAY;
         boolean wakeCaptured = false;
-        if (crossfade) {
+        float chSpecialW = leapAnimated && entity.deathTime == 0 && attack == null
+                ? entity.chimeraSpecialWeight(partial) : 0.0F;
+        if (chSpecialW > 0.005F) {
+            renderLeapSpecialPose(entity, model, snork, gait, gaitTime, chSpecialW, partial);
+            model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), fur);
+            wakeCaptured = true;
+        } else if (crossfade) {
             float fromTime = locomotionTime(entity, model, entity.gaitFrom(), partial);
             model.poseBlend(entity.gaitFrom(), fromTime, state, time, true, blend);
             model.renderSnapshot(pose, buffers, light, overlay, model.workingPosed(), fur);
@@ -191,6 +214,40 @@ public final class MutantRenderer extends EntityRenderer<MutantEntity> {
         }
         pose.popPose();
         super.render(entity, yaw, partial, pose, buffers, light);
+    }
+
+    private static void renderLeapSpecialPose(MutantEntity entity, MutantModel model, boolean snork,
+                                              String gait, float gaitTime, float specialWeight, float partial) {
+        byte poseCode = entity.chimeraClientPose();
+        float age = entity.chimeraPoseAge(partial);
+        String specialClip;
+        float specialTime;
+        if (!snork && poseCode == ChimeraRules.POSE_COIL) {
+            specialClip = "attack";
+            specialTime = ChimeraRules.coilClipTime(age);
+        } else if (poseCode == ChimeraRules.POSE_LEAP) {
+            specialClip = snork ? "attack_move" : "attack";
+            specialTime = snork
+                    ? PackMutantRules.snorkLeapClipTime(age, entity.chimeraClientVy())
+                    : ChimeraRules.leapClipTime(age, entity.chimeraClientVy());
+        } else if (poseCode == ChimeraRules.POSE_LAND) {
+            specialClip = snork ? "attack_move" : "attack";
+            specialTime = snork
+                    ? PackMutantRules.snorkLandClipTime(age)
+                    : ChimeraRules.landClipTime(age);
+        } else {
+            specialClip = entity.chimeraLastSpecialClip();
+            specialTime = entity.chimeraLastSpecialTime();
+        }
+        float crossWeight = entity.chimeraCrossWeight(partial);
+        if (!snork && crossWeight < 0.995F && entity.chimeraClientPrevPose() == ChimeraRules.POSE_COIL
+                && poseCode == ChimeraRules.POSE_LEAP) {
+            model.poseBlend("attack", ChimeraRules.COIL_END_SEC, "attack", specialTime, false, crossWeight);
+        } else if (specialWeight < 0.995F) {
+            model.poseBlend(gait, gaitTime, specialClip, specialTime, false, specialWeight);
+        } else {
+            model.oneShot(specialClip, specialTime);
+        }
     }
 
     private static void poseForCloak(MutantEntity entity, MutantModel model, String gait, float gaitTime,

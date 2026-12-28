@@ -30,15 +30,19 @@ public final class MutagenContent {
             this.protection = protection;
         }
         public boolean protection() { return protection; }
+        private static boolean inRaidOrDungeon(Player player) {
+            return AgropromRaid.isActive(player)
+                    || com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player);
+        }
         @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            if (!level.isClientSide && !AgropromRaid.isActive(player)) {
+            if (!level.isClientSide && !inRaidOrDungeon(player)) {
                 if (player instanceof ServerPlayer server) ProjectYNotifications.notify(server, Component.translatable("g6.mutagen.only_in_raid"));
                 return InteractionResultHolder.fail(player.getItemInHand(hand));
             }
             return super.use(level, player, hand);
         }
         @Override public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
-            if (!level.isClientSide && entity instanceof ServerPlayer player && player.isAlive() && AgropromRaid.isActive(player)) {
+            if (!level.isClientSide && entity instanceof ServerPlayer player && player.isAlive() && inRaidOrDungeon(player)) {
                 RaidMutagenEffects.clear(player);
                 player.addEffect(new MobEffectInstance(protection ? RaidMutagenEffects.PROTECTION.get()
                         : RaidMutagenEffects.MOBILITY.get(), -1, 0, false, false, true));

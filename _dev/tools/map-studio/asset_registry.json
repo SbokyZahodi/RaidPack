@@ -501,6 +501,30 @@
         1.0,
         1.0
       ]
+    },
+    "raidpack:psy_emitter": {
+      "mount_type": "floor",
+      "directional": true,
+      "true_front_north": "north",
+      "front_source": "symmetric",
+      "clearance_front": 0.5,
+      "size": [
+        0.75,
+        1.0,
+        0.75
+      ]
+    },
+    "raidpack:granit_bulkhead": {
+      "mount_type": "floor",
+      "directional": false,
+      "true_front_north": "south",
+      "front_source": "visual_calibrated",
+      "clearance_front": 1.0,
+      "size": [
+        1.0,
+        1.0,
+        0.75
+      ]
     }
   },
   "zcraft_props": {

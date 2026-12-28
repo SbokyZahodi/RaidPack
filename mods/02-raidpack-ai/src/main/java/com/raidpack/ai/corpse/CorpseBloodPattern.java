@@ -99,6 +99,47 @@ public final class CorpseBloodPattern {
         return abgr & 0xFF000000 | blue << 16 | green << 8 | red;
     }
 
+    /** Neutral dry labPBR 1.3 specular pixel (ABGR): roughness ~0.62, F0 ~0.031, zero emission. */
+    public static final int DRY_SPECULAR_ABGR = 0xFF000836;
+
+    /**
+     * Stamps wet fresh blood into a labPBR 1.3 specular pixel (NativeImage ABGR: R=smoothness,
+     * G=F0, B=porosity/SSS, A=emission where 255 means none). Also dims live mutant eye tapetum
+     * markers (G in 160..228) down to wet cornea F0 so dead corpses do not shine like living eyes.
+     */
+    public static int stainSpecular(int abgr, int opacity) {
+        int smooth = abgr & 255;
+        int f0 = (abgr >>> 8) & 255;
+        int extra = (abgr >>> 16) & 255;
+        // Dead eyes keep wet gloss but lose the live tapetum retro-reflection marker.
+        if (f0 >= 160 && f0 <= 228) {
+            f0 = 15;
+            if (smooth > 232) smooth = 232;
+        }
+        if (opacity > 0) {
+            int w = Math.min(opacity, 255);
+            int targetSmooth = smooth + (224 - smooth) * w / 255;
+            if (targetSmooth > smooth) smooth = targetSmooth;
+            if (f0 >= 230) {
+                f0 = f0 + (15 - f0) * w / 255;
+                if (f0 > 228 && w >= 128) f0 = 228;
+            } else {
+                int targetF0 = f0 + (15 - f0) * w / 255;
+                if (targetF0 > f0) f0 = targetF0;
+            }
+            extra = extra - extra * w / 255;
+        }
+        return 0xFF000000 | (extra << 16) | (f0 << 8) | smooth;
+    }
+
+    public static String appendPbrSuffix(String path, String suffix) {
+        int dot = path.lastIndexOf('.');
+        if (dot > path.lastIndexOf('/')) {
+            return path.substring(0, dot) + suffix + path.substring(dot);
+        }
+        return path + suffix;
+    }
+
     private static float noise(int x, int y, int seed) {
         int value = x * 374761393 + y * 668265263 + seed * 1274126177;
         value = (value ^ value >>> 13) * 1274126177;

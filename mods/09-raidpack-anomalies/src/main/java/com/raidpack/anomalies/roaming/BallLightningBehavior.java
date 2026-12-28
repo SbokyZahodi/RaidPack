@@ -433,8 +433,8 @@ public final class BallLightningBehavior implements RoamingAnomalyBehavior {
         Vec3 awayHoriz = directionHorizontal(orbPos, target.position());
 
         RoamingAnomalyPhysics.dealAnomalyDamage(level, target, type(), type().baseDamage());
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 28, 1, false, true));
-        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0, false, true));
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 28, 1, false, false, false));
+        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0, false, false, false));
 
         Vec3 knockback = new Vec3(awayHoriz.x * 0.78D, 0.30D, awayHoriz.z * 0.78D);
         RoamingAnomalyPhysics.addEntityMotion(target, knockback);

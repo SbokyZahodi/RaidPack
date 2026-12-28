@@ -111,7 +111,8 @@ public final class MedicalBalance {
     /** Toxicity added by ordinary field medicine and stimulants. */
     public static final int MEDKIT_TOXICITY = 150;
     public static final int ARMY_MEDKIT_TOXICITY = 225;
-    public static final int SCI_MEDKIT_TOXICITY = 300;
+    /** Scientific medkit clears bio and radiation over 40s while healing 100%, so it carries heavy toxicity. */
+    public static final int SCI_MEDKIT_TOXICITY = 550;
     public static final int MED_COCKTAIL_TOXICITY = 375;
     public static final int MORPHINE_TOXICITY = 450;
     public static final int CAFFEINE_TOXICITY = 100;

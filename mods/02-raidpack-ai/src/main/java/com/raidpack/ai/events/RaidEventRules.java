@@ -113,11 +113,16 @@ public final class RaidEventRules {
         }
         public boolean used() { return used; }
         public long nextCheck() { return nextCheck; }
+        public void shift(long deltaTicks) {
+            if (deltaTicks > 0L && nextCheck < Long.MAX_VALUE / 2) {
+                nextCheck += deltaTicks;
+            }
+        }
     }
     /** Only the evidence issued for this encounter can close it, once. */
     public static final class Assistance {
         private final UUID evidenceId;
-        private final long expires;
+        private long expires;
         private boolean claimed;
 
         public Assistance(UUID evidenceId, long expires) {
@@ -126,6 +131,12 @@ public final class RaidEventRules {
         }
 
         public UUID evidenceId() { return evidenceId; }
+
+        public void shift(long deltaTicks) {
+            if (deltaTicks > 0L && expires < Long.MAX_VALUE / 2) {
+                expires += deltaTicks;
+            }
+        }
 
         public boolean claim(UUID recovered, long now) {
             if (claimed || now >= expires || !evidenceId.equals(recovered)) return false;

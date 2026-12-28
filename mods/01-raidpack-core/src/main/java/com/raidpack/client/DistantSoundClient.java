@@ -31,8 +31,16 @@ public final class DistantSoundClient {
 
     private static int nextDelayTicks = RESUME_DELAY_TICKS;
     private static int lastRoarSlot = -1;
+    private static SoundInstance activeSound;
 
     private DistantSoundClient() {
+    }
+
+    static void stopActive(Minecraft minecraft) {
+        if (activeSound != null && minecraft != null) {
+            minecraft.getSoundManager().stop(activeSound);
+            activeSound = null;
+        }
     }
 
     @SubscribeEvent
@@ -41,16 +49,24 @@ public final class DistantSoundClient {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.isPaused()) {
+            return;
+        }
         if (minecraft.player == null || minecraft.level == null
                 || minecraft.level.dimension() != Level.OVERWORLD) {
+            stopActive(minecraft);
             nextDelayTicks = RESUME_DELAY_TICKS;
             return;
         }
         BlowoutClient.Snapshot blowout = BlowoutClient.snapshot();
         if (blowout.active() || blowout.phase() == BlowoutPhase.PRESSURE
-                || UndergroundAmbienceClient.isSuppressingSurfaceAmbience()) {
+                || UndergroundAmbienceClient.isSuppressingOutdoorWorldSounds(minecraft.level, minecraft.player)) {
+            stopActive(minecraft);
             nextDelayTicks = RESUME_DELAY_TICKS;
             return;
+        }
+        if (activeSound != null && !minecraft.getSoundManager().isActive(activeSound)) {
+            activeSound = null;
         }
         if (--nextDelayTicks > 0) {
             return;
@@ -67,14 +83,17 @@ public final class DistantSoundClient {
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        stopActive(Minecraft.getInstance());
         nextDelayTicks = RESUME_DELAY_TICKS;
         lastRoarSlot = -1;
     }
 
     private static void play(Minecraft minecraft, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+        stopActive(minecraft);
         SoundInstance instance = new SimpleSoundInstance(sound.getLocation(), SoundSource.AMBIENT,
                 volume, pitch, SoundInstance.createUnseededRandom(), false, 0,
                 SoundInstance.Attenuation.NONE, 0.0D, 0.0D, 0.0D, true);
+        activeSound = instance;
         minecraft.getSoundManager().play(instance);
     }
 }

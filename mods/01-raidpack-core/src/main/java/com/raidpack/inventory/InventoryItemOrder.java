@@ -12,7 +12,6 @@ import com.raidpack.content.artefact.ArtefactContainerItem;
 import com.raidpack.content.artefact.ArtefactItem;
 import com.raidpack.content.discovery.RaidIntelData;
 import com.raidpack.content.food.EnergyDrinkContent;
-import com.raidpack.item.CashRoublesItem;
 import com.raidpack.medical.MedicalItem;
 import com.raidpack.pda.ProjectYQuestDirector;
 import com.tacz.guns.api.TimelessAPI;
@@ -36,7 +35,7 @@ import java.util.Locale;
  * size-only admission checks stay mathematically identical to visual packing.
  * Inside each footprint, stacks are grouped by intuitive gameplay categories:
  * weapons, armor, attachments, ammo, medicine, food, devices, artefacts,
- * modification kits, quest/intel, cash, trade loot, furniture and misc.</p>
+ * modification kits, quest/intel, trade loot, furniture and misc.</p>
  */
 public final class InventoryItemOrder {
     private InventoryItemOrder() {
@@ -53,7 +52,6 @@ public final class InventoryItemOrder {
         ARTEFACT,
         MODIFICATION,
         QUEST_INTEL,
-        CASH,
         TRADE_LOOT,
         FURNITURE,
         OTHER
@@ -222,10 +220,6 @@ public final class InventoryItemOrder {
         if (isQuestOrIntel(stack)) {
             int subGroup = safeQuestBound(stack) ? 0 : 1;
             return new SortKey(size, Category.QUEST_INTEL, subGroup, 0, itemId(stack), 0, durRem, durMax, count, fallbackTag);
-        }
-
-        if (stack.getItem() instanceof CashRoublesItem) {
-            return new SortKey(size, Category.CASH, 0, 0, itemId(stack), 0, durRem, durMax, count, fallbackTag);
         }
 
         if (stack.getItem() instanceof TradeLootContent.LootItem loot) {

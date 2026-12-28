@@ -75,13 +75,19 @@ public final class RaidSquadDirector {
 
     /** Raid NPCs that use Project Y's physical corpse loot path. */
     public static boolean usesCorpseLoot(Mob member) {
-        return member.getTags().contains(ENTITY_TAG)
-                || member.getTags().contains(com.raidpack.ai.events.RaidEventDirector.TAG)
-                || member.getTags().contains(com.raidpack.ai.events.ConvoyEventDirector.TAG)
-                || member.getTags().contains(com.raidpack.ai.events.BanditAmbushDirector.TAG)
-                || member.getTags().contains(com.raidpack.ai.events.HitSquadDirector.TAG)
-                || member.getTags().contains(QUEST_ENTITY_TAG)
-                || member.getTags().contains(com.raidpack.ai.boss.BossDirector.TAG);
+        return member != null && usesCorpseLootTag(member.getTags());
+    }
+
+    /** Pure tag predicate shared with offline protocol checks. */
+    public static boolean usesCorpseLootTag(java.util.Collection<String> tags) {
+        return tags != null && (tags.contains(ENTITY_TAG)
+                || tags.contains(com.raidpack.ai.events.RaidEventDirector.TAG)
+                || tags.contains(com.raidpack.ai.events.ConvoyEventDirector.TAG)
+                || tags.contains(com.raidpack.ai.events.BanditAmbushDirector.TAG)
+                || tags.contains(com.raidpack.ai.events.HitSquadDirector.TAG)
+                || tags.contains(QUEST_ENTITY_TAG)
+                || tags.contains(com.raidpack.ai.boss.BossDirector.TAG)
+                || tags.contains(com.raidpack.extraction.granit.GranitDungeonDirector.ENTITY_TAG));
     }
 
     /** Compatibility name for callers from older integrations. */
@@ -349,7 +355,9 @@ public final class RaidSquadDirector {
                     continue;
                 }
                 ServerPlayer owner = server.getPlayerList().getPlayer(lootOwner);
-                if (owner == null || !AgropromRaid.isActive(owner)) {
+                if (owner == null || !preservesCorpses(AgropromRaid.isActive(owner),
+                        com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(owner)
+                                || com.raidpack.extraction.granit.GranitDungeonInstance.isTransitioning(owner))) {
                     finished.add(backpack);
                 }
             }
@@ -359,14 +367,20 @@ public final class RaidSquadDirector {
         }
     }
 
+    /** True when corpses and raid loot containers must be kept alive (active raid or Granit dungeon). */
+    public static boolean preservesCorpses(boolean raidActive, boolean inGranitDungeon) {
+        return raidActive || inGranitDungeon;
+    }
+
     /**
-     * True while at least one online player is inside an active raid.
-     * Legacy simulation backpacks carry no owner, so their sweep lifetime is
-     * tied to any active raid instead of a single owner.
+     * True while at least one online player is inside an active raid or Granit dungeon instance.
+     * Legacy simulation backpacks and physical corpses stay alive throughout both.
      */
     private static boolean hasActiveRaid(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (AgropromRaid.isActive(player)) {
+            if (preservesCorpses(AgropromRaid.isActive(player),
+                    com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player)
+                            || com.raidpack.extraction.granit.GranitDungeonInstance.isTransitioning(player))) {
                 return true;
             }
         }

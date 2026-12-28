@@ -290,6 +290,9 @@ public final class ProjectYPdaScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float frameDelta) {
+        if (PdaDeviceScene.consumeRenderedInGuiPass(this)) {
+            return;
+        }
         updateLayout();
         syncCursorCapture();
         if (closing && PdaDeviceScene.screenDetached()) {
@@ -299,19 +302,42 @@ public final class ProjectYPdaScreen extends Screen {
         }
         float screenPower = PdaDeviceScene.screenPower();
         if (PdaDeviceScene.useDevice()) {
-            if (deviceRenderer == null) deviceRenderer = new PdaDeviceRenderer();
-            deviceRenderer.prepare(width, height, PdaDeviceScene.sample(),
-                    minecraft.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT,
-                    screenPower);
-            Vector3f mouse = designMouse();
-            renderingDevice = true;
-            try {
-                deviceRenderer.draw(graphics, capture -> drawInterface(capture, mouse.x, mouse.y, screenPower), minecraft.player);
-            } finally { renderingDevice = false; }
+            drawDevice(graphics, screenPower);
         } else {
             Vector3f mouse = designMouse();
             drawInterface(graphics, mouse.x, mouse.y, screenPower);
         }
+    }
+
+    boolean renderDeviceInGuiPass(GuiGraphics graphics) {
+        if (minecraft == null || minecraft.player == null) {
+            return false;
+        }
+        width = minecraft.getWindow().getGuiScaledWidth();
+        height = minecraft.getWindow().getGuiScaledHeight();
+        updateLayout();
+        syncCursorCapture();
+        if (closing && PdaDeviceScene.screenDetached()) {
+            if (minecraft.screen == this) minecraft.setScreen(null);
+            return false;
+        }
+        if (!PdaDeviceScene.useDevice()) {
+            return false;
+        }
+        drawDevice(graphics, PdaDeviceScene.screenPower());
+        return true;
+    }
+
+    private void drawDevice(GuiGraphics graphics, float screenPower) {
+        if (deviceRenderer == null) deviceRenderer = new PdaDeviceRenderer();
+        deviceRenderer.prepare(width, height, PdaDeviceScene.sample(),
+                minecraft.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT,
+                screenPower);
+        Vector3f mouse = designMouse();
+        renderingDevice = true;
+        try {
+            deviceRenderer.draw(graphics, capture -> drawInterface(capture, mouse.x, mouse.y, screenPower), minecraft.player);
+        } finally { renderingDevice = false; }
     }
 
     private void drawInterface(GuiGraphics graphics, double designMouseX, double designMouseY, float screenPower) {
@@ -425,6 +451,9 @@ public final class ProjectYPdaScreen extends Screen {
         double x = mouse.x;
         double y = mouse.y;
         if (mapMode) {
+            if (mapView.noSignal()) {
+                return true;
+            }
             if (assignmentPanelClick(x, y)) {
                 return true;
             } else if (inside(x, y, MAP_LOCATE_LEFT, MAP_CONTROLS_TOP, MAP_LOCATE_RIGHT, MAP_CONTROLS_BOTTOM)) {
@@ -674,7 +703,8 @@ public final class ProjectYPdaScreen extends Screen {
         }
         Vector3f mouse = designMouse();
         if (mapMode) {
-            if (inside(mouse.x, mouse.y, PdaMapView.LEFT, PdaMapView.TOP, PdaMapView.RIGHT, PdaMapView.BOTTOM)) {
+            if (!mapView.noSignal()
+                    && inside(mouse.x, mouse.y, PdaMapView.LEFT, PdaMapView.TOP, PdaMapView.RIGHT, PdaMapView.BOTTOM)) {
                 mapView.zoom(delta, mouse.x, mouse.y);
             }
             return true;
@@ -794,9 +824,19 @@ public final class ProjectYPdaScreen extends Screen {
     }
 
     void renderStowing(GuiGraphics graphics) {
+        if (minecraft == null || minecraft.player == null) {
+            return;
+        }
         width = minecraft.getWindow().getGuiScaledWidth();
         height = minecraft.getWindow().getGuiScaledHeight();
-        render(graphics, 0, 0, 0);
+        updateLayout();
+        syncCursorCapture();
+        if (closing && PdaDeviceScene.screenDetached()) {
+            return;
+        }
+        if (PdaDeviceScene.useDevice()) {
+            drawDevice(graphics, PdaDeviceScene.screenPower());
+        }
     }
 
     void releasePresentation() {
@@ -1112,7 +1152,10 @@ public final class ProjectYPdaScreen extends Screen {
         };
     }
 
-    private List<ControlHint> mapHints() {
+    private List<ControlHint> mapHints(boolean noSignal) {
+        if (noSignal) {
+            return List.of(controlHint(PdaClient.closeKeyHint(true), "close"));
+        }
         return List.of(controlHint("LMB", "pan"),
                 controlHint("wheel", "zoom"),
                 controlHint(PdaClient.closeKeyHint(true), "close"));
@@ -1137,7 +1180,7 @@ public final class ProjectYPdaScreen extends Screen {
         var assignBounds = assignmentBounds(assignments.size());
         if (assignBounds != null && assignBounds.contains(x, y)) return true;
         if (inside(x, y, MAP_NORTH_LEFT, MAP_BOTTOM_TOP, mapScaleBoxRight(), MAP_BOTTOM_BOTTOM)) return true;
-        int hintsBoxLeft = mapHintsBoxLeft(mapHints());
+        int hintsBoxLeft = mapHintsBoxLeft(mapHints(false));
         return inside(x, y, hintsBoxLeft, MAP_BOTTOM_TOP, MAP_CONTROLS_RIGHT, MAP_BOTTOM_BOTTOM);
     }
 
@@ -1159,11 +1202,15 @@ public final class ProjectYPdaScreen extends Screen {
     }
 
     private void drawMap(GuiGraphics graphics, ExtendedGuiGraphics modern, double mouseX, double mouseY) {
-        var assignments = raidAssignments();
+        boolean noSignal = mapView.noSignal();
+        var assignments = noSignal
+                ? List.<com.raidpack.network.SyncPdaRatingPacket.TaskSnapshot>of()
+                : raidAssignments();
         var assignBounds = assignmentBounds(assignments.size());
-        boolean overMap = inside(mouseX, mouseY, PdaMapView.LEFT, PdaMapView.TOP, PdaMapView.RIGHT, PdaMapView.BOTTOM)
+        boolean overMap = !noSignal
+                && inside(mouseX, mouseY, PdaMapView.LEFT, PdaMapView.TOP, PdaMapView.RIGHT, PdaMapView.BOTTOM)
                 && !isOverMapChrome(mouseX, mouseY, assignments);
-        String highlightedTaskId = hoveredAssignmentTaskId(mouseX, mouseY, assignments);
+        String highlightedTaskId = noSignal ? null : hoveredAssignmentTaskId(mouseX, mouseY, assignments);
         enableDesignScissor(graphics, PdaMapView.LEFT, PdaMapView.TOP, PdaMapView.RIGHT, PdaMapView.BOTTOM);
         try {
             mapView.draw(graphics, modern, mouseX, mouseY, overMap, assignBounds, highlightedTaskId);
@@ -1171,14 +1218,16 @@ public final class ProjectYPdaScreen extends Screen {
             graphics.pose().translate(0, 0, 4);
             try {
                 drawScreenVignette(graphics);
-                drawMapCompassAndCoords(graphics, modern, mouseX, mouseY, overMap);
-                drawMapLocateButton(graphics, modern, mouseX, mouseY);
-                drawMapZoomButton(modern, MAP_MINUS_LEFT, MAP_MINUS_RIGHT, false, mapView.canZoomOut(), mouseX, mouseY);
-                drawMapZoomButton(modern, MAP_PLUS_LEFT, MAP_CONTROLS_RIGHT, true, mapView.canZoomIn(), mouseX, mouseY);
-                drawRaidAssignments(graphics, modern, mouseX, mouseY, assignments);
-                drawMapScaleBar(graphics, modern);
+                if (!noSignal) {
+                    drawMapCompassAndCoords(graphics, modern, mouseX, mouseY, overMap);
+                    drawMapLocateButton(graphics, modern, mouseX, mouseY);
+                    drawMapZoomButton(modern, MAP_MINUS_LEFT, MAP_MINUS_RIGHT, false, mapView.canZoomOut(), mouseX, mouseY);
+                    drawMapZoomButton(modern, MAP_PLUS_LEFT, MAP_CONTROLS_RIGHT, true, mapView.canZoomIn(), mouseX, mouseY);
+                    drawRaidAssignments(graphics, modern, mouseX, mouseY, assignments);
+                    drawMapScaleBar(graphics, modern);
+                }
 
-                List<ControlHint> hints = mapHints();
+                List<ControlHint> hints = mapHints(noSignal);
                 int hintsRight = MAP_CONTROLS_RIGHT - 10;
                 int hintsLeft = Math.max(MAP_NORTH_LEFT + 10, hintsRight - hintRowWidth(hints));
                 int hintsBoxLeft = hintsLeft - 10;
@@ -2096,7 +2145,8 @@ public final class ProjectYPdaScreen extends Screen {
             case MUTANT_HUNT, HUNTER_HUNT -> PdaGlyphs.Icon.CLAWS;
             case ARTIFACT_DELIVERY -> PdaGlyphs.Icon.CRYSTAL;
             case CONTRACT_MILITARY, CONTRACT_BANDITS, CONTRACT_NPC -> PdaGlyphs.Icon.TARGET;
-            case CONTRACT_DOG_TAILS, CONTRACT_MUTANT_PARTS -> PdaGlyphs.Icon.CLAWS;
+            case CONTRACT_DOG_TAILS, CONTRACT_MUTANT_PARTS,
+                    CONTRACT_MUTANT_KILL, CONTRACT_ELITE_HUNT -> PdaGlyphs.Icon.CLAWS;
             default -> PdaGlyphs.Icon.CRATE;
         };
     }

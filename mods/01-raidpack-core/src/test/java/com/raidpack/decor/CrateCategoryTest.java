@@ -69,6 +69,17 @@ public final class CrateCategoryTest {
             }
         }
         check(!CrateCategory.mappedPaths().isEmpty(), "mapped paths are not empty");
+        // Granit dungeon pass drop rates by location and crate category.
+        check(RaidCrateLoot.granitDungeonPassChance(com.raidpack.pda.QuestLocation.AGROPROM, CrateCategory.SAFE) == 0.005D,
+                "Agroprom safe Granit pass chance is 0.5%");
+        check(RaidCrateLoot.granitDungeonPassChance(com.raidpack.pda.QuestLocation.AGROPROM, CrateCategory.ARCHIVE) == 0.005D,
+                "Agroprom archive Granit pass chance is 0.5%");
+        check(RaidCrateLoot.granitDungeonPassChance(com.raidpack.pda.QuestLocation.SVALKA, CrateCategory.SAFE) == 0.015D,
+                "Svalka safe Granit pass chance is 1.5%");
+        check(RaidCrateLoot.granitDungeonPassChance(com.raidpack.pda.QuestLocation.SVALKA, CrateCategory.ARCHIVE) == 0.015D,
+                "Svalka archive Granit pass chance is 1.5%");
+        check(RaidCrateLoot.granitDungeonPassChance(com.raidpack.pda.QuestLocation.SVALKA, CrateCategory.WEAPON) == 0.0D,
+                "Non-safe/archive crates do not roll Granit pass");
         System.out.println("CrateCategoryTest OK: " + CrateCategory.mappedPaths().size() + " mapped paths");
     }
 

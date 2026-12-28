@@ -63,6 +63,13 @@ tasks.register('storageTankGeometryTest', JavaExec) {
 }
 tasks.named('check').configure { dependsOn tasks.named('storageTankGeometryTest') }
 
+tasks.register('granitDungeonTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.extraction.granit.GranitDungeonTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('granitDungeonTest') }
+
 tasks.register('factionHubTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -89,6 +96,13 @@ tasks.register('taczWeaponBalanceTest', JavaExec) {
     mainClass = 'com.raidpack.compat.tacz.TaczWeaponBalanceTest'
 }
 tasks.named('check').configure { dependsOn tasks.named('taczWeaponBalanceTest') }
+
+tasks.register('generatedGunModeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.compat.tacz.GeneratedGunModeTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('generatedGunModeTest') }
 
 tasks.register('watchInspectionTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -766,6 +780,12 @@ tasks.register('combatImpactTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.raidpack.combat.CombatImpactTest'
 }
+tasks.register('footstepSurfaceTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.client.FootstepSurfaceTest'
+}
+tasks.named('check').configure { dependsOn tasks.named('footstepSurfaceTest') }
 tasks.register('pdaOfferBoardPacketTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -1483,6 +1503,26 @@ tasks.register('zcraftLightEmissionTest', JavaExec) {
 
 tasks.named('check').configure { dependsOn 'zcraftLightEmissionTest' }
 
+tasks.register('zcraftCeilingMountHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses', 'classes'
+    onlyIf { zcraftSofaJar.isFile() }
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.ZcraftCeilingMountHookTest'
+    args zcraftSofaJar.absolutePath,
+            file('../mods/05-raidpack-content/src/main/resources/coremods/zcraft_ceiling_mount.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
+}
+
+tasks.named('check').configure { dependsOn 'zcraftCeilingMountHookTest' }
+
+tasks.register('zcraftCeilingMountTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.compat.zcraft.ZcraftCeilingMountTest'
+}
+
+tasks.named('check').configure { dependsOn 'zcraftCeilingMountTest' }
+
 tasks.register('silentSleepCoremodTest', JavaExec) {
     dependsOn 'coremodTestClasses'
     classpath = sourceSets.coremodTest.runtimeClasspath
@@ -1977,10 +2017,12 @@ tasks.register('uniqueWeaponsTest', JavaExec) {
     }
 }
 tasks.register('taczUniqueFireModeTest', JavaExec) {
-    dependsOn 'coremodTestClasses'
+    dependsOn 'coremodTestClasses', 'classes'
     classpath = sourceSets.coremodTest.runtimeClasspath
     mainClass = 'com.projecty.coremod.test.TaczUniqueFireModeTest'
-    args taczJar.absolutePath, file('../mods/01-raidpack-core/src/main/resources/coremods/tacz_unique_fire_mode.js').absolutePath
+    args taczJar.absolutePath,
+            file('../mods/01-raidpack-core/src/main/resources/coremods/tacz_unique_fire_mode.js').absolutePath,
+            file("${buildDir}/classes/java/main").absolutePath
 }
 tasks.named('check').configure { dependsOn 'uniqueWeaponsTest', 'taczUniqueFireModeTest' }
 
@@ -2097,6 +2139,23 @@ tasks.register('framedShapeCacheHookTest', JavaExec) {
 }
 tasks.named('check').configure { dependsOn 'framedShapeCacheHookTest' }
 
+tasks.register('framedCollapsibleSolidHookTest', JavaExec) {
+    dependsOn 'coremodTestClasses'
+    onlyIf { framedBlocksJar.isFile() }
+    classpath = sourceSets.coremodTest.runtimeClasspath
+    mainClass = 'com.projecty.coremod.test.FramedCollapsibleSolidHookTest'
+    args framedBlocksJar.absolutePath,
+            file('../mods/05-raidpack-content/src/main/resources/coremods/framed_collapsible_solid.js').absolutePath
+}
+tasks.named('check').configure { dependsOn 'framedCollapsibleSolidHookTest' }
+
+tasks.register('framedCollapsibleHeightmapSyncTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.compat.framedblocks.FramedCollapsibleHeightmapSyncTest'
+}
+tasks.named('check').configure { dependsOn 'framedCollapsibleHeightmapSyncTest' }
+
 tasks.register('zcraftShapePerfTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -2121,6 +2180,13 @@ tasks.register('craftingTableInteractionTest', JavaExec) {
     mainClass = 'com.raidpack.decor.CraftingTableInteractionTest'
 }
 tasks.named('check').configure { dependsOn 'craftingTableInteractionTest' }
+
+tasks.register('redstoneOreInteractionTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.raidpack.decor.RedstoneOreInteractionTest'
+}
+tasks.named('check').configure { dependsOn 'redstoneOreInteractionTest' }
 
 tasks.register('hoverCardAnimatorTest', JavaExec) {
     dependsOn tasks.named('testClasses')
@@ -2192,6 +2258,7 @@ afterEvaluate {
             'artefactEquipmentTest',
             'backpackInventoryTest',
             'craftingTableInteractionTest',
+            'framedCollapsibleHeightmapSyncTest',
             'furniturePickupTest',
             'hideoutStateTest',
             'inventoryOpenActionTest',
@@ -2200,7 +2267,8 @@ afterEvaluate {
             'lootSearchSessionTest',
             'npcSuppliesTest',
             'raidAssignmentsTest',
-            'raidLootTrackerTest'
+            'raidLootTrackerTest',
+            'redstoneOreInteractionTest'
     ] as Set
     def batchedUnit = []
     def batchedCoremod = []

@@ -1,0 +1,19 @@
+{
+  "name": "forest.cold",
+  "sky-light": { "min": 4, "fade": 4 },
+  "sky": { "min": 0.05, "fade": 0.25 },
+  "features": ["tree"],
+  "bad-regions": ["rain", "pale-garden", "cave"],
+  "regions": ["surface"],
+  "temperature": { "max": 0.5 },
+  "sounds": [
+    {
+      "name": "crow",
+      "category": "bird",
+      "files": ["ambientsounds:animals.crow"],
+      "pause": { "min": 800, "max": 4000 },
+      "day": 1,
+      "night": 0.2
+    }
+  ]
+}

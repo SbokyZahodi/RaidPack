@@ -300,7 +300,7 @@ final class MutantModel {
     }
     /** Blends two looped clips so a gait change does not pop the skeleton. */
     void poseBlend(String fromState, float fromSeconds, String toState, float toSeconds, boolean toLoop, float blend) {
-        if (blend >= .995F || fromState.equals(toState)) {
+        if (blend >= .995F || (fromState.equals(toState) && Math.abs(fromSeconds - toSeconds) < 0.01F)) {
             pose(toState, toSeconds, toLoop);
             return;
         }
@@ -693,10 +693,23 @@ final class MutantModel {
         static RenderType cutoutTriangles(ResourceLocation texture) {
             var composite = RenderType.CompositeState.builder()
                     .setShaderState(RENDERTYPE_ENTITY_CUTOUT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                    .setTextureState(new MipmappedTextureShard(texture))
                     .setLightmapState(LIGHTMAP).setOverlayState(OVERLAY).createCompositeState(false);
             return RenderType.create("projecty_mutant", DefaultVertexFormat.NEW_ENTITY,
                     VertexFormat.Mode.TRIANGLES, 1 << 18, false, false, composite);
+        }
+        private static final class MipmappedTextureShard extends TextureStateShard {
+            private final ResourceLocation location;
+            MipmappedTextureShard(ResourceLocation location) {
+                super(location, true, true);
+                this.location = location;
+            }
+            @Override
+            public void setupRenderState() {
+                MutantTextureFilter.prepareBeforeBind(location);
+                super.setupRenderState();
+                MutantTextureFilter.preparePbrAfterBind(location);
+            }
         }
     }
     static int quantizeLight(int packed) {

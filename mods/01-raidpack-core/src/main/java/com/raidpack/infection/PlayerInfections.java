@@ -107,7 +107,7 @@ public final class PlayerInfections {
                 data.putLong(LAST_EXTERNAL_RADIATION, now);
             }
         }
-        float effectiveScale = ArmorStats.infectionMultiplier(player, type) * timeScale;
+        float effectiveScale = ArmorStats.infectionMultiplier(player, type, tier) * timeScale;
         InfectionChannel previous = channel(data, current, type);
         InfectionChannel channel;
         if (continuous) {
@@ -208,8 +208,9 @@ public final class PlayerInfections {
             if (exposure > 0) {
                 contactChannels++;
             }
-            float multiplier = stats == null ? 1.0F : 1.0F - stats.infectionProtection(type);
-            if (exposure > 0 && stats != null && stats.neutralizes(type, dose.tier())) {
+            InfectionTier tier = dose == null ? InfectionTier.DEFAULT : dose.tier();
+            float multiplier = stats == null ? 1.0F : stats.infectionLeakMultiplier(type, tier);
+            if (exposure > 0 && stats != null && stats.neutralizes(type, tier)) {
                 // Tier reached while standing in the field: the dose cannot
                 // enter, so this channel recovers as if the player left it.
                 exposure = 0;

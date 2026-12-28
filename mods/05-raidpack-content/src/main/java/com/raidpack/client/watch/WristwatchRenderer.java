@@ -59,7 +59,11 @@ public final class WristwatchRenderer {
     private static final ResourceLocation TOXICITY_ICON = new ResourceLocation(ExampleMod.MODID, "textures/gui/vitals/toxicity.png");
     private static final int BAR_TRACK = 0x22302E;
     private static final int FACE_BG = 0x101A19;
+    private static final int STRAP_COLOR = 0x33362D;
+    private static final int MOUNT_ADAPTER_COLOR = 0x3A3D39;
     private static final int DAMAGE_TRAIL_COLOR = 0xD9795E;
+    private static final ArmorWristMount SKIN_REGULAR = new ArmorWristMount(0, 0, 0, 2F / 16F + .025F, .153F);
+    private static final ArmorWristMount SKIN_SLIM = new ArmorWristMount(0, 0, 0, 1.5F / 16F + .025F, .153F);
     private static final UiAnim.FrameClock WATCH_CLOCK = new UiAnim.FrameClock();
     private static net.minecraft.client.multiplayer.ClientLevel lastWatchLevel;
     private static int lastWatchPlayerId = Integer.MIN_VALUE;
@@ -93,13 +97,12 @@ public final class WristwatchRenderer {
         pose.pushPose();
         try {
             pose.translate(mount.x(), mount.y(), mount.z());
-            renderSized(pose, event.getMultiBufferSource(), event.getPackedLight(), true,
-                    mount.halfWidth(), mount.halfDepth());
+            renderMounted(pose, event.getMultiBufferSource(), event.getPackedLight(), true, mount);
         } finally { pose.popPose(); }
     }
 
     public static void render(PoseStack pose, MultiBufferSource buffers, int light, boolean slim, boolean local) {
-        renderSized(pose, buffers, light, local, (slim ? 1.5F : 2F) / 16F + .025F, .153F);
+        renderMounted(pose, buffers, light, local, slim ? SKIN_SLIM : SKIN_REGULAR);
     }
 
     /** Renders the physical wristwatch directly in the articulated 22-bone left forearm space. */
@@ -109,18 +112,24 @@ public final class WristwatchRenderer {
         if (mount == null) {
             render(pose, buffers, light, slim, local);
         } else {
-            renderSized(pose, buffers, light, local, mount.halfWidth(), mount.halfDepth());
+            renderMounted(pose, buffers, light, local, mount);
         }
     }
 
-    private static void renderSized(PoseStack pose, MultiBufferSource buffers, int light, boolean local,
-                                    float width, float depth) {
+    private static void renderMounted(PoseStack pose, MultiBufferSource buffers, int light, boolean local,
+                                      ArmorWristMount mount) {
         VertexConsumer out = buffers.getBuffer(MATERIAL);
-        // Hollow strap leaves the skin/armor intact instead of cutting a solid block through the arm.
-        box(pose, out, -width, -.032F, -depth, width * 2, .064F, .016F, 0x33362D, light);
-        box(pose, out, -width, -.032F, depth - .016F, width * 2, .064F, .016F, 0x33362D, light);
-        box(pose, out, -width, -.032F, -depth, .016F, .064F, depth * 2, 0x33362D, light);
-        box(pose, out, width - .016F, -.032F, -depth, .016F, .064F, depth * 2, 0x33362D, light);
+        // Contoured tapered hollow strap hugs the real sleeve profile without boxy corner overhangs.
+        renderStrap(pose, out, mount, light);
+        float depth = mount.caseDepth();
+        float caseBackZ = -depth + .008F * WatchMount.CASE_SCALE;
+        float bridgeBackZ = -mount.strapFrontMin() + .006F;
+        if (bridgeBackZ > caseBackZ + .001F) {
+            float bridgeFrontZ = caseBackZ - .004F;
+            float bridgeH = (ArmorWristMount.STRAP_TOP - ArmorWristMount.STRAP_BOTTOM) - .008F;
+            box(pose, out, -.088F, ArmorWristMount.STRAP_BOTTOM + .004F, bridgeFrontZ,
+                    .176F, bridgeH, bridgeBackZ - bridgeFrontZ, MOUNT_ADAPTER_COLOR, light);
+        }
         pose.pushPose();
         try {
             // Shrink the case/display around the strap surface, retaining the wrist circumference.
@@ -159,6 +168,33 @@ public final class WristwatchRenderer {
                 WatchStatusEffects.draw(pose, buffers, DISPLAY, -depth - .051F);
             }
         } finally { pose.popPose(); }
+    }
+
+    private static void renderStrap(PoseStack pose, VertexConsumer out, ArmorWristMount mount, int light) {
+        float y0 = ArmorWristMount.STRAP_BOTTOM;
+        float y1 = ArmorWristMount.STRAP_TOP;
+        for (int k = 0; k < ArmorWristMount.SIDES; k++) {
+            int prev = (k + ArmorWristMount.SIDES - 1) % ArmorWristMount.SIDES;
+            float nx = ArmorWristMount.dirX(k);
+            float nz = ArmorWristMount.dirZ(k);
+            float bOutX0 = mount.botOutX(prev), bOutZ0 = mount.botOutZ(prev);
+            float bOutX1 = mount.botOutX(k), bOutZ1 = mount.botOutZ(k);
+            float tOutX0 = mount.topOutX(prev), tOutZ0 = mount.topOutZ(prev);
+            float tOutX1 = mount.topOutX(k), tOutZ1 = mount.topOutZ(k);
+            float bInX0 = mount.botInX(prev), bInZ0 = mount.botInZ(prev);
+            float bInX1 = mount.botInX(k), bInZ1 = mount.botInZ(k);
+            float tInX0 = mount.topInX(prev), tInZ0 = mount.topInZ(prev);
+            float tInX1 = mount.topInX(k), tInZ1 = mount.topInZ(k);
+
+            quad(pose, out, bOutX0, y0, bOutZ0, tOutX0, y1, tOutZ0, tOutX1, y1, tOutZ1, bOutX1, y0, bOutZ1,
+                    nx, 0, nz, STRAP_COLOR, light);
+            quad(pose, out, bInX1, y0, bInZ1, tInX1, y1, tInZ1, tInX0, y1, tInZ0, bInX0, y0, bInZ0,
+                    -nx, 0, -nz, STRAP_COLOR, light);
+            quad(pose, out, tInX0, y1, tInZ0, tInX1, y1, tInZ1, tOutX1, y1, tOutZ1, tOutX0, y1, tOutZ0,
+                    0, 1, 0, STRAP_COLOR, light);
+            quad(pose, out, bOutX0, y0, bOutZ0, bOutX1, y0, bOutZ1, bInX1, y0, bInZ1, bInX0, y0, bInZ0,
+                    0, -1, 0, STRAP_COLOR, light);
+        }
     }
 
     /**
@@ -379,7 +415,7 @@ public final class WristwatchRenderer {
                     WristwatchRenderer.render(pose, buffers, light, slim, local);
                 } else {
                     WatchMount.applyArmor(pose, getParentModel().leftArm, mount);
-                    renderSized(pose, buffers, light, local, mount.halfWidth(), mount.halfDepth());
+                    renderMounted(pose, buffers, light, local, mount);
                 }
             } finally { pose.popPose(); }
         }

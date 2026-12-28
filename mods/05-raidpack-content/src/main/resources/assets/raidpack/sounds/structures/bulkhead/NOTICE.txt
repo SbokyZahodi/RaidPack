@@ -1,0 +1,12 @@
+Project Y Granit 7x5 dungeon bulkhead airlock foley
+
+granit_bulkhead_transition and granit_bulkhead_open_world:
+"2022-12-07-forgotten-airlock.wav" by ilmari_freesound
+https://freesound.org/people/ilmari_freesound/sounds/663390/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+The recording was lightly trimmed, high-pass filtered at 32 Hz, loudness-normalized,
+faded at edges, and encoded as Ogg Vorbis by
+_dev/assets-source/audio/structures/bulkhead/prepare_bulkhead_audio.py.
+Full provenance and SHA-256 hash are stored in
+_dev/assets-source/audio/structures/bulkhead/sources.json.

@@ -4,10 +4,8 @@ import com.raidpack.ExampleMod;
 import com.raidpack.blowout.BlowoutPhase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -19,14 +17,12 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Global Zone ambience in two layers: the browsed CC0 dark-ambient track pool
- * with long silences between tracks, plus a combat-tension bed that slides in
- * only while the surrounding Zone actually is dangerous. The tension meter
- * feeds on nearby TaCZ gunfire heard on the client and on the player taking
- * hits (pulses pushed from {@code CombatImpactClient}); it decays slowly, so
- * the bed fades out a couple of tens of seconds after the last sign of
- * danger. Both layers sit in the vanilla MUSIC channel, so the player controls
- * them with the standard "Music" slider.
+ * Global Zone ambience: the browsed CC0 dark-ambient track pool with long
+ * silences between tracks, plus a client-side combat-tension meter that feeds
+ * on nearby TaCZ gunfire and incoming hits (pulses pushed from
+ * {@code CombatImpactClient}) so new surface music waits out active fights and
+ * subterranean layers can duck cleanly. Tracks sit in the vanilla MUSIC
+ * channel, so the player controls them with the standard "Music" slider.
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class AmbientMusicClient {
@@ -36,7 +32,7 @@ public final class AmbientMusicClient {
     private static final long MIN_GAP_MS = 120_000L;
     /** Longest silence between tracks, milliseconds. */
     private static final long MAX_GAP_MS = 360_000L;
-    /** Tension threshold above which the danger bed starts ramping. */
+    /** Tension threshold above which new ambient tracks wait out the fight. */
     private static final float TENSION_THRESHOLD = 0.35F;
     /** Per-tick decay of the tension meter (about half strength in 4.6 min). */
     private static final float TENSION_DECAY = 0.0025F;
@@ -50,7 +46,6 @@ public final class AmbientMusicClient {
     private static SoundInstance currentInstance;
     private static int lastIndex = -1;
     private static float tension;
-    private static Bed tensionBed;
     private static long lastDangerPulse;
 
     private AmbientMusicClient() {
@@ -83,7 +78,6 @@ public final class AmbientMusicClient {
         tension = Math.max(0.0F, tension - TENSION_DECAY);
         BlowoutClient.Snapshot blowout = BlowoutClient.snapshot();
         boolean blowoutAudible = blowout.active() || blowout.phase() == BlowoutPhase.PRESSURE;
-        tickTensionBed(minecraft, blowoutAudible);
         if (blowoutAudible) {
             if (currentInstance != null) {
                 minecraft.getSoundManager().stop(currentInstance);
@@ -112,31 +106,13 @@ public final class AmbientMusicClient {
             nextTrackMillis = System.currentTimeMillis() + nextGap();
             return;
         }
-        // The tension bed represents the zone itself breathing: while it runs
-        // the browsing layer stays quiet, so the two layers never fight.
+        // Wait out active danger before starting a new calm ambient track.
         if (tension >= TENSION_THRESHOLD) {
             return;
         }
         long now = System.currentTimeMillis();
         if (now >= nextTrackMillis) {
             playNextTrack(minecraft);
-        }
-    }
-
-    private static void tickTensionBed(Minecraft minecraft, boolean blowoutAudible) {
-        float target = !blowoutAudible && tension >= TENSION_THRESHOLD
-                ? Mth.clamp(tension, 0.0F, 1.0F) * 0.60F
-                : 0.0F;
-        if (tensionBed == null && target > 0.0F) {
-            tensionBed = new Bed(ExampleMod.ZONE_COMBAT_TENSION.get());
-            minecraft.getSoundManager().play(tensionBed);
-        }
-        if (tensionBed != null) {
-            tensionBed.target = target;
-            if (target <= 0.0F && tensionBed.level() <= 0.012F) {
-                minecraft.getSoundManager().stop(tensionBed);
-                tensionBed = null;
-            }
         }
     }
 
@@ -149,10 +125,6 @@ public final class AmbientMusicClient {
         nextTrackMillis = 0L;
         lastIndex = -1;
         tension = 0.0F;
-        if (tensionBed != null) {
-            minecraft.getSoundManager().stop(tensionBed);
-            tensionBed = null;
-        }
     }
 
     private static void playNextTrack(Minecraft minecraft) {
@@ -215,34 +187,6 @@ public final class AmbientMusicClient {
         if (event.getSound().getSource() == SoundSource.MUSIC
                 && !event.getSound().getLocation().getNamespace().equals(ExampleMod.MODID)) {
             event.setSound(null);
-        }
-    }
-
-    private static final class Bed extends AbstractTickableSoundInstance {
-        private float target;
-
-        private Bed(SoundEvent sound) {
-            super(sound, SoundSource.MUSIC, SoundInstance.createUnseededRandom());
-            looping = true;
-            delay = 0;
-            relative = true;
-            attenuation = SoundInstance.Attenuation.NONE;
-            volume = 0.01F;
-        }
-
-        @Override
-        public void tick() {
-            volume = Mth.lerp(0.02F, volume, target);
-        }
-
-        /** Read-through of the protected mixin field for the fade-out check. */
-        float level() {
-            return volume;
-        }
-
-        @Override
-        public boolean canStartSilent() {
-            return true;
         }
     }
 }

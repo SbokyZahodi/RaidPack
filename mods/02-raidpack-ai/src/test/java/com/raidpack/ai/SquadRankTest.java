@@ -1,6 +1,7 @@
 package com.raidpack.ai;
 
 import com.raidpack.ai.tactics.NpcAim;
+import com.raidpack.ai.tactics.NpcWeaponBalance;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
@@ -27,6 +28,7 @@ public final class SquadRankTest {
         check(SquadRank.forTemplate("project_y_skilled_light") == SquadRank.SKILLED, "light SMG carrier keeps skilled rank");
         check(SquadRank.forTemplate("project_y_veteran_light") == SquadRank.VETERAN, "light rifle carrier keeps veteran rank");
         checkMarksmanship();
+        checkNpcWeaponBalance();
         // Weighted distribution: shares track the declared weights, Master stays rare.
         Map<SquadRank, Integer> shares = distribution(BOUNDED_RANDOM, null);
         expectNear(shares, SquadRank.NOVICE, 0.45, 0.02);
@@ -123,6 +125,34 @@ public final class SquadRankTest {
             previousFar = farShare;
             System.out.printf("%s mathematical silhouette hits at 20m: %.1f%%%n", rank, share * 100);
         }
+    }
+
+    /** NPC-only per-weapon overrides must counter the player FN FAL buff without touching other rifles. */
+    private static void checkNpcWeaponBalance() {
+        check(Math.abs(NpcWeaponBalance.weaponDamageScale(NpcWeaponBalance.FN_FAL_ID) - 0.50F) < 1.0e-6F,
+                "NPC FN FAL damage scale cuts the player balance buff in half");
+        check(Math.abs(NpcWeaponBalance.weaponDamageScale("tacz:ak47") - 1.0F) < 1.0e-6F,
+                "other rifles keep baseline NPC damage scale");
+        check(Math.abs(NpcWeaponBalance.weaponDamageScale("tacz:hk_g3") - 1.0F) < 1.0e-6F,
+                "HK G3 keeps baseline NPC damage scale");
+        check(Math.abs(NpcWeaponBalance.weaponDamageScale(null) - 1.0F) < 1.0e-6F,
+                "null gun id falls back to baseline NPC damage scale");
+
+        float falAuto = 18.0F * NpcWeaponBalance.bulletDamageMultiplier(NpcWeaponBalance.FN_FAL_ID);
+        float falSemi = 20.0F * NpcWeaponBalance.bulletDamageMultiplier(NpcWeaponBalance.FN_FAL_ID);
+        float g3Auto = 10.0F * NpcWeaponBalance.bulletDamageMultiplier("tacz:hk_g3");
+        float akAuto = 9.0F * NpcWeaponBalance.bulletDamageMultiplier("tacz:ak47");
+        check(falAuto <= g3Auto && Math.abs(falAuto - akAuto) < 0.01F,
+                "NPC FN FAL full-auto bullet damage aligns with veteran peers (got " + falAuto + ")");
+        check(falSemi <= g3Auto + 0.01F,
+                "NPC FN FAL semi-auto bullet damage does not exceed HK G3 auto (got " + falSemi + ")");
+
+        check(NpcWeaponBalance.aimDeviationScale(NpcWeaponBalance.FN_FAL_ID) > 1.0D,
+                "NPC FN FAL carries extra spread to reflect heavy .308 recoil");
+        check(Math.abs(NpcWeaponBalance.aimDeviationScale("tacz:ak47") - 1.0D) < 1.0e-9D,
+                "other rifles keep baseline NPC aim deviation");
+        check(Math.abs(NpcWeaponBalance.aimDeviationScale(null) - 1.0D) < 1.0e-9D,
+                "null gun id keeps baseline NPC aim deviation");
     }
 
     private static Map<SquadRank, Integer> distribution(IntUnaryOperator nextInt, SquadRank minimum) {

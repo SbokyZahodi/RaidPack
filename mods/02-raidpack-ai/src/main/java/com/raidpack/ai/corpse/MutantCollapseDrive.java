@@ -108,7 +108,7 @@ public final class MutantCollapseDrive implements CorpseDrive {
             case "flesh" -> 0.62F;
             case "chimera" -> 0.85F;
             case "krovosos" -> 0.90F;
-            case "snork" -> 1.05F;
+            case "snork" -> 0.85F;
             case "dog", "pseudodog" -> 1.05F;
             case "cat" -> 1.20F;
             case "tushkan" -> 1.30F;
@@ -142,8 +142,9 @@ public final class MutantCollapseDrive implements CorpseDrive {
         }
 
         // Scaled hit knockback: small calibers stagger, shotguns/rifles visibly shove the creature.
+        boolean snork = "snork".equals(kind);
         float push = massScale * (f > 0.05F ? (0.35F + f * 2.05F) : 0.45F);
-        float upKick = (f > 0.85F && profile != Profile.HEAVY) ? (f - 0.80F) * 0.65F * massScale : 0F;
+        float upKick = (f > 0.85F && profile != Profile.HEAVY && !snork) ? (f - 0.80F) * 0.65F * massScale : 0F;
 
         switch (role) {
             case "pelvis" -> {
@@ -153,58 +154,59 @@ public final class MutantCollapseDrive implements CorpseDrive {
                     angularOut.fma(1.1F + f * 0.9F, worldTipAxis);
                 } else if (profile == Profile.BIPED) {
                     float tipMult = archetype == 3 ? -0.7F : 1.0F;
-                    float rollMult = "snork".equals(kind) ? 3.8F : 1.8F;
+                    float rollMult = 1.8F;
                     angularOut.set(worldTipAxis).mul(tipMult * (2.1F + f * 2.2F));
                     angularOut.fma(rollMult + f * 1.4F, worldRollAxis);
                     angularOut.y += impact.hitLateral * f * 3.0F + twistSign * 1.3F;
+                } else if (snork) {
+                    // Crouched snork: roll sideways off its wide arms/legs without popping upward
+                    // or pitching back onto its seat with head sticking upright.
+                    angularOut.set(worldRollAxis).mul(3.6F + f * 1.4F);
+                    angularOut.fma(0.25F, worldTipAxis);
+                    angularOut.y += twistSign * (1.0F + f * 0.9F);
                 } else {
-                    // Agile quadrupeds, tushkans & crouched snorks: decisive side roll off their limbs.
-                    boolean snork = "snork".equals(kind);
-                    float rollBase = snork ? 5.6F : ("tushkan".equals(kind) ? 5.2F : 4.2F);
-                    if (snork) linearOut.y += 0.35F;
+                    // Agile quadrupeds and tushkans: decisive side roll off their limbs.
+                    float rollBase = "tushkan".equals(kind) ? 5.2F : 4.2F;
                     angularOut.set(worldRollAxis).mul(rollBase + f * 2.2F);
-                    angularOut.fma(snork ? (0.45F + f * 0.6F) : (1.6F + f * 1.4F), worldTipAxis);
+                    angularOut.fma(1.6F + f * 1.4F, worldTipAxis);
                     angularOut.y += twistSign * (1.8F + f * 1.8F);
                 }
             }
             case "spine" -> {
-                boolean snork = "snork".equals(kind);
-                linearOut.set(hitHoriz.x * push * 1.15F, upKick * 1.15F + (snork ? 0.35F : 0F), hitHoriz.z * push * 1.15F);
-                angularOut.set(worldTipAxis).mul((snork ? 0.45F : (1.3F + f * 1.6F)) * boneBias[bone]);
-                angularOut.fma(snork ? (5.4F + f * 2.0F) : (profile == Profile.HEAVY ? 3.2F : 3.8F), worldRollAxis);
-                angularOut.y += impact.hitLateral * f * 2.2F;
+                linearOut.set(hitHoriz.x * push * (snork ? 1.05F : 1.15F), upKick * 1.15F, hitHoriz.z * push * (snork ? 1.05F : 1.15F));
+                angularOut.set(worldTipAxis).mul((snork ? 0.18F : (1.3F + f * 1.6F)) * boneBias[bone]);
+                angularOut.fma(snork ? (3.2F + f * 1.2F) : (profile == Profile.HEAVY ? 3.2F : 3.8F), worldRollAxis);
+                angularOut.y += impact.hitLateral * f * (snork ? 1.2F : 2.2F);
             }
             case "head" -> {
                 if (impact.headshot) {
-                    linearOut.set(hitHoriz.x * push * 1.35F, upKick + 0.35F * f, hitHoriz.z * push * 1.35F);
-                    angularOut.set(worldTipAxis).mul(4.0F + f * 2.5F);
-                    angularOut.y += twistSign * 2.2F;
+                    linearOut.set(hitHoriz.x * push * 1.35F, upKick + (snork ? 0.12F : 0.35F) * f, hitHoriz.z * push * 1.35F);
+                    angularOut.set(worldTipAxis).mul(snork ? (1.8F + f * 1.2F) : (4.0F + f * 2.5F));
+                    if (snork) angularOut.fma(2.6F, worldRollAxis);
+                    angularOut.y += twistSign * (snork ? 1.4F : 2.2F);
                 } else {
-                    boolean snork = "snork".equals(kind);
-                    linearOut.set(hitHoriz.x * push * 0.9F, upKick * 0.5F + (snork ? 0.30F : 0F), hitHoriz.z * push * 0.9F);
-                    angularOut.set(worldTipAxis).mul(-0.9F * f);
-                    if (snork) angularOut.fma(4.5F, worldRollAxis);
+                    linearOut.set(hitHoriz.x * push * 0.9F, upKick * 0.5F, hitHoriz.z * push * 0.9F);
+                    angularOut.set(worldTipAxis).mul((snork ? -0.35F : -0.9F) * f);
+                    if (snork) angularOut.fma(2.4F, worldRollAxis);
                 }
             }
             case "thigh", "calf", "lower_limb" -> {
                 // Planted legs carry less horizontal shove and slip opposite the roll side so the body topples cleanly.
-                boolean snork = "snork".equals(kind);
                 float legRatio = profile == Profile.BIPED ? 0.38F : 0.45F;
-                float slip = snork ? 1.35F : (profile == Profile.HEAVY ? 0.55F : 0.85F);
+                float slip = snork ? 0.90F : (profile == Profile.HEAVY ? 0.55F : 0.85F);
                 linearOut.set(hitHoriz.x * push * legRatio + worldRollAxis.z * slip,
                         0F,
                         hitHoriz.z * push * legRatio - worldRollAxis.x * slip);
-                angularOut.set(worldRollAxis).mul((snork ? 4.4F : 2.2F) * boneBias[bone]);
+                angularOut.set(worldRollAxis).mul((snork ? 2.6F : 2.2F) * boneBias[bone]);
             }
             case "upperarm", "forearm" -> {
-                boolean snork = "snork".equals(kind);
-                float slip = snork ? 1.30F : (profile == Profile.HEAVY ? 0.45F : 0.70F);
+                float slip = snork ? 0.85F : (profile == Profile.HEAVY ? 0.45F : 0.70F);
                 linearOut.set(hitHoriz.x * push * 0.80F + worldRollAxis.z * slip,
-                        upKick * 0.6F + (snork ? 0.20F : 0F),
+                        upKick * 0.6F,
                         hitHoriz.z * push * 0.80F - worldRollAxis.x * slip);
-                angularOut.set(worldTipAxis).mul((snork ? 0.4F : 1.5F) * boneBias[bone]);
-                angularOut.fma(snork ? 4.4F : 2.2F, worldRollAxis);
-                angularOut.y += boneSign[bone] * 1.2F;
+                angularOut.set(worldTipAxis).mul((snork ? 0.25F : 1.5F) * boneBias[bone]);
+                angularOut.fma(snork ? 2.6F : 2.2F, worldRollAxis);
+                angularOut.y += boneSign[bone] * (snork ? 0.7F : 1.2F);
             }
             default -> {
                 linearOut.set(hitHoriz.x * push * 0.7F, 0F, hitHoriz.z * push * 0.7F);
@@ -229,11 +231,11 @@ public final class MutantCollapseDrive implements CorpseDrive {
                 out.fma(roll, rootLocalRoll);
             } else {
                 boolean snork = "snork".equals(kind);
-                out.fma((snork ? 5.6F : ("tushkan".equals(kind) ? 4.4F : 3.5F)) * fade, rootLocalRoll);
+                out.fma((snork ? 3.2F : ("tushkan".equals(kind) ? 4.4F : 3.5F)) * fade, rootLocalRoll);
                 if (!snork) out.fma(1.3F * fade, rootLocalTip);
             }
         } else if ("spine".equals(role) && "snork".equals(kind)) {
-            out.fma(4.5F * fade, rootLocalRoll);
+            out.fma(2.4F * fade, rootLocalRoll);
         } else if ("thigh".equals(role) || "upperarm".equals(role)) {
             // Subtle per-limb variation so limbs don't settle symmetrically.
             out.set(boneSign[bone] * 0.75F * boneBias[bone] * fade,

@@ -51,6 +51,12 @@ public final class FactionTraitsTest {
 
         check(!FactionTraits.hearsDistantNoise(Faction.ZOMBIFIED),
                 "infected ignore distant gunfire");
+        check(FactionTraits.hearsCloseNoise(Faction.ZOMBIFIED, 12 * 12, 1.0),
+                "infected react to close gunfire and buddy deaths in the same room");
+        check(!FactionTraits.hearsCloseNoise(Faction.ZOMBIFIED, 30 * 30, 1.0),
+                "infected ignore noise beyond close room hearing radius");
+        check(!FactionTraits.hearsCloseNoise(Faction.ZOMBIFIED, 5 * 5, 10.0),
+                "infected ignore noise on another bunker floor");
         check(FactionTraits.hearsDistantNoise(Faction.MERCENARY)
                         && FactionTraits.hearsDistantNoise(Faction.STALKER),
                 "other factions still react to noise");

@@ -82,19 +82,23 @@ vec3 projecty_headlamp_irradiance(vec3 scene_pos, vec3 normal, vec3 flat_normal,
 	vec3 dir_from_light = from_light / dist;
 	float cos_angle = dot(dir_from_light, projectyHeadlampDir);
 
-	// Focused TIR hotspot beam.
+	float wide_ir = 1.0 - smoothstep(0.65, 0.85, projectyHeadlampBeam.z);
+
+	// Focused TIR hotspot beam (or wide smooth IR field for NVG without close-range blowout).
 	float core_raw = smoothstep(projectyHeadlampBeam.z, projectyHeadlampBeam.y, cos_angle);
 	float core_cone = mix(core_raw * core_raw, core_raw, 0.52);
 	float ratio = dist / max_range;
 	float win = clamp(1.0 - ratio * ratio, 0.0, 1.0);
-	float core_atten = (win * win) / (1.0 + 0.032 * dist + 0.0085 * dist_sqr);
+	float core_denom = mix(1.0 + 0.032 * dist + 0.0085 * dist_sqr, 1.85 + 0.045 * dist + 0.0055 * dist_sqr, wide_ir);
+	float core_atten = (win * win) / core_denom;
 	float core_light = core_cone * core_atten * projectyHeadlampBeam.w * 4.5;
 
 	// Wide soft peripheral flood spill.
 	float spill_cone = smoothstep(projectyHeadlampSpill.y, 0.94, cos_angle);
 	float s_ratio = dist / max(projectyHeadlampSpill.x, 1.0);
 	float s_win = clamp(1.0 - s_ratio * s_ratio, 0.0, 1.0);
-	float spill_atten = (s_win * s_win) / (1.0 + 0.070 * dist + 0.020 * dist_sqr);
+	float spill_denom = mix(1.0 + 0.070 * dist + 0.020 * dist_sqr, 1.65 + 0.055 * dist + 0.012 * dist_sqr, wide_ir);
+	float spill_atten = (s_win * s_win) / spill_denom;
 	float spill_light = spill_cone * spill_atten * projectyHeadlampSpill.z * 3.1;
 
 	// Gentle ultra-near bounce for steps/ledges right under foot.
@@ -197,6 +201,40 @@ void projecty_anomaly_lights(
 	}
 }
 
+vec3 projecty_nvg_starlight(
+	vec3 normal,
+	vec3 shadows,
+	float sky_level,
+	float ao,
+	float directional_lighting,
+	float NoL,
+	float sss_amount,
+	float sun_height,
+	float rain_strength
+) {
+	float power = clamp(projectyHeadlampPower, 0.0, 1.0);
+	float wide_ir = 1.0 - smoothstep(0.65, 0.85, projectyHeadlampBeam.z);
+	float nvg = power * wide_ir;
+	if (nvg <= 0.001) return vec3(0.0);
+
+	float sky_open = smoothstep(0.06, 0.82, sky_level);
+	float night_mask = 1.0 - smoothstep(-0.06, 0.18, sun_height);
+	float weight = nvg * sky_open * night_mask;
+	if (weight <= 0.001) return vec3(0.0);
+
+	float weather = mix(1.0, 0.78, clamp(rain_strength, 0.0, 1.0));
+	float hemi = 0.38 + 0.62 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
+	float foliage = clamp(sss_amount * 2.0, 0.0, 1.0);
+	float ao_term = mix(pow(clamp(ao, 0.0, 1.0), 0.90), mix(clamp(ao, 0.0, 1.0), 1.0, 0.35), foliage);
+	float star_fill = mix(0.95, 1.25, foliage) * hemi * directional_lighting * ao_term * weather;
+
+	float moon_wrap = clamp((NoL + 0.30) / 1.30, 0.0, 1.0);
+	float shadow_term = mix(0.24, 1.0, clamp(shadows.x, 0.0, 1.0));
+	float moon_fill = 0.90 * moon_wrap * shadow_term * ao_term * mix(1.0, 0.45, clamp(rain_strength, 0.0, 1.0));
+
+	return projectyHeadlampColor * ((star_fill + moon_fill) * weight);
+}
+
 #endif // INCLUDE_PROJECTY_HEADLAMP
 '@.Replace("`r`n", "`n")
 
@@ -276,6 +314,7 @@ $touched = 0
 foreach ($zipFile in $shaderZips) {
     $zipPath = $zipFile.FullName
     $packName = $zipFile.Name
+    if (Read-ZipEntry $zipPath 'project-y-underground-test.json') { continue }
     $currentBytes = Read-ZipEntry $zipPath $diffuseEntry
     if (-not $currentBytes) { continue }
     $currentBase64 = [Convert]::ToBase64String($currentBytes)
@@ -306,6 +345,12 @@ foreach ($zipFile in $shaderZips) {
             }
             $originalBase64 = $currentBase64
         }
+    } else {
+        $curText = $utf8.GetString($currentBytes)
+        if ($curText.Contains('projecty_headlamp_irradiance')) {
+            Write-Host "Preserving custom headlamp lighting in $packName."
+            continue
+        }
     }
 
     $originalBytes = [Convert]::FromBase64String($originalBase64)
@@ -324,6 +369,9 @@ foreach ($zipFile in $shaderZips) {
         "`tvec3 projecty_an_irr, projecty_an_spec;" + $newline +
         "`tprojecty_anomaly_lights(material, scene_pos, normal, flat_normal, ao, projecty_an_irr, projecty_an_spec);" + $newline +
         "`tlighting += projecty_hl_irr + projecty_an_irr;" + $newline +
+        "#if defined WORLD_OVERWORLD" + $newline +
+        "`tlighting += projecty_nvg_starlight(normal, shadows, light_levels.y, ao, directional_lighting, NoL, material.sss_amount, sun_dir.y, rainStrength);" + $newline +
+        "#endif" + $newline +
         "`tvec3 projecty_hl_spec = projecty_headlamp_specular(material, scene_pos, normal, ao, projecty_hl_irr);" + $newline +
         "`treturn max0(lighting) * material.albedo * rcp_pi * mix(1.0, metal_diffuse_amount, float(material.is_metal)) + projecty_hl_spec + projecty_an_spec;"
     )

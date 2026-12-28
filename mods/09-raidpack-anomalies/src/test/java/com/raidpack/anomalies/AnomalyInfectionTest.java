@@ -174,7 +174,7 @@ public final class AnomalyInfectionTest {
      */
     private static void checkTierLadder() {
         for (AnomalyType anomaly : AnomalyType.values()) {
-            // Three seconds in a strong tier-1 field must still hurt a rookie.
+            // Three seconds in a tier-1 field (100/s base) must still hurt a rookie in a starting jacket.
             if (anomaly.infectionPerTick() == 5
                     && doseAfter(anomaly, "kyrtka", 60, InfectionTier.DEFAULT)
                     < InfectionLevels.DAMAGE_THRESHOLD) {
@@ -184,6 +184,18 @@ public final class AnomalyInfectionTest {
                 checkLadder(anomaly, tier);
             }
         }
+        // Full 100/s base on all tiers with sqrt near-threshold curve on T1-T3 and linear on T4.
+        checkZoneRate(ArmorStats.none(), InfectionType.RADIATION, InfectionTier.TIER_1, 20, 100);
+        checkZoneRate(ArmorStats.none(), InfectionType.RADIATION, InfectionTier.TIER_2, 20, 100);
+        checkZoneRate(ArmorStats.none(), InfectionType.RADIATION, InfectionTier.TIER_3, 20, 100);
+        checkZoneRate(ArmorStats.none(), InfectionType.RADIATION, InfectionTier.TIER_4, 20, 100);
+        ArmorStats midT1 = new ArmorStats(500, 0.0F, 0.0F, 0.20F, 0.0F, 0.0F, 0.0F);
+        checkZoneRate(midT1, InfectionType.BIO, InfectionTier.TIER_1, 200, 577);               // 57.7/s * 10s
+        ArmorStats nearThreshold = new ArmorStats(500, 0.0F, 0.0F, 0.25F, 0.50F, 0.85F, 0.95F);
+        checkZoneRate(nearThreshold, InfectionType.BIO, InfectionTier.TIER_1, 200, 408);       // 40.8/s * 10s
+        checkZoneRate(nearThreshold, InfectionType.THERMAL, InfectionTier.TIER_2, 200, 408);   // 40.8/s * 10s
+        checkZoneRate(nearThreshold, InfectionType.RADIATION, InfectionTier.TIER_3, 200, 235); // 23.6/s * 10s
+        checkZoneRate(nearThreshold, InfectionType.PSI, InfectionTier.TIER_4, 200, 50);        // 5.0/s * 10s
         // Original ranks stay fixed: Experienced SEVA reaches bio level 2
         // and thermal level 1. Veteran Tonga reaches bio level 3 and thermal
         // level 2. Thresholds, not raw fractions, gate the dose.
@@ -245,10 +257,24 @@ public final class AnomalyInfectionTest {
         }
     }
 
+    private static void checkZoneRate(ArmorStats stats, InfectionType channel, InfectionTier tier,
+                                      int ticks, int expectedDose) {
+        float multiplier = stats.infectionLeakMultiplier(channel, tier);
+        int rate = stats.neutralizes(channel, tier) ? 0 : 5;
+        InfectionChannel state = new InfectionChannel(0, 0);
+        for (int tick = 4; tick <= ticks; tick += 4) {
+            state = state.advance(channel, rate, multiplier, 4, tick);
+        }
+        if (state.level() != expectedDose) {
+            throw new AssertionError(channel + "/" + tier + " over " + ticks
+                    + " ticks: expected " + expectedDose + ", got " + state.level());
+        }
+    }
+
     private static int doseAfter(AnomalyType anomaly, String suit, int ticks, InfectionTier tier) {
         ArmorStats stats = LegacyArmorBalance.definition(suit).stats();
         InfectionType channel = anomaly.infectionType();
-        float multiplier = 1.0F - stats.infectionProtection(channel);
+        float multiplier = stats.infectionLeakMultiplier(channel, tier);
         int rate = stats.neutralizes(channel, tier) ? 0 : anomaly.infectionPerTick();
         InfectionChannel state = new InfectionChannel(0, 0);
         for (int tick = 4; tick <= ticks; tick += 4) {

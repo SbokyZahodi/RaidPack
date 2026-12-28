@@ -185,8 +185,8 @@ public final class MoleBehavior implements RoamingAnomalyBehavior {
                 RoamingAnomalyPhysics.dealAnomalyDamage(
                         level, player, RoamingAnomalyType.MOLE, instance.type().baseDamage());
                 RoamingAnomalyPhysics.setEntityMotion(player, eruptLaunchVector(pushDir));
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 55, 2, false, true, true));
-                player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 75, 0, false, true, true));
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 55, 2, false, false, false));
+                player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 75, 0, false, false, false));
                 ctx.triggerPlayerReaction(player, AnomalyType.TRAMPOLINE, AnomalyReactionMotion.PHASE_HIT);
             }
 

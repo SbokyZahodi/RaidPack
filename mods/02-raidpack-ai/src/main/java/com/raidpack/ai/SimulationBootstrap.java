@@ -132,6 +132,10 @@ public final class SimulationBootstrap implements RaidSimulationLifecycle.Servic
         SimulationBootstrap current = instance;
         ServerPlayer player = event.getServer().getPlayerList().getPlayer(current.owner);
         if (player == null || player.serverLevel() != current.level || !player.isAlive()) { current.close(); return; }
+        if (com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player)
+                || com.raidpack.extraction.granit.GranitDungeonInstance.isTransitioning(player)) {
+            return;
+        }
         Position observer = new Position(player.getX(), player.getEyeY(), player.getZ());
         if (current.level.getGameTime() % 20 == 0) {
             current.adapter.observe(observer);

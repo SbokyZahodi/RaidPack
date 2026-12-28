@@ -40,6 +40,7 @@ public final class NpcDeathSequenceTest {
         checkSteepSlopeAndAnomalyAntiStatue();
         checkHitImpactAndZones();
         checkNoFloatingLimbs();
+        checkNoSelfExcitingSpin();
         System.out.println("NPC death sequence checks passed: spawn stance, frame-local steering,"
                 + " one clock tick per tick, buckle drop, tone/steer bounds, per-kind windows,"
                 + " seed determinism, six reference collapses, propped pose, walls, 384 varied collapses,"
@@ -450,6 +451,124 @@ public final class NpcDeathSequenceTest {
             }
         }
         System.out.println("No floating limbs: 64 varied NPC deaths settled with all arms and legs resting down.");
+    }
+
+    /**
+     * Regression for two self-exciting spin bugs on flat ground:
+     * 1) Non-commutative BCH cross-product torque in {@code limit()} making arms oscillate and whip
+     *    180 deg across the chest on a motionless flat-lying corpse.
+     * 2) Body-following 90-deg anti-statue torque making a reclined corpse precess in circles around Y.
+     */
+    private static void checkNoSelfExcitingSpin() {
+        // A. Passive NPC placed flat on its back with arms pushed into large 3D multi-axis limit corners.
+        Random backRng = new Random(42);
+        for (int trial = 0; trial < 48; trial++) {
+            CorpseRig rig = new CorpseRig(CorpseSkeleton.NPC, 1.0F, 0F, ZERO,
+                    new NpcCorpseMotion(0, 0, ZERO, new Vector3f(0, 0, 1)), null);
+            Quaternionf torsoQ = new Quaternionf().rotationX((float) (-Math.PI / 2));
+            rig.bodies[0].rotation.set(torsoQ);
+            rig.bodies[0].position.set(0, 0.13F, 0);
+            rig.bodies[0].velocity.zero();
+            rig.bodies[0].omega.zero();
+            for (int i = 1; i < 6; i++) {
+                CorpseRig.Body p = rig.bodies[0], c = rig.bodies[i];
+                Quaternionf rel = new Quaternionf();
+                if (trial == 0 && (i == 2 || i == 3)) {
+                    rel.rotationXYZ(-1.60F, i == 2 ? -0.45F : 0.45F, i == 2 ? -1.45F : 1.45F);
+                } else if (i == 2 || i == 3) {
+                    rel.rotationXYZ(backRng.nextFloat() * 3.4F - 2.0F,
+                            backRng.nextFloat() * 2.0F - 1.0F,
+                            backRng.nextFloat() * 3.0F - 1.5F);
+                }
+                c.rotation.set(p.rotation).mul(rel).normalize();
+                Vector3f anchor = new Vector3f(CorpseSkeleton.NPC.restPosition[i])
+                        .sub(CorpseSkeleton.NPC.restPosition[0]).sub(p.center)
+                        .rotate(p.rotation).add(p.position);
+                c.position.set(anchor).add(new Vector3f(c.center).rotate(c.rotation));
+                c.velocity.zero();
+                c.omega.zero();
+            }
+            float low = Float.POSITIVE_INFINITY;
+            Vector3f pt = new Vector3f();
+            for (var body : rig.bodies) for (int k = 0; k < 8; k++) {
+                pt.set((k & 1) == 0 ? -body.half.x : body.half.x,
+                        (k & 2) == 0 ? -body.half.y : body.half.y,
+                        (k & 4) == 0 ? -body.half.z : body.half.z).rotate(body.rotation).add(body.position);
+                low = Math.min(low, pt.y);
+            }
+            for (var body : rig.bodies) body.position.y += 0.002F - low;
+            Quaternionf[] prev = new Quaternionf[6];
+            float[] deg = new float[6];
+            for (int b = 0; b < 6; b++) prev[b] = new Quaternionf(rig.bodies[b].rotation);
+            for (int t = 0; t < 300 && !rig.asleep(); t++) {
+                rig.tick(FLOOR);
+                if (t >= 15) {
+                    for (int b = 0; b < 6; b++) {
+                        deg[b] += (float) Math.toDegrees(angle(prev[b], rig.bodies[b].rotation));
+                    }
+                }
+                for (int b = 0; b < 6; b++) prev[b].set(rig.bodies[b].rotation);
+            }
+            require(rig.asleep(), "On-back limit stability trial=" + trial + " never settled");
+            require(deg[0] < 120F && deg[2] < 240F && deg[3] < 240F,
+                    "On-back limit stability trial=" + trial + " self-excited: torso=" + deg[0]
+                            + " armR=" + deg[2] + " armL=" + deg[3]);
+        }
+
+        // B. Full seeded NPC collapses (exact SpinProbe stream, including historical spinning trials 574/987/1009).
+        Random rng = new Random(1234567);
+        Vector3f up = new Vector3f();
+        for (int trial = 0; trial < 1100; trial++) {
+            int seed = rng.nextInt();
+            NpcDeathKind kind = NpcDeathKind.values()[rng.nextInt(NpcDeathKind.values().length)];
+            float yaw = rng.nextFloat() * TAU;
+            float hAng = rng.nextFloat() * TAU;
+            Vector3f hit = new Vector3f((float) Math.sin(hAng), (rng.nextFloat() - 0.5F) * 0.4F, (float) Math.cos(hAng));
+            Vector3f move = rng.nextFloat() < 0.5F
+                    ? new Vector3f((rng.nextFloat() - 0.5F) * 6F,
+                            rng.nextFloat() < 0.2F ? rng.nextFloat() * 3F : 0F,
+                            (rng.nextFloat() - 0.5F) * 6F)
+                    : new Vector3f();
+            float height = rng.nextFloat();
+            float lateral = rng.nextFloat() * 2F - 1F;
+            float force = rng.nextFloat() * 1.6F;
+            // Always run the exact historical spinning trials plus a broad strided sample (fast offline runtime).
+            if (trial != 233 && trial != 555 && trial != 574 && trial != 987 && trial != 1009 && trial % 11 != 0) {
+                continue;
+            }
+            DeathImpact impact = new DeathImpact(hit, height, lateral, force,
+                    kind == NpcDeathKind.HEADSHOT, kind == NpcDeathKind.BLAST, kind == NpcDeathKind.GENERIC);
+            CorpseRig rig = new CorpseRig(CorpseSkeleton.NPC, 1.0F, yaw, move,
+                    new NpcCorpseMotion(seed, yaw, move, hit),
+                    new NpcCollapseDrive(kind, seed, yaw, hit, move, impact));
+            Quaternionf[] prev = new Quaternionf[6];
+            float[] after30Deg = new float[6];
+            float[] flatDeg = new float[6];
+            for (int b = 0; b < 6; b++) prev[b] = new Quaternionf(rig.bodies[b].rotation);
+            for (int t = 0; t < 600 && !rig.asleep(); t++) {
+                rig.tick(FLOOR);
+                up.set(0, 1, 0).rotate(rig.bodies[0].rotation);
+                boolean flat = t >= 30 && Math.abs(up.y) < 0.35F;
+                if (t >= 30) {
+                    for (int b = 0; b < 6; b++) {
+                        float d = (float) Math.toDegrees(angle(prev[b], rig.bodies[b].rotation));
+                        after30Deg[b] += d;
+                        if (flat) flatDeg[b] += d;
+                    }
+                }
+                for (int b = 0; b < 6; b++) prev[b].set(rig.bodies[b].rotation);
+            }
+            require(rig.asleep(), "Spin regression NPC trial=" + trial + " (" + kind + ") never settled");
+            require(after30Deg[0] < 270F, "Spin regression NPC trial=" + trial + " (" + kind
+                    + ") torso spun " + after30Deg[0] + " deg after tick 30");
+            float maxLimb = Math.max(Math.max(after30Deg[2], after30Deg[3]), Math.max(after30Deg[4], after30Deg[5]));
+            require(maxLimb < 540F, "Spin regression NPC trial=" + trial + " (" + kind
+                    + ") limb spun " + maxLimb + " deg after tick 30");
+            float maxFlatArm = Math.max(flatDeg[2], flatDeg[3]);
+            require(maxFlatArm < 180F, "Spin regression NPC trial=" + trial + " (" + kind
+                    + ") arm self-oscillated while flat: " + maxFlatArm + " deg");
+        }
+        System.out.println("No self-exciting spin: 48 on-back limit-corner poses and 105 varied NPC collapses passed.");
     }
 
     private static CorpseRig rig(CorpseDrive drive, float yaw) {

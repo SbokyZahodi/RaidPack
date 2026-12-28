@@ -140,6 +140,8 @@ public final class RaidCrateLoot {
     private static final double SVALKA_TROPHY_TOOL_CHANCE = 0.035D;
     private static final double TIER2_PASS_SAFE_CHANCE = 0.035D;
     private static final double TIER2_PASS_ARCHIVE_CHANCE = 0.030D;
+    private static final double GRANIT_PASS_AGROPROM_CHANCE = 0.005D;
+    private static final double GRANIT_PASS_SVALKA_CHANCE = 0.015D;
 
     /** Supply crates: one food guaranteed, the second stack is much less common. */
     private static final double SUPPLY_SECOND_FOOD_CHANCE = 0.25D;
@@ -421,6 +423,7 @@ public final class RaidCrateLoot {
             case SVALKA_DEPOT -> DiscoveryStashLoot.VaultProfile.SVALKA_DEPOT;
             case SVALKA_ATP -> DiscoveryStashLoot.VaultProfile.SVALKA_ATP;
             case SVALKA_SUBSTATION -> DiscoveryStashLoot.VaultProfile.SVALKA_SUBSTATION;
+            case GRANIT_SHORTCUT -> DiscoveryStashLoot.VaultProfile.GRANIT;
         };
     }
 
@@ -490,8 +493,8 @@ public final class RaidCrateLoot {
             case WEAPON -> fillWeapon(handler, random);
             case AMMO -> fillAmmoCrate(handler, random);
             case TOOL -> fillTool(handler, random);
-            case SAFE -> fillSafe(handler, random);
-            case ARCHIVE -> fillArchive(handler, random);
+            case SAFE -> fillSafe(handler, random, location);
+            case ARCHIVE -> fillArchive(handler, random, location);
             case SUPPLY -> fillSupply(handler, random);
             case PERSONAL -> fillPersonal(handler, random);
             default -> fillGeneric(handler, random);
@@ -581,7 +584,14 @@ public final class RaidCrateLoot {
         }
     }
 
-    private static void fillSafe(ItemStackHandler handler, RandomSource random) {
+    static double granitDungeonPassChance(QuestLocation location, CrateCategory category) {
+        if (category != CrateCategory.SAFE && category != CrateCategory.ARCHIVE) {
+            return 0.0D;
+        }
+        return location == QuestLocation.SVALKA ? GRANIT_PASS_SVALKA_CHANCE : GRANIT_PASS_AGROPROM_CHANCE;
+    }
+
+    private static void fillSafe(ItemStackHandler handler, RandomSource random, QuestLocation location) {
         if (random.nextDouble() < SAFE_VALUABLE_CHANCE) {
             placeScatter(handler, TradeLootContent.randomValuableLoot(random), random);
         }
@@ -597,12 +607,15 @@ public final class RaidCrateLoot {
         if (random.nextDouble() < TIER2_PASS_SAFE_CHANCE) {
             placeScatter(handler, new ItemStack(ExampleMod.TIER2_PASS.get()), random);
         }
+        if (random.nextDouble() < granitDungeonPassChance(location, CrateCategory.SAFE)) {
+            placeScatter(handler, new ItemStack(ExampleMod.GRANIT_DUNGEON_PASS.get()), random);
+        }
         if (isEmpty(handler)) {
             placeScatter(handler, TradeLootContent.randomValuableLoot(random), random);
         }
     }
 
-    private static void fillArchive(ItemStackHandler handler, RandomSource random) {
+    private static void fillArchive(ItemStackHandler handler, RandomSource random, QuestLocation location) {
         if (random.nextDouble() < SAFE_VALUABLE_CHANCE) {
             placeScatter(handler, TradeLootContent.randomArchiveLoot(random), random);
         }
@@ -617,6 +630,9 @@ public final class RaidCrateLoot {
         }
         if (random.nextDouble() < TIER2_PASS_ARCHIVE_CHANCE) {
             placeScatter(handler, new ItemStack(ExampleMod.TIER2_PASS.get()), random);
+        }
+        if (random.nextDouble() < granitDungeonPassChance(location, CrateCategory.ARCHIVE)) {
+            placeScatter(handler, new ItemStack(ExampleMod.GRANIT_DUNGEON_PASS.get()), random);
         }
         if (random.nextDouble() < 0.06D) {
             placeScatter(handler, com.raidpack.content.RadioCassetteContent.randomCassette(random), random);

@@ -108,10 +108,13 @@ public final class MutantMoveControl extends MoveControl {
         BlockPos pos = this.mob.blockPosition();
         BlockState state = this.mob.level().getBlockState(pos);
         VoxelShape shape = state.getCollisionShape(this.mob.level(), pos);
+        boolean barrier = MutantNodeEvaluator.isThinBarrier(this.mob.level(), pos, state);
         boolean embedded = !shape.isEmpty()
                 && this.mob.getY() < shape.max(Direction.Axis.Y) + pos.getY()
                 && !state.is(BlockTags.DOORS)
-                && !state.is(BlockTags.FENCES);
+                && !state.is(BlockTags.FENCES)
+                && !state.is(BlockTags.WALLS)
+                && !barrier;
         if (MutantSlopeRules.jump(dy, dx * dx + dz * dz, this.mob.getStepHeight(), this.mob.getBbWidth(),
                 embedded, embedded && FramedGround.partial(this.mob.level(), pos))) {
             this.mob.getJumpControl().jump();

@@ -17,10 +17,10 @@ public final class MutantCombatRules {
     public static final int ANOMALY_STANDOFF_TICKS = 80;
     /** Cooldown before re-aggroing a target that stayed inside an anomaly hazard. */
     public static final int ANOMALY_DISENGAGE_TICKS = 120;
-    /** Pseudogiant ground shockwave reach (matches trySlam trigger radius). */
-    public static final double SLAM_RADIUS = 7.0D;
-    public static final double SLAM_MAX_DY_UP = 2.5D;
-    public static final double SLAM_MAX_DY_DOWN = 2.0D;
+    /** Pseudogiant ground shockwave inner lethal radius and vertical clearance. */
+    public static final double SLAM_RADIUS = PseudogiantRules.SLAM_INNER_RADIUS;
+    public static final double SLAM_MAX_DY_UP = PseudogiantRules.SLAM_MAX_DY_UP;
+    public static final double SLAM_MAX_DY_DOWN = PseudogiantRules.SLAM_MAX_DY_DOWN;
     /** Maximum radius for wild mutants reacting to gunshots/screams/deaths. */
     public static final double NOISE_HEAR_RADIUS = 64.0D;
     /** Maximum range at which a visible shooter triggers immediate gunshot aggro. */
@@ -239,7 +239,8 @@ public final class MutantCombatRules {
             case "dog", "cat", "snork" -> 0.72D;
             case "boar", "flesh" -> 0.75D;
             case "pseudodog", "krovosos" -> 0.78D;
-            case "chimera", "pseudogigant" -> 0.85D;
+            case "chimera" -> 0.85D;
+            case "pseudogigant" -> 1.05D;
             default -> 0.70D;
         };
     }
@@ -262,7 +263,7 @@ public final class MutantCombatRules {
     /** Maximum yaw tracking rate (degrees/tick) during early-to-mid attack windup. */
     public static float attackTrackTurnDegrees(String kind) {
         return switch (kind) {
-            case "pseudogigant" -> 16.0F;
+            case "pseudogigant" -> 20.0F;
             case "boar", "flesh" -> 22.0F;
             case "chimera" -> 30.0F;
             case "snork", "dog", "pseudodog" -> 34.0F;

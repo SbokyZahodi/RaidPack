@@ -40,6 +40,8 @@ public final class RadioForecast {
     public static final String KEY_SURGE_NEXT = "RadioForecastSurgeNext";
 
     private static final String TAG_LAST_BLOWOUT_ALERT = "RadioLastBlowoutAlert";
+    private static final String TAG_BLOWOUT_ALERTED = "RadioBlowoutAlerted";
+    private static final String TAG_LAST_BLOWOUT_CYCLE = "RadioLastBlowoutCycle";
     private static final String TAG_SURGE_ALERTED = "RadioSurgeAlerted";
 
     public record Forecast(
@@ -48,6 +50,11 @@ public final class RadioForecast {
             int blowoutMinMin,
             int blowoutMaxMin,
             boolean surgeNextRaid) { }
+
+    public record BlowoutAlertDecision(
+            boolean sendAlert,
+            boolean nextAlerted,
+            long nextAlertCycle) { }
 
     private RadioForecast() { }
 
@@ -65,12 +72,16 @@ public final class RadioForecast {
         RaidModifier nextMod = AgropromRaid.isActive(player)
                 ? ActiveRaidState.peekNext()
                 : ActiveRaidState.peekOrRollNext(overworld.random::nextInt);
+        long spreadSeed = data.calmTicks() > 0L
+                ? (data.blowoutCycle() * 0x9E3779B97F4A7C15L) ^ data.calmTicks()
+                : data.nextBlowoutGameTime();
         return evaluate(
                 radioLevel,
                 Config.blowoutEnabled,
                 data.phase(),
                 overworld.getGameTime(),
                 data.nextBlowoutGameTime(),
+                spreadSeed,
                 data.isRaidAftermathPending(),
                 nextMod);
     }
@@ -84,16 +95,30 @@ public final class RadioForecast {
             long nextBlowoutGameTime,
             boolean raidAftermathPending,
             RaidModifier nextRaidModifier) {
+        return evaluate(radioLevel, blowoutEnabled, phase, now, nextBlowoutGameTime,
+                nextBlowoutGameTime, raidAftermathPending, nextRaidModifier);
+    }
+
+    /** Pure rule evaluation with an explicit stable per-cycle seed for the ETA spread. */
+    public static Forecast evaluate(
+            int radioLevel,
+            boolean blowoutEnabled,
+            BlowoutPhase phase,
+            long now,
+            long nextBlowoutGameTime,
+            long spreadSeed,
+            boolean raidAftermathPending,
+            RaidModifier nextRaidModifier) {
         if (radioLevel < REQUIRED_RADIO_LEVEL) {
             return new Forecast(false, false, 0, 0, false);
         }
         boolean blowoutAvail = false;
         int minMin = 0;
         int maxMin = 0;
-        if (blowoutEnabled && (phase == null || phase == BlowoutPhase.IDLE) && nextBlowoutGameTime > now) {
-            long remTicks = nextBlowoutGameTime - now;
+        if (blowoutEnabled && (phase == null || phase == BlowoutPhase.IDLE) && nextBlowoutGameTime > 0L) {
+            long remTicks = Math.max(0L, nextBlowoutGameTime - now);
             int remMin = (int) Math.max(1L, (remTicks + 1199L) / 1200L);
-            long h = mix(nextBlowoutGameTime);
+            long h = mix(spreadSeed);
             int spread = 3 + (int) (h % 3L); // deterministic 3, 4 or 5 minutes
             int back = (int) ((h / 3L) % (spread + 1L)); // true ETA lies inside [minMin, maxMin]
             minMin = Math.max(1, remMin - back);
@@ -103,6 +128,39 @@ public final class RadioForecast {
         boolean surgeNext = raidAftermathPending
                 || (nextRaidModifier != null && nextRaidModifier.isAnomalySurge());
         return new Forecast(true, blowoutAvail, minMin, maxMin, surgeNext);
+    }
+
+    /**
+     * Pure state transition for the one-shot upcoming-blowout radio alert.
+     *
+     * <p>Rain holds shift {@code nextBlowoutGameTime} forward in 5-second steps
+     * without starting the emission or advancing {@code blowoutCycle}. Tracking
+     * entry/exit of the alert window together with {@code blowoutCycle} guarantees
+     * at most one radio alert per blowout cycle even through an arbitrarily long
+     * rain hold.</p>
+     */
+    public static BlowoutAlertDecision evaluateBlowoutAlert(
+            boolean blowoutEnabled,
+            BlowoutPhase phase,
+            long now,
+            long nextBlowoutGameTime,
+            long blowoutCycle,
+            boolean wasAlerted,
+            long lastAlertCycle) {
+        boolean idleWithSchedule = blowoutEnabled
+                && (phase == null || phase == BlowoutPhase.IDLE)
+                && nextBlowoutGameTime > 0L;
+        if (!idleWithSchedule) {
+            return new BlowoutAlertDecision(false, false, lastAlertCycle);
+        }
+        long remaining = nextBlowoutGameTime - now;
+        if (remaining > ALERT_BLOWOUT_THRESHOLD_TICKS) {
+            return new BlowoutAlertDecision(false, false, lastAlertCycle);
+        }
+        if (!wasAlerted || lastAlertCycle != blowoutCycle) {
+            return new BlowoutAlertDecision(true, true, blowoutCycle);
+        }
+        return new BlowoutAlertDecision(false, true, lastAlertCycle);
     }
 
     /**
@@ -127,12 +185,26 @@ public final class RadioForecast {
         Forecast forecast = sample(player, radioLevel);
         boolean dirty = false;
 
-        // 1. Upcoming blowout alert (once per blowout deadline, within 5 minutes).
-        if (forecast.blowoutAvailable()
-                && (nextBlowout - now) <= ALERT_BLOWOUT_THRESHOLD_TICKS
-                && state.getLong(TAG_LAST_BLOWOUT_ALERT) != nextBlowout) {
-            state.putLong(TAG_LAST_BLOWOUT_ALERT, nextBlowout);
+        // 1. Upcoming blowout alert (once per blowout cycle, within 5 minutes, stable across rain holds).
+        boolean wasAlerted = state.getBoolean(TAG_BLOWOUT_ALERTED);
+        long lastAlertCycle = state.getLong(TAG_LAST_BLOWOUT_CYCLE);
+        BlowoutAlertDecision alert = evaluateBlowoutAlert(
+                Config.blowoutEnabled,
+                data.phase(),
+                now,
+                nextBlowout,
+                data.blowoutCycle(),
+                wasAlerted,
+                lastAlertCycle);
+        if (alert.nextAlerted() != wasAlerted
+                || alert.nextAlertCycle() != lastAlertCycle
+                || state.contains(TAG_LAST_BLOWOUT_ALERT)) {
+            state.putBoolean(TAG_BLOWOUT_ALERTED, alert.nextAlerted());
+            state.putLong(TAG_LAST_BLOWOUT_CYCLE, alert.nextAlertCycle());
+            state.remove(TAG_LAST_BLOWOUT_ALERT);
             dirty = true;
+        }
+        if (alert.sendAlert() && forecast.blowoutAvailable()) {
             ProjectYNotifications.radio(
                     player,
                     Component.translatable("g2.radio.alert_sender"),

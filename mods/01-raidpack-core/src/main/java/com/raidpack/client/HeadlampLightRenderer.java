@@ -55,6 +55,7 @@ public final class HeadlampLightRenderer {
     private static volatile ShaderInstance shader;
     private static volatile boolean shaderFailed;
     private static HeadlampProfile lastProfile = HeadlampProfile.STALKER_LED;
+    private static boolean lastWasNvgIr;
     private static float smoothedPower;
     private static float smoothedAmbient;
     private static boolean ambientInitialized;
@@ -104,6 +105,7 @@ public final class HeadlampLightRenderer {
 
     private static void reset() {
         smoothedPower = 0.0F;
+        lastWasNvgIr = false;
         smoothedAmbient = 0.0F;
         ambientInitialized = false;
         lastFrameNanos = 0L;
@@ -132,6 +134,7 @@ public final class HeadlampLightRenderer {
             ambientInitialized = false;
             lastFrameNanos = 0L;
             smoothedPower = 0.0F;
+            lastWasNvgIr = false;
         }
 
         long now = System.nanoTime();
@@ -143,13 +146,27 @@ public final class HeadlampLightRenderer {
 
         boolean allowed = (mc.player.isAlive() || PlayerDeathClient.preserveScreenEffects(mc.player))
                 && !mc.player.isSpectator();
-        HeadlampProfile activeProfile = allowed ? ProjectYNvgClient.activeHeadlampProfile() : null;
+        HeadlampProfile activeProfile = allowed ? ProjectYNvgClient.activeHeadEmitterProfile(mc) : null;
+        boolean nvgIr = activeProfile != null && ProjectYNvgClient.isActiveEmitterNvgIr(mc);
         if (activeProfile != null) {
             lastProfile = activeProfile;
         }
-        float targetPower = activeProfile != null ? 1.0F : 0.0F;
-        smoothedPower = advanceSmooth(smoothedPower, targetPower, dt,
-                targetPower > smoothedPower ? POWER_ON_TAU_SEC : POWER_OFF_TAU_SEC);
+        if (nvgIr) {
+            float w = ProjectYNvgClient.warmup(partialTick);
+            float t = Mth.clamp(w / 0.22F, 0.0F, 1.0F);
+            smoothedPower = t * t * (3.0F - 2.0F * t);
+            lastWasNvgIr = true;
+        } else if (lastWasNvgIr) {
+            smoothedPower = 0.0F;
+            lastWasNvgIr = false;
+            if (activeProfile != null) {
+                smoothedPower = advanceSmooth(smoothedPower, 1.0F, dt, POWER_ON_TAU_SEC);
+            }
+        } else {
+            float targetPower = activeProfile != null ? 1.0F : 0.0F;
+            smoothedPower = advanceSmooth(smoothedPower, targetPower, dt,
+                    targetPower > smoothedPower ? POWER_ON_TAU_SEC : POWER_OFF_TAU_SEC);
+        }
 
         if (smoothedPower <= 0.002F) {
             smoothedPower = 0.0F;

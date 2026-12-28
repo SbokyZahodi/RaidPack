@@ -25,6 +25,8 @@ public final class ContractRules {
     public static final double SPECIALIZED_MATERIAL_MULTIPLIER = 1.5D;
     /** Artefact family orders carry a fixed fifteen-thousand premium over the shared formula. */
     public static final int ARTEFACT_CONTRACT_BONUS = 15_000;
+    /** Tier-2 contracts add +75% on top of the work fee and premium (material stays base). */
+    public static final int TIER2_WORK_BONUS_PERCENT = 75;
     private static final int CATEGORY_TARGET_WEIGHT = 8;
     public record Objective(String targetId, int required) {
         public static final Objective NONE = new Objective("", 0);
@@ -53,13 +55,18 @@ public final class ContractRules {
             .map(kind -> new Target("raidpack:mutant_part_" + kind, MutantPartPrices.price(kind),
                     1, switch (kind) { case "dog" -> 4; case "tushkan" -> 2; default -> 3; }, 0, false))
             .toList();
-    /** Svalka-only trophies: snork feet and bloodsucker tentacles; krovosos packs are rare. */
+    /** Svalka-only apex trophies: chimera claw and pseudogiant hide (single hand-in). */
     private static final List<Target> SVALKA_PARTS = List.of(
+            new Target("raidpack:mutant_part_chimera", MutantPartPrices.price("chimera"), 1, 35, 0, false),
+            new Target("raidpack:mutant_part_pseudogigant", MutantPartPrices.price("pseudogigant"), 1, 39, 0, false));
+    /** Retired Svalka trophy targets kept readable so already accepted orders can still finish. */
+    private static final List<Target> LEGACY_SVALKA_PARTS = List.of(
             new Target("raidpack:mutant_part_snork", MutantPartPrices.price("snork"), 1, 5, 0, false),
             new Target("raidpack:mutant_part_krovosos", MutantPartPrices.price("krovosos"), 1, 7, 0, false));
-    /** Mid-tier mutants that spawn only on the Svalka: the hunted packs of tier 2. */
+    /** Mid-tier mutants hunted on the Svalka: packs and bloodsuckers of tier 2. */
     private static final List<Target> SVALKA_MUTANTS = List.of(
             new Target("snork", 0, 1, 4, 0, false),
+            new Target("krovosos", 0, 1, 7, 0, false),
             new Target("pseudodog", 0, 1, 3, 0, false),
             new Target("boar", 0, 1, 3, 0, false));
     /** Apex predators of the Svalka: one guaranteed meeting per raid with an open hunt. */
@@ -274,10 +281,17 @@ public final class ContractRules {
         Type category = category(type);
         if (type == Type.CONTRACT_ARTEFACT) return 2;
         if (category == Type.CONTRACT_NPC) return "zombified".equals(target.id()) ? 12 : 5;
-        if (type == Type.CONTRACT_MUTANT_KILL) return "snork".equals(target.id()) ? 4 : 3;
+        if (type == Type.CONTRACT_MUTANT_KILL) {
+            return "snork".equals(target.id()) ? 4 : "krovosos".equals(target.id()) ? 2 : 3;
+        }
         if (type == Type.CONTRACT_ELITE_HUNT || type == Type.CONTRACT_HOTZONE_CASE) return 1;
         if (category == Type.CONTRACT_MUTANT_PARTS) {
-            return "raidpack:mutant_part_krovosos".equals(target.id()) ? 1 : 3;
+            return switch (target.id()) {
+                case "raidpack:mutant_part_chimera",
+                        "raidpack:mutant_part_pseudogigant",
+                        "raidpack:mutant_part_krovosos" -> 1;
+                default -> 3;
+            };
         }
         if (isCategory(type)) {
             return target.price() <= 1_000 ? 6 : target.price() <= 2_500 ? 5
@@ -291,11 +305,17 @@ public final class ContractRules {
         Type category = category(type);
         if (type == Type.CONTRACT_ARTEFACT) return 3;
         if (category == Type.CONTRACT_NPC) return "zombified".equals(target.id()) ? 15 : 10;
-        if (type == Type.CONTRACT_MUTANT_KILL) return "snork".equals(target.id()) ? 6 : 5;
+        if (type == Type.CONTRACT_MUTANT_KILL) {
+            return "snork".equals(target.id()) ? 6 : "krovosos".equals(target.id()) ? 3 : 5;
+        }
         if (type == Type.CONTRACT_ELITE_HUNT || type == Type.CONTRACT_HOTZONE_CASE) return 1;
         if (category == Type.CONTRACT_MUTANT_PARTS) {
-            if ("raidpack:mutant_part_krovosos".equals(target.id())) return 2;
-            return "raidpack:mutant_part_snork".equals(target.id()) ? 5 : 8;
+            return switch (target.id()) {
+                case "raidpack:mutant_part_chimera", "raidpack:mutant_part_pseudogigant" -> 1;
+                case "raidpack:mutant_part_krovosos" -> 2;
+                case "raidpack:mutant_part_snork" -> 5;
+                default -> 8;
+            };
         }
         if (isCategory(type)) {
             return target.price() <= 1_000 ? 10 : target.price() <= 2_500 ? 8
@@ -345,8 +365,15 @@ public final class ContractRules {
         // resolving even though its target never rolls at tier 1.
         Target found = targets(type, 1).stream()
                 .filter(target -> target.id().equals(objective.targetId())).findFirst().orElse(null);
-        return found != null ? found : targets(type, 2).stream()
+        if (found != null) return found;
+        found = targets(type, 2).stream()
                 .filter(target -> target.id().equals(objective.targetId())).findFirst().orElse(null);
+        if (found != null) return found;
+        if (category(type) == Type.CONTRACT_MUTANT_PARTS) {
+            return LEGACY_SVALKA_PARTS.stream()
+                    .filter(target -> target.id().equals(objective.targetId())).findFirst().orElse(null);
+        }
+        return null;
     }
 
     public static int difficulty(Type type, Objective objective) {
@@ -381,7 +408,8 @@ public final class ContractRules {
         int bonus = isSpecialized(type) ? CONTRACT_BONUS_MAX
                 : CONTRACT_BONUS_MIN + Math.min(CONTRACT_BONUS_MAX - CONTRACT_BONUS_MIN, score * 100);
         int work = fee + bonus;
-        return round500(material + work + (tier >= 2 ? work / 4 : 0)
+        int tier2Bonus = tier >= 2 ? (work * TIER2_WORK_BONUS_PERCENT) / 100 : 0;
+        return round500(material + work + tier2Bonus
                 + (type == Type.CONTRACT_ARTEFACT ? ARTEFACT_CONTRACT_BONUS : 0));
     }
 

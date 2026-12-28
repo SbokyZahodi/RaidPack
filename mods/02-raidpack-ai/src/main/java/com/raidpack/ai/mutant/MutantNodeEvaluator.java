@@ -4,13 +4,17 @@ import com.raidpack.anomalies.AnomalyHazardIndex;
 import com.raidpack.anomalies.AnomalyManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class MutantNodeEvaluator extends WalkNodeEvaluator {
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -59,8 +63,17 @@ public final class MutantNodeEvaluator extends WalkNodeEvaluator {
     @Override
     public BlockPathTypes getBlockPathType(BlockGetter level, int x, int y, int z) {
         BlockPathTypes type = super.getBlockPathType(level, x, y, z);
-        if (type == BlockPathTypes.BLOCKED && FramedGround.standable(level, this.cursor.set(x, y, z))) {
+        BlockPos cur = this.cursor.set(x, y, z);
+        BlockState state = level.getBlockState(cur);
+        if (type == BlockPathTypes.BLOCKED && FramedGround.standable(level, cur)) {
             type = BlockPathTypes.WALKABLE;
+        } else if (isThinBarrier(level, cur, state)) {
+            return BlockPathTypes.FENCE;
+        } else if (type == BlockPathTypes.WALKABLE) {
+            BlockPos below = this.cursor.set(x, y - 1, z);
+            if (isThinBarrier(level, below, level.getBlockState(below))) {
+                return BlockPathTypes.FENCE;
+            }
         }
         if (this.hazards != null && !this.hazards.isEmpty()) {
             // Large authored anomaly zones: keep surface packs from marching en masse into arch-anomalies,
@@ -81,6 +94,21 @@ public final class MutantNodeEvaluator extends WalkNodeEvaluator {
             }
         }
         return type;
+    }
+
+    static boolean isThinBarrier(BlockGetter level, BlockPos pos, BlockState state) {
+        if (state.isAir() || state.is(BlockTags.DOORS) || state.is(BlockTags.TRAPDOORS)) return false;
+        if (state.is(BlockTags.FENCES) || state.is(BlockTags.WALLS)
+                || state.getBlock() instanceof IronBarsBlock) {
+            return true;
+        }
+        if (state.isCollisionShapeFullBlock(level, pos) || FramedGround.standable(level, pos)) {
+            return false;
+        }
+        VoxelShape shape = state.getCollisionShape(level, pos);
+        if (shape.isEmpty()) return false;
+        AABB bounds = shape.bounds();
+        return MutantSlopeRules.thinBarrier(bounds.getXsize(), bounds.getYsize(), bounds.getZsize());
     }
 
     private static boolean isPassableIntoHazard(BlockPathTypes type) {

@@ -325,7 +325,7 @@ public final class AgropromRaid {
         // vanilla gamemode command would print.
         setGameModeSilently(player, GameType.ADVENTURE);
         RaidLocations.Location loc = location(player);
-        boolean allowRare = com.raidpack.world.RaidTier.ratingTier(loc.id()) >= 2;
+        int locationTier = com.raidpack.world.RaidTier.ratingTier(loc.id());
         if (!hasOtherActivePlayerInBoundary(player, loc.boundaryId())) {
             com.raidpack.anomalies.AnomalyZoneSpawner.regenerateRaid(
                     player.serverLevel(), loc.boundaryId(), loc.id(), currentModifier(player));
@@ -342,7 +342,7 @@ public final class AgropromRaid {
         BossDirector.onRaidStarted(player);
         com.raidpack.ai.mutant.UndergroundMutantDirector.onRaidStarted(player);
         com.raidpack.blowout.ArchAnomalyArtefacts.onRaidStarted(
-                player.serverLevel(), loc.boundaryId(), allowRare, currentModifier(player));
+                player.serverLevel(), loc.boundaryId(), locationTier, currentModifier(player));
         com.raidpack.blowout.BlowoutAftermath.onRaidStarted(
                 player.serverLevel(), loc.boundaryId());
         // Everything picked up from now on belongs to this raid: a raid that is
@@ -360,6 +360,9 @@ public final class AgropromRaid {
      * {@code RaidFadeCompletePacket} handler on the server thread.
      */
     public static void onClientFadeComplete(ServerPlayer player) {
+        if (com.raidpack.extraction.granit.GranitDungeonInstance.onClientFadeComplete(player)) {
+            return;
+        }
         PendingDeploy pending = PENDING_DEPLOYS.get(player.getUUID());
         if (pending == null || pending.teleported) {
             return;
@@ -453,6 +456,11 @@ public final class AgropromRaid {
     }
 
     public static Status status(ServerPlayer player) {
+        if (com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player)) {
+            return new Status(true, Component.translatable("pda.raidpack.raid.granit.name"),
+                    com.raidpack.extraction.granit.GranitDungeonInstance.remainingTicks(player),
+                    "", 0L, PlayerInfections.get(player).radiation());
+        }
         CompoundTag data = player.getPersistentData();
         if (!data.getBoolean(KEY_ACTIVE)) {
             String result = data.getString(KEY_RESULT);
@@ -547,7 +555,16 @@ public final class AgropromRaid {
 
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        // Always clear Granit dungeon state on death (even if entered via /raidpack granit enter
+        // outside an active raid) BEFORE PlayerEvent.Clone copies persistent keys to the respawned player.
+        if (com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player)
+                || com.raidpack.extraction.granit.GranitDungeonInstance.isTransitioning(player)) {
+            com.raidpack.extraction.granit.GranitDungeonInstance.clearForPlayer(player);
+        }
+        if (isActive(player)) {
             com.raidpack.pda.ProjectYOfferBoard.resetRefreshPrice(player);
             RaidDiscovery.finish(player);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
@@ -603,7 +620,14 @@ public final class AgropromRaid {
 
     @SubscribeEvent
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && isActive(player)) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player)
+                || com.raidpack.extraction.granit.GranitDungeonInstance.isTransitioning(player)) {
+            com.raidpack.extraction.granit.GranitDungeonInstance.clearForPlayer(player);
+        }
+        if (isActive(player)) {
             PendingDeploy pending = PENDING_DEPLOYS.remove(player.getUUID());
             forgetFieldTracking(player.getUUID());
             RaidDiscovery.finish(player);
@@ -638,6 +662,15 @@ public final class AgropromRaid {
         if (data.getBoolean(KEY_PENDING_RETURN)) {
             returnToBase(player, Component.translatable("raid.raidpack.result.aborted_disconnect"), ChatFormatting.YELLOW, true);
         } else {
+            // Crash/restart recovery when the player entered Granit outside an active raid
+            // (/raidpack granit enter): never leave them inside an empty dead dungeon with activeRun == null.
+            if (com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player)) {
+                com.raidpack.extraction.granit.GranitDungeonInstance.clearForPlayer(player);
+                var dst = com.raidpack.extraction.granit.GranitDungeonLayout.AGROPROM_RETURN_ANCHOR;
+                player.teleportTo(player.serverLevel(), dst.x(), dst.y(), dst.z(), dst.yaw(), 0.0F);
+                player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+                player.fallDistance = 0.0F;
+            }
             // A session that ended outside a raid must never keep adventure mode.
             if (player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE) {
                 setGameModeSilently(player, GameType.SURVIVAL);
@@ -650,10 +683,33 @@ public final class AgropromRaid {
     }
 
     private static void tickPlayer(ServerPlayer player) {
+        if (com.raidpack.extraction.granit.GranitDungeonInstance.handlePendingTransition(player)) {
+            return;
+        }
         if (handlePendingDeploy(player)) {
             return;
         }
         long now = player.serverLevel().getGameTime();
+        if (com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player)) {
+            CompoundTag data = player.getPersistentData();
+            data.putBoolean(KEY_OUTSIDE_BOUNDARY, false);
+            if (com.raidpack.extraction.granit.GranitDungeonInstance.remainingTicks(player) <= 0L) {
+                if (isActive(player)) {
+                    com.raidpack.extraction.granit.GranitDungeonInstance.clearForPlayer(player);
+                    returnToBase(player, Component.translatable("raid.raidpack.granit.timeout"), ChatFormatting.RED, true);
+                } else {
+                    com.raidpack.extraction.granit.GranitDungeonInstance.tryBeginExit(
+                            player.serverLevel(), player.blockPosition(), player);
+                }
+                return;
+            }
+            long lastStatus = data.getLong(KEY_LAST_STATUS_TICK);
+            if (lastStatus < 0L || now - lastStatus >= 20L) {
+                data.putLong(KEY_LAST_STATUS_TICK, now);
+                syncHud(player);
+            }
+            return;
+        }
         if (!isActive(player)) {
             if (now % 20L == 0L) {
                 restoreBaseGameMode(player);
@@ -1159,17 +1215,20 @@ public final class AgropromRaid {
         }
         int affectedTasks = died ? data.getInt(KEY_SUMMARY_FAILED_TASKS)
                 : ProjectYQuestDirector.currentRaidTaskCount(player);
-        // Raid length for the archive: the deadline is the planned return tick, so
-        // what has already elapsed is the planned length minus what is left of it.
-        // Read before the teleport, while the tick source is still the raid level.
-        long deadline = data.getLong(KEY_DEADLINE);
-        int raidDurationTicks = 0;
-        if (deadline > 0L) {
-            long remaining = Math.max(0L, deadline - player.serverLevel().getGameTime());
-            raidDurationTicks = (int) Math.max(0L, RAID_DURATION_TICKS - remaining);
-        }
+        // Raid length for the archive: combine elapsed surface time and cumulative
+        // Granit underground time accurately even if the raid ended while inside Granit.
+        long now = player.serverLevel().getGameTime();
+        int raidDurationTicks = com.raidpack.extraction.granit.GranitDungeonLayout.computeTotalRaidDurationTicks(
+                RAID_DURATION_TICKS,
+                data.getLong(KEY_DEADLINE),
+                now,
+                com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player),
+                data.getLong(com.raidpack.extraction.granit.GranitDungeonInstance.KEY_PAUSED_RAID_REMAINING),
+                data.getLong(com.raidpack.extraction.granit.GranitDungeonInstance.KEY_ENTER_GAME_TIME),
+                data.getLong(com.raidpack.extraction.granit.GranitDungeonInstance.KEY_TOTAL_DUNGEON_TICKS));
 
         RaidDiscovery.finish(player);
+        com.raidpack.extraction.granit.GranitDungeonInstance.clearForPlayer(player);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
                 new com.raidpack.hideout.api.HideoutRaidEvent(player, false, BlockPos.ZERO));
         RaidSimulationLifecycle.finish(player);
@@ -1226,7 +1285,6 @@ public final class AgropromRaid {
             int moneyBefore = ProjectYCurrency.getRoubles(player);
             completedTasks = ProjectYQuestDirector.onRaidCompleted(player);
             questMoney = ProjectYCurrency.getRoubles(player) - moneyBefore;
-            cashMoney = convertCash(player);
             // The haul of a finished raid becomes ordinary property: the raid
             // mark is dropped, the stacks stay with the player.
             lootValue = RaidLootTracker.extractedValue(player);
@@ -1289,6 +1347,7 @@ public final class AgropromRaid {
                 data.remove(key);
             }
         }
+        com.raidpack.extraction.granit.GranitDungeonInstance.clearState(data);
     }
 
     private static net.minecraft.nbt.ListTag saveCompletedAssignments(List<RaidSummary.Task> tasks) {
@@ -1311,31 +1370,6 @@ public final class AgropromRaid {
                     0, 0, 0, List.of()));
         }
         return List.copyOf(tasks);
-    }
-
-    /**
-     * Наличные с NPC становятся деньгами только после успешной эвакуации:
-     * внутри рейда это предмет, который нужно вынести. Гибель или провал
-     * рейда теряет наличные вместе со снаряжением.
-     */
-    private static int convertCash(ServerPlayer player) {
-        net.minecraft.world.item.Item cash = ExampleMod.CASH_ROUBLES.get();
-        var inventory = com.raidpack.inventory.ProjectYBackpackInventory.of(player);
-        long total = 0L;
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            net.minecraft.world.item.ItemStack stack = inventory.getItem(slot);
-            if (stack.getItem() != cash) {
-                continue;
-            }
-            total += (long) com.raidpack.item.CashRoublesItem.getValue(stack) * stack.getCount();
-            inventory.setItem(slot, net.minecraft.world.item.ItemStack.EMPTY);
-        }
-        int converted = (int) Math.min(Integer.MAX_VALUE, total);
-        if (converted > 0) {
-            int before = ProjectYCurrency.getRoubles(player);
-            return ProjectYCurrency.addRoubles(player, converted) - before;
-        }
-        return 0;
     }
 
     private static void teleportToEntry(ServerPlayer player, ZonePoint entry) {
@@ -1370,7 +1404,7 @@ public final class AgropromRaid {
         InfectionLevels infections = PlayerInfections.get(player);
         List<String> activeExitIds = List.of();
         List<String> lockedExitIds = List.of();
-        if (status.active()) {
+        if (status.active() && !com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player)) {
             CompoundTag raidData = player.getPersistentData();
             if (exitsLocked(raidData)) {
                 lockedExitIds = selectedExits(raidData).stream().map(Exit::regionId).toList();
@@ -1417,7 +1451,12 @@ public final class AgropromRaid {
             KEY_SUMMARY_FAILED_TASKS,
             KEY_SUMMARY_DEATH_CAUSE,
             KEY_LAST_STATUS_TICK,
-            KEY_OUTSIDE_BOUNDARY);
+            KEY_OUTSIDE_BOUNDARY,
+            com.raidpack.extraction.granit.GranitDungeonInstance.KEY_IN_DUNGEON,
+            com.raidpack.extraction.granit.GranitDungeonInstance.KEY_DUNGEON_DEADLINE,
+            com.raidpack.extraction.granit.GranitDungeonInstance.KEY_PAUSED_RAID_REMAINING,
+            com.raidpack.extraction.granit.GranitDungeonInstance.KEY_ENTER_GAME_TIME,
+            com.raidpack.extraction.granit.GranitDungeonInstance.KEY_TOTAL_DUNGEON_TICKS);
 
     public record Exit(String id, String regionId, String markerId) {
         public String label() {

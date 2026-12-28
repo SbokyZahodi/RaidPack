@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "active=true,facing=north":  { "model": "raidpack:block/psy_emitter_active", "y": 0 },
+    "active=true,facing=east":   { "model": "raidpack:block/psy_emitter_active", "y": 90 },
+    "active=true,facing=south":  { "model": "raidpack:block/psy_emitter_active", "y": 180 },
+    "active=true,facing=west":   { "model": "raidpack:block/psy_emitter_active", "y": 270 },
+    "active=false,facing=north": { "model": "raidpack:block/psy_emitter_destroyed", "y": 0 },
+    "active=false,facing=east":  { "model": "raidpack:block/psy_emitter_destroyed", "y": 90 },
+    "active=false,facing=south": { "model": "raidpack:block/psy_emitter_destroyed", "y": 180 },
+    "active=false,facing=west":  { "model": "raidpack:block/psy_emitter_destroyed", "y": 270 }
+  }
+}

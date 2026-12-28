@@ -26,6 +26,8 @@ import java.util.List;
 public final class ProjectYFenceCatalog {
     /** Payout for one loot PDA in roubles. */
     public static final int LOOT_PDA_PRICE = 10_000;
+    /** Payout for the classified incident report recovered from Level III of the Granit dungeon. */
+    public static final int GRANIT_INCIDENT_REPORT_PRICE = 250_000;
     /** Maximum fence buy-back share of a suit's trader price at 100% condition. */
     public static final double ARMOR_BUYBACK_SHARE = 0.50D;
     /** Minimum condition share retained at 0% durability (scrap value); repair costs 45% so repairing to sell never profits. */
@@ -44,6 +46,7 @@ public final class ProjectYFenceCatalog {
     public static List<Item> sellableItems() {
         List<Item> items = new java.util.ArrayList<>();
         items.add(ExampleMod.LOOT_PDA.get());
+        items.add(ExampleMod.GRANIT_INCIDENT_REPORT.get());
         TradeLootContent.entries().forEach(entry -> items.add(entry.item().get()));
         com.raidpack.content.RadioCassetteContent.entries().forEach(entry -> items.add(entry.item().get()));
         ArtefactContent.entries().stream().filter(entry -> entry.definition().price() > 0)
@@ -59,9 +62,12 @@ public final class ProjectYFenceCatalog {
         return !stack.isEmpty() && unitPrice(stack) > 0;
     }
 
-    /** True for items eligible for the fence's one-click "stage all" button (never armor or weapons). */
+    /** True for items eligible for the fence's one-click "stage all" button (never armor, weapons or quest dossiers). */
     public static boolean isBulkSellable(ItemStack stack) {
         if (!isSellable(stack)) {
+            return false;
+        }
+        if (stack.getItem() == ExampleMod.GRANIT_INCIDENT_REPORT.get()) {
             return false;
         }
         return !isProtectedGear(stack);
@@ -145,6 +151,9 @@ public final class ProjectYFenceCatalog {
     public static int unitPrice(Item item) {
         if (item == ExampleMod.LOOT_PDA.get()) {
             return LOOT_PDA_PRICE;
+        }
+        if (item == ExampleMod.GRANIT_INCIDENT_REPORT.get()) {
+            return GRANIT_INCIDENT_REPORT_PRICE;
         }
         int tradeLootPrice = TradeLootContent.price(item);
         if (tradeLootPrice > 0) {

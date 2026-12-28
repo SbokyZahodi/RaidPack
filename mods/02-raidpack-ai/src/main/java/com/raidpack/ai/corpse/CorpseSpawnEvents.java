@@ -292,19 +292,11 @@ public final class CorpseSpawnEvents {
         return mutant.yBodyRot;
     }
 
-    /** Keeps a sprinting/leaping mutant's real momentum bounded to realistic limits. */
+    /** Keeps a sprinting/leaping mutant's real momentum bounded to CorpseRig's 9.81 m/s^2 gravity scale. */
     private static Vec3 preservedMutantVelocity(MutantEntity mutant) {
         Vec3 vel = mutant.getDeltaMovement();
-        double horiz = Math.hypot(vel.x, vel.z);
-        double maxHoriz = CorpseBalance.IMPULSE_MAX;
-        double sx = vel.x, sz = vel.z;
-        if (horiz > maxHoriz && horiz > 1e-6D) {
-            double s = maxHoriz / horiz;
-            sx *= s;
-            sz *= s;
-        }
-        double sy = Math.max(-0.75D, Math.min(0.28D, vel.y));
-        return new Vec3(sx, sy, sz);
+        Vector3f scaled = CorpseBalance.scaleMutantVelocity(vel.x, vel.y, vel.z);
+        return new Vec3(scaled.x, scaled.y, scaled.z);
     }
 
     private static boolean spawnNpcCorpse(AutoGunOperator operator, ServerLevel level, DamageSource source,

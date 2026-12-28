@@ -56,6 +56,7 @@ public final class CombatAwareness {
     public static final double VERTICAL_RADIUS = SquadAlertRules.NOISE_VERTICAL_RADIUS;
     private static final double ARRIVED_SQR = 8 * 8;
     private static final double INVEST_SPEED = 1.12;
+    private static final double ZOMBIFIED_INVEST_SPEED = 0.78;
     private static final double PROGRESS_STEP_SQR = 0.4 * 0.4;
     private static final double CLOSER_MARGIN = 1.5;
     private static final int MAX_PENDING = 256;
@@ -96,6 +97,7 @@ public final class CombatAwareness {
 
     private static ServerLevel level;
     private static Predicate<BlockPos> restricted;
+    private static boolean standaloneBound;
     private static final Map<UUID, Alert> pending = new LinkedHashMap<>();
     private static final Map<UUID, Investigation> investigating = new HashMap<>();
     private static final Map<UUID, Long> alertUntil = new HashMap<>();
@@ -117,14 +119,39 @@ public final class CombatAwareness {
     public static void bind(ServerLevel raidLevel, Predicate<BlockPos> restrictedGround) {
         level = raidLevel;
         restricted = restrictedGround;
+        standaloneBound = false;
         pending.clear();
         investigating.clear();
         alertUntil.clear();
     }
 
+    /**
+     * Binds awareness for standalone dungeon runs (e.g. {@code /raidpack granit test}) when
+     * the surface raid simulation did not call {@link #bind}. Never overrides a live raid binding.
+     */
+    public static void bindStandalone(ServerLevel dungeonLevel) {
+        if (dungeonLevel == null || (level != null && !standaloneBound)) {
+            return;
+        }
+        level = dungeonLevel;
+        restricted = null;
+        standaloneBound = true;
+        pending.clear();
+        investigating.clear();
+        alertUntil.clear();
+    }
+
+    /** Releases a standalone dungeon binding without disturbing an active surface raid binding. */
+    public static void unbindStandalone() {
+        if (standaloneBound) {
+            unbind();
+        }
+    }
+
     public static void unbind() {
         level = null;
         restricted = null;
+        standaloneBound = false;
         pending.clear();
         investigating.clear();
         alertUntil.clear();
@@ -209,7 +236,8 @@ public final class CombatAwareness {
     }
 
     private static void broadcast(LivingEntity threat, Vec3 noise, double radius, Mob context) {
-        if (blowoutHold) {
+        if (blowoutHold && !com.raidpack.extraction.granit.GranitDungeonLayout.isInsideDungeon(
+                noise.x, noise.y, noise.z)) {
             return;
         }
         if (!(threat.level() instanceof ServerLevel current) || !threat.isAlive()) return;
@@ -246,17 +274,31 @@ public final class CombatAwareness {
                              Vec3 noise, double radius, Mob context, long now) {
         for (Mob npc : listeners) {
             if (npc == threat || !npc.isAlive()) continue;
-            // The infected ignore distant reports: only a threat they can see matters.
-            if (!FactionTraits.hearsDistantNoise(FactionMembership.of(npc))) continue;
-            if (!SquadAlertRules.receives(sameSquad(npc, context), npc.distanceToSqr(noise),
-                    npc.getY() - noise.y, radius)) continue;
+            Faction faction = FactionMembership.of(npc);
+            boolean shambles = !FactionTraits.hearsDistantNoise(faction);
+            double distSqr = npc.distanceToSqr(noise);
+            double dy = npc.getY() - noise.y;
+            if (shambles) {
+                // Zombified ignore distant surface gunfire, but react to close gunshots and
+                // dying comrades in the same room/corridor (strictly on the same floor).
+                if (!FactionTraits.hearsCloseNoise(faction, distSqr, dy)) continue;
+            } else {
+                if (!SquadAlertRules.receives(sameSquad(npc, context), distSqr, dy, radius)) continue;
+            }
             if (!com.raidpack.ai.compat.tacznpcs.NpcFactions.attacks(npc, threat)) continue;
             boolean squadmate = alliedVictim(npc, context);
+            Vec3 reportPos = (squadmate && threat.distanceToSqr(npc) <= FactionTraits.ZOMBIFIED_CLOSE_HEAR_RADIUS * FactionTraits.ZOMBIFIED_CLOSE_HEAR_RADIUS)
+                    ? threat.position() : noise;
             // A wounded ally identifies the attacker even when this listener cannot
             // see them. Existing targets are reassessed rather than blanket-skipped.
             if (npc instanceof AutoGunOperator operator) {
-                NpcCombatGoals.noticeThreat(operator, threat, context == npc ? ThreatSelectionRules.Signal.DIRECT_HIT
-                        : squadmate ? ThreatSelectionRules.Signal.ALLY_HIT : ThreatSelectionRules.Signal.GUNSHOT, noise);
+                if (shambles) {
+                    markAlert(operator, AwarenessTiming.ALERT_TICKS);
+                    NpcCombatGoals.receiveSquadCallout(operator, threat, reportPos);
+                } else {
+                    NpcCombatGoals.noticeThreat(operator, threat, context == npc ? ThreatSelectionRules.Signal.DIRECT_HIT
+                            : squadmate ? ThreatSelectionRules.Signal.ALLY_HIT : ThreatSelectionRules.Signal.GUNSHOT, noise);
+                }
             }
             if (npc.getTarget() != null && npc.getTarget().isAlive()) {
                 pending.remove(npc.getUUID());
@@ -267,17 +309,17 @@ public final class CombatAwareness {
             if (running != null) {
                 // Automatic fire must keep the search alive without cancelling
                 // its current path on every round.
-                double movedSqr = running.noise.distanceToSqr(noise);
+                double movedSqr = running.noise.distanceToSqr(reportPos);
                 running.untilTick = Math.max(running.untilTick, now + AwarenessTiming.investigationTicks(
-                        Math.sqrt(npc.distanceToSqr(noise))));
-                running.noise = noise;
+                        Math.sqrt(npc.distanceToSqr(reportPos))));
+                running.noise = reportPos;
                 if (movedSqr > 36.0) {
-                    running.destination = spreadTarget(noise, npc.getUUID().getLeastSignificantBits());
+                    running.destination = spreadTarget(reportPos, npc.getUUID().getLeastSignificantBits());
                     running.searching = false;
                     running.searchMoving = false;
                     running.searchPauseUntil = 0L;
                     running.failedPlans = 0;
-                    running.bestDistToNoise = Math.sqrt(npc.distanceToSqr(noise));
+                    running.bestDistToNoise = Math.sqrt(npc.distanceToSqr(reportPos));
                     running.bestDistTick = now;
                     running.nextPlanTick = now;
                 }
@@ -287,13 +329,13 @@ public final class CombatAwareness {
             if (existing != null) {
                 // Keep the first response deadline during a burst. Refresh the
                 // source position as the shooter moves.
-                pending.put(npc.getUUID(), new Alert(npc.getUUID(), threatId, noise, existing.dueTick()));
+                pending.put(npc.getUUID(), new Alert(npc.getUUID(), threatId, reportPos, existing.dueTick()));
                 continue;
             }
-            flinch(npc, noise);
-            int delay = AwarenessTiming.movementDelayTicks(Math.sqrt(npc.distanceToSqr(noise)),
+            flinch(npc, reportPos);
+            int delay = AwarenessTiming.movementDelayTicks(Math.sqrt(npc.distanceToSqr(reportPos)),
                     squadmate, RANDOM.nextInt(64));
-            pending.put(npc.getUUID(), new Alert(npc.getUUID(), threatId, noise, now + delay));
+            pending.put(npc.getUUID(), new Alert(npc.getUUID(), threatId, reportPos, now + delay));
         }
     }
 
@@ -609,7 +651,9 @@ public final class CombatAwareness {
                     break;
                 }
             }
-            if (allowed && mob.getNavigation().moveTo(path, INVEST_SPEED)) return true;
+            double moveSpeed = FactionTraits.shambles(FactionMembership.of(mob))
+                    ? ZOMBIFIED_INVEST_SPEED : INVEST_SPEED;
+            if (allowed && mob.getNavigation().moveTo(path, moveSpeed)) return true;
         }
         return false;
     }

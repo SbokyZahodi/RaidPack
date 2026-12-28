@@ -12,7 +12,7 @@ public final class PdaGlyphs {
         TARGET, RADIO, CRYSTAL, CLAWS, HOODED, REFRESH, NOTES,
         NAVIGATION, EVACUATION, CALENDAR, CLOCK, GAS_MASK, EAGLE, ATOM,
         PARACHUTE, WAVEFORM, RIFT, RADIATION, PERIMETER, HAZARD,
-        LOCK, CHEVRON_RIGHT, CHEVRON_DOWN, CHEVRON_UP, SORT
+        LOCK, CHEVRON_RIGHT, CHEVRON_DOWN, CHEVRON_UP, SORT, NO_SIGNAL
     }
 
     private PdaGlyphs() {
@@ -288,6 +288,18 @@ public final class PdaGlyphs {
                     line(ui, 2, 8, 11, 8);
                     line(ui, 2, 12, 7.5F, 12);
                 }
+                case NO_SIGNAL -> {
+                    // Symmetric signal arcs with exact uniform clearance around the diagonal slash.
+                    float hw = 0.46F;
+                    float cx = 8.0F, cy = 12.6F;
+                    ui.fillCircle(cx, cy, 0.95F);
+                    arc(ui, cx, cy, 3.2F, 226.0F, 258.0F, hw);
+                    arc(ui, cx, cy, 6.0F, 225.0F, 242.0F, hw);
+                    arc(ui, cx, cy, 6.0F, 277.5F, 315.0F, hw);
+                    arc(ui, cx, cy, 8.8F, 224.0F, 236.5F, hw);
+                    arc(ui, cx, cy, 8.8F, 257.5F, 316.0F, hw);
+                    line(ui, 2.2F, 2.2F, 13.8F, 13.8F, hw * 1.05F);
+                }
             }
         } finally {
             ui.setStrokeWidth(1.0F);
@@ -304,7 +316,7 @@ public final class PdaGlyphs {
     /** Samples a partial circle with the same rounded stroke used by the glyph lines. */
     static void arc(ExtendedGuiGraphics ui, float centerX, float centerY, float radius,
                             float startDegrees, float endDegrees, float halfWidth) {
-        int steps = Math.max(4, Math.round(Math.abs(endDegrees - startDegrees) / 15.0F));
+        int steps = Math.max(4, Math.round(Math.abs(endDegrees - startDegrees) / 8.0F));
         double start = Math.toRadians(startDegrees);
         double sweep = Math.toRadians(endDegrees - startDegrees);
         float previousX = centerX + radius * (float) Math.cos(start);

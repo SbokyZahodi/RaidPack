@@ -1,0 +1,29 @@
+{
+  "name": "forest.roofed",
+  "regions": ["surface"],
+  "sky-light": { "min": 4, "fade": 4 },
+  "sky": { "min": 0.05, "fade": 0.25 },
+  "bad-regions": ["rain", "pale-garden", "cave"],
+  "biomes": [
+    "roofed*forest",
+    "dark_forest",
+    "blooming_valley",
+    "forgotten_forest",
+    "weeping_witch_forest",
+    "enchanted_tangle",
+    "ebony_woods"
+  ],
+  "sounds": [
+    {
+      "name": "bird-ambience-spooky",
+      "category": "bird_day",
+      "files": [
+        "ambientsounds:animals.bird-ambience-spooky",
+        "ambientsounds:animals.bird-ambience-spooky2",
+        "ambientsounds:animals.bird-ambience-spooky3"
+      ],
+      "transition": 500,
+      "length": { "min": 1500, "max": 3000 }
+    }
+  ]
+}

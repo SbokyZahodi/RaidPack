@@ -11,6 +11,7 @@ import com.raidpack.ai.compat.tacznpcs.NpcFactions;
 import com.raidpack.ai.compat.tacznpcs.NpcNames;
 import com.raidpack.ai.compat.tacznpcs.TaczSimulationAdapter;
 import com.raidpack.extraction.AgropromRaid;
+import com.raidpack.extraction.RaidSafeZoneGuard;
 import com.raidpack.inventory.ProjectYBackpackInventory;
 import com.raidpack.inventory.ProjectYWeaponLoadout;
 import com.raidpack.network.ModNetworking;
@@ -265,7 +266,8 @@ public final class ConvoyEventDirector {
             return;
         }
 
-        // Physical phase: track carrier, steer squad, handle stuck & dematerialization.
+        // Physical phase: keep members out of safe zones, track carrier, steer squad, handle stuck & dematerialization.
+        keepOutOfSafeZones(state);
         Member carrierMember = state.carrier();
         AutoGunOperator carrierEntity = carrierMember == null ? null : livingOperator(carrierMember.entityId);
         if (carrierEntity == null) {
@@ -324,7 +326,10 @@ public final class ConvoyEventDirector {
                 .filter(p -> !p.isSpectator())
                 .map(p -> new ConvoyEventRules.Spot(p.getX(), p.getZ()))
                 .toList();
-        ConvoyEventRules.Route route = ConvoyEventRules.route(box, new Random(level.random.nextLong()), players);
+        String dimension = level.dimension().location().toString();
+        List<ZoneRegion> protectedZones = protectedZones(level, dimension);
+        ConvoyEventRules.Route route = ConvoyEventRules.route(box, new Random(level.random.nextLong()), players,
+                point -> isProtectedRoutePoint(protectedZones, dimension, point));
         if (route == null) {
             lastResult = Component.translatable("g4.event.result_convoy_no_place").getString();
             return false;
@@ -501,6 +506,69 @@ public final class ConvoyEventDirector {
         BlockPos pos = BlockPos.containing(found.x(), found.y(), found.z());
         if (!placement.allowed(pos, false)) return null;
         return new Vec3(found.x(), found.y(), found.z());
+    }
+
+    private static List<ZoneRegion> protectedZones(ServerLevel level, String dimension) {
+        List<ZoneRegion> result = new ArrayList<>();
+        for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
+            if ((region.type().equalsIgnoreCase("safe") || region.type().equalsIgnoreCase("extraction"))
+                    && region.dimensionId().equals(dimension)) {
+                result.add(region);
+            }
+        }
+        return result;
+    }
+
+    private static boolean isProtectedRoutePoint(List<ZoneRegion> zones, String dimension, ConvoyEventRules.Point point) {
+        for (ZoneRegion zone : zones) {
+            double margin = zone.type().equalsIgnoreCase("safe")
+                    ? ConvoyEventRules.SAFE_ZONE_MARGIN
+                    : ConvoyEventRules.EXTRACTION_MARGIN;
+            if (zone.horizontalDistanceWithin(dimension, point.x(), point.z(), margin) <= margin) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private ZoneRegion containingSafeZone(String dimension, BlockPos pos) {
+        for (ZoneRegion region : ZoneRegionStore.get(level).all()) {
+            if (region.type().equalsIgnoreCase("safe") && region.containsHorizontal(dimension, pos)) {
+                return region;
+            }
+        }
+        return null;
+    }
+
+    private void keepOutOfSafeZones(ConvoyState state) {
+        String dimension = level.dimension().location().toString();
+        for (Member member : state.members) {
+            if (!member.alive || member.entityId == null) continue;
+            AutoGunOperator npc = livingOperator(member.entityId);
+            if (npc == null) continue;
+            BlockPos feet = npc.blockPosition();
+            ZoneRegion safe = containingSafeZone(dimension, feet);
+            if (safe == null) continue;
+            BlockPos outside = RaidSafeZoneGuard.nearestOutside(safe, dimension, feet);
+            int pushX = Integer.compare(outside.getX(), feet.getX());
+            int pushZ = Integer.compare(outside.getZ(), feet.getZ());
+            BlockPos cleared = outside.offset(pushX * 2, 0, pushZ * 2);
+            if (containingSafeZone(dimension, cleared) != null) {
+                cleared = outside;
+            }
+            double tx = cleared.getX() + 0.5D;
+            double tz = cleared.getZ() + 0.5D;
+            double ty = surfaceY(tx, tz, npc.getY());
+            var surface = StandingSurface.find(level, tx, ty, tz, npc.getBbWidth(), npc.getBbHeight()).position();
+            double finalX = surface != null ? surface.x() : tx;
+            double finalY = surface != null ? surface.y() : ty;
+            double finalZ = surface != null ? surface.z() : tz;
+            npc.getNavigation().stop();
+            if (npc.getTarget() != null && containingSafeZone(dimension, npc.getTarget().blockPosition()) != null) {
+                npc.setTarget(null);
+            }
+            npc.teleportTo(finalX, finalY, finalZ);
+        }
     }
 
     private double surfaceY(double x, double z, double fallback) {

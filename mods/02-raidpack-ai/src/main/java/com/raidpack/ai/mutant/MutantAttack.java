@@ -37,7 +37,7 @@ public enum MutantAttack {
             "snork", new Timing(34, 1.65F, .35F, 3, 6),
             "tushkan", new Timing(20, 1.35F, .40F, 3, 5)
     );
-    private static final Timing SLAM_TIMING = new Timing(100, 2F, .5F, 1, RECOVERY_TICKS);
+    private static final Timing SLAM_TIMING = new Timing(100, 2.5F, .5F, 1, 12);
 
     private final String clip;
 

@@ -28,4 +28,13 @@ public final class MutantSlopeRules {
         if (risesPastStep) return true;
         return embedded && !framedPartial;
     }
+
+    /**
+     * True when a block's collision footprint is a tall narrow vertical barrier (e.g. iron bars,
+     * wire mesh, or modded metal/wood fences lacking vanilla's {@code #minecraft:fences} tag)
+     * rather than a standable floor, curb, slab, or slope.
+     */
+    public static boolean thinBarrier(double spanX, double spanY, double spanZ) {
+        return spanY >= 0.75D && Math.min(spanX, spanZ) <= 0.45D;
+    }
 }

@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "status": "applied",
+  "site_id": "granit-dungeon-instance",
+  "character": "Трёхъярусная подземная военная лаборатория «Гранит» v4: Ярус I — Гарнизон и Карантин (остеклённый КПП, казарма с кубриками, оружейная с сетчатой КХО, арочная Био-галерея, 20-м шахта лифта); Ярус II — Наука и Расчёт (двухъярусный Био-театр с криокамерами vs тёмная Серверная ЭВМ + восьмиугольная кабельная штольня); Ярус III — колоссальный 70×68×29 м Зал катастрофы (затопленный котлован, пробитое ядро, кран-балка, западный обвал) и прилежащее советское крыло архива с панорамными окнами и кабинетом начальника.",
+  "compare_sites": ["granit-bulkhead", "granit-vault", "nii-underground-lab"],
+  "selections": [
+    {
+      "area": "Уровень I — Шлюз, КПП, казарма, оружейная, Био-галерея и шахта лифта",
+      "role": "Военный пост с шлагбаумом, мастерская и сетчатая КХО, кубрики караула, дезактивация",
+      "ids": ["sfz_tieluzhang", "sfz_qiangguizi", "sfz_qiangjiazi", "gong_zuo_tai_2", "di_niu_1", "sfz_duidiewuqimuxiang", "sfz_csdanyaoxiang", "sfz_tiejiachuang", "tie_gui_1", "tie_gui_2", "sfz_xlx_1", "sfz_xlx_2", "sfz_zmzhuozi", "sfz_zhuozi", "sfz_dengzi", "sfz_dianshi", "sfz_laoshishouyinji", "sfz_yiliaoxiangzi", "du_yao_tong_1", "sfz_ganranwuzhi", "dian_xiang_6", "sfz_taidengai", "sfz_jingdeng", "deng_1", "sfz_laji_4", "sfz_laji_5", "sfz_wenjian_33"]
+    },
+    {
+      "area": "Уровень II — Двухъярусный Био-театр, тёмная Серверная ЭВМ и Пси-хаб",
+      "role": "Смотровая галерея, криокамеры и процедурные, ЭЛТ-уголок инженера, стеллажи и тележки ЗИП",
+      "ids": ["yi_liao_chuang", "yi_hu_chuang_1", "sfz_diaozhen", "yi_liao_gui_1", "yi_liao_gui_2", "yao_xiang_1", "yao_xiang_2", "yao_xiang_3", "yao_xiang_4", "sfz_bingxiang", "sfz_yaojiazi", "sfz_yiliaoxiangzi", "du_yao_tong_1", "dian_nao_zhuo", "dian_xiang_1", "dian_xiang_6", "wu_zi_xiang_3", "wu_zi_xiang_5", "ti_zi_1", "sfz_baoxiangui", "sfz_wenjiangui", "sfz_gongjuxiang", "sfz_sanluoyaopin_2", "sfz_laji_4", "sfz_laji_5"]
+    },
+    {
+      "area": "Уровень III — Колоссальное Место катастрофы и Прилежащий архив",
+      "role": "Подстанция, насосные и аварийные посты зала, ряды картотек архива и кабинет начальника с золотым сейфом",
+      "ids": ["raidpack:granit_gold_safe", "raidpack:psy_emitter", "sfz_fadianji", "chou_ji_1", "guan_dao_1", "qi_guan_1", "sfz_shitouluzhang", "di_niu_1", "sui_shi_dui", "sui_shi_dui_2", "sfz_gangguandui", "sfz_gangjingdui", "sfz_wenjiangui", "zi_liao_gui_2", "zi_liao_xiang_1", "ti_zi_1", "sfz_zmzhuozi", "sfz_zhuozi", "dian_nao_zhuo", "sfz_diannao", "sfz_dengzi", "sfz_gongwenbao", "dian_xiang_6", "sfz_yiliaoxiangzi", "sfz_csdanyaoxiang", "sfz_wenjian_33", "sfz_wenjian_36", "sfz_laji_5"]
+    }
+  ]
+}

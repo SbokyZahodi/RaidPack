@@ -237,6 +237,30 @@ public final class RaidEventDirector {
         for (var director : List.copyOf(CHANNELS.values()))
             if (director.owner.equals(player.getUUID())) director.update(player);
     }
+
+    /** Shifts active surface-encounter expiration & schedule clocks after a Granit dungeon pause. */
+    public static void shiftTimersAfterPause(ServerPlayer player, long deltaTicks) {
+        if (player == null || deltaTicks <= 0L) return;
+        UUID playerId = player.getUUID();
+        for (var director : CHANNELS.values()) {
+            if (!director.owner.equals(playerId)) continue;
+            if (director.schedule != null) {
+                director.schedule.shift(deltaTicks);
+            }
+            Encounter active = director.encounter;
+            if (active != null) {
+                if (active.expires < Long.MAX_VALUE / 2) {
+                    active.expires += deltaTicks;
+                }
+                if (active.nextWander > 0L && active.nextWander < Long.MAX_VALUE / 2) {
+                    active.nextWander += deltaTicks;
+                }
+                if (active.assistance != null) {
+                    active.assistance.shift(deltaTicks);
+                }
+            }
+        }
+    }
     private static RaidEventDirector forEntity(Entity entity) {
         if (entity == null) return null;
         return CHANNELS.values().stream().filter(director -> director.level == entity.level()
@@ -965,10 +989,6 @@ public final class RaidEventDirector {
         clearMarker();
         level.playSound(null, device.blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
                 SoundSource.AMBIENT, 0.7F, 0.9F);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
-                device.getX(), device.getY() + 1.0D, device.getZ(), 18, 0.55D, 0.55D, 0.55D, 0.03D);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
-                device.getX(), device.getY() + 1.0D, device.getZ(), 14, 0.45D, 0.45D, 0.45D, 0.12D);
         LogUtils.getLogger().info("[Rare event] RIFT destroyed (abandoned) at {} session={}", event.anchor, session);
         player.displayClientMessage(Component.literal("Мутанты уничтожили установку. Награда потеряна."), true);
     }

@@ -605,8 +605,11 @@ public final class TaczSimulationAdapter implements NpcAdapter {
         com.raidpack.ai.RankedNpcEquipment.equip(npc, SquadRank.forTemplate(loadout), faction, level);
         CompoundTag state = NpcSupplies.prepare(npc, loadout, faction, level);
         IGun gun = IGun.getIGunOrNull(npc.getMainHandItem());
-        float power = gun == null ? 2 : TimelessAPI.getCommonGunIndex(gun.getGunId(npc.getMainHandItem()))
-                .map(index -> Math.max(1, index.getBulletData().getDamageAmount()) * .3F).orElse(2F);
+        net.minecraft.resources.ResourceLocation gunId = gun == null ? null : gun.getGunId(npc.getMainHandItem());
+        float power = gunId == null ? 2 : TimelessAPI.getCommonGunIndex(gunId)
+                .map(index -> Math.max(1, index.getBulletData().getDamageAmount())
+                        * com.raidpack.ai.tactics.NpcWeaponBalance.weaponDamageScale(gunId.toString()) * .3F)
+                .orElse(2F);
         power *= switch (SquadRank.forTemplate(loadout)) {
             case NOVICE -> .8F;
             case SKILLED -> 1F;

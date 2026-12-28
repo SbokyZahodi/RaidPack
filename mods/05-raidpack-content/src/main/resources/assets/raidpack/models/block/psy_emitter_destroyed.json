@@ -1,0 +1,58 @@
+{
+  "textures": {
+    "body": "raidpack:block/psy_emitter_body",
+    "coil": "raidpack:block/psy_emitter_coil_off",
+    "particle": "raidpack:block/psy_emitter_body"
+  },
+  "elements": [
+    {
+      "name": "base_plinth",
+      "from": [2, 0, 2],
+      "to": [14, 4, 14],
+      "faces": {
+        "north": { "uv": [0, 10, 16, 16], "texture": "#body" },
+        "south": { "uv": [0, 10, 16, 16], "texture": "#body" },
+        "east":  { "uv": [0, 10, 16, 16], "texture": "#body" },
+        "west":  { "uv": [0, 10, 16, 16], "texture": "#body" },
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#body" },
+        "down":  { "uv": [0, 0, 16, 16], "texture": "#body" }
+      }
+    },
+    {
+      "name": "broken_core",
+      "from": [4.5, 4, 4.5],
+      "to": [11.5, 10, 11.5],
+      "faces": {
+        "north": { "uv": [0, 4, 16, 16], "texture": "#coil" },
+        "south": { "uv": [0, 4, 16, 16], "texture": "#coil" },
+        "east":  { "uv": [0, 4, 16, 16], "texture": "#coil" },
+        "west":  { "uv": [0, 4, 16, 16], "texture": "#coil" },
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#coil" }
+      }
+    },
+    {
+      "name": "bent_strut_nw",
+      "from": [2.5, 4, 2.5],
+      "to": [4.2, 11, 4.2],
+      "faces": {
+        "north": { "uv": [0, 4, 3, 16], "texture": "#body" },
+        "south": { "uv": [0, 4, 3, 16], "texture": "#body" },
+        "east":  { "uv": [0, 4, 3, 16], "texture": "#body" },
+        "west":  { "uv": [0, 4, 3, 16], "texture": "#body" },
+        "up":    { "uv": [0, 0, 3, 3], "texture": "#body" }
+      }
+    },
+    {
+      "name": "bent_strut_se",
+      "from": [11.8, 4, 11.8],
+      "to": [13.5, 9, 13.5],
+      "faces": {
+        "north": { "uv": [0, 6, 3, 16], "texture": "#body" },
+        "south": { "uv": [0, 6, 3, 16], "texture": "#body" },
+        "east":  { "uv": [0, 6, 3, 16], "texture": "#body" },
+        "west":  { "uv": [0, 6, 3, 16], "texture": "#body" },
+        "up":    { "uv": [0, 0, 3, 3], "texture": "#body" }
+      }
+    }
+  ]
+}

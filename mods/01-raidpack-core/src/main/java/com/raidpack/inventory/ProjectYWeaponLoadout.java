@@ -279,6 +279,9 @@ public final class ProjectYWeaponLoadout implements Container {
 
         // Move, rather than copy, the stored stack into the player's selected
         // slot. The source dedicated slot is cleared before the hand changes.
+        if (!player.level().isClientSide) {
+            com.raidpack.compat.tacz.GeneratedGunMode.repairIfMissing(stored);
+        }
         setItem(slot, ItemStack.EMPTY);
         markActive(stored);
         ProjectYBackpackInventory.of(inventory.player).setItem(selectedSlot, stored);

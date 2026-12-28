@@ -108,29 +108,89 @@ public final class ArchAnomalyArtefactRules {
 
     /**
      * How many dynamic small anomaly clusters in a raid harbor a standing
-     * artefact: 1..2 normally, or 2..4 during Anomaly Surge, capped by
-     * available clusters. Keeps big arch-anomalies as the primary jackpot while
-     * rewarding players who investigate fresh dynamic fields with a detector.
+     * artefact on a tier 1 location: 1..2 normally, or 2..4 during Anomaly Surge.
      */
     public static int rollDynamicClusterBudget(Random random, int clusterCount, boolean anomalySurge) {
+        return rollDynamicClusterBudget(random, clusterCount, anomalySurge, 1);
+    }
+
+    /**
+     * Tier-aware standing artefact budget for dynamic clusters:
+     * T1 rolls 1..2 (2..4 surge); T2+ scales up to 2..3 (3..5 surge), capped by available clusters.
+     */
+    public static int rollDynamicClusterBudget(Random random, int clusterCount,
+                                               boolean anomalySurge, int locationTier) {
         if (clusterCount <= 0) {
             return 0;
         }
         int ticket = random.nextInt(100);
-        int rolled = anomalySurge
-                ? (ticket < 40 ? 2 : (ticket < 80 ? 3 : 4))
-                : (ticket < 60 ? 1 : 2);
+        int rolled;
+        if (locationTier >= 2) {
+            rolled = anomalySurge
+                    ? (ticket < 45 ? 3 : (ticket < 85 ? 4 : 5))
+                    : (ticket < 60 ? 2 : 3);
+        } else {
+            rolled = anomalySurge
+                    ? (ticket < 40 ? 2 : (ticket < 80 ? 3 : 4))
+                    : (ticket < 60 ? 1 : 2);
+        }
         return Math.min(clusterCount, rolled);
     }
 
     /**
-     * Rolls one thematic artefact for a dynamic small cluster. Stays simpler
-     * than major arch-anomalies: COMMON and UNCOMMON normally, with RARE
-     * unlocked only on tier 2+ locations during Anomaly Surge, and never EPIC.
+     * Rolls one thematic artefact for a dynamic small cluster.
+     * On tier 1 stays COMMON/UNCOMMON; on tier 2+ (location or cluster tier)
+     * mirrors T2 arch-anomalies: unlocks RARE and boosts UNCOMMON (x2) / RARE (x3), never EPIC.
      */
     public static String rollDynamicClusterArtefactId(Random random, String anomalyTypeId,
                                                       boolean allowRareOnLocation, boolean anomalySurge) {
-        boolean allowRare = allowRareOnLocation && anomalySurge;
+        return rollDynamicClusterArtefactId(random, anomalyTypeId, allowRareOnLocation, anomalySurge,
+                allowRareOnLocation ? 2 : 1);
+    }
+
+    public static String rollDynamicClusterArtefactId(Random random, String anomalyTypeId,
+                                                      boolean allowRareOnLocation, boolean anomalySurge,
+                                                      int effectiveTier) {
+        boolean highTier = effectiveTier >= 2 || allowRareOnLocation;
+        return rollStandingFromSingleType(random, anomalyTypeId, highTier);
+    }
+
+    /**
+     * Tier-aware standing artefact budget for solitary (wandering/placed) anomalies:
+     * T1 rolls 0..1 (1..2 surge); T2+ never rolls empty — 1..2 normally (2..3 surge).
+     */
+    public static int rollSingleAnomalyBudget(Random random, int singleCount,
+                                              boolean anomalySurge, int locationTier) {
+        if (singleCount <= 0) {
+            return 0;
+        }
+        int ticket = random.nextInt(100);
+        int rolled;
+        if (locationTier >= 2) {
+            rolled = anomalySurge
+                    ? (ticket < 55 ? 2 : 3)
+                    : (ticket < 60 ? 1 : 2);
+        } else {
+            rolled = anomalySurge
+                    ? (ticket < 65 ? 1 : 2)
+                    : (ticket < 50 ? 0 : 1);
+        }
+        return Math.min(singleCount, rolled);
+    }
+
+    /**
+     * Rolls one thematic standing artefact for a solitary anomaly.
+     * On tier 1 stays COMMON/UNCOMMON; on tier 2+ mirrors T2 arch-anomalies:
+     * unlocks RARE and boosts UNCOMMON (x2) / RARE (x3), preserving EPIC exclusivity.
+     */
+    public static String rollSingleAnomalyArtefactId(Random random, String anomalyTypeId,
+                                                     boolean allowRareOnLocation, boolean anomalySurge,
+                                                     int locationTier) {
+        boolean highTier = locationTier >= 2 || allowRareOnLocation;
+        return rollStandingFromSingleType(random, anomalyTypeId, highTier);
+    }
+
+    private static String rollStandingFromSingleType(Random random, String anomalyTypeId, boolean highTier) {
         List<ArtefactDropTable.WeightedDrop> candidates = new ArrayList<>();
         if (anomalyTypeId != null && !anomalyTypeId.isBlank()) {
             for (ArtefactDropTable.WeightedDrop drop : ArtefactDropTable.poolFor(anomalyTypeId)) {
@@ -138,10 +198,15 @@ public final class ArchAnomalyArtefactRules {
                 if (entry == null || entry.tier() == ArtefactCatalog.Tier.EPIC) {
                     continue;
                 }
-                if (entry.tier() == ArtefactCatalog.Tier.RARE && !allowRare) {
+                if (entry.tier() == ArtefactCatalog.Tier.RARE && !highTier) {
                     continue;
                 }
-                candidates.add(drop);
+                int weight = drop.weight();
+                if (highTier) {
+                    if (entry.tier() == ArtefactCatalog.Tier.UNCOMMON) weight *= 2;
+                    else if (entry.tier() == ArtefactCatalog.Tier.RARE) weight *= 3;
+                }
+                candidates.add(new ArtefactDropTable.WeightedDrop(drop.artefactId(), weight));
             }
         }
         if (candidates.isEmpty()) {

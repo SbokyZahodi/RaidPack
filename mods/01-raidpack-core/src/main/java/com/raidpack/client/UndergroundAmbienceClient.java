@@ -76,6 +76,10 @@ public final class UndergroundAmbienceClient {
     private static final List<SoundInstance> ONE_SHOTS = new ArrayList<>();
 
     private static ClientLevel trackedLevel;
+    private static ClientLevel lastImmediateLevel;
+    private static BlockPos lastImmediateHeadPos;
+    private static boolean lastPhysicallyUnderground;
+    private static boolean physicalAmbientFlushed;
     private static long clockTicks;
     private static int scanCooldown;
     private static int lastHeadSkyLight = 15;
@@ -104,6 +108,58 @@ public final class UndergroundAmbienceClient {
                 || lastSignal.suppressSurface();
     }
 
+    /**
+     * True when outdoor distant cries/crows must stay silent — covers both active X-18 immersion
+     * and immediate physical burial (tick 1 after dungeon teleport, subterranean safe zones,
+     * spectator/death states inside labs or bunkers).
+     */
+    public static boolean isSuppressingOutdoorWorldSounds(ClientLevel level, LocalPlayer player) {
+        return isSuppressingSurfaceAmbience() || isPhysicallyUnderground(level, player);
+    }
+
+    /** Immediate cached single-column subterranean check for the listener's current eye position. */
+    public static boolean isPhysicallyUnderground(ClientLevel level, LocalPlayer player) {
+        if (level == null || player == null || !level.dimension().equals(Level.OVERWORLD)) {
+            return false;
+        }
+        BlockPos head = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+        if (level == lastImmediateLevel && head.equals(lastImmediateHeadPos)) {
+            return lastPhysicallyUnderground;
+        }
+        if (!level.hasChunkAt(head)) {
+            return level == lastImmediateLevel && lastPhysicallyUnderground;
+        }
+        int headSky = level.getBrightness(LightLayer.SKY, head);
+        lastHeadSkyLight = headSky;
+        String dimensionId = level.dimension().location().toString();
+        boolean inLabZone = isInUndergroundRegion(dimensionId, head);
+        int surfY = sampleSurfaceY(level, head.getX(), head.getZ());
+        int roof = Math.max(0, surfY - head.getY());
+        int topY = Math.min(surfY, head.getY() + MAX_OVERBURDEN_SCAN);
+        int solid = 0;
+        int earth = 0;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int y = head.getY() + 1; y < topY; y++) {
+            cursor.set(head.getX(), y, head.getZ());
+            BlockState state = level.getBlockState(cursor);
+            if (state.isAir() || state.is(BlockTags.LEAVES)) {
+                continue;
+            }
+            if (state.isSolidRender(level, cursor) || state.isCollisionShapeFullBlock(level, cursor)) {
+                solid++;
+            }
+            if (isEarthOverburden(state)) {
+                earth++;
+            }
+        }
+        boolean underground = UndergroundAmbienceProfile.isSubterraneanImmediate(
+                inLabZone, headSky, roof, solid, earth);
+        lastImmediateLevel = level;
+        lastImmediateHeadPos = head;
+        lastPhysicallyUnderground = underground;
+        return underground;
+    }
+
     @SubscribeEvent
     public static void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -125,6 +181,16 @@ public final class UndergroundAmbienceClient {
         }
 
         clockTicks++;
+        boolean physicallyUnderground = isPhysicallyUnderground(level, player);
+        if (physicallyUnderground && !physicalAmbientFlushed) {
+            AmbientSoundsBridge.stopAll();
+            DistantSoundClient.stopActive(mc);
+            physicalAmbientFlushed = true;
+            scanCooldown = 0;
+        } else if (!physicallyUnderground) {
+            physicalAmbientFlushed = false;
+        }
+
         boolean scanned = false;
         if (--scanCooldown <= 0) {
             scanCooldown = SCAN_INTERVAL_TICKS;
@@ -138,10 +204,11 @@ public final class UndergroundAmbienceClient {
         boolean shouldFlush = currentWeight >= UndergroundAmbienceProfile.AMBIENT_FLUSH_THRESHOLD;
         if (shouldFlush && !ambientFlushed) {
             AmbientSoundsBridge.stopAll();
+            DistantSoundClient.stopActive(mc);
             ambientFlushed = true;
             LOGGER.debug("[UndergroundAmbience] engaged (weight={}, depth={}, lab={})",
                     String.format("%.2f", currentWeight), String.format("%.2f", smoothedDepth), lastSignal.labCharacter());
-        } else if (shouldFlush && scanned && AmbientSoundsBridge.playingCount() > 0) {
+        } else if ((shouldFlush || physicallyUnderground) && scanned && AmbientSoundsBridge.playingCount() > 0) {
             // Re-flush if any AmbientSounds stream survived transition so STREAMING pool stays free.
             AmbientSoundsBridge.stopAll();
         } else if (!shouldFlush && currentWeight < UndergroundAmbienceProfile.SURFACE_SUPPRESS_THRESHOLD) {
@@ -185,8 +252,9 @@ public final class UndergroundAmbienceClient {
             return;
         }
         ResourceLocation location = sound.getLocation();
+        boolean physicallyUnderground = isPhysicallyUnderground(mc.level, mc.player);
         if (UndergroundAmbienceProfile.shouldBlockWorldSound(
-                location.getNamespace(), location.getPath(), lastHeadSkyLight, currentWeight)) {
+                location.getNamespace(), location.getPath(), lastHeadSkyLight, currentWeight, physicallyUnderground)) {
             event.setSound(null);
         }
     }
@@ -198,6 +266,7 @@ public final class UndergroundAmbienceClient {
     }
 
     private static void sampleEnvironment(ClientLevel level, LocalPlayer player) {
+        lastImmediateHeadPos = null;
         BlockPos head = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
         if (!level.hasChunkAt(head)) {
             return;
@@ -449,6 +518,10 @@ public final class UndergroundAmbienceClient {
         ONE_SHOTS.clear();
         clockTicks = 0L;
         scanCooldown = 0;
+        lastImmediateLevel = null;
+        lastImmediateHeadPos = null;
+        lastPhysicallyUnderground = false;
+        physicalAmbientFlushed = false;
         lastHeadSkyLight = 15;
         lastSignal = UndergroundAmbienceProfile.EnvironmentSignal.SURFACE;
         currentWeight = 0.0F;

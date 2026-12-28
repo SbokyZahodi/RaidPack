@@ -89,7 +89,8 @@ public final class NpcBrain {
             entry.lastContactPos = target.position();
         }
 
-        boolean blowoutHold = CombatAwareness.holding();
+        boolean blowoutHold = CombatAwareness.holding()
+                && !npc.getTags().contains(com.raidpack.extraction.granit.GranitDungeonDirector.ENTITY_TAG);
         boolean contactWaiting = FieldContactWaitGoal.busy(npc);
         boolean investigating = CombatAwareness.isInvestigating(npc);
         LivingEntity hurter = npc.getLastHurtByMob();

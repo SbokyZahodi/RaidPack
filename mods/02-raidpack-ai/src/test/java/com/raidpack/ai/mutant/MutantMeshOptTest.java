@@ -1,17 +1,26 @@
 package com.raidpack.ai.mutant;
 
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.zip.GZIPInputStream;
+
 /** Offline weld/influence checks. No Minecraft bootstrap. */
 public final class MutantMeshOptTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         compactInfluences();
         weldDuplicates();
         emptyWeightsBecomeOne();
         alreadyUniqueStays();
+        reconstructMissingNormals();
+        reconstructPackagedMutantNormals();
         mergeMeshes();
         loopedFrames();
         cachedPoses();
         MutantVertexBatchTest.check();
-        System.out.println("Mutant mesh checks passed: influences, weld, merge, loop wrap, bounded pose cache and smooth interpolation.");
+        System.out.println("Mutant mesh checks passed: influences, weld, normal reconstruction, merge, loop wrap, bounded pose cache and smooth interpolation.");
     }
 
     private static void compactInfluences() {
@@ -62,6 +71,131 @@ public final class MutantMeshOptTest {
         MutantMeshWeld.Result result = MutantMeshWeld.compact(vertices, bones, weights, indices);
         require(result.vertices() == vertices, "unique mesh keeps the original buffers");
         require(result.indices() == indices, "unique mesh keeps the original indices");
+    }
+
+    private static void reconstructMissingNormals() {
+        // 1. Two smooth-angled unwelded triangles sharing an edge should average their normals and weld shared corners.
+        float[] smoothVerts = concat(
+                vertex(0, 0, 0, 0, 0, 0, 0, 0),
+                vertex(1, 0, 0, 0, 0, 0, 1, 0),
+                vertex(0, 0, -1, 0, 0, 0, 0, 1),
+                vertex(0, 0, 0, 0, 0, 0, 0, 0),
+                vertex(0, 0, -1, 0, 0, 0, 0, 1),
+                vertex(-1, -0.5F, 0, 0, 0, 0, 1, 1));
+        int[] smoothBones = new int[6 * 4];
+        float[] smoothWeights = new float[6 * 4];
+        for (int i = 0; i < 6; i++) smoothWeights[i * 4] = 1.0F;
+        MutantMeshWeld.Result smooth = MutantMeshWeld.compact(smoothVerts, smoothBones, smoothWeights,
+                new int[] {0, 1, 2, 3, 4, 5});
+        require(smooth.vertices().length == 4 * 8, "smooth edge corners weld after normal reconstruction: " + smooth.vertices().length / 8);
+        int sharedA = smooth.indices()[0];
+        require(sharedA == smooth.indices()[3], "shared vertex welded across unwelded triangles");
+        require(smooth.vertices()[sharedA * 8 + 4] > 0.85F && smooth.vertices()[sharedA * 8 + 3] < -0.15F,
+                "shared smooth normal blends both adjacent faces");
+
+        // 2. Double-sided shared-vertex fur card (0,1,2) + (0,2,1) must split instead of cancelling to zero.
+        float[] cardVerts = concat(
+                vertex(0, 0, 0, 0, 0, 0, 0, 0),
+                vertex(1, 0, 0, 0, 0, 0, 1, 0),
+                vertex(0, 1, 0, 0, 0, 0, 0, 1));
+        int[] cardBones = new int[3 * 4];
+        float[] cardWeights = new float[3 * 4];
+        for (int i = 0; i < 3; i++) cardWeights[i * 4] = 1.0F;
+        MutantMeshWeld.Result card = MutantMeshWeld.compact(cardVerts, cardBones, cardWeights,
+                new int[] {0, 1, 2, 0, 2, 1});
+        require(card.vertices().length == 6 * 8, "double-sided card splits into front and back vertices");
+        float frontNz = card.vertices()[card.indices()[0] * 8 + 5];
+        float backNz = card.vertices()[card.indices()[3] * 8 + 5];
+        require(Math.abs(frontNz - 1.0F) < 1e-4F && Math.abs(backNz + 1.0F) < 1e-4F,
+                "double-sided card gets opposite outward unit normals");
+
+        // 3. Isolated degenerate triangle gets a safe finite unit fallback normal.
+        float[] degenVerts = concat(
+                vertex(0, 0, 0, 0, 0, 0, 0, 0),
+                vertex(0, 0, 0, 0, 0, 0, 1, 0),
+                vertex(0, 0, 0, 0, 0, 0, 0, 1));
+        MutantMeshWeld.Result degen = MutantMeshWeld.compact(degenVerts, cardBones, cardWeights,
+                new int[] {0, 1, 2});
+        int dv = degen.indices()[0] * 8;
+        float dLen = (float) Math.sqrt(degen.vertices()[dv + 3] * degen.vertices()[dv + 3]
+                + degen.vertices()[dv + 4] * degen.vertices()[dv + 4]
+                + degen.vertices()[dv + 5] * degen.vertices()[dv + 5]);
+        require(Math.abs(dLen - 1.0F) < 1e-4F, "degenerate triangle gets unit fallback normal");
+    }
+
+    private static void reconstructPackagedMutantNormals() throws IOException {
+        String[] kinds = {"boar", "cat", "chimera", "dog", "flesh",
+                "krovosos", "pseudodog", "pseudogigant", "snork", "tushkan"};
+        for (String kind : kinds) {
+            try (InputStream raw = openMutantModel(kind);
+                 DataInputStream in = new DataInputStream(new GZIPInputStream(raw))) {
+                require(in.readInt() == 0x50594D54 && in.readInt() == 1, "valid PYMT header: " + kind);
+                int boneCount = in.readInt();
+                for (int b = 0; b < boneCount; b++) {
+                    in.readInt();
+                    for (int f = 0; f < 16; f++) in.readFloat();
+                }
+                int meshCount = in.readInt();
+                for (int m = 0; m < meshCount; m++) {
+                    in.readUTF();
+                    int verts = in.readInt();
+                    float[] data = new float[verts * 8];
+                    float[] weights = new float[verts * 4];
+                    int[] bones = new int[verts * 4];
+                    for (int i = 0; i < verts; i++) {
+                        for (int j = 0; j < 8; j++) data[i * 8 + j] = in.readFloat();
+                        for (int j = 0; j < 4; j++) {
+                            bones[i * 4 + j] = in.readInt();
+                            weights[i * 4 + j] = in.readFloat();
+                        }
+                    }
+                    int idxCount = in.readInt();
+                    int[] indices = new int[idxCount];
+                    for (int i = 0; i < idxCount; i++) indices[i] = in.readInt();
+
+                    MutantMeshWeld.Result packed = MutantMeshWeld.compact(data, bones, weights, indices);
+                    float[] pv = packed.vertices();
+                    int[] pi = packed.indices();
+                    int pVerts = pv.length / 8;
+                    for (int i = 0; i < pVerts; i++) {
+                        float nx = pv[i * 8 + 3], ny = pv[i * 8 + 4], nz = pv[i * 8 + 5];
+                        double len = Math.sqrt((double) nx * nx + (double) ny * ny + (double) nz * nz);
+                        require(Double.isFinite(len) && Math.abs(len - 1.0) < 0.01,
+                                kind + " mesh " + m + " non-unit normal at " + i + ": " + len);
+                    }
+                    // Every generated-normal triangle must face outward with its geometric winding.
+                    boolean authored = "dog".equals(kind) || "krovosos".equals(kind) || "pseudogigant".equals(kind);
+                    if (!authored) {
+                        for (int t = 0; t < pi.length; t += 3) {
+                            int a = pi[t] * 8, b = pi[t + 1] * 8, c = pi[t + 2] * 8;
+                            double e1x = (double) pv[b] - pv[a], e1y = (double) pv[b + 1] - pv[a + 1], e1z = (double) pv[b + 2] - pv[a + 2];
+                            double e2x = (double) pv[c] - pv[a], e2y = (double) pv[c + 1] - pv[a + 1], e2z = (double) pv[c + 2] - pv[a + 2];
+                            double fx = e1y * e2z - e1z * e2y, fy = e1z * e2x - e1x * e2z, fz = e1x * e2y - e1y * e2x;
+                            double fLen = Math.sqrt(fx * fx + fy * fy + fz * fz);
+                            if (fLen <= 1.0e-10) continue;
+                            for (int k = 0; k < 3; k++) {
+                                int vo = pi[t + k] * 8;
+                                double dot = (pv[vo + 3] * fx + pv[vo + 4] * fy + pv[vo + 5] * fz) / fLen;
+                                require(dot > 0.05, kind + " mesh " + m + " inverted/grazing normal dot=" + dot);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static InputStream openMutantModel(String kind) throws IOException {
+        String resource = "/assets/projecty_mutants/models/" + kind + ".pymt";
+        InputStream stream = MutantMeshOptTest.class.getResourceAsStream(resource);
+        if (stream != null) return stream;
+        for (Path base : new Path[] {
+                Path.of("mods/05-raidpack-content/src/main/resources/assets/projecty_mutants/models"),
+                Path.of("../mods/05-raidpack-content/src/main/resources/assets/projecty_mutants/models")}) {
+            Path candidate = base.resolve(kind + ".pymt");
+            if (Files.isRegularFile(candidate)) return Files.newInputStream(candidate);
+        }
+        throw new IOException("Packaged mutant model not found: " + kind);
     }
 
     private static void mergeMeshes() {

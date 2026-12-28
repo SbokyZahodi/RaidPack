@@ -34,6 +34,7 @@ public final class OculusHeadlampUniforms {
     private static final long NATIVE_CONSUMPTION_WINDOW_NANOS = 150_000_000L;
 
     private static HeadlampProfile lastProfile = HeadlampProfile.STALKER_LED;
+    private static boolean lastWasNvgIr;
     private static ClientLevel lastLevel;
     private static long lastAdvanceNanos;
     private static long lastConsumedNanos;
@@ -98,6 +99,7 @@ public final class OculusHeadlampUniforms {
 
     public static void reset() {
         smoothedPower = 0.0F;
+        lastWasNvgIr = false;
         lastAdvanceNanos = 0L;
         lastConsumedNanos = 0L;
         frameUpdated = false;
@@ -154,6 +156,7 @@ public final class OculusHeadlampUniforms {
         if (lastLevel != mc.level) {
             lastLevel = mc.level;
             smoothedPower = 0.0F;
+            lastWasNvgIr = false;
             lastAdvanceNanos = now;
         }
 
@@ -163,15 +166,32 @@ public final class OculusHeadlampUniforms {
         }
         lastAdvanceNanos = now;
 
+        float partialTick = mc.isPaused() ? 0.0F : mc.getFrameTime();
         boolean allowed = (mc.player.isAlive() || PlayerDeathClient.preserveScreenEffects(mc.player))
                 && !mc.player.isSpectator();
-        HeadlampProfile active = allowed ? ProjectYNvgClient.activeHeadlampProfile() : null;
+        HeadlampProfile active = allowed ? ProjectYNvgClient.activeHeadEmitterProfile(mc) : null;
+        boolean nvgIr = active != null && ProjectYNvgClient.isActiveEmitterNvgIr(mc);
         if (active != null) {
             lastProfile = active;
         }
-        float target = active != null ? 1.0F : 0.0F;
-        smoothedPower = advanceSmooth(smoothedPower, target, dt,
-                target > smoothedPower ? POWER_ON_TAU_SEC : POWER_OFF_TAU_SEC);
+        if (nvgIr) {
+            // Track NVG tube warmup so IR illumination stays in phase with the phosphor overlay
+            // and never flashes unfiltered white light on toggle, F5, or 3D PDA transitions.
+            float w = ProjectYNvgClient.warmup(partialTick);
+            float t = Mth.clamp(w / 0.22F, 0.0F, 1.0F);
+            smoothedPower = t * t * (3.0F - 2.0F * t);
+            lastWasNvgIr = true;
+        } else if (lastWasNvgIr) {
+            smoothedPower = 0.0F;
+            lastWasNvgIr = false;
+            if (active != null) {
+                smoothedPower = advanceSmooth(smoothedPower, 1.0F, dt, POWER_ON_TAU_SEC);
+            }
+        } else {
+            float target = active != null ? 1.0F : 0.0F;
+            smoothedPower = advanceSmooth(smoothedPower, target, dt,
+                    target > smoothedPower ? POWER_ON_TAU_SEC : POWER_OFF_TAU_SEC);
+        }
 
         if (smoothedPower <= 0.0015F) {
             smoothedPower = 0.0F;
@@ -179,7 +199,6 @@ public final class OculusHeadlampUniforms {
         }
 
         Camera camera = mc.gameRenderer.getMainCamera();
-        float partialTick = mc.isPaused() ? 0.0F : mc.getFrameTime();
         boolean firstPerson = mc.options.getCameraType().isFirstPerson();
         if (firstPerson) {
             Vector3f look = camera.getLookVector();

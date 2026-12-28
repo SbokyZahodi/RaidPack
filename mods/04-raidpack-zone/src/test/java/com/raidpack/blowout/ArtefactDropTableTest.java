@@ -121,6 +121,32 @@ public final class ArtefactDropTableTest {
             check(cheapRolls > expensiveRolls, type + ": cheap finds outnumber expensive jackpots");
         }
 
+        // Tier 2 blowout scaling boosts UNCOMMON/RARE/EPIC odds while keeping COMMON as baseline.
+        Random t1Rng = new Random(2026L);
+        Random t2Rng = new Random(2026L);
+        int t1UncommonPlus = 0;
+        int t2UncommonPlus = 0;
+        int t1RarePlus = 0;
+        int t2RarePlus = 0;
+        int t2Common = 0;
+        var electraIds = new HashSet<String>();
+        ArtefactDropTable.poolFor("electra").forEach(drop -> electraIds.add(drop.artefactId()));
+        for (int index = 0; index < 20_000; index++) {
+            String id1 = ArtefactDropTable.rollArtefactId(t1Rng, "electra", 1);
+            String id2 = ArtefactDropTable.rollArtefactId(t2Rng, "electra", 2);
+            check(electraIds.contains(id2), "T2 blowout roll stays inside thematic pool");
+            var tier1 = ArtefactCatalog.entry(id1).tier();
+            var tier2 = ArtefactCatalog.entry(id2).tier();
+            if (tier1.ordinal() >= ArtefactCatalog.Tier.UNCOMMON.ordinal()) t1UncommonPlus++;
+            if (tier2.ordinal() >= ArtefactCatalog.Tier.UNCOMMON.ordinal()) t2UncommonPlus++;
+            if (tier1 == ArtefactCatalog.Tier.RARE || tier1 == ArtefactCatalog.Tier.EPIC) t1RarePlus++;
+            if (tier2 == ArtefactCatalog.Tier.RARE || tier2 == ArtefactCatalog.Tier.EPIC) t2RarePlus++;
+            if (tier2 == ArtefactCatalog.Tier.COMMON) t2Common++;
+        }
+        check(t2UncommonPlus > t1UncommonPlus, "T2 blowout boosts UNCOMMON+ drop share");
+        check(t2RarePlus > t1RarePlus * 2, "T2 blowout substantially boosts RARE/EPIC drop share");
+        check(t2Common > 10_000, "T2 blowout keeps COMMON artefacts as the majority baseline");
+
         // Agreed schedule: 10% start, 2.5% base decaying linearly to zero.
         check(Math.abs(ArtefactDropTable.DEFAULT_INITIAL_CHANCE - 0.10D) < 1e-9, "P0 is 10%");
         check(ArtefactDropTable.DEFAULT_FERTILE_SEC == 600, "fertile window is 10 min");

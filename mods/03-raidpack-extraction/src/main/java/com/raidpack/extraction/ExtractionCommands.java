@@ -61,7 +61,15 @@ public final class ExtractionCommands {
                                 .then(Commands.literal("lock").executes(ctx -> setTier2(ctx, false)))
                                 .then(Commands.literal("map").executes(ExtractionCommands::giveTier2Pass))
                                 .then(Commands.literal("pass").executes(ExtractionCommands::giveTier2Pass)))
-                        .then(Commands.literal("validate").executes(ExtractionCommands::validate))));
+                        .then(Commands.literal("validate").executes(ExtractionCommands::validate)))
+                .then(Commands.literal("granit")
+                        .then(Commands.literal("test").executes(ExtractionCommands::granitTest))
+                        .then(Commands.literal("enter").executes(ExtractionCommands::granitEnter))
+                        .then(Commands.literal("exit").executes(ExtractionCommands::granitExit))
+                        .then(Commands.literal("status").executes(ExtractionCommands::granitStatus))
+                        .then(Commands.literal("reroll").executes(ExtractionCommands::granitReroll))
+                        .then(Commands.literal("pass").executes(ExtractionCommands::granitGivePass))
+                        .then(Commands.literal("report").executes(ExtractionCommands::granitGiveReport))));
     }
 
     private static int setTier2(CommandContext<CommandSourceStack> context, boolean unlocked)
@@ -234,5 +242,71 @@ public final class ExtractionCommands {
 
     private static long seconds(long ticks) {
         return Math.max(0L, (ticks + 19L) / 20L);
+    }
+
+    private static int granitTest(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        com.raidpack.extraction.granit.GranitTestLoadout.equipAndEnter(player);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[RaidPack] Тестовый набор для «Гранита» выдан (АО-4, M4A1, M1014, налобник, ПНВ, медицина, патроны). Вход в лабораторию...")
+                .withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    private static int granitEnter(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        com.raidpack.extraction.granit.GranitDungeonInstance.tryBeginEntry(
+                player.serverLevel(), player.blockPosition(), player, false, false);
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Entering Granit dungeon instance..."), false);
+        return 1;
+    }
+
+    private static int granitExit(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        com.raidpack.extraction.granit.GranitDungeonInstance.tryBeginExit(
+                player.serverLevel(), player.blockPosition(), player);
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Exiting Granit dungeon instance..."), false);
+        return 1;
+    }
+
+    private static int granitStatus(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        boolean inside = com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player);
+        long rem = seconds(com.raidpack.extraction.granit.GranitDungeonInstance.remainingTicks(player));
+        String summary = com.raidpack.extraction.granit.GranitDungeonDirector.diagnosticSummary();
+        context.getSource().sendSuccess(() -> Component.literal(
+                "[RaidPack][Granit] inside=" + inside + " remaining=" + rem + "s | " + summary), false);
+        return 1;
+    }
+
+    private static int granitReroll(CommandContext<CommandSourceStack> context) {
+        com.raidpack.extraction.granit.GranitDungeonDirector.startFreshRun(context.getSource().getLevel());
+        String summary = com.raidpack.extraction.granit.GranitDungeonDirector.diagnosticSummary();
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack][Granit] rerolled: " + summary), false);
+        return 1;
+    }
+
+    private static int granitGivePass(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        var rem = ProjectYPickupRelay.addBackpackFirst(player.getInventory(),
+                new net.minecraft.world.item.ItemStack(ExampleMod.GRANIT_DUNGEON_PASS.get()));
+        if (!rem.isEmpty()) player.drop(rem, false);
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Granit Pass given."), false);
+        return 1;
+    }
+
+    private static int granitGiveReport(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        var rem = ProjectYPickupRelay.addBackpackFirst(player.getInventory(),
+                new net.minecraft.world.item.ItemStack(ExampleMod.GRANIT_INCIDENT_REPORT.get()));
+        if (!rem.isEmpty()) player.drop(rem, false);
+        context.getSource().sendSuccess(() -> Component.literal("[RaidPack] Granit Incident Report given."), false);
+        return 1;
     }
 }

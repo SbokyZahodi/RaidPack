@@ -6,6 +6,8 @@ public final class ContaminationSoundProfile {
     public static final long GEIGER_CALM_INTERVAL_MS = 1100L;
     public static final long GEIGER_PANIC_INTERVAL_MS = 70L;
     public static final float GEIGER_VOLUME = 0.65F;
+    public static final float PSI_MIN_VOLUME = 0.03F;
+    public static final float PSI_MAX_VOLUME = 0.55F;
 
     private ContaminationSoundProfile() { }
 
@@ -69,6 +71,6 @@ public final class ContaminationSoundProfile {
     }
 
     public static float psiVolume(int dose) {
-        return dose <= 0 ? 0.0F : 0.20F + 0.35F * fraction(dose);
+        return dose <= 0 ? 0.0F : PSI_MIN_VOLUME + (PSI_MAX_VOLUME - PSI_MIN_VOLUME) * fraction(dose);
     }
 }

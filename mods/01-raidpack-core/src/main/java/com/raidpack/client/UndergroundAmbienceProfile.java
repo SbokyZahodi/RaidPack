@@ -12,6 +12,9 @@ import java.util.Locale;
  * offline.</p>
  */
 public final class UndergroundAmbienceProfile {
+    /** Namespace used by RaidPack's own outdoor world-murmur cues (distant crows and roars). */
+    public static final String RAIDPACK_NAMESPACE = "raidpack";
+
     /** Weight threshold above which surface music and distant outdoor cries yield. */
     public static final float SURFACE_SUPPRESS_THRESHOLD = 0.35F;
     /** Weight threshold above which all AmbientSounds loops and vanilla cave cues are blocked. */
@@ -29,14 +32,14 @@ public final class UndergroundAmbienceProfile {
     private static final float RAMP_OUT_PER_TICK = 0.025F;
 
     /**
-     * Underground laboratories stay genuinely silent between diegetic 3D sounds:
-     * no continuous room hiss, machinery hum, or musical horror drones — only real
-     * silence plus concrete room acoustics (Sound Physics Remastered) and spatial cues.
+     * Universal real-field-recording subterranean laboratory bed (X-18 reference):
+     * single stereo stream ({@code room_loop.ogg}, 0% synth, 0% hiss > 700 Hz)
+     * paired with 6 families of real-IR-convolved 3D mono physical events.
+     * Drone channels stay silent so only 1 OpenAL STREAMING slot is ever held.
      */
-    private static final float ROOM_MAX_VOLUME = 0.0F;
-    private static final float DRONE_BASE_VOLUME = 0.0F;
-    private static final float DRONE_DEPTH_BONUS = 0.0F;
-    private static final float DRONE_LAB_BONUS = 0.0F;
+    private static final float ROOM_BASE_VOLUME = 0.78F;
+    private static final float ROOM_DEPTH_BONUS = 0.10F;
+    private static final float ROOM_LAB_BONUS = 0.06F;
 
     private UndergroundAmbienceProfile() {
     }
@@ -157,15 +160,8 @@ public final class UndergroundAmbienceProfile {
     }
 
     /**
-     * Subterranean ambience beds and random 3D one-shots are currently disabled:
-     * underground spaces rely on genuine silence (surface ambience/rain/music still
-     * muted) plus live concrete acoustics from Sound Physics Remastered.
-     */
-    public static final boolean SYNTH_AMBIENCE_ENABLED = false;
-
-    /**
-     * Computes target levels for the continuous subterranean room-tone bed, the rotating
-     * dark-ambient layer, and the spatial one-shot scale.
+     * Computes target levels for the continuous real-field subterranean concrete bed
+     * (single stereo stream) and the 3D spatial physical one-shot scale.
      */
     public static MixTargets computeMix(
             float weight,
@@ -176,9 +172,6 @@ public final class UndergroundAmbienceProfile {
             boolean blowoutStrike,
             float combatTension
     ) {
-        if (!SYNTH_AMBIENCE_ENABLED) {
-            return MixTargets.SILENT;
-        }
         float w = clamp01(weight);
         if (w <= 0.005F) {
             return MixTargets.SILENT;
@@ -187,24 +180,20 @@ public final class UndergroundAmbienceProfile {
         float tension = clamp01(combatTension);
 
         double seconds = clockTicks * 0.05D;
-        float roomBreath = (float) (0.86D + 0.14D * Math.sin(seconds * (2.0D * Math.PI / 37.0D)));
-        float droneBreath = (float) (0.78D
-                + 0.14D * Math.sin(seconds * (2.0D * Math.PI / 53.0D) + 0.9D)
-                + 0.08D * Math.sin(seconds * (2.0D * Math.PI / 29.0D) + 2.1D));
+        float roomBreath = (float) (0.90D + 0.10D * Math.sin(seconds * (2.0D * Math.PI / 43.0D)));
 
-        // Yield to blowout shelter rumble while keeping concrete lab atmosphere alive underneath.
-        float blowoutFactor = blowoutStrike ? 0.38F : (blowoutAudible ? 0.56F : 1.0F);
-        // Duck the dark drone slightly during heavy gunfights so footsteps and mutant audio cut through.
+        // Yield to blowout shelter rumble while keeping deep concrete weight alive underneath.
+        float blowoutFactor = blowoutStrike ? 0.35F : (blowoutAudible ? 0.55F : 1.0F);
+        // Duck slightly during heavy gunfights so footsteps and mutant audio stay crystal clear.
         float combatDuck = 1.0F - 0.28F * tension;
 
-        float room = ROOM_MAX_VOLUME * w * roomBreath * blowoutFactor;
-        float droneBase = DRONE_BASE_VOLUME + DRONE_DEPTH_BONUS * depth + (labCharacter ? DRONE_LAB_BONUS : 0.0F);
-        float drone = droneBase * w * droneBreath * blowoutFactor * combatDuck;
+        float roomBase = ROOM_BASE_VOLUME + ROOM_DEPTH_BONUS * depth + (labCharacter ? ROOM_LAB_BONUS : 0.0F);
+        float room = clamp01(roomBase * w * roomBreath * blowoutFactor * combatDuck);
 
         float oneShotScale = (!blowoutAudible && w >= ONESHOT_MIN_WEIGHT)
-                ? clamp01(w * (0.76F + 0.24F * depth)) * (1.0F - 0.30F * tension)
+                ? clamp01(w * (0.80F + 0.20F * depth)) * (1.0F - 0.30F * tension)
                 : 0.0F;
-        return new MixTargets(room, drone, oneShotScale);
+        return new MixTargets(room, 0.0F, oneShotScale);
     }
 
     /**
@@ -216,11 +205,35 @@ public final class UndergroundAmbienceProfile {
     }
 
     /**
+     * Immediate single-column subterranean test that works on tick 1 after teleport/login,
+     * in subterranean safe zones, and in spectator mode without waiting for the multi-tick
+     * immersion ramp. Distinguishes buried bunkers/labs/tunnels from open surface hangars
+     * and normal 1-2 storey surface buildings.
+     */
+    public static boolean isSubterraneanImmediate(
+            boolean inLabZone,
+            int headSkyLight,
+            int roofDepth,
+            int solidAbove,
+            int earthAbove
+    ) {
+        if (inLabZone && headSkyLight <= 2 && roofDepth >= 2) {
+            return true;
+        }
+        if (headSkyLight > 0 || roofDepth < 4 || solidAbove < 3) {
+            return false;
+        }
+        return earthAbove >= 2 || (roofDepth >= 6 && solidAbove >= 4);
+    }
+
+    /**
      * Filters out inappropriate surface/cave ambience sounds:
      * <ul>
-     * <li>Cave frogs ({@code animals.frog-cave1}) are always blocked in the Zone.</li>
-     * <li>Swamp frogs and swamp crickets are blocked indoors/underground ({@code headSkyLight <= 4}).</li>
-     * <li>All AmbientSounds events and vanilla Minecraft cave stingers are blocked once underground.</li>
+     * <li>Cave frogs ({@code animals.frog-cave1}) and AmbientSounds cave loops are always blocked.</li>
+     * <li>Outdoor AmbientSounds wildlife (crows, birds, owls, frogs, crickets, cicadas, wolves)
+     *     are blocked inside dark enclosed interiors/bunkers ({@code headSkyLight <= 4}) and underground.</li>
+     * <li>All AmbientSounds events, RaidPack distant outdoor crows/roars, and vanilla Minecraft cave
+     *     stingers are blocked immediately whenever physically underground or immersed underground.</li>
      * </ul>
      */
     public static boolean shouldBlockWorldSound(
@@ -229,28 +242,52 @@ public final class UndergroundAmbienceProfile {
             int headSkyLight,
             float undergroundWeight
     ) {
+        return shouldBlockWorldSound(namespace, path, headSkyLight, undergroundWeight, false);
+    }
+
+    public static boolean shouldBlockWorldSound(
+            String namespace,
+            String path,
+            int headSkyLight,
+            float undergroundWeight,
+            boolean physicallyUnderground
+    ) {
         if (namespace == null || path == null) {
             return false;
         }
         if (AmbientSoundsBridge.NAMESPACE.equals(namespace)) {
-            if (path.contains("frog-cave")) {
+            if (physicallyUnderground) {
                 return true;
             }
-            if ((path.contains("frog") || path.contains("cricket-swamp"))
-                    && (headSkyLight <= 4 || undergroundWeight >= 0.25F)) {
+            if (path.contains("frog-cave") || path.startsWith("cave.")) {
                 return true;
             }
-            if (path.startsWith("cave.")) {
+            if (isOutdoorWildlifePath(path) && (headSkyLight <= 4 || undergroundWeight >= 0.25F)) {
                 return true;
             }
             return undergroundWeight >= AMBIENT_BLOCK_THRESHOLD;
         }
+        if (RAIDPACK_NAMESPACE.equals(namespace)) {
+            if (("blowout_crows".equals(path) || "zone_distant_roar".equals(path))
+                    && (physicallyUnderground || undergroundWeight >= SURFACE_SUPPRESS_THRESHOLD)) {
+                return true;
+            }
+        }
         if ("minecraft".equals(namespace)) {
-            if ("ambient.cave".equals(path) && (undergroundWeight >= 0.25F || headSkyLight <= 2)) {
+            if ("ambient.cave".equals(path)
+                    && (physicallyUnderground || undergroundWeight >= 0.25F || headSkyLight <= 2)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean isOutdoorWildlifePath(String path) {
+        return path.startsWith("animals.")
+                || path.contains("frog")
+                || path.contains("cricket")
+                || path.contains("crow")
+                || path.contains("bird");
     }
 
     /** Duration in ticks before rotating the active X-18 drone bed (55-90s). */
@@ -259,18 +296,18 @@ public final class UndergroundAmbienceProfile {
         return Math.round((55.0F + 35.0F * r) * 20.0F);
     }
 
-    /** First one-shot delay after entering an underground space (4-9s). */
+    /** First one-shot delay after entering an underground space (6-11s). */
     public static int initialOneShotDelayTicks(float randomUnit) {
         float r = clamp01(randomUnit);
-        return Math.round((4.0F + 5.0F * r) * 20.0F);
+        return Math.round((6.0F + 5.0F * r) * 20.0F);
     }
 
-    /** Delay between subsequent diegetic spatial one-shots (10-30s, slightly denser deep down). */
+    /** Delay between subsequent diegetic spatial one-shots (14-36s, natural X-18 tense pauses). */
     public static int nextOneShotDelayTicks(float depthIntensity, float randomUnit) {
         float depth = clamp01(depthIntensity);
         float r = clamp01(randomUnit);
-        float minSec = lerp(13.0F, 10.0F, depth);
-        float maxSec = lerp(30.0F, 22.0F, depth);
+        float minSec = lerp(18.0F, 14.0F, depth);
+        float maxSec = lerp(36.0F, 28.0F, depth);
         return Math.round((minSec + (maxSec - minSec) * r) * 20.0F);
     }
 
@@ -285,12 +322,12 @@ public final class UndergroundAmbienceProfile {
         float depth = clamp01(depthIntensity);
         boolean allowEerie = weight >= EERIE_MIN_WEIGHT;
         float[] weights = new float[]{
-                24.0F,                                     // METAL
-                20.0F,                                     // THUD
-                28.0F,                                     // DRIP
-                15.0F,                                     // DRAFT
-                labCharacter ? 4.0F : 3.0F,                // ELECTRIC (very rare dead-wire click)
-                allowEerie ? (10.0F + 6.0F * depth) : 0.0F // EERIE
+                22.0F,                                     // METAL (structural steel/girder groans)
+                20.0F,                                     // THUD (distant bunker doors, pipes, settling)
+                20.0F,                                     // DRIP (cold subterranean water drops)
+                16.0F,                                     // DRAFT (crumbling concrete plaster & stones)
+                labCharacter ? 9.0F : 5.0F,                // ELECTRIC (dry old relay / starter flicker)
+                allowEerie ? (14.0F + 6.0F * depth) : 0.0F // EERIE (X-18 concrete metal scrape/drag)
         };
         OneShotFamily[] families = OneShotFamily.values();
         if (lastFamily != null) {
@@ -319,35 +356,32 @@ public final class UndergroundAmbienceProfile {
             return 0.0F;
         }
         float base = switch (family) {
-            case METAL -> 0.78F;
-            case THUD -> 0.82F;
-            case DRIP -> 0.66F;
-            case DRAFT -> 0.62F;
-            case ELECTRIC -> 0.62F;
+            case METAL -> 0.72F;
+            case THUD -> 0.76F;
+            case DRIP -> 0.72F;
+            case DRAFT -> 0.66F;
+            case ELECTRIC -> 0.64F;
             case EERIE -> 0.72F;
         };
-        float variation = 0.85F + 0.28F * clamp01(randomUnit);
+        float variation = 0.86F + 0.24F * clamp01(randomUnit);
         return Math.min(0.95F, base * variation * clamp01(oneShotScale));
     }
 
     public static float oneShotPitch(OneShotFamily family, float randomUnit) {
         float r = clamp01(randomUnit);
-        if (family == OneShotFamily.ELECTRIC) {
-            return 0.96F + 0.08F * r;
+        if (family == OneShotFamily.ELECTRIC || family == OneShotFamily.EERIE) {
+            return 0.97F + 0.06F * r;
         }
-        if (family == OneShotFamily.EERIE) {
-            return 0.90F + 0.10F * r;
-        }
-        return 0.92F + 0.14F * r;
+        return 0.95F + 0.10F * r;
     }
 
     /** Horizontal 3D placement distance around the player (blocks) for spatial one-shots. */
     public static double oneShotDistance(OneShotFamily family, float randomUnit) {
         float r = clamp01(randomUnit);
         if (family == OneShotFamily.DRIP || family == OneShotFamily.ELECTRIC) {
-            return 6.0D + 5.5D * r;
+            return 7.5D + 5.5D * r;
         }
-        return 8.5D + 6.5D * r;
+        return 9.5D + 7.0D * r;
     }
 
     private static float smoothstep(float value) {

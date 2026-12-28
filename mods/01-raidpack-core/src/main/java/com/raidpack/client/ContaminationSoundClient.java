@@ -102,6 +102,8 @@ public final class ContaminationSoundClient {
     }
 
     private static final class PsiBed extends AbstractTickableSoundInstance {
+        private static final float FADE_IN_RATE = 0.035F;
+        private static final float FADE_OUT_RATE = 0.06F;
         private float target;
         private boolean finished;
 
@@ -115,7 +117,8 @@ public final class ContaminationSoundClient {
 
         @Override
         public void tick() {
-            volume = Mth.lerp(0.08F, volume, target);
+            float rate = target > volume ? FADE_IN_RATE : FADE_OUT_RATE;
+            volume = Mth.lerp(rate, volume, target);
             if (target == 0.0F && volume < 0.002F) {
                 finished = true;
                 stop();

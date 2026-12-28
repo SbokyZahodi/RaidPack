@@ -126,6 +126,25 @@ public final class MutantLocomotionTest {
         MutantLocomotion.steerPlanar(.4, -.2, .4, -.2, .2F, .3F, out);
         require(near(out[0], .4) && near(out[1], -.2), "matching the desired velocity does not add a shove");
 
+        // Quadruped body alignment: reject vanilla 180-degree backward flips, resist reverse collision pushbacks,
+        // and animate gentle stepping when pivoting in place.
+        require(near(MutantLocomotion.bodyTargetYaw(180F, 0F), 0F),
+                "vanilla 180-degree backward flip is suppressed in favor of server facing");
+        require(near(MutantLocomotion.bodyTargetYaw(45F, 0F), 45F),
+                "normal turn angles under 95 degrees are preserved");
+        float pushedBack = MutantLocomotion.nextMotionYaw(0F, 0F, 0D, -0.04D, boar);
+        require(Math.abs(MutantLocomotion.wrapDegrees(pushedBack)) < 5F,
+                "a backward wall/curb pushback against server facing does not whip the body 180 degrees");
+        float forwardTurn = MutantLocomotion.nextMotionYaw(0F, 45F, -0.05D, 0.05D, boar);
+        require(forwardTurn > 5F && forwardTurn <= boar.turnDegrees() * 1.15F + 1.0E-3F,
+                "normal forward-diagonal travel steers smoothly toward motion heading");
+        require(MutantLocomotion.effectiveStrideSpeed(0F, 12F, true, false) > 0.01F,
+                "pivoting in place on ground produces gentle foot stepping");
+        require(near(MutantLocomotion.effectiveStrideSpeed(0F, 1.5F, true, false), 0F),
+                "micro jitter below threshold keeps idle pose");
+        require(near(MutantLocomotion.effectiveStrideSpeed(0F, 15F, false, false), 0F),
+                "airborne rotation does not add ground foot stepping");
+
         System.out.println("Mutant locomotion passed: heavier turns, capped yaw, launch inertia, corner drift and recorded waypoint stalls.");
     }
 

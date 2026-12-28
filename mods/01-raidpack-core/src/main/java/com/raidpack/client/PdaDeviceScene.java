@@ -24,6 +24,7 @@ public final class PdaDeviceScene {
     private static ClientLevel world;
     private static float lastPartial;
     private static ProjectYPdaScreen stowingScreen;
+    private static ProjectYPdaScreen renderedInGuiPass;
     private static boolean opensMap;
     private static Runnable onPowerOn;
     private static Runnable onPowerOff;
@@ -43,6 +44,7 @@ public final class PdaDeviceScene {
             if (onPowerStop != null) onPowerStop.run();
             owner = mc.player;
             world = mc.level;
+            renderedInGuiPass = null;
             MOTION.reset();
             lastPartial = 0;
             opensMap = false;
@@ -68,6 +70,7 @@ public final class PdaDeviceScene {
     public static void interrupt() {
         Minecraft mc = Minecraft.getInstance();
         releaseStowing();
+        renderedInGuiPass = null;
         if (onPowerStop != null) onPowerStop.run();
         MOTION.reset();
         opensMap = false;
@@ -100,7 +103,7 @@ public final class PdaDeviceScene {
                 && !isClimbingLadder(player) && MOTION.deviceVisible();
     }
 
-    static boolean useDevice() {
+    public static boolean useDevice() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && ownsHands(mc.player) && mc.getCameraEntity() == mc.player
                 && mc.options.getCameraType().isFirstPerson();
@@ -133,13 +136,42 @@ public final class PdaDeviceScene {
     private static void releaseStowing() {
         ProjectYPdaScreen screen = stowingScreen;
         stowingScreen = null;
+        if (renderedInGuiPass == screen) renderedInGuiPass = null;
         if (screen != null) screen.releasePresentation();
     }
 
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void renderStowing(RenderGuiEvent.Post event) {
+    static boolean consumeRenderedInGuiPass(ProjectYPdaScreen screen) {
+        if (renderedInGuiPass == screen) {
+            renderedInGuiPass = null;
+            return true;
+        }
+        return false;
+    }
+
+    @SubscribeEvent
+    public static void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            renderedInGuiPass = null;
+        }
+    }
+
+    /**
+     * Draws the first-person 3D PDA (both active and stowing) before HUD shaders,
+     * combat/anomaly overlays, and field HUD indicators so screen and character
+     * effects remain visible instead of being covered by the device.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void renderDevicePre(RenderGuiEvent.Pre event) {
+        renderedInGuiPass = null;
         Minecraft mc = Minecraft.getInstance();
-        if (stowingScreen != null && mc.screen == null && MOTION.deviceVisible() && useDevice()) {
+        if (mc.options.hideGui || !useDevice()) {
+            return;
+        }
+        if (mc.screen instanceof ProjectYPdaScreen screen) {
+            if (screen.renderDeviceInGuiPass(event.getGuiGraphics())) {
+                renderedInGuiPass = screen;
+            }
+        } else if (stowingScreen != null && mc.screen == null && MOTION.deviceVisible()) {
             stowingScreen.renderStowing(event.getGuiGraphics());
         }
     }

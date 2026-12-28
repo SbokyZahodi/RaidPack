@@ -17,18 +17,26 @@ public record NvgProfile(
         float gain,
         float noise,
         float vignette,
-        float aberration
+        float aberration,
+        float ambientLift,
+        HeadlampProfile irIlluminator
 ) {
-    /** Artisanal 1st-gen orange-phosphor goggles: slightly blurry, warm amber-orange tube. */
+    /**
+     * Artisanal 1st-gen warm burnt-amber goggles: wide directional IR illuminator
+     * plus a subtle low-light ambient lift so shadows keep 3D volume instead of
+     * flattening into daytime night vision, while dark periphery remains legible.
+     */
     public static final NvgProfile MAKESHIFT = new NvgProfile(
             "makeshift_nvg",
             "ui.raidpack.nvg.gen.makeshift",
             "ui.raidpack.nvg.spectrum.orange",
-            1.00F, 0.48F, 0.12F,
-            1.35F,
-            1.18F,
-            0.065F,
-            0.78F,
-            1.35F
+            0.96F, 0.56F, 0.24F,
+            1.05F,
+            1.12F,
+            0.068F,
+            0.64F,
+            1.15F,
+            0.075F,
+            HeadlampProfile.MAKESHIFT_NVG_IR
     );
 }

@@ -185,6 +185,9 @@ public final class DiscoveryStashLoot {
         switch (effective) {
             case GRANIT -> {
                 placeDistinctTradeLoot(contents, random, EXCHANGE_RARE_IDS, 1 + (random.nextDouble() < 0.55D ? 1 : 0));
+                if (random.nextDouble() < 0.40D) {
+                    put(contents, new ItemStack(com.raidpack.ExampleMod.GRANIT_DUNGEON_PASS.get()), null);
+                }
             }
             case NII_LAB -> {
                 placeDistinctTradeLoot(contents, random, EXCHANGE_RARE_IDS, 1 + (random.nextDouble() < 0.65D ? 1 : 0));

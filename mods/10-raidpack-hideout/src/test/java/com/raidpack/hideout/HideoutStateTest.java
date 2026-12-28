@@ -815,7 +815,7 @@ public final class HideoutStateTest {
                 "Laptop has stages II and III");
         require(HideoutProgression.nextStage("medbay", 1) != null && HideoutProgression.nextStage("medbay", 2) != null,
                 "Medbay has stages II and III");
-        require(HideoutProgression.LAPTOP_BARTERS.size() == 5, "Laptop defines 5 barter orders across levels I..III");
+        require(HideoutProgression.LAPTOP_BARTERS.size() == 6, "Laptop defines 6 barter orders across levels I..III");
         for (int tier = 1; tier <= HideoutProgression.MAX_BARTER_LEVEL; tier++) {
             require(!HideoutProgression.bartersForLevel(tier).isEmpty(), "Barter orders exist for laptop level " + tier);
         }
@@ -823,6 +823,8 @@ public final class HideoutStateTest {
                         && HideoutProgression.isBarterIngredient("raidpack:sealed_research_container")
                         && HideoutProgression.isBarterIngredient("raidpack:prototype_night_optics")
                         && HideoutProgression.isBarterIngredient("raidpack:encrypted_flash_drive")
+                        && HideoutProgression.isBarterIngredient("raidpack:object_y_folder")
+                        && HideoutProgression.isBarterIngredient("raidpack:secret_file")
                         && HideoutProgression.isBarterIngredient("raidpack:convoy_cipher")
                         && HideoutProgression.isBarterIngredient("raidpack:substation_resonator"),
                 "Rare finds flag as laptop barter ingredients");
@@ -835,6 +837,19 @@ public final class HideoutStateTest {
                         .anyMatch(r -> HideoutProgression.TIER2_PASS_ITEM_ID.equals(r.outputItemId())
                                 && r.requiredLaptopLevel() == 2),
                 "North Trail Map (T2) is available via level II laptop barter");
+        var granitBarter = HideoutProgression.barter("granit_dungeon_pass");
+        require(granitBarter != null
+                        && HideoutProgression.GRANIT_DUNGEON_PASS_ITEM_ID.equals(granitBarter.outputItemId())
+                        && granitBarter.requiredLaptopLevel() == 2
+                        && granitBarter.roubles() == 0
+                        && granitBarter.items().size() == 4,
+                "Granit dungeon pass is available via level II pure laptop barter with 4 ingredients");
+        int granitBarterValue = granitBarter.items().stream()
+                .mapToInt(req -> com.raidpack.content.TradeLootContent
+                        .find(req.itemId().replace("raidpack:", "")).orElseThrow().price() * req.count())
+                .sum();
+        require(granitBarterValue == 120_000,
+                "Granit dungeon pass barter ingredients total 120,000 RUB, got " + granitBarterValue);
         require(HideoutProgression.LAPTOP_BARTERS.stream()
                         .noneMatch(r -> r.outputItemId().contains("key")
                                 || r.outputItemId().contains("container")
@@ -926,6 +941,55 @@ public final class HideoutStateTest {
                 1000L, target, false, com.raidpack.world.RaidModifier.ANOMALY_SURGE);
         require(!disabled.blowoutAvailable() && disabled.surgeNextRaid(),
                 "Disabled blowouts omit ETA but preserve surge forecast");
+
+        // Stable per-cycle seed keeps the UI ETA window constant while rain shifts nextBlowoutGameTime.
+        long stableSeed = 42L * 0x9E3779B97F4A7C15L ^ 24000L;
+        var rainHold1 = RadioForecast.evaluate(3, true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                50000L, 50100L, stableSeed, false, com.raidpack.world.RaidModifier.NONE);
+        var rainHold2 = RadioForecast.evaluate(3, true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                50100L, 50200L, stableSeed, false, com.raidpack.world.RaidModifier.NONE);
+        var rainBoundary = RadioForecast.evaluate(3, true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                50100L, 50100L, stableSeed, false, com.raidpack.world.RaidModifier.NONE);
+        require(rainHold1.equals(rainHold2) && rainHold1.equals(rainBoundary) && rainHold1.blowoutAvailable(),
+                "Rain-hold deadline shifts keep the radio UI ETA window stable");
+
+        // Upcoming-blowout radio alert fires once per cycle and never spams during rain holds.
+        var farOut = RadioForecast.evaluateBlowoutAlert(true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                1000L, 1000L + RadioForecast.ALERT_BLOWOUT_THRESHOLD_TICKS + 1L, 0L, false, 0L);
+        require(!farOut.sendAlert() && !farOut.nextAlerted(),
+                "No blowout radio alert outside the 5-minute threshold");
+
+        var enterWindow = RadioForecast.evaluateBlowoutAlert(true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                1000L, 1000L + RadioForecast.ALERT_BLOWOUT_THRESHOLD_TICKS, 0L, false, 0L);
+        require(enterWindow.sendAlert() && enterWindow.nextAlerted() && enterWindow.nextAlertCycle() == 0L,
+                "Blowout radio alert fires once when entering the 5-minute window");
+
+        // Repeated 5-second rain holds shift nextBlowoutGameTime without advancing blowoutCycle.
+        var alertState = enterWindow;
+        for (int step = 0; step < 30; step++) {
+            long tick = 7000L + step * 100L;
+            // Including exact deadline tick (now == nextBlowout) before BlowoutDirector shifts it.
+            alertState = RadioForecast.evaluateBlowoutAlert(true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                    tick, tick, 0L, alertState.nextAlerted(), alertState.nextAlertCycle());
+            require(!alertState.sendAlert() && alertState.nextAlerted(),
+                    "Exact deadline tick during rain hold must not re-arm or resend the alert");
+            alertState = RadioForecast.evaluateBlowoutAlert(true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                    tick, tick + 100L, 0L, alertState.nextAlerted(), alertState.nextAlertCycle());
+            require(!alertState.sendAlert() && alertState.nextAlerted(),
+                    "Rain hold step must not spam repeat blowout alerts");
+        }
+
+        // Entering an active phase clears the armed flag so the next calm cycle alerts again.
+        var warningStart = RadioForecast.evaluateBlowoutAlert(true, com.raidpack.blowout.BlowoutPhase.WARNING,
+                10000L, 10000L, 1L, alertState.nextAlerted(), alertState.nextAlertCycle());
+        require(!warningStart.sendAlert() && !warningStart.nextAlerted(),
+                "Active blowout phase clears the alert latch");
+
+        // Returning offline player who missed an entire emission still receives the alert for the new cycle.
+        var missedCycle = RadioForecast.evaluateBlowoutAlert(true, com.raidpack.blowout.BlowoutPhase.IDLE,
+                50000L, 52000L, 2L, true, 0L);
+        require(missedCycle.sendAlert() && missedCycle.nextAlerted() && missedCycle.nextAlertCycle() == 2L,
+                "New blowout cycle alerts even if the player missed the previous active phase");
     }
 
     private static void require(boolean value, String message) { if (!value) throw new AssertionError(message); }

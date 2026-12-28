@@ -117,6 +117,16 @@ public final class AnomalyOverlayRenderer {
                 else if (channel == InfectionType.RADIATION) radiationProximity = Math.max(radiationProximity, proximity);
             }
         }
+        if (mc.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            double granitBioDist = com.raidpack.extraction.granit.GranitDungeonLayout.bioDistanceWithin(
+                    px, py, pz, ContaminationProximity.WARNING_DISTANCE);
+            if (Double.isFinite(granitBioDist)) {
+                bioProximity = Math.max(bioProximity, ContaminationProximity.proximityForDistance(granitBioDist));
+                if (granitBioDist <= 0.0D) {
+                    dynamicBioContact = true;
+                }
+            }
+        }
         ContaminationProximity.publish(mc.level, bioProximity, thermalProximity, radiationProximity);
         boolean bioContact = dynamicBioContact;
         boolean thermalContact = dynamicThermalContact;

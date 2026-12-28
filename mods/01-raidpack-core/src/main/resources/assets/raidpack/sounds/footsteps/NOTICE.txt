@@ -1,0 +1,17 @@
+Project Y footsteps audio (100% real-recorded CC0 field/foley recordings, 0% synthesis)
+License for all sources below: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+Rebuild: py -3 _dev/assets-source/audio/footsteps/export_footsteps.py
+
+- grass_1..6.ogg: "Footsteps_Mountain_Boots_Grass_Mono.wav by Nox_Sound" by Nox_Sound (https://freesound.org/people/Nox_Sound/sounds/556042/, CC0-1.0)
+- dirt_1..6.ogg: "Earthy footsteps in combat boots, varying speed (Royalty free!) by vaal01" by vaal01 (https://freesound.org/people/vaal01/sounds/832849/, CC0-1.0)
+- gravel_1..6.ogg: "Footsteps_Mountain_Boots_Gravel_Mono.wav by Nox_Sound" by Nox_Sound (https://freesound.org/people/Nox_Sound/sounds/556002/, CC0-1.0)
+- asphalt_1..6.ogg: "Boots on Pavement with Gravel.wav by B.Harkins" by B.Harkins (https://freesound.org/people/B.Harkins/sounds/683655/, CC0-1.0)
+- concrete_1..6.ogg: "Footsteps_Mountain_Boots_Rock_Walk_Sequence_Mono.wav by Nox_Sound" by Nox_Sound (https://freesound.org/people/Nox_Sound/sounds/558472/, CC0-1.0)
+- tile_1..6.ogg: "Footsteps_Mountain_Boots_Tile_Mono.wav by Nox_Sound" by Nox_Sound (https://freesound.org/people/Nox_Sound/sounds/555868/, CC0-1.0)
+- wood_1..6.ogg: "Footsteps_Wood_Walk_Mono.wav by Nox_Sound" by Nox_Sound (https://freesound.org/people/Nox_Sound/sounds/543685/, CC0-1.0)
+- metal_sheet_1..6.ogg: "FOLEY_Footsteps_Metal_001.wav by conleec" by conleec (https://freesound.org/people/conleec/sounds/148462/, CC0-1.0)
+- metal_grate_1..6.ogg: "Metal Footsteps by SoftDistortionFX" by SoftDistortionFX (https://freesound.org/people/SoftDistortionFX/sounds/398937/, CC0-1.0)
+- leaves_1..6.ogg: "Footsteps_Leaves_Stereo.wav by Nox_Sound" by Nox_Sound (https://freesound.org/people/Nox_Sound/sounds/496420/, CC0-1.0)
+- sand_1..6.ogg: "Footsteps_Mountain_Boots_Wet_Sand_Sequence_Mono.wav by Nox_Sound" by Nox_Sound (https://freesound.org/people/Nox_Sound/sounds/564893/, CC0-1.0)
+- mud_1..6.ogg: "Footsteps_Mountain_Boots_Mud_Mono.wav by Nox_Sound" by Nox_Sound (https://freesound.org/people/Nox_Sound/sounds/548384/, CC0-1.0)
+- glass_1..6.ogg: "Walking_On_Broken_Mirror.wav by LazyLids" by LazyLids (https://freesound.org/people/LazyLids/sounds/369071/, CC0-1.0)

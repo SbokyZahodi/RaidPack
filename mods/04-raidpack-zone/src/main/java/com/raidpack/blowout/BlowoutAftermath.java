@@ -13,8 +13,8 @@ import com.raidpack.content.artefact.ArtefactItem;
 import com.raidpack.region.ZoneRegion;
 import com.raidpack.region.ZoneRegionStore;
 import com.raidpack.world.RaidLocations;
+import com.raidpack.world.RaidTier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -183,15 +183,15 @@ public final class BlowoutAftermath {
     }
 
     private record ZoneCandidate(ZoneRegion boundary, ZoneRegion zone, AnomalyType type,
-                                 String zoneKey, int zoneCap)
+                                 String zoneKey, int zoneCap, int tier)
             implements RollCandidate {
     }
 
-    private record FieldCandidate(AnomalyInstance instance, String fieldKey)
+    private record FieldCandidate(AnomalyInstance instance, String fieldKey, int tier)
             implements RollCandidate {
     }
 
-    private record RandomBoundaryCandidate(ZoneRegion boundary, AnomalyType type)
+    private record RandomBoundaryCandidate(ZoneRegion boundary, AnomalyType type, int tier)
             implements RollCandidate {
     }
 
@@ -244,7 +244,7 @@ public final class BlowoutAftermath {
             if (candidate instanceof ZoneCandidate zc) {
                 BlockPos landing = findLandingInZone(
                         overworld, zc.boundary(), zc.zone(), dimensionId, protectedZones, spawnedPositions, rng);
-                if (landing != null && spawnArtefactAt(overworld, data, landing, zc.type().id(), rng)) {
+                if (landing != null && spawnArtefactAt(overworld, data, landing, zc.type().id(), zc.tier(), rng)) {
                     ZONE_CLAIMS.merge(zc.zoneKey(), 1, Integer::sum);
                     spawnedPositions.add(landing);
                     data.recordArtefact();
@@ -252,7 +252,7 @@ public final class BlowoutAftermath {
             } else if (candidate instanceof FieldCandidate fc) {
                 BlockPos landing = findLandingInField(
                         overworld, fc.instance(), dimensionId, protectedZones, spawnedPositions, rng);
-                if (landing != null && spawnArtefactAt(overworld, data, landing, fc.instance().type().id(), rng)) {
+                if (landing != null && spawnArtefactAt(overworld, data, landing, fc.instance().type().id(), fc.tier(), rng)) {
                     CLAIMED_FIELDS.add(fc.fieldKey());
                     spawnedPositions.add(landing);
                     data.recordArtefact();
@@ -266,7 +266,7 @@ public final class BlowoutAftermath {
                             (int) Math.floor(field.center().x),
                             field.region().min().getY(),
                             (int) Math.floor(field.center().z));
-                    if (spawnArtefactAt(overworld, data, landing, field.type().id(), rng)) {
+                    if (spawnArtefactAt(overworld, data, landing, field.type().id(), rbc.tier(), rng)) {
                         CLAIMED_FIELDS.add(fieldKey(field));
                         spawnedPositions.add(landing);
                         data.recordArtefact();
@@ -293,6 +293,7 @@ public final class BlowoutAftermath {
 
         for (ZoneRegion boundary : boundaries) {
             int boundaryCount = 0;
+            int locationTier = locationTierForBoundary(boundary.id());
 
             for (ZoneRegion zone : regions.all()) {
                 if (!zone.dimensionId().equals(dimensionId)
@@ -308,8 +309,11 @@ public final class BlowoutAftermath {
                     int budget = Math.max(1, AnomalyZoneSpawner.totalTargetCount(zone));
                     int zoneCap = ArtefactDropTable.zoneArtefactCap(
                             AnomalyZoneSpawner.isArchAnomalyZone(zone.type()));
+                    int zoneTier = Math.max(locationTier,
+                            ArchAnomalyArtefactRules.zoneTier(zone.type(), zone.id()));
                     for (int i = 0; i < budget; i++) {
-                        candidates.add(new ZoneCandidate(boundary, zone, zoneTypes.get(i % zoneTypes.size()), zKey, zoneCap));
+                        candidates.add(new ZoneCandidate(
+                                boundary, zone, zoneTypes.get(i % zoneTypes.size()), zKey, zoneCap, zoneTier));
                         boundaryCount++;
                     }
                     continue;
@@ -317,7 +321,9 @@ public final class BlowoutAftermath {
                 AnomalyType singleType = AnomalyType.resolve(zone.type(), zone.id());
                 if (singleType != null && seenFields.add(zone.id())) {
                     AnomalyInstance instance = new AnomalyInstance(zone, singleType);
-                    candidates.add(new FieldCandidate(instance, fieldKey(instance)));
+                    int fieldTier = Math.max(locationTier,
+                            ArchAnomalyArtefactRules.zoneTier(zone.type(), zone.id()));
+                    candidates.add(new FieldCandidate(instance, fieldKey(instance), fieldTier));
                     boundaryCount++;
                 }
             }
@@ -327,7 +333,8 @@ public final class BlowoutAftermath {
                     continue;
                 }
                 if (seenFields.add(placed.region().id())) {
-                    candidates.add(new FieldCandidate(placed, fieldKey(placed)));
+                    int fieldTier = Math.max(locationTier, placed.tier().requiredLevel());
+                    candidates.add(new FieldCandidate(placed, fieldKey(placed), fieldTier));
                     boundaryCount++;
                 }
             }
@@ -341,10 +348,12 @@ public final class BlowoutAftermath {
                     continue;
                 }
                 ZoneRegion clusterRegion = cluster.toPolygonRegion();
+                int clusterTier = Math.max(locationTier, cluster.tier().requiredLevel());
                 // Each dynamic cluster gets 3 roll slots but caps at 1 blowout artefact
                 // so fresh post-blowout finds spread across clusters without crowding one spot.
                 for (int i = 0; i < 3; i++) {
-                    candidates.add(new ZoneCandidate(boundary, clusterRegion, cluster.anomalyType(), cKey, 1));
+                    candidates.add(new ZoneCandidate(
+                            boundary, clusterRegion, cluster.anomalyType(), cKey, 1, clusterTier));
                     boundaryCount++;
                 }
             }
@@ -355,7 +364,8 @@ public final class BlowoutAftermath {
                     continue;
                 }
                 if (seenFields.add(raidField.region().id())) {
-                    candidates.add(new FieldCandidate(raidField, fieldKey(raidField)));
+                    int fieldTier = Math.max(locationTier, raidField.tier().requiredLevel());
+                    candidates.add(new FieldCandidate(raidField, fieldKey(raidField), fieldTier));
                     existingRaidFields++;
                     boundaryCount++;
                 }
@@ -367,7 +377,7 @@ public final class BlowoutAftermath {
             int randomSlots = baseRandom + extraRandom;
             for (int i = 0; i < randomSlots; i++) {
                 AnomalyType type = allTypes[rng.nextInt(allTypes.length)];
-                candidates.add(new RandomBoundaryCandidate(boundary, type));
+                candidates.add(new RandomBoundaryCandidate(boundary, type, locationTier));
             }
         }
         return candidates;
@@ -515,13 +525,14 @@ public final class BlowoutAftermath {
         if (landing == null) {
             return false;
         }
-        return spawnArtefactAt(overworld, data, landing, instance.type().id(), rng);
+        return spawnArtefactAt(overworld, data, landing, instance.type().id(),
+                instance.tier().requiredLevel(), rng);
     }
 
     private static boolean spawnArtefactAt(ServerLevel overworld, BlowoutSavedData data,
-                                           BlockPos landing, String anomalyTypeId, Random rng) {
-        String artefactId = ArtefactDropTable.rollArtefactId(rng, anomalyTypeId);
-        ItemStack stack = stackFor(overworld, artefactId);
+                                           BlockPos landing, String anomalyTypeId, int tier, Random rng) {
+        String artefactId = ArtefactDropTable.rollArtefactId(rng, anomalyTypeId, tier);
+        ItemStack stack = stackFor(overworld, artefactId, tier);
         if (stack.isEmpty()) {
             return false;
         }
@@ -537,16 +548,20 @@ public final class BlowoutAftermath {
         if (!overworld.addFreshEntity(artefact)) {
             return false;
         }
-        overworld.sendParticles(ParticleTypes.END_ROD,
-                landing.getX() + 0.5D, landing.getY() + 1.2D, landing.getZ() + 0.5D,
-                8, 0.4D, 0.5D, 0.4D, 0.02D);
         return true;
     }
 
-    private static ItemStack stackFor(ServerLevel level, String artefactId) {
+    private static ItemStack stackFor(ServerLevel level, String artefactId, int tier) {
         for (ArtefactContent.Entry entry : ArtefactContent.entries()) {
             if (entry.definition().id().equals(artefactId)) {
-                return ArtefactItem.createFind(entry.item().get(), level.random);
+                ItemStack first = ArtefactItem.createFind(entry.item().get(), level.random);
+                if (tier >= 2 && ArtefactItem.brightness(first) == 0) {
+                    ItemStack reroll = ArtefactItem.createFind(entry.item().get(), level.random);
+                    if (ArtefactItem.brightness(reroll) > ArtefactItem.brightness(first)) {
+                        return reroll;
+                    }
+                }
+                return first;
             }
         }
         List<ArtefactContent.Entry> catalog = ArtefactContent.entries();
@@ -555,6 +570,15 @@ public final class BlowoutAftermath {
         }
         // Registry not ready or id renamed: fall back instead of dropping the roll.
         return ArtefactItem.createFind(catalog.get(0).item().get(), level.random);
+    }
+
+    private static int locationTierForBoundary(String boundaryId) {
+        for (RaidLocations.Location location : RaidLocations.ALL) {
+            if (location.boundaryId().equals(boundaryId)) {
+                return RaidTier.ratingTier(location.id());
+            }
+        }
+        return 1;
     }
 
     private static BlockPos findLandingInZone(ServerLevel overworld, ZoneRegion boundary,
@@ -724,9 +748,6 @@ public final class BlowoutAftermath {
             if (!ArtefactDropTable.isExpired(now, born, lifetimeTicks)) {
                 continue;
             }
-            overworld.sendParticles(ParticleTypes.SMOKE,
-                    item.getX(), item.getY() + 0.5D, item.getZ(),
-                    6, 0.3D, 0.3D, 0.3D, 0.02D);
             item.discard();
             removed++;
         }

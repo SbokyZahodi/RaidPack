@@ -2,6 +2,7 @@ package com.raidpack.world;
 
 import com.raidpack.ExampleMod;
 import com.raidpack.region.ZoneCommands;
+import com.raidpack.region.ZoneRegionStore;
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -38,16 +39,30 @@ public final class ProjectYCharacterSpawnEvents {
             return;
         }
 
-        Path marker = level.getServer().getWorldPath(LevelResource.ROOT)
-                .resolve(ProjectYCharacterSpawn.MARKER_FILE);
         Path root = level.getServer().getWorldPath(LevelResource.ROOT);
+        Path marker = root.resolve(ProjectYCharacterSpawn.MARKER_FILE);
         Path characterMarker = root.resolve(ProjectYCharacterSpawn.CHARACTER_WORLD_MARKER_FILE);
+        boolean hasZoneSidecar = Files.isRegularFile(root.resolve("raidpack_zones.json"))
+                || Files.isRegularFile(root.resolve("project_y_zones.json"));
         boolean legacyCharacterSave = !Files.isRegularFile(characterMarker)
                 && !ProjectYCharacterSpawn.BASE_WORLD_ID.equals(root.getFileName().toString())
                 && !"STALCRAFT Zone".equals(root.getFileName().toString())
-                && (Files.isRegularFile(root.resolve("raidpack_zones.json"))
-                        || Files.isRegularFile(root.resolve("project_y_zones.json")));
-        if (!Files.isRegularFile(marker) && !legacyCharacterSave) {
+                && hasZoneSidecar;
+        boolean missingImportedZones = Files.isRegularFile(characterMarker)
+                && hasZoneSidecar
+                && ZoneRegionStore.get(level).all().isEmpty();
+        if (!Files.isRegularFile(marker) && !legacyCharacterSave && !missingImportedZones) {
+            return;
+        }
+
+        if (missingImportedZones && !Files.isRegularFile(marker) && !legacyCharacterSave) {
+            try {
+                int imported = ZoneCommands.importFromWorld(level, true);
+                level.getDataStorage().save();
+                LOGGER.info("Recovered {} zone objects for character world {}", imported, root.getFileName());
+            } catch (Exception exception) {
+                LOGGER.warn("Could not recover zones for character world {}", root.getFileName(), exception);
+            }
             return;
         }
 
@@ -56,6 +71,7 @@ public final class ProjectYCharacterSpawnEvents {
         try {
             ensureRaidProfile(level);
             int imported = ZoneCommands.importFromWorld(level, true);
+            level.getDataStorage().save();
             Files.deleteIfExists(marker);
             if (!Files.exists(characterMarker)) {
                 Files.createFile(characterMarker);

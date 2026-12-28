@@ -96,13 +96,16 @@ void main() {
             float cosAngle = dot(dirFromLight, projectyHeadlampDir);
             float coreRaw = smoothstep(projectyHeadlampBeam.z, projectyHeadlampBeam.y, cosAngle);
             float coreCone = mix(coreRaw * coreRaw, coreRaw, 0.52);
+            float wideIr = 1.0 - smoothstep(0.65, 0.85, projectyHeadlampBeam.z);
             float ratio = dist / maxRange;
             float win = clamp(1.0 - ratio * ratio, 0.0, 1.0);
-            float coreLight = coreCone * (win * win) / (1.0 + 0.032 * dist + 0.0085 * distSqr) * projectyHeadlampBeam.w * 0.62;
+            float coreDenom = mix(1.0 + 0.032 * dist + 0.0085 * distSqr, 1.85 + 0.045 * dist + 0.0055 * distSqr, wideIr);
+            float coreLight = coreCone * (win * win) / coreDenom * projectyHeadlampBeam.w * 0.62;
             float spillCone = smoothstep(projectyHeadlampSpill.y, 0.94, cosAngle);
             float sRatio = dist / max(projectyHeadlampSpill.x, 1.0);
             float sWin = clamp(1.0 - sRatio * sRatio, 0.0, 1.0);
-            float spillLight = spillCone * (sWin * sWin) / (1.0 + 0.070 * dist + 0.020 * distSqr) * projectyHeadlampSpill.z * 0.45;
+            float spillDenom = mix(1.0 + 0.070 * dist + 0.020 * distSqr, 1.65 + 0.055 * dist + 0.012 * distSqr, wideIr);
+            float spillLight = spillCone * (sWin * sWin) / spillDenom * projectyHeadlampSpill.z * 0.45;
             float nearCone = smoothstep(0.18, 0.72, cosAngle);
             float nRatio = dist / 3.8;
             float nWin = clamp(1.0 - nRatio * nRatio, 0.0, 1.0);
@@ -114,6 +117,18 @@ void main() {
                 float shade = 0.14 + 0.86 * pow(wrap, 1.05);
                 vec3 hlAdd = projectyHeadlampColor * (beam * shade * hlPower);
                 lit = min(vec3(1.18), lit + hlAdd / (1.0 + lit * 1.4));
+            }
+        }
+        // Starlight amplification under open nighttime sky when NVG IR mode is active.
+        float nvgWide = 1.0 - smoothstep(0.65, 0.85, projectyHeadlampBeam.z);
+        if (nvgWide > 0.001) {
+            float skyOpen = smoothstep(0.08, 0.85, lmcoord.y);
+            float darkLit = 1.0 - smoothstep(0.32, 0.72, max(lit.r, max(lit.g, lit.b)));
+            float skyLift = skyOpen * darkLit * nvgWide * hlPower;
+            if (skyLift > 0.001) {
+                vec3 nSky = normalize((gbufferModelViewInverse * vec4(worldNormal, 0.0)).xyz);
+                float hemi = 0.55 + 0.45 * clamp(nSky.y * 0.5 + 0.5, 0.0, 1.0);
+                lit = min(vec3(1.05), lit + vec3(0.46) * (hemi * skyLift));
             }
         }
     }

@@ -44,6 +44,10 @@ final class PdaMapView implements AutoCloseable {
             dimension = mc.level.dimension();
             following = true;
         }
+        if (noSignal()) {
+            stopDrag();
+            return;
+        }
         if (following) viewport.centerOn(mc.player.getX(), mc.player.getZ());
     }
 
@@ -51,6 +55,17 @@ final class PdaMapView implements AutoCloseable {
     void draw(GuiGraphics graphics, ExtendedGuiGraphics ui, double mouseX, double mouseY,
               boolean hoverAllowed, PdaEventMap.Bounds assignments, String highlightedTaskId) {
         hoveredMarker = null;
+        if (noSignal()) {
+            events.beginFrame(null);
+            ui.setColor(0xFF0B100E);
+            ui.fillRoundRect(LEFT, TOP, RIGHT, BOTTOM, 0);
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 2);
+            try {
+                drawNoSignalOverlay(graphics, ui);
+            } finally { graphics.pose().popPose(); }
+            return;
+        }
         projection = new PdaTaskMap.View(viewport.centerX(), viewport.centerZ(), viewport.scale(), WIDTH, HEIGHT);
         drawBackgroundGrid(ui);
         boolean rendered = false;
@@ -76,6 +91,29 @@ final class PdaMapView implements AutoCloseable {
         try {
             drawOverlay(graphics, ui, mouseX, mouseY, hoverAllowed, rendered, assignments, highlightedTaskId);
         } finally { graphics.pose().popPose(); }
+    }
+
+    boolean noSignal() {
+        return isPlayerInGranitDungeon();
+    }
+
+    private void drawNoSignalOverlay(GuiGraphics graphics, ExtendedGuiGraphics ui) {
+        float iconSize = 52.0f;
+        float iconX = MID_X - iconSize * 0.5f;
+        float iconY = MID_Y - 41.0f;
+        PdaGlyphs.draw(ui, PdaGlyphs.Icon.NO_SIGNAL, iconX, iconY, iconSize, AMBER);
+        Component title = Component.translatable("pda.raidpack.map.no_signal");
+        float titleSize = 13.0f;
+        float titleW = Minecraft.getInstance().font.width(title.getString()) * (titleSize / 9f);
+        text(graphics, title, MID_X - titleW * 0.5f, MID_Y + 22.0f, PdaPalette.TEXT, titleSize);
+    }
+
+    private static boolean isPlayerInGranitDungeon() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && mc.player != null
+                && mc.level.dimension().equals(Level.OVERWORLD)
+                && com.raidpack.extraction.granit.GranitDungeonLayout.isInsideDungeon(
+                        mc.player.getX(), mc.player.getY(), mc.player.getZ());
     }
 
     private void drawBackgroundGrid(ExtendedGuiGraphics ui) {

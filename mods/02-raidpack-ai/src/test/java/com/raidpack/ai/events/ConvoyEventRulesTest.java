@@ -5,6 +5,7 @@ import com.raidpack.ai.SquadRank;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Predicate;
 
 /** Standalone checks of the convoy route, movement and radio wording. No game. */
 public final class ConvoyEventRulesTest {
@@ -136,6 +137,43 @@ public final class ConvoyEventRulesTest {
         check(ConvoyEventRules.Side.NORTH.opposite() == ConvoyEventRules.Side.SOUTH
                         && ConvoyEventRules.Side.EAST.opposite() == ConvoyEventRules.Side.WEST,
                 "edge pairs are opposite");
+
+        // Safe zone avoidance on real Agroprom coordinates (raid_boundary + safe_zone + margin).
+        ConvoyEventRules.Box agroprom = new ConvoyEventRules.Box(-5637, -4727, 2036, 2873);
+        double margin = ConvoyEventRules.SAFE_ZONE_MARGIN;
+        Predicate<ConvoyEventRules.Point> agropromSafe = p ->
+                p.x() >= -5419 - margin && p.x() <= -5303 + 1 + margin
+                        && p.z() >= 2653 - margin && p.z() <= 2768 + 1 + margin;
+        for (int seed = 0; seed < 200; seed++) {
+            ConvoyEventRules.Route route = ConvoyEventRules.route(agroprom, new Random(seed), List.of(), agropromSafe);
+            check(route != null, "agroprom always yields a route avoiding the safe zone (seed " + seed + ")");
+            check(ConvoyEventRules.routeClear(route.points(), agropromSafe),
+                    "every route waypoint and segment stays clear of the safe zone buffer");
+            var safeMarch = new ConvoyEventRules.March(route);
+            for (int step = 0; step < 600 && !safeMarch.arrived(); step++) {
+                check(!agropromSafe.test(new ConvoyEventRules.Point(safeMarch.x(), safeMarch.z())),
+                        "virtual march never enters the safe zone");
+                safeMarch.advance(20);
+            }
+        }
+
+        // Segment clearance detects a narrow forbidden strip strictly between two waypoints.
+        check(!ConvoyEventRules.segmentClear(
+                        new ConvoyEventRules.Point(0, 0), new ConvoyEventRules.Point(48, 0),
+                        p -> p.x() >= 20 && p.x() <= 28 && Math.abs(p.z()) <= 5),
+                "segmentClear catches a blocked zone lying strictly between waypoints");
+
+        // Diagonal fallback succeeds when every straight corridor across an axis is blocked.
+        ConvoyEventRules.Box diagBox = new ConvoyEventRules.Box(0, 400, 0, 400);
+        Predicate<ConvoyEventRules.Point> staggeredBlocks = p ->
+                (p.x() <= 210 && p.z() <= 170)
+                        || (p.x() >= 190 && p.z() >= 230)
+                        || (p.x() >= 190 && p.z() <= 210 && p.x() <= 210 && p.z() >= 190);
+        check(ConvoyEventRules.route(box, new Random(7), List.of(), p -> true) == null,
+                "a fully blocked raid box yields no route");
+        ConvoyEventRules.Route diagRoute = ConvoyEventRules.route(diagBox, new Random(42), List.of(), staggeredBlocks);
+        check(diagRoute != null && ConvoyEventRules.routeClear(diagRoute.points(), staggeredBlocks),
+                "route still succeeds and stays clear around staggered blockers");
 
         System.out.println("Convoy event rules: " + checks + " checks passed (no game started).");
     }

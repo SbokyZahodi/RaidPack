@@ -52,6 +52,9 @@ public final class ProjectYHotbarGuard {
             loadout.drawToMainHand(player, loadout.getActiveSlot());
         }
         ItemStack held = inventory.getSelected();
+        if (com.raidpack.compat.tacz.GeneratedGunMode.repairIfMissing(held)) {
+            inventory.setChanged();
+        }
         if (ProjectYWeaponLoadout.isTaCZWeapon(held)
                 && !loadout.isActiveWeaponAt(ProjectYBackpackInventory.HAND_SLOT)) {
             var stow = BackpackInsertion.prepareRefit(player, -1, ItemStack.EMPTY, java.util.List.of(held));

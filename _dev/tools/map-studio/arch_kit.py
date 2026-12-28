@@ -66,7 +66,7 @@ BACKUPS_DEFAULT = REPO_ROOT / "_dev/backups"
 PALETTE_PATH = REPO_ROOT / "_dev/docs/workflow/stalker-materials/palette.json"
 
 # Protected blocks/entities that should never be silently overwritten unless explicitly allowed.
-PROTECTED_PREFIXES = ("examplemod:", "raidpack:security_vault_door", "raidpack:granit_gold_safe", "raidpack:granit_vault_door")
+PROTECTED_PREFIXES = ("examplemod:", "raidpack:security_vault_door", "raidpack:granit_gold_safe", "raidpack:granit_vault_door", "raidpack:psy_emitter", "raidpack:granit_bulkhead")
 PROTECTED_VEGETATION = ("leaves", "_wood", "_log")
 FACES = {"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}
 

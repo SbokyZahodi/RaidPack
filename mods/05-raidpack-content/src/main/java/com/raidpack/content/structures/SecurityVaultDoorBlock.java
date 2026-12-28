@@ -53,7 +53,8 @@ public final class SecurityVaultDoorBlock extends Block {
         NII_LAB("nii_lab", "item.raidpack.nii_lab_key"),
         SVALKA_DEPOT("svalka_depot", "item.raidpack.svalka_depot_key"),
         SVALKA_ATP("svalka_atp", "item.raidpack.svalka_atp_key"),
-        SVALKA_SUBSTATION("svalka_substation", "item.raidpack.svalka_substation_key");
+        SVALKA_SUBSTATION("svalka_substation", "item.raidpack.svalka_substation_key"),
+        GRANIT_SHORTCUT("granit_shortcut", "raid.raidpack.granit.shortcut_locked");
 
         private final String serialized;
         private final String keyNameKey;
@@ -80,6 +81,7 @@ public final class SecurityVaultDoorBlock extends Block {
                 case SVALKA_DEPOT -> ExampleMod.SVALKA_DEPOT_KEY.get();
                 case SVALKA_ATP -> ExampleMod.SVALKA_ATP_KEY.get();
                 case SVALKA_SUBSTATION -> ExampleMod.SVALKA_SUBSTATION_KEY.get();
+                case GRANIT_SHORTCUT -> null;
             };
         }
     }
@@ -112,7 +114,8 @@ public final class SecurityVaultDoorBlock extends Block {
             new DoorSite(LockKind.SVALKA_ATP, new BlockPos(-4457, 79, 1986), Direction.NORTH,
                     new BlockPos(-4467, 79, 1994)),
             new DoorSite(LockKind.SVALKA_SUBSTATION, new BlockPos(-3808, 65, 2634), Direction.WEST,
-                    new BlockPos(-3801, 65, 2634))
+                    new BlockPos(-3801, 65, 2634)),
+            new DoorSite(LockKind.GRANIT_SHORTCUT, new BlockPos(-5853, 44, 1838), Direction.WEST, null)
     ));
 
     public static void register(IEventBus bus) {
@@ -181,12 +184,17 @@ public final class SecurityVaultDoorBlock extends Block {
         Direction facing = state.getValue(FACING);
         LockKind lock = state.getValue(LOCK);
         boolean emergency = isInsideRoom(player, pos, facing);
-        boolean key = !emergency && consumeKey(player, lock.keyItem(), !player.getAbilities().instabuild);
+        boolean key = !emergency && lock.keyItem() != null
+                && consumeKey(player, lock.keyItem(), !player.getAbilities().instabuild);
         if (!key && !emergency) {
             level.playSound(null, pos, VaultSounds.REFUSE.get(), SoundSource.BLOCKS,
                     0.55F, 0.9F + level.random.nextFloat() * 0.15F);
-            player.displayClientMessage(Component.translatable("raid.raidpack.door.key_required",
-                    Component.translatable(lock.keyNameKey())), true);
+            if (lock == LockKind.GRANIT_SHORTCUT) {
+                player.displayClientMessage(Component.translatable("raid.raidpack.granit.shortcut_locked"), true);
+            } else {
+                player.displayClientMessage(Component.translatable("raid.raidpack.door.key_required",
+                        Component.translatable(lock.keyNameKey())), true);
+            }
             return InteractionResult.CONSUME;
         }
         BlockPos lower = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos : pos.below();
@@ -288,6 +296,16 @@ public final class SecurityVaultDoorBlock extends Block {
         Direction side = facing.getClockWise();
         return !level.getBlockState(lower.relative(side)).isAir()
                 && !level.getBlockState(lower.relative(side.getOpposite())).isAir();
+    }
+
+    /** Re-seals a single registered door site (e.g. Granit Level III->I shortcut on dungeon reset). */
+    public static void resealSite(Level level, BlockPos lowerPos) {
+        for (DoorSite site : REGISTERED_SITES) {
+            if (site.lowerPos().equals(lowerPos)) {
+                setDoorSealed(level, lowerPos, true);
+                return;
+            }
+        }
     }
 
     private static void setDoorSealed(Level level, BlockPos lower, boolean sealed) {

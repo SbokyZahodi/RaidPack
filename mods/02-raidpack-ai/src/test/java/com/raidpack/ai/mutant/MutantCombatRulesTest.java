@@ -101,8 +101,8 @@ public final class MutantCombatRulesTest {
         require(boar.durationTicks() == 23 && boar.impactTick() == 7,
                 "boar keeps the authored standing swing speed and impact progress");
         var slam = MutantAttack.SLAM.timing("pseudogigant");
-        require(slam.durationTicks() == 42 && slam.impactTick() == 21,
-                "pseudogiant's stomp connects midway through the source kick");
+        require(slam.durationTicks() == 33 && slam.impactTick() == 17,
+                "pseudogiant's stomp connects midway through the accelerated kick");
 
         double[] slope = {0.25, 0.5, 0.75, 0.25, 0.5, 0.75, 0.25, 0.5, 0.75};
         double[] slab = {0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5};
@@ -117,6 +117,10 @@ public final class MutantCombatRulesTest {
         require(!MutantSlopeRules.jump(1.0, 0.2, step, 1.6F, true, true), "a one-block ramp is stepped, not jumped");
         require(MutantSlopeRules.jump(0.2, 0.2, step, 1.6F, true, false), "embedding in a solid block still jumps free");
         require(MutantSlopeRules.jump(2.0, 0.2, step, 1.6F, true, true), "a real ledge above step height is still a jump");
+        require(MutantSlopeRules.thinBarrier(1.0, 1.0, 0.088), "thin ZCraft metal fence is classified as a barrier");
+        require(MutantSlopeRules.thinBarrier(0.125, 1.0, 0.125), "iron bar post is classified as a barrier");
+        require(!MutantSlopeRules.thinBarrier(1.0, 0.5, 1.0), "a half-slab curb is not a vertical barrier");
+        require(!MutantSlopeRules.thinBarrier(1.0, 1.0, 1.0), "a full solid block is not a thin barrier");
 
         // Anomaly avoidance: passive sight ignores sheltered prey, specials never leap/charge into hazards,
         // and prolonged standoffs at an anomaly border disengage instead of piling up.
@@ -183,11 +187,11 @@ public final class MutantCombatRulesTest {
                 "high roof above mutant reach stays safe from melee");
 
         // Pseudogiant cylindrical slam shockwave (no diagonal box inflation or upper-floor hits)
-        require(MutantCombatRules.inSlamShockwave(7.0, 0.0, 0.0), "slam reaches full 7m cardinal radius");
-        require(!MutantCombatRules.inSlamShockwave(7.1, 0.0, 0.0), "slam stops past 7m");
+        require(MutantCombatRules.inSlamShockwave(7.5, 0.0, 0.0), "slam reaches full 7.5m cardinal inner radius");
+        require(!MutantCombatRules.inSlamShockwave(7.6, 0.0, 0.0), "inner slam stops past 7.5m");
         require(!MutantCombatRules.inSlamShockwave(5.5, 0.0, 5.5),
-                "slam uses true 7m circle instead of inflated diagonal box");
-        require(!MutantCombatRules.inSlamShockwave(1.0, 3.0, 1.0),
+                "slam uses true 7.5m circle instead of inflated diagonal box");
+        require(!MutantCombatRules.inSlamShockwave(1.0, 4.0, 1.0),
                 "ground shockwave does not hit creatures on an upper floor");
 
         // Distance-scaled lunges for snork, chimera and cat
@@ -218,9 +222,12 @@ public final class MutantCombatRulesTest {
                 "distant gunshot investigation allows more approach time");
 
         checkBloodsuckerRules();
+        checkPseudogiantRules();
+        checkChimeraRules();
+        checkPackMutantRules();
         checkAntiStrafeCombat();
 
-        System.out.println("Mutant combat scenarios passed: pursuit, threat memory, pack approaches, herd morale, charge, attack timing, recovery, prey panic, framed slopes, anomaly avoidance, underground containment, melee reach, slam, lunges, senses, bloodsucker predator stealth and anti-strafe interception/running attacks.");
+        System.out.println("Mutant combat scenarios passed: pursuit, threat memory, pack approaches, herd morale, charge, attack timing, recovery, prey panic, framed slopes, anomaly avoidance, underground containment, melee reach, slam, lunges, senses, bloodsucker predator stealth, pseudogiant apex tactics, chimera acrobatic pounces, pack mutant roles/psy-defense and anti-strafe interception/running attacks.");
     }
 
     private static void checkAntiStrafeCombat() {
@@ -288,7 +295,7 @@ public final class MutantCombatRulesTest {
                 {1.20, 1.65}, // flesh
                 {0.80, 1.90}, // krovosos
                 {0.99, 1.68}, // pseudodog
-                {0.90, 1.30}, // pseudogigant
+                {0.90, PseudogiantRules.PRESS_SPEED}, // pseudogigant
                 {0.75, 1.60}, // snork
                 {0.45, 1.65}  // tushkan
         };
@@ -629,6 +636,212 @@ public final class MutantCombatRulesTest {
         double closeSlowVis = BloodsuckerRules.npcVisibilityScale(1.0F, 4.0, false);
         require(closeSprintVis > closeSlowVis && closeSlowVis > 0.0 && closeSprintVis < 0.35,
                 "only point-blank motion gives human NPCs a faint chance to sense a cloaked bloodsucker");
+    }
+
+    private static void checkPseudogiantRules() {
+        // Momentum & speeds: pressing pursuit matches player sprint; enrage exceeds sprint; bull-charge stays inside run clip cap.
+        double base = MutantCombatRules.baseSpeed("pseudogigant");
+        double pressBps = Math.pow(base, 2) * PseudogiantRules.pursuitSpeed(false) * 44.053D;
+        double enragedBps = Math.pow(base, 2) * PseudogiantRules.pursuitSpeed(true) * 44.053D;
+        double chargeBps = Math.pow(base, 2) * PseudogiantRules.chargeSpeed(false) * 44.053D;
+        double enragedChargeBps = Math.pow(base, 2) * PseudogiantRules.chargeSpeed(true) * 44.053D;
+        require(pressBps >= 5.50D && pressBps <= 5.80D,
+                "pseudogiant press matches player sprint (~5.6 b/s): " + pressBps);
+        require(enragedBps > 6.00D && enragedBps < 6.40D,
+                "enraged pseudogiant outpaces plain straight-line player sprint: " + enragedBps);
+        require(chargeBps >= 7.20D && enragedChargeBps <= 8.35D,
+                "juggernaut bull-charge closes rapidly within run-clip speed cap: " + enragedChargeBps);
+
+        // Enrage triggers from wounded health OR burst gunfire surge.
+        require(!PseudogiantRules.isEnraged(0.80F, 0), "healthy calm giant is not enraged");
+        require(PseudogiantRules.isEnraged(0.50F, 0), "wounded giant below 55% HP stays enraged");
+        require(PseudogiantRules.isEnraged(0.95F, 60), "burst gunfire puts even a healthy giant into temporary enrage");
+        require(PseudogiantRules.chargeCooldown(true) < PseudogiantRules.chargeCooldown(false)
+                        && PseudogiantRules.slamCooldown(true) < PseudogiantRules.slamCooldown(false),
+                "enrage shortens both bull-charge and seismic slam cooldowns");
+
+        // Bull-charge & anti-cheese slam initiation gates.
+        require(PseudogiantRules.canStartCharge(16.0, 0.0, true, false), "mid-range visible lane starts bull-charge");
+        require(!PseudogiantRules.canStartCharge(16.0, 0.0, false, false), "never charges blind through walls");
+        require(!PseudogiantRules.canStartCharge(4.0, 0.0, true, false), "point-blank uses melee/slam instead of charge");
+        require(PseudogiantRules.canStartCharge(28.0, 0.0, true, true)
+                        && !PseudogiantRules.canStartCharge(28.0, 0.0, true, false),
+                "enrage extends bull-charge initiation range");
+        require(PseudogiantRules.canStartSlam(10.0, 0.0, true, false), "slam triggers at mid-close range");
+        require(PseudogiantRules.canStartSlam(9.0, 2.5, true, false),
+                "slam triggers against players camping on crates/vehicles");
+        require(!PseudogiantRules.canStartSlam(4.0, 4.0, true, true),
+                "upper floors beyond vertical shockwave clearance stay safe");
+
+        // Two-ring seismic shockwave & STALKER jump counterplay.
+        var innerGround = PseudogiantRules.evaluateSlam(2.0, 0.0, 0.0, 16.0, true);
+        var innerAir = PseudogiantRules.evaluateSlam(2.0, 0.0, 0.0, 16.0, false);
+        require(innerGround.affected() && innerGround.damage() > 20.0 && innerGround.slownessTicks() > 0
+                        && innerGround.breakSprint() && innerGround.concussionTrauma() >= 0.7F,
+                "grounded inner slam deals heavy damage, slowness, sprint break and concussion");
+        require(innerAir.affected() && innerAir.damage() < innerGround.damage() * 0.40
+                        && innerAir.slownessTicks() == 0 && !innerAir.breakSprint(),
+                "jumping in inner ring drastically reduces damage and avoids slowness/sprint break");
+
+        var outerGround = PseudogiantRules.evaluateSlam(11.0, 0.0, 0.0, 16.0, true);
+        var outerAir = PseudogiantRules.evaluateSlam(11.0, 0.0, 0.0, 16.0, false);
+        var farOuterGround = PseudogiantRules.evaluateSlam(14.0, 0.0, 0.0, 16.0, true);
+        var beyond = PseudogiantRules.evaluateSlam(15.5, 0.0, 0.0, 16.0, true);
+        require(outerGround.affected() && outerGround.damage() > 0.0 && outerGround.slownessTicks() > 0
+                        && outerGround.breakSprint() && outerGround.concussionTrauma() > 0.15F,
+                "grounded outer ring breaks sprint and staggers fleeing players");
+        require(!outerAir.affected(), "jumping cleanly clears the outer seismic ring");
+        require(farOuterGround.affected() && farOuterGround.damage() == 0.0 && farOuterGround.breakSprint(),
+                "far outer ring (12.5..15m) disrupts footing without cheap damage");
+        require(!beyond.affected(), "beyond 15m shockwave has no effect");
+
+        // Wall-crash stagger counterplay rewards dodging behind pillars/walls with +40% damage window.
+        require(!PseudogiantRules.shouldWallCrash(3, true), "early bump during launch does not self-stagger");
+        require(PseudogiantRules.shouldWallCrash(10, true), "high-momentum wall impact triggers stagger");
+        require(PseudogiantRules.incomingDamageScale(true) > 1.35F
+                        && PseudogiantRules.incomingDamageScale(false) == 1.0F,
+                "wall-staggered giant takes bonus vulnerability damage");
+
+        // Client seismic camera shake attenuation.
+        float closeShake = PseudogiantRules.shakeIntensity(4.0, PseudogiantRules.SLAM_SHAKE_RANGE, 1.2F);
+        float midShake = PseudogiantRules.shakeIntensity(16.0, PseudogiantRules.SLAM_SHAKE_RANGE, 1.2F);
+        float zeroShake = PseudogiantRules.shakeIntensity(30.0, PseudogiantRules.SLAM_SHAKE_RANGE, 1.2F);
+        require(closeShake > midShake && midShake > 0.05F && zeroShake == 0.0F,
+                "seismic shake attenuates smoothly with distance");
+    }
+
+    private static void checkChimeraRules() {
+        // Speeds stay within chimera.locomotion.json runStride playback cap (~7.74 b/s at 2.45x) so paws never skate.
+        double base = MutantCombatRules.baseSpeed("chimera");
+        double arcBps = Math.pow(base, 2) * ChimeraRules.ARC_SPEED * 44.053D;
+        double evadeBps = Math.pow(base, 2) * ChimeraRules.EVADE_SPEED * 44.053D;
+        require(arcBps >= 7.2D && arcBps <= 7.8D, "chimera flanking arc speed matches gallop clip: " + arcBps);
+        require(evadeBps >= arcBps && evadeBps <= 7.85D, "chimera evade gallop stays within animation stride cap: " + evadeBps);
+
+        // Coil/leap initiation and distance-scaled ballistic impulse (5..16m).
+        require(ChimeraRules.canStartCoil(10.0, 0.0, true, 0, false), "mid-range clear lane triggers coil");
+        require(!ChimeraRules.canStartCoil(3.0, 0.0, true, 0, false), "too close uses melee/evade instead of coil");
+        require(!ChimeraRules.canStartCoil(10.0, 0.0, false, 0, false), "occluded target does not start coil");
+        require(!ChimeraRules.canStartCoil(10.0, 0.0, true, 10, false), "leap cooldown blocks immediate re-coil");
+        require(!ChimeraRules.canStartCoil(10.0, 0.0, true, 0, true), "never leaps into anomaly hazard");
+
+        var leapNear = ChimeraRules.leapImpulse(5.5, 0.0, false);
+        var leapFar = ChimeraRules.leapImpulse(14.5, 0.0, false);
+        var leapLow = ChimeraRules.leapImpulse(10.0, 0.0, true);
+        var leapOpen = ChimeraRules.leapImpulse(10.0, 0.0, false);
+        require(leapNear != null && leapFar != null && leapNear.horizontal() < leapFar.horizontal() * 0.72,
+                "chimera leap scales cleanly from 5.5m to 14.5m without overshooting");
+        require(leapLow != null && leapOpen != null && leapLow.vertical() < leapOpen.vertical(),
+                "low ceiling flattens chimera leap arc");
+
+        // Wounded chimera cycles jumps faster, especially after a miss.
+        require(ChimeraRules.leapCooldown(0.40F, false) < ChimeraRules.leapCooldown(0.90F, false),
+                "wounded chimera shortens pounce cooldown");
+        require(ChimeraRules.leapCooldown(0.40F, true) < ChimeraRules.leapCooldown(0.40F, false),
+                "missed pounce while wounded triggers faster follow-up jump");
+
+        // Flanking arc peels off the player's crosshair; diagonal evade moves away & sideways.
+        var frontalArc = ChimeraRules.arcWaypoint(0, 11, 0, 0, 0, 1, 1, true);
+        require(Math.abs(frontalArc.x()) > 4.5, "frontal arc whips off the player's barrel: " + frontalArc);
+        var evadeL = ChimeraRules.evadeWaypoint(0, 2.5, 0, 0, 0, 1, 1);
+        var evadeR = ChimeraRules.evadeWaypoint(0, 2.5, 0, 0, 0, 1, -1);
+        require(evadeL.z() > 6.0 && evadeL.x() * evadeR.x() < 0,
+                "diagonal evade pulls out to leap distance and mirrors cleanly by flank side");
+
+        // Seamless skeletal pose curves: coil progresses monotonically; leap -> land connects with zero seam.
+        float c0 = ChimeraRules.coilClipTime(0);
+        float cMid = ChimeraRules.coilClipTime(ChimeraRules.COIL_TICKS * 0.5F);
+        float cEnd = ChimeraRules.coilClipTime(ChimeraRules.COIL_TICKS);
+        require(c0 < cMid && cMid < cEnd && Math.abs(cEnd - ChimeraRules.COIL_END_SEC) < 1.0E-4F,
+                "coil pose smoothly enters authored feline crouch");
+        float lTakeoff = ChimeraRules.leapClipTime(0, 0.45);
+        float lDive = ChimeraRules.leapClipTime(11, -0.45);
+        float landStart = ChimeraRules.landClipTime(0);
+        float landEnd = ChimeraRules.landClipTime(ChimeraRules.LAND_POSE_TICKS);
+        require(lTakeoff < lDive && Math.abs(lDive - landStart) < 1.0E-4F && landEnd > landStart,
+                "leap-to-land clip time is completely continuous without any pop");
+
+        // Ballistic pitch and banking turn roll stay strictly bounded and zero out on level straight ground.
+        require(ChimeraRules.leapPitchDegrees(0.45, true) < -6.0F, "takeoff pitches nose up mildly");
+        require(ChimeraRules.leapPitchDegrees(-0.40, true) > 6.0F, "dive pitches nose down mildly onto prey");
+        require(ChimeraRules.leapPitchDegrees(0.45, false) == 0.0F, "grounded pitch returns cleanly to zero");
+        require(ChimeraRules.turnRollDegrees(18.0F, 0.32F) > 3.0F
+                        && Math.abs(ChimeraRules.turnRollDegrees(90.0F, 0.5F)) <= ChimeraRules.MAX_TURN_ROLL_DEG,
+                "high-speed turns bank smoothly within bounded roll angle");
+        require(ChimeraRules.turnRollDegrees(20.0F, 0.05F) == 0.0F, "stationary turning does not roll");
+    }
+
+    private static void checkPackMutantRules() {
+        // Pseudodog psy-aim defense: triple vision & reticle drift when aiming directly at a visible alpha.
+        float directPsy = PackMutantRules.pseudodogAimPsyTarget(10.0, 0.999);
+        float offAxisPsy = PackMutantRules.pseudodogAimPsyTarget(10.0, 0.90);
+        float farPsy = PackMutantRules.pseudodogAimPsyTarget(30.0, 1.0);
+        require(directPsy > 0.70F && offAxisPsy == 0.0F && farPsy == 0.0F,
+                "pseudodog psy defense engages only when aiming near a pseudodog within 26m: " + directPsy);
+        float[] drift = new float[2];
+        PackMutantRules.psyAimDrift(0.10F, 15.0F, drift);
+        require(drift[0] == 0.0F && drift[1] == 0.0F, "low psy strength does not pull reticle");
+        PackMutantRules.psyAimDrift(0.85F, 15.0F, drift);
+        require((Math.abs(drift[0]) > 0.05F || Math.abs(drift[1]) > 0.05F)
+                        && Math.abs(drift[0]) <= 0.65F && Math.abs(drift[1]) <= 0.50F,
+                "active psy drift gently disrupts headshots without hijacking aim");
+        require(PackMutantRules.pseudodogLungeImpulse(5.5, 0.0) != null
+                        && PackMutantRules.pseudodogLungeImpulse(2.0, 0.0) == null
+                        && PackMutantRules.pseudodogLungeImpulse(11.0, 0.0) == null,
+                "pseudodog hamstring lunge stays in 4..7.5m window");
+
+        // Blind dog pack distraction/backstab & morale tied to alpha survival.
+        double backSpeed = PackMutantRules.dogPursuitSpeed(-0.6, 4, false);
+        double frontSpeed = PackMutantRules.dogPursuitSpeed(0.85, 4, false);
+        double ralliedSpeed = PackMutantRules.dogPursuitSpeed(-0.6, 4, true);
+        require(backSpeed > frontSpeed && ralliedSpeed > backSpeed,
+                "flanking/rear dogs accelerate faster than front decoy and rally on alpha howl");
+        require(!PackMutantRules.dogShouldRetreat(0.60F, 3, true, true, 0),
+                "dogs hold firm while an alpha pseudodog leads the pack");
+        require(PackMutantRules.dogShouldRetreat(0.75F, 3, false, false, 80),
+                "alpha death shakes nearby blind dogs into brief morale retreat");
+        require(PackMutantRules.dogShouldRetreat(0.30F, 2, false, false, 0),
+                "wounded small remnants without alpha break off briefly");
+
+        // Snork staggered pack leaps and seamless attack_move flight/landing curves.
+        require(PackMutantRules.canSnorkLeapWithPack(100, Long.MIN_VALUE), "first snork may leap immediately");
+        require(!PackMutantRules.canSnorkLeapWithPack(110, 100), "packmate waits instead of simultaneous pounce");
+        require(PackMutantRules.canSnorkLeapWithPack(125, 100), "second snork leaps cleanly after stagger gap");
+        float sTakeoff = PackMutantRules.snorkLeapClipTime(0, 0.42);
+        float sDive = PackMutantRules.snorkLeapClipTime(11, -0.45);
+        float sLand0 = PackMutantRules.snorkLandClipTime(0);
+        float sLandEnd = PackMutantRules.snorkLandClipTime(PackMutantRules.SNORK_LAND_POSE_TICKS);
+        require(sTakeoff < sDive && sLandEnd > sLand0 && sLand0 > sDive,
+                "snork leap and landing poses stay in horizontal flight and low touchdown windows");
+        require(PackMutantRules.snorkLeapPitchDegrees(0.4, true) < -6.0F
+                        && PackMutantRules.snorkLeapPitchDegrees(-0.4, true) > 6.0F
+                        && PackMutantRules.snorkLeapPitchDegrees(0.4, false) == 0.0F,
+                "snork ballistic pitch tilts smoothly in flight and resets on ground");
+
+        // Bayun cat drowsiness & hit-and-dart geometry.
+        require(PackMutantRules.bayunDrowsyTarget(1, 5.0) == 0.0F, "single cat does not trigger Bayun drowsiness");
+        require(PackMutantRules.bayunDrowsyTarget(3, 6.0) > PackMutantRules.bayunDrowsyTarget(2, 11.0)
+                        && PackMutantRules.bayunDrowsyTarget(2, 15.0) == 0.0F,
+                "Bayun drowsiness scales with circling pack size and proximity inside 14m");
+        var dartL = PackMutantRules.diagonalDartWaypoint(0, 2, 0, 0, 1, PackMutantRules.CAT_DART_DISTANCE);
+        var dartR = PackMutantRules.diagonalDartWaypoint(0, 2, 0, 0, -1, PackMutantRules.CAT_DART_DISTANCE);
+        require(dartL.z() > 4.0 && dartL.x() * dartR.x() < 0, "diagonal dart escapes sideways and away");
+
+        // Boar wave charges and long-range fan spread.
+        require(!PackMutantRules.canBoarChargeWithPack(150, 100, true), "second boar waits while packmate charges");
+        require(!PackMutantRules.canBoarChargeWithPack(110, 100, false), "boar wave stagger separates charges");
+        require(PackMutantRules.canBoarChargeWithPack(125, 100, false), "next boar wave launches after stagger");
+        require(PackMutantRules.boarFanWaypoint(0, 0, 0, 24, 0) == null, "lead boar stays centered");
+        var fan1 = PackMutantRules.boarFanWaypoint(0, 0, 0, 24, 1);
+        var fan2 = PackMutantRules.boarFanWaypoint(0, 0, 0, 24, 2);
+        require(fan1 != null && fan2 != null && fan1.x() * fan2.x() < 0,
+                "herd boars fan out laterally on long-range approach");
+
+        // Tushkan radial scatter splits different individuals into diverging escape lanes.
+        var scA = PackMutantRules.tushkanScatterWaypoint(0, 2, 0, 0, 10L);
+        var scB = PackMutantRules.tushkanScatterWaypoint(0, 2, 0, 0, 240L);
+        require(Math.hypot(scA.x() - scB.x(), scA.z() - scB.z()) > 3.0 && scA.z() > 2.0 && scB.z() > 2.0,
+                "panicked tushkans scatter radially away from danger");
     }
 
     private static double gapAtImpact(String kind, int windupTicks, double targetSpeed) {

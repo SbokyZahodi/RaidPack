@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.raidpack.anomalies.AnomalyGround;
 import com.raidpack.anomalies.roaming.MoleBehavior;
-import com.raidpack.anomalies.roaming.RoamingAnomalyPhysics;
 import com.raidpack.anomalies.roaming.RoamingAnomalyType;
 import com.raidpack.anomalies.roaming.RoamingEventKind;
 import com.raidpack.anomalies.roaming.RoamingPhase;
@@ -12,25 +11,17 @@ import com.raidpack.client.AnomalyBoltMesh;
 import com.raidpack.client.AnomalyRenderTypes;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * Client-side atmospheric dust veil, real terrain-block debris particles, and
- * moving 3D audio loop modulator for <b>Крот (Mole)</b>.
+ * Client-side atmospheric dust veil and moving 3D audio loop modulator for <b>Крот (Mole)</b>.
  *
  * <p>The solid 3D heaving earth ridge, upturned turf slabs, ballistic dirt clods,
  * and plowed burrow berms are rendered with full depth-writing and real terrain
  * textures by {@link MoleSolidRenderer} in {@code AFTER_SOLID_BLOCKS}. This class
- * adds only restrained, low-hugging dark earthy dust mist, real crumbling
- * {@link ParticleTypes#BLOCK} terrain particles, and smooth audio modulation.</p>
+ * adds only restrained, low-hugging dark earthy dust mist and smooth audio modulation.</p>
  */
 public final class MoleVisual implements RoamingVisualRenderer {
 
@@ -131,77 +122,6 @@ public final class MoleVisual implements RoamingVisualRenderer {
             if (alpha > 3) {
                 emitDustBillboard(haze, pose, camera, px, py, pz, size, 64, 57, 49, alpha);
             }
-        }
-    }
-
-    @Override
-    public void tickParticles(ClientLevel level, RoamingAnomalyClientStore.ClientRoamingState state,
-                              RandomSource random) {
-        if (level == null) {
-            return;
-        }
-        RoamingPhase phase = state.phase();
-        boolean churning = phase == RoamingPhase.SEARCH
-                && (state.auxCounter() > 0 || state.phaseTicks() < MoleBehavior.SEARCH_CHURN_TICKS);
-
-        int count = switch (phase) {
-            case HUNT, STRIKE -> 7;
-            case TELEGRAPH -> 4;
-            case SEARCH -> churning ? 5 : 1;
-            case PATROL -> random.nextInt(2) == 0 ? 2 : 1;
-            case COOLDOWN -> random.nextInt(3) == 0 ? 1 : 0;
-        };
-        if (count <= 0) {
-            return;
-        }
-
-        Vec3 pos = state.lerpPos(1.0F);
-        double groundY = sampleClampedGround(level, pos.x, pos.z, pos.y);
-        BlockState groundBlock = sampleParticleBlock(level, pos.x, groundY, pos.z);
-        BlockParticleOption dirtChip = new BlockParticleOption(ParticleTypes.BLOCK, groundBlock);
-        BlockParticleOption darkChip = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COARSE_DIRT.defaultBlockState());
-        float radius = Math.max(0.85F, state.radius());
-
-        for (int i = 0; i < count; i++) {
-            double ang = random.nextDouble() * Math.PI * 2.0D;
-            double r = random.nextDouble() * radius * 0.92D;
-            double px = pos.x + Math.cos(ang) * r;
-            double pz = pos.z + Math.sin(ang) * r;
-            double py = groundY + 0.12D + random.nextDouble() * 0.45D;
-            double vx = (random.nextDouble() - 0.5D) * (phase == RoamingPhase.HUNT ? 0.22D : 0.12D);
-            double vy = (phase == RoamingPhase.HUNT ? 0.20D : 0.12D) + random.nextDouble() * 0.16D;
-            double vz = (random.nextDouble() - 0.5D) * (phase == RoamingPhase.HUNT ? 0.22D : 0.12D);
-            level.addParticle((i & 1) == 0 ? dirtChip : darkChip, px, py, pz, vx, vy, vz);
-        }
-    }
-
-    @Override
-    public void onClientEvent(ClientLevel level, RoamingAnomalyClientStore.ClientRoamingEvent event,
-                              double distanceToPlayer) {
-        if (level == null || distanceToPlayer > 48.0D) {
-            return;
-        }
-        if (event.kind() != RoamingEventKind.ERUPT && event.kind() != RoamingEventKind.TELEGRAPH_PULSE) {
-            return;
-        }
-        Vec3 pos = event.pos();
-        double groundY = sampleClampedGround(level, pos.x, pos.z, pos.y);
-        BlockState groundBlock = sampleParticleBlock(level, pos.x, groundY, pos.z);
-        BlockParticleOption chip = new BlockParticleOption(ParticleTypes.BLOCK, groundBlock);
-        BlockParticleOption soil = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COARSE_DIRT.defaultBlockState());
-        RandomSource random = level.random;
-        int burst = event.kind() == RoamingEventKind.ERUPT ? 36 : 14;
-        for (int i = 0; i < burst; i++) {
-            double ang = random.nextDouble() * Math.PI * 2.0D;
-            double spd = (event.kind() == RoamingEventKind.ERUPT ? 0.18D : 0.08D) + random.nextDouble() * 0.24D;
-            double vx = Math.cos(ang) * spd;
-            double vz = Math.sin(ang) * spd;
-            double vy = (event.kind() == RoamingEventKind.ERUPT ? 0.34D : 0.16D) + random.nextDouble() * 0.30D;
-            level.addParticle((i % 3 == 0) ? chip : soil,
-                    pos.x + (random.nextDouble() - 0.5D) * 0.9D,
-                    groundY + 0.18D,
-                    pos.z + (random.nextDouble() - 0.5D) * 0.9D,
-                    vx, vy, vz);
         }
     }
 
@@ -337,22 +257,6 @@ public final class MoleVisual implements RoamingVisualRenderer {
         AnomalyBoltMesh.vertex(consumer, pose, (float) (cx + rwx - uwx), (float) (cy - uwy), (float) (cz + rwz - uwz), r, g, b, alpha, 1.0F, 0.0F);
         AnomalyBoltMesh.vertex(consumer, pose, (float) (cx + rwx + uwx), (float) (cy + uwy), (float) (cz + rwz + uwz), r, g, b, alpha, 1.0F, 1.0F);
         AnomalyBoltMesh.vertex(consumer, pose, (float) (cx - rwx + uwx), (float) (cy + uwy), (float) (cz - rwz + uwz), r, g, b, alpha, 0.0F, 1.0F);
-    }
-
-    private static BlockState sampleParticleBlock(ClientLevel level, double x, double groundY, double z) {
-        BlockPos pos = BlockPos.containing(x, groundY - 0.14D, z);
-        if (!level.hasChunkAt(pos)) {
-            return Blocks.COARSE_DIRT.defaultBlockState();
-        }
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir()) {
-            state = level.getBlockState(pos.below());
-        }
-        if (RoamingAnomalyPhysics.classifyBlockState(state) == RoamingAnomalyPhysics.SurfaceKind.SOFT_EARTH
-                && !state.isAir()) {
-            return state;
-        }
-        return Blocks.COARSE_DIRT.defaultBlockState();
     }
 
     private static double sampleClampedGround(ClientLevel level, double x, double z, double refY) {

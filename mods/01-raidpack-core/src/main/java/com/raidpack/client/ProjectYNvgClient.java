@@ -2,6 +2,7 @@ package com.raidpack.client;
 
 import com.raidpack.ExampleMod;
 import com.raidpack.client.hudshader.HudShaderSystem;
+import com.raidpack.compat.oculus.OculusHeadlampUniforms;
 import com.raidpack.inventory.HeadlampProfile;
 import com.raidpack.inventory.NvgProfile;
 import com.raidpack.inventory.ProjectYNvgStorage;
@@ -11,9 +12,11 @@ import com.raidpack.network.ToggleNvgPacket;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.LightLayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -37,7 +40,7 @@ public final class ProjectYNvgClient {
 
     private static ItemStack nvg = ItemStack.EMPTY;
     private static boolean enabled;
-    private static boolean nvgLighting;
+    private static float nvgAmbientLift = -1.0F;
     private static float warmup;
     private static float warmupPrev;
 
@@ -84,18 +87,70 @@ public final class ProjectYNvgClient {
         return isHeadlampActive() ? ProjectYNvgStorage.headlampProfileOf(nvg) : null;
     }
 
-    /** Keeps the vanilla lightmap and shader-pack night vision uniform in step with the optics. */
+    /**
+     * Active 3D optical emitter for the head device slot: the visible beam of an
+     * equipped headlamp, or the invisible wide IR illuminator while first-person
+     * NVG optics are actively rendering.
+     */
+    public static HeadlampProfile activeHeadEmitterProfile(Minecraft mc) {
+        HeadlampProfile headlamp = activeHeadlampProfile();
+        if (headlamp != null) {
+            return headlamp;
+        }
+        if (mc != null && isActive() && HudShaderSystem.canRenderNvg(mc)) {
+            NvgProfile profile = activeProfile();
+            return profile != null ? profile.irIlluminator() : null;
+        }
+        return null;
+    }
+
+    /** True when the active head emitter is an NVG IR illuminator (only visible through NVG optics). */
+    public static boolean isActiveEmitterNvgIr(Minecraft mc) {
+        return activeHeadlampProfile() == null && activeHeadEmitterProfile(mc) != null;
+    }
+
+    /** Caps vanilla lightmap/shader night vision to the profile's low-light ambient lift. */
     public static float filterNightVision(float strength, LivingEntity entity) {
         Minecraft mc = Minecraft.getInstance();
-        return entity == mc.player && isActive() && !HudShaderSystem.canRenderNvg(mc) ? 0.0F : strength;
+        if (entity != mc.player || !isActive()) {
+            return strength;
+        }
+        if (!HudShaderSystem.canRenderNvg(mc)) {
+            return 0.0F;
+        }
+        return Math.min(strength, resolveAmbientLift(mc));
     }
 
     /** Refresh even between client ticks when a screen starts or stops showing the optics. */
     public static boolean lightmapNeedsRefresh() {
-        boolean lighting = isActive() && HudShaderSystem.canRenderNvg(Minecraft.getInstance());
-        boolean changed = lighting != nvgLighting;
-        nvgLighting = lighting;
+        Minecraft mc = Minecraft.getInstance();
+        float targetLift = (isActive() && HudShaderSystem.canRenderNvg(mc)) ? resolveAmbientLift(mc) : 0.0F;
+        boolean changed = Math.abs(targetLift - nvgAmbientLift) > 0.005F;
+        if (changed) {
+            nvgAmbientLift = targetLift;
+        }
         return changed;
+    }
+
+    private static float resolveAmbientLift(Minecraft mc) {
+        NvgProfile profile = activeProfile();
+        if (profile == null) {
+            return 0.0F;
+        }
+        float baseLift = Mth.clamp(profile.ambientLift(), 0.0F, 1.0F);
+        // Native Oculus shaderpacks apply per-pixel open-sky starlight amplification, so keep
+        // the global nightVision floor low there; without shaders, lift outdoor night sky locally.
+        if (OculusHeadlampUniforms.isNativeShaderConsuming() || mc.level == null || mc.player == null) {
+            return baseLift;
+        }
+        BlockPos eyePos = BlockPos.containing(mc.player.getEyePosition());
+        if (mc.level.isOutsideBuildHeight(eyePos) || !mc.level.hasChunkAt(eyePos)) {
+            return baseLift;
+        }
+        float sky = mc.level.getBrightness(LightLayer.SKY, eyePos) / 15.0F;
+        float night = Mth.clamp((mc.level.getSkyDarken() - 3.0F) / 7.0F, 0.0F, 1.0F);
+        float outdoorNight = Mth.clamp((sky - 0.15F) / 0.70F, 0.0F, 1.0F) * night;
+        return Mth.lerp(outdoorNight, baseLift, Math.max(baseLift, 0.42F));
     }
 
     public static float warmup(float partialTick) {
@@ -150,6 +205,7 @@ public final class ProjectYNvgClient {
         private static void reset() {
             nvg = ItemStack.EMPTY;
             enabled = false;
+            nvgAmbientLift = -1.0F;
             warmup = 0.0F;
             warmupPrev = 0.0F;
         }

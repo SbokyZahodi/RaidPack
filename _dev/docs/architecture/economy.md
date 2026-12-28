@@ -89,7 +89,6 @@ uncommon 15 000–22 500 ₽, rare 39 000–60 000 ₽, epic 90 000 ₽.
 | Механика | Где | Значения |
 |---|---|---|
 | Кошелёк | `01-core/.../inventory/ProjectYCurrency.java` | `DEFAULT_ROUBLES = 30_000` |
-| Наличные | `01-core/.../item/CashRoublesItem.java` | конвертируются в кошелёк при экстракции (`03-extraction/.../AgropromRaid.convertCash()`), теряются при смерти |
 | Админ-команды | `MoneyCommands` | `/raidpack money balance\|give\|take\|set` |
 
 ### Доход (sources)

@@ -4462,6 +4462,227 @@
         "z": 2233
       },
       "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "granit_dungeon_lab",
+      "type": "underground_lab",
+      "label": "Объект «Гранит» — подземный рейд-инстанс",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -5924,
+        "y": -13,
+        "z": 1756
+      },
+      "max": {
+        "x": -5814,
+        "y": 53,
+        "z": 1868
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "cordon_archanomaly_rift",
+      "type": "anomaly_zone_trampoline_dense",
+      "label": "Архианомалия: Гиблый разлом",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -3849,
+          "y": -64,
+          "z": 3249
+        },
+        {
+          "x": -3864,
+          "y": -64,
+          "z": 3264
+        },
+        {
+          "x": -3886,
+          "y": -64,
+          "z": 3264
+        },
+        {
+          "x": -3901,
+          "y": -64,
+          "z": 3249
+        },
+        {
+          "x": -3901,
+          "y": -64,
+          "z": 3227
+        },
+        {
+          "x": -3886,
+          "y": -64,
+          "z": 3212
+        },
+        {
+          "x": -3864,
+          "y": -64,
+          "z": 3212
+        },
+        {
+          "x": -3849,
+          "y": -64,
+          "z": 3227
+        }
+      ],
+      "min": {
+        "x": -3901,
+        "y": -64,
+        "z": 3212
+      },
+      "max": {
+        "x": -3849,
+        "y": 320,
+        "z": 3264
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "cordon_electra_tunnel",
+      "type": "anomaly_zone_electra",
+      "label": "Кордон — Электротоннель",
+      "dimensionId": "minecraft:overworld",
+      "shape": "box",
+      "min": {
+        "x": -4277,
+        "y": 72,
+        "z": 3457
+      },
+      "max": {
+        "x": -4268,
+        "y": 79,
+        "z": 3482
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "cordon_west_kissel",
+      "type": "anomaly_zone_kissel",
+      "label": "Кордон — Токсичная заводь",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -4441,
+          "y": -64,
+          "z": 3662
+        },
+        {
+          "x": -4447,
+          "y": -64,
+          "z": 3672
+        },
+        {
+          "x": -4457,
+          "y": -64,
+          "z": 3672
+        },
+        {
+          "x": -4463,
+          "y": -64,
+          "z": 3662
+        },
+        {
+          "x": -4463,
+          "y": -64,
+          "z": 3646
+        },
+        {
+          "x": -4457,
+          "y": -64,
+          "z": 3636
+        },
+        {
+          "x": -4447,
+          "y": -64,
+          "z": 3636
+        },
+        {
+          "x": -4441,
+          "y": -64,
+          "z": 3646
+        }
+      ],
+      "min": {
+        "x": -4463,
+        "y": -64,
+        "z": 3636
+      },
+      "max": {
+        "x": -4441,
+        "y": 320,
+        "z": 3672
+      },
+      "chunks": []
+    },
+    {
+      "kind": "region",
+      "id": "cordon_east_carousel",
+      "type": "anomaly_zone_carousel",
+      "label": "Кордон — Гравитационная поляна",
+      "dimensionId": "minecraft:overworld",
+      "shape": "polygon",
+      "points": [
+        {
+          "x": -3841,
+          "y": -64,
+          "z": 3567
+        },
+        {
+          "x": -3851,
+          "y": -64,
+          "z": 3577
+        },
+        {
+          "x": -3867,
+          "y": -64,
+          "z": 3577
+        },
+        {
+          "x": -3877,
+          "y": -64,
+          "z": 3567
+        },
+        {
+          "x": -3877,
+          "y": -64,
+          "z": 3551
+        },
+        {
+          "x": -3867,
+          "y": -64,
+          "z": 3541
+        },
+        {
+          "x": -3851,
+          "y": -64,
+          "z": 3541
+        },
+        {
+          "x": -3841,
+          "y": -64,
+          "z": 3551
+        }
+      ],
+      "min": {
+        "x": -3877,
+        "y": -64,
+        "z": 3541
+      },
+      "max": {
+        "x": -3841,
+        "y": 320,
+        "z": 3577
+      },
+      "chunks": []
     }
   ]
 }

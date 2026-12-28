@@ -27,6 +27,12 @@ public final class ContaminationSoundProfileTest {
         }
         check(ContaminationSoundProfile.bioIntervalTicks(1001) == 10, "bio clamps above maximum");
         check(ContaminationSoundProfile.psiVolume(-1) == 0.0F, "negative psi stays silent");
+        check(ContaminationSoundProfile.psiVolume(1) > 0.0F && ContaminationSoundProfile.psiVolume(1) <= 0.04F,
+                "low psi starts gently without drowning ambience");
+        check(ContaminationSoundProfile.psiVolume(200) < 0.15F,
+                "damage-threshold psi stays moderate before high buildup");
+        check(Math.abs(ContaminationSoundProfile.psiVolume(1000) - ContaminationSoundProfile.PSI_MAX_VOLUME) < 1e-5F,
+                "max psi reaches full volume");
         checkProximityProfiles();
         try (var input = ContaminationSoundProfileTest.class.getResourceAsStream("/assets/raidpack/sounds.json")) {
             check(input != null, "sound manifest exists");

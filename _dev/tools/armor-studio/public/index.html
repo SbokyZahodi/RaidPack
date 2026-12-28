@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Y — Студия тестирования брони (Armor Studio)</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">RAIDPACK</span>
+        <h1>Студия брони (Armor Studio)</h1>
+        <span class="sub-tag">OBJ + PBR-текстура · 21-костный DQS / 6 жёстких · A/B сравнение · Иконка 128×128</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="mode-tabs" id="modeTabs">
+          <button data-mode="studio" class="active">Студия 360°</button>
+          <button data-mode="compare">A/B Сравнение</button>
+          <button data-mode="motion">Движение (21 кость)</button>
+          <button data-mode="firstperson">1-е лицо (Рука)</button>
+        </div>
+        <button id="btnReload" class="btn-accent" title="Перезагрузить OBJ и текстуру с диска (R)">↻ Обновить (R)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left Rail: Model Selection, Pose/Motion, Lighting, Debug -->
+      <aside class="panel left-panel">
+        <section class="card">
+          <h2>Основной костюм</h2>
+          <select id="primaryArmorSelect" class="full-select"></select>
+          <div class="hint" id="primaryOriginHint">Источник: —</div>
+
+          <div id="comparePickerWrap" class="sub-block hidden">
+            <label class="field-label" for="compareArmorSelect">Сравнение (справа, A/B):</label>
+            <select id="compareArmorSelect" class="full-select"></select>
+          </div>
+        </section>
+
+        <section class="card" id="motionCard">
+          <h2>Поза и сгибы</h2>
+          <div class="btn-grid three-col" id="posePresetBtns">
+            <button data-pose="neutral" class="active">Нейтральная</button>
+            <button data-pose="idle">Стойка</button>
+            <button data-pose="crouch">Присед</button>
+            <button data-pose="walk">Ходьба</button>
+            <button data-pose="sprint">Спринт</button>
+            <button data-pose="ads">Прицел</button>
+          </div>
+          <div class="seg-row">
+            <span>Скиннинг:</span>
+            <div class="seg-btns" id="skinModeBtns">
+              <button data-skin="skinned" class="active">21 кость DQS</button>
+              <button data-skin="rigid6">6 жёстких</button>
+            </div>
+          </div>
+          <div class="checks-grid">
+            <label class="check-row"><input id="chkTurntable" type="checkbox"><span>Турнтейбл 360°</span></label>
+            <label class="check-row"><input id="chkPauseAnim" type="checkbox"><span>Пауза позы</span></label>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Освещение (как в игре)</h2>
+          <div class="btn-grid two-col" id="lightPresetBtns">
+            <button data-light="workshop" class="active">Мастерская</button>
+            <button data-light="agroprom">Агропром</button>
+            <button data-light="bunker">Бункер + фонарь</button>
+            <button data-light="tech">Технический</button>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="lightAngleSlider">Угол ключа света</label>
+              <span id="lightAngleVal" class="mono">35°</span>
+            </div>
+            <input id="lightAngleSlider" type="range" min="-180" max="180" step="1" value="35">
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Отладка пропорций и сетки</h2>
+          <div class="checks-grid">
+            <label class="check-row"><input id="chkMcCage" type="checkbox"><span>Каркас Стива (px)</span></label>
+            <label class="check-row"><input id="chkGroupColors" type="checkbox"><span>Цвета групп</span></label>
+            <label class="check-row"><input id="chkWireframe" type="checkbox"><span>Сетка треугольников</span></label>
+            <label class="check-row"><input id="chkHideHead" type="checkbox"><span>Скрыть шлем</span></label>
+          </div>
+          <div class="hint">
+            Золотой каркас показывает точные габариты ванильного игрока: голова 8×8×8, торс 8×12×4, руки/ноги 4×12×4 px (32 px = 1.88 м).
+          </div>
+        </section>
+      </aside>
+
+      <!-- Center 3D Viewport -->
+      <section class="viewport-wrap">
+        <canvas id="glCanvas"></canvas>
+
+        <div class="hud top-left">
+          <div class="hud-badge" id="hudModeTitle">СТУДИЯ 360°</div>
+          <div class="hud-sub" id="hudSuitTitle">Загрузка...</div>
+        </div>
+
+        <div class="hud top-right">
+          <div class="cam-pills" id="camPresetBtns">
+            <button data-cam="threeQuarter" class="active">3/4</button>
+            <button data-cam="front">Спереди</button>
+            <button data-cam="side">Сбоку</button>
+            <button data-cam="back">Сзади</button>
+            <button data-cam="head">Шлем</button>
+            <button data-cam="hand">Куб-рука</button>
+          </div>
+        </div>
+
+        <div class="hud bottom-left hint-bar">
+          ЛКМ — вращать · ПКМ — панорама · Колесо — зум · R — обновить модель · T — турнтейбл
+        </div>
+      </section>
+
+      <!-- Right Rail: Live QA Diagnostics, Inventory Icon & Texture Preview -->
+      <aside class="panel right-panel">
+        <section class="card">
+          <h2>Превью слота инвентаря</h2>
+          <div class="inv-preview-box">
+            <div class="inv-slot slot-128">
+              <img id="iconPreview128" alt="Иконка 128x128">
+              <span class="slot-label">128×128</span>
+            </div>
+            <div class="inv-slot-col">
+              <div class="inv-slot slot-64">
+                <img id="iconPreview64" alt="Иконка 64x64">
+                <span class="slot-label">64×64</span>
+              </div>
+              <button id="btnCaptureIcon" class="btn-outline small-btn" title="Снять прозрачную иконку 128×128 с 3D-модели">Снять PNG</button>
+            </div>
+          </div>
+          <div class="hint" id="iconStatusHint">Загрузка иконки...</div>
+        </section>
+
+        <section class="card">
+          <h2>QA-диагностика модели</h2>
+          <div class="diag-list" id="diagSummary"></div>
+          <div class="group-table-wrap">
+            <table class="group-table">
+              <thead>
+                <tr><th>Группа</th><th>Трис</th><th>Y (px)</th></tr>
+              </thead>
+              <tbody id="groupTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Атлас текстуры</h2>
+          <div class="tex-preview-wrap">
+            <img id="texPreviewImg" alt="Texture Atlas">
+          </div>
+          <div class="hint mono" id="texSizeHint">—</div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="/studio.js"></script>
+</body>
+</html>

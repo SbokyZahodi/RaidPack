@@ -23,8 +23,26 @@ public final class NpcFactions {
     private static String kind(LivingEntity entity) {
         return entity instanceof MutantEntity ? "mutant_" + MutantContent.kind(entity.getType()).id() : "human";
     }
+    /**
+     * Granit underground garrison mobs (zombified & subterranean mutants under shared psi control)
+     * never fight one another — preventing off-screen floor-wide infighting before the player arrives.
+     */
+    public static boolean sameDungeonGarrison(LivingEntity first, LivingEntity second) {
+        return first != null && second != null
+                && sameDungeonGarrisonTags(first.getTags(), second.getTags());
+    }
+
+    public static boolean sameDungeonGarrisonTags(java.util.Set<String> firstTags, java.util.Set<String> secondTags) {
+        if (firstTags == null || secondTags == null) return false;
+        String tag = com.raidpack.extraction.granit.GranitDungeonDirector.ENTITY_TAG;
+        return firstTags.contains(tag) && secondTags.contains(tag);
+    }
+
     public static boolean attacks(LivingEntity first, LivingEntity second) {
         if (first == second || second instanceof CorpseEntity || !second.isAlive()) return false;
+        if (first instanceof com.raidpack.ai.trade.BaseNpcState
+                || second instanceof com.raidpack.ai.trade.BaseNpcState) return false;
+        if (sameDungeonGarrison(first, second)) return false;
         if (second instanceof AutoGunOperator && !managed(second)) return false;
         if (!(second instanceof MutantEntity) && FactionMembership.of(second) == Faction.NONE) return false;
         if (EncounterRules.attacks(kind(first), FactionMembership.of(first), kind(second), FactionMembership.of(second),
@@ -40,6 +58,10 @@ public final class NpcFactions {
     @SubscribeEvent public static void target(LivingChangeTargetEvent event) {
         if (event.getEntity().level().isClientSide || event.getNewTarget() == null) return;
         LivingEntity npc = event.getEntity(), target = event.getNewTarget();
+        if (sameDungeonGarrison(npc, target)) {
+            event.setNewTarget(null);
+            return;
+        }
         if (npc instanceof AutoGunOperator && managed(npc) && !attacks(npc, target)) event.setNewTarget(null);
         // Prey may defend itself; related mutants must never retaliate against their own kind.
         if (npc instanceof MutantEntity && target instanceof MutantEntity

@@ -87,12 +87,26 @@ public final class UndergroundAmbienceProfileTest {
         // Region descriptor matching.
         check(UndergroundAmbienceProfile.isUndergroundRegionDescriptor("agroprom_nii_lab_rad", "anomaly_zone_electra"),
                 "NII lab region id recognized");
+        check(UndergroundAmbienceProfile.isUndergroundRegionDescriptor("granit_dungeon_lab", "underground_lab"),
+                "Granit dungeon region recognized");
         check(UndergroundAmbienceProfile.isUndergroundRegionDescriptor("svalka_res_tunnel_rad_t2", "anomaly_zone_electra_t2"),
                 "RES tunnel region id recognized");
         check(UndergroundAmbienceProfile.isUndergroundRegionDescriptor("custom_01", "underground_lab"),
                 "generic underground_lab type recognized");
         check(!UndergroundAmbienceProfile.isUndergroundRegionDescriptor("svalka_carousel_dense", "anomaly_zone_carousel_dense_t2"),
                 "surface anomaly zone not misclassified as underground");
+
+        // Immediate single-column subterranean detection (tick 1 teleport, safe-zone bunkers, spectator).
+        check(!UndergroundAmbienceProfile.isSubterraneanImmediate(false, 15, 0, 0, 0),
+                "open surface must not trigger immediate subterranean flag");
+        check(!UndergroundAmbienceProfile.isSubterraneanImmediate(false, 0, 24, 1, 0),
+                "surface hangar single-block roof must not trigger immediate subterranean flag");
+        check(!UndergroundAmbienceProfile.isSubterraneanImmediate(false, 0, 6, 2, 0),
+                "shallow 2-layer surface roof must not trigger immediate subterranean flag");
+        check(UndergroundAmbienceProfile.isSubterraneanImmediate(true, 0, 33, 30, 29),
+                "Granit dungeon must trigger immediate subterranean flag on tick 1");
+        check(UndergroundAmbienceProfile.isSubterraneanImmediate(false, 0, 12, 9, 7),
+                "unmarked buried bunker must trigger immediate subterranean flag");
     }
 
     private static void testLeakSoundFiltering() {
@@ -106,20 +120,40 @@ public final class UndergroundAmbienceProfileTest {
                 "swamp frogs blocked underground");
         check(!UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "animals.frog1", 15, 0.0F),
                 "swamp frogs remain allowed outdoors in open marsh");
+        // AmbientSounds crows and outdoor birds blocked inside dark rooms/bunkers and underground, allowed outdoors.
+        check(UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "animals.crow", 0, 0.0F),
+                "AmbientSounds crows blocked inside dark enclosed rooms/bunkers even before full ramp");
+        check(UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "animals.crow", 0, 0.0F, true),
+                "AmbientSounds crows blocked immediately when physically underground");
+        check(UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "animals.bird-ambience1", 2, 0.0F),
+                "AmbientSounds forest birds blocked inside sealed dark interiors");
+        check(!UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "animals.crow", 15, 0.0F),
+                "AmbientSounds crows remain allowed outdoors");
+        // RaidPack distant crows and roars blocked underground and immediately on physical burial, allowed outdoors.
+        check(UndergroundAmbienceProfile.shouldBlockWorldSound("raidpack", "blowout_crows", 0, 0.8F),
+                "RaidPack distant crows blocked when underground immersion is active");
+        check(UndergroundAmbienceProfile.shouldBlockWorldSound("raidpack", "blowout_crows", 0, 0.0F, true),
+                "RaidPack distant crows blocked immediately when physically underground");
+        check(UndergroundAmbienceProfile.shouldBlockWorldSound("raidpack", "zone_distant_roar", 0, 0.0F, true),
+                "RaidPack distant roars blocked immediately when physically underground");
+        check(!UndergroundAmbienceProfile.shouldBlockWorldSound("raidpack", "blowout_crows", 15, 0.0F, false),
+                "RaidPack distant crows allowed outdoors");
         // AmbientSounds cave loops blocked; outdoor wind blocked underground but allowed outside.
         check(UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "cave.cave1", 15, 0.0F),
                 "AmbientSounds cave loops must be blocked");
         check(UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "wind.light-wind", 0, 0.7F),
                 "surface wind blocked deep underground");
+        check(UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "wind.light-wind", 0, 0.0F, true),
+                "surface wind blocked immediately when physically underground");
         check(!UndergroundAmbienceProfile.shouldBlockWorldSound("ambientsounds", "wind.light-wind", 15, 0.0F),
                 "surface wind allowed outdoors");
         // Vanilla cave stingers blocked underground.
         check(UndergroundAmbienceProfile.shouldBlockWorldSound("minecraft", "ambient.cave", 0, 0.8F),
                 "vanilla minecraft cave stingers blocked underground");
         // Gameplay sounds never blocked.
-        check(!UndergroundAmbienceProfile.shouldBlockWorldSound("raidpack", "geiger_click", 0, 1.0F),
+        check(!UndergroundAmbienceProfile.shouldBlockWorldSound("raidpack", "geiger_click", 0, 1.0F, true),
                 "geiger clicks never blocked");
-        check(!UndergroundAmbienceProfile.shouldBlockWorldSound("tacz", "gun", 0, 1.0F),
+        check(!UndergroundAmbienceProfile.shouldBlockWorldSound("tacz", "gun", 0, 1.0F, true),
                 "gunfire never blocked");
     }
 
@@ -131,11 +165,16 @@ public final class UndergroundAmbienceProfileTest {
         var deepLab = UndergroundAmbienceProfile.computeMix(1.0F, 0.95F, true, 100L, false, false, 0.0F);
         var blowoutStrike = UndergroundAmbienceProfile.computeMix(1.0F, 0.95F, true, 100L, true, true, 0.0F);
         var combat = UndergroundAmbienceProfile.computeMix(1.0F, 0.95F, true, 100L, false, false, 0.85F);
-        check(shallow.equals(UndergroundAmbienceProfile.MixTargets.SILENT)
-                        && deepLab.equals(UndergroundAmbienceProfile.MixTargets.SILENT)
-                        && blowoutStrike.equals(UndergroundAmbienceProfile.MixTargets.SILENT)
-                        && combat.equals(UndergroundAmbienceProfile.MixTargets.SILENT),
-                "underground ambience beds and random one-shots stay off while only room reverb is active");
+        check(shallow.roomVolume() > 0.50F && shallow.droneVolume() == 0.0F && shallow.oneShotScale() > 0.50F,
+                "shallow underground engages single-stream concrete bed and spatial cues");
+        check(deepLab.roomVolume() > shallow.roomVolume() && deepLab.droneVolume() == 0.0F
+                        && deepLab.oneShotScale() > shallow.oneShotScale(),
+                "deep underground lab strengthens concrete bed and spatial cue presence");
+        check(blowoutStrike.roomVolume() > 0.0F && blowoutStrike.roomVolume() < deepLab.roomVolume() * 0.50F
+                        && blowoutStrike.oneShotScale() == 0.0F,
+                "blowout strike ducks concrete bed and suppresses random spatial one-shots");
+        check(combat.roomVolume() < deepLab.roomVolume() && combat.oneShotScale() < deepLab.oneShotScale(),
+                "active combat tension ducks underground ambience so gunfire and footsteps stay clear");
 
         check(UndergroundAmbienceProfile.surfaceRainScale(0.0F) == 1.0F,
                 "surface rain untouched above ground");

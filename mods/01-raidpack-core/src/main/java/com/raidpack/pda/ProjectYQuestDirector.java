@@ -34,7 +34,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.item.Rarity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -124,8 +123,6 @@ public final class ProjectYQuestDirector {
     /** Distance between the search-zone centre and the actual artefact spawn. */
     private static final int ARTEFACT_ZONE_OFFSET_MIN = 24;
     private static final int ARTEFACT_ZONE_OFFSET_RANGE = 32;
-    /** Radius at which the detector starts clicking near the buried artefact. */
-    private static final int ARTEFACT_HINT_RADIUS = 14;
     /** Horizontal clearance every quest objective keeps from the safe-zone border. */
     private static final int SAFE_ZONE_CLEARANCE = 64;
     /** Angle retries when placing the artefact tip zone away from the base. */
@@ -1214,11 +1211,6 @@ public final class ProjectYQuestDirector {
                     // Artefact is safe in the inventory: its ItemEntity copy
                     // (or the ground spawn) is no longer needed in the world.
                     discardStoredEntities(player, data);
-                } else {
-                    BlockPos artefact = artefactPosition(data);
-                    if (artefact != null) {
-                        changed |= tickArtefactHints(player, data, artefact);
-                    }
                 }
             }
         }
@@ -1679,9 +1671,6 @@ public final class ProjectYQuestDirector {
         if (!level.addFreshEntity(artefact)) {
             return null;
         }
-        level.sendParticles(ParticleTypes.END_ROD,
-                position.getX() + 0.5D, position.getY() + 1.2D, position.getZ() + 0.5D,
-                8, 0.4D, 0.5D, 0.4D, 0.02D);
         return artefact;
     }
 
@@ -1689,16 +1678,6 @@ public final class ProjectYQuestDirector {
         data.putInt(ARTEFACT_X_KEY, position.getX());
         data.putInt(ARTEFACT_Y_KEY, position.getY());
         data.putInt(ARTEFACT_Z_KEY, position.getZ());
-    }
-
-    private static BlockPos artefactPosition(CompoundTag data) {
-        if (!data.contains(ARTEFACT_X_KEY, Tag.TAG_INT)
-                || !data.contains(ARTEFACT_Y_KEY, Tag.TAG_INT)
-                || !data.contains(ARTEFACT_Z_KEY, Tag.TAG_INT)) {
-            return null;
-        }
-        return new BlockPos(data.getInt(ARTEFACT_X_KEY), data.getInt(ARTEFACT_Y_KEY),
-                data.getInt(ARTEFACT_Z_KEY));
     }
 
     /**
@@ -1776,36 +1755,6 @@ public final class ProjectYQuestDirector {
                 return;
             }
         }
-    }
-
-    /**
-     * Only visual searching aid: a faint end-rod pulse marks the artefact
-     * column while the player sweeps the advertised zone (BlowoutAftermath
-     * style), repeating faster inside detector range. No chat hints, no
-     * distance readouts — the player must find the exact spot on their own.
-     */
-    private static boolean tickArtefactHints(ServerPlayer player, CompoundTag data,
-                                              BlockPos artefact) {
-        ServerLevel level = player.serverLevel();
-        long gameTime = level.getGameTime();
-        long dx = (long) player.blockPosition().getX() - artefact.getX();
-        long dz = (long) player.blockPosition().getZ() - artefact.getZ();
-        long distanceSqr = dx * dx + dz * dz;
-        if (distanceSqr > (long) ARTEFACT_SEARCH_RADIUS * ARTEFACT_SEARCH_RADIUS
-                || !hasTarget(data)) {
-            return false;
-        }
-        boolean near = distanceSqr <= (long) ARTEFACT_HINT_RADIUS * ARTEFACT_HINT_RADIUS;
-        if (near && gameTime % 60L == 0L) {
-            level.sendParticles(ParticleTypes.END_ROD,
-                    artefact.getX() + 0.5D, artefact.getY() + 1.2D, artefact.getZ() + 0.5D,
-                    3, 0.3D, 0.4D, 0.3D, 0.01D);
-        } else if (!near && gameTime % 200L == 0L) {
-            level.sendParticles(ParticleTypes.END_ROD,
-                    artefact.getX() + 0.5D, artefact.getY() + 1.2D, artefact.getZ() + 0.5D,
-                    1, 0.2D, 0.4D, 0.2D, 0.0D);
-        }
-        return false;
     }
 
     /** Identifies stash cargo for presentation without changing saved quest bindings. */

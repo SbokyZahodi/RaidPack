@@ -109,6 +109,7 @@ if ($Restore) {
     & (Join-Path $PSScriptRoot 'configure-hysteria-armor.ps1') -InstancePath $InstancePath -Restore
     & (Join-Path $PSScriptRoot 'configure-hysteria-particles.ps1') -InstancePath $InstancePath -Restore
     & (Join-Path $PSScriptRoot 'configure-hysteria-headlamp.ps1') -InstancePath $InstancePath -Restore
+    & (Join-Path $PSScriptRoot 'configure-hysteria-underground.ps1') -InstancePath $InstancePath -Restore
     & (Join-Path $PSScriptRoot 'configure-foliage.ps1') -InstancePath $InstancePath -Restore
     if (Test-Path -LiteralPath $shaderFogBackup) {
         $fogBackup = Get-Content -LiteralPath $shaderFogBackup -Raw | ConvertFrom-Json
@@ -208,6 +209,7 @@ if (Test-Path -LiteralPath $shaderPath) {
 & (Join-Path $PSScriptRoot 'configure-hysteria-armor.ps1') -InstancePath $InstancePath
 & (Join-Path $PSScriptRoot 'configure-hysteria-particles.ps1') -InstancePath $InstancePath
 & (Join-Path $PSScriptRoot 'configure-hysteria-headlamp.ps1') -InstancePath $InstancePath
+& (Join-Path $PSScriptRoot 'configure-hysteria-underground.ps1') -InstancePath $InstancePath
 & (Join-Path $PSScriptRoot 'configure-foliage.ps1') -InstancePath $InstancePath
 & (Join-Path $PSScriptRoot 'build-atmosphere-pack.ps1')
 

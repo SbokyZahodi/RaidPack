@@ -1095,6 +1095,24 @@ public final class AnomalyZoneSpawner {
         return instances;
     }
 
+    /** Non-clustered wandering raid fields belonging to one raid boundary. */
+    public static List<AnomalyInstance> wanderingRaidInstances(String dimensionId, String boundaryId) {
+        if (dimensionId == null || boundaryId == null || boundaryId.isBlank()) {
+            return List.of();
+        }
+        ZoneRuntime runtime = RUNTIMES.get(dimensionId + "\nraid:" + boundaryId);
+        if (runtime == null) {
+            return List.of();
+        }
+        List<AnomalyInstance> instances = new ArrayList<>();
+        for (ActiveField field : runtime.fields) {
+            if (!field.clustered) {
+                instances.add(new AnomalyInstance(field.region, field.type, field.tier));
+            }
+        }
+        return instances;
+    }
+
     /** All active dynamic contamination footprints (clusters + floating radiation pockets) in one dimension. */
     public static List<DynamicRaidHazards.ExposureZone> dynamicExposureZones(String dimensionId) {
         List<DynamicRaidHazards.ExposureZone> zones = new ArrayList<>();

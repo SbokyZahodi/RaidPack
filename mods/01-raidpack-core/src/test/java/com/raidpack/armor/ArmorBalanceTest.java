@@ -212,6 +212,26 @@ public final class ArmorBalanceTest {
                         && !stat("ozk").neutralizes(InfectionType.PSI, InfectionTier.TIER_2),
                 "level gating must keep weak suits in the game");
 
+        // Concave tier leak: tiers 1-3 follow sqrt((threshold - protection) / threshold), tier 4 stays linear.
+        ArmorStats nearT1 = new ArmorStats(450, 0.0F, 0.0F, 0.25F, 0.15F, 0.30F, 0.0F);
+        check(Math.abs(nearT1.infectionLeakMultiplier(InfectionType.PSI, InfectionTier.TIER_1) - 1.0F) < 0.001F
+                        && Math.abs(nearT1.infectionLeakMultiplier(InfectionType.THERMAL, InfectionTier.TIER_1)
+                                - (float) Math.sqrt(0.5D)) < 0.001F
+                        && Math.abs(nearT1.infectionLeakMultiplier(InfectionType.BIO, InfectionTier.TIER_1)
+                                - (float) Math.sqrt(1.0D / 6.0D)) < 0.001F
+                        && nearT1.infectionLeakMultiplier(InfectionType.RADIATION, InfectionTier.TIER_1) == 0.0F,
+                "tier-1 leak must follow sqrt curve from 1.0 at 0% to 0.0 at 30%");
+        ArmorStats midSuit = new ArmorStats(750, 0.0F, 0.0F, 0.50F, 0.30F, 0.85F, 0.60F);
+        check(Math.abs(midSuit.infectionLeakMultiplier(InfectionType.THERMAL, InfectionTier.TIER_2)
+                                - (float) Math.sqrt(0.5D)) < 0.001F
+                        && Math.abs(midSuit.infectionLeakMultiplier(InfectionType.BIO, InfectionTier.TIER_2)
+                                - (float) Math.sqrt(1.0D / 6.0D)) < 0.001F
+                        && midSuit.infectionLeakMultiplier(InfectionType.PSI, InfectionTier.TIER_2) == 0.0F
+                        && Math.abs(midSuit.infectionLeakMultiplier(InfectionType.RADIATION, InfectionTier.TIER_3)
+                                - (float) Math.sqrt(0.05D / 0.90D)) < 0.001F
+                        && Math.abs(midSuit.infectionLeakMultiplier(InfectionType.RADIATION, InfectionTier.TIER_4) - 0.15F) < 0.001F,
+                "tier-2/3 sqrt leak and tier-4 linear leak failed");
+
         // AO ladder must rise monotonically.
         check(stat("ao1").bullet() < stat("ao2").bullet()
                 && stat("ao2").bullet() < stat("ao3").bullet()

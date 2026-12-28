@@ -7,7 +7,11 @@ import com.raidpack.ai.awareness.ThreatSelectionRules;
 import com.raidpack.ai.corpse.CorpseEntity;
 import com.raidpack.anomalies.AnomalyImpactDamage;
 import com.raidpack.anomalies.AnomalyManager;
+import com.raidpack.network.ModNetworking;
 import com.raidpack.world.StandingSurface;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.HitResult;
@@ -35,7 +39,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.network.NetworkHooks;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Server-authoritative melee creature with attack timing shared by AI and rendering.
@@ -63,6 +70,9 @@ public final class MutantEntity extends Monster {
     /** Monotonic pulse counter that triggers client glitch/afterimage bursts on state transitions. */
     private static final EntityDataAccessor<Byte> DATA_CLOAK_PULSE =
             SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BYTE);
+    /** Synced skeletal pose override for chimera crouch-coil, mid-air leap and landing recovery. */
+    private static final EntityDataAccessor<Byte> DATA_CHIMERA_POSE =
+            SynchedEntityData.defineId(MutantEntity.class, EntityDataSerializers.BYTE);
     private Vec3 attackAdvance = Vec3.ZERO;
     /** Server-side gate: true while attackAdvance owns planar velocity; false during mobile follow-through. */
     private boolean attackMovementLocked;
@@ -85,6 +95,27 @@ public final class MutantEntity extends Monster {
     /** Damage accumulated within a short window while exposed (drives evasive breakaway). */
     private float recentDamageSum;
     private int recentDamageTicks;
+    /** Pseudogiant enrage surge, burst-fire counter, wounded roar gate and wall-stagger vulnerability. */
+    private int pgEnrageTicks;
+    private float pgBurstDamage;
+    private int pgBurstTicks;
+    private boolean pgWallStaggered;
+    private boolean pgWoundedRoarDone;
+    /** Chimera coil-interrupt damage, close-range burst damage and landing pose timer. */
+    private float chCoilDamage;
+    private float chBurstDamage;
+    private int chBurstTicks;
+    private int chLandPoseTicks;
+    /** Pack psychology, wave coordination and swarm panic timers for Zone fauna. */
+    private int packRallyTicks;
+    private int packMoraleShockTicks;
+    private long lastLeapTick = Long.MIN_VALUE;
+    private long lastChargeTick = Long.MIN_VALUE;
+    private boolean boarChargingNow;
+    private int swarmRecentLosses;
+    private int swarmLossTimer;
+    private int swarmScatterTicks;
+    private boolean snorkMissEvadePending;
     /** Ticks until the canine pack may howl again. */
     private int howlCooldown;
     private int packAlertCooldown;
@@ -131,6 +162,16 @@ public final class MutantEntity extends Monster {
     private float cloakGlitch, prevCloakGlitch;
     private byte lastCloakPulse;
     private boolean cloakPulseReady, pendingWakeCapture;
+    /** Client-side chimera smooth pose blend, ballistic leap pitch and banking turn roll (updated once per tick). */
+    private byte chClientPose, chClientPrevPose;
+    private float chPoseAge, chPrevPoseAge;
+    private float chSpecialWeight, chPrevSpecialWeight;
+    private float chCrossWeight = 1.0F, chPrevCrossWeight = 1.0F;
+    private String chLastSpecialClip = "attack_move";
+    private float chLastSpecialTime = ChimeraRules.LAND_END_SEC;
+    private float chPitch, chPrevPitch;
+    private float chRoll, chPrevRoll;
+    private double chClientVy;
 
     public MutantEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -146,7 +187,7 @@ public final class MutantEntity extends Monster {
         goalSelector.addGoal(2, new MutantFleeGoal(this));
         goalSelector.addGoal(3, new MutantInvestigateGoal(this));
         goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, .50) {
-            { setInterval(10); }
+            { setInterval(45); }
             @Override public boolean canUse() {
                 if (getTarget() != null || isEscapingAnomaly() || isFleeing()
                         || isInvestigatingNoise() || ugReturningHome || getTags().contains(
@@ -195,27 +236,52 @@ public final class MutantEntity extends Monster {
         // Saved entities retain their old base attributes. Apply the species balance
         // once to existing mobs too; equipment/effect modifiers remain intact.
         if (!speedInitialized) {
-            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(MutantCombatRules.baseSpeed(MutantContent.kind(getType()).id()));
+            String initKind = MutantContent.kind(getType()).id();
+            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(MutantCombatRules.baseSpeed(initKind));
             getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(40);
             var step = getAttribute(ForgeMod.STEP_HEIGHT_ADDITION.get());
             if (step != null) step.setBaseValue(MutantSlopeRules.STEP_BONUS);
+            if ("pseudogigant".equals(initKind)) {
+                var kb = getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+                if (kb != null) kb.setBaseValue(PseudogiantRules.KNOCKBACK_RESISTANCE);
+                var hpAttr = getAttribute(Attributes.MAX_HEALTH);
+                if (hpAttr != null && hpAttr.getBaseValue() > PseudogiantRules.BASE_HEALTH + 1.0D) {
+                    float ratio = getHealth() / Math.max(1.0F, getMaxHealth());
+                    hpAttr.setBaseValue(PseudogiantRules.BASE_HEALTH);
+                    setHealth(Math.max(1.0F, Math.min(getMaxHealth(), ratio * getMaxHealth())));
+                }
+            }
             speedInitialized = true;
         }
         if (lungeCooldown > 0) lungeCooldown--;
         if (lungeGraceTicks > 0) lungeGraceTicks--;
         if (lungeActiveTicks > 0) {
             lungeActiveTicks--;
-            if (onGround()) {
-                if (++lungeGroundedTicks >= 3) {
-                    lungeActiveTicks = 0;
+            boolean groundedEnd = onGround() && ++lungeGroundedTicks >= 3;
+            if (!onGround()) lungeGroundedTicks = 0;
+            if (groundedEnd || lungeActiveTicks == 0) {
+                lungeActiveTicks = 0;
+                if (isSnork() && chimeraPose() == ChimeraRules.POSE_LEAP) {
+                    startChimeraLandPose();
+                    if (!lungeHitDone) {
+                        snorkMissEvadePending = true;
+                    }
                 }
-            } else {
-                lungeGroundedTicks = 0;
             }
         }
         if (vanishCooldown > 0) vanishCooldown--;
         if (stalkBreathCooldown > 0) stalkBreathCooldown--;
         if (recentDamageTicks > 0 && --recentDamageTicks == 0) recentDamageSum = 0.0F;
+        if (pgEnrageTicks > 0) pgEnrageTicks--;
+        if (pgBurstTicks > 0 && --pgBurstTicks == 0) pgBurstDamage = 0.0F;
+        if (chBurstTicks > 0 && --chBurstTicks == 0) chBurstDamage = 0.0F;
+        if (chLandPoseTicks > 0 && --chLandPoseTicks == 0 && chimeraPose() == ChimeraRules.POSE_LAND) {
+            setChimeraPose(ChimeraRules.POSE_NONE);
+        }
+        if (packRallyTicks > 0) packRallyTicks--;
+        if (packMoraleShockTicks > 0) packMoraleShockTicks--;
+        if (swarmScatterTicks > 0) swarmScatterTicks--;
+        if (swarmLossTimer > 0 && --swarmLossTimer == 0) swarmRecentLosses = 0;
         if (howlCooldown > 0) howlCooldown--;
         if (packAlertCooldown > 0) packAlertCooldown--;
         if (pressureTicks > 0) pressureTicks--;
@@ -238,9 +304,13 @@ public final class MutantEntity extends Monster {
             if (!isEscapingAnomaly() && !isFleeing() && !isInvestigatingNoise()) setRunning(false);
         }
         switch (MutantContent.kind(getType()).id()) {
-            case "snork", "chimera", "cat" -> { if (!isAttacking() && !isEscapingAnomaly()) tickLunge(); }
+            case "snork", "cat" -> { if (!isAttacking() && !isEscapingAnomaly()) tickLunge(); }
+            case "pseudodog" -> {
+                if (!isAttacking() && !isEscapingAnomaly()) tickLunge();
+                tickHowl();
+            }
             case "krovosos" -> tickBloodsuckerCloak();
-            case "dog", "pseudodog" -> tickHowl();
+            case "dog" -> tickHowl();
             default -> { }
         }
     }
@@ -250,17 +320,28 @@ public final class MutantEntity extends Monster {
         float effective = lungeGraceTicks > 0 ? Math.max(0.0F, fallDistance - 3.0F) : fallDistance;
         return super.causeFallDamage(effective, multiplier, source);
     }
-    /** Snork, chimera and cat: velocity-led, distance-scaled pounce with collider-LOS and ceiling checks. */
+    /** Snork, cat and pseudodog: velocity-led, distance-scaled pounce with pack staggering and LOS checks. */
     private void tickLunge() {
         LivingEntity target = getTarget();
         if (target == null || !onGround() || lungeCooldown > 0 || !CombatPerception.visible(this, target)) return;
         String kind = MutantContent.kind(getType()).id();
+        if ("snork".equals(kind)) {
+            long latestKinLeap = Long.MIN_VALUE;
+            for (MutantEntity kin : combatPack(target, 20.0D)) {
+                if (kin != this && kin.lastLeapTick > latestKinLeap) {
+                    latestKinLeap = kin.lastLeapTick;
+                }
+            }
+            if (!PackMutantRules.canSnorkLeapWithPack(level().getGameTime(), latestKinLeap)) return;
+        }
         Vec3 rawDir = target.position().subtract(position()).multiply(1, 0, 1);
         if (rawDir.lengthSqr() < 1.0E-6) return;
         double rawDist = Math.sqrt(rawDir.lengthSqr());
         double heightDiff = target.getY() - getY();
         boolean lowCeiling = hasLowCeiling(target);
-        MutantCombatRules.LungeImpulse baseImpulse = MutantCombatRules.lungeImpulse(kind, rawDist, heightDiff, lowCeiling);
+        MutantCombatRules.LungeImpulse baseImpulse = "pseudodog".equals(kind)
+                ? PackMutantRules.pseudodogLungeImpulse(rawDist, heightDiff)
+                : MutantCombatRules.lungeImpulse(kind, rawDist, heightDiff, lowCeiling);
         if (baseImpulse == null) return;
         double airTicks = MutantCombatRules.lungeAirTicks(baseImpulse.vertical(), heightDiff);
         MutantCombatRules.Point2D predicted = MutantCombatRules.lungeAimPoint(
@@ -277,7 +358,9 @@ public final class MutantEntity extends Monster {
         if (direction.lengthSqr() < 1.0E-6) return;
         if (DetectionRules.horizontalAngleDegrees(getYRot(), direction.x, direction.z) > 42.0D) return;
         double aimDist = Math.sqrt(direction.lengthSqr());
-        MutantCombatRules.LungeImpulse impulse = MutantCombatRules.lungeImpulse(kind, aimDist, heightDiff, lowCeiling);
+        MutantCombatRules.LungeImpulse impulse = "pseudodog".equals(kind)
+                ? PackMutantRules.pseudodogLungeImpulse(aimDist, heightDiff)
+                : MutantCombatRules.lungeImpulse(kind, aimDist, heightDiff, lowCeiling);
         if (impulse == null) impulse = baseImpulse;
         Vec3 norm = direction.normalize();
         Vec3 landing = aimPoint.add(norm.scale(0.8D));
@@ -286,14 +369,29 @@ public final class MutantEntity extends Monster {
         if (!MutantCombatRules.allowSpecialAdvance(inAnomalyZone(target),
                 laneCrossesAnomalyZone(getX(), getZ(), landing.x, landing.z, 0))) return;
         setYRot((float) Math.toDegrees(Math.atan2(norm.z, norm.x)) - 90.0F);
-        setDeltaMovement(norm.x * impulse.horizontal(), impulse.vertical(), norm.z * impulse.horizontal());
+        double vx = norm.x * impulse.horizontal();
+        double vz = norm.z * impulse.horizontal();
+        setOnGround(false);
+        setDeltaMovement(vx, impulse.vertical(), vz);
+        inertiaX = vx;
+        inertiaZ = vz;
+        inertiaAir = true;
+        inertiaReady = true;
         hasImpulse = true;
         lungeGraceTicks = 24;
-        lungeActiveTicks = 18;
+        lungeActiveTicks = "pseudodog".equals(kind) ? 14 : 18;
         lungeGroundedTicks = 0;
         lungeHitDone = false;
-        lungeCooldown = "chimera".equals(kind) ? 80 : "cat".equals(kind) ? 50 : 65;
-        playSound(MutantContent.sound(getType(), "attack"), 1, 0.8F);
+        lastLeapTick = level().getGameTime();
+        if ("snork".equals(kind)) {
+            snorkMissEvadePending = false;
+            setChimeraPose(ChimeraRules.POSE_LEAP);
+        }
+        lungeCooldown = "pseudodog".equals(kind) ? PackMutantRules.PSEUDODOG_LUNGE_COOLDOWN_TICKS
+                : "cat".equals(kind) ? 50 : 65;
+        float leapVol = "cat".equals(kind) ? 0.70F : 1.0F;
+        float leapPitch = "cat".equals(kind) ? (0.96F + getRandom().nextFloat() * 0.12F) : 0.8F;
+        playSound(MutantContent.sound(getType(), "attack"), leapVol, leapPitch);
     }
 
     void setTrackedTargetVelocity(double vx, double vz) {
@@ -312,12 +410,16 @@ public final class MutantEntity extends Monster {
         setDeltaMovement(v.x * 0.35D, Math.min(v.y, 0.05D), v.z * 0.35D);
         inertiaX *= 0.35D;
         inertiaZ *= 0.35D;
+        if (isSnork()) {
+            snorkMissEvadePending = false;
+            startChimeraLandPose();
+        }
     }
 
     double planarSpeed() {
         return Math.hypot(inertiaX, inertiaZ);
     }
-    private boolean hasLowCeiling(LivingEntity target) {
+    boolean hasLowCeiling(LivingEntity target) {
         double headClearY = Math.max(getY(), target.getY()) + getBbHeight() + 1.15D;
         BlockPos aboveSelf = BlockPos.containing(getX(), headClearY, getZ());
         if (!level().getBlockState(aboveSelf).getCollisionShape(level(), aboveSelf).isEmpty()) return true;
@@ -358,6 +460,157 @@ public final class MutantEntity extends Monster {
 
     public boolean isBloodsucker() {
         return "krovosos".equals(MutantContent.kind(getType()).id());
+    }
+
+    public boolean isChimera() {
+        return "chimera".equals(MutantContent.kind(getType()).id());
+    }
+
+    public boolean isSnork() {
+        return "snork".equals(MutantContent.kind(getType()).id());
+    }
+
+    boolean isPackRallied() {
+        return packRallyTicks > 0;
+    }
+
+    int packMoraleShockTicks() {
+        return packMoraleShockTicks;
+    }
+
+    long lastChargeTick() {
+        return lastChargeTick;
+    }
+
+    boolean isBoarChargingNow() {
+        return boarChargingNow;
+    }
+
+    void setBoarChargingState(boolean charging) {
+        boarChargingNow = charging;
+        if (charging) lastChargeTick = level().getGameTime();
+    }
+
+    boolean isSwarmScattering() {
+        return swarmScatterTicks > 0;
+    }
+
+    boolean consumeSnorkMissEvade() {
+        if (!snorkMissEvadePending) return false;
+        snorkMissEvadePending = false;
+        return true;
+    }
+
+    private void recordTushkanPackLoss() {
+        if (!isAlive()) return;
+        swarmRecentLosses++;
+        swarmLossTimer = PackMutantRules.TUSHKAN_SCATTER_LOSS_WINDOW_TICKS;
+        if (swarmRecentLosses >= PackMutantRules.TUSHKAN_SCATTER_LOSS_THRESHOLD) {
+            swarmScatterTicks = PackMutantRules.TUSHKAN_SCATTER_TICKS;
+            swarmRecentLosses = 0;
+        }
+    }
+
+    public byte chimeraPose() {
+        return entityData.get(DATA_CHIMERA_POSE);
+    }
+
+    void setChimeraPose(byte pose) {
+        if (entityData.get(DATA_CHIMERA_POSE) != pose) {
+            entityData.set(DATA_CHIMERA_POSE, pose);
+        }
+        if (pose != ChimeraRules.POSE_LAND) {
+            chLandPoseTicks = 0;
+        }
+    }
+
+    void startChimeraLandPose() {
+        chLandPoseTicks = ChimeraRules.LAND_POSE_TICKS;
+        entityData.set(DATA_CHIMERA_POSE, ChimeraRules.POSE_LAND);
+    }
+
+    void resetChimeraCoilDamage() {
+        chCoilDamage = 0.0F;
+    }
+
+    boolean consumeChimeraCoilInterrupt() {
+        if (chCoilDamage >= ChimeraRules.COIL_INTERRUPT_DAMAGE) {
+            chCoilDamage = 0.0F;
+            return true;
+        }
+        return false;
+    }
+
+    boolean consumeChimeraCloseBurst() {
+        if (chBurstTicks > 0 && chBurstDamage >= ChimeraRules.CLOSE_BURST_EVADE_DAMAGE) {
+            chBurstDamage = 0.0F;
+            chBurstTicks = 0;
+            return true;
+        }
+        return false;
+    }
+
+    void launchChimeraLeap(Vec3 normDir, MutantCombatRules.LungeImpulse impulse) {
+        setYRot((float) Math.toDegrees(Math.atan2(normDir.z, normDir.x)) - 90.0F);
+        double vx = normDir.x * impulse.horizontal();
+        double vz = normDir.z * impulse.horizontal();
+        setOnGround(false);
+        setDeltaMovement(vx, impulse.vertical(), vz);
+        inertiaX = vx;
+        inertiaZ = vz;
+        inertiaAir = true;
+        inertiaReady = true;
+        hasImpulse = true;
+        lungeGraceTicks = 28;
+        setChimeraPose(ChimeraRules.POSE_LEAP);
+        playSound(MutantContent.sound(getType(), "attack"), 1.35F, 0.88F);
+    }
+
+    void dampenChimeraLanding() {
+        Vec3 v = getDeltaMovement();
+        setDeltaMovement(v.x * 0.35D, Math.min(v.y, 0.04D), v.z * 0.35D);
+        inertiaX *= 0.35D;
+        inertiaZ *= 0.35D;
+    }
+
+    public float chimeraPitch(float partial) {
+        return Mth.lerp(partial, chPrevPitch, chPitch);
+    }
+
+    public float chimeraRoll(float partial) {
+        return Mth.lerp(partial, chPrevRoll, chRoll);
+    }
+
+    public float chimeraSpecialWeight(float partial) {
+        return Mth.lerp(partial, chPrevSpecialWeight, chSpecialWeight);
+    }
+
+    public float chimeraCrossWeight(float partial) {
+        return Mth.lerp(partial, chPrevCrossWeight, chCrossWeight);
+    }
+
+    public byte chimeraClientPose() {
+        return chClientPose;
+    }
+
+    public byte chimeraClientPrevPose() {
+        return chClientPrevPose;
+    }
+
+    public float chimeraPoseAge(float partial) {
+        return Mth.lerp(partial, chPrevPoseAge, chPoseAge);
+    }
+
+    public String chimeraLastSpecialClip() {
+        return chLastSpecialClip;
+    }
+
+    public float chimeraLastSpecialTime() {
+        return chLastSpecialTime;
+    }
+
+    public double chimeraClientVy() {
+        return chClientVy;
     }
 
     public byte cloakState() {
@@ -469,13 +722,44 @@ public final class MutantEntity extends Monster {
         pendingWakeCapture = false;
         return capture;
     }
-    /** Pseudogiant: a ground shockwave slam that hurls unobstructed hostile creatures within 7m. */
+    public boolean isPseudogiant() {
+        return "pseudogigant".equals(MutantContent.kind(getType()).id());
+    }
+
+    boolean isPseudogiantEnraged() {
+        return isPseudogiant() && PseudogiantRules.isEnraged(
+                getHealth() / Math.max(1.0F, getMaxHealth()), pgEnrageTicks);
+    }
+
+    void setPseudogiantWallStaggered(boolean staggered) {
+        pgWallStaggered = staggered;
+    }
+
+    void emitPseudogiantFeedback(byte kind, double x, double y, double z,
+                                 float radius, float strength, Map<UUID, Float> playerConcussions) {
+        if (!(level() instanceof ServerLevel server)) return;
+        double sendRadiusSqr = (radius + 6.0D) * (radius + 6.0D);
+        for (ServerPlayer player : server.players()) {
+            if (player.isSpectator()) continue;
+            double dx = player.getX() - x;
+            double dy = player.getY() - y;
+            double dz = player.getZ() - z;
+            if (dx * dx + dy * dy + dz * dz > sendRadiusSqr) continue;
+            float concussion = playerConcussions != null
+                    ? playerConcussions.getOrDefault(player.getUUID(), 0.0F) : 0.0F;
+            ModNetworking.sendToPlayer(player,
+                    new PseudogiantFeedbackPacket(kind, x, y, z, radius, strength, concussion));
+        }
+    }
+
+    /** Pseudogiant: two-ring seismic shockwave slam with jump counterplay and concussion. */
     void performSlam() {
-        double damage = getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.5;
+        double baseDamage = getAttributeValue(Attributes.ATTACK_DAMAGE);
         String kind = MutantContent.kind(getType()).id();
-        double r = MutantCombatRules.SLAM_RADIUS;
-        AABB area = new AABB(getX() - r, getY() - MutantCombatRules.SLAM_MAX_DY_DOWN, getZ() - r,
-                getX() + r, getY() + MutantCombatRules.SLAM_MAX_DY_UP, getZ() + r);
+        double r = PseudogiantRules.SLAM_OUTER_RADIUS;
+        AABB area = new AABB(getX() - r, getY() - PseudogiantRules.SLAM_MAX_DY_DOWN, getZ() - r,
+                getX() + r, getY() + PseudogiantRules.SLAM_MAX_DY_UP, getZ() + r);
+        Map<UUID, Float> concussions = new HashMap<>();
         for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, area,
                 entity -> entity != this && entity.isAlive() && !entity.isSpectator()
                         && !(entity instanceof CorpseEntity)
@@ -486,16 +770,37 @@ public final class MutantEntity extends Monster {
             double dx = victim.getX() - getX();
             double dy = victim.getY() - getY();
             double dz = victim.getZ() - getZ();
-            if (!MutantCombatRules.inSlamShockwave(dx, dy, dz)) continue;
+            if (!PseudogiantRules.inOuterSlam(dx, dy, dz)) continue;
             if (!CombatPerception.visible(this, victim) && !clearShockwave(victim)) continue;
-            if (victim.hurt(damageSources().mobAttack(this), (float) damage)) {
+            PseudogiantRules.SlamEffect effect = PseudogiantRules.evaluateSlam(
+                    dx, dy, dz, baseDamage, victim.onGround());
+            if (!effect.affected()) continue;
+            if (effect.damage() > 0.05D) {
+                victim.hurt(damageSources().mobAttack(this), (float) effect.damage());
+            }
+            if (effect.horizontalKnockback() > 0.01D || effect.verticalKnockback() > 0.01D) {
                 Vec3 horiz = new Vec3(dx, 0.0D, dz);
                 Vec3 away = horiz.lengthSqr() > 1.0E-4D ? horiz.normalize() : new Vec3(1.0D, 0.0D, 0.0D);
-                victim.setDeltaMovement(victim.getDeltaMovement().add(away.x * 1.2D, 0.5D, away.z * 1.2D));
+                victim.setDeltaMovement(victim.getDeltaMovement().add(
+                        away.x * effect.horizontalKnockback(),
+                        effect.verticalKnockback(),
+                        away.z * effect.horizontalKnockback()));
                 victim.hurtMarked = true;
             }
+            if (effect.slownessTicks() > 0) {
+                victim.addEffect(new MobEffectInstance(
+                        MobEffects.MOVEMENT_SLOWDOWN, effect.slownessTicks(), effect.slownessAmplifier(), false, false, false));
+            }
+            if (effect.breakSprint()) {
+                victim.setSprinting(false);
+            }
+            if (victim instanceof ServerPlayer sp && effect.concussionTrauma() > 0.01F) {
+                concussions.put(sp.getUUID(), effect.concussionTrauma());
+            }
         }
-        playSound(MutantContent.sound(getType(), "attack"), 2, 0.7F);
+        emitPseudogiantFeedback(PseudogiantFeedbackPacket.KIND_SLAM,
+                getX(), getY(), getZ(), (float) PseudogiantRules.SLAM_SHAKE_RANGE, 1.35F, concussions);
+        playSound(MutantContent.sound(getType(), "attack"), 2.2F, 0.62F);
     }
     private boolean clearShockwave(LivingEntity victim) {
         Vec3 from = position().add(0.0D, 0.5D, 0.0D);
@@ -503,12 +808,20 @@ public final class MutantEntity extends Monster {
         return level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
                 .getType() == HitResult.Type.MISS;
     }
-    /** Canine packs: a howl in combat calls nearby packs of the same kind onto the prey. */
+    /** Canine packs: a howl calls kin, and a pseudodog alpha rallies dogs + pulses psy interference. */
     private void tickHowl() {
         LivingEntity target = getTarget();
         if (target == null || howlCooldown > 0) return;
-        howlCooldown = 400;
-        playSound(MutantContent.sound(getType(), "idle"), 3, 1);
+        boolean alpha = "pseudodog".equals(MutantContent.kind(getType()).id());
+        howlCooldown = alpha ? 220 : 400;
+        playSound(MutantContent.sound(getType(), "idle"), alpha ? 3.2F : 3.0F, alpha ? 0.88F : 1.0F);
+        if (alpha) {
+            for (MutantEntity kin : nearbyKin(24.0D)) {
+                kin.packRallyTicks = Math.max(kin.packRallyTicks, PackMutantRules.PSEUDODOG_RALLY_TICKS);
+            }
+            emitPseudogiantFeedback(PseudogiantFeedbackPacket.KIND_PSY_HOWL,
+                    getX(), getY(), getZ(), (float) PackMutantRules.PSEUDODOG_HOWL_PSY_RANGE, 0.72F, null);
+        }
         if (packAlertCooldown < 55) {
             alertPack(target, false, 48);
         }
@@ -516,10 +829,20 @@ public final class MutantEntity extends Monster {
     /** Shared hurt alarm includes fatal shots and works for summon/egg packs as well. */
     private void alertPack(LivingEntity threat, boolean casualty, double radius) {
         if (!validThreat(threat)) return;
+        String kind = MutantContent.kind(getType()).id();
         for (MutantEntity kin : nearbyKin(radius)) {
             if (kin == this) continue;
             kin.noticeThreat(threat, ThreatSelectionRules.Signal.ALLY_HIT);
-            if (casualty) kin.pressureTicks = Math.max(kin.pressureTicks, 160);
+            if (casualty) {
+                kin.pressureTicks = Math.max(kin.pressureTicks, 160);
+                if ("pseudodog".equals(kind) && "dog".equals(MutantContent.kind(kin.getType()).id())
+                        && distanceToSqr(kin) <= 28.0D * 28.0D) {
+                    kin.packMoraleShockTicks = Math.max(kin.packMoraleShockTicks,
+                            PackMutantRules.PSEUDODOG_ALPHA_DEATH_SHOCK_TICKS);
+                } else if ("tushkan".equals(kind) && distanceToSqr(kin) <= 18.0D * 18.0D) {
+                    kin.recordTushkanPackLoss();
+                }
+            }
         }
     }
     private List<MutantEntity> nearbyKin(double radius) {
@@ -655,6 +978,7 @@ public final class MutantEntity extends Monster {
     private boolean validThreat(LivingEntity threat) {
         if (threat == null || !threat.isAlive() || threat.level() != level() || !canAttack(threat)
                 || isAlliedTo(threat) || threat.isSpectator()
+                || com.raidpack.ai.compat.tacznpcs.NpcFactions.sameDungeonGarrison(this, threat)
                 || threat instanceof Player player && player.getAbilities().invulnerable) return false;
         UndergroundMutantRules.Bounds ugBounds = undergroundBounds();
         if (ugBounds != null && !UndergroundMutantRules.allowsThreat(
@@ -755,6 +1079,7 @@ public final class MutantEntity extends Monster {
     private boolean validFearSource(LivingEntity other) {
         if (other == null || other == this || !other.isAlive() || other.level() != level()
                 || other.isSpectator()
+                || other instanceof com.raidpack.ai.trade.BaseNpcState
                 || (other instanceof Player player && player.getAbilities().invulnerable)) {
             return false;
         }
@@ -930,7 +1255,7 @@ public final class MutantEntity extends Monster {
     }
 
     @Override public void tick() {
-        double beforeX = getX(), beforeZ = getZ();
+        double beforeX = getX(), beforeY = getY(), beforeZ = getZ();
         super.tick();
         if (level().isClientSide) {
             syncClientAttack(true);
@@ -983,23 +1308,100 @@ public final class MutantEntity extends Monster {
                 motionYaw = yBodyRot;
                 prevMotionYaw = motionYaw;
                 stillTicks = 0;
-            } else if (isAttacking()) {
+            } else if (isAttacking() || (isChimera() && chimeraPose() == ChimeraRules.POSE_COIL)) {
                 stillTicks = 0;
                 motionYaw = MutantLocomotion.steerYaw(motionYaw, getYRot(), 30F, .45F);
-            } else if (distance > .02F) {
+            } else if (distance > .008F) {
                 stillTicks = 0;
                 MutantLocomotion.Gait speciesGait = MutantLocomotion.gait(MutantContent.kind(getType()).id());
-                float heading = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90F;
-                float maxTurn = Math.max(20F, speciesGait.turnDegrees() * 1.5F);
-                motionYaw = MutantLocomotion.steerYaw(motionYaw, heading, maxTurn, .38F);
+                motionYaw = MutantLocomotion.nextMotionYaw(motionYaw, getYRot(), dx, dz, speciesGait);
             } else if (++stillTicks > 4) {
-                motionYaw = MutantLocomotion.steerYaw(motionYaw, yBodyRot, 16F, .25F);
+                MutantLocomotion.Gait speciesGait = MutantLocomotion.gait(MutantContent.kind(getType()).id());
+                motionYaw = MutantLocomotion.steerYaw(motionYaw, yBodyRot,
+                        Math.min(14F, speciesGait.turnDegrees() * 0.75F), .22F);
+            }
+            if (isChimera() || isSnork()) {
+                tickChimeraClientPose(getY() - beforeY);
             }
         }
     }
+
+    private void tickChimeraClientPose(double dy) {
+        boolean snork = isSnork();
+        chPrevPoseAge = chPoseAge;
+        chPrevSpecialWeight = chSpecialWeight;
+        chPrevCrossWeight = chCrossWeight;
+        chPrevPitch = chPitch;
+        chPrevRoll = chRoll;
+        double clampedDy = Math.abs(dy) < 2.0D ? dy : 0.0D;
+        chClientVy = chClientVy * 0.40D + clampedDy * 0.60D;
+        byte synced = chimeraPose();
+        if (synced != chClientPose) {
+            if (!snork && chClientPose == ChimeraRules.POSE_COIL) {
+                chLastSpecialClip = "attack";
+                chLastSpecialTime = ChimeraRules.coilClipTime(chPoseAge);
+            } else if (chClientPose == ChimeraRules.POSE_LEAP) {
+                chLastSpecialClip = snork ? "attack_move" : "attack";
+                chLastSpecialTime = snork
+                        ? PackMutantRules.snorkLeapClipTime(chPoseAge, chClientVy)
+                        : ChimeraRules.leapClipTime(chPoseAge, chClientVy);
+            } else if (chClientPose == ChimeraRules.POSE_LAND) {
+                chLastSpecialClip = snork ? "attack_move" : "attack";
+                chLastSpecialTime = snork
+                        ? PackMutantRules.snorkLandClipTime(chPoseAge)
+                        : ChimeraRules.landClipTime(chPoseAge);
+            }
+            chClientPrevPose = chClientPose;
+            chClientPose = synced;
+            chPrevPoseAge = 0.0F;
+            chPoseAge = 0.0F;
+            if (!snork && chClientPrevPose == ChimeraRules.POSE_COIL && chClientPose == ChimeraRules.POSE_LEAP) {
+                chPrevCrossWeight = 0.0F;
+                chCrossWeight = 0.0F;
+            } else {
+                chPrevCrossWeight = 1.0F;
+                chCrossWeight = 1.0F;
+            }
+        } else if (chClientPose != ChimeraRules.POSE_NONE) {
+            chPoseAge += 1.0F;
+        }
+        if (chClientPose != ChimeraRules.POSE_NONE) {
+            chSpecialWeight = Math.min(1.0F, chSpecialWeight + 0.34F);
+            chCrossWeight = Math.min(1.0F, chCrossWeight + 0.45F);
+            if (!snork && chClientPose == ChimeraRules.POSE_COIL) {
+                chLastSpecialClip = "attack";
+                chLastSpecialTime = ChimeraRules.coilClipTime(chPoseAge);
+            } else if (chClientPose == ChimeraRules.POSE_LEAP) {
+                chLastSpecialClip = snork ? "attack_move" : "attack";
+                chLastSpecialTime = snork
+                        ? PackMutantRules.snorkLeapClipTime(chPoseAge, chClientVy)
+                        : ChimeraRules.leapClipTime(chPoseAge, chClientVy);
+            } else if (chClientPose == ChimeraRules.POSE_LAND) {
+                chLastSpecialClip = snork ? "attack_move" : "attack";
+                chLastSpecialTime = snork
+                        ? PackMutantRules.snorkLandClipTime(chPoseAge)
+                        : ChimeraRules.landClipTime(chPoseAge);
+            }
+        } else {
+            chSpecialWeight = Math.max(0.0F, chSpecialWeight - 0.34F);
+        }
+        boolean airborneLeap = chClientPose == ChimeraRules.POSE_LEAP && !onGround();
+        float targetPitch = snork
+                ? PackMutantRules.snorkLeapPitchDegrees(chClientVy, airborneLeap)
+                : ChimeraRules.leapPitchDegrees(chClientVy, airborneLeap);
+        chPitch += (targetPitch - chPitch) * (airborneLeap ? 0.45F : 0.38F);
+        if (Math.abs(chPitch) < 0.08F && !airborneLeap) chPitch = 0.0F;
+
+        float yawDelta = Mth.wrapDegrees(motionYaw - prevMotionYaw);
+        float targetRoll = !snork && chClientPose == ChimeraRules.POSE_NONE && onGround() && !isAttacking()
+                ? ChimeraRules.turnRollDegrees(yawDelta, motionSpeed) : 0.0F;
+        chRoll += (targetRoll - chRoll) * 0.32F;
+        if (Math.abs(chRoll) < 0.08F && Math.abs(targetRoll) < 0.08F) chRoll = 0.0F;
+    }
     @Override protected float tickHeadTurn(float yRot, float animStep) {
         MutantLocomotion.Gait gait = MutantLocomotion.gait(MutantContent.kind(getType()).id());
-        this.yBodyRot = MutantLocomotion.steerYaw(this.yBodyRot, yRot, gait.turnDegrees(), gait.ease());
+        float target = MutantLocomotion.bodyTargetYaw(yRot, getYRot());
+        this.yBodyRot = MutantLocomotion.steerYaw(this.yBodyRot, target, gait.turnDegrees(), gait.ease());
         return animStep;
     }
     @Override public void travel(Vec3 input) {
@@ -1140,16 +1542,28 @@ public final class MutantEntity extends Monster {
         if (runDuration > 0 && runTime >= runDuration) runTime %= runDuration;
         prevWalkTime = walkTime;
         prevRunTime = runTime;
-        float blocksPerSec = motionSpeed * 20F;
-        if (blocksPerSec < .05F) return;
-        float walkRate = Math.min(1.85F, blocksPerSec / Math.max(.4F, walkClipSpeed));
-        float runRate = Math.min(2.45F, blocksPerSec / Math.max(.4F, runClipSpeed));
-        walkTime += walkRate * .05F;
-        runTime += runRate * .05F;
+        float turnYawDelta = Mth.wrapDegrees(motionYaw - prevMotionYaw);
+        float walkSpeed = MutantLocomotion.effectiveStrideSpeed(
+                motionSpeed, turnYawDelta, onGround(), isAttacking());
+        float walkBps = walkSpeed * 20F;
+        if (walkBps >= .04F) {
+            float walkRate = Math.min(1.85F, walkBps / Math.max(.4F, walkClipSpeed));
+            walkTime += walkRate * .05F;
+        }
+        float runBps = motionSpeed * 20F;
+        if (runBps >= .05F) {
+            float runRate = Math.min(2.45F, runBps / Math.max(.4F, runClipSpeed));
+            runTime += runRate * .05F;
+        }
     }
     public float walkTime(float partial) { return prevWalkTime + (walkTime - prevWalkTime) * partial; }
     public float runTime(float partial) { return prevRunTime + (runTime - prevRunTime) * partial; }
     public float motionSpeed(float partial) { return previousMotionSpeed + (motionSpeed - previousMotionSpeed) * partial; }
+    public float effectiveMotionSpeed(float partial) {
+        float base = motionSpeed(partial);
+        float turnYawDelta = Mth.wrapDegrees(motionYaw - prevMotionYaw);
+        return MutantLocomotion.effectiveStrideSpeed(base, turnYawDelta, onGround(), isAttacking());
+    }
     public boolean hasMotionYaw() { return motionYawReady; }
     public float motionYaw(float partial) { return Mth.rotLerp(partial, prevMotionYaw, motionYaw); }
     public boolean strideMoving() { return strideMoving; }
@@ -1178,7 +1592,38 @@ public final class MutantEntity extends Monster {
         return Mth.lerp(partial, from, to);
     }
     @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        boolean hurt = super.hurt(source, amount);
+        float effectiveAmount = (!level().isClientSide && isPseudogiant())
+                ? amount * PseudogiantRules.incomingDamageScale(pgWallStaggered)
+                : amount;
+        boolean wasPgEnraged = !level().isClientSide && isPseudogiant() && isPseudogiantEnraged();
+        boolean hurt = super.hurt(source, effectiveAmount);
+        if (hurt && !level().isClientSide && isPseudogiant() && isAlive()) {
+            pgBurstDamage += effectiveAmount;
+            pgBurstTicks = PseudogiantRules.BURST_WINDOW_TICKS;
+            boolean triggerRoar = false;
+            if (pgBurstDamage >= PseudogiantRules.BURST_ENRAGE_DAMAGE) {
+                pgBurstDamage = 0.0F;
+                pgBurstTicks = 0;
+                pgEnrageTicks = Math.max(pgEnrageTicks, PseudogiantRules.BURST_ENRAGE_TICKS);
+                if (!wasPgEnraged) triggerRoar = true;
+            }
+            if (!pgWoundedRoarDone && getHealth() / Math.max(1.0F, getMaxHealth()) <= PseudogiantRules.ENRAGE_HEALTH_FRACTION) {
+                pgWoundedRoarDone = true;
+                triggerRoar = true;
+            }
+            if (triggerRoar) {
+                emitPseudogiantFeedback(PseudogiantFeedbackPacket.KIND_ROAR,
+                        getX(), getY(), getZ(), (float) PseudogiantRules.ROAR_SHAKE_RANGE, 0.85F, null);
+                playSound(MutantContent.sound(getType(), "attack"), 2.0F, 0.56F);
+            }
+        }
+        if (hurt && !level().isClientSide && isChimera() && isAlive()) {
+            if (chimeraPose() == ChimeraRules.POSE_COIL) {
+                chCoilDamage += effectiveAmount;
+            }
+            chBurstDamage += effectiveAmount;
+            chBurstTicks = ChimeraRules.CLOSE_BURST_WINDOW_TICKS;
+        }
         if (hurt && !level().isClientSide && isBloodsucker()) {
             if (isCloaked() || isInvisible()) {
                 // Shattering cloak shifts into EXPOSED without counting the break hit as exposed burst fire.
@@ -1209,6 +1654,12 @@ public final class MutantEntity extends Monster {
         if (isBloodsucker() && isCloaked()) return null;
         return MutantContent.sound(getType(), "idle");
     }
+    @Override public int getAmbientSoundInterval() {
+        return "cat".equals(MutantContent.kind(getType()).id()) ? 160 : super.getAmbientSoundInterval();
+    }
+    @Override protected float getSoundVolume() {
+        return "cat".equals(MutantContent.kind(getType()).id()) ? 0.68F : super.getSoundVolume();
+    }
     @Override protected net.minecraft.sounds.SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource source) {
         return MutantContent.sound(getType(), "pain");
     }
@@ -1223,6 +1674,7 @@ public final class MutantEntity extends Monster {
         entityData.define(DATA_ATTACK_START, 0L);
         entityData.define(DATA_CLOAK_STATE, BloodsuckerRules.CLOAK_VISIBLE);
         entityData.define(DATA_CLOAK_PULSE, (byte) 0);
+        entityData.define(DATA_CHIMERA_POSE, ChimeraRules.POSE_NONE);
     }
     /** True once {@code CorpseSpawnEvents} replaced this body with a ragdoll. */
     public boolean hasCorpse() { return entityData.get(DATA_CORPSE); }

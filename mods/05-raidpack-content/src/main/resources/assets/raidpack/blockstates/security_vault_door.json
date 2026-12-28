@@ -359,6 +359,66 @@
     "facing=west,half=upper,lock=svalka_substation,sealed=false": {
       "model": "raidpack:block/security_vault_door_upper_open",
       "y": 270
+    },
+    "facing=north,half=lower,lock=granit_shortcut,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed"
+    },
+    "facing=north,half=lower,lock=granit_shortcut,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open"
+    },
+    "facing=north,half=upper,lock=granit_shortcut,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed"
+    },
+    "facing=north,half=upper,lock=granit_shortcut,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open"
+    },
+    "facing=east,half=lower,lock=granit_shortcut,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 90
+    },
+    "facing=east,half=lower,lock=granit_shortcut,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=granit_shortcut,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 90
+    },
+    "facing=east,half=upper,lock=granit_shortcut,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 90
+    },
+    "facing=south,half=lower,lock=granit_shortcut,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 180
+    },
+    "facing=south,half=lower,lock=granit_shortcut,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=granit_shortcut,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 180
+    },
+    "facing=south,half=upper,lock=granit_shortcut,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 180
+    },
+    "facing=west,half=lower,lock=granit_shortcut,sealed=true": {
+      "model": "raidpack:block/security_vault_door_lower_sealed",
+      "y": 270
+    },
+    "facing=west,half=lower,lock=granit_shortcut,sealed=false": {
+      "model": "raidpack:block/security_vault_door_lower_open",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=granit_shortcut,sealed=true": {
+      "model": "raidpack:block/security_vault_door_upper_sealed",
+      "y": 270
+    },
+    "facing=west,half=upper,lock=granit_shortcut,sealed=false": {
+      "model": "raidpack:block/security_vault_door_upper_open",
+      "y": 270
     }
   }
 }

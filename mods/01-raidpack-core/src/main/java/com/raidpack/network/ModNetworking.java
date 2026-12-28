@@ -319,6 +319,11 @@ public final class ModNetworking {
                 RoamingAnomalyEventPacket::decode,
                 RoamingAnomalyEventPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextPacketId++, com.raidpack.ai.mutant.PseudogiantFeedbackPacket.class,
+                com.raidpack.ai.mutant.PseudogiantFeedbackPacket::encode,
+                com.raidpack.ai.mutant.PseudogiantFeedbackPacket::decode,
+                com.raidpack.ai.mutant.PseudogiantFeedbackPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object packet) {

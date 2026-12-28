@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Predicate;
 
 /**
  * Pure geometry and timing rules of the convoy interception event. The squad
@@ -24,6 +25,12 @@ public final class ConvoyEventRules {
     public static final double SIDE_JITTER = 10;
     /** Both edge endpoints are pulled this far into the raid box. */
     public static final int EDGE_INSET = 40;
+    /** Horizontal sample spacing used to verify route legs stay clear of blocked zones. */
+    public static final double CLEARANCE_STEP = 4.0;
+    /** Horizontal buffer around safe zones so the squad never marches through or skirts bases. */
+    public static final double SAFE_ZONE_MARGIN = 24.0;
+    /** Horizontal buffer around extraction zones. */
+    public static final double EXTRACTION_MARGIN = 12.0;
     /** The squad never starts within this horizontal distance of a player. */
     public static final double START_PLAYER_DISTANCE = 96;
     /** A player this close makes the virtual squad physical. */
@@ -165,11 +172,20 @@ public final class ConvoyEventRules {
      * or the box is too narrow for the inset.
      */
     public static Route route(Box box, Random random, List<Spot> players) {
+        return route(box, random, players, null);
+    }
+
+    /**
+     * Picks a random pair of opposite edges and builds a route across the box
+     * whose waypoints and connecting segments avoid every point matching
+     * {@code blocked} (such as safe zones and extraction areas).
+     */
+    public static Route route(Box box, Random random, List<Spot> players, Predicate<Point> blocked) {
         int minSpan = EDGE_INSET * 2 + 16;
         if (box.maxX() - box.minX() < minSpan || box.maxZ() - box.minZ() < minSpan) return null;
         Side from = Side.values()[random.nextInt(Side.values().length)];
         Side to = from.opposite();
-        for (int attempt = 0; attempt < 48; attempt++) {
+        for (int attempt = 0; attempt < 96; attempt++) {
             double startLateral = lateral(from, box, random.nextDouble());
             Point start = edgePoint(from, startLateral, box);
             boolean clear = players.stream()
@@ -179,12 +195,42 @@ public final class ConvoyEventRules {
                 to = from.opposite();
                 continue;
             }
-            Point end = edgePoint(to, startLateral, box);
+            double endLateral = attempt < 64 ? startLateral : lateral(to, box, random.nextDouble());
+            Point end = edgePoint(to, endLateral, box);
             List<Point> points = line(start, end, box, random);
+            if (!routeClear(points, blocked)) {
+                from = Side.values()[random.nextInt(Side.values().length)];
+                to = from.opposite();
+                continue;
+            }
             Map<Integer, Integer> rests = rests(points.size(), random);
             return new Route(points, from, to, rests);
         }
         return null;
+    }
+
+    /** True when no waypoint or sampled segment point enters {@code blocked}. */
+    public static boolean routeClear(List<Point> points, Predicate<Point> blocked) {
+        if (blocked == null || points == null || points.isEmpty()) return true;
+        if (blocked.test(points.get(0))) return false;
+        for (int i = 1; i < points.size(); i++) {
+            if (!segmentClear(points.get(i - 1), points.get(i), blocked)) return false;
+        }
+        return true;
+    }
+
+    /** True when the straight segment from {@code from} to {@code to} stays clear of {@code blocked}. */
+    public static boolean segmentClear(Point from, Point to, Predicate<Point> blocked) {
+        if (blocked == null) return true;
+        double length = from.distance(to);
+        int steps = Math.max(1, (int) Math.ceil(length / CLEARANCE_STEP));
+        for (int i = 0; i <= steps; i++) {
+            double t = i / (double) steps;
+            double x = from.x() + (to.x() - from.x()) * t;
+            double z = from.z() + (to.z() - from.z()) * t;
+            if (blocked.test(new Point(x, z))) return false;
+        }
+        return true;
     }
 
     private static double lateral(Side edge, Box box, double t) {

@@ -187,11 +187,16 @@ public final class HideoutLaptopScreen extends Screen {
         c.box(card, fill, 0, 5);
         c.outline(card, border, confirming ? 1.1F : UiAnim.lerp(0.7F, 0.85F, hov), 5);
 
+        boolean twoRowMats = recipe.items().size() > 3;
+
         // Unobstructed floating output preview on top-left (no inner box).
-        Rect preview = new Rect(card.x() + 14, card.y() + 14, 80, 80);
+        int previewY = card.y() + (twoRowMats ? 10 : 14);
+        int previewSize = twoRowMats ? 74 : 80;
+        int iconSize = twoRowMats ? 62 : 68;
+        Rect preview = new Rect(card.x() + 14, previewY, previewSize, previewSize);
         ItemStack outStack = resolveStack(recipe.outputItemId());
         if (!outStack.isEmpty()) {
-            GlassItemIcons.renderModel(g, c.font, outStack, preview.centerX(), preview.centerY(), 68, 68, 0.92F);
+            GlassItemIcons.renderModel(g, c.font, outStack, preview.centerX(), preview.centerY(), iconSize, iconSize, 0.92F);
             if (c.over(preview)) hover = outStack;
         }
         if (recipe.outputCount() > 1) {
@@ -201,28 +206,48 @@ public final class HideoutLaptopScreen extends Screen {
         // Right title, optional rouble cost, and wrapped description.
         int rx = preview.right() + 14;
         int rr = card.right() - 12;
+        int titleY = card.y() + (twoRowMats ? 12 : 14);
         String outName = outStack.isEmpty() ? recipe.id() : outStack.getHoverName().getString();
         if (recipe.roubles() > 0) {
-            float pw = boldRight(c, money(recipe.roubles()), rr, card.y() + 14, 1.00F, affordable ? ACCENT : ERROR);
-            boldTextFit(c, outName, rx, card.y() + 14, 1.08F, (int) Math.floor(rr - rx - pw - 8), TEXT);
+            float pw = boldRight(c, money(recipe.roubles()), rr, titleY, 1.00F, affordable ? ACCENT : ERROR);
+            boldTextFit(c, outName, rx, titleY, 1.08F, (int) Math.floor(rr - rx - pw - 8), TEXT);
         } else {
-            boldTextFit(c, outName, rx, card.y() + 14, 1.08F, rr - rx, TEXT);
+            boldTextFit(c, outName, rx, titleY, 1.08F, rr - rx, TEXT);
         }
         String subText = WorkshopCanvas.tr("g2.laptop.barter_desc_" + recipe.id());
-        drawWrapped(c, subText, rx, card.y() + 38, 0.84F, rr - rx, 14, 3, MUTED);
+        drawWrapped(c, subText, rx, titleY + (twoRowMats ? 22 : 24), 0.84F, rr - rx, twoRowMats ? 13 : 14, 3, MUTED);
 
-        // Spacious ingredient strip across full card width.
-        int matY = preview.bottom() + 12;
-        int matH = 50;
-        int count = Math.max(1, recipe.items().size());
-        int matGap = 8;
-        int matW = (card.width() - 24 - matGap * (count - 1)) / count;
-        for (int i = 0; i < recipe.items().size(); i++) {
-            var req = recipe.items().get(i);
-            Rect cell = new Rect(card.x() + 12 + i * (matW + matGap), matY, matW, matH);
-            int have = backpackCount(state, req.itemId());
-            ItemStack h = drawIngredientCell(c, g, cell, req.itemId(), have, req.count());
-            if (!h.isEmpty()) hover = h;
+        // Spacious ingredient strip (single row for 1..3 items, 2x2 grid for 4+ items).
+        if (twoRowMats) {
+            int matY = preview.bottom() + 8;
+            int matH = 42;
+            int matGapX = 8;
+            int matGapY = 6;
+            int matCols = 2;
+            int matW = (card.width() - 24 - matGapX * (matCols - 1)) / matCols;
+            for (int i = 0; i < recipe.items().size(); i++) {
+                var req = recipe.items().get(i);
+                int col = i % matCols;
+                int row = i / matCols;
+                Rect cell = new Rect(card.x() + 12 + col * (matW + matGapX),
+                        matY + row * (matH + matGapY), matW, matH);
+                int have = backpackCount(state, req.itemId());
+                ItemStack h = drawIngredientCell(c, g, cell, req.itemId(), have, req.count());
+                if (!h.isEmpty()) hover = h;
+            }
+        } else {
+            int matY = preview.bottom() + 12;
+            int matH = 50;
+            int count = Math.max(1, recipe.items().size());
+            int matGap = 8;
+            int matW = (card.width() - 24 - matGap * (count - 1)) / count;
+            for (int i = 0; i < recipe.items().size(); i++) {
+                var req = recipe.items().get(i);
+                Rect cell = new Rect(card.x() + 12 + i * (matW + matGap), matY, matW, matH);
+                int have = backpackCount(state, req.itemId());
+                ItemStack h = drawIngredientCell(c, g, cell, req.itemId(), have, req.count());
+                if (!h.isEmpty()) hover = h;
+            }
         }
 
         // Bottom order button.

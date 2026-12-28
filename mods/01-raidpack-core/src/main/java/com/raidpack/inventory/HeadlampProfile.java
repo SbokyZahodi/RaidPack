@@ -39,4 +39,25 @@ public record HeadlampProfile(
             0.52F,
             0.015F
     );
+
+    /**
+     * Built-in wide infrared illuminator for 1st-gen makeshift NVG optics:
+     * neutral in the G-buffer (amber phosphor grading happens in hud_nvg.fsh),
+     * much wider and softer than the focused LED headlamp so periphery walls
+     * stay legible while deep pillar shadows and 3D relief remain intact.
+     */
+    public static final HeadlampProfile MAKESHIFT_NVG_IR = new HeadlampProfile(
+            "makeshift_nvg_ir",
+            "ui.raidpack.nvg.gen.makeshift",
+            "ui.raidpack.nvg.spectrum.orange",
+            36.0F,
+            0.910F,   // ~24.5 deg broad soft center plateau (no narrow LED hotspot)
+            0.520F,   // ~58.7 deg wide smooth cone edge
+            26.0F,
+            0.180F,   // ~79.6 deg panoramic peripheral fill across 16:9 view
+            0.98F, 0.96F, 0.92F,
+            1.15F,
+            0.65F,
+            0.004F
+    );
 }

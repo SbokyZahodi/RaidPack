@@ -65,6 +65,19 @@
       "raidpack:structures/vault/vault_refuse"
     ]
   },
+  "granit_bulkhead_transition": {
+    "sounds": [
+      "raidpack:structures/bulkhead/granit_bulkhead_transition"
+    ]
+  },
+  "granit_bulkhead_open_world": {
+    "sounds": [
+      {
+        "name": "raidpack:structures/bulkhead/granit_bulkhead_open_world",
+        "attenuation_distance": 32
+      }
+    ]
+  },
   "infection_cough": {
     "subtitle": "subtitles.raidpack.infection_cough",
     "sounds": [
@@ -629,12 +642,6 @@
   "blowout_psy": {
     "sounds": [
       "raidpack:blowout/psy"
-    ]
-  },
-  "zone_combat_tension": {
-    "sounds": [
-      "raidpack:zone/tension_1",
-      "raidpack:zone/tension_2"
     ]
   },
   "ui_backpack_open": {
@@ -1767,6 +1774,149 @@
       { "name": "raidpack:underground/fx_eerie_1", "attenuation_distance": 38 },
       { "name": "raidpack:underground/fx_eerie_2", "attenuation_distance": 38 },
       { "name": "raidpack:underground/fx_eerie_3", "attenuation_distance": 38 }
+    ]
+  },
+  "footstep.grass.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/grass_1",
+      "raidpack:footsteps/grass_2",
+      "raidpack:footsteps/grass_3",
+      "raidpack:footsteps/grass_4",
+      "raidpack:footsteps/grass_5",
+      "raidpack:footsteps/grass_6"
+    ]
+  },
+  "footstep.dirt.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/dirt_1",
+      "raidpack:footsteps/dirt_2",
+      "raidpack:footsteps/dirt_3",
+      "raidpack:footsteps/dirt_4",
+      "raidpack:footsteps/dirt_5",
+      "raidpack:footsteps/dirt_6"
+    ]
+  },
+  "footstep.gravel.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/gravel_1",
+      "raidpack:footsteps/gravel_2",
+      "raidpack:footsteps/gravel_3",
+      "raidpack:footsteps/gravel_4",
+      "raidpack:footsteps/gravel_5",
+      "raidpack:footsteps/gravel_6"
+    ]
+  },
+  "footstep.asphalt.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/asphalt_1",
+      "raidpack:footsteps/asphalt_2",
+      "raidpack:footsteps/asphalt_3",
+      "raidpack:footsteps/asphalt_4",
+      "raidpack:footsteps/asphalt_5",
+      "raidpack:footsteps/asphalt_6"
+    ]
+  },
+  "footstep.concrete.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/concrete_1",
+      "raidpack:footsteps/concrete_2",
+      "raidpack:footsteps/concrete_3",
+      "raidpack:footsteps/concrete_4",
+      "raidpack:footsteps/concrete_5",
+      "raidpack:footsteps/concrete_6"
+    ]
+  },
+  "footstep.tile.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/tile_1",
+      "raidpack:footsteps/tile_2",
+      "raidpack:footsteps/tile_3",
+      "raidpack:footsteps/tile_4",
+      "raidpack:footsteps/tile_5",
+      "raidpack:footsteps/tile_6"
+    ]
+  },
+  "footstep.wood.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/wood_1",
+      "raidpack:footsteps/wood_2",
+      "raidpack:footsteps/wood_3",
+      "raidpack:footsteps/wood_4",
+      "raidpack:footsteps/wood_5",
+      "raidpack:footsteps/wood_6"
+    ]
+  },
+  "footstep.metal_sheet.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/metal_sheet_1",
+      "raidpack:footsteps/metal_sheet_2",
+      "raidpack:footsteps/metal_sheet_3",
+      "raidpack:footsteps/metal_sheet_4",
+      "raidpack:footsteps/metal_sheet_5",
+      "raidpack:footsteps/metal_sheet_6"
+    ]
+  },
+  "footstep.metal_grate.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/metal_grate_1",
+      "raidpack:footsteps/metal_grate_2",
+      "raidpack:footsteps/metal_grate_3",
+      "raidpack:footsteps/metal_grate_4",
+      "raidpack:footsteps/metal_grate_5",
+      "raidpack:footsteps/metal_grate_6"
+    ]
+  },
+  "footstep.leaves.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/leaves_1",
+      "raidpack:footsteps/leaves_2",
+      "raidpack:footsteps/leaves_3",
+      "raidpack:footsteps/leaves_4",
+      "raidpack:footsteps/leaves_5",
+      "raidpack:footsteps/leaves_6"
+    ]
+  },
+  "footstep.sand.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/sand_1",
+      "raidpack:footsteps/sand_2",
+      "raidpack:footsteps/sand_3",
+      "raidpack:footsteps/sand_4",
+      "raidpack:footsteps/sand_5",
+      "raidpack:footsteps/sand_6"
+    ]
+  },
+  "footstep.mud.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/mud_1",
+      "raidpack:footsteps/mud_2",
+      "raidpack:footsteps/mud_3",
+      "raidpack:footsteps/mud_4",
+      "raidpack:footsteps/mud_5",
+      "raidpack:footsteps/mud_6"
+    ]
+  },
+  "footstep.glass.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "raidpack:footsteps/glass_1",
+      "raidpack:footsteps/glass_2",
+      "raidpack:footsteps/glass_3",
+      "raidpack:footsteps/glass_4",
+      "raidpack:footsteps/glass_5",
+      "raidpack:footsteps/glass_6"
     ]
   }
 }

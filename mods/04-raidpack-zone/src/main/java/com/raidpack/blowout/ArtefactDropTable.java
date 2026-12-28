@@ -165,9 +165,30 @@ public final class ArtefactDropTable {
         return total;
     }
 
-    /** Weighted roll of one artefact id inside the anomaly pool. */
+    /** Weighted roll of one artefact id inside the anomaly pool (tier 1 baseline). */
     public static String rollArtefactId(Random random, String anomalyId) {
+        return rollArtefactId(random, anomalyId, 1);
+    }
+
+    /**
+     * Tier-aware blowout roll: tier 2+ fields boost UNCOMMON (x2), RARE (x3) and
+     * EPIC (x3) weights so higher-tier locations reward post-blowout hunting
+     * while keeping COMMON artefacts as the baseline find.
+     */
+    public static String rollArtefactId(Random random, String anomalyId, int tier) {
         List<WeightedDrop> pool = poolFor(anomalyId);
+        if (tier >= 2) {
+            pool = pool.stream().map(drop -> {
+                ArtefactCatalog.Tier rarity = ArtefactCatalog.entry(drop.artefactId()).tier();
+                int weight = drop.weight();
+                if (rarity == ArtefactCatalog.Tier.UNCOMMON) {
+                    weight *= 2;
+                } else if (rarity == ArtefactCatalog.Tier.RARE || rarity == ArtefactCatalog.Tier.EPIC) {
+                    weight *= 3;
+                }
+                return new WeightedDrop(drop.artefactId(), weight);
+            }).toList();
+        }
         int total = totalWeight(pool);
         int ticket = random.nextInt(Math.max(1, total));
         for (WeightedDrop drop : pool) {

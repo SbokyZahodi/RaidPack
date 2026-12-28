@@ -49,7 +49,7 @@ public final class MutantContent {
         add("snork", .75F, .8F, 90, 7, basePartPrice("snork"));
         add("krovosos", .8F, 1.85F, 150, 9, basePartPrice("krovosos"));
         add("chimera", 1.3F, 1.2F, 250, 12, basePartPrice("chimera"));
-        add("pseudogigant", .9F, 1.9F, 500, 16, basePartPrice("pseudogigant"));
+        add("pseudogigant", .9F, 1.9F, PseudogiantRules.BASE_HEALTH, 16, basePartPrice("pseudogigant"));
         add("tushkan", .45F, .65F, 15, 2, basePartPrice("tushkan"));
         add("cat", .75F, 1.05F, 35, 3, basePartPrice("cat"));
         for (String extra : List.of("cloak_on", "cloak_off", "cloak_break", "stalk_breath")) {
@@ -121,10 +121,16 @@ public final class MutantContent {
     }
     @SubscribeEvent
     public static void attributes(EntityAttributeCreationEvent event) {
-        for (Kind kind : KINDS) event.put(kind.type().get(), Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, kind.health()).add(Attributes.MOVEMENT_SPEED, kind.speed())
-                .add(Attributes.ATTACK_DAMAGE, kind.damage()).add(Attributes.FOLLOW_RANGE, 40)
-                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), MutantSlopeRules.STEP_BONUS).build());
+        for (Kind kind : KINDS) {
+            var builder = Monster.createMonsterAttributes()
+                    .add(Attributes.MAX_HEALTH, kind.health()).add(Attributes.MOVEMENT_SPEED, kind.speed())
+                    .add(Attributes.ATTACK_DAMAGE, kind.damage()).add(Attributes.FOLLOW_RANGE, 40)
+                    .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), MutantSlopeRules.STEP_BONUS);
+            if ("pseudogigant".equals(kind.id())) {
+                builder.add(Attributes.KNOCKBACK_RESISTANCE, PseudogiantRules.KNOCKBACK_RESISTANCE);
+            }
+            event.put(kind.type().get(), builder.build());
+        }
     }
     @SubscribeEvent
     public static void eggs(BuildCreativeModeTabContentsEvent event) {

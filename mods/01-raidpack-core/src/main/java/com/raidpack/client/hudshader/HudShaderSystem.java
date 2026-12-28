@@ -5,6 +5,7 @@ import com.raidpack.client.DeathSequenceScreen;
 import com.raidpack.client.PdaDeviceScene;
 import com.raidpack.client.PlayerDeathClient;
 import com.raidpack.client.ProjectYInventoryScreen;
+import com.raidpack.client.ProjectYPdaScreen;
 import com.raidpack.client.QuickRadialScreen;
 import com.raidpack.infection.InfectionType;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -17,6 +18,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -57,6 +59,7 @@ public final class HudShaderSystem {
         register(CONTAMINATION_SHADER, CONTAMINATION_EFFECT);
         register(LOW_HEALTH_SHADER, new LowHealthHudEffect());
         register(new ResourceLocation(ExampleMod.MODID, "hud_head_impact"), new HeadImpactHudEffect());
+        register(new ResourceLocation(ExampleMod.MODID, "hud_mutant_psy"), new MutantPsyHudEffect());
     }
 
     /** Synchronizes a cough or painful groan with the contamination HUD shader spasm. */
@@ -170,7 +173,18 @@ public final class HudShaderSystem {
         HudContaminationExposure.reset();
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    /**
+     * World/character screen shaders stay active during live gameplay, the death
+     * sequence, and the first-person 3D PDA (which composites in RenderGuiEvent.Pre
+     * at HIGHEST priority before this pass runs).
+     */
+    public static boolean allowsWorldEffectScreen(Screen screen, boolean pdaUsingDevice) {
+        return screen == null
+                || screen instanceof DeathSequenceScreen
+                || (screen instanceof ProjectYPdaScreen && pdaUsingDevice);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void render(RenderGuiEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null || !HudShaderConfig.ENABLED.get()) {
@@ -181,7 +195,7 @@ public final class HudShaderSystem {
         // Freeze sub-tick animation together with the simulation when paused.
         float partialTick = minecraft.isPaused() ? 0.0F : event.getPartialTick();
         boolean drew = false;
-        boolean allowScreenPass = minecraft.screen == null || minecraft.screen instanceof DeathSequenceScreen;
+        boolean allowScreenPass = allowsWorldEffectScreen(minecraft.screen, PdaDeviceScene.useDevice());
         for (Map.Entry<ResourceLocation, Pass> entry : PASSES.entrySet()) {
             if (NVG_SHADER.equals(entry.getKey()) ? !canRenderNvg(minecraft) : !allowScreenPass) continue;
             Pass pass = entry.getValue();

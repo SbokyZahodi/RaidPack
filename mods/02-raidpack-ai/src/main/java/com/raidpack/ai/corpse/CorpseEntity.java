@@ -74,9 +74,9 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     private static final int MAX_CACHED_SHAPES = 1024;
     private static final int MAX_DETAIL_BOXES = 32;
     private CorpseRig rig;
-    private CorpsePose previousPose, currentPose, renderPose;
+    private CorpsePose serverPose;
+    private final CorpsePoseSmoother clientSmoother = new CorpsePoseSmoother();
     private double originX, originY, originZ;
-    private int poseTick;
     private int poseSeq;
     private int lastReceivedSeq = -1;
     private AABB corpseBounds;
@@ -117,7 +117,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         float yaw = -getYRot();
         rig = createRig((float) Math.toRadians(yaw),
                 new Vector3f((float) impulse.x, (float) impulse.y, (float) impulse.z).mul(20));
-        currentPose = new CorpsePose(skeleton.bones.length);
+        serverPose = new CorpsePose(skeleton.bones.length);
         poseSeq = 0;
         syncSettledState();
         updatePhysicsBounds();
@@ -295,11 +295,11 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     }
 
     private void publishPose() {
-        rig.pose(currentPose.positions, currentPose.rotations);
+        rig.pose(serverPose.positions, serverPose.rotations);
         CompoundTag tag = new CompoundTag();
         tag.putInt("seq", poseSeq++);
         tag.putDouble("x", originX); tag.putDouble("y", originY); tag.putDouble("z", originZ);
-        tag.putIntArray("bones", currentPose.encode());
+        tag.putIntArray("bones", serverPose.encode());
         tag.putDouble("minX", corpseBounds.minX); tag.putDouble("minY", corpseBounds.minY); tag.putDouble("minZ", corpseBounds.minZ);
         tag.putDouble("maxX", corpseBounds.maxX); tag.putDouble("maxY", corpseBounds.maxY); tag.putDouble("maxZ", corpseBounds.maxZ);
         entityData.set(DATA_POSE, tag);
@@ -311,7 +311,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
      * waiting for the first SynchedEntityData update.
      */
     protected final void writeInitialPose(FriendlyByteBuf buffer) {
-        if (currentPose == null || corpseBounds == null) {
+        if (serverPose == null || corpseBounds == null) {
             buffer.writeBoolean(false);
             return;
         }
@@ -327,7 +327,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         buffer.writeDouble(corpseBounds.maxY);
         buffer.writeDouble(corpseBounds.maxZ);
         buffer.writeBoolean(rig != null && rig.settled());
-        buffer.writeVarIntArray(currentPose.encode());
+        buffer.writeVarIntArray(serverPose.encode());
     }
 
     protected final void readInitialPose(FriendlyByteBuf buffer) {
@@ -343,12 +343,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
                 buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
         boolean settled = buffer.readBoolean();
         CorpsePose incoming = CorpsePose.decode(buffer.readVarIntArray());
-        currentPose = incoming;
-        previousPose = new CorpsePose(incoming.positions.length);
-        previousPose.copyFrom(incoming);
-        renderPose = new CorpsePose(incoming.positions.length);
-        renderPose.copyFrom(incoming);
-        poseTick = tickCount;
+        clientSmoother.reset(incoming, System.nanoTime());
         lastReceivedSeq = seq;
         entityData.set(DATA_SETTLED, settled);
         noPhysics = settled;
@@ -365,20 +360,11 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
         CompoundTag tag = entityData.get(DATA_POSE);
         if (!tag.contains("bones")) return;
         int seq = tag.contains("seq") ? tag.getInt("seq") : lastReceivedSeq + 1;
-        if (currentPose != null && seq <= lastReceivedSeq) {
+        if (lastReceivedSeq >= 0 && seq <= lastReceivedSeq) {
             return;
         }
         CorpsePose incoming = CorpsePose.decode(tag.getIntArray("bones"));
-        if (currentPose == null || currentPose.positions.length != incoming.positions.length) {
-            previousPose = new CorpsePose(incoming.positions.length);
-            previousPose.copyFrom(incoming);
-            renderPose = new CorpsePose(incoming.positions.length);
-            renderPose.copyFrom(incoming);
-        } else {
-            previousPose.copyFrom(currentPose);
-        }
-        currentPose = incoming;
-        poseTick = tickCount;
+        clientSmoother.push(incoming, System.nanoTime());
         lastReceivedSeq = seq;
         originX = tag.getDouble("x"); originY = tag.getDouble("y"); originZ = tag.getDouble("z");
         corpseBounds = new AABB(tag.getDouble("minX"), tag.getDouble("minY"), tag.getDouble("minZ"),
@@ -387,13 +373,7 @@ public abstract class CorpseEntity extends Mob implements IEntityAdditionalSpawn
     }
 
     public CorpsePose interpolatedPose(float partial) {
-        if (currentPose == null) return null;
-        if (previousPose == null) return currentPose;
-        // Server publishes every tick while the body moves, so frames are one tick
-        // apart. Interpolating over the old two-tick window held each pose twice as
-        // long and the fall looked like a slideshow.
-        renderPose.interpolate(previousPose, currentPose, tickCount - poseTick + partial);
-        return renderPose;
+        return clientSmoother.sample(System.nanoTime());
     }
 
     public Vec3 renderOrigin(float partial) {

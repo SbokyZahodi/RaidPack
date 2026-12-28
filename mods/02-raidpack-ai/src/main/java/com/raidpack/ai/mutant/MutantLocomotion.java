@@ -8,10 +8,10 @@ public final class MutantLocomotion {
 
     public static Gait gait(String kind) {
         return switch (kind) {
-            case "pseudogigant" -> new Gait(12F, .28F, .14F, .21F);
+            case "pseudogigant" -> new Gait(13F, .30F, .15F, .21F);
             case "boar" -> new Gait(17F, .34F, .20F, .28F);
             case "flesh" -> new Gait(19F, .36F, .22F, .30F);
-            case "chimera" -> new Gait(24F, .42F, .26F, .35F);
+            case "chimera" -> new Gait(26F, .44F, .28F, .38F);
             case "snork" -> new Gait(27F, .46F, .29F, .38F);
             case "dog", "pseudodog" -> new Gait(29F, .46F, .30F, .40F);
             case "krovosos" -> new Gait(35F, .54F, .36F, .45F);
@@ -148,6 +148,41 @@ public final class MutantLocomotion {
         if (lateral > maxLateral) return false;
         double distToNext = Math.hypot(nextX - mobX, nextZ - mobZ);
         return distToNext <= segLen + .25;
+    }
+
+    /**
+     * Prevents vanilla {@code LivingEntity.tick()}'s 180-degree backward-walking body flip
+     * from turning quadruped mutants tail-first during inertia turns or curb/wall slides.
+     */
+    public static float bodyTargetYaw(float vanillaBodyTarget, float serverYRot) {
+        return Math.abs(wrapDegrees(vanillaBodyTarget - serverYRot)) > 95.0F ? serverYRot : vanillaBodyTarget;
+    }
+
+    /**
+     * Smoothly aligns client presentation yaw to actual planar displacement without dead-zone
+     * moonwalking (0.008..0.02 b/tick) and without snapping 180 degrees when bumped backwards
+     * by a curb, wall, or narrow trench collision.
+     */
+    public static float nextMotionYaw(float current, float serverYRot, double dx, double dz, Gait gait) {
+        float heading = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
+        if (Math.abs(wrapDegrees(heading - serverYRot)) > 115.0F) {
+            return steerYaw(current, serverYRot, gait.turnDegrees(), 0.25F);
+        }
+        float maxTurn = Math.max(18.0F, gait.turnDegrees() * 1.15F);
+        return steerYaw(current, heading, maxTurn, 0.36F);
+    }
+
+    /**
+     * Adds gentle foot-stepping while a grounded mutant pivots sharply in place so tight
+     * turnarounds step naturally instead of rotating like a frozen statue on a turntable.
+     */
+    public static float effectiveStrideSpeed(float motionSpeed, float yawDeltaDegrees,
+                                             boolean onGround, boolean attacking) {
+        if (!onGround || attacking) return motionSpeed;
+        float absTurn = Math.abs(yawDeltaDegrees);
+        if (absTurn <= 2.5F) return motionSpeed;
+        float turnStep = Math.min(0.042F, (absTurn - 2.5F) * 0.0024F);
+        return Math.max(motionSpeed, turnStep);
     }
 
     static float wrapDegrees(float value) {

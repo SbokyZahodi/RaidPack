@@ -360,6 +360,7 @@ public final class AnomalyManager {
         }
         FIELD_STATES.keySet().removeIf(key -> !seen.contains(key)
                 && key.startsWith(dimensionId + "\n"));
+        com.raidpack.extraction.granit.GranitDungeonDirector.collectExposures(level, exposures);
         applyInfectionTick(level, exposures);
         // Remove light blocks of electra/lighter/kissel fields that vanished or changed type.
         var lightIt = FIELD_LIGHTS.entrySet().iterator();

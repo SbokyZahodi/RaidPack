@@ -137,6 +137,33 @@ public record ArmorStats(int durability,
     }
 
     /**
+     * Fractional leak through suit protection against a source of {@code tier}:
+     * 0.0 once the suit neutralizes the tier. For tiers 1-3, scales by
+     * {@code sqrt((threshold - protection) / threshold)} so approaching
+     * 30%/60%/90% visibly softens exposure without making unsealed zones
+     * trivial; tier 4 keeps linear {@code 1 - protection} scaling.
+     */
+    public float infectionLeakMultiplier(InfectionType type, InfectionTier tier) {
+        if (type == null) {
+            return 1.0F;
+        }
+        InfectionTier resolved = tier == null ? InfectionTier.DEFAULT : tier;
+        if (neutralizes(type, resolved)) {
+            return 0.0F;
+        }
+        float protection = infectionProtection(type);
+        if (resolved == InfectionTier.TIER_4) {
+            return Math.max(0.0F, Math.min(1.0F, 1.0F - protection));
+        }
+        float threshold = resolved.neutralizeThreshold();
+        if (threshold <= 0.0F) {
+            return 0.0F;
+        }
+        float deficit = Math.max(0.0F, Math.min(1.0F, (threshold - protection) / threshold));
+        return (float) Math.sqrt(deficit);
+    }
+
+    /**
      * Anomaly discharge reduction: average of the three environmental
      * channels. Psi is excluded — controllers are not anomalies.
      */
@@ -202,13 +229,18 @@ public record ArmorStats(int durability,
         return BY_SUIT.get(suitId);
     }
 
-    /** Infection multiplier for a player after suit reduction (1.0 = none). */
+    /** Infection multiplier for a player after raw suit reduction (1.0 = none). */
     public static float infectionMultiplier(Player player, InfectionType type) {
+        return infectionMultiplier(player, type, InfectionTier.TIER_4);
+    }
+
+    /** Tier-aware infection leak multiplier for a player (1.0 = unprotected, 0.0 = neutralized). */
+    public static float infectionMultiplier(Player player, InfectionType type, InfectionTier tier) {
         ArmorStats stats = ArmorModifications.effectiveStats(player);
         if (stats == null || type == null) {
             return 1.0F;
         }
-        return 1.0F - stats.infectionProtection(type);
+        return stats.infectionLeakMultiplier(type, tier);
     }
 
     /** Parses {@code raidpack:legacy_armor_<id>} item ids without content imports. */

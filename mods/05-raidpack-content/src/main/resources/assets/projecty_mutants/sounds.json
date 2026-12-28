@@ -283,16 +283,14 @@
       "projecty_mutants:cat/idle1",
       "projecty_mutants:cat/idle2",
       "projecty_mutants:cat/idle3",
-      "projecty_mutants:cat/idle_1",
-      "projecty_mutants:cat/idle_2"
+      "projecty_mutants:cat/idle4"
     ]
   },
   "cat.pain": {
     "sounds": [
       "projecty_mutants:cat/pain1",
       "projecty_mutants:cat/pain2",
-      "projecty_mutants:cat/pain3",
-      "projecty_mutants:cat/pain4"
+      "projecty_mutants:cat/pain3"
     ]
   },
   "cat.death": {
@@ -305,11 +303,9 @@
   "cat.attack": {
     "sounds": [
       "projecty_mutants:cat/attack1",
-      "projecty_mutants:cat/attack1_",
       "projecty_mutants:cat/attack2",
-      "projecty_mutants:cat/attack2_",
-      "projecty_mutants:cat/attack_1",
-      "projecty_mutants:cat/attack_2"
+      "projecty_mutants:cat/attack3",
+      "projecty_mutants:cat/attack4"
     ]
   }
 }

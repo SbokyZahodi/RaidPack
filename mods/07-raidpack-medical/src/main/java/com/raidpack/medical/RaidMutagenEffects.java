@@ -37,12 +37,16 @@ public final class RaidMutagenEffects {
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) clear(player);
     }
+    private static boolean inRaidOrDungeon(ServerPlayer player) {
+        return AgropromRaid.isActive(player)
+                || com.raidpack.extraction.granit.GranitDungeonInstance.isInDungeon(player);
+    }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player
-                && !AgropromRaid.isActive(player)) clear(player);
+                && !inRaidOrDungeon(player)) clear(player);
     }
     @SubscribeEvent public static void hurt(LivingHurtEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && AgropromRaid.isActive(player)
+        if (event.getEntity() instanceof ServerPlayer player && inRaidOrDungeon(player)
                 && player.hasEffect(PROTECTION.get())
                 && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY))
             event.setAmount(event.getAmount() * .85F);

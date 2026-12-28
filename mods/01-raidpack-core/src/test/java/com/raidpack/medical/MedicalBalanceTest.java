@@ -106,7 +106,8 @@ public final class MedicalBalanceTest {
         // Ordinary medicine toxicity doses and Enterosorbent active purge.
         if (MedicalBalance.MEDKIT_TOXICITY != 150
                 || MedicalBalance.ARMY_MEDKIT_TOXICITY != 225
-                || MedicalBalance.SCI_MEDKIT_TOXICITY != 300
+                || MedicalBalance.SCI_MEDKIT_TOXICITY != 550
+                || MedicalBalance.SCI_MEDKIT_TOXICITY <= MedicalBalance.DETOX_TOXICITY_DOSE
                 || MedicalBalance.MED_COCKTAIL_TOXICITY != 375
                 || MedicalBalance.MORPHINE_TOXICITY != 450
                 || MedicalBalance.CAFFEINE_TOXICITY != 100
